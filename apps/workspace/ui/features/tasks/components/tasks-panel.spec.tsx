@@ -183,8 +183,11 @@ describe('loading the lists', () => {
       await Promise.resolve()
     })
     expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
-    expect(screen.getByText('Wöchentlicher Brandschutz-Scan')).toBeInTheDocument()
     expect(screen.queryByText('The task list could not be loaded')).not.toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-runs-back'))
+    })
+    expect(screen.getByText('Wöchentlicher Brandschutz-Scan')).toBeInTheDocument()
   })
 
   test('a FIRST load that fails reports, because there is nothing else to show', async () => {
@@ -197,16 +200,35 @@ describe('loading the lists', () => {
 })
 
 describe('the views', () => {
-  test('the list is the default view, with the first pinned task open beside it and no feed', async () => {
+  test('the list is the default view, at full width: no task is open beside it and no feed', async () => {
     jobs = [
       jobFixture({ id: 'job-1', name: 'Wochenbericht' }),
       jobFixture({ id: 'job-2', name: 'Raumliste abgleichen', pinnedAt: new Date().toISOString() }),
     ]
     renderPanel()
     await settle()
-    expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
-    expect(within(screen.getByTestId('task-pane')).getByText('Raumliste abgleichen')).toBeInTheDocument()
+    expect(screen.getByTestId('task-board')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-page')).not.toBeInTheDocument()
     expect(screen.queryByTestId('task-list')).not.toBeInTheDocument()
+  })
+
+  test('each row says how the last run of its task went', async () => {
+    jobs = [
+      jobFixture({ id: 'job-1', updatedAt: '2026-12-03T09:00:00.000Z' }),
+      jobFixture({ id: 'job-2', name: 'Raumliste abgleichen', updatedAt: '2026-12-02T09:00:00.000Z' }),
+      jobFixture({ id: 'job-3', name: 'Neu', updatedAt: '2026-12-01T09:00:00.000Z' }),
+    ]
+    tasks = [
+      row({ id: 'run-2', taskId: 'job-1', status: 'failed', createdAt: '2026-12-08T09:00:00.000Z' }),
+      row({ id: 'run-1', taskId: 'job-1', status: 'succeeded', createdAt: '2026-12-01T09:00:00.000Z' }),
+      row({ id: 'run-3', taskId: 'job-2', status: 'running' }),
+    ]
+    renderPanel()
+    await settle()
+    const states = screen.getAllByTestId('task-board-last-run').map((state) => state.textContent)
+    expect(states[0]).toMatch(/^Failed · /)
+    expect(states[1]).toBe('Running')
+    expect(states[2]).toBe('not run yet')
   })
 
   test('every run, chat requests included, is one entry of the list away, as quiet rows', async () => {
@@ -229,7 +251,7 @@ describe('the views', () => {
     window.history.replaceState(null, '', '/?view=timetable')
     renderPanel()
     await settle()
-    expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
+    expect(screen.getByTestId('task-board')).toBeInTheDocument()
     expect(new URL(window.location.href).searchParams.get('view')).toBeNull()
   })
 
@@ -251,34 +273,39 @@ describe('the views', () => {
   })
 })
 
-describe('the run drawer and its deep link', () => {
-  test('a `?task=` on the URL opens that task', async () => {
+describe('a run and its deep link', () => {
+  test('a `?task=` on the URL opens that run as a page, not as a drawer', async () => {
     window.history.replaceState(null, '', '/?task=task-1')
     renderPanel()
     await settle()
-    const detail = screen.getByTestId('task-detail')
-    expect(detail).toBeInTheDocument()
-    expect(within(detail).getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
+    const page = screen.getByTestId('run-page')
+    expect(within(page).getByRole('heading', { level: 2 })).toHaveTextContent('Aktenvermerk Fluchtwege')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('opening a run puts it on the URL, so the view is shareable', async () => {
+  test('a `?task=` naming a run of a task opens the task with that run shown', async () => {
+    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'succeeded' })]
+    window.history.replaceState(null, '', '/?task=run-9')
+    renderPanel()
+    await settle()
+    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Wöchentlicher Brandschutz-Scan')
+    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'run-9')
+  })
+
+  test('opening a run from the feed puts it on the URL, and going back returns to the feed', async () => {
     renderPanel()
     await settle()
     await openAllRuns()
+    expect(new URL(window.location.href).searchParams.get('view')).toBe('runs')
     await act(async () => {
       fireEvent.click(screen.getByTestId('task-row'))
     })
     expect(new URL(window.location.href).searchParams.get('task')).toBe('task-1')
-  })
-
-  test('closing takes it back off', async () => {
-    window.history.replaceState(null, '', '/?task=task-1')
-    renderPanel()
-    await settle()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
+      fireEvent.click(screen.getByTestId('run-page-back'))
     })
     expect(new URL(window.location.href).searchParams.get('task')).toBeNull()
+    expect(screen.getByTestId('task-list')).toBeInTheDocument()
   })
 
   test('a link naming no row here says "not here", not "deleted"', async () => {
@@ -289,7 +316,7 @@ describe('the run drawer and its deep link', () => {
   })
 })
 
-describe('the task board and the chosen task', () => {
+describe('the task board and the page of a task', () => {
   test('pinned tasks come first, each list in its own group', async () => {
     jobs = [
       jobFixture({ id: 'job-1', name: 'Wochenbericht' }),
@@ -301,21 +328,51 @@ describe('the task board and the chosen task', () => {
     expect(within(screen.getByTestId('task-board-all')).getByText('Wochenbericht')).toBeInTheDocument()
   })
 
-  test('a `?schedule=` on the URL opens that task beside the board, not as a drawer', async () => {
+  test('a `?schedule=` on the URL opens that task as a page in place of the list', async () => {
     window.history.replaceState(null, '', '/?schedule=job-1')
     renderPanel()
     await settle()
-    expect(within(screen.getByTestId('task-pane')).getByText('Wöchentlicher Brandschutz-Scan')).toBeInTheDocument()
+    expect(within(screen.getByTestId('task-page')).getByText('Wöchentlicher Brandschutz-Scan')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-board')).not.toBeInTheDocument()
   })
 
-  test('choosing a task on the board puts it on the URL', async () => {
+  test('choosing a task opens its page on a URL of its own, and the page leads back to the list', async () => {
+    renderPanel()
+    await settle()
+    const entries = window.history.length
+    await act(async () => {
+      fireEvent.click(screen.getAllByTestId('task-board-row')[0])
+    })
+    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
+    expect(window.history.length).toBe(entries + 1)
+    expect(screen.getByTestId('task-page')).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-page-back'))
+    })
+    expect(new URL(window.location.href).searchParams.get('schedule')).toBeNull()
+    expect(screen.getByTestId('task-board')).toBeInTheDocument()
+  })
+
+  test('the browser going back from a task returns to the list', async () => {
     renderPanel()
     await settle()
     await act(async () => {
       fireEvent.click(screen.getAllByTestId('task-board-row')[0])
     })
-    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
-    expect(screen.getByTestId('task-pane')).toBeInTheDocument()
+    await act(async () => {
+      window.history.replaceState(null, '', '/')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(screen.getByTestId('task-board')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-page')).not.toBeInTheDocument()
+  })
+
+  test('the latest result of the task is on its page at once', async () => {
+    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'succeeded' })]
+    window.history.replaceState(null, '', '/?schedule=job-1')
+    renderPanel()
+    await settle()
+    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'run-9')
   })
 })
 
@@ -342,7 +399,7 @@ describe('setting up from a template', () => {
     fireEvent.click(screen.getByTestId('wizard-saved'))
     await settle()
     await settle()
-    expect(within(screen.getByTestId('task-pane')).getByRole('heading', { level: 2 })).toHaveTextContent('Neu angelegt')
+    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Neu angelegt')
     expect(new URL(window.location.href).searchParams.get('template')).toBeNull()
   })
 
@@ -363,6 +420,6 @@ describe('creating a task', () => {
     await user.click(screen.getByTestId('tasks-new'))
     await user.click(screen.getByTestId('wizard-cancelled'))
     expect(screen.queryByTestId('schedule-wizard')).not.toBeInTheDocument()
-    expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
+    expect(screen.getByTestId('task-board')).toBeInTheDocument()
   })
 })

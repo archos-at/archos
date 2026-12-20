@@ -11,9 +11,10 @@ vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
   runJob: (...args: unknown[]) => runJob(...args),
 }))
 
-const { TaskPane } = await import('./task-pane')
+const { TaskPage } = await import('./task-page')
 
-const openRun = vi.fn()
+const pickRun = vi.fn()
+const back = vi.fn()
 
 const DOC_A = '00000000-0000-4000-8000-00000000000a'
 const DOC_B = '00000000-0000-4000-8000-00000000000b'
@@ -88,19 +89,22 @@ const task: TaskView = {
   updatedAt: '2026-11-20T09:00:00.000Z',
 }
 
-async function renderPane(runs: TaskRunView[]) {
+async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null) {
   listJobRuns.mockResolvedValue(runs)
   render(
-    <TaskPane
+    <TaskPage
       projectId="p1"
       task={task}
       lastRun={runs[0] ?? null}
+      pickedRunId={pickedRunId}
+      pickedRun={null}
       canManage
       onChanged={() => {}}
       onDeleted={() => {}}
       onEdit={() => {}}
       onRan={() => {}}
-      onOpenRun={openRun}
+      onPickRun={pickRun}
+      onBack={back}
     />,
   )
   await act(async () => {
@@ -111,21 +115,22 @@ async function renderPane(runs: TaskRunView[]) {
 beforeEach(() => {
   listJobRuns.mockReset()
   runJob.mockReset()
-  openRun.mockReset()
+  pickRun.mockReset()
+  back.mockReset()
 })
 
 describe('a file with a newer version since the last run', () => {
   test('the task says how many, and marks the file in its basis', async () => {
-    await renderPane([run()])
-    expect(screen.getByTestId('task-pane-newer')).toHaveTextContent('1 file has a newer version since the last run')
-    const [marked, same] = screen.getAllByTestId('task-pane-basis-file')
+    await renderPage([run()])
+    expect(screen.getByTestId('task-basis-newer')).toHaveTextContent('1 file has a newer version since the last run')
+    const [marked, same] = screen.getAllByTestId('task-basis-file')
     expect(marked).toHaveTextContent('B_GR_EG· Index D· newer: Index E')
     expect(same).toHaveTextContent('Raumliste· V3')
-    expect(within(same).queryByTestId('task-pane-newer-mark')).toBeNull()
+    expect(within(same).queryByTestId('task-basis-newer-mark')).toBeNull()
   })
 
   test('the run lists the version it read, and what is newer now', async () => {
-    await renderPane([run()])
+    await renderPage([run()])
     fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
     const [a, b] = screen.getAllByTestId('run-ledger-file')
     expect(a).toHaveTextContent('B_GR_EG · Index D · newer: Index E')
@@ -134,8 +139,8 @@ describe('a file with a newer version since the last run', () => {
   })
 
   test('repeating on the earlier versions stays possible, and says how many files stay older', async () => {
-    await renderPane([run()])
-    fireEvent.pointerDown(screen.getByTestId('task-pane-rerun-options'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    await renderPage([run()])
+    fireEvent.pointerDown(screen.getByTestId('task-page-rerun-options'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
     const exact = await screen.findByTestId('rerun-exact')
     expect(exact).not.toHaveAttribute('data-disabled')
     expect(exact).toHaveTextContent('1 file deliberately stays on its older version')
@@ -146,7 +151,7 @@ describe('a file with a newer version since the last run', () => {
 })
 
 test('a run on earlier versions names one date, the one of the versions it read, and a neutral change', async () => {
-  await renderPane([
+  await renderPage([
     run({ id: 'r2', createdAt: '2026-12-08T09:00:00.000Z', grounding: read({ runId: 'r1', runAt: '2026-11-28T09:00:00.000Z' }) }),
   ])
   const row = screen.getByTestId('run-ledger-row')
@@ -157,10 +162,49 @@ test('a run on earlier versions names one date, the one of the versions it read,
   expect(change.className).not.toMatch(/error|destructive|warning/)
 })
 
-test('clicking a run opens it', async () => {
-  await renderPane([run()])
-  fireEvent.click(screen.getByTestId('run-ledger-row'))
-  expect(openRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }))
-  fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
-  expect(openRun).toHaveBeenCalledTimes(1)
+describe('the result of a run', () => {
+  const older = run({ id: 'r0', createdAt: '2026-11-20T09:00:00.000Z' })
+
+  test('the latest one stands on the page without a click', async () => {
+    await renderPage([run(), older])
+    const result = screen.getByTestId('run-result')
+    expect(result).toHaveAttribute('data-run-id', 'r1')
+    expect(result).toHaveTextContent('Latest result')
+    expect(screen.queryByTestId('run-result-latest')).toBeNull()
+    expect(screen.getAllByTestId('run-ledger-row')[0]).toHaveAttribute('aria-current', 'true')
+  })
+
+  test('clicking an earlier run asks for its result, and its files toggle does not', async () => {
+    await renderPage([run(), older])
+    const [, earlier] = screen.getAllByTestId('run-ledger-row')
+    fireEvent.click(earlier)
+    expect(pickRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r0' }))
+    fireEvent.click(within(earlier).getByTestId('run-ledger-files-toggle'))
+    expect(pickRun).toHaveBeenCalledTimes(1)
+  })
+
+  test('an earlier run that was picked is shown in the same place, with the way back to the latest', async () => {
+    await renderPage([run(), older], 'r0')
+    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r0')
+    expect(screen.getAllByTestId('run-ledger-row')[1]).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByTestId('run-result-latest'))
+    expect(pickRun).toHaveBeenCalledWith(null)
+  })
+
+  test('clicking the latest run clears the pick', async () => {
+    await renderPage([run(), older], 'r0')
+    fireEvent.click(screen.getAllByTestId('run-ledger-row')[0])
+    expect(pickRun).toHaveBeenCalledWith(null)
+  })
+
+  test('a task that has not run says so where the result will stand', async () => {
+    await renderPage([])
+    expect(screen.getByTestId('run-result-none')).toHaveTextContent('the task has not run')
+  })
+})
+
+test('the page leads back to the list', async () => {
+  await renderPage([run()])
+  fireEvent.click(screen.getByTestId('task-page-back'))
+  expect(back).toHaveBeenCalled()
 })

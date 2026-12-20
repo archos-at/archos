@@ -666,7 +666,7 @@ trapping, Escape and scroll locking are identical; what differs is intent.
 | Use | When the content is | Example |
 |---|---|---|
 | `Dialog` | One question with an answer — confirm, rename, a short form — or one artifact you look at with full attention. What is behind it does not matter while it is open. Also a self-contained conversation opened from the shell menu and closed again, with its own list beside it, when it belongs to no page: two panes from `md:` up, one with a back step below, full screen on a phone. | `ConfirmDialog`, `skill-editor-dialog.tsx`, the PDF viewer, „Mein Feedback" (`feedback-threads.tsx`) |
-| `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `task-detail.tsx`, `skill-detail.tsx` |
+| `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `skill-detail.tsx` |
 | `PageSheet` | A whole PLACE, independent of wherever the reader is standing. Route-backed, reached from the org nav. | Archiv, chat history |
 | `Popover` | A transient choice attached to the control that opened it. Never a panel with its own header and scroll region. | the `/` command picker, filter menus |
 | `ToolHelp` (`features/documents/components/review/tool-help.tsx`) | How a tool in hand is used: a „?“ beside its word opens each gesture as a small picture with one line, a note, and the keys on a computer, the modifier as this computer names it (⌘ or Strg); while the tool is in hand the key `?` toggles it instead of the shortcut sheet. A new tool gets its gestures here, never a hint of its own. | „So messen Sie“, „So setzen Sie Anmerkungen“ |

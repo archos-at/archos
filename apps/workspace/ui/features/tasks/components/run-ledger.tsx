@@ -27,12 +27,13 @@ interface RunLedgerProps {
   refreshToken: number
   current: TaskGroundingView | null
   canRepeat: boolean
+  shownId: string | null
   onRepeat: (run: TaskRunView) => void
   onOpen: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onOpen, onLoaded }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, shownId, onRepeat, onOpen, onLoaded }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -88,6 +89,7 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
           change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
           newer={newerSinceRun(current, run.grounding ?? null)}
           canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
+          shown={run.id === shownId}
           onRepeat={onRepeat}
           onOpen={onOpen}
         />
@@ -101,6 +103,7 @@ function RunRow({
   change,
   newer,
   canRepeat,
+  shown,
   onRepeat,
   onOpen,
 }: {
@@ -108,6 +111,7 @@ function RunRow({
   change: GroundingChange
   newer: NewerDocument[]
   canRepeat: boolean
+  shown: boolean
   onRepeat: (run: TaskRunView) => void
   onOpen: (run: TaskRunView) => void
 }): JSX.Element {
@@ -121,7 +125,12 @@ function RunRow({
 
   return (
     <li
-      className={cn('border-hairline group hover:bg-hover relative cursor-pointer border-b last:border-b-0', open && 'bg-desk hover:bg-desk')}
+      className={cn(
+        'border-hairline group hover:bg-hover relative cursor-pointer border-b last:border-b-0',
+        open && 'bg-desk hover:bg-desk',
+        shown && 'bg-selected hover:bg-selected',
+      )}
+      aria-current={shown ? 'true' : undefined}
       data-testid="run-ledger-row"
       data-status={run.status}
       data-pinned={pinned || undefined}

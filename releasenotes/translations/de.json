@@ -1860,8 +1860,8 @@
     "de": "Ein Auftrag, den Piloti in einer Unterhaltung startet, und eine Verbindungsmeldung erscheinen jetzt in dieser Unterhaltung, auch wenn Sie inzwischen eine andere geöffnet haben."
   },
   {
-    "en": "A task can be run again with the newest versions of its files or with exactly the versions an earlier run read. Each run shows which versions it read and what is newer since, and opens to show what it did.",
-    "de": "Eine Aufgabe lässt sich erneut ausführen, mit den neuesten Fassungen ihrer Dateien oder genau mit den Fassungen eines früheren Laufs. Jeder Lauf zeigt, welche Fassungen er gelesen hat und was seither neuer ist, und lässt sich öffnen, um zu sehen, was er getan hat."
+    "en": "A task can be run again with the newest versions of its files or with exactly the versions an earlier run read. Each run shows which versions it read and what is newer since.",
+    "de": "Eine Aufgabe lässt sich erneut ausführen, mit den neuesten Fassungen ihrer Dateien oder genau mit den Fassungen eines früheren Laufs. Jeder Lauf zeigt, welche Fassungen er gelesen hat und was seither neuer ist."
   },
   {
     "en": "A task can now run once on a date you choose, recur, or run only when you start it. A one-off task such as checking the Einreichplanung the day before the Abgabe no longer needs a weekly schedule you have to delete afterwards.",
@@ -1870,6 +1870,10 @@
   {
     "en": "A task card no longer redraws itself a moment after the Aufgaben page opens. It first shows the date and time a task was started, then says how long ago that was, without anything else on the card moving.",
     "de": "Eine Aufgabenkarte wird kurz nach dem Öffnen der Aufgaben-Seite nicht mehr neu gezeichnet. Zunächst zeigt sie Datum und Uhrzeit des Aufgabenstarts an, danach, wie lange dieser zurückliegt – ohne dass sich sonst etwas auf der Karte bewegt."
+  },
+  {
+    "en": "A task in Aufgaben opens as a page of its own, with the result of its latest run at the top: the report, the versions it read, and a way to ask further in the chat. Clicking an earlier run shows its result in the same place, and each task in the list says how its last run went.",
+    "de": "Eine Aufgabe öffnet sich in Aufgaben als eigene Seite, ganz oben mit dem Ergebnis ihres letzten Laufs: dem Bericht, den gelesenen Fassungen und einem Weg, im Chat weiterzufragen. Ein Klick auf einen früheren Lauf zeigt dessen Ergebnis an derselben Stelle, und jede Aufgabe in der Liste sagt, wie ihr letzter Lauf ausgegangen ist."
   },
   {
     "en": "A task no longer attaches a skill automatically; you name it in the request itself, with the same / menu as in the chat. Existing schedules keep running unchanged.",

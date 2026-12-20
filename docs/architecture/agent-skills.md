@@ -1264,6 +1264,8 @@ opening `skill-editor-dialog.tsx` with the section's holder.
   `features/jobs/components/schedule-wizard.tsx`). The task list says when each
   task runs next and lists the next four runs under „Als Nächstes“
   (`features/tasks/components/task-board-upcoming.tsx`); there is no week grid.
+  A task opens as a page with the result of its latest run at the top
+  (`features/tasks/components/task-page.tsx`).
   A scheduled task is paused from its „Mehr“ menu. The wizard replaces the list while creating or
   editing one — four steps, one required decision each, with the next real fire
   times on the timing step. `app/app/projects/[id]/jobs` still redirects here.

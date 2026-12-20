@@ -4984,25 +4984,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/tasks/components/task-detail.tsx",
-    "to": "ui/features/jobs/lib/schedule-draft.ts",
-    "unresolvedTo": "@/features/jobs/lib/schedule-draft",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/tasks/components/task-detail.tsx",
+    "from": "ui/features/tasks/components/run-result.tsx",
     "to": "ui/features/runs/components/RunBlock.tsx",
     "unresolvedTo": "@/features/runs/components/RunBlock",
     "dependencyTypes": [

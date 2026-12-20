@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { CalendarClock } from 'lucide-react'
+import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { OFFICE_TIME_ZONE } from '@/lib/format'
@@ -28,12 +29,11 @@ export function TaskBoardUpcoming({
   const upcoming = upcomingTasks(tasks)
   if (upcoming.length === 0) return null
   return (
-    <section className="pb-6" aria-label={t('board.upcoming')} data-testid="task-board-upcoming">
-      <p className="text-meta text-muted-foreground flex h-8 items-center gap-1.5 pl-3">
-        <CalendarClock className="size-3" aria-hidden />
+    <section className="flex flex-col gap-2" aria-label={t('board.upcoming')} data-testid="task-board-upcoming">
+      <SectionLabel as="h2" icon={CalendarClock}>
         {t('board.upcoming')}
-      </p>
-      <ul className="flex flex-col">
+      </SectionLabel>
+      <ul className="-mx-3 grid gap-x-6 md:grid-cols-2">
         {upcoming.map((task) => {
           const at = new Date(task.nextRunAt ?? '')
           const timeZone = task.scheduleTimezone || OFFICE_TIME_ZONE

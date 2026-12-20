@@ -255,7 +255,7 @@ export function fixtureTasks(): TaskView[] {
       template: linkTo(OFFICE_TOPO_TEMPLATE),
       grounding: groundingView([1, 5, 4], []),
       pinnedAt: null,
-      lastRunAt: daysAgo(17),
+      lastRunAt: daysAgo(2, 11, 15),
     },
   ]
 }
@@ -273,7 +273,7 @@ const runBase = {
   error: null,
 }
 
-const withMessage = (run: TaskRunView): TaskRunView => ({ ...run, runMessageId: `m-${run.id}` })
+const withMessage = (run: TaskRunView): TaskRunView => ({ ...run, runMessageId: `m-${run.id}`, conversationId: `c-${run.id}` })
 
 export function fixtureRuns(): TaskRunView[] {
   const oib3At = daysAgo(7, 14, 40)
@@ -285,7 +285,9 @@ export function fixtureRuns(): TaskRunView[] {
     { ...runBase, id: 'r-oib-2', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(10, 10, 5), finishedAt: daysAgo(10, 10, 15), grounding: snapshot([6, 7, 8], daysAgo(10, 10, 5), [OIB2]) },
     { ...runBase, id: 'r-oib-1', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'failed', requesterName: 'T. Baumeister', createdAt: daysAgo(17, 16, 22), finishedAt: daysAgo(17, 16, 30), error: 'Der Lauf wurde abgebrochen.', grounding: snapshot([6, 7, 8], daysAgo(17, 16, 22), [OIB2]) },
     { ...runBase, id: 'r-plan-1', taskId: 't-plannummern', title: 'Plannummern und Indizes', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(1, 7), finishedAt: daysAgo(1, 7, 6), grounding: snapshot([10, 6, 7], daysAgo(1, 7), []) },
-    { ...runBase, id: 'r-week-1', taskId: 't-wochenbericht', title: 'Wochenbericht Projekt', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(3, 16), finishedAt: daysAgo(3, 16, 4), grounding: null },
+    { ...runBase, id: 'r-week-1', taskId: 't-wochenbericht', title: 'Wochenbericht Projekt', status: 'succeeded', filedDocumentId: doc(10), trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(3, 16), finishedAt: daysAgo(3, 16, 4), grounding: null },
+    { ...runBase, id: 'r-chat-1', taskId: null, kind: 'deep-research', trigger: 'delegated', title: 'Stellplatznachweis Bauteil B', goal: 'Prüfe, ob die Stellplätze in der Tiefgarage von Bauteil B für die geplanten 42 Wohnungen reichen.', status: 'succeeded', requesterName: 'J. Wolf', createdAt: daysAgo(1, 15, 10), finishedAt: daysAgo(1, 15, 21), grounding: null },
+    { ...runBase, id: 'r-topo-2', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'failed', requesterName: 'M. Gerner', createdAt: daysAgo(2, 11, 15), finishedAt: daysAgo(2, 11, 17), error: 'Raumbuch_TGA.pdf konnte nicht gelesen werden: Die Datei ist passwortgeschützt.', grounding: snapshot([1, 5, 4], daysAgo(2, 11, 15), []) },
     { ...runBase, id: 'r-topo-1', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'succeeded', requesterName: 'M. Gerner', createdAt: daysAgo(17), finishedAt: daysAgo(17, 10, 3), grounding: snapshot([1, 5, 4], daysAgo(17), []) },
   ] satisfies TaskRunView[]).map(withMessage)
 }
@@ -306,6 +308,49 @@ const FINDINGS: Record<string, string[]> = {
     'B_SN_AA: Maßstab 1:100 in der Planliste, 1:50 im Plankopf',
   ],
   't-topo': ['Top 4: Nutzfläche 61,2 m² in der Topo-Liste, 59,8 m² in der Flächenaufstellung'],
+}
+
+const REPORTS: Record<string, string> = {
+  't-oib': [
+    '**3 Abweichungen** in Bauteil B gegen OIB-RL 2 und OIB-RL 4, alle anderen geprüften Punkte sind eingehalten.',
+    '',
+    '| Nr. | Befund | Fundstelle | Richtlinie |',
+    '| --- | --- | --- | --- |',
+    '| 1 | Fluchtweg EG Achse C: 42 m statt höchstens 40 m | B_GR_EG.pdf, Achse C | OIB-RL 2, 5.1.1 |',
+    '| 2 | Treppenhaus TH2 OG1: Tür T30 statt EI2 30-C | B_GR_OG1.pdf, TH2 | OIB-RL 2, Tab. 2a |',
+    '| 3 | Rampe Zugang Süd: 8 % statt höchstens 6 % | B_GR_EG.pdf, Raum 0.12 | OIB-RL 4, 2.1.2 |',
+    '',
+    'Das Brandschutzkonzept (Kap. 4.2) nennt für TH2 bereits EI2 30-C; der Grundriss OG1 ist dort noch nicht nachgezogen.',
+  ].join('\n'),
+  't-raumliste': [
+    '**3 Abweichungen** zwischen Raumliste V3 (Einreichung) und V4 (Ausführung), 61 Räume stimmen überein.',
+    '',
+    '1. **Raum 2.14 Büro:** Fläche 24,60 m² in V3, 23,90 m² in V4. Fundstelle: Raumliste_Einreichung.xlsx, Zeile 31 · Raumliste_Ausführung.pdf, S. 3',
+    '2. **Raum 2.15 Besprechung:** fehlt in V4. Fundstelle: Raumliste_Einreichung.xlsx, Zeile 32',
+    '3. **Raum 3.02 Lager:** Nutzung „Lager“ in V3, „Technik“ in V4. Fundstelle: Raumliste_Ausführung.pdf, S. 3',
+    '',
+    'Die Summe der Nutzflächen sinkt dadurch von 1.482,30 m² auf 1.457,00 m².',
+  ].join('\n'),
+  't-plannummern': [
+    '**2 Abweichungen** zwischen Planliste und Planköpfen, 1 Plan stimmt überein.',
+    '',
+    '- **B_GR_OG1:** Planliste nennt Index C, der Plankopf Index D. Fundstelle: Planliste_Einreichung.xlsx, Zeile 14',
+    '- **B_SN_AA:** Maßstab 1:100 in der Planliste, 1:50 im Plankopf. Fundstelle: Planliste_Einreichung.xlsx, Zeile 12',
+  ].join('\n'),
+  't-wochenbericht': [
+    '**Woche 49:** 4 neue Dateien, 2 offene Punkte, 1 Frist.',
+    '',
+    '- **Neu:** B_GR_EG.pdf (Index E), B_GR_OG1.pdf (Index D), Brandschutzkonzept_B.pdf (v3), Planliste_Einreichung.xlsx (Stand 3)',
+    '- **Offen:** Rückmeldung der TGA zum Raumbuch (Stand 11); Tür TH2 im Grundriss OG1 nachziehen',
+    '- **Frist:** Einreichunterlagen Bauteil B bis 18.12.',
+  ].join('\n'),
+  'r-chat-1': [
+    '**Die Stellplätze reichen:** 44 Stellplätze sind geplant, 42 sind für 42 Wohnungen erforderlich.',
+    '',
+    '- **Erforderlich:** 1 Stellplatz je Wohnung. Fundstelle: Bauordnung Wien, Garagengesetz § 50',
+    '- **Geplant:** 44 Stellplätze, davon 2 barrierefrei. Fundstelle: B_GR_EG.pdf, Raum 0.12',
+  ].join('\n'),
+  't-topo': 'Top 4: Nutzfläche 61,2 m² in der Topo-Liste, 59,8 m² in der Flächenaufstellung. Fundstelle: Flächenaufstellung_Nutzfläche.xlsx, Zeile 7. Alle anderen Tops stimmen überein.',
 }
 
 const LOCI: Record<string, string[]> = {
@@ -369,7 +414,16 @@ export function fixtureRunView(run: TaskRunView): RunView {
     updatedAt: at(active ? 0 : 7),
     ...(active ? {} : { finishedAt: at(7) }),
   }
-  return { runId: run.id, taskId: run.taskId, conversationId: null, messageId: run.runMessageId, status: run.status, ledger }
+  const text = run.status === 'succeeded' ? (REPORTS[run.taskId ?? run.id] ?? null) : null
+  return {
+    runId: run.id,
+    taskId: run.taskId,
+    conversationId: run.conversationId,
+    messageId: run.runMessageId,
+    status: run.status,
+    ledger,
+    report: { text, truncated: false, filedDocumentId: run.filedDocumentId },
+  }
 }
 
 export function installAutomationShim(): void {
@@ -532,6 +586,7 @@ export function installAutomationShim(): void {
         ...runBase,
         id: `r-${Date.now()}`,
         runMessageId: `m-r-${Date.now()}`,
+        conversationId: `c-r-${Date.now()}`,
         taskId: task.id,
         title: task.name,
         status: 'running',

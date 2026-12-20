@@ -2445,7 +2445,6 @@
   "ui/features/skills/lib/skill-document.spec.ts": 412,
   "ui/features/skills/lib/slash-command.spec.ts": 28,
   "ui/features/tasks/components/task-card-hydration.spec.tsx": 483,
-  "ui/features/tasks/components/task-detail.spec.tsx": 1327,
   "ui/features/tasks/components/task-list.spec.tsx": 1332,
   "ui/features/tasks/components/tasks-panel.spec.tsx": 1326,
   "ui/features/tasks/lib/task-view.spec.ts": 389,

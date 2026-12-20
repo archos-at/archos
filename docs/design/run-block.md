@@ -209,26 +209,29 @@ Three surfaces, one organism:
    in the chat store, so everything outside the block — the composer, the
    toolbar's „läuft" pill, the history's row, the delete that stops a live run
    — reads the same account (`chat/lib/session-activity`).
-2. **The Aufträge drawer** (`TaskDetail`). The block again, fetched once through
-   `GET /api/projects/[id]/runs/[runId]` and re-read only when the panel's poll
-   moves the row. Opened rather than folded: the click on the row IS the request
-   to see inside. It yields its own „Im Projekt anzeigen" to the drawer's result
-   button, and keeps a link to the thread beside it — reading a run is not
-   following one, and the drawer must never become the only door.
+2. **The result of a run in Aufgaben** (`RunResult`, on the page of a task and on
+   the page of a run that belongs to no task). The report text stands first,
+   read in place; the block follows it as the account of the work, fetched once
+   through `GET /api/projects/[id]/runs/[runId]` and re-read only when the poll
+   moves the run. Folded unless the run is live: the reader came for the result,
+   and the block is one press away. It yields its own „Im Projekt anzeigen" to
+   the result's „Bericht öffnen", and a link to the thread stands beside it —
+   reading a run is not following one, and this page must never become the only
+   door.
 3. **The card and the index** (`RunBlockLine`), as above.
 
-A fourth rendering was considered and rejected. The drawer used to restate the
-card it was opened from — kind chip, status chip, goal, review reason, error —
-which made the bigger, more deliberate surface say strictly LESS about the run
-than the row that opened it, and put a run's state on the Aufträge tab four
-times. A surface that shows what another surface shows composes the same atoms
+A fourth rendering was considered and rejected. A drawer over the list used to
+restate the card it was opened from — kind chip, status chip, goal, review
+reason, error — which made the bigger, more deliberate surface say strictly LESS
+about the run than the row that opened it, and put a run's state on the Aufträge
+tab four times. The drawer itself is gone since the result is read on the page. A surface that shows what another surface shows composes the same atoms
 or reuses the organism (`apps/workspace/AGENTS.md`); it does not assemble a
 lookalike out of `SheetTitle` and `SectionLabel`.
 
-The drawer keeps those paragraphs for exactly one case: a run from before run
-messages existed, which has no ledger, so they are the only account there is. A
-read that was REFUSED says something different again, and the two must not look
-alike.
+A run from before run messages existed has no ledger and no report: the result
+says there is no report to read, and the page of such a run still names what was
+asked. A read that was REFUSED says something different again, and the two must
+not look alike.
 
 ## What the block never promises
 
@@ -251,5 +254,5 @@ subject. The pill says how long the work took, not how long the reader took.
 `/dev/run-block` shows every state, `?variant=transition` shows the handover as
 the thread sees it, and `?variant=motion` walks a real ledger frame by frame
 through the same fold helpers production uses, so the choreography can be watched
-rather than argued about. `/dev/task-detail` is the block inside the Aufträge
-drawer and `?state=legacy` is the drawer with no run to read.
+rather than argued about. `/dev/automation` shows the block under the result of
+a run, on the page of a task.
