@@ -11,7 +11,6 @@ import {
   OFFICE_SHELF,
   type OperationExample,
   type ShelfKind,
-  type ShelfRoutes,
   type VariantRoutes,
   annotationsOf,
   isDestructiveVariant,
