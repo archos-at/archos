@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { baseKnowledgeTimeOperations } from './catalog/base-knowledge-time'
+import { knowledgeGet } from './catalog/knowledge-operations'
 import { MERGED_ROUTES } from './catalog/merged-routes'
 import { OperationInputError, validateOperationInput } from './dispatch'
 import { inputSchemaOf } from './discovery-input-schema'
@@ -37,6 +38,11 @@ describe('knowledge-get view edition-as-of at the door', () => {
     expect(query.description).toContain('Ask one way only')
     for (const field of ['asOf', 'projectId', 'procedureId'])
       expect(query.properties?.[field]?.description).toContain('Ask one way only')
+  })
+
+  it('names territoryId among the inputs the caller reads for edition-as-of', () => {
+    expect(knowledgeGet.description).toMatch(/`edition-as-of`[^;]*territoryId/)
+    expect(editionAsOf.description).toContain('territoryId')
   })
 
   it('reports a missing way of asking against asOf', () => {
