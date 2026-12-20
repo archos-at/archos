@@ -11,6 +11,7 @@ from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import RemoveMessage
 
+from agent.common.estate_paths import CONTEXT_ROOT
 from agent.common.law_gate import jurisdiction_note
 from agent.common.law_gate import turn_building_law_block
 from agent.common.norm_registry import parcel_note
@@ -20,7 +21,6 @@ from agent.core.deep.context import ChatTurnContext
 from agent.knowledge.project_memory import turn_personal_memory
 from agent.skills.runtime import SkillRuntime
 
-CONTEXT_ROOT = "/context/"
 SKILLS_SECTION = "/skills/"
 
 PERSONAL_MEMORY_KEY = "personal_memory"
@@ -120,7 +120,7 @@ def _proposals(context: ChatTurnContext) -> str:
 
 _NOTES_DOCTRINE = (
     "What was concluded earlier: no law and no confirmed fact; the conversation outranks it, and a correction "
-    "is recorded with `remember`. A note written in this conversation appears here from the next turn on."
+    "is recorded as a memory note. A note written in this conversation appears here from the next turn on."
 )
 
 

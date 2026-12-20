@@ -1,58 +1,107 @@
+export interface ValueRoute {
+  readonly argument: RegExp
+  readonly value: string
+  readonly as: string
+}
+
+export interface ValueName {
+  readonly operation: string
+  readonly discriminator: string
+  readonly value: string
+  readonly positional: string
+  readonly routes?: readonly ValueRoute[]
+}
+
 export interface ToolNames {
-  readonly [pythonTool: string]: string
+  readonly [pythonTool: string]: string | ValueName
+}
+
+const browsing = (value: string, positional: string, routes?: readonly ValueRoute[]): ValueName =>
+  ({ operation: 'files-browse', discriminator: 'how', value, positional, ...(routes ? { routes } : {}) })
+
+const LISTING_ROUTES: readonly ValueRoute[] = [
+  { argument: /\bview\s*[=:]\s*["']?tree["']?/, value: 'tree', as: '' },
+  { argument: /\brevisions_of(?=\s*[=:])/, value: 'revisions', as: 'path' },
+  { argument: /\bfolder(?=\s*[=:])/, value: 'list', as: 'path' },
+]
+
+export const FILES_BROWSE_NAMES: ToolNames = {
+  ls: browsing('list', 'path'),
+  list_files: browsing('list', 'path', LISTING_ROUTES),
+  glob: browsing('glob', 'pattern'),
+  grep: browsing('grep', 'pattern'),
+  read_file: browsing('read', 'path'),
 }
 
 const CALLED = /`?\b([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\(([^()`]*)\)`?/g
 const TICKED = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)*)`/g
 const BARE = /\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b/g
+const NAMED_ARGUMENT = /^\s*[a-z_]+\s*[=:]/
+
+function picked(name: ValueName, value = name.value): string {
+  return `${name.discriminator}: "${value}"`
+}
+
+function routed(name: ValueName, args: string): { value: string; args: string } {
+  let value = name.value
+  let rest = args
+  for (const route of name.routes ?? []) {
+    if (!route.argument.test(rest)) continue
+    if (route.value !== name.value) value = route.value
+    rest = rest.replace(route.argument, route.as).replace(/,\s*,/g, ',').replace(/^\s*,\s*|\s*,\s*$/g, '')
+  }
+  return { value, args: rest }
+}
+
+function calledInput(name: string | ValueName, args: string): string {
+  if (typeof name === 'string') return args
+  const chosen = routed(name, args)
+  const given = chosen.args && !NAMED_ARGUMENT.test(chosen.args) ? `${name.positional}: ${chosen.args}` : chosen.args
+  return [picked(name, chosen.value), ...(given ? [given] : [])].join(', ')
+}
+
+function called(name: string | ValueName, args: string): string {
+  const op = typeof name === 'string' ? name : name.operation
+  const input = calledInput(name, args.trim())
+  return input ? `\`${op}\` with input {${input}}` : `\`${op}\``
+}
+
+function ticked(name: string | ValueName): string {
+  return typeof name === 'string' ? `\`${name}\`` : `\`${name.operation}\` (\`${picked(name)}\`)`
+}
+
+const QUOTED_LINE = /^>/
 
 export function withOperationNames(text: string, names: ToolNames): string {
-  const known = (tool: string): string | undefined => (Object.hasOwn(names, tool) ? names[tool] : undefined)
+  return text
+    .split('\n')
+    .map((line) => (QUOTED_LINE.test(line) ? line : renamedLine(line, names)))
+    .join('\n')
+}
+
+function renamedLine(text: string, names: ToolNames): string {
+  const known = (tool: string): string | ValueName | undefined => (Object.hasOwn(names, tool) ? names[tool] : undefined)
   return text
     .replace(CALLED, (match, tool: string, args: string) => {
-      const op = known(tool)
-      if (!op) return match
-      const input = args.trim()
-      return input ? `\`${op}\` with input {${input}}` : `\`${op}\``
+      const name = known(tool)
+      return name ? called(name, args) : match
     })
     .replace(TICKED, (match, tool: string) => {
-      const op = known(tool)
-      return op ? `\`${op}\`` : match
+      const name = known(tool)
+      return name ? ticked(name) : match
     })
-    .replace(BARE, (match, tool: string) => known(tool) ?? match)
+    .replace(BARE, (match, tool: string) => {
+      const name = known(tool)
+      return name === undefined ? match : typeof name === 'string' ? name : ticked(name)
+    })
 }
 
-const COUNT_LINE = /^Found (\d+) (?:relevant )?document\(s\)([^\n]*)$/m
+export const DEFAULT_EXCERPTS = 6
 
-export function withRankedOrderNote(text: string, groupedByDocument = false): string {
-  if (!COUNT_LINE.test(text)) return text
-  const unit = groupedByDocument ? 'documents' : 'passages'
-  const limit = groupedByDocument ? '' : ' The number of hits is the platform’s configured limit.'
-  return text.replace(
-    COUNT_LINE,
-    `Found $1 ${unit}$2\n(Ranked hits are in the search’s final order, after reranking and the per-document spread. ` +
-      `Each Relevance Score is that passage’s retrieval score, so it does not fall steadily down the list.${limit})`,
-  )
-}
+export const MAX_EXCERPTS = 50
 
-export const HIT_TEXT_BUDGET = 38_000
-
-const HIT_SPLIT = /(?=^--- Result \d+ ---$)/m
-const CUT_NOTE = '\n… [cut to fit the answer; read the whole passage with `passage-read` by its Citation]'
-
-export function fittedHits(text: string, budget: number = HIT_TEXT_BUDGET): string {
-  if (text.length <= budget) return text
-  const [head = '', ...hits] = text.split(HIT_SPLIT)
-  if (hits.length === 0) return text
-  const share = Math.floor((budget - head.length) / hits.length) - CUT_NOTE.length - 2
-  if (share <= 0) return text
-  return head + hits.map((hit) => (hit.length <= share ? hit : shortened(hit, share))).join('')
-}
-
-function shortened(hit: string, share: number): string {
-  const blank = hit.indexOf('\n\n')
-  const meta = blank === -1 ? '' : hit.slice(0, blank + 2)
-  const body = blank === -1 ? hit : hit.slice(blank + 2)
-  const room = Math.max(share - meta.length, 0)
-  return body.length <= room ? hit : `${meta}${body.slice(0, room).trimEnd()}${CUT_NOTE}\n\n`
+export function excerptsOf(value: unknown): number {
+  const asked = typeof value === 'string' && value.trim() !== '' ? Number(value) : value
+  if (typeof asked !== 'number' || !Number.isInteger(asked)) return DEFAULT_EXCERPTS
+  return Math.min(Math.max(asked, 0), MAX_EXCERPTS)
 }

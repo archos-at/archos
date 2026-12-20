@@ -1,0 +1,190 @@
+{
+  "default": {
+    "document": {
+      "run": {
+        "font": "General Sans",
+        "size": 19,
+        "color": "1F2A44"
+      },
+      "paragraph": {
+        "spacing": {
+          "after": 114,
+          "line": 276,
+          "lineRule": "atLeast"
+        }
+      }
+    },
+    "title": {
+      "run": {
+        "font": "General Sans Semibold",
+        "size": 48,
+        "color": "14213D"
+      },
+      "paragraph": {
+        "spacing": {
+          "after": 240,
+          "line": 552,
+          "lineRule": "atLeast"
+        }
+      }
+    },
+    "heading1": {
+      "run": {
+        "font": "General Sans Semibold",
+        "size": 28,
+        "color": "14213D",
+        "bold": false
+      },
+      "paragraph": {
+        "spacing": {
+          "before": 448,
+          "after": 168,
+          "line": 350,
+          "lineRule": "atLeast"
+        },
+        "keepNext": true,
+        "keepLines": true
+      }
+    },
+    "heading2": {
+      "run": {
+        "font": "General Sans Semibold",
+        "size": 22,
+        "color": "14213D",
+        "bold": false
+      },
+      "paragraph": {
+        "spacing": {
+          "before": 352,
+          "after": 132,
+          "line": 286,
+          "lineRule": "atLeast"
+        },
+        "keepNext": true,
+        "keepLines": true
+      }
+    },
+    "heading3": {
+      "run": {
+        "font": "General Sans Semibold",
+        "size": 19,
+        "color": "14213D",
+        "bold": false
+      },
+      "paragraph": {
+        "spacing": {
+          "before": 304,
+          "after": 114,
+          "line": 276,
+          "lineRule": "atLeast"
+        },
+        "keepNext": true,
+        "keepLines": true
+      }
+    },
+    "caption": {
+      "run": {
+        "font": "General Sans",
+        "size": 16,
+        "color": "4A5568",
+        "italics": false,
+        "bold": false
+      },
+      "paragraph": {
+        "spacing": {
+          "before": 80,
+          "after": 190,
+          "line": 224,
+          "lineRule": "atLeast"
+        }
+      }
+    },
+    "hyperlink": {
+      "run": {
+        "color": "14213D",
+        "underline": {
+          "type": "single"
+        }
+      }
+    }
+  },
+  "paragraphStyles": [
+    {
+      "id": "Normal",
+      "name": "Normal",
+      "quickFormat": true,
+      "run": {
+        "font": "General Sans",
+        "size": 19,
+        "color": "1F2A44"
+      },
+      "paragraph": {
+        "spacing": {
+          "after": 114,
+          "line": 276,
+          "lineRule": "atLeast"
+        }
+      }
+    },
+    {
+      "id": "TableHead",
+      "name": "Table Head",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "quickFormat": true,
+      "run": {
+        "font": "General Sans Semibold",
+        "size": 16,
+        "color": "4A5568"
+      },
+      "paragraph": {
+        "spacing": {
+          "before": 0,
+          "after": 0,
+          "line": 276,
+          "lineRule": "atLeast"
+        }
+      }
+    },
+    {
+      "id": "TableText",
+      "name": "Table Text",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "quickFormat": true,
+      "run": {
+        "font": "General Sans",
+        "size": 19,
+        "color": "1F2A44"
+      },
+      "paragraph": {
+        "spacing": {
+          "before": 0,
+          "after": 0,
+          "line": 276,
+          "lineRule": "atLeast"
+        }
+      }
+    },
+    {
+      "id": "TableTotal",
+      "name": "Table Total",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "quickFormat": true,
+      "run": {
+        "font": "General Sans Semibold",
+        "size": 19,
+        "color": "14213D"
+      },
+      "paragraph": {
+        "spacing": {
+          "before": 0,
+          "after": 0,
+          "line": 276,
+          "lineRule": "atLeast"
+        }
+      }
+    }
+  ]
+}

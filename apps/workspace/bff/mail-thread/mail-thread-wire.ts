@@ -121,7 +121,7 @@ export const mailThreadUnfollowQuerySchema = z.object({
 export type MailThreadUnfollowQuery = z.infer<typeof mailThreadUnfollowQuerySchema>
 
 const detachTargetSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('append'), mailThreadId: uuid.describe('From mail-thread-list.') }).strict(),
+  z.object({ action: z.literal('append'), mailThreadId: uuid.describe('From mail-get `view: threads`.') }).strict(),
   z
     .object({
       action: z.literal('create'),

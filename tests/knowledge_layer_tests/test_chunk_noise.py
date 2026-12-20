@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
@@ -22,6 +24,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "ocr_noise"
 
@@ -248,7 +252,7 @@ async def _search(drop_ocr_noise: bool | None, **kwargs) -> str:
 
 
 def _cited_pages(out: str) -> list[str]:
-    return [line.rsplit("p.", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return [key.rsplit("p.", 1)[1] for key in cited_keys(out)]
 
 
 class TestThroughTheTool:
@@ -265,7 +269,7 @@ class TestThroughTheTool:
     async def test_on_the_debris_goes_and_real_passages_take_its_slots(self, harness):
         out = await _search(True, query="Brandabschnitt Gebäudeklasse 5 Wohngebäude")
 
-        assert _cited_pages(out) == ["11", "24", "13", "14"]
+        assert _cited_pages(out) == ["11", "13", "14", "15"]
         assert max(harness.retriever.top_k) == 3 * 4  # headroom, so the freed slots are refilled
         assert out.startswith("Left out 2 passage(s) whose text is OCR debris")
         assert harness.spans[-1]["dropped_as_noise"] == 2

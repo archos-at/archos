@@ -1,0 +1,57 @@
+// @disk-inputs: ../../packages/agent/src/agent/common/merged_routes.json
+/**
+ * @vitest-environment node
+ */
+
+import { resolve } from 'node:path'
+import { describe, it } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
+import { AGENT_OPERATIONS, MERGED_OPERATIONS } from './catalog'
+import { flatFieldsOf } from './flat-input'
+import { type AgentOperation, isShelfRoutes, shelvesOf } from './operation'
+
+const FIXTURE = resolve(__dirname, '../../../../packages/agent/src/agent/common/merged_routes.json')
+
+function routesOf(op: (typeof MERGED_OPERATIONS)[number]): Record<string, string | Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(op.variants).map(([value, routes]) => [
+      value,
+      isShelfRoutes(routes) ? Object.fromEntries(shelvesOf(routes).map(([shelf, route]) => [shelf, route.name])) : routes.name,
+    ]),
+  )
+}
+
+function placesOf(op: AgentOperation): { params?: string[]; query?: string[]; body?: true; renamed?: Record<string, string> } {
+  const known = [...flatFieldsOf(op).known]
+  const plain = (slot: string) => known.filter(([name, field]) => field.slot === slot && field.key === name).map(([name]) => name)
+  const renamed = known.filter(([name, field]) => field.key !== name).map(([name, { slot, key }]) => [name, `${slot}.${key}`])
+  const [params, query] = [plain('params'), plain('query')]
+  return {
+    ...(params.length > 0 ? { params } : {}),
+    ...(query.length > 0 ? { query } : {}),
+    ...(op.body ? { body: true as const } : {}),
+    ...(renamed.length > 0 ? { renamed: Object.fromEntries(renamed) } : {}),
+  }
+}
+
+describe('the route each value of a merged operation runs, as the in-product agent reads it', () => {
+  it('is the committed fixture', () => {
+    const operations = Object.fromEntries(
+      [...MERGED_OPERATIONS]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((op) => [op.name, { discriminator: op.discriminator, defaultValue: op.defaultValue ?? null, routes: routesOf(op) }]),
+    )
+    const generated =
+      JSON.stringify(
+        {
+          comment:
+            'Written by apps/workspace/bff/agent-api/merged-routes-fixture.spec.ts from MERGED_OPERATIONS. Read by agent/common/merged_routes.py. Regenerate with `task generate`.',
+          operations,
+          places: Object.fromEntries(AGENT_OPERATIONS.map((op) => [op.name, placesOf(op)])),
+        },
+        null,
+        2,
+      ) + '\n'
+    expectGenerated(FIXTURE, generated)
+  })
+})

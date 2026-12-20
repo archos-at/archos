@@ -57,8 +57,8 @@ stored or migrated before the first slice is useful.
 * **`look` reads characters only.** A look at a PDF page returns the figures
   whose centre lies inside its crop, as printed, each with its place, and the
   sheet's size. No path is walked for a look.
-* **Printed text is quoted text.** The lines reach the model inside the passage
-  fence (`common/passage_fence.py`); a licensed page's lines only inside its
+* **Printed text is quoted text.** The lines reach the model with `> ` in
+  front of each (`common/quoted_lines.py`); a licensed page's lines only inside its
   licensed hit (ADR-0164); never on the look card.
 * **A figure is whole or absent.** One whose centre lies outside the crop is
   left out, never cut. A raised final digit stays in its figure.
@@ -85,7 +85,7 @@ stored or migrated before the first slice is useful.
   went through that binding, so `run_drawing_measure` refuses a call the turn
   stated no `pdf` for (`common/turn_file_kinds.turn_states`), before it
   resolves a file. Deep research does not list the tool.
-* **A file cannot stall a turn or speak outside the fence.** The engine's work
+* **A file cannot stall a turn or speak outside the quote.** The engine's work
   runs off the event loop under a 30 s limit; a region with more than 2,000
   numeric figures is not checked figure by figure and stays uncorroborated. A
   string the file wrote that lands in a sentence of ours (a region's name, a
@@ -118,7 +118,7 @@ follow it, the object and form matrices, and that `read_characters` walks no pat
 `test_sheet_figures.py` holds reading order („185“, not „581“), the raised
 digit and the four rotations; `test_sheet_crop_text.py` the whole-or-absent
 rule and the bound. `packages/agent/tests/tools/look/test_printed_text.py`
-holds the fence, the licensed path and the card. The import contract
+holds the quote, the licensed path and the card. The import contract
 `agent-knowledge-port` holds the package boundary, with one stated exception
 (`agent.tools.drawings.sheet_source` imports the reader).
 `packages/agent/tests/tools/drawings/test_drawing_measure.py` holds the scoped
@@ -164,3 +164,13 @@ call states it (`statedKinds`), because the door checked the entitlement before
 it. The calibration operations stay shut on the door for another reason: an
 outside agent would set a person's scale without the card the chat agent's
 proposal shows.
+
+## Amendment (2026-12-15): a region look shows the box with its surroundings
+
+A look at a region renders the box grown on each side by 20 % of its side or 3 %
+of the page's side, whichever is more (`tools/look/place_look.py` `context_of`),
+with the box outlined in blue and the rest lightened. A thing the box cuts reaches
+the model whole, and the text no longer tells it to say that something lies
+outside the box (#2181). The frame of every value stays the box asked for: the
+printed text, the card, the citation place, the glow and `note_look` carry the box,
+never the context.

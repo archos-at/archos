@@ -309,6 +309,21 @@ describe('the right-click menus (v13)', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /Annotate here/ }))
     expect(await screen.findByTestId('review-draft')).toBeInTheDocument()
   })
+
+  it('follows the tool in hand, as the open file’s menu does: with C taken, annotate here or put it down', async () => {
+    serve([view({ id: 'ann_1' })])
+    render(<Host />)
+    await screen.findByTestId('review-row')
+    const sheet = await sheetOf()
+
+    fireEvent.keyDown(window, { key: 'c' })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    fireEvent.contextMenu(sheet, { clientX: 200, clientY: 300 })
+    const menu = await screen.findByTestId('review-sheet-menu')
+    expect(within(menu).getByRole('menuitem', { name: /Annotate here/ })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: /Cancel/ })).toHaveTextContent('Esc')
+    expect(within(menu).queryByRole('menuitem', { name: /Copy link to this spot/ })).toBeNull()
+  })
 })
 
 describe('pins that would cover each other', () => {

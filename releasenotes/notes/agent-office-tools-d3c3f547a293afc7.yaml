@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now finds project mail, the knowledge, the
+    office's base knowledge, the office's own setup, design systems and saved
+    searches in fourteen tools instead of more than seventy: mail-get reads
+    a project's address, held mail and filed threads in one place. It finds
+    them more often when you ask in German, and the tools it used before still
+    work.

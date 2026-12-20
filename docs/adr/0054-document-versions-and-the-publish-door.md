@@ -638,3 +638,12 @@ any document a person chooses to send for review. A background run that files
 its result without a person at hand (a task's report, a deep-research report)
 still files a `draft` and submits it to the person who asked, because nobody
 has signed it off.
+
+## Update 2026-12-15: review is a round, and a stale draft waits for a yes
+
+[ADR-0222](0222-review-is-a-round-and-a-stale-draft-waits-for-a-yes.md) amends
+this record. A version is stored as `draft`, `published`, `superseded` or
+`discarded`; review is the `document_version_reviews` round, and the states
+above are its derived standing. `approved` and the `publish` of an approved
+version are gone. Filing or approving a draft begun before the current version
+waits for a person's yes (409 `stale_draft`).

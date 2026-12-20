@@ -14,7 +14,7 @@ import type { ComposerSubject } from '@/features/chat/types'
 import { DOCUMENT_VERSION_STATES, type DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { documentFilesHref } from '../lib/document-question'
 
-const SUBJECT_SHELVES = ['project', 'office_shelf', 'session'] as const
+const SUBJECT_SHELVES = ['project', 'office_shelf', 'personal', 'session'] as const
 
 interface DocumentSubjectStatus {
   filename?: string

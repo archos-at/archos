@@ -2,30 +2,23 @@ from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import scope as search_scope
 
 NO_PAGE_CHUNKS = {"chunking": {"$ne": "page"}}
+NO_CHANGE_DOCUMENTS = {"doc_class": {"$nin": ["oib_aenderung"]}}
 
 
 class TestBaseCollectionFilters:
-    def test_page_chunks_are_excluded_even_when_nothing_is_configured(self):
-        config = KnowledgeRetrievalConfig(collection_name="base_corpus")
-        assert search_scope.base_collection_filters(config, None) == NO_PAGE_CHUNKS
+    def test_page_chunks_and_change_documents_are_left_out_of_a_rule_question(self):
+        assert search_scope.base_collection_filters(None) == {"$and": [NO_PAGE_CHUNKS, NO_CHANGE_DOCUMENTS]}
 
-    def test_exclusions_become_nin_clause_sorted_and_deduped(self):
-        config = KnowledgeRetrievalConfig(collection_name="base_corpus", exclude_file_names=["b.pdf", "a.pdf", "b.pdf"])
-        assert search_scope.base_collection_filters(config, None) == {
-            "$and": [NO_PAGE_CHUNKS, {"file_name": {"$nin": ["a.pdf", "b.pdf"]}}]
-        }
+    def test_a_change_question_reads_the_change_documents(self):
+        assert search_scope.base_collection_filters(None, changes=True) == NO_PAGE_CHUNKS
 
-    def test_caller_filters_are_anded_with_the_page_exclusion(self):
-        config = KnowledgeRetrievalConfig(collection_name="base_corpus")
+    def test_caller_filters_are_anded_with_both_exclusions(self):
         caller = {"content_type": "text"}
-        assert search_scope.base_collection_filters(config, caller) == {"$and": [NO_PAGE_CHUNKS, caller]}
+        assert search_scope.base_collection_filters(caller) == {"$and": [NO_PAGE_CHUNKS, NO_CHANGE_DOCUMENTS, caller]}
 
-    def test_caller_filters_anded_with_exclusions(self):
-        config = KnowledgeRetrievalConfig(collection_name="base_corpus", exclude_file_names=["x.pdf"])
+    def test_caller_filters_are_anded_with_the_page_exclusion_of_a_change_question(self):
         caller = {"content_type": "text"}
-        assert search_scope.base_collection_filters(config, caller) == {
-            "$and": [NO_PAGE_CHUNKS, {"file_name": {"$nin": ["x.pdf"]}}, caller]
-        }
+        assert search_scope.base_collection_filters(caller, changes=True) == {"$and": [NO_PAGE_CHUNKS, caller]}
 
 
 class TestBaseCollectionProfileRouting:

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react'
 import type { BaseKnowledgeEntry } from '@/adapters/api/base-knowledge-client'
-import { FilePreviewDialog, fileItemFromStatus, type FileItem } from '@/features/documents/file-preview'
+import { fileItemFromStatus, useFilePreviewStore, type FileItem } from '@/features/documents/file-preview'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { StandardFacts } from './standard-facts'
@@ -19,11 +19,11 @@ interface StandardFileProps {
 
 type StatusBody = Parameters<typeof fileItemFromStatus>[0]
 
-export function StandardFile({ entry, canManage, onClose, onManage, onOpenEdition, onChanged, onUnavailable }: StandardFileProps): JSX.Element {
+export function StandardFile({ entry, canManage, onClose, onManage, onOpenEdition, onChanged, onUnavailable }: StandardFileProps): JSX.Element | null {
   const [file, setFile] = useState<FileItem | null>(null)
   const documentId = entry.documentId
-  const fallback = useRef({ fileName: entry.fileName, entryId: entry.id, onUnavailable })
-  fallback.current = { fileName: entry.fileName, entryId: entry.id, onUnavailable }
+  const latest = useRef({ entry, canManage, onClose, onManage, onOpenEdition, onChanged, onUnavailable })
+  latest.current = { entry, canManage, onClose, onManage, onOpenEdition, onChanged, onUnavailable }
 
   useEffect(() => {
     let cancelled = false
@@ -34,36 +34,55 @@ export function StandardFile({ entry, canManage, onClose, onManage, onOpenEditio
         const body = (await response.json()) as Partial<StatusBody>
         if (cancelled) return
         setFile({
-          ...fileItemFromStatus({ ...body, id: documentId, filename: body.filename ?? fallback.current.fileName } as StatusBody),
-          baseKnowledgeEntryId: fallback.current.entryId,
+          ...fileItemFromStatus({ ...body, id: documentId, filename: body.filename ?? latest.current.entry.fileName } as StatusBody),
+          baseKnowledgeEntryId: latest.current.entry.id,
         })
       })
-      .catch(() => !cancelled && fallback.current.onUnavailable())
+      .catch(() => !cancelled && latest.current.onUnavailable())
     return () => {
       cancelled = true
     }
   }, [documentId])
 
-  if (!file) {
-    return (
-      <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent showCloseButton={false} mobilePresentation="none" className="w-auto p-6" aria-describedby={undefined} data-testid="standard-file-loading">
-          <DialogTitle className="sr-only">{entry.fileName}</DialogTitle>
-          <Spinner size="lg" />
-        </DialogContent>
-      </Dialog>
+  useEffect(() => {
+    if (!file) return
+    const facts = (
+      <StandardFacts
+        entry={entry}
+        canManage={canManage}
+        onManage={() => latest.current.onManage()}
+        onOpenEdition={(entryId) => latest.current.onOpenEdition(entryId)}
+        onChanged={(changed) => latest.current.onChanged(changed)}
+      />
     )
-  }
+    useFilePreviewStore.getState().reveal(file, {
+      scope: 'officeShelf',
+      shelf: 'office_shelf',
+      canManage,
+      detailsLead: facts,
+      onDeleted: () => latest.current.onChanged(null),
+    })
+  }, [file, entry, canManage])
+
+  useEffect(() => {
+    if (!file) return
+    const unsubscribe = useFilePreviewStore.subscribe((state, previous) => {
+      if (previous.file?.id === file.id && state.file?.id !== file.id) latest.current.onClose()
+    })
+    return () => {
+      unsubscribe()
+      const preview = useFilePreviewStore.getState()
+      if (preview.file?.id === file.id && preview.mode === 'modal' && !preview.handoff) preview.close()
+    }
+  }, [file])
+
+  if (file) return null
   return (
-    <FilePreviewDialog
-      file={file}
-      onClose={onClose}
-      scope="officeShelf"
-      canManage={canManage}
-      onDeleted={() => onChanged(null)}
-      detailsLead={
-        <StandardFacts entry={entry} canManage={canManage} onManage={onManage} onOpenEdition={onOpenEdition} onChanged={onChanged} />
-      }
-    />
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent showCloseButton={false} mobilePresentation="none" className="w-auto p-6" aria-describedby={undefined} data-testid="standard-file-loading">
+        <DialogTitle className="sr-only">{entry.fileName}</DialogTitle>
+        <Spinner size="lg" />
+      </DialogContent>
+    </Dialog>
   )
 }

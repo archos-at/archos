@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Any
 
-from agent.common.citation_collector import note_citations
 from agent.common.estate_paths import action_place
+from agent.common.quoted_lines import one_line
 from knowledge_layer import stored_pages
 
 from .files import EstateFile
@@ -74,7 +74,8 @@ def _directory_message(path: str) -> str:
 def _model_message(file: EstateFile) -> str:
     return (
         f"{file.path} is a building model (IFC), not a text: its numbers are measured, not read. "
-        f'`ifc_query` and `ifc_measure` answer from it (document="{file.row.file_name}").'
+        "`bim-model-query` and `ifc-measure`, through `call_operation`, answer from it "
+        f'(document="{file.row.file_name}").'
     )
 
 
@@ -88,14 +89,17 @@ def _empty_message(file: EstateFile) -> str:
 def _rebuilt_line(text: stored_pages.PageText) -> str:
     if not text.rebuilt:
         return ""
-    return "Rebuilt from the index; page breaks inside a passage are approximate."
+    return (
+        "Rebuilt from the search index, because the stored file could not be read now: this is the current version "
+        "as last indexed, and page breaks inside a passage are approximate."
+    )
 
 
 def _read_preamble(file: EstateFile, text: stored_pages.PageText, served: Sequence[stored_pages.Page]) -> str:
     numbers = [page.number for page in served]
     what = f"page {numbers[0]}" if len(numbers) == 1 else f"pages {pages_label(numbers)}"
     count = f" of {text.page_count}" if text.page_count else ""
-    lines = [f"{file.path}, {what}{count}. Each block is one citable passage; cite its Citation line."]
+    lines = [f"{one_line(file.path)}, {what}{count}."]
     if rebuilt := _rebuilt_line(text):
         lines.append(rebuilt)
     scans = [page.number for page in served if page.source == stored_pages.SOURCE_OCR]
@@ -134,7 +138,7 @@ def _read_trailer(
     if outline:
         lines.append(outline)
     elif not text.rebuilt and len(numbers) == 1 and len(wanted) == 1 and file.paged:
-        lines.append("pages= reads further; clause= reads one Punkt.")
+        lines.append("pages= reads further; clause= reads one clause.")
     return "\n".join(lines)
 
 
@@ -210,7 +214,9 @@ def licensed_passage_sources(
     return terms, [text for text in texts if text]
 
 
-def _page_hit(file: EstateFile, page: stored_pages.Page, *, budget: int, paged: bool = True) -> Any:
+def _page_hit(
+    file: EstateFile, page: stored_pages.Page, *, budget: int, paged: bool = True, version: Any = None
+) -> Any:
     from agent.common.grounding_block import GroundingHit
     from agent.common.source_kinds import parse_shelf
     from knowledge_layer.search import _citation_key_for
@@ -239,6 +245,7 @@ def _page_hit(file: EstateFile, page: stored_pages.Page, *, budget: int, paged: 
         body_truncated=truncated,
         path=file.path,
         licence=file_licence(file.row),
+        version=version,
     )
 
 
@@ -246,9 +253,11 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
     from agent.common.grounding_block import GroundingHit
     from agent.common.licensed_text import licence_from_metadata
     from agent.common.source_kinds import parse_shelf
+    from agent.common.source_records import SourceVersion
     from knowledge_layer.search import _CHUNK_TRUNCATE_CHARS
     from knowledge_layer.search import _citation_key_for
     from knowledge_layer.search import _hit_provenance
+    from knowledge_layer.search import cut_at_word
 
     shelf = parse_shelf(file.row.shelf)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
@@ -271,10 +280,11 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
         provenance=_hit_provenance(chunk),
         stored_image_index=None,
         status_note=None,
-        body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
+        body=cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if truncated else content,
         body_truncated=truncated,
         path=file.path,
         licence=licence_from_metadata(chunk.metadata) or file_licence(file.row),
+        version=SourceVersion.indexed(chunk.metadata, shelf),
     )
 
 
@@ -294,5 +304,4 @@ def _render(hits: tuple[Any, ...], *, preamble: str, notices: Sequence[str], tra
             trailer=trailer,
         )
     )
-    note_citations(hits)
     return ToolOutput(text=text, hits=hits, status="ok")

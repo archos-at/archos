@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
@@ -21,6 +21,23 @@ vi.mock('@/lib/personal-memory/service', () => ({
   createPersonalMemoryItem: vi.fn(),
   clearPersonalMemory: vi.fn(),
 }))
+const acting = vi.hoisted(() => ({
+  agent: false,
+  turn: undefined as { conversationId: string; answerMessageId: string | null } | undefined,
+}))
+vi.mock('@/lib/agent-api/acting-session', () => ({
+  actingReaderIsAgent: () => acting.agent,
+  actingTurn: () => acting.turn,
+}))
+const temporary = vi.hoisted(() => ({ conversations: new Set<string>() }))
+vi.mock('@/lib/conversations/temporary', async () => {
+  const { TemporaryConversationError } = await import('@/lib/api/errors')
+  return {
+    requireConversationKeepsMemory: vi.fn(async (id: string | null | undefined) => {
+      if (id && temporary.conversations.has(id)) throw new TemporaryConversationError()
+    }),
+  }
+})
 
 import { SessionRequiredError } from '@/lib/api/errors'
 import { requireAuthorizedSession } from '@/lib/auth/require-auth'
@@ -126,6 +143,57 @@ describe('POST /api/user/memory', () => {
     await post({ kind: 'profile', content: 'x', userId: 'user_2', organizationId: 'org_2', provenanceType: 'agent' })
 
     expect(createPersonalMemoryItem).toHaveBeenCalledWith(OWNER, { kind: 'profile', content: 'x', provenanceType: 'user' })
+  })
+})
+
+describe('POST /api/user/memory from the agent, acting as the person', () => {
+  const ANSWER = '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
+
+  beforeEach(() => {
+    acting.agent = true
+    acting.turn = { conversationId: 's_chat', answerMessageId: ANSWER }
+    temporary.conversations.clear()
+    vi.mocked(createPersonalMemoryItem).mockResolvedValue({ item: NOTE, created: true } as never)
+  })
+
+  it('keeps the agent’s note with the turn’s conversation and answer, never the body’s', async () => {
+    const response = await post({ kind: 'preference', content: 'Answers in short paragraphs.', provenanceType: 'distillation' })
+
+    expect(response.status).toBe(201)
+    expect(createPersonalMemoryItem).toHaveBeenCalledWith(OWNER, {
+      kind: 'preference',
+      content: 'Answers in short paragraphs.',
+      provenanceType: 'distillation',
+      sourceConversationId: 's_chat',
+      sourceMessageId: ANSWER,
+    })
+    expect((await post({ kind: 'preference', content: 'x', sourceMessageId: ANSWER })).status).toBe(400)
+    expect((await post({ kind: 'preference', content: 'x', pinned: true })).status).toBe(400)
+  })
+
+  it('defaults the provenance to agent, and says when the person already held the note', async () => {
+    vi.mocked(createPersonalMemoryItem).mockResolvedValue({ item: NOTE, created: false } as never)
+
+    const response = await post({ kind: 'profile', content: 'Im Büro für Brandschutz zuständig.' })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).created).toBe(false)
+    expect(createPersonalMemoryItem).toHaveBeenCalledWith(OWNER, expect.objectContaining({ provenanceType: 'agent' }))
+  })
+
+  it('keeps nothing from a temporary conversation (403 TEMPORARY_CONVERSATION)', async () => {
+    temporary.conversations.add('s_chat')
+
+    const response = await post({ kind: 'preference', content: 'Answers in short paragraphs.' })
+
+    expect(response.status).toBe(403)
+    expect((await response.json()).code).toBe('TEMPORARY_CONVERSATION')
+    expect(createPersonalMemoryItem).not.toHaveBeenCalled()
+  })
+
+  afterAll(() => {
+    acting.agent = false
+    acting.turn = undefined
   })
 })
 

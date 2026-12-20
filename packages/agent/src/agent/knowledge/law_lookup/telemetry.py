@@ -49,6 +49,7 @@ def _span_context(question: str, address: Address, trace: LookupTrace, passages:
         "tool": tool,
         "normalized_query": re.sub(r"\s+", " ", question or "").strip().casefold(),
         "documents_fetched": len(trace.fetched),
+        "documents_failed": len(trace.failed),
         "deterministic": address.has_section,
         "source": trace.source,
         "source_revision": trace.source_revision,

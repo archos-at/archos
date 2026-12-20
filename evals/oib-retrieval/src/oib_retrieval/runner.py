@@ -123,10 +123,8 @@ class ArmRun:
     short_rankings: int
 
 
-def _apply_production_filter(
-    ranked: list[tuple[str, int]], excluded: frozenset[str], depth: int
-) -> tuple[list[tuple[str, int]], bool]:
-    kept = [unit for unit in ranked if unit[0] not in excluded]
+def _apply_production_filter(ranked: list[tuple[str, int]], depth: int) -> tuple[list[tuple[str, int]], bool]:
+    kept = [unit for unit in ranked if not corpus.is_change_document(unit[0])]
     return kept, len(kept) < depth
 
 
@@ -162,7 +160,7 @@ def run_arm(
         }
         for channel, ranked in raw.items():
             unfiltered[channel].append(ranked)
-            kept, was_short = _apply_production_filter(ranked, settings.exclude_file_names, max(metrics.K_VALUES))
+            kept, was_short = _apply_production_filter(ranked, max(metrics.K_VALUES))
             if was_short and len(ranked) >= max(metrics.K_VALUES):
                 short += 1
             rankings[channel].append(kept)
@@ -353,10 +351,10 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"\nProduction settings read from configs/config_oib_openrouter.yml: top_k={settings.top_k}, "
         f"max_chunks_per_document={settings.max_chunks_per_document}, "
-        f"{len(settings.exclude_file_names)} excluded file names. "
-        f"Retrieval scores are reported AFTER that query-time exclusion; forbidden@{PARITY_K} is reported on "
+        "change documents (doc_class oib_amendment) left out as production leaves them out of a rule question. "
+        f"Retrieval scores are reported AFTER that exclusion; forbidden@{PARITY_K} is reported on "
         "the UNFILTERED ranking, because that is the only place it can be measured — with the filter on it is "
-        "structurally zero and tells nobody whether the list is still complete.",
+        "structurally zero and tells nobody whether every change document is still classed as one.",
         file=stream,
     )
 

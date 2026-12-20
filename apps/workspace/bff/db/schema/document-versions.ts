@@ -12,9 +12,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import {
+  DOCUMENT_REVIEW_OUTCOMES,
   DOCUMENT_SUBMIT_ACTORS,
   DOCUMENT_VERSION_ORIGINS,
   DOCUMENT_VERSION_STATES,
+  type DocumentReviewOutcome,
   type DocumentSubmitActor,
   type DocumentVersionOrigin,
   type DocumentVersionState,
@@ -24,6 +26,7 @@ import { documents } from './documents'
 export { DOCUMENT_VERSION_STATES, type DocumentVersionState }
 export { DOCUMENT_SUBMIT_ACTORS, type DocumentSubmitActor }
 export { DOCUMENT_VERSION_ORIGINS, type DocumentVersionOrigin }
+export { DOCUMENT_REVIEW_OUTCOMES, type DocumentReviewOutcome }
 
 const STATE_LIST = sql.raw(DOCUMENT_VERSION_STATES.map((state) => `'${state}'`).join(', '))
 
@@ -60,6 +63,10 @@ export const documentVersions = pgTable(
     titleBlockIssuedOn: date('title_block_issued_on', { mode: 'string' }),
     createdBy: text('created_by').notNull(),
     originConversationId: text('origin_conversation_id'),
+    createdByActor: text('created_by_actor').$type<DocumentSubmitActor>().notNull().default('human'),
+    createdInConversationId: text('created_in_conversation_id'),
+    baseVersionId: uuid('base_version_id'),
+    restoredFromVersionId: uuid('restored_from_version_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -82,6 +89,10 @@ export const documentVersions = pgTable(
       foreignColumns: [documents.id],
     }).onDelete('cascade'),
     stateKnown: check('document_versions_state_known', sql`${table.state} IN (${STATE_LIST})`),
+    createdByActorKnown: check(
+      'document_versions_created_by_actor_known',
+      sql`${table.createdByActor} IN ('human', 'agent')`
+    ),
     submitActorKnown: check(
       'document_versions_submitted_by_actor_known',
       sql`${table.submittedByActor} IN ('human', 'agent')`
@@ -116,9 +127,6 @@ export const documentVersionsRelations = relations(documentVersions, ({ one }) =
 export type DocumentVersion = typeof documentVersions.$inferSelect
 export type NewDocumentVersion = typeof documentVersions.$inferInsert
 
-export const DOCUMENT_REVIEW_OUTCOMES = ['requested', 'approved', 'changes_requested', 'rejected'] as const
-export type DocumentReviewOutcome = (typeof DOCUMENT_REVIEW_OUTCOMES)[number]
-
 export const documentVersionReviews = pgTable(
   'document_version_reviews',
   {
@@ -134,6 +142,8 @@ export const documentVersionReviews = pgTable(
     decidedBy: text('decided_by'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     comment: text('comment'),
+    decidedContentHash: text('decided_content_hash'),
+    requestedInConversationId: text('requested_in_conversation_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({

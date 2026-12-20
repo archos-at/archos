@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from agent.common.edition_bindings import PENDING_RULES
 from agent.common.knowledge_context import EDITION_ROLES
 from agent.common.knowledge_context import FRESHNESS
 from agent.common.knowledge_context import GATE_STATES
@@ -32,12 +33,17 @@ READ_ENUMS: dict[str, tuple[str, ...]] = {
     "/properties/uses/items/properties/textStatus/anyOf/0": TEXT_STATUSES,
     "/properties/uses/items/properties/freshness": FRESHNESS,
     "/properties/uses/items/properties/labels/items": USE_LABELS,
+    "/properties/editions/items/properties/bindings/items/properties/transition/properties/pending": PENDING_RULES,
+    "/properties/editions/items/properties/periods/items/properties/transition/properties/pending": PENDING_RULES,
 }
 
 UNREAD_ENUMS: dict[str, str] = {
     "/properties/gate/properties/reason/anyOf/0": "the agent answers a site_unknown gate the same for either reason",
     "/properties/gate/properties/leaves/items/properties/certainty": (
         "the gate already says what an unverified site may claim"
+    ),
+    "/properties/gate/properties/leaves/items/properties/basis": (
+        "a basis with no words of its own is worded as the bare place"
     ),
     "/properties/gate/properties/leaves/items/properties/coverage/anyOf/0": (
         "kept as the first leaf's coverage token, never branched on"
@@ -67,13 +73,13 @@ READ_KEYS: dict[str, str] = {
     "undetermined": "undetermined",
     "sources": "sources",
     "sourcesDropped": "sources_dropped",
+    "editions": "editions",
 }
 
 IGNORED_KEYS: dict[str, str] = {}
 
 IGNORED_USE_KEYS: dict[str, str] = {
     "connectsBy": "stated in the chain text; the role already carries its correction",
-    "title": "named in the chain text; the page's law list shows it where a work has no designation",
 }
 
 DERIVED_USE_FIELDS: dict[str, str] = {
@@ -115,6 +121,16 @@ def test_every_property_of_a_use_is_read_or_named_as_ignored() -> None:
     read = {DERIVED_USE_FIELDS.get(field.name, _camel(field.name)) for field in dataclasses.fields(EditionUse)}
     sent = set(CONTEXT["properties"]["uses"]["items"]["properties"])
     assert sorted(sent) == sorted(read | set(IGNORED_USE_KEYS))
+
+
+def test_every_property_of_an_edition_is_read() -> None:
+    from agent.common.edition_bindings import EditionBinding
+    from agent.common.edition_bindings import EditionBindings
+
+    edition = CONTEXT["properties"]["editions"]["items"]
+    assert sorted(edition["properties"]) == sorted(_camel(field.name) for field in dataclasses.fields(EditionBindings))
+    binding = edition["properties"]["bindings"]["items"]
+    assert sorted(binding["properties"]) == sorted(_camel(field.name) for field in dataclasses.fields(EditionBinding))
 
 
 def test_every_property_of_a_route_is_read() -> None:

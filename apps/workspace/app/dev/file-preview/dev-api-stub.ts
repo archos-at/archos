@@ -7,7 +7,7 @@ import { FIRE_SAFETY_PAGES, ROOM_PROGRAMME_PAGES, searchHitPages } from './pdf-p
 import { REVIEW_VERSIONS } from './review-fixtures'
 import { SITE_PHOTO_SVG, photoAnnotationsAnswer, sitePhotoCheckAnswer, sitePhotoJpeg } from './photo-fixtures'
 import { SETTLING_FIXTURE, settlingReads, settlingStatus } from './settling-preview'
-import { CSV_BODY, MARKDOWN_BODY, TEXT_BODY } from './text-fixtures'
+import { CSV_BODY, MARKDOWN_BODY, MARKDOWN_MARKS, TEXT_BODY } from './text-fixtures'
 import { MAIL_ATTACHMENT_FILE, MAIL_ATTACHMENT_VERSIONS, MAIL_PROJECT_ID, MAIL_THREAD_FILE, MAIL_THREAD_MARKDOWN, MAIL_THREAD_VERSIONS, MAIL_THREAD_VIEW } from './mail-fixtures'
 
 const PAGE_SVG =
@@ -44,6 +44,12 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (photoMarks) return photoMarks
       if (/\/api\/documents\/dev-photo[a-z-]*\/preview$/.test(url)) {
         return Response.json({ url: SITE_PHOTO_SVG })
+      }
+      if (/\/api\/documents\/dev-doc-md\/annotations$/.test(url) && (init?.method ?? 'GET') === 'GET') {
+        return Response.json({ annotations: MARKDOWN_MARKS, canAnnotate: true })
+      }
+      if (/\/api\/documents\/dev-doc-office-converted\/annotations$/.test(url)) {
+        return Response.json({ annotations: [], canAnnotate: true, canMeasure: true })
       }
       const officeMatch = /\/api\/documents\/dev-doc-(office-[a-z]+)\/preview$/.exec(url)
       if (officeMatch?.[1] === 'office-converting') {

@@ -10,6 +10,7 @@ import TYPST_COMPILER from "./typst-compiler.wasm";
 import TYPST_FILES from "./typst-files.bin";
 import { LIMITS, WORKSPACE_ROOT } from "./limits.js";
 import { BadRequest, parseRunRequest } from "./request.js";
+import { isOfficeFile, withoutDirectoryEntries } from "./zip.js";
 
 const MiB = 1024 * 1024;
 const SCRIPT_FILE = /\.(c|m)?(j|t)sx?$/;
@@ -38,6 +39,20 @@ export function renameSpecifiers(source) {
     renamed = renamed.replace(new RegExp(`(\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\bimport\\s+)(["'\`])${escaped}\\2`, "g"), `$1$2${name}$2`);
   }
   return renamed;
+}
+
+const OWN_TOOLS = /\b(?:const|let|var|function|class)\s+(?:tools\b|\{[^}]*\btools\b[^}]*\}\s*=)/;
+
+export function withTools(source, tools) {
+  if (tools.length === 0 || quoted(source, TOOLS_MODULE) || OWN_TOOLS.test(source) || !/\btools\b/.test(source)) return source;
+  return `import { tools } from "${TOOLS_MODULE}"; ${source}`;
+}
+
+export function importable(file) {
+  if (!SCRIPT_FILE.test(file.path)) return file.bytes;
+  const text = decoder.decode(file.bytes);
+  const renamed = renameSpecifiers(text);
+  return renamed === text ? file.bytes : new TextEncoder().encode(renamed);
 }
 
 const BINARY_MODULE = "export default null;";
@@ -152,7 +167,8 @@ export class Runner extends DurableObject {
   async fetch(request) {
     let run;
     try {
-      run = parseRunRequest(await request.json());
+      const asked = parseRunRequest(await request.json());
+      run = { ...asked, source: withTools(asked.source, asked.tools) };
     } catch (error) {
       if (error instanceof BadRequest || error instanceof SyntaxError) return json(400, { error: error.message });
       throw error;
@@ -178,9 +194,10 @@ async function runIn(ws, run) {
   const sent = new Map();
   await ws.fs.mkdir(WORKSPACE_ROOT, { recursive: true });
   for (const file of run.files) {
+    const bytes = importable(file);
     await ws.fs.mkdir(file.path.slice(0, file.path.lastIndexOf("/")), { recursive: true });
-    await ws.fs.writeFile(file.path, file.bytes);
-    sent.set(file.path, await sha256(file.bytes));
+    await ws.fs.writeFile(file.path, bytes);
+    sent.set(file.path, await sha256(bytes));
   }
   const outcome = await execute(ws, run);
   const collected = await collectChanged(ws, sent);
@@ -227,8 +244,9 @@ async function collectChanged(ws, sent) {
     if (entry.type !== "file") continue;
     const path = entry.path.startsWith("/") ? entry.path : `${WORKSPACE_ROOT}/${entry.path}`;
     present.add(path);
-    const bytes = new Uint8Array(await new Response(await ws.fs.readFile(path)).arrayBuffer());
-    if (sent.get(path) === (await sha256(bytes))) continue;
+    const stored = new Uint8Array(await new Response(await ws.fs.readFile(path)).arrayBuffer());
+    if (sent.get(path) === (await sha256(stored))) continue;
+    const bytes = isOfficeFile(path) ? withoutDirectoryEntries(stored) : stored;
     total += bytes.byteLength;
     if (total > LIMITS.maxOutputBytes) {
       return { error: `The files the run wrote exceed ${LIMITS.maxOutputBytes} bytes; none are returned.` };

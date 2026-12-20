@@ -2,13 +2,19 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
-import re
 from collections.abc import Iterator
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
+
+from agent.common.edition_bindings import EditionBindings
+from agent.common.edition_bindings import parse_editions
+from agent.common.wire_values import day_of
+from agent.common.wire_values import public_url_of
+from agent.common.wire_values import strings_of
+from agent.common.wire_values import text_of
 
 if TYPE_CHECKING:
     from agent.project_context import RequestContext
@@ -96,6 +102,9 @@ class EditionUse:
     role_since: str | None = None
     language: str | None = None
     text_status: str | None = None
+    title: str | None = None
+    related_edition_id: str | None = None
+    scope_terms: tuple[str, ...] = ()
 
 
 MAX_SOURCES = 8
@@ -116,6 +125,8 @@ class KnowledgeContext:
     coverage: str | None = None
     site_country: str | None = None
     site_assumed: bool = False
+    site_basis: str | None = None
+    site_places: tuple[str, ...] = ()
     chains: dict[str, tuple[str, ...]] = field(default_factory=dict)
     packs: dict[str, int] = field(default_factory=dict)
     retrieval_countries: frozenset[str] = frozenset()
@@ -127,6 +138,7 @@ class KnowledgeContext:
     undetermined: tuple[str, ...] = ()
     sources: tuple[LawSource, ...] = ()
     sources_dropped: tuple[str, ...] = ()
+    editions: tuple[EditionBindings, ...] = ()
 
     @property
     def withholds_law(self) -> bool:
@@ -136,20 +148,12 @@ class KnowledgeContext:
 UNAVAILABLE = KnowledgeContext(gate="knowledge_unavailable")
 
 
-def _strings(value: object) -> tuple[str, ...]:
-    return tuple(item for item in value if isinstance(item, str)) if isinstance(value, list) else ()
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value.strip() else None
-
-
 def _source_refs(raw: object) -> tuple[SourceRef, ...]:
     items = raw if isinstance(raw, list) else []
     return tuple(
         SourceRef(scheme=item["scheme"], value=item["value"].strip())
         for item in items
-        if isinstance(item, dict) and _text(item.get("scheme")) and _text(item.get("value"))
+        if isinstance(item, dict) and text_of(item.get("scheme")) and text_of(item.get("value"))
     )
 
 
@@ -158,68 +162,59 @@ def _scope_unsettled(raw: object) -> bool:
         return False
     if not isinstance(raw, dict):
         return True
-    return raw.get("verdict") != "applies" or bool(_strings(raw.get("open")))
-
-
-_ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
-def _day(value: object) -> str | None:
-    return value if isinstance(value, str) and _ISO_DAY.fullmatch(value) else None
+    return raw.get("verdict") != "applies" or bool(strings_of(raw.get("open")))
 
 
 def _route(raw: object) -> UseRoute | None:
     if not isinstance(raw, dict):
         return None
-    work_id = _text(raw.get("workId"))
+    work_id = text_of(raw.get("workId"))
     if work_id is None:
         return None
     return UseRoute(
         work_id=work_id,
-        designation=_text(raw.get("designation")),
-        edition_label=_text(raw.get("editionLabel")),
-        provision=_text(raw.get("provision")),
+        designation=text_of(raw.get("designation")),
+        edition_label=text_of(raw.get("editionLabel")),
+        provision=text_of(raw.get("provision")),
     )
 
 
 def _language(value: object) -> str | None:
-    text = _text(value)
+    text = text_of(value)
     return text.strip() if text and len(text.strip()) <= 35 else None
-
-
-def _public_url(value: object) -> str | None:
-    text = _text(value)
-    return text if text and text.startswith("https://") and len(text) <= 2000 else None
 
 
 def _use(raw: object) -> EditionUse | None:
     if not isinstance(raw, dict):
         return None
-    work_id, role, via = _text(raw.get("workId")), raw.get("role"), raw.get("via")
+    work_id, role, via = text_of(raw.get("workId")), raw.get("role"), raw.get("via")
     if work_id is None or role not in EDITION_ROLES or via not in ROUTE_VIAS:
         return None
     qualifier = raw.get("qualifier")
     return EditionUse(
         work_id=work_id,
-        edition_id=_text(raw.get("editionId")),
+        edition_id=text_of(raw.get("editionId")),
         role=str(role),
         via=str(via),
         qualifier=qualifier if qualifier in QUALIFIERS else None,
-        corpus_files=_strings(raw.get("corpusFiles")),
-        designation=_text(raw.get("designation")),
-        edition_label=_text(raw.get("editionLabel")),
-        issuer=_text(raw.get("issuer")),
+        corpus_files=strings_of(raw.get("corpusFiles")),
+        designation=text_of(raw.get("designation")),
+        edition_label=text_of(raw.get("editionLabel")),
+        issuer=text_of(raw.get("issuer")),
         source_refs=_source_refs(raw.get("sourceRefs")),
         scope_unsettled=_scope_unsettled(raw.get("applicability")),
-        date=_day(raw.get("date")),
+        date=day_of(raw.get("date")),
         freshness=raw.get("freshness") if raw.get("freshness") in FRESHNESS else None,
-        last_checked_at=_day(raw.get("lastCheckedAt")),
-        labels=tuple(label for label in _strings(raw.get("labels")) if label in USE_LABELS),
-        source_url=_public_url(raw.get("sourceUrl")),
+        last_checked_at=day_of(raw.get("lastCheckedAt")),
+        labels=tuple(label for label in strings_of(raw.get("labels")) if label in USE_LABELS),
+        source_url=public_url_of(raw.get("sourceUrl")),
         route=_route(raw.get("route")),
-        role_since=_day(raw.get("roleSince")),
+        role_since=day_of(raw.get("roleSince")),
         language=_language(raw.get("language")),
         text_status=raw.get("textStatus") if raw.get("textStatus") in TEXT_STATUSES else None,
+        title=text_of(raw.get("title")),
+        related_edition_id=text_of(raw.get("relatedEditionId")),
+        scope_terms=strings_of(raw.get("scopeTerms")),
     )
 
 
@@ -254,7 +249,7 @@ def _sources(value: object) -> tuple[LawSource, ...]:
         LawSource(key=item["key"], revision_id=item["revisionId"], country=item["country"], config=item["config"])
         for item in items[:MAX_SOURCES]
         if isinstance(item, dict)
-        and all(_text(item.get(name)) for name in ("key", "revisionId", "country"))
+        and all(text_of(item.get(name)) for name in ("key", "revisionId", "country"))
         and isinstance(item.get("config"), dict)
     )
 
@@ -266,7 +261,7 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
     if not isinstance(gate, dict) or gate.get("state") not in GATE_STATES:
         return UNAVAILABLE
     retrieval = raw.get("retrieval")
-    countries = _strings(retrieval.get("countries")) if isinstance(retrieval, dict) else None
+    countries = strings_of(retrieval.get("countries")) if isinstance(retrieval, dict) else None
     if countries is None:
         return UNAVAILABLE
     leaves = [leaf for leaf in gate.get("leaves") or [] if isinstance(leaf, dict)][:MAX_LEAVES]
@@ -274,7 +269,9 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
     site_country = leaves[0].get("country") if leaves and isinstance(leaves[0].get("country"), str) else None
     site_assumed = bool(leaves) and leaves[0].get("certainty") == "unverified"
     chains_raw = raw.get("chains")
-    chains = {str(leaf): _strings(chain) for leaf, chain in chains_raw.items()} if isinstance(chains_raw, dict) else {}
+    chains = (
+        {str(leaf): strings_of(chain) for leaf, chain in chains_raw.items()} if isinstance(chains_raw, dict) else {}
+    )
     packs = {
         pack["packId"]: pack["seq"]
         for pack in (raw.get("packs") or [])[:MAX_PACKS]
@@ -282,13 +279,15 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
     }
     raw_uses = raw.get("uses")
     uses = tuple(use for use in map(_use, raw_uses[:MAX_USES] if isinstance(raw_uses, list) else []) if use)
-    text = _text(raw.get("text"))
+    text = text_of(raw.get("text"))
     return KnowledgeContext(
         gate=str(gate["state"]),
         reason=gate.get("reason") if isinstance(gate.get("reason"), str) else None,
         coverage=coverage,
         site_country=site_country,
         site_assumed=site_assumed,
+        site_basis=text_of(leaves[0].get("basis")) if leaves else None,
+        site_places=strings_of(leaves[0].get("places")) if leaves else (),
         chains=chains,
         packs=packs,
         retrieval_countries=frozenset(countries),
@@ -296,10 +295,11 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
         uses=uses,
         text=text[:MAX_TEXT_CHARS] if text else None,
         date=raw.get("date") if isinstance(raw.get("date"), str) else None,
-        updated_since_last_answer=_strings(raw.get("updatedSinceLastAnswer"))[:MAX_PACKS],
+        updated_since_last_answer=strings_of(raw.get("updatedSinceLastAnswer"))[:MAX_PACKS],
         undetermined=_undetermined(raw.get("undetermined")),
         sources=_sources(raw.get("sources")),
-        sources_dropped=_strings(raw.get("sourcesDropped"))[:MAX_SOURCES],
+        sources_dropped=strings_of(raw.get("sourcesDropped"))[:MAX_SOURCES],
+        editions=parse_editions(raw.get("editions")),
     )
 
 
@@ -412,6 +412,25 @@ def binding_editions() -> frozenset[str]:
     return frozenset(use.edition_id for use in context.uses if use.role == "binding" and use.edition_id)
 
 
+_door_editions: contextvars.ContextVar[tuple[EditionBindings, ...]] = contextvars.ContextVar(
+    "_door_editions", default=()
+)
+
+
+@contextlib.contextmanager
+def door_editions(editions: tuple[EditionBindings, ...]) -> Iterator[None]:
+    token = _door_editions.set(editions)
+    try:
+        yield
+    finally:
+        _door_editions.reset(token)
+
+
+def editions_in_reach() -> tuple[EditionBindings, ...]:
+    context = _turn_knowledge_context.get()
+    return context.editions if context is not None and context.editions else _door_editions.get()
+
+
 def base_corpus_readable() -> bool | None:
     countries = corpus_countries()
     return None if countries is UNSCOPED else bool(countries)
@@ -494,14 +513,29 @@ ASSUMED_SITE_NOTE = (
 )
 
 
+OFFICE_SITE_NOTE = (
+    "No project site is stated, so the law is read for {place}, the office's default place. That is no project's "
+    "site: say once that the answer holds for {place}, and that a project elsewhere has its own law. Never call a "
+    "rule binding for a project here."
+)
+
+
+def _site_note(context: KnowledgeContext) -> str | None:
+    if not context.site_assumed or not gate_policy(context.gate).may_bind:
+        return None
+    if context.site_basis != "office":
+        return ASSUMED_SITE_NOTE
+    return OFFICE_SITE_NOTE.format(place=context.site_places[0] if context.site_places else "one place")
+
+
 def gate_note(context: KnowledgeContext) -> str | None:
     note = _GATE_NOTES.get(context.gate)
     covered = covered_sentences(context.retrieval_countries)
     lines = [note.format(country=context.site_country or "the site's country", covered=covered)] if note else []
     if note:
         lines.append(WEB_IS_INFORMATION)
-    if context.site_assumed and gate_policy(context.gate).may_bind:
-        lines.append(ASSUMED_SITE_NOTE)
+    if site := _site_note(context):
+        lines.append(site)
     return "\n\n".join(lines) or None
 
 

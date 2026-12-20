@@ -16,7 +16,8 @@ export const sheetRevisionOperations = [
     summary: 'List the revisions of a sheet',
     description:
       'Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review ' +
-      '(`dueOn` open, `closedAt` closed, null none) and what it `brought`.',
+      '(`dueOn` open, `closedAt` closed, null none) and what it `brought`: `changes` the differences its comparison found, ' +
+      'as document-revision-get `view: changes` counts them.',
     method: 'GET',
     path: '/api/documents/[id]/revisions',
     params: documentParams,
@@ -25,12 +26,12 @@ export const sheetRevisionOperations = [
     load: () => import('@/app/api/documents/[id]/revisions/route'),
   },
   {
-    name: 'document-revision-get',
+    name: 'document-revision-state-get',
     domain: 'review',
     links: 'document',
     summary: 'Read one revision of a sheet as it stood',
     description:
-      'Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an annotation-list id.',
+      'Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an issue-get id.',
     method: 'GET',
     path: '/api/documents/[id]/revisions/[versionId]',
     params: documentParams.extend({ versionId: z.string() }),
@@ -75,7 +76,7 @@ export const sheetRevisionOperations = [
     links: 'document',
     summary: 'Answer whether a document is the next revision of another',
     description:
-      'Ask the person first. `yes` links every sheet of document-revision-question-get, which compares them and carries open annotations; ' +
+      'Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; ' +
       '`no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, ' +
       '`revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.',
     method: 'POST',

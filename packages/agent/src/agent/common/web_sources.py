@@ -218,8 +218,12 @@ def _shelf_works() -> Iterator[HeldWork]:
         from agent.knowledge.inventory import get_norm_families
     except ImportError:  # a standalone distribution without the agent's knowledge package
         return
-    file_names = [file_name for family in get_norm_families() or () for file_name in family.files]
-    titled = ((file_name, guess_display_title(file_name)) for file_name in file_names)
+    rows = (
+        (file_name, stored)
+        for family in get_norm_families() or ()
+        for file_name, stored in zip(family.files, family.titles or ("",) * len(family.files), strict=True)
+    )
+    titled = ((file_name, stored or guess_display_title(file_name)) for file_name, stored in rows)
     yield from (_shelf_work(file_name, title) for file_name, title in titled if title)
 
 

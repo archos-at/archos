@@ -14,7 +14,7 @@ const documentParams = z.object({
 })
 
 const minutesParams = documentParams.extend({
-  minutesId: z.string().describe('The minutes id, from review-meeting-get `minutes`.'),
+  minutesId: z.string().describe('The minutes id, from review-get `view: meeting` (`minutes`).'),
 })
 
 export const reviewMeetingOperations = [
@@ -34,7 +34,7 @@ export const reviewMeetingOperations = [
     name: 'review-meeting-proposal-get',
     domain: 'review',
     summary: 'Propose the sheets and people for a meeting',
-    description: 'The sheets with open items in this project and the people in their rounds, as review-meeting-start would take them.',
+    description: 'The sheets with open items in this project and the people in their rounds, as review-change `act: meeting-start` would take them.',
     method: 'GET',
     path: '/api/documents/[id]/review/meeting/proposal',
     params: documentParams,
@@ -59,7 +59,7 @@ export const reviewMeetingOperations = [
     name: 'review-meeting-change',
     domain: 'review',
     summary: 'Change who is present, or end the meeting',
-    description: 'Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with review-minutes-save.',
+    description: 'Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with `act: minutes-save`.',
     method: 'PATCH',
     path: '/api/documents/[id]/review/meeting',
     params: documentParams,

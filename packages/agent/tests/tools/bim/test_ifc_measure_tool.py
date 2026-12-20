@@ -11,9 +11,10 @@ from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 
+from agent.common.bff_http import SignedEnvelope
 from agent.common.files_contract import File
-from agent.knowledge.bim_query import BimQueryRejectedError
-from agent.knowledge.bim_query import BimQueryUnavailableError
+from agent.knowledge.ifc_spatial_client import ModelSourceRejectedError
+from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
 from agent.knowledge.ifc_spatial_client import ModelTooLargeError
 from agent.knowledge.ifc_spatial_client import ModelUnreadableError
 from agent.knowledge.ifc_spatial_client import SpatialEngineUnavailableError
@@ -25,6 +26,7 @@ from agent.tools.bim.measure_register import OPERATIONS
 from agent.tools.bim.measure_register import UNAVAILABLE_TEXT
 from agent.tools.bim.measure_register import _build_call
 from agent.tools.bim.measure_register import _measured_count
+from agent.tools.bim.measure_register import _measurement_sources
 from agent.tools.bim.measure_register import _provenance_line
 from agent.tools.bim.measure_register import _rejected_text
 from agent.tools.bim.measure_register import _render
@@ -32,8 +34,8 @@ from agent.tools.bim.measure_register import _render_answer
 from agent.tools.bim.measure_register import _render_unresolved
 from agent.tools.bim.measure_register import _unrunnable_text
 from agent.tools.bim.measurement_evidence import MEASUREMENT_EVIDENCE_PREFIX
-from agent.tools.bim.measurement_evidence import result_carries_measurement
 
+ENVELOPE = SignedEnvelope(header="envelope-header", signature="envelope-sig")
 MODEL_SOURCE = {"resolved": True, "model": {"modelId": "m1"}, "source": {"fileId": FILE_ID}}
 STORED_MODEL = File(
     id=FILE_ID, created="2026-12-01T00:00:00Z", home="project_p1", media="application/x-step", size=64, sha256="ab" * 32
@@ -87,11 +89,11 @@ class TestBuildCall:
 
         for name, text in DISTANCE_MODES.items():
             assert "what a lichte Breite check needs" not in text, name
-        assert "NOT a lichte Breite" in DISTANCE_MODES["horizontal"]
-        assert "NOT a lichte Höhe" in DISTANCE_MODES["vertical"]
+        assert "Not a clear width" in DISTANCE_MODES["horizontal"]
+        assert "Not a clear height" in DISTANCE_MODES["vertical"]
         assert "clearWidth" in DISTANCE_MODES["horizontal"]
         assert "clearHeight" in DISTANCE_MODES["vertical"]
-        assert "BOUNDING BOXES" in DISTANCE_MODES["min"]
+        assert "bounding boxes" in DISTANCE_MODES["min"]
 
     def test_the_mode_error_does_not_repeat_the_wrong_advice(self):
         answer = build(operation="distance", global_id="a", other_global_id="b", mode="diagonal")
@@ -652,7 +654,7 @@ class TestOnlyAQuantityCountsAsAMeasurement:
 
     def test_a_topology_lookup_does_not_grant_grounding_through_the_trailer(self):
         rendered = _render("relations", dict(self.RELATIONS))
-        assert result_carries_measurement(rendered) is False
+        assert _measurement_sources("relations", dict(self.RELATIONS), source=None, detail="") == []
         assert f"{MEASUREMENT_EVIDENCE_PREFIX} 0" in rendered
 
     @pytest.mark.parametrize(
@@ -727,14 +729,14 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
 
     @pytest.mark.parametrize("operation", sorted(PAYLOADS))
     def test_suppressing_the_trailer_still_grants_no_grounding(self, operation):
-        assert result_carries_measurement(_render(operation, self.PAYLOADS[operation])) is False
+        assert _measurement_sources(operation, self.PAYLOADS[operation], source=None, detail="") == []
 
     def test_a_measuring_operation_still_states_its_count(self):
         rendered = _render(
             "measure",
             {"value": 2.48, "unit": "m", "tolerance": 0.005, "provenance": "computed", "decidable": True},
         )
-        assert result_carries_measurement(rendered) is True
+        assert f"{MEASUREMENT_EVIDENCE_PREFIX} 1 value" in rendered
 
     def test_relations_keeps_its_trailer_on_purpose(self):
         assert "relations" not in NON_MEASURING_OPERATIONS
@@ -748,26 +750,26 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
 
 class TestAConversationWithoutAProjectIsRefusedBeforeTheNetwork:
     def test_both_halves_of_the_bim_surface_say_the_same_thing(self):
+        from agent.tools.bim.failures import NO_PROJECT_TEXT as shared_text
         from agent.tools.bim.measure_register import NO_PROJECT_TEXT as measure_text
-        from agent.tools.bim.register import NO_PROJECT_TEXT as query_text
 
-        assert measure_text is query_text
+        assert measure_text is shared_text
 
     def test_it_forbids_the_retry_that_used_to_burn_the_turn(self):
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         assert "Do not retry" in NO_PROJECT_TEXT
         assert "no argument to this tool can fix it" in NO_PROJECT_TEXT
 
     def test_it_tells_the_user_what_to_actually_do(self):
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         assert "not attached to a project" in NO_PROJECT_TEXT
         assert "inside the project" in NO_PROJECT_TEXT
         assert "Do not state anything about the building" in NO_PROJECT_TEXT
 
     def test_it_is_not_the_same_message_as_a_real_rejection(self):
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         assert NO_PROJECT_TEXT != _rejected_text("Unrecognized key(s): 'storeys'")
         assert NO_PROJECT_TEXT != UNAVAILABLE_TEXT
@@ -838,15 +840,15 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         assert "not an outage" in text and "waiting does not help" in text
         assert text != UNAVAILABLE_TEXT
         assert "ask for the limit to be raised" in text
-        assert "ifc_query" in text
+        assert "bim-model-query" in text
         assert "Do not estimate dimensions" in text
 
     def test_it_is_still_an_unavailable_error_so_old_handlers_hold(self):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
         from agent.knowledge.ifc_spatial_client import ModelTooLargeError
 
         error = ModelTooLargeError(310 * 1024 * 1024, 100 * 1024 * 1024)
-        assert isinstance(error, BimQueryUnavailableError)
+        assert isinstance(error, ModelSourceUnavailableError)
         assert error.model_bytes == 310 * 1024 * 1024
         assert "310 MB" in str(error)
 
@@ -885,6 +887,9 @@ class TestAnEngineRefusalKeepsItsReason:
 
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
+        monkeypatch.setattr(
+            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+        )
         monkeypatch.setattr(client, "_engine", lambda: (None, []))
         monkeypatch.setattr(client, "model_file", lambda *_: STORED_MODEL)
         monkeypatch.setattr(client, "_download", lambda *_: b"")
@@ -945,7 +950,7 @@ class TestAnEngineRefusalKeepsItsReason:
         assert outcome == "model_unreadable"
         assert reason in answer
         assert "not an outage" in answer
-        assert not result_carries_measurement(answer)
+        assert MEASUREMENT_EVIDENCE_PREFIX not in answer
         assert self.SPILLED not in answer
 
     def test_a_reason_that_runs_on_does_not_reach_the_agent_whole(self, monkeypatch):
@@ -999,7 +1004,7 @@ class TestTheModelIsFetchedFromTheFileService:
     def test_a_download_cut_short_reads_as_the_outage_it_is(self, service, arrived):
         service.hold(data=arrived, stated_size=5845)
 
-        with pytest.raises(BimQueryUnavailableError) as raised:
+        with pytest.raises(ModelSourceUnavailableError) as raised:
             self._fetch()
 
         assert service.reads == 1
@@ -1019,7 +1024,7 @@ class TestTheModelIsFetchedFromTheFileService:
     def test_a_file_the_service_does_not_give_reads_as_an_outage(self, service, monkeypatch, arrange):
         arrange(service, monkeypatch)
 
-        with pytest.raises(BimQueryUnavailableError) as raised:
+        with pytest.raises(ModelSourceUnavailableError) as raised:
             self._fetch()
 
         assert service.reads == 0
@@ -1034,7 +1039,7 @@ class TestTheModelIsFetchedFromTheFileService:
     def test_a_source_that_names_no_file_is_never_fetched(self, service, source):
         from agent.knowledge import ifc_spatial_client as client
 
-        with pytest.raises(BimQueryUnavailableError):
+        with pytest.raises(ModelSourceUnavailableError):
             client.model_file(ORGANISATION, {"resolved": True, "model": {"modelId": "m1"}, "source": source})
 
         assert service.asked == []
@@ -1065,7 +1070,7 @@ class TestUnavailableIsNotRejected:
 
     def test_a_missing_engine_is_not_reported_as_a_broken_model(self):
         assert "not installed" in ENGINE_UNAVAILABLE_TEXT
-        assert "ifc_query" in ENGINE_UNAVAILABLE_TEXT
+        assert "bim-model-query" in ENGINE_UNAVAILABLE_TEXT
 
     def test_an_id_that_is_not_in_the_model_is_a_correctable_mistake(self):
         text = _unrunnable_text("Bauteil 0xyz ist in diesem Modell nicht enthalten")
@@ -1100,30 +1105,30 @@ class TestTheSourceClientDrawsTheSameDistinction:
         )
 
     def test_a_correctable_400_is_a_rejection(self, monkeypatch):
-        from agent.knowledge.bim_query import BimQueryRejectedError
+        from agent.knowledge.ifc_spatial_client import ModelSourceRejectedError
         from agent.knowledge.ifc_spatial_client import resolve_model_source
 
         self._raise(monkeypatch, self._http_error(400, {"error": "modelName must not be empty"}))
-        with pytest.raises(BimQueryRejectedError) as caught:
-            resolve_model_source(organization_id="org", project_id="p", model_name=" ")
+        with pytest.raises(ModelSourceRejectedError) as caught:
+            resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE, model_name=" ")
         assert "modelName" in str(caught.value)
 
     @pytest.mark.parametrize("status", [401, 403, 429, 500, 503])
     def test_everything_else_is_unavailable(self, monkeypatch, status):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
         from agent.knowledge.ifc_spatial_client import resolve_model_source
 
         self._raise(monkeypatch, self._http_error(status, {"error": "nope"}))
-        with pytest.raises(BimQueryUnavailableError):
-            resolve_model_source(organization_id="org", project_id="p")
+        with pytest.raises(ModelSourceUnavailableError):
+            resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
 
     def test_a_missing_service_token_never_reaches_the_network(self, monkeypatch):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
         from agent.knowledge.ifc_spatial_client import resolve_model_source
 
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-        with pytest.raises(BimQueryUnavailableError):
-            resolve_model_source(organization_id="org", project_id="p")
+        with pytest.raises(ModelSourceUnavailableError):
+            resolve_model_source(organization_id="org", project_id="p", envelope=ENVELOPE)
 
     def test_a_model_is_addressed_by_project_and_file_name_never_by_uuid(self, monkeypatch):
         from agent.knowledge.ifc_spatial_client import resolve_model_source
@@ -1151,12 +1156,14 @@ class TestTheSourceClientDrawsTheSameDistinction:
             type("O", (), {"open": staticmethod(opener)})(),
         )
 
-        result = resolve_model_source(organization_id="org-1", project_id="p-1", model_name="V3")
+        result = resolve_model_source(organization_id="org-1", project_id="p-1", envelope=ENVELOPE, model_name="V3")
 
         assert sent["url"].endswith("/api/internal/bim/source")
         assert sent["body"] == {"organizationId": "org-1", "projectId": "p-1", "modelName": "V3"}
         assert "modelId" not in sent["body"]
         assert sent["headers"]["X-internal-token"] == "test-token"
+        assert sent["headers"]["X-request-context"] == "envelope-header"
+        assert sent["headers"]["X-request-context-sig"] == "envelope-sig"
         assert result["reason"] == "no_models"
 
 
@@ -1177,9 +1184,14 @@ class TestTheModelIsOpenedForTheOfficeThatAsks:
         )
         monkeypatch.setattr(measure_register, "call_spatial_tool", lambda handle, name, args: {"handle": handle})
 
-        source, payload, handle = measure_register._run("org-1", "proj-1", "Haus-A", "briefing", {})
+        source, payload, handle = measure_register._run("org-1", "proj-1", ENVELOPE, "Haus-A", "briefing", {})
 
-        assert asked == {"organization_id": "org-1", "project_id": "proj-1", "model_name": "Haus-A"}
+        assert asked == {
+            "organization_id": "org-1",
+            "project_id": "proj-1",
+            "envelope": ENVELOPE,
+            "model_name": "Haus-A",
+        }
         assert opened == [("org-1", MODEL_SOURCE)]
         assert (source, payload, handle) == (MODEL_SOURCE, {"handle": "h"}, "h")
 
@@ -1263,11 +1275,11 @@ class TestTheSameModelIsParsedOncePerProcess:
         assert served.reads == 1
 
     def test_a_model_one_office_opened_is_not_handed_to_another_office(self, engine, served):
-        from agent.knowledge.bim_query import BimQueryUnavailableError
+        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
 
         engine.open_model(ORGANISATION, self._source())
 
-        with pytest.raises(BimQueryUnavailableError):
+        with pytest.raises(ModelSourceUnavailableError):
             engine.open_model("org_other", self._source())
 
         assert [asked.headers["x-organization-id"] for asked in served.asked] == [
@@ -1391,7 +1403,7 @@ class TestTheDescriptionDescribesTheRealTool:
     def test_it_tells_the_agent_to_call_the_briefing_first(self):
         description, _ = self._description_and_parameters()
 
-        assert "CALL 'briefing' FIRST" in description
+        assert "Call operation='briefing' first" in description
         assert "copied verbatim" in description
         assert "BLIND" in description
 
@@ -1401,33 +1413,41 @@ class TestTheDescriptionDescribesTheRealTool:
         assert "declared" in description
         assert "gemessen" in description
         assert "vermutlich" in description
-        assert "NEVER write a computed number as something the model states" in description
+        assert "a computed number is never the model's statement" in description
 
     def test_it_explains_that_undecidable_is_about_the_export(self):
         description, _ = self._description_and_parameters()
 
-        assert "'decidable: false' is NOT an error" in description
+        assert "'decidable: false' is not an error" in description
         assert "missing.remedy" in description
         assert "what the architect changes in their CAD" in description
 
     def test_it_forbids_arithmetic_and_reading_numbers_off_a_drawing(self):
         description, _ = self._description_and_parameters()
 
-        assert "NEVER recompute, round, convert or extrapolate" in description
-        assert "NEVER read a measurement off a" in description
+        assert "no rounding, unit change or extrapolation" in description
+        assert "never for reading a measurement off" in description
+
+    def test_a_declared_quantity_is_read_and_other_arithmetic_runs_in_execute(self):
+        from agent.core.prompt import PROMPTS_DIR
+
+        description, _ = self._description_and_parameters()
+
+        assert "is read as declared and never summed from its rooms" in description
+        assert "with `execute` from the data a tool returned" in (PROMPTS_DIR / "chat_static_deep.md").read_text()
 
     def test_it_states_what_the_expensive_calls_cost_before_they_are_made(self):
         description, _ = self._description_and_parameters()
 
-        assert "COST" in description
-        assert "opensTo" in description
-        assert "speculatively" in description
+        assert "'briefing', 'find_elements' and 'element' are instant" in description
+        assert "the first geometric call or relation on a model takes seconds" in description
 
     def test_it_says_which_tool_the_metadata_questions_belong_to(self):
         description, _ = self._description_and_parameters()
+        first = description[: description.index(". ")]
 
-        assert "NOT a replacement for ifc_query" in description
-        assert "Reach for it first" in description
+        assert "bim-model-query" in first and "only the geometry tells" in first
+        assert "a number the file does not state" in description
 
 
 class TestTheRefusalPutsTheEnginesPhraseAfterAColon:
@@ -1805,7 +1825,7 @@ class TestTheSchemaIsWhatTheModelActuallySees:
         description = self._wire_schema()["properties"]["measure"]["description"]
 
         assert "lichte Raumhöhe" in description
-        assert "NOT the height of the space solid" in description
+        assert "Not the height of the space solid" in description
         for name in ("clearHeight", "turningCircle", "egressPath"):
             assert f"{name} —" in description
 
@@ -1835,7 +1855,7 @@ class TestTheSchemaIsWhatTheModelActuallySees:
             assert word not in schema, f"the input schema applies a clause: {word!r}"
 
         assert "Gebäudeklasse" in schema, "the sentence that refuses the class went missing"
-        assert "Returns a HEIGHT and never a class" in schema
+        assert "Returns a height and never a class" in schema
         assert schema.count("Applies no threshold") == 2
 
 
@@ -2056,6 +2076,9 @@ class TestTheToolBody:
 
         monkeypatch.setattr(measure_register, "get_organization_id_from_context", lambda: "org-1")
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: "proj-1")
+        monkeypatch.setattr(
+            measure_register, "get_request_envelope_from_context", lambda: (ENVELOPE.header, ENVELOPE.signature)
+        )
 
     @staticmethod
     def _measure(monkeypatch, run, **arguments) -> tuple[str, str]:
@@ -2076,12 +2099,22 @@ class TestTheToolBody:
 
     def test_no_project_is_refused_and_traced_before_the_model_is_touched(self, monkeypatch):
         from agent.tools.bim import measure_register
-        from agent.tools.bim.register import NO_PROJECT_TEXT
+        from agent.tools.bim.failures import NO_PROJECT_TEXT
 
         monkeypatch.setattr(measure_register, "get_project_id_from_context", lambda: None)
         assert self._measure(monkeypatch, lambda *_: pytest.fail("ran"), operation="briefing") == (
             NO_PROJECT_TEXT,
             "no_project",
+        )
+
+    def test_no_signed_request_context_is_refused_and_traced_before_the_model_is_touched(self, monkeypatch):
+        from agent.tools.bim import measure_register
+        from agent.tools.bim.failures import NO_ENVELOPE_TEXT
+
+        monkeypatch.setattr(measure_register, "get_request_envelope_from_context", lambda: (None, None))
+        assert self._measure(monkeypatch, lambda *_: pytest.fail("ran"), operation="briefing") == (
+            NO_ENVELOPE_TEXT,
+            "no_envelope",
         )
 
     def test_a_call_the_builder_refuses_is_traced_as_rejected(self, monkeypatch):
@@ -2092,10 +2125,10 @@ class TestTheToolBody:
     @pytest.mark.parametrize(
         "raised,outcome,expected",
         [
-            (BimQueryRejectedError("nope"), "rejected", "problem with the arguments"),
+            (ModelSourceRejectedError("nope"), "rejected", "problem with the arguments"),
             (ModelTooLargeError(900 * 1024**2, 512 * 1024**2), "model_too_large", "too large"),
             (ModelUnreadableError("Diese Datei ist leer."), "model_unreadable", "Diese Datei ist leer."),
-            (BimQueryUnavailableError("down"), "service_unavailable", UNAVAILABLE_TEXT),
+            (ModelSourceUnavailableError("down"), "service_unavailable", UNAVAILABLE_TEXT),
             (SpatialEngineUnavailableError(), "engine_unavailable", ENGINE_UNAVAILABLE_TEXT),
             (SpatialToolError("Bauteil 0xyz nicht enthalten"), "rejected", "find_elements"),
         ],
@@ -2128,5 +2161,5 @@ class TestTheToolBody:
             measure="clearHeight",
         )
         assert answer.startswith("Model: haus.ifc · handle abc\ngemessen (±0.005 m): 2.700 m")
-        assert result_carries_measurement(answer)
+        assert f"{MEASUREMENT_EVIDENCE_PREFIX} 1 value" in answer
         assert outcome == "resolved"

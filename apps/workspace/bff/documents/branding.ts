@@ -125,6 +125,26 @@ function fillTemplate(template: string, values: TemplateValues): string {
   )
 }
 
+function aiDisclosureOf(locale: Locale, organization: string | undefined): string {
+  const disclose = translatorFor(answerExportCopy, locale, 'aiDisclosure')
+  return organization ? disclose('withOrganization', { organization }) : disclose('withoutOrganization')
+}
+
+export type DocumentOpening = Pick<DocumentBranding, 'headerLine' | 'aiDisclosure'>
+
+export function platformOpenings(product: string, organization: string): DocumentOpening[] {
+  return locales.flatMap((locale) => {
+    const { header, headerWithoutOrganization } = PLATFORM_DOCUMENT_BRANDING.copy[locale]
+    return [
+      { template: header, named: organization },
+      { template: headerWithoutOrganization, named: undefined },
+    ].map(({ template, named }) => ({
+      headerLine: fillTemplate(template, { product, organization: named }),
+      aiDisclosure: aiDisclosureOf(locale, named).replaceAll(PRODUCT_NAME, product),
+    }))
+  })
+}
+
 interface OrganizationBrandingSettings {
   override: DocumentBrandingOverride | null
   defaultLocale: Locale | null
@@ -182,7 +202,6 @@ export async function resolveDocumentBranding(
   const template = branding.copy[locale] ?? branding.copy[defaultLocale]
 
   const organization = input.organizationName?.trim()
-  const disclose = translatorFor(answerExportCopy, locale, 'aiDisclosure')
   const values: TemplateValues = { product: template.productName, organization }
 
   return {
@@ -197,8 +216,6 @@ export async function resolveDocumentBranding(
     disclaimer: fillTemplate(template.disclaimer, values),
     logo: branding.logo,
     aiGeneratorName: AI_GENERATOR_NAME,
-    aiDisclosure: organization
-      ? disclose('withOrganization', { organization })
-      : disclose('withoutOrganization'),
+    aiDisclosure: aiDisclosureOf(locale, organization),
   }
 }

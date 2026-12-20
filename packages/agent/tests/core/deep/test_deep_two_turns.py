@@ -19,9 +19,9 @@ def _shape(message) -> tuple:
 async def test_turn_one_stays_in_turn_two_unchanged_and_the_prefix_is_byte_identical():
     model = ScriptedChatModel(
         script=[
-            AIMessage(content="", tool_calls=[{"name": "web_search_tool", "args": {"query": "GK 4"}, "id": "c1"}]),
+            AIMessage(content="", tool_calls=[{"name": "web_search", "args": {"query": "GK 4"}, "id": "c1"}]),
             AIMessage(content="Höchstens 40 m."),
-            AIMessage(content="", tool_calls=[{"name": "web_search_tool", "args": {"query": "GK 5"}, "id": "c2"}]),
+            AIMessage(content="", tool_calls=[{"name": "web_search", "args": {"query": "GK 5"}, "id": "c2"}]),
             AIMessage(content="Auch höchstens 40 m."),
         ]
     )

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { isTapeDocument, measurePath, measureRequestSchema, measureResponseSchema } from './wire'
+import { measurePath, measureRequestSchema, measureResponseSchema } from './wire'
 
 const accepts = (input: unknown) => measureRequestSchema.safeParse(input).success
 
@@ -101,10 +101,8 @@ describe('the example of a count', () => {
   })
 })
 
-describe('which document it reads', () => {
-  it('reads a PDF by its file name, and addresses the route by the document’s id', () => {
-    expect(isTapeDocument({ filename: 'Grundriss EG.PDF' })).toBe(true)
-    expect(isTapeDocument({ filename: 'Lageplan.dxf' })).toBe(false)
+describe('the measure route', () => {
+  it('addresses the route by the document’s id', () => {
     expect(measurePath('a/b')).toBe('/api/documents/a%2Fb/measure')
   })
 })

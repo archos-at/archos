@@ -35,7 +35,7 @@ in a turn. When the model wrote no list, `writer_numbering` guessed.
 Chosen option: the `SourceRegistry` gives every passage a tool result shows the model an id,
 `S` and a counter (`add_passage`, in the grounding middleware), unique in the conversation's registry
 and the same when the passage is read again. The result prints it where the per-call number stood
-(`--- [S7] ---`), before a web record, or in a closing `Cite by id:` line (`citations/passage_ids.py`).
+(`### [S7] …`, until 2026-12-17 `--- [S7] ---`), before a web record, or in a closing `Cite by id:` line (`citations/passage_ids.py`).
 The model writes the id inline and no list. `verify_citations` binds each id to its passage first,
 numbers the ids by first appearance, drops an unknown id, and renders the list from the registry;
 every later step (dedupe, the locus check, URL vetting, renumbering, the quote patch, the metadata) is

@@ -13,6 +13,7 @@ import {
 
 export interface PdfPassageScrollArgs {
   page: PdfDocumentViewProps['page']
+  passagePage: PdfDocumentViewProps['page']
   regions: PdfDocumentViewProps['regions']
   doc: PDFDocumentProxy | null
   missed: number[]
@@ -29,6 +30,7 @@ export interface PdfPassageScrollArgs {
 
 export function usePdfPassageScroll({
   page,
+  passagePage,
   regions,
   doc,
   missed,
@@ -111,7 +113,7 @@ export function usePdfPassageScroll({
     )
   }, [])
 
-  const radius = searchRadius(page, missed, doc?.numPages ?? 0)
+  const radius = searchRadius(passagePage, missed, doc?.numPages ?? 0)
 
   useEffect(() => {
     if (!hit || !defaultAspect) return
@@ -120,10 +122,10 @@ export function usePdfPassageScroll({
   }, [hit, defaultAspect, scrollToRects])
 
   useEffect(() => {
-    if (!doc || !page || hit) return
-    if (regionsOnPage) scrollToRegion(false)
-    else pageRefs.current.get(page)?.scrollIntoView({ block: 'start' })
-  }, [doc, page, hit, defaultAspect, regionsOnPage, scrollToRegion])
+    if (!doc || !passagePage || hit) return
+    if (regionsOnPage && passagePage === page) scrollToRegion(false)
+    else pageRefs.current.get(passagePage)?.scrollIntoView({ block: 'start' })
+  }, [doc, page, passagePage, hit, defaultAspect, regionsOnPage, scrollToRegion])
 
   return { registerPage, registerWidth, regionsOnPage, scrollToRegion, scrollToRects, revealPassage, handlePassage, handleMiss, radius }
 }

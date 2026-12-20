@@ -11,6 +11,10 @@ export const PREFIX_MATCH_MIN_LENGTH = 5
 
 const TERMS: ReadonlyArray<readonly [string, readonly string[]]> = Object.entries(vocabulary.terms)
 
+const PHRASES: ReadonlyArray<readonly [readonly string[], readonly string[]]> = Object.entries(vocabulary.phrases).map(
+  ([phrase, meanings]) => [phrase.split(' '), meanings],
+)
+
 const INFLECTIONS: ReadonlySet<string> = new Set(vocabulary.inflections)
 
 function isFormOf(word: string, term: string): boolean {
@@ -54,15 +58,30 @@ function compoundParts(word: string): string[] {
   return parts.length >= 2 ? parts : []
 }
 
+function takePhrases(words: readonly string[]): { rest: string[]; groups: string[][] } {
+  const rest = [...words]
+  const groups: string[][] = []
+  for (const [phrase, meanings] of PHRASES) {
+    for (let at = rest.findIndex((_, i) => phrase.every((word, k) => rest[i + k] === word)); at >= 0; ) {
+      rest.splice(at, phrase.length)
+      groups.push([...meanings])
+      at = rest.findIndex((_, i) => phrase.every((word, k) => rest[i + k] === word))
+    }
+  }
+  return { rest, groups }
+}
+
 export function searchWordGroups(query: string): string[][] {
-  const words = foldSearchText(query)
+  const all = foldSearchText(query)
     .split(/[^a-z0-9]+/)
-    .filter((word) => word.length >= MIN_WORD_LENGTH)
-  return words.flatMap((word) => {
+    .filter((word) => word.length >= 1)
+  const { rest, groups: phrased } = takePhrases(all)
+  const words = rest.filter((word) => word.length >= MIN_WORD_LENGTH)
+  return [...phrased, ...words.flatMap((word) => {
     const parts = compoundParts(word)
     if (parts.length > 0) return parts.map((part) => [part, ...meaningsOf(part)])
     return [[word, ...meaningsOf(word)]]
-  })
+  })]
 }
 
 export const STOPWORDS: ReadonlySet<string> = new Set([
@@ -70,7 +89,7 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   'from', 'get', 'give', 'has', 'have', 'how', 'i', 'in', 'into', 'is', 'it', 'its', 'me', 'my', 'of', 'on', 'or',
   'our', 'please', 'show', 'some', 'tell', 'that', 'the', 'their', 'there', 'this', 'to', 'under', 'us', 'want',
   'was', 'we', 'what', 'when', 'where', 'which', 'who', 'why', 'will', 'with', 'you', 'your',
-  'auf', 'aus', 'bei', 'bitte', 'das', 'dem', 'den', 'der', 'des', 'die', 'ein', 'eine', 'einem', 'einen', 'einer',
+  'als', 'auf', 'aus', 'bei', 'bitte', 'das', 'dem', 'den', 'der', 'des', 'die', 'ein', 'eine', 'einem', 'einen', 'einer',
   'eines', 'es', 'fuer', 'gibt', 'hat', 'ich', 'im', 'ist', 'mir', 'mit', 'sagt', 'sind', 'und', 'unser', 'unsere',
   'von', 'vom', 'was', 'welche', 'welcher', 'welches', 'wer', 'wie', 'wir', 'zu', 'zum', 'zur',
 ])
@@ -137,6 +156,11 @@ export function queryLineMatcher(query: string): (line: string) => boolean {
     const tokens = wordsOf(line)
     return words.some((word) => contains(tokens, word))
   }
+}
+
+export function nameCoverage(query: string, name: string): number {
+  const tokens = new Set(wordsOf(name))
+  return rankedWordGroups(query).filter((group) => group.some((word) => tokens.has(word))).length
 }
 
 export function operationScorer(

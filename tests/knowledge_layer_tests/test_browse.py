@@ -19,6 +19,7 @@ from knowledge_layer.browse import split_alternatives
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import reading_as
+from pydantic import ValidationError
 
 from agent.common.brand import PRODUCT_NAME
 from agent.common.source_kinds import Shelf
@@ -209,7 +210,8 @@ class TestListFilesTool:
         assert "base_corpus.pdf" not in text
 
     async def test_rejects_arguments_it_cannot_honour(self, scope):
-        assert "must be" in await self._call(shelf="alles")
+        with pytest.raises(ValidationError, match="'project', 'office_shelf', 'session', 'base' or 'personal'"):
+            await self._call(shelf="alles")
         assert "YYYY-MM-DD" in await self._call(added_since="letzte Woche")
         assert "Invalid doc_class" in await self._call(doc_class="kein_typ")
 
@@ -306,11 +308,11 @@ class TestExactSearch:
             )
         )
         text = await _exact(query="BA-03")
-        assert "Citation: Schnitt_A-A.pdf, p.4" in text
-        assert '## Matches for "BA-03"' in text
+        assert 'document "Schnitt_A-A.pdf"' in text and "] p.4\n" in text
+        assert '\nMatches for "BA-03"' in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 2×, p. 4" in text
         assert "- Leitfaden_Buero.pdf (Bürobibliothek): 1×, p. 9" in text
-        table = text[text.index("## Matches") :]
+        table = text[text.index("\nMatches for") :]
         assert table.index("Schnitt_A-A.pdf") < table.index("oib-rl_2.pdf")
         assert {call["collection"] for call in store.calls} == {"proj_1", "archiv_1", "base_corpus"}
 
@@ -337,12 +339,12 @@ class TestExactSearch:
         search_with(_TextStore([]))
         assert "at least" in await _exact(query="E")
 
-    async def test_an_unknown_mode_is_refused(self, search_with):
+    async def test_an_unknown_mode_is_refused_by_the_input_check(self, search_with):
         search_with(_TextStore([]))
         config = KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
         async with knowledge_retrieval(config, MagicMock()) as info:
-            out = await info.single_fn(info.input_schema(query="BA-03", match="fuzzy"))
-        assert "`match` must be" in out
+            with pytest.raises(ValidationError, match="'meaning', 'exact' or 'regex'"):
+                info.input_schema(query="BA-03", match="fuzzy")
 
 
 def test_the_exact_mode_is_never_withheld_as_a_repeat_of_the_ranked_one():
@@ -415,7 +417,12 @@ class TestExactSearchReadsTheBaseCorpusLikeTheRankedSearch:
             base,
             [
                 ("oib-rl_2_2023.pdf", "Brandabschnitt EI 90 gilt", 3, {"chunking": "clause"}),
-                ("oib-rl_2_2019.pdf", "Brandabschnitt EI 90 alt", 4, {}),
+                (
+                    "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+                    "Brandabschnitt EI 90 neu",
+                    4,
+                    {"doc_class": "oib_amendment"},
+                ),
                 ("oib-rl_2_2023.pdf", "Deckblatt EI 90", 1, {"chunking": "page"}),
             ],
         )
@@ -428,31 +435,39 @@ class TestExactSearchReadsTheBaseCorpusLikeTheRankedSearch:
         set_turn_documents(
             [
                 AvailableDocument(file_name="oib-rl_2_2023.pdf", collection=base, shelf="base"),
-                AvailableDocument(file_name="oib-rl_2_2019.pdf", collection=base, shelf="base"),
+                AvailableDocument(
+                    file_name="aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+                    collection=base,
+                    shelf="base",
+                    doc_class="oib_amendment",
+                ),
                 AvailableDocument(file_name="Notiz.docx", collection=project, shelf="project"),
             ]
         )
         return base
 
     async def _run(self, base: str, **kwargs) -> str:
-        config = KnowledgeRetrievalConfig(
-            collection_name=base, include_base_collection=True, exclude_file_names=["oib-rl_2_2019.pdf"]
-        )
+        config = KnowledgeRetrievalConfig(collection_name=base, include_base_collection=True)
         async with knowledge_retrieval(config, MagicMock()) as info:
             return await info.single_fn(info.input_schema(match="exact", **kwargs))
 
-    async def test_unnarrowed_search_drops_excluded_editions_and_page_chunks(self, corpus):
+    async def test_unnarrowed_search_drops_change_documents_and_page_chunks(self, corpus):
         text = await self._run(corpus, query="EI 90")
-        assert "oib-rl_2_2019.pdf" not in text
+        assert "aenderungen_oib-rl_2" not in text
         assert "- oib-rl_2_2023.pdf (Basiswissen): 1×, p. 3" in text
         assert "Deckblatt" not in text
         assert "Notiz.docx" in text  # user collections are never filtered
 
     async def test_narrowed_search_composes_the_file_list_with_the_base_filter(self, corpus):
         text = await self._run(corpus, query="EI 90", file_name="oib-rl_2")
-        assert "oib-rl_2_2019.pdf" not in text
+        assert "aenderungen_oib-rl_2" not in text
         assert "Deckblatt" not in text
         assert "- oib-rl_2_2023.pdf (Basiswissen): 1×, p. 3" in text
+
+    async def test_a_search_narrowed_to_a_change_document_reads_it(self, corpus):
+        text = await self._run(corpus, query="EI 90", doc_class="oib_amendment")
+        assert "- aenderungen_oib-rl_2_ausgabe_mai_2023.pdf (Basiswissen): 1×, p. 4" in text
+        assert "oib-rl_2_2023.pdf (Basiswissen)" not in text
 
     async def test_the_callers_filters_reach_the_base_collection_only(self, search_with):
         store = search_with(_TextStore([]))

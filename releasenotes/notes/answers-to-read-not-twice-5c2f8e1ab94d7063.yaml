@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-17
+improvements:
+  - >
+    An agent you connect to ARCHOS now gets building law, document searches and
+    measurements as one text to read. Before, the same passages arrived a second
+    time as raw data, which filled the agent's memory and buried the answer.

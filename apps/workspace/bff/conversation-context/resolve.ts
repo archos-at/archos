@@ -1,6 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
 import type { DbExecutor } from '@/lib/db/executor'
+import type { Document } from '@/lib/db/schema/documents'
 import type { ConversationAudienceRow } from '@/lib/conversations/restricted-use-repository'
 import { conversationRecord, sourceFoldersOf } from '@/lib/conversations/restricted-use'
 import { buildCollectionScopeFromRequest } from '@/lib/retrieval-scope/collection-scope-request'
@@ -22,6 +23,7 @@ export interface ContextRequest {
   conversationId?: string
   projectId?: string
   kind: ContextKind
+  document?: Pick<Document, 'collectionName'>
 }
 
 export interface AudienceRead {
@@ -97,13 +99,15 @@ export async function resolveConversationScope(
     : kind === 'headless'
       ? scope.scopedCollections.filter((entry) => entry.shelf === 'project' && !scope.restrictedCollections.includes(entry.collection))
       : scope.scopedCollections
+  const own = isAuthorized(session) ? personalShelfCollectionName(session.organizationId, session.userId) : null
+  const ownFile = !options.withoutShelves && conversationId === null && own !== null && request.document?.collectionName === own
   return {
     kind,
     conversationId,
     audience,
     projectId: scope.projectId ?? null,
     projectCollectionName: scope.projectCollectionName ?? null,
-    shelves,
+    shelves: ownFile ? [...shelves, { collection: own, shelf: 'personal' }] : shelves,
     restrictedCollections,
     verifiedConversationId: scope.verifiedConversationId ?? null,
     projectReadOnly: scope.projectReadOnly ?? false,
@@ -134,7 +138,6 @@ export async function resolveConversationContext(
   const personalMemory = isAuthorized(session) && mayPersonalMemory(kind, conversationId, audience.solo)
   const personalShelf =
     !options.withoutShelves &&
-    !audience.row.subject &&
     !audience.row.unplaced &&
     mayPersonalShelf(kind, personalMemory, projectId ?? audience.row.projectId)
   const personal = personalShelf && isAuthorized(session) ? personalShelfCollectionName(session.organizationId, session.userId) : null
@@ -154,6 +157,7 @@ export async function resolveConversationContext(
       features: {
         deepResearch: false,
         tasks: entitlement.tasks && !confined,
+        ...(entitlement.licensedText ? { licensedText: true } : {}),
       },
     },
     recorded,

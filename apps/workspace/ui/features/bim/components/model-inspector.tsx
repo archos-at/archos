@@ -9,7 +9,10 @@ import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { elementQuestionHref } from '../lib/element-question'
 import { formatPropertyValue } from '../lib/format-value'
+import { formatQuantity, isBaseQuantities, isNamedQuantity } from '../lib/quantity-display'
+import type { BimUnits } from '@/lib/bim/types'
 import { humaniseIfcType } from '../lib/stage-model'
+import { elementName } from '../lib/model-menu'
 import type { BimElementDetail } from '../hooks/use-bim-model'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import {
@@ -26,6 +29,7 @@ export interface ModelInspectorProps {
   error: string | null
   projectId: string | null
   modelFilename: string | null
+  units?: BimUnits | null
   onClose: () => void
   onHide?: () => void
   onIsolate?: () => void
@@ -40,6 +44,7 @@ export function ModelInspector({
   error,
   projectId,
   modelFilename,
+  units,
   onClose,
   onHide,
   onIsolate,
@@ -51,11 +56,7 @@ export function ModelInspector({
   const { locale } = useLocale()
 
   const missing = !isLoading && !error && !element
-  const title =
-    element?.name?.trim() ||
-    (element
-      ? humaniseIfcType(element.ifcType)
-      : t(missing ? 'element.notFound' : 'stage.selection.loading'))
+  const title = element ? elementName(element) : t(missing ? 'element.notFound' : 'stage.selection.loading')
 
   const subtitle = element
     ? [humaniseIfcType(element.ifcType), element.storeyName].filter(Boolean).join(' · ')
@@ -158,12 +159,10 @@ export function ModelInspector({
             exporter modelled the thing go below it.
           */}
           {Object.entries(element.quantities).map(([setName, quantities]) => (
-            <ViewerFieldGroup key={setName} label={setName}>
+            <ViewerFieldGroup key={setName} label={isBaseQuantities(setName) ? t('properties.quantities') : setName}>
               {Object.entries(quantities).map(([name, value]) => (
-                <ViewerField key={name} label={name}>
-                  <span className="tabular-nums">
-                    {(Math.round(value * 1000) / 1000).toLocaleString(locale)}
-                  </span>
+                <ViewerField key={name} label={isNamedQuantity(name) ? t(`takeoff.quantityName.${name}`) : name}>
+                  <span className="tabular-nums">{formatQuantity(name, value, units, locale)}</span>
                 </ViewerField>
               ))}
             </ViewerFieldGroup>

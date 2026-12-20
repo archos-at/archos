@@ -34,7 +34,9 @@ def _validated(card: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
 
-async def propose_file_operation(*, operation: str, title: str, item: dict[str, Any], note: str | None = None) -> bool:
+async def propose_file_operation(
+    *, operation: str, title: str, item: dict[str, Any], note: str | None = None, new_folder: str | None = None
+) -> bool:
     registry = get_card_registry()
     if registry is None:
         return False
@@ -45,6 +47,8 @@ async def propose_file_operation(*, operation: str, title: str, item: dict[str, 
     payload: dict[str, Any] = {"operation": operation, "operations": single["operations"]}
     if single.get("note"):
         payload["note"] = single["note"]
+    if new_folder:
+        payload["new_folder"] = {"path": new_folder}
     async with _lock_for(registry):
         proposal_id = await add_card(registry, single, kind="file_operation", payload=payload)
     if proposal_id is None:

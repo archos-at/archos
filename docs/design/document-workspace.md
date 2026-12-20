@@ -10,7 +10,7 @@ replaces the preview and the review („Prüfansicht“,
 `apps/workspace/ui/features/documents/components/review/document-review.tsx`).
 
 A document opens as the plan, its name, its Index chip and two words on the
-plan: **Messen** and **Anmerkung**. On touch the bar also carries **Fragen**.
+plan: **Messen** and **Anmerkung**, in a rail at its right edge. On touch the rail also carries **Fragen**.
 Nothing else shows until something calls it, so the page and the sidebar beside
 the chat are the same view at two widths:
 
@@ -411,5 +411,6 @@ not shown, since the tape ships dark
 in Production only once the promotion step grants `drawing-measure` to every
 office, as was done for `agent-thread-replies`. That grant is a Production
 write and is asked for at promotion. Where the office holds it and the file is
-a DXF, Messen stays in the bar and says it measures on PDF plans; a photo or an
-office file carries Anmerkung only.
+a DXF, Messen stays in the bar and says it measures on PDF plans; an office
+file carries no Messen, and a photo or another picture is measured as a scanned
+page, on a scale set at a known length.

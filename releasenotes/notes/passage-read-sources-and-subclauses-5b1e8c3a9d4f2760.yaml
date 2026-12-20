@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-16
+fixes:
+  - >
+    Reading a clause of a law or guideline now brings its subclauses along, and
+    a title with an edition, such as "OIB-RL 2, Ausgabe 2023", finds the work.
+    Every answer from such a read lists its sources.

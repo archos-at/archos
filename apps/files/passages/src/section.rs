@@ -1,6 +1,7 @@
-use super::leaf::{Flow, Leaf, Line, chars, matches};
+use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
 use super::split::Budget;
-use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
+use super::table::{self, Home, Stretch};
+use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{HashMap, HashSet};
 
@@ -61,18 +62,20 @@ struct Section<'a> {
     lines: &'a [Line<'a>],
 }
 
-pub(super) fn cut(leaves: &[&Leaf<'_>]) -> Option<Vec<Draft>> {
+pub(super) fn cut(leaves: &[&Leaf<'_>]) -> Option<Cut> {
     let lines = body_lines(leaves);
     let sections = sections(&lines, headings(&lines));
     if !usable(&lines, &sections) {
         return None;
     }
     let mut drafts = Vec::new();
-    for (order, section) in sections.iter().enumerate() {
-        drafts.extend(section_drafts(section, u32::try_from(order).unwrap_or(u32::MAX)));
+    let mut stretches = Vec::new();
+    for (order, section) in (0..).zip(&sections) {
+        drafts.extend(section_drafts(section, order));
+        stretches.extend(section.lines.first().map(|line| section_stretch(line, section, order)));
     }
     drafts.extend(table::captioned(leaves, None));
-    Some(drafts)
+    Some(Cut { drafts, stretches })
 }
 
 fn furniture_key(line: &str) -> String {
@@ -92,7 +95,10 @@ fn body_lines<'a>(leaves: &[&'a Leaf<'a>]) -> Vec<Line<'a>> {
     }
     let threshold = (FURNITURE_PAGE_SHARE * leaves.len() as f64).max(FURNITURE_MIN_PAGES as f64);
     let furniture: HashSet<&str> = seen.iter().filter(|(key, count)| **count as f64 >= threshold && !key.is_empty()).map(|(key, _)| key.as_str()).collect();
-    leaves.iter().flat_map(|leaf| &leaf.lines).filter(|line| !furniture.contains(furniture_key(line.text).as_str())).copied().collect()
+    let mut lines: Vec<Line<'a>> =
+        leaves.iter().flat_map(|leaf| &leaf.lines).filter(|line| !furniture.contains(furniture_key(line.text).as_str())).copied().collect();
+    mark_broken_words(&mut lines);
+    lines
 }
 
 fn body_size(lines: &[Line<'_>]) -> Option<u32> {
@@ -176,16 +182,13 @@ fn numeric(number: &str) -> Vec<u32> {
     number.split('.').map(|part| part.parse().unwrap_or(u32::MAX)).collect()
 }
 
-fn same_style(a: &Line<'_>, b: &Line<'_>) -> bool {
-    a.size == b.size && a.bold == b.bold
-}
-
 fn wrap_ok(joined: &str, span: usize) -> bool {
     span <= MAX_WRAPPED_LINES && chars(joined) <= 2 * MAX_HEADING_CHARS && joined.split_whitespace().count() <= 2 * MAX_HEADING_WORDS
 }
 
 fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
     let body = body_size(lines);
+    let style = body_style(lines);
     let mut found: Vec<Found> = Vec::new();
     let mut numbering: Vec<u32> = Vec::new();
     let mut overlong: Option<&Line<'_>> = None;
@@ -201,7 +204,7 @@ fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
             overlong = None;
             continue;
         };
-        if overlong.is_some_and(|before| number.is_empty() && same_style(before, line)) {
+        if overlong.is_some_and(|before| number.is_empty() && before.same_style(line)) {
             overlong = Some(line);
             continue;
         }
@@ -211,9 +214,9 @@ fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
             numbering = own;
         }
         let before = at.checked_sub(1).and_then(|before| lines.get(before));
-        let wraps = number.is_empty() && before.is_some_and(|before| same_style(before, line));
+        let wraps = number.is_empty() && before.is_some_and(|before| before.same_style(line));
         if let Some(last) = found.last_mut().filter(|last| wraps && at == last.at + last.span && last.number.is_empty()) {
-            let joined = format!("{} {title}", last.title);
+            let joined = wrapped_title(&last.title, &[lines.get(at - 1), Some(line)].into_iter().flatten().copied().collect::<Vec<_>>());
             if wrap_ok(&joined, last.span + 1) {
                 last.title = joined;
                 last.span += 1;
@@ -226,8 +229,11 @@ fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
         let following = lines.get(at + 1).map_or("", |next| next.text);
         if !number.is_empty() && title.is_empty() && !following.is_empty() && shape_ok(following) {
             found.push(Found { at, number, title: following.to_owned(), span: 2 });
-        } else {
+        } else if number.is_empty() {
             found.push(Found { at, number, title, span: 1 });
+        } else {
+            let span = if line.stands_out_from(style) { wrapped_span(lines.get(at..).unwrap_or_default(), |text| numbered(text).is_some()) } else { 1 };
+            found.push(Found { at, number, title: wrapped_title(&title, lines.get(at..at + span).unwrap_or_default()), span });
         }
     }
     found
@@ -286,7 +292,7 @@ fn sections<'a>(lines: &'a [Line<'a>], headings: Vec<(usize, Head)>) -> Vec<Sect
             locator = format!("{base} ({counter})");
         }
         let path = stack.iter().map(|(_, label, _)| label.as_str()).collect::<Vec<_>>().join(PATH_SEPARATOR);
-        let heading = Heading { id: locator, title: head.title.clone(), path, depth: head.level };
+        let heading = Heading { id: locator, ids: Vec::new(), title: head.title.clone(), path, depth: head.level };
         let end = starts.get(nth + 1).copied().unwrap_or(lines.len());
         sections.push(Section { head: Some((head, heading)), lines: lines.get(at..end).unwrap_or_default() });
     }
@@ -304,18 +310,21 @@ fn usable(lines: &[Line<'_>], sections: &[Section<'_>]) -> bool {
         && headed.len() as f64 / lines.len() as f64 <= MAX_HEADING_LINE_SHARE
 }
 
+fn section_stretch(first: &Line<'_>, section: &Section<'_>, order: u32) -> Stretch {
+    let home = section.head.as_ref().map(|(_, heading)| Home { heading: heading.clone(), section: Some(order) });
+    Stretch { from: (first.page, first.block), lead: home.as_ref().map_or_else(String::new, |home| home.heading.path.clone()), home }
+}
+
 fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {
     let heading = section.head.as_ref().map(|(_, heading)| heading);
     let body = Flow::of(section.lines.get(section.head.as_ref().map_or(0, |(head, _)| head.span)..).unwrap_or_default());
     let opening = section.lines.first().map_or(0, |line| line.page);
     let closing = section.lines.last().map_or(opening, |line| line.page);
-    let draft = |text: String, pages: Pages, part: usize| Draft {
-        text,
-        place: Place::Section { pages, order, part: u32::try_from(part + 1).unwrap_or(u32::MAX), heading: heading.cloned() },
-    };
+    let place = |pages: Pages, part: usize| Place::Section { pages, order, part: u32::try_from(part + 1).unwrap_or(u32::MAX), heading: heading.cloned() };
+    let lead = heading.map_or("", |heading| heading.path.as_str());
     let spans = PART.spans(&body.text);
     if spans.is_empty() {
-        return vec![draft(headed(heading, ""), Pages { first: opening, last: closing }, 0)];
+        return vec![Draft::new(lead.to_owned(), place(Pages { first: opening, last: closing }, 0))];
     }
     let mut drafts = Vec::with_capacity(spans.len());
     let mut seen = 0;
@@ -323,14 +332,7 @@ fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {
         let first = if nth == 0 { opening } else { body.page_from(span.start.max(seen)).unwrap_or(opening) };
         let last = body.page_from(span.end.saturating_sub(1)).unwrap_or(first);
         seen = span.end;
-        drafts.push(draft(headed(heading, body.text.get(span).unwrap_or_default()), Pages { first, last }, nth));
+        drafts.push(Draft::flowing(lead, &body, span, place(Pages { first, last }, nth)));
     }
     drafts
-}
-
-fn headed(heading: Option<&Heading>, body: &str) -> String {
-    match heading {
-        None => body.to_owned(),
-        Some(heading) => format!("{}\n\n{body}", heading.path).trim_end().to_owned(),
-    }
 }

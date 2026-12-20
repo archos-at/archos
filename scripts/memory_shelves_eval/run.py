@@ -120,11 +120,11 @@ async def run_all(args: argparse.Namespace, cases: list[dict[str, Any]], usage: 
     if args.max_tokens:
         llm_config["max_tokens"] = args.max_tokens
     gate = asyncio.Semaphore(args.workers)
-    async with WorkflowBuilder() as builder, passes.remember_tool() as tool:
+    async with WorkflowBuilder() as builder, passes.memory_tools() as tools:
         llm = (await _build_llm(builder, name, llm_config, args.model)).with_config(callbacks=[usage.handler()])
         calls = {
             "reflection": lambda case: passes.reflect_once(llm, case),
-            "tool": lambda case: passes.remember_once(llm, tool, case),
+            "tool": lambda case: passes.remember_once(llm, tools, case),
         }
         with passes.faked_turn():
             return await asyncio.gather(

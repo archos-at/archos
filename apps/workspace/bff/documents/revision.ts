@@ -6,7 +6,8 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { getAccessibleDocument } from './access'
 import { documentDisplayName } from './display-name'
 import { forkDraftVersion } from './lifecycle'
-import { findOpenVersion, listDocumentVersions } from './version-repository'
+import type { DraftBirth } from './version-creation'
+import { findOpenVersion, lastRefusalOf } from './version-repository'
 
 export interface RevisionDraft {
   version: DocumentVersion
@@ -17,10 +18,11 @@ export interface RevisionDraft {
 export async function openDraftForRevision(
   session: AuthorizedSession,
   documentId: string,
+  birth: DraftBirth = {},
 ): Promise<RevisionDraft> {
   const document = await getAccessibleDocument(session, documentId, 'write')
   const open = await findOpenVersion(documentId, session.organizationId)
-  const version = open ?? (await forkOrJoin(session, documentId))
+  const version = open ?? (await forkOrJoin(session, documentId, birth))
 
   return {
     version,
@@ -29,9 +31,9 @@ export async function openDraftForRevision(
   }
 }
 
-async function forkOrJoin(session: AuthorizedSession, documentId: string): Promise<DocumentVersion> {
+async function forkOrJoin(session: AuthorizedSession, documentId: string, birth: DraftBirth): Promise<DocumentVersion> {
   try {
-    return await forkDraftVersion(session, documentId)
+    return await forkDraftVersion(session, documentId, undefined, birth)
   } catch (error) {
     if (!(error instanceof ConflictError) || !hasVersionId(error.details)) throw error
     const winner = await findOpenVersion(documentId, session.organizationId)
@@ -45,11 +47,6 @@ function hasVersionId(details: unknown): boolean {
 }
 
 async function lastRefusers(documentId: string, organizationId: string): Promise<string[]> {
-  const versions = await listDocumentVersions(documentId, organizationId)
-  for (const version of [...versions].reverse()) {
-    if ((version.state === 'changes_requested' || version.state === 'rejected') && version.reviewedBy) {
-      return [version.reviewedBy]
-    }
-  }
-  return []
+  const refusal = await lastRefusalOf(documentId, organizationId)
+  return refusal?.decidedBy ? [refusal.decidedBy] : []
 }

@@ -3,6 +3,7 @@ import type { CitationSource } from '../../types'
 import type { TraceLaneCard } from '@/lib/conversations/message-provenance'
 import {
   CitationAccumulator,
+  locusVersionOf,
   isHttpUrl,
   normalizeFileName,
   stripOriginToken,
@@ -85,6 +86,7 @@ const addWireCitations = (
         ...(reading !== undefined ? { reading: true } : {}),
         citationKey: citation.citationKey,
         regions: citation.regions,
+        version: locusVersionOf(citation.line),
       },
     })
   }

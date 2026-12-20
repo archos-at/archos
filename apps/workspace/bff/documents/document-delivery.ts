@@ -15,7 +15,7 @@ import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { answered, firstBytes, passedOn } from './file-answers'
 import { fileOf } from './file-of'
-import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, pagePictureType, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
+import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, mediaTypeOf, pagePictureType, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
 
 const PREVIEW_CONTENT_TYPES: readonly string[] = INLINE_PREVIEW_CONTENT_TYPES
 
@@ -188,12 +188,12 @@ export async function getDocumentTextPreview(
   const doc = await getAccessibleDocument(session, documentId)
 
   const contentType = doc.contentType || 'application/octet-stream'
-  if (!TEXT_PREVIEW_CONTENT_TYPES.includes(contentType)) {
+  if (!TEXT_PREVIEW_CONTENT_TYPES.includes(mediaTypeOf(contentType))) {
     throw new ApiError(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
       'Not a text document: only plain text, Markdown and CSV files are served as text. Read a PDF or an office ' +
-        'document by its pages with passage-read, or a version’s text with document-version-content-get.',
+        'document by its pages with passage-read, or a version’s text with document-version-get `view: content`.',
       { contentType }
     )
   }

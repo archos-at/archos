@@ -265,6 +265,7 @@ describe('the calls inside the graph', () => {
         citations={mockupCitations()}
       />
     )
+    await userEvent.click(screen.getAllByTestId('work-round-gist')[1]!)
     const read = screen.getByRole('button', { name: /^Liest Einreichplan EG, S\./ })
     await userEvent.click(read)
     const cards = screen
@@ -280,7 +281,7 @@ describe('the calls inside the graph', () => {
     restore()
   })
 
-  test('tapping a card lights up the row of the call that returned it', async () => {
+  test('tapping a card opens the step that read it and lights up its row; the other step stays folded', async () => {
     const restore = installLayoutObservers()
     render(
       <ReasoningFlow
@@ -300,10 +301,7 @@ describe('the calls inside the graph', () => {
       'aria-pressed',
       'true'
     )
-    expect(screen.getByRole('button', { name: /^Liest Einreichplan/ })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(screen.queryByRole('button', { name: /^Liest Einreichplan/ })).toBeNull()
     restore()
   })
 })

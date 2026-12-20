@@ -14,6 +14,7 @@ import {
   conversationDecisionJsonSchema,
   decisionOf,
   signDecision,
+  turnDecisionRequestSchema,
   verifyDecision,
 } from './wire'
 
@@ -82,6 +83,32 @@ describe('the conversation decision on the wire', () => {
     const body = decided()
     expect(Object.keys(body).sort()).toEqual([...fixture.$defs.conversationDecision.required].sort())
     expect(Object.keys(body.may).sort()).toEqual([...fixture.$defs.conversationDecision.properties.may.required].sort())
+  })
+
+  it('keeps focus out of the required keys, so an agent that asks without one is answered as before (ADR-0221)', () => {
+    const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as {
+      $defs: { conversationDecision: { required: string[]; properties: Record<string, unknown> } }
+    }
+    expect(fixture.$defs.conversationDecision.required).not.toContain('focus')
+    expect(fixture.$defs.conversationDecision.properties).toHaveProperty('focus')
+    expect(decided()).not.toHaveProperty('focus')
+  })
+
+  it('signs and verifies a decision with the turn’s focus, or with none', () => {
+    const focus = { documentId: '5a5a5a5a-0000-4000-8000-0000000000d1', versionId: null, region: { page: 3, x: 0.1, y: 0.2, w: 0.3, h: 0.4 } }
+    for (const body of [{ ...decided(), focus }, { ...decided(), focus: null }]) {
+      const signed = signDecision(body, SECRET)
+      expect(verifyDecision(signed.header, signed.signature, SECRET, NOW)).toEqual(body)
+    }
+  })
+
+  it('takes a focus on the request by document, with an optional version and region inside the page', () => {
+    const documentId = '5a5a5a5a-0000-4000-8000-0000000000d1'
+    expect(turnDecisionRequestSchema.safeParse({ answerMessageId: ANSWER, focus: { documentId } }).success).toBe(true)
+    expect(turnDecisionRequestSchema.safeParse({ focus: { documentId, region: { page: 1, x: 0, y: 0, w: 1, h: 1 } } }).success).toBe(true)
+    expect(turnDecisionRequestSchema.safeParse({ focus: { documentId, region: { page: 0, x: 0, y: 0, w: 1, h: 1 } } }).success).toBe(false)
+    expect(turnDecisionRequestSchema.safeParse({ focus: { documentId, region: { page: 1, x: 0, y: 0, w: 1.5, h: 1 } } }).success).toBe(false)
+    expect(turnDecisionRequestSchema.safeParse({ focus: { documentId: 'Grundriss.pdf' } }).success).toBe(false)
   })
 
   it('verifies what it signed, within thirty minutes', () => {

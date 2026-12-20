@@ -29,7 +29,7 @@ const reply = (body: string, name: string): AnnotationReplyView => ({
   createdBy: 'user_bernd',
   createdByName: name,
   createdAt: '2026-10-14T09:00:00.000Z',
-  addressesPiloti: false,
+  addressesAgent: false,
   wokenBy: null,
   mentions: [],
 })

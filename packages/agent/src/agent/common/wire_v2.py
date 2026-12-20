@@ -13,6 +13,13 @@ from pydantic import TypeAdapter
 from pydantic import WithJsonSchema
 from pydantic import model_validator
 
+from agent.common.focus_element import FOCUS_ELEMENT_ABOUT
+from agent.common.focus_element import FOCUS_ELEMENT_FIELD
+from agent.common.focus_element import FocusElement
+from agent.common.focus_passage import FOCUS_PASSAGE_ABOUT
+from agent.common.focus_passage import FOCUS_PASSAGE_FIELD
+from agent.common.focus_passage import FocusPassage
+from agent.common.focus_region import FOCUS_REGION_ABOUT
 from agent.common.focus_region import POINTS_FIELD
 from agent.common.focus_region import FocusRegion
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
@@ -237,7 +244,7 @@ class QuoteStamp(_Model):
 class ConfidenceFinding(_Model):
     statement: str = Field(max_length=300)
     problem: Literal["unbacked", "contradicted"]
-    reason: str = Field(max_length=300)
+    reason: str = Field(max_length=1000)
     source: str = Field(max_length=200)
 
 
@@ -573,6 +580,8 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "user_message.posthog_session_id",
     "user_message.focus_region",
     POINTS_FIELD,
+    FOCUS_ELEMENT_FIELD,
+    FOCUS_PASSAGE_FIELD,
     "user_message.reply_in_thread",
     "user_message.trigger",
     "user_message.if_idle",
@@ -824,7 +833,8 @@ class UserMessage(_ClientBase):
         default=None,
         description=(
             "The composer's source selection. Absent means not stated, so every source the "
-            "organization allows; an empty list selects none. Headless senders (the MCP ask, "
+            "organization allows; an empty list selects no optional source. Project knowledge is always on, "
+            "whatever the list says. Headless senders (the MCP ask, "
             "annotation wakes, the document check) leave it out."
         ),
     )
@@ -852,13 +862,9 @@ class UserMessage(_ClientBase):
             "a malformed value costs the replay link, never the turn."
         ),
     )
-    focus_region: FocusRegion | None = Field(
-        default=None,
-        description=(
-            "A place on a page of the conversation's document, drawn as an outline: the turn answers about what "
-            "lies within it. Sent only to a server whose hello accepts 'user_message.focus_region'."
-        ),
-    )
+    focus_region: FocusRegion | None = Field(default=None, description=FOCUS_REGION_ABOUT)
+    focus_element: FocusElement | None = Field(default=None, description=FOCUS_ELEMENT_ABOUT)
+    focus_passage: FocusPassage | None = Field(default=None, description=FOCUS_PASSAGE_ABOUT)
     reply_in_thread: bool | None = Field(
         default=None,
         description=(

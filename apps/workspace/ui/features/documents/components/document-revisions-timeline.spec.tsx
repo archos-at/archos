@@ -134,7 +134,7 @@ describe('DocumentRevisions — one numbered timeline', () => {
       viewer: reviewer,
       client: clientOf([
         makeVersion(1, 'superseded'),
-        reviewed(2, 'approved', {
+        reviewed(2, 'published', {
           reviewedBy: 'user_clara',
           reviewedAt: '2026-09-03T10:00:00.000Z',
           approvedBy: 'user_clara',

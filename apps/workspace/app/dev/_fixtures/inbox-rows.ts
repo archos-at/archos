@@ -57,15 +57,15 @@ export function markThread(documentId: string, markId: string, seed?: MarkSeed):
   return mark
 }
 
-export function replyToMark(documentId: string, markId: string, sent: Pick<ReplyView, 'body' | 'mentions' | 'addressesPiloti'>) {
+export function replyToMark(documentId: string, markId: string, sent: Pick<ReplyView, 'body' | 'mentions' | 'addressesAgent'>) {
   const mark = markThread(documentId, markId)
   const replyId = `reply-${Date.now()}`
   const reply: ReplyView = {
     id: replyId, annotationId: markId, authorKind: 'person', body: sent.body, createdBy: VIEWER_ID,
-    createdByName: 'Miriam Hofer', createdAt: new Date().toISOString(), addressesPiloti: sent.addressesPiloti === true,
+    createdByName: 'Miriam Hofer', createdAt: new Date().toISOString(), addressesAgent: sent.addressesAgent === true,
     mentions: sent.mentions ?? [], editedAt: null,
   }
   const annotation = { ...mark, replies: [...mark.replies, reply] }
   threads.set(`${documentId}/${markId}`, annotation)
-  return { annotation, replyId, wake: sent.addressesPiloti ? 'queued' : 'none' }
+  return { annotation, replyId, wake: sent.addressesAgent ? 'queued' : 'none' }
 }

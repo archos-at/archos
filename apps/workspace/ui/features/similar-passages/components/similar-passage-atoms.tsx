@@ -19,7 +19,7 @@ export function SimilarRail({
     <section
       aria-label={label}
       data-testid="similar-passages"
-      className={cn('flex max-h-[40dvh] min-h-0 max-w-full shrink-0 flex-col gap-3 md:max-h-none md:w-80', className)}
+      className={cn('border-base bg-card flex max-h-[40dvh] min-h-0 max-w-full shrink-0 flex-col gap-3 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[320px] md:border-t-0 md:border-l', className)}
     >
       {children}
     </section>

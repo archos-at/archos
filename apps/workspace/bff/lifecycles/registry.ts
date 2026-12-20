@@ -33,7 +33,7 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
   },
   {
     lifecycle: DOCUMENT_VERSION_LIFECYCLE,
-    what: 'One version of a document on its way through review to publication (ADR-0104).',
+    what: 'One version of a document: a draft until a person files or approves it, then current, then replaced; a draft nobody signs off is discarded. Review is a round beside the version, not a state (ADR-0222).',
     where: 'bff/documents/version-lifecycle.ts',
     column: 'document_versions.state',
   },

@@ -1,10 +1,11 @@
 import 'server-only'
 
-import type { LangfuseClient } from '@langfuse/client'
 import { langfuseApiConfig } from './config'
-import { clientFor, environment } from './tool-call-trace'
+import { type LangfuseSpan, randomSpanId, sendSpans } from './export'
+import { environment, prefixed } from './tool-call-trace'
 
 export const MAIL_SUGGESTION_EVENT_NAME = 'inbound-mail-suggestion'
+export const FILING_FIT_TRACE_NAME = 'filing-fit'
 
 export interface MailSuggestionTraceRecord {
   traceId: string
@@ -17,35 +18,31 @@ export interface MailSuggestionTraceRecord {
   at: Date
 }
 
-type IngestionBatch = Parameters<LangfuseClient['api']['ingestion']['batch']>[0]
-
-export function mailSuggestionBatch(record: MailSuggestionTraceRecord, eventId: string): IngestionBatch {
-  const timestamp = record.at.toISOString()
+export function mailSuggestionSpan(record: MailSuggestionTraceRecord, spanId: string): LangfuseSpan {
   const env = environment()
+  const at = record.at.getTime()
   return {
-    batch: [
-      {
-        type: 'event-create',
-        id: eventId,
-        timestamp,
-        body: {
-          traceId: record.traceId,
-          name: MAIL_SUGGESTION_EVENT_NAME,
-          startTime: timestamp,
-          level: record.status === 'failed' ? 'ERROR' : 'DEFAULT',
-          ...(record.reason ? { statusMessage: record.reason } : {}),
-          metadata: {
-            mail_id: record.mailId,
-            status: record.status,
-            reason: record.reason ?? '',
-            asked: record.asked,
-            stored: record.stored,
-            will_retry: record.willRetry,
-          },
-          ...(env ? { environment: env } : {}),
-        },
-      },
-    ],
+    traceId: record.traceId,
+    spanId,
+    name: MAIL_SUGGESTION_EVENT_NAME,
+    startedAt: at,
+    endedAt: at,
+    attributes: {
+      'langfuse.trace.name': FILING_FIT_TRACE_NAME,
+      'langfuse.observation.type': 'event',
+      'langfuse.observation.level': record.status === 'failed' ? 'ERROR' : 'DEFAULT',
+      ...(record.reason ? { 'langfuse.observation.status_message': record.reason } : {}),
+      ...(env ? { 'langfuse.environment': env } : {}),
+      ...prefixed('langfuse.observation.metadata.', {
+        mail_id: record.mailId,
+        status: record.status,
+        reason: record.reason ?? '',
+        asked: record.asked,
+        stored: record.stored,
+        will_retry: record.willRetry,
+      }),
+    },
+    ...(record.status === 'failed' && record.reason ? { failed: record.reason } : {}),
   }
 }
 
@@ -53,7 +50,7 @@ export async function recordMailSuggestionOutcome(record: MailSuggestionTraceRec
   const config = langfuseApiConfig()
   if (!config) return
   try {
-    await clientFor(config).api.ingestion.batch(mailSuggestionBatch(record, crypto.randomUUID()), { timeoutInSeconds: 5, maxRetries: 1 })
+    await sendSpans(config, MAIL_SUGGESTION_EVENT_NAME, [mailSuggestionSpan(record, randomSpanId())])
   } catch (error) {
     console.warn(`[Langfuse] inbound-mail suggestion outcome failed for mail ${record.mailId} (non-fatal):`, error)
   }

@@ -17,7 +17,17 @@ def _canvas_members() -> set[str]:
     return set(DESCRIPTIONS)
 
 
-GROUP_MEMBERS: dict[str, Callable[[], set[str]]] = {"document_canvas": _canvas_members}
+def _door_members() -> set[str]:
+    from agent.tools.workspace.register import CALL_TOOL
+    from agent.tools.workspace.register import SEARCH_TOOL
+
+    return {SEARCH_TOOL, CALL_TOOL}
+
+
+GROUP_MEMBERS: dict[str, Callable[[], set[str]]] = {
+    "document_canvas": _canvas_members,
+    "workspace_tools": _door_members,
+}
 
 
 def chat_tool_names() -> set[str]:
@@ -25,10 +35,9 @@ def chat_tool_names() -> set[str]:
     groups = config.get("function_groups") or {}
     names: set[str] = set()
     agent = config["functions"][CHAT_AGENT]
-    if agent.get("filesystem"):
-        from agent.tools.documents.tools import ESTATE_TOOL_NAMES
+    from agent.tools.documents.tools import CHAT_FILESYSTEM_TOOLS
 
-        names.update(ESTATE_TOOL_NAMES)
+    names.update(CHAT_FILESYSTEM_TOOLS)
     from agent.common.tool_declaration import chat_tool_refs
 
     for tool in agent.get("tools") or chat_tool_refs():
@@ -38,5 +47,5 @@ def chat_tool_names() -> set[str]:
             continue
         members = GROUP_MEMBERS.get(group["_type"])
         if members is not None:
-            names.update(f"{tool}__{member}" for member in members())
+            names.update(members())
     return names

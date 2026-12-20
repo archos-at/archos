@@ -89,20 +89,24 @@ describe('external agent (bearer token)', () => {
 
     expect(result).toEqual({
       actor: 'external_agent',
+      credential: 'person',
       session,
       clientId: 'client_claude',
       scopes: ['openid', 'profile'],
-      sensitiveOptIns: ['access', 'secret', 'control'],
+      sensitiveGrant: [],
     })
     expect(resolveMemberSession).toHaveBeenCalledWith({ userId: 'user_1', email: null, organizationId: 'org_1' })
     expect(MEMBERSHIP_TTL_MS).toBeLessThanOrEqual(60_000)
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', 'org_1')
   })
 
-  it('reads the organization’s opt-in per sensitivity class, each on its own', async () => {
+  it('earns the classes the organization opted into, each on its own, once the sensitive scope is enforced', async () => {
     vi.mocked(isOrgFeatureEnabled).mockImplementation(async (flag) => flag !== 'agent-mcp-secrets')
-    const result = (await resolvePrincipal(bearer(await token()), { jwks })) as AgentPrincipal
-    expect(result.sensitiveOptIns).toEqual(['access', 'control'])
+    const scoped = await token({ scope: 'openid documents:sensitive' })
+    const enforced = (await resolvePrincipal(bearer(scoped), { jwks, sensitiveScopeEnforced: true })) as AgentPrincipal
+    expect(enforced.sensitiveGrant).toEqual(['access', 'control'])
+    const unenforced = (await resolvePrincipal(bearer(scoped), { jwks })) as AgentPrincipal
+    expect(unenforced.sensitiveGrant).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-access', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-secrets', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-controls', 'org_1')
@@ -294,9 +298,11 @@ describe('The in-product agent (internal token and envelope)', () => {
     new Request(RESOURCE, { method: 'POST', headers: { 'x-internal-token': SECRET, ...headers } })
 
   it('resolves a verified envelope to the in-product agent, with its conversation and project', async () => {
-    const result = await resolvePrincipal(inProduct(envelope()), { jwks })
+    const headers = envelope()
+    const result = await resolvePrincipal(inProduct(headers), { jwks })
     expect(result).toEqual({
       actor: 'agent',
+      credential: 'turn',
       session,
       clientId: null,
       scopes: [],
@@ -304,6 +310,13 @@ describe('The in-product agent (internal token and envelope)', () => {
       projectId: 'proj_1',
       answerMessageId: null,
       decision: null,
+      signedTurn: {
+        envelope: {
+          header: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT],
+          signature: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG],
+        },
+        decision: null,
+      },
     })
     expect(isOrgFeatureEnabled).not.toHaveBeenCalled()
   })
@@ -322,7 +335,11 @@ describe('The in-product agent (internal token and envelope)', () => {
       inProduct({ ...envelope(), 'x-turn-decision': decided.header, 'x-turn-decision-signature': decided.signature }),
       { jwks },
     )
-    expect(carried).toMatchObject({ actor: 'agent', decision: { conversationId: 'conv_1', kind: 'chat' } })
+    expect(carried).toMatchObject({
+      actor: 'agent',
+      decision: { conversationId: 'conv_1', kind: 'chat' },
+      signedTurn: { decision: { header: decided.header, signature: decided.signature } },
+    })
 
     const forged = signDecision(decisionOf(closedContext('chat', 'conv_1'), { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), 'forged')
     const { response } = challengeOf(

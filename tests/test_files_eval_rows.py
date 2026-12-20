@@ -186,9 +186,9 @@ class TestTheMailThread:
 
 
 class TestTheArms:
-    TOOLS = ["web_search_tool", "knowledge_search", "read_passage", "list_files", "look"]
+    TOOLS = ["web_search", "knowledge_search", "read_passage", "list_files", "look"]
 
-    COMING = ["web_search_tool", "knowledge_search", "ls", "glob", "grep", "read_file", "look"]
+    COMING = ["web_search", "knowledge_search", "ls", "glob", "grep", "read_file", "look"]
 
     def test_hybrid_changes_nothing(self):
         assert files_eval.arm_overrides("hybrid", self.TOOLS) == []
@@ -196,27 +196,27 @@ class TestTheArms:
 
     def test_semantic_unbinds_the_navigation_tools_and_keeps_ranked_search_only(self):
         pairs = dict(files_eval.arm_overrides("semantic", self.TOOLS))
-        assert pairs["functions.shallow_research_agent.tools"] == "web_search_tool,knowledge_search,look"
+        assert pairs["functions.shallow_research_agent.tools"] == "web_search,knowledge_search,look"
         assert pairs["functions.knowledge_search.match_modes"] == "meaning"
-        assert pairs["functions.shallow_research_agent.filesystem"] == "null"
-        from agent.core.register import ResearchAgentConfig
 
-        assert ResearchAgentConfig(llm="x", filesystem="null").filesystem is None
-        assert ResearchAgentConfig(llm="x", filesystem="knowledge_search").filesystem == "knowledge_search"
+    def test_semantic_withholds_the_literal_reads_of_the_door(self):
+        pairs = dict(files_eval.arm_overrides("semantic", ["web_search", "workspace", "look"]))
+        assert pairs["functions.shallow_research_agent.tools"] == "web_search,workspace,look"
+        assert pairs["function_groups.workspace.withheld_operations"] == "files-browse,passage-read"
 
     def test_semantic_unbinds_the_coming_filesystem_tools_too(self):
         pairs = dict(files_eval.arm_overrides("semantic", self.COMING))
-        assert pairs["functions.shallow_research_agent.tools"] == "web_search_tool,knowledge_search,look"
+        assert pairs["functions.shallow_research_agent.tools"] == "web_search,knowledge_search,look"
         assert pairs["functions.knowledge_search.match_modes"] == "meaning"
 
     def test_grep_drops_the_ranked_search(self):
         pairs = dict(files_eval.arm_overrides("grep", self.TOOLS))
-        assert pairs == {"functions.shallow_research_agent.tools": "web_search_tool,read_passage,list_files,look"}
+        assert pairs == {"functions.shallow_research_agent.tools": "web_search,read_passage,list_files,look"}
 
     def test_grep_unbinds_ranked_search_once_grep_is_a_tool(self):
         pairs = dict(files_eval.arm_overrides("grep", self.COMING))
         assert pairs == {
-            "functions.shallow_research_agent.tools": "web_search_tool,ls,glob,grep,read_file,look",
+            "functions.shallow_research_agent.tools": "web_search,ls,glob,grep,read_file,look",
         }
 
     def test_the_names_before_adr_0133_are_the_same_arms(self):
@@ -238,17 +238,23 @@ class TestTheArms:
             if "functions.knowledge_search.match_modes" in pairs:
                 KnowledgeRetrievalConfig(match_modes=pairs["functions.knowledge_search.match_modes"])
         tools = files_eval.configured_tools()
-        assert {"knowledge_search", "list_files"} <= set(tools)
-        assert "read_passage" not in tools
-        assert "knowledge_search" not in dict(files_eval.arm_overrides("navigate", tools))[
-            "functions.shallow_research_agent.tools"
-        ].split(",")
+        assert files_eval.DOOR_GROUP in tools and files_eval.searches(tools)
+        assert not {"list_files", "read_passage"} & set(tools), "the office's files are read at the door"
+        semantic = dict(files_eval.arm_overrides("semantic", tools))
+        assert semantic["function_groups.workspace.withheld_operations"] == "files-browse,passage-read"
+        navigate = dict(files_eval.arm_overrides("navigate", tools))
+        assert "knowledge_search" not in navigate["functions.shallow_research_agent.tools"].split(",")
+        assert navigate["function_groups.workspace.withheld_operations"] == "knowledge-search"
+        from agent.tools.workspace.register import WorkspaceConfig
+
+        assert WorkspaceConfig(withheld_operations=["knowledge-search"]).withheld_operations == ["knowledge-search"]
 
     def test_the_config_has_the_functions_the_overrides_path_through(self):
         import yaml
 
         loaded = yaml.safe_load((REPO_ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
         assert "knowledge_search" in loaded["functions"] and "shallow_research_agent" in loaded["functions"]
+        assert loaded["function_groups"][files_eval.DOOR_GROUP].get("withheld_operations", []) == []
 
 
 class TestWhatTheCommitCanDo:
@@ -356,6 +362,22 @@ class TestTheChecks:
 
 
 class TestTheComingNames:
+    def test_a_tree_or_the_revisions_at_the_door_hold_a_listing_row(self):
+        def door(**given):
+            return {"name": "call_operation", "arguments": {"name": "files-browse", "input": given}}
+
+        tree = [door(how="tree", path="/project/Einreichung")]
+        assert files_eval.called({"files_browse": {"how": "tree"}}, tree)
+        assert files_eval.called({"list_files": {"view": "tree", "folder": "Einreichung"}}, tree)
+        revisions = [door(how="revisions", path="EP-01_Grundrisse_Index-B.pdf", compare_to="previous")]
+        assert files_eval.called({"list_files": {"revisions_of": "EP-01_Grundrisse_Index-B.pdf"}}, revisions)
+        assert files_eval.called({"list_files": {"compare_to": "*"}}, revisions)
+        assert not files_eval.called({"files_browse": {"how": "tree"}}, revisions)
+        assert files_eval.moves([*tree, *revisions]) == "list"
+
+    def test_the_tree_is_offered_at_the_door(self):
+        assert "view" in files_eval.available_needs()
+
     def test_a_path_is_read_as_the_scope_it_addresses(self):
         assert files_eval.path_scope("/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md") == {
             "shelf": "project",

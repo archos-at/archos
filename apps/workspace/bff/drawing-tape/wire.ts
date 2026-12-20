@@ -176,6 +176,7 @@ export const tapeCountSchema = z
     exampleInLegend: z.boolean().optional().describe('The symbol pointed at is a legend’s sample, so it is not counted.'),
     notLookedAt: z.number().int().min(0).optional().describe('Places the model could not look at in time; they are among those to check.'),
     leftOut: z.number().int().min(0).optional().describe('Symbols in the area past what one count looks at; a smaller frame counts them.'),
+    unread: z.array(shareBox).max(64).optional().describe('Parts of the area whose linework was not read in time; nothing there is counted, and that is not zero.'),
   })
   .transform(({ example, ...count }) => ({ ...count, example: example ?? count.within ?? ([0, 0, 1, 1] as ShareBox), pointed: example !== null }))
 export type TapeCount = z.infer<typeof tapeCountSchema>
@@ -234,8 +235,6 @@ export const measureResponseSchema = z.union([
 export type MeasureResponse = z.infer<typeof measureResponseSchema>
 
 export const measurePath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}/measure`
-
-export const isTapeDocument = (document: { filename: string }) => document.filename.toLowerCase().endsWith('.pdf')
 
 export const MAX_KEPT_ROOMS = MAX_DETECTED_ROOMS
 export const KEEP_SKIP_REASONS = ['not-found', 'changed', 'no-number'] as const

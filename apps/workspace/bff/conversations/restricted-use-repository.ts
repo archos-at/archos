@@ -287,7 +287,6 @@ export interface ConversationAudienceRow {
   visibility: ResourceVisibility
   grantees: string[]
   version: number | null
-  subject?: boolean
   unplaced?: boolean
 }
 
@@ -302,7 +301,6 @@ export async function readConversationAudience(
       createdBy: conversations.createdBy,
       visibility: conversations.visibility,
       audienceVersion: conversations.audienceVersion,
-      subjectResourceType: conversations.subjectResourceType,
       startedInPersonal: conversations.startedInPersonal,
     })
     .from(conversations)
@@ -327,7 +325,6 @@ export async function readConversationAudience(
     visibility: row?.visibility ?? 'private',
     grantees: [...new Set(grants.map((grant) => String(grant.subjectUserId)))],
     version: row ? Number(row.audienceVersion) : null,
-    subject: row?.subjectResourceType != null,
     unplaced: row !== undefined && row.projectId === null && row.startedInPersonal !== true,
   }
 }

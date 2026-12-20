@@ -1,4 +1,5 @@
 import 'server-only'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import { offsetPageOf, pageOfList, type OffsetPage } from '@/lib/api/offset-page'
@@ -15,7 +16,8 @@ import type { DrawingCalibrationRow } from '@/lib/db/schema/drawing-calibrations
 import { listActiveCalibrationsOfPages, listDrawingCalibrations } from '@/lib/drawing-calibrations/repository'
 import { MAX_PAGE_CALIBRATIONS } from '@/lib/drawing-calibrations/wire'
 import { measureOnReadDocument } from '@/lib/drawing-tape/service'
-import { isTapeDocument, type MeasureResponse } from '@/lib/drawing-tape/wire'
+import type { MeasureResponse } from '@/lib/drawing-tape/wire'
+import { hasPages } from '@/lib/documents/file-surface'
 import type { DocumentMetadata } from '@/lib/documents/reconcile-status/reading-metadata'
 import { READING_KEY } from '@/lib/files/state-mapping'
 import { isUuid } from '@/lib/ids'
@@ -77,14 +79,14 @@ async function open(session: AuthorizedSession, documentId: string, intent: 'rea
   requireEntitlement(session)
   const doc = await getAccessibleDocument(session, documentId, intent)
   const versionId = doc.publishedVersionId ?? null
-  if (!versionId || !isTapeDocument(doc)) return null
+  if (!versionId || !hasPages(doc)) return null
   const version = { organizationId: session.organizationId, documentId: doc.id, versionId }
   return { doc, version, reader: await shelfReaderFor(session, doc) }
 }
 
 async function openForRooms(session: AuthorizedSession, documentId: string, intent: 'read' | 'write'): Promise<Opened> {
   const opened = await open(session, documentId, intent)
-  if (!opened) throw new UnprocessableError('Only a PDF drawing with a version has rooms.', { field: 'document', reason: 'not-a-drawing' })
+  if (!opened) throw new UnprocessableError('Only a file with pages and a version has rooms.', { field: 'document', reason: 'not-a-drawing' })
   return opened
 }
 
@@ -241,7 +243,7 @@ export async function readRooms(
   input: ReadRoomsRequest
 ): Promise<RoomsListResponse> {
   const request = readRoomsRequestSchema.parse(input)
-  const trigger = request.trigger === 'retry' && session.pinnedForTurn ? 'agent' : request.trigger
+  const trigger = request.trigger === 'retry' && actingReaderIsAgent() ? 'agent' : request.trigger
   const opened = await openForRooms(session, documentId, 'read')
   const readTypes = (opened.doc.metadata as { [READING_KEY]?: DocumentMetadata } | null)?.[READING_KEY]?.contentTypes ?? []
   if (readTypes.length > 0 && !readTypes.includes('drawing')) {

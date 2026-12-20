@@ -1,5 +1,5 @@
 {
-  "$comment": "Which buildings OIB-RL 2.1, 2.2 and 2.3 are written for (ADR-0178): each edition's scope as `appliesWhen`, read from its title and the defined term its Punkt 1 refers to in the OIB-Richtlinien – Begriffsbestimmungen of the same issue, each quote checked against the published PDF. A change request of its own for AT after at.json, which holds these editions without a scope: proposing them here gives each a new revision. A use the scope does not settle (agriculture, technical) is left to a person. Mixed use is per use (OIB-RL 2, Punkt 0), so a garage part brings 2.2.",
+  "$comment": "Which buildings OIB-RL 2.1, 2.2 and 2.3 are written for (ADR-0178): each edition's scope as `appliesWhen`, read from its title and the defined term its Punkt 1 refers to in the OIB-Richtlinien – Begriffsbestimmungen of the same issue, each quote checked against the published PDF. A change request of its own for AT after at.json, which holds these editions without a scope: proposing them here gives each a new revision. A use the scope does not settle (agriculture, technical) is left to a person. Mixed use is per use (OIB-RL 2, Punkt 0), so a garage part brings 2.2. The 2.3 editions carry the word people use for their buildings, Hochhaus, as `scopeTerms`, quoted where the OIB uses it for buildings with an escape level above 22 m.",
   "countryId": "AT",
   "title": "Austria: which buildings OIB-RL 2.1, 2.2 and 2.3 apply to",
   "records": [
@@ -499,6 +499,16 @@
           "url": "https://www.oib.or.at/wp-content/uploads/begriffsbestimmungen-2019.pdf",
           "quote": "Höhendifferenz zwischen der Fußbodenoberkante des höchstgelegenen oberirdischen Geschoßes und der an das Gebäude angrenzenden Geländeoberfläche nach Fertigstellung im Mittel.",
           "note": "the definition of Fluchtniveau its Punkt 1 refers to"
+        },
+        {
+          "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+          "quote": "Bei Gebäuden mit einem Fluchtniveau von mehr als 22 m ist zumindest ein Personenaufzug",
+          "note": "OIB-Richtlinie 4, Punkt 2.3.2: the buildings of this scope, as OIB-RL 4 names them"
+        },
+        {
+          "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf",
+          "quote": "Bei Hochhäusern sind Maßnahmen zur Rettung von Personen mit besonderem Aufwand",
+          "note": "Erläuternde Bemerkungen zu OIB-Richtlinie 4, Ausgabe Mai 2023, zu den Punkten 2.3.2 und 2.3.3: the OIB's own word for them, the scope word Hochhaus"
         }
       ],
       "appliesWhen": {
@@ -574,7 +584,10 @@
             }
           }
         ]
-      }
+      },
+      "scopeTerms": [
+        "Hochhaus"
+      ]
     },
     {
       "type": "edition",
@@ -596,6 +609,16 @@
           "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf",
           "quote": "Höhendifferenz zwischen der Fußbodenoberkante des höchstgelegenen oberirdischen Geschoßes und der an das Gebäude angrenzenden Geländeoberfläche nach Fertigstellung im Mittel.",
           "note": "the definition of Fluchtniveau its Punkt 1 refers to"
+        },
+        {
+          "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+          "quote": "Bei Gebäuden mit einem Fluchtniveau von mehr als 22 m ist zumindest ein Personenaufzug",
+          "note": "OIB-Richtlinie 4, Punkt 2.3.2: the buildings of this scope, as OIB-RL 4 names them"
+        },
+        {
+          "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf",
+          "quote": "Bei Hochhäusern sind Maßnahmen zur Rettung von Personen mit besonderem Aufwand",
+          "note": "Erläuternde Bemerkungen zu OIB-Richtlinie 4, Ausgabe Mai 2023, zu den Punkten 2.3.2 und 2.3.3: the OIB's own word for them, the scope word Hochhaus"
         }
       ],
       "appliesWhen": {
@@ -671,7 +694,10 @@
             }
           }
         ]
-      }
+      },
+      "scopeTerms": [
+        "Hochhaus"
+      ]
     }
   ]
 }

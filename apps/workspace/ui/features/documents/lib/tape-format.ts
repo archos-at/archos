@@ -41,6 +41,12 @@ export function formatProvisional(value: number, unit: TapeUnit, locale: string)
   return `${fixed(locale, unit === 'm' ? 2 : 1).format(value)} ${UNIT_LABEL[unit]}`
 }
 
+export function formatOnSheet(metres: number, unit: TapeUnit, locale: string): string {
+  return unit === 'm'
+    ? `${fixed(locale, 0).format(metres * 1000)} mm`
+    : `${fixed(locale, 1).format(metres * 10_000)} cm²`
+}
+
 export function formatScaleRatio(ratio: number, locale: string): string {
   return new Intl.NumberFormat(locale, { maximumSignificantDigits: 4 }).format(ratio)
 }

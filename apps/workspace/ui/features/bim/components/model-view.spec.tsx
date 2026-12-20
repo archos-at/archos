@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type JSX } from 'react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -11,7 +11,7 @@ import type { ViewerHover } from './ifc-viewer-canvas-contract'
 import { ModelDetailsRows } from './model-details-rows'
 import { ModelView } from './model-view'
 import { model, modelsReload, setWebGpu, sourceReload, state } from './model-view.fixtures'
-import { useModelViewController, type ModelLinkRoute, type ModelViewController } from './use-model-view-controller'
+import { useModelViewController, type ModelLinkRoute, type ModelViewController, type ModelViewOptions } from './use-model-view-controller'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
@@ -31,8 +31,12 @@ vi.mock('./ifc-viewer-canvas', () => ({
   IfcViewerCanvas: (props: {
     onStatus?: (status: unknown) => void
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
-    onSelect?: (element: BimViewerElement | null) => void
+    onSelect?: (element: BimViewerElement | null, how?: { add: boolean }) => void
+    onSelectMany?: (elements: BimViewerElement[]) => void
     onHover?: (hover: ViewerHover | null) => void
+    onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
+    boxedExpressId?: number | null
+    fitNonce?: number
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -44,10 +48,25 @@ vi.mock('./ifc-viewer-canvas', () => ({
     }, [onStatus])
     return (
       <>
-        <canvas data-testid="ifc-canvas" tabIndex={0} />
+        <canvas data-testid="ifc-canvas" data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
+        <button
+          type="button"
+          data-testid="shift-click-second-wall"
+          onClick={() => props.onSelect?.({ ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }, { add: true })}
+        />
+        <button
+          type="button"
+          data-testid="marquee-both-walls"
+          onClick={() => props.onSelectMany?.([WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }])}
+        />
+        <button
+          type="button"
+          data-testid="right-click-wall"
+          onClick={() => props.onContextTarget?.({ x: 40, y: 30, element: WALL, atMetres: 1.2 })}
+        />
       </>
     )
   },
@@ -108,6 +127,7 @@ interface HarnessProps {
   linkRoute?: ModelLinkRoute
   narrow?: boolean
   measures?: boolean
+  ask?: ModelViewOptions['ask']
 }
 
 let controller: ModelViewController
@@ -119,6 +139,7 @@ function Harness({
   linkRoute = { projectId: 'p1' },
   narrow = false,
   measures = true,
+  ask = null,
 }: HarnessProps): JSX.Element {
   controller = useModelViewController({
     enabled: true,
@@ -127,6 +148,7 @@ function Harness({
     projectId,
     linkRoute,
     canCollaborate: true,
+    ask,
     touch: false,
     measures,
     openModel,
@@ -225,12 +247,12 @@ afterEach(() => {
 })
 
 describe('ModelView — the bar', () => {
-  it('carries Measure and Section as words, and no rail of storeys', async () => {
+  it('carries Measure and Section as square glyphs named for a screen reader, and no rail of storeys', async () => {
     render(<Harness />)
     await screen.findByTestId('ifc-canvas')
     const bar = screen.getByTestId('model-tools')
-    expect(within(bar).getByTestId('model-tool-measure')).toHaveTextContent('Measure')
-    expect(within(bar).getByTestId('model-tool-section')).toHaveTextContent('Section')
+    expect(within(bar).getByRole('button', { name: 'Measure' })).toHaveAttribute('data-testid', 'model-tool-measure')
+    expect(within(bar).getByRole('button', { name: 'Section' })).toHaveTextContent('')
     expect(screen.queryByRole('region', { name: 'Storeys' })).not.toBeInTheDocument()
   })
 
@@ -250,7 +272,7 @@ describe('ModelView — the bar', () => {
 
     await user.click(measure)
     expect(measure).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Click the first point')).toBeInTheDocument()
+    expect(screen.getByTestId('model-tool-chip')).toHaveTextContent('Click the first point')
 
     stepBack()
     expect(measure).toHaveAttribute('aria-pressed', 'false')
@@ -259,19 +281,219 @@ describe('ModelView — the bar', () => {
     expect(measure).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('cuts the building with Section and lifts the cut again', async () => {
+  it('cuts the building with Section in 3D and lifts the cut again', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     await screen.findByTestId('ifc-canvas')
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await user.click(screen.getByRole('radio', { name: '3D' }))
     const section = screen.getByTestId('model-tool-section')
-
-    await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'true')
-    expect(await screen.findByRole('slider')).toBeInTheDocument()
 
     await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+
+    await user.click(section)
+    expect(section).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('slider')).toBeInTheDocument()
+  })
+})
+
+describe('ModelView — Eigenschaften', () => {
+  it('stays open while the reader picks one element after another, and closes with the selection', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+    expect(controller.propertiesOpen).toBe(true)
+
+    act(() => controller.handleSelect({ ...WALL, globalId: 'g-w2', expressId: 22 }))
+    expect(controller.propertiesOpen).toBe(true)
+    expect(controller.selectedGlobalId).toBe('g-w2')
+
+    act(() => controller.handleSelect(null))
+    expect(controller.propertiesOpen).toBe(false)
+  })
+
+  it('takes the focus into the panel it opens, so Escape still reaches the stage once the pressed word is gone', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'complementary'))
+  })
+})
+
+describe('ModelView — the panel heading', () => {
+  it('names a Revit component without its internal number, as the pill does', async () => {
+    state.detail = { ...state.detail!, name: 'Basic Wall:Wall-Ext_102Bwk-75Ins-100LBlk-12P:285330' }
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(await screen.findByRole('button', { name: 'Properties' }))
+
+    expect(await screen.findByRole('complementary', { name: 'Basic Wall: Wall-Ext_102Bwk-75Ins-100LBlk-12P' })).toBeInTheDocument()
+  })
+})
+
+describe('ModelView — search', () => {
+  it('opens on /, finds a component by its class, and selects it on its storey', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled())
+    act(() => screen.getByTestId('model-view').focus())
+    await user.keyboard('/')
+
+    await user.keyboard('walls')
+    await user.click(await screen.findByRole('option', { name: /AW 38/ }))
+    expect(controller.selectedGlobalId).toBe('g-w1')
+    expect(screen.queryByTestId('model-search')).not.toBeInTheDocument()
+  })
+
+  it('isolates every hit and frames them, as Home does while they are all that is shown', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled())
+    const fitsBefore = Number(screen.getByTestId('ifc-canvas').dataset.fit)
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.keyboard('walls')
+    await user.click(await screen.findByRole('option', { name: /^Isolate all/ }))
+
+    expect(controller.viewport.visibility.isolated?.size).toBe(2)
+    expect(Number(screen.getByTestId('ifc-canvas').dataset.fit)).toBe(fitsBefore + 1)
+  })
+
+  it('opens on ⌘F too, and Escape closes it without touching the selection', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled())
+    act(() => screen.getByTestId('model-view').focus())
+    await user.keyboard('{Meta>}f{/Meta}')
+    expect(await screen.findByTestId('model-search')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('model-search')).not.toBeInTheDocument()
+    expect(controller.selectedGlobalId).toBe('g-w1')
+  })
+})
+
+describe('ModelView — several components at once', () => {
+  it('adds a shift-clicked component to the selected one and hides both in one step', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(screen.getByTestId('shift-click-second-wall'))
+
+    const picks = screen.getByTestId('model-picks')
+    expect(picks).toHaveAccessibleName('2 components')
+    expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
+    expect(controller.selectedGlobalId).toBe('g-w2')
+
+    await user.click(within(picks).getByRole('button', { name: 'Hide' }))
+    expect([...controller.viewport.visibility.hidden].sort()).toEqual([21, 22])
+    expect(screen.queryByTestId('model-picks')).not.toBeInTheDocument()
+  })
+
+  it('a plain click goes back to one component', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+    await user.click(screen.getByTestId('shift-click-second-wall'))
+    await user.click(screen.getByTestId('click-wall'))
+
+    expect(screen.queryByTestId('model-picks')).not.toBeInTheDocument()
+    expect(controller.viewport.picks.ids.size).toBe(0)
+  })
+
+  it('gathers what a marquee encloses and isolates it in one step', async () => {
+    const user = userEvent.setup()
+    state.elements = [WALL, { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' }]
+    render(<Harness />)
+    await user.click(await screen.findByTestId('marquee-both-walls'))
+
+    const picks = screen.getByTestId('model-picks')
+    expect(picks).toHaveAccessibleName('2 components')
+    expect(controller.selectedGlobalId).toBe(WALL.globalId)
+
+    await user.click(within(picks).getByRole('button', { name: 'Isolate' }))
+    expect([...(controller.viewport.visibility.isolated ?? [])].sort()).toEqual([21, 22])
+  })
+})
+
+describe('ModelView — the view menu', () => {
+  it('names the view from above Top view, and greys See through with a short reason until something is chosen', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await user.click(screen.getByRole('button', { name: /^View/ }))
+
+    expect(await screen.findByRole('menuitemradio', { name: 'Top view' })).toBeInTheDocument()
+    const seeThrough = screen.getByRole('menuitemcheckbox', { name: /See through/ })
+    expect(seeThrough).toHaveAttribute('aria-disabled', 'true')
+    expect(seeThrough).toHaveTextContent('See throughSelect an element first')
+  })
+})
+
+describe('ModelView — the plan', () => {
+  it('opens on the ground storey, cut a metre above its floor, and keeps Section on', async () => {
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    expect(controller.storey).toBe('Erdgeschoss')
+    expect(controller.section?.atMetres).toBe(1)
+    expect(screen.getByRole('radio', { name: 'Floor plan' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('model-storey-cut')).toHaveTextContent('Cut +1')
+    expect(screen.getByTestId('model-tool-section')).toBeDisabled()
+  })
+
+  it('carries the cut to the storey the reader moves to, at the same height above its floor', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+
+    await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
+    expect(controller.storey).toBe('Obergeschoss')
+    expect(controller.section?.atMetres).toBe(4.2)
+    expect(controller.mode).toBe('plan')
+  })
+
+  it('offers no plan of a storey without a height, and draws its plan from the ground floor', async () => {
+    const user = userEvent.setup()
+    const shed = model()
+    shed.summary?.storeys.push({ globalId: null, expressId: 3, name: 'Technik', elevation: null, elementCount: 4 })
+    state.models = [shed]
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    expect(screen.getByRole('button', { name: /Technik/ })).toBeDisabled()
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    await user.click(screen.getByRole('button', { name: /Technik/ }))
+    await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
+    expect(controller.storey).toBe('Erdgeschoss')
+    expect(controller.section?.atMetres).toBe(1)
+  })
+
+  it('keeps the cut in 3D, and goes back to the plan at that height', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    act(() => controller.viewport.setSection({ atMetres: 1.4, flipped: false }))
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    expect(controller.mode).toBe('model')
+    expect(controller.section?.atMetres).toBe(1.4)
+    expect(screen.getByRole('button', { name: /All storeys/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
+    expect(controller.mode).toBe('plan')
+    expect(controller.section?.atMetres).toBe(1.4)
   })
 })
 
@@ -304,6 +526,73 @@ describe('ModelView — an element', () => {
 
     expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'AW 38' })).toBeInTheDocument()
+  })
+
+  it('offers Ask on a clicked element where a question may be asked, and asks about that element', async () => {
+    const user = userEvent.setup()
+    const ask = vi.fn()
+    render(<Harness ask={ask} />)
+    await user.click(await screen.findByTestId('click-wall'))
+
+    const offer = screen.getByTestId('model-element-offer')
+    expect(within(offer).getAllByRole('button').map((word) => word.textContent)).toEqual(['Properties', 'Ask', ''])
+    await user.click(within(offer).getByRole('button', { name: 'Ask' }))
+
+    expect(ask).toHaveBeenCalledWith({ globalId: 'g-w1', name: 'AW 38', ifcClass: 'IfcWall', storey: 'Erdgeschoss' })
+  })
+
+  it('selects every wall from the right-click menu, isolates them across storeys, and clears only the isolation', async () => {
+    const user = userEvent.setup()
+    state.elements = [
+      WALL,
+      { ...WALL, globalId: 'g-w2', expressId: 22, name: 'IW 12' },
+      { ...WALL, globalId: 'g-w3', expressId: 23, name: 'AW OG', storeyName: 'Obergeschoss' },
+      { ...WALL, globalId: 'g-d1', expressId: 31, ifcType: 'IfcDoor', name: 'T1' },
+    ]
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+    act(() => controller.viewport.visibility.hide(31))
+    await user.click(await screen.findByTestId('right-click-wall'))
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Select all walls (3)' }))
+    expect(screen.getByTestId('model-picks')).toHaveAccessibleName('3 components')
+    await user.click(within(screen.getByTestId('model-picks')).getByRole('button', { name: 'Isolate' }))
+
+    expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (2)')
+    await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
+    expect(screen.getByTestId('model-isolation')).toHaveTextContent('Only walls (1)')
+    expect(controller.viewport.visibility.isolated?.size).toBe(3)
+    await user.click(within(screen.getByTestId('model-isolation')).getByRole('button', { name: 'Show the rest again' }))
+    expect(screen.queryByTestId('model-isolation')).not.toBeInTheDocument()
+    expect(controller.viewport.visibility.hidden.has(31)).toBe(true)
+  })
+
+  it('cuts away everything outside a box around the right-clicked element, and Escape or × takes the box off', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('right-click-wall'))
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Box around selection' }))
+
+    expect(screen.getByTestId('model-box')).toHaveTextContent('Box around AW 38')
+    expect(screen.getByTestId('ifc-canvas')).toHaveAttribute('data-boxed', '21')
+    stepBack()
+    expect(screen.queryByTestId('model-box')).not.toBeInTheDocument()
+    expect(screen.getByTestId('ifc-canvas')).toHaveAttribute('data-boxed', '')
+    expect(screen.getByTestId('model-element-offer')).toBeInTheDocument()
+
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByTestId('ifc-canvas') })
+    await user.click(await screen.findByRole('menuitem', { name: 'Box around selection' }))
+    await user.click(within(screen.getByTestId('model-box')).getByRole('button', { name: 'Remove the box' }))
+    expect(screen.queryByTestId('model-box')).not.toBeInTheDocument()
+  })
+
+  it('offers no Ask where no question may be asked', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(await screen.findByTestId('click-wall'))
+
+    expect(within(screen.getByTestId('model-element-offer')).queryByRole('button', { name: 'Ask' })).not.toBeInTheDocument()
   })
 
   it('steps back one layer at a time: Properties, then the selection', async () => {

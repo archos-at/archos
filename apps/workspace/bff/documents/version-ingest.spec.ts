@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn() }))
-vi.mock('./version-repository', () => ({ findPublishedVersion: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findPublishedVersion: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn().mockResolvedValue(new Map()) }))
 
 import { makeDocument } from '@/test-utils/db-fixtures'

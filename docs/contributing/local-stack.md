@@ -82,6 +82,13 @@ flags are every flag the registry marks `rollout`
 as well as in the test double's answers. Nobody is on
 the platform organization, so the operator console stays closed.
 
+**Beside another service.** The stack starts no file service, vector store or code
+runner. Export their addresses before `up` and both sides read them. A setting
+that differs per side goes in `LOCAL_STACK_BACKEND_ENV` or `LOCAL_STACK_UI_ENV`
+(`NAME=value NAME=value`), and `LOCAL_STACK_PLATFORM_OFFICE=true` lets the test double name the platform organization a
+knowledge carry needs. `local-stack.sh ui-env <command>` runs a job with the UI's
+settings. `scripts/turn_census/door_benchmark/office.sh` is the worked example.
+
 ## A browser session
 
 There is no sign-in page. `task local:session -- anna` prints the value of a

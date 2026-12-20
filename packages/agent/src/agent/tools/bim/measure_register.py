@@ -6,21 +6,17 @@ from pydantic import Field
 from pydantic import ValidationError
 
 from agent.common.action_outcome import ActionOutcome
-from agent.common.action_rows import ActionRow
-from agent.common.tool_declaration import NotASource
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
+from agent.common.bff_http import SignedEnvelope
 from agent.knowledge.ifc_spatial_client import call_spatial_tool
 from agent.knowledge.ifc_spatial_client import open_model
 from agent.knowledge.ifc_spatial_client import resolve_model_source
 from agent.project_context import get_organization_id_from_context
 from agent.project_context import get_project_id_from_context
+from agent.project_context import get_request_envelope_from_context
 from agent.tools.bim.capability_gaps import record_gap
 from agent.tools.bim.failures import ENGINE_UNAVAILABLE_TEXT
 from agent.tools.bim.failures import MEASURE_FAILURES
+from agent.tools.bim.failures import NO_ENVELOPE_TEXT
 from agent.tools.bim.failures import NO_ORG_TEXT
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import UNAVAILABLE_TEXT
@@ -64,6 +60,7 @@ from agent.tools.bim.measurement_evidence import measurement_evidence_line
 from agent.tools.bim.measurement_sources import note_model_read
 from agent.tools.bim.measurement_sources import record_measurements
 from agent.tools.bim.trace import record_ifc_call
+from agent.tools.measuring_rows import ifc_row
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -338,8 +335,17 @@ def _trace(operation: str, detail: str, *, outcome: str) -> None:
     record_ifc_call(f"measure:{known}", outcome, ifc_measure_detail=known_detail)
 
 
-def _run(organization_id: str, project_id: str | None, model_name: str, name: str, args: dict[str, Any]):
-    source = resolve_model_source(organization_id=organization_id, project_id=project_id, model_name=model_name or None)
+def _run(
+    organization_id: str,
+    project_id: str | None,
+    envelope: SignedEnvelope,
+    model_name: str,
+    name: str,
+    args: dict[str, Any],
+):
+    source = resolve_model_source(
+        organization_id=organization_id, project_id=project_id, envelope=envelope, model_name=model_name or None
+    )
     if not source.get("resolved"):
         return source, None, ""
     handle = open_model(organization_id, source)
@@ -357,14 +363,9 @@ def _reply(name: str, detail: str, source: dict[str, Any], payload: Any, handle:
     return _render(name, payload, source=source, handle=handle, detail=detail)
 
 
-def _measure_row_fields(arguments: IfcMeasureInput) -> dict[str, str]:
-    about = arguments.measure or arguments.relation or arguments.mode or arguments.kind or ""
-    return {"query": f"{arguments.operation} {about}".strip()}
-
-
 async def run_ifc_measure(arguments: IfcMeasureInput, default_limit: int) -> list[dict] | str:
     outcome = ActionOutcome()
-    row = ActionRow("model", **_measure_row_fields(arguments))
+    row = ifc_row(arguments.model_dump())
     try:
         result = await _measure(arguments, default_limit, outcome)
     except BaseException:
@@ -386,6 +387,11 @@ async def _measure(
     if not project_id:
         _trace(arguments.operation, "", outcome="no_project")
         return NO_PROJECT_TEXT
+    header, signature = get_request_envelope_from_context()
+    if not (header and signature):
+        _trace(arguments.operation, "", outcome="no_envelope")
+        return NO_ENVELOPE_TEXT
+    envelope = SignedEnvelope(header=header, signature=signature)
     built = _engine_call(arguments, default_limit)
     if isinstance(built, str):
         _trace(arguments.operation, "", outcome="rejected")
@@ -394,7 +400,7 @@ async def _measure(
     detail = str(args.get("relation") or args.get("measure") or args.get("mode") or "")
     try:
         source, payload, handle = await asyncio.to_thread(
-            _run, organization_id, project_id, arguments.model_name, name, args
+            _run, organization_id, project_id, envelope, arguments.model_name, name, args
         )
     except MEASURE_FAILURES.exceptions as exc:
         failure = MEASURE_FAILURES.describe(exc)
@@ -410,23 +416,6 @@ async def _measure(
     evidence = _measurement_sources(name, payload, source=source, detail=detail)
     handed = await keep_measure_result(name, detail, source, payload, evidence)
     return f"{reply}\n{handed}" if handed else reply
-
-
-declare(
-    ToolDeclaration(
-        name="ifc_measure",
-        nat_type="ifc_measure",
-        chat=True,
-        evidence=NotASource("measures in the building model; its numbers arrive through cards"),
-        corpus="ifc",
-        status=None,
-        step="measure",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "same model data as ifc_query"),
-    )
-)
 
 
 class IfcMeasureConfig(FunctionBaseConfig, name="ifc_measure"):

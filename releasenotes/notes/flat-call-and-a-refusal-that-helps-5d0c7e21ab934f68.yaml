@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-17
+features:
+  - >
+    An assistant you connect to ARCHOS gets further when it sends a call wrongly: ARCHOS refuses it, says in one
+    line what is wrong and shows the call that works. Until now some wrong details were ignored, and the answer
+    looked as if they had counted.

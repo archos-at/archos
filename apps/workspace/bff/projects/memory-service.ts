@@ -154,16 +154,6 @@ export async function deleteProjectMemoryItem(
   return deleted.length > 0
 }
 
-export async function organizationExists(organizationId: string): Promise<boolean> {
-  const db = getDb()
-  const rows = await db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(eq(projects.organizationId, organizationId))
-    .limit(1)
-  return rows.length > 0
-}
-
 const IMPLICATION_THRESHOLD = 0.78
 const IMPLICATION_LIMIT = 2
 const IMPLICATION_SALIENCE_DECAY = 0.6

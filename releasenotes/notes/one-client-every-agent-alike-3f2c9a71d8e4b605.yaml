@@ -1,0 +1,27 @@
+---
+# area: agents
+# date: 2026-12-16
+features:
+  - >
+    An agent you connect to ARCHOS can now search across your projects, read a
+    project's brief from another project, and list, set or withdraw a drawing's
+    scale. Setting or withdrawing a scale asks you first.
+  - >
+    The ARCHOS agent can now create tasks, read the office's skills, correct a
+    room outline, add a photo to an issue comment and import an Outlook
+    archive. Each of its changes still arrives as a card you accept.
+upgrade:
+  - >
+    No agent reads the text or attachments of mail that is held for your
+    review any more, the agents you connect included. You read held mail in
+    ARCHOS and release it yourself.
+  - >
+    When an agent you connect unfollows a mail thread, decides an office
+    folder's norms, sets or withdraws a drawing's scale, undoes an agent's
+    change or responds to a drawing review, ARCHOS now asks you first.
+  - >
+    One script run files at most 20 suggestions for you to accept. Ask again
+    for the rest.
+  - >
+    The ARCHOS agent, working without a conversation, reads only the project
+    it works in.

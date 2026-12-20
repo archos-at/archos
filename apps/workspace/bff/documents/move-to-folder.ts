@@ -204,7 +204,7 @@ async function replaceWithMoved(
   await assertMayBinDocument(session, document.id)
   const { uploadToShelf } = await import('./shelf-upload')
   const file = await storedFileOf(document, holder.filename)
-  await uploadToShelf(session, shelf, { file, folderId: holder.folderId, onConflict: 'replace' }, request)
+  await uploadToShelf(session, shelf, { file, folderId: holder.folderId, onConflict: { replaces: holder.id } }, request)
   await moveDocumentToBin(session, document.id, request)
   return {
     ok: true,

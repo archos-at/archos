@@ -17,6 +17,8 @@ from agent.citations.registry import SourceRegistry
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Finding
 from agent.common.claim_judge import Unavailable
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import with_facts
 from agent.core import answer_pipeline
 from agent.core.answer_pipeline import answer_index
 from agent.core.deep.harness import deep_pending_check
@@ -50,12 +52,17 @@ def _workspace_read(call_id: str = "w1") -> list:
             tool_calls=[
                 {
                     "id": call_id,
-                    "name": "workspace__call",
+                    "name": "call_operation",
                     "args": {"name": "project-approvals-list", "input": {"params": {"projectId": "p1"}}},
                 }
             ],
         ),
-        ToolMessage(content=APPROVALS, tool_call_id=call_id, name="workspace__call"),
+        ToolMessage(
+            content="x",
+            tool_call_id=call_id,
+            name="call_operation",
+            artifact=with_facts(None, ToolFacts(from_door=True, evidence=APPROVALS)),
+        ),
     ]
 
 
@@ -324,14 +331,16 @@ def _hold_a_look(reading: str, name: str = "Grundriss_EG.pdf") -> None:
 
 def _look_place_entry(region=(0.1, 0.2, 0.3, 0.4)):
     from agent.citations.extraction import extract_sources_from_tool_result
+    from agent.common.grounding_block import capturing_grounding_blocks
     from agent.tools.look.place import place_facts
     from agent.tools.look.place import render_place
 
     resolved = SimpleNamespace(file_name="Schnitt A-A.pdf", collection="proj_1", target=None)
-    text = render_place(
-        place_facts(resolved, 2, region), "Region of the page.", "Gelesen: Gangbreite 1,10 m (dimension, high)"
-    )
-    [entry] = extract_sources_from_tool_result("look", text)
+    with capturing_grounding_blocks():
+        text = render_place(
+            place_facts(resolved, 2, region), "Region of the page.", "Gelesen: Gangbreite 1,10 m (dimension, high)"
+        )
+        [entry] = extract_sources_from_tool_result("look", text)
     return entry
 
 

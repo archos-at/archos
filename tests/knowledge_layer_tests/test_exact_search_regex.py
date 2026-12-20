@@ -15,6 +15,7 @@ from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.vector_store import PatternTooCostly
 from knowledge_layer.vector_store import retrieval
 from knowledge_layer.vector_store import user_literal_tokens
+from pydantic import ValidationError
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
@@ -188,19 +189,19 @@ class TestRegexSearch:
             )
         )
         text = await _search(query=r"\bT30-\d+", match="regex")
-        assert "## Matches for regex `\\bT30-\\d+`" in text
+        assert "\nMatches for regex `\\bT30-\\d+`" in text
         assert "- Grundriss_EG.pdf (Projektwissen): 1×, p. 1" in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 1×, p. 4" in text
-        assert "Citation: Schnitt_A-A.pdf, p.4" in text
+        assert 'document "Schnitt_A-A.pdf"' in text and "\n[2] p.4\n" in text
         assert all(call["user_regex"] for call in store.calls)
 
-    async def test_context_shows_n_lines_around_each_hit_and_marks_the_hit(self, search_with):
+    async def test_context_shows_n_lines_around_each_hit_and_quotes_them(self, search_with):
         body = "\n".join(["Zeile 1", "Zeile 2", "Fluchtweg 40 m", "Zeile 4", "Zeile 5", "Zeile 6"])
         search_with(_Store([_chunk("Brandschutzkonzept.pdf", body, page=7)]))
         text = await _search(query=r"\bFluchtweg \d+", match="regex", context=1)
-        snippets = text[text.index("## Lines around the matches") :]
+        snippets = text[text.index("\nLines around the matches:") :]
         assert "Brandschutzkonzept.pdf, p.7:" in snippets
-        assert "  Zeile 2\n> Fluchtweg 40 m\n  Zeile 4" in snippets
+        assert "\n> Zeile 2\n> Fluchtweg 40 m\n> Zeile 4\n" in snippets
         assert "Zeile 1" not in snippets and "Zeile 5" not in snippets
         assert "cite the passages above" in snippets
 
@@ -212,7 +213,8 @@ class TestRegexSearch:
 
     async def test_context_is_bounded_and_only_for_literal_modes(self, search_with):
         search_with(_Store([]))
-        assert "0 to 3" in await _search(query="BA-03", match="exact", context=9)
+        with pytest.raises(ValidationError):
+            await _search(query="BA-03", match="exact", context=9)
         assert "only `match=" in await _search(query="BA-03", context=1)
 
     def test_snippets_stop_at_their_line_bound_and_say_so(self):
@@ -439,7 +441,7 @@ class TestDescriptionFollowsMatchModes:
 def _regex_examples(description: str) -> list[str]:
     import re
 
-    paragraph = description[description.index('`match="regex"`') : description.index("Returns: numbered")]
+    paragraph = description[description.index('`match="regex"`') : description.index("Returns: ")]
     offered = paragraph[paragraph.index("for a pattern (") : paragraph.index("`|` is then")]
     return re.findall(r"`([^`]+)`", offered)
 
@@ -529,11 +531,29 @@ class TestShelfScope:
         assert "Searched: 3 documents (Projektwissen 3 documents)." in text
         assert "\nProjektwissen: 0 matches in 3 files" in text
 
-    async def test_a_shelf_out_of_scope_or_unknown_is_said_not_answered_with_a_no(self, two_shelves):
+    async def test_a_shelf_out_of_scope_is_said_not_answered_with_a_no(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", match="exact", shelf="office")
-        unknown = await _search(query="Fluchtweg", match="exact", shelf="x")
-        assert "must be one of project, office, personal, base" in unknown
         assert two_shelves.calls == []
+
+    @pytest.mark.parametrize(
+        ("field", "value", "allowed"),
+        [("shelf", "projekt", "'project', 'office'"), ("match", "literal", "'meaning', 'exact' or 'regex'")],
+    )
+    async def test_an_unknown_shelf_or_match_is_refused_naming_the_allowed_values(
+        self, two_shelves, field, value, allowed
+    ):
+        with pytest.raises(ValidationError) as refused:
+            await _search(query="Fluchtweg", **{field: value})
+        assert allowed in str(refused.value)
+        assert two_shelves.calls == []
+
+    def test_every_shelf_the_schema_offers_is_one_the_search_reads(self):
+        from typing import get_args
+
+        from knowledge_layer.browse import entries_on_shelf
+        from knowledge_layer.register import SearchShelf
+
+        assert all("must be one of" not in entries_on_shelf([], shelf)[1] for shelf in get_args(SearchShelf))
 
     async def test_the_ranked_search_takes_the_same_refusal(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", shelf="office")

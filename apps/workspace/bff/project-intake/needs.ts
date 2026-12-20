@@ -1,6 +1,7 @@
 import { answerKeyFor, isBuildingId, modeKeyFor, type BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import { evaluateIntakeCondition } from '@/lib/project-profile/intake-conditions'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
+import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
 import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { siteCountry } from '@/lib/project-profile/site'
@@ -293,9 +294,15 @@ function toNeed(
     ...(question.why ? { why: question.why } : {}),
     foundIn: question.foundIn ?? [],
     sourceDocuments: foundInKinds(question.foundIn ?? []),
+    ...(state === 'confirmed' ? { display: confirmedDisplay(question, profile.facts[candidate.key]?.value) } : {}),
     decisive: decisive && state !== 'confirmed',
     state,
   }
+}
+
+function confirmedDisplay(question: ProjectIntakeQuestion, value: unknown): string {
+  if (value === null || value === undefined) return ''
+  return formatIntakeAnswer(question, value as Parameters<typeof formatIntakeAnswer>[1])
 }
 
 function needState(key: string, profile: ProjectProfile): NeedState {

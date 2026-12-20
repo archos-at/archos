@@ -1,4 +1,5 @@
 import * as k8s from "@pulumi/kubernetes";
+import { moveVolumesToConfigured } from "./volume-move";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from '../config'
 import { pullPolicyFor } from '../config/images'
@@ -21,6 +22,7 @@ type EnvVar = k8s.types.input.core.v1.EnvVar;
 export interface Qdrant {
   statefulSet: k8s.apps.v1.StatefulSet;
   service: k8s.core.v1.Service;
+  ready: pulumi.Resource[];
   snapshotCronJob: k8s.batch.v1.CronJob;
   alertRules: k8s.core.v1.ConfigMap;
   url: pulumi.Output<string>;
@@ -128,6 +130,14 @@ export function installQdrant(
     installPdb(QDRANT.name, namespace, provider, labels, [statefulSet]);
   }
 
+  const move = moveVolumesToConfigured(cfg, provider, {
+    namespace,
+    workload: statefulSet,
+    name: QDRANT.name,
+    replicas: cfg.qdrant.replicas,
+    size: cfg.qdrant.storageSize,
+  });
+
   const snapshotCronJob = installSnapshotCronJob(cfg, provider, namespace, s3Endpoint, [
     secret,
     service,
@@ -146,6 +156,7 @@ export function installQdrant(
   return {
     statefulSet,
     service,
+    ready: [service, move],
     snapshotCronJob,
     alertRules,
     url: pulumi.interpolate`http://${QDRANT.name}.${ns}.svc.cluster.local:${PORT.qdrantHttp}`,

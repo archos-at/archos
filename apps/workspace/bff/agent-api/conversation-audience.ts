@@ -9,7 +9,7 @@ import type { ContextAudience, WorkspaceRead } from '@/lib/conversation-context/
 import { audienceReachAmong } from '@/lib/cross-project/audience-reach'
 import { withTenant } from '@/lib/db/tenant-context'
 import { decisionAllowsPersonalShelf, personalShelfUseOf } from '@/lib/conversations/personal-shelf-use'
-import type { AgentOperation } from './operation'
+import { type AgentOperation, servesOwnShelf } from './operation'
 import {
   type OperationTarget,
   type TargetInput,
@@ -21,7 +21,6 @@ import {
 import type { TargetPlace } from './operation-targets-repository'
 import type { AgentPrincipal } from './principal'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { isAgentKind } from '@/lib/agent-kind'
 
 export interface ConversationAudience extends ContextAudience {
   workspaceRead: WorkspaceRead
@@ -43,7 +42,7 @@ const tenantOf = (principal: AgentPrincipal) => ({
 
 export async function conversationAudienceOf(principal: AgentPrincipal): Promise<ConversationAudience | null> {
   const conversationId = principal.conversationId
-  if (!isAgentKind(principal.actor) || !conversationId) return null
+  if (principal.credential !== 'turn' || !conversationId) return null
   const now = await withTenant(tenantOf(principal), () =>
     readContextAudience(principal.session.organizationId, conversationId, principal.session.userId)
   )
@@ -54,7 +53,7 @@ export async function conversationAudienceOf(principal: AgentPrincipal): Promise
 export const READ_REFUSALS = {
   shared:
     'This conversation is shared, and that read answers with what the person may see, not with what everyone in ' +
-    'the conversation may: in a shared conversation ' + PRODUCT_NAME + ' reads only a document or a project\'s facts, of a project ' +
+    'the conversation may: in a shared conversation you read only a document or a project\'s facts, of a project ' +
     'every reader may open. Tell the person to open it themselves, or to ask in a conversation that is theirs alone.',
   outsideReach:
     'That belongs to a project outside what this conversation may read from: the projects the person may chat in ' +
@@ -86,6 +85,9 @@ export const READ_REFUSALS = {
   personalShelf:
     'That reads the person’s own shelf of files, which ' + PRODUCT_NAME + ' reads only in a conversation without a project ' +
     'that is theirs alone. Tell the person to open it themselves, or to ask in such a conversation.',
+  ownProjectOnly:
+    'This turn runs without a conversation, so ' + PRODUCT_NAME + ' reads only the project it was started in: no other ' +
+    'project, no conversation and no one\'s own shelf. Name something in this project, or ask the person in a conversation.',
   audienceChanged:
     'Who reads this conversation changed while ' + PRODUCT_NAME + ' was reading, so nothing was read. Call again: the read is ' +
     'judged against the readers the conversation has now.',
@@ -171,15 +173,45 @@ export async function judgeWorkspaceRead(
     const own = readsAll(audience) && touchesOwn && principal.projectId ? await ownFolders() : []
     return {
       handOut: { projectIds: handOut.handOut.projectIds, folderIds: [...own, ...handOut.handOut.folderIds] },
-      personalShelf: readsShelf || namesPersonalScope(input) || places.some((place) => place?.document?.personal === true),
+      personalShelf:
+        readsShelf ||
+        namesPersonalScope(input) ||
+        (op !== null && servesOwnShelf(op)) ||
+        places.some((place) => place?.document?.personal === true),
     }
   })
 }
 
+export async function judgeTurnWithoutConversation(
+  principal: AgentPrincipal,
+  op: Pick<AgentOperation, 'path' | 'spansProjects'>,
+  input: TargetInput,
+): Promise<string | null> {
+  const own = principal.projectId ?? null
+  if (!own) return READ_REFUSALS.ownProjectOnly
+  const targets = namedTargets(principal, op, input)
+  if (typeof targets === 'string') return targets
+  if (namesPersonalScope(input) || servesOwnShelf(op)) return READ_REFUSALS.ownProjectOnly
+  const { organizationId, userId } = principal.session
+  const places = await withTenant(tenantOf(principal), () => placesOf(organizationId, userId, targets))
+  for (const place of places) {
+    if (!place) return READ_REFUSALS.unknown
+    if (place.conversationId !== null || place.projectId !== own) return READ_REFUSALS.ownProjectOnly
+  }
+  return null
+}
+
+const recordOf = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
 export function namesPersonalScope(input: TargetInput): boolean {
-  const body = input.body !== null && typeof input.body === 'object' ? (input.body as Record<string, unknown>) : {}
-  const target = body.target !== null && typeof body.target === 'object' ? (body.target as Record<string, unknown>) : {}
-  return input.query?.scope === 'personal' || body.scope === 'personal' || target.scope === 'personal'
+  const body = recordOf(input.body)
+  return (
+    input.query?.scope === 'personal' ||
+    body.scope === 'personal' ||
+    recordOf(body.target).scope === 'personal' ||
+    recordOf(body.fields).scope === 'personal'
+  )
 }
 
 export type ShelfUseSinceJudged = { refusal: string } | { ownerShelf: true } | null

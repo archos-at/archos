@@ -119,6 +119,40 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     expect(graph.editions.get('edition:oib-rl-2-2023')?.corpusFiles).toEqual(['oib-rl_2_ausgabe_mai_2023.pdf'])
   })
 
+  it('reads where each OIB edition binds across the country, by Land name, and nothing for an office without it', async () => {
+    const { editionsOn } = await import('../context/resolve')
+    const editions = editionsOn(await load.loadEditionBindings(AUSTRIAN, ['AT']), '2026-11-10')
+    const rl6 = Object.fromEntries(editions.filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.editionId, edition.bindings.map((binding) => binding.territory)]))
+    expect(rl6['edition:oib-rl-6-2025']).toEqual(['Burgenland', 'Tirol', 'Wien'])
+    expect(rl6['edition:oib-rl-6-2015']).toEqual(['Salzburg'])
+    expect(editions.find((edition) => edition.editionId === 'edition:oib-rl-2-2019')).toMatchObject({
+      designation: 'OIB-Richtlinie 2',
+      title: 'Brandschutz',
+      bindings: expect.arrayContaining([expect.objectContaining({ territory: 'Steiermark', address: 'StBTV 2020', since: '2020-09-01', sourceUrl: expect.stringMatching(/^https:/) })]),
+    })
+    expect(editions.find((edition) => edition.editionId === 'edition:oib-rl-2-2023')?.corpusFiles).toEqual(['oib-rl_2_ausgabe_mai_2023.pdf'])
+    expect(await load.loadEditionBindings(GERMAN, ['AT'])).toEqual({ editions: [], bindings: [], territoryNames: new Map() })
+  })
+
+  it('reads the paragraphs that deviate from an edition, and which edition each commentary edition explains', async () => {
+    const cite = [{ url: 'https://www.oib.or.at/', note: 'fixture' }]
+    await published('AT', `Erläuterungen ${RUN}`, [
+      { type: 'work', key: `notes-${RUN}`, kind: 'commentary', title: 'Erläuterungen', territoryIds: ['AT'], citations: cite },
+      { type: 'edition', key: `notes-${RUN}-2019`, workKey: `notes-${RUN}`, label: 'Ausgabe April 2019', issuedOn: '2019-04-12', citations: cite },
+      { type: 'edition', key: `notes-${RUN}-2023`, workKey: `notes-${RUN}`, label: 'Ausgabe Mai 2023', issuedOn: '2023-05-25', citations: cite },
+      { type: 'relation', key: `notes-${RUN}-interprets`, relationType: 'interprets', from: { type: 'work', key: `notes-${RUN}` }, to: { type: 'work', key: 'oib-rl-2' }, citations: cite },
+    ])
+    const { editionsOn } = await import('../context/resolve')
+    const editions = editionsOn(await load.loadEditionBindings(AUSTRIAN, ['AT']), '2026-12-19')
+    const edition = (id: string) => editions.find((item) => item.editionId === id)
+    expect(edition('edition:oib-rl-2-2019')?.bindings.find((binding) => binding.territory === 'Vorarlberg')).toMatchObject({
+      address: '§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021',
+      deviations: ['§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021'],
+    })
+    expect(edition(`edition:notes-${RUN}-2019`)).toMatchObject({ bindings: [], interprets: 'edition:oib-rl-2-2019' })
+    expect(edition(`edition:notes-${RUN}-2023`)).toMatchObject({ bindings: [], interprets: 'edition:oib-rl-2-2023' })
+  })
+
   it('walks from the chain to every use the whole pack graph gives, in every Land', async () => {
     const { graphFromProposals } = await import('./from-proposals')
     const { resolveKnowledgeContext } = await import('../context/resolve')
@@ -127,7 +161,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
       resolveKnowledgeContext({
         homeCountry: 'AT',
         entitled: new Set(['AT']),
-        sites: [{ territoryId: land, certainty: 'verified' }],
+        sites: [{ territoryId: land, certainty: 'verified', basis: 'project' }],
         graph,
         truncated: false,
         date: '2026-11-10',
@@ -197,7 +231,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     ])
   })
 
-  it('reads an edition’s scope and the page its text opens at (0221, ADR-0178)', async () => {
+  it('reads an edition’s scope, its scope words and the page its text opens at (0221, 0348, ADR-0178)', async () => {
     const scope = {
       inputs: [{ key: 'uses', type: 'codes' }],
       output: { type: 'boolean' },
@@ -206,7 +240,16 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     }
     await published('AT', 'A scoped guideline', [
       { type: 'work', key: `scoped-${RUN}`, kind: 'guideline', title: 'Scoped guideline', territoryIds: ['AT'], citations: [{ url: 'https://www.oib.or.at/', note: 'fixture' }] },
-      { type: 'edition', key: `scoped-${RUN}-2023`, workKey: `scoped-${RUN}`, label: '2023', issuedOn: '2023-05-25', appliesWhen: scope, citations: [{ url: 'https://www.oib.or.at/', note: 'fixture' }] },
+      {
+        type: 'edition',
+        key: `scoped-${RUN}-2023`,
+        workKey: `scoped-${RUN}`,
+        label: '2023',
+        issuedOn: '2023-05-25',
+        appliesWhen: scope,
+        scopeTerms: ['Fabrik'],
+        citations: [{ url: 'https://www.oib.or.at/', quote: 'Brandschutz in einer Fabrik', note: 'fixture' }],
+      },
       {
         type: 'manifestation',
         key: `scoped-${RUN}-text`,
@@ -219,6 +262,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     const { graph } = await load.loadGraph(AUSTRIAN, 'AT-9')
     const edition = graph.editions.get(`edition:scoped-${RUN}-2023`)
     expect(edition?.appliesWhen?.output).toEqual({ type: 'boolean' })
+    expect(edition?.scopeTerms).toEqual(['Fabrik'])
     expect(edition?.sourceUrl).toBe(`https://example.test/scoped/${RUN}.pdf`)
   })
 

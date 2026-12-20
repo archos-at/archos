@@ -2,7 +2,7 @@ import type { Applicability } from '../rulesets/applicability'
 import type { AppliesWhenTable } from '../wire/applies-when'
 import type { SourceRef } from './source-refs'
 import type { TerritoryParent } from './territory-chain'
-import type { BindingMode, ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationEndType, RelationType, TerritoryKind, TextStatus } from '../wire/vocab'
+import type { BindingMode, ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationEndType, RelationTransition, RelationType, TerritoryKind, TextStatus } from '../wire/vocab'
 
 export type GraphOwner = 'platform' | 'office'
 
@@ -42,6 +42,7 @@ export interface GraphEdition {
   corpusFiles: readonly string[]
   lastCheck?: { checkedAt: string; result: string } | null
   appliesWhen?: AppliesWhenTable | null
+  scopeTerms?: readonly string[]
   sourceUrl?: string | null
   text?: { language: string; status: TextStatus } | null
 }
@@ -62,8 +63,10 @@ export interface GraphRelation {
   toType: RelationEndType
   anchors: readonly RelationAnchorPair[]
   provision: string | null
+  sourceUrl: string | null
   validFrom: string | null
   validTo: string | null
+  transition?: RelationTransition | null
 }
 
 export interface KnowledgeGraph {

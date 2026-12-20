@@ -5,6 +5,7 @@ from agent_testing.intake import JOB
 from agent_testing.intake import NEEDS_BODY
 from agent_testing.intake import recorded_all
 from agent_testing.intake import validator
+from agent_testing.intake import wire_errors
 
 from agent.agents.intake.recording import record_values
 from agent.agents.intake.session import IntakeSession
@@ -106,7 +107,7 @@ class TestTheQuoteMustHaveBeenRead:
         (sent,) = body["values"]
         assert sent["value"] == 3, "a number the model wrote as text goes out as a number"
         assert sent["evidence"] == {"fileName": "Baubeschreibung.pdf", "page": 3, "quote": " ".join(quote.split())}
-        assert not list(validator(intake_schema, "InternalIntakeRequest").iter_errors(body))
+        assert wire_errors(intake_schema, fake) == []
         assert "storeys_above_ground@bldg1 = 3: suggested" in text
 
     async def test_the_quote_is_clipped_to_what_a_person_reads(self, signed_run, route, session, read_log):
@@ -280,7 +281,7 @@ class TestWithdrawingOwnSuggestions:
             "jobId": JOB,
             "keys": ["project_phase", "federal_state", "construction_method"],
         }
-        assert not list(validator(intake_schema, "InternalIntakeRequest").iter_errors(body))
+        assert wire_errors(intake_schema, fake) == []
         lines = text.splitlines()
         assert "withdrawn" in lines[0] and "a later reading may record it again" in lines[0]
         assert "not a suggestion of this reading" in lines[1]
@@ -302,6 +303,12 @@ class TestWithdrawingOwnSuggestions:
 
 
 class TestTheNeedsAnswer:
+    def test_a_confirmed_input_shows_its_value(self):
+        from agent.agents.intake.needs_rendering import render_need
+
+        need = {**NEEDS_BODY["needs"][0], "state": "confirmed", "display": "14 m", "unit": "m"}
+        assert "· confirmed: 14 m" in render_need(need)
+
     def test_a_confirmed_input_is_shown_as_confirmed_after_the_open_ones(self):
         from agent.agents.intake.needs_rendering import render_needs
 

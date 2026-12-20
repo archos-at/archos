@@ -59,7 +59,7 @@ export const answerAnnotationRequestSchema = z
       .describe('Omit for defect, the kind every new annotation gets.'),
     mentions: markMentionsSchema.optional().describe('The people the text @mentions, who are told.'),
     title: content.title.describe('A short title above the text.'),
-    assigneeUserId: content.assigneeUserId.describe('Who is to answer it, from project-member-list.'),
+    assigneeUserId: content.assigneeUserId.describe('Who is to answer it, from people-list `of: project-members`.'),
     dueOn: content.dueOn.describe('By when, as YYYY-MM-DD.'),
     photoIds: photoIdsSchema.optional().describe('Photos the person added to the draft.'),
   })

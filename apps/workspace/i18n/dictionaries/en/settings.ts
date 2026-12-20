@@ -21,6 +21,7 @@ export const settings = {
       skills: 'Skills',
       usage: 'Usage & budget',
       documents: 'Documents & index',
+      design: 'Appearance',
       references: 'Similar projects',
     },
     overview: {

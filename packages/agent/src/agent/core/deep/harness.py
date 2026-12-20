@@ -79,6 +79,9 @@ from .middleware.turn import TURN_LLM_PROVIDER
 from .middleware.turn import turn_llm_provider
 from .resume import awaiting_input
 from .resume import turn_input
+from .summarization import TURN_CONTEXT_WINDOW
+from .summarization import compaction_limits
+from .summarization import turn_context_window
 
 logger = logging.getLogger(__name__)
 
@@ -216,8 +219,15 @@ class DeepChatHarness:
         return SummarizationMiddleware._apply_event_to_messages(history, event)
 
     async def _context(self, state: ConversationState, conversation_id: str, thread: str) -> ChatTurnContext:
+        provider = await turn_llm_provider(self.chat.provider)
+        window = await turn_context_window(provider)
+        limits = compaction_limits(window)
+        record_trace_metadata(
+            context_window=window, compact_at_tokens=limits.compact_at, compact_keep_tokens=limits.keep
+        )
         extras: dict[str, Any] = {
-            TURN_LLM_PROVIDER: await turn_llm_provider(self.chat.provider),
+            TURN_LLM_PROVIDER: provider,
+            TURN_CONTEXT_WINDOW: window,
             DISABLED_SOURCES: turn_disabled_sources(state),
             OUT_OF_SCOPE: scope_refusals(list(self.chat.tools)),
             DRAFTS_KEY: await turn_drafts(),

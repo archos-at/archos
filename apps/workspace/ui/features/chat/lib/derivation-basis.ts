@@ -8,13 +8,14 @@ import {
   oibDocumentKey,
   type CitedDocument,
 } from './citations'
-import { documentEdition, documentShortName, nameForPerson } from './document-names'
+import { bindAbbreviations, documentEdition, documentShortName, nameForPerson } from './document-names'
 import { isReadingOperation } from './reading-operations'
 import { retrievalRounds } from './retrieval-rounds'
 import {
   allRows,
   isInterrupted,
   prefetchRounds,
+  recoveredFailures,
   withActionRounds,
   workRounds,
   type WorkRound,
@@ -318,7 +319,7 @@ const openPoint = (
   const quoted = quoteQuery(t, query)
   if (target)
     return t('thinking.node.basis.openNoHitIn', {
-      target: card ? cardName(card) : breadcrumb(target),
+      target: card ? cardName(card) : searchedIn(action),
       query: quoted,
     })
   const shelfKey = row.action.shelf ? SHELF_KEYS[row.action.shelf.toLowerCase()] : undefined
@@ -337,12 +338,72 @@ const missingName = (t: Translator, action: StoredAction): string | null => {
   return place ? placeLabel(t, place) : null
 }
 
+type SearchPlace = 'kb' | 'web' | 'law'
+
+const SEARCHED: Partial<Record<StoredAction['verb'], SearchPlace>> = {
+  search: 'kb',
+  lookup: 'kb',
+  law: 'law',
+  web: 'web',
+}
+
+const foundIn = ({ origin }: CitedDocument): SearchPlace | undefined =>
+  origin === 'kb' || origin === 'web' ? origin : origin ? 'law' : undefined
+
+const searchedIn = (action: StoredAction): string =>
+  SEARCHED[action.verb] === 'kb' ? breadcrumb(action.target ?? '') : bindAbbreviations(action.target ?? '')
+
+const sameShelf = (action: StoredAction, doc: CitedDocument): boolean => {
+  const wanted = action.shelf ? SHELF_KEYS[action.shelf.toLowerCase()] : undefined
+  return !wanted || !doc.shelf || wanted === doc.shelf
+}
+
+const answerRestsOn = (action: StoredAction, cited: readonly CitedDocument[]): boolean => {
+  const place = SEARCHED[action.verb]
+  return Boolean(place) && cited.some((doc) => foundIn(doc) === place && sameShelf(action, doc))
+}
+
+const queryWords = (query: string | undefined): string[] =>
+  (query ?? '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 4)
+
+const askedAgain = (action: StoredAction, rows: readonly WorkRow[]): boolean => {
+  const asked = new Set(
+    rows
+      .filter((other) => other.action.verb === action.verb && other.action.status === 'ok')
+      .flatMap((other) => queryWords(other.action.query))
+  )
+  const words = queryWords(action.query)
+  return words.length > 0 && words.every((word) => asked.has(word))
+}
+
+const bindingNames = (action: StoredAction, cited: readonly CitedDocument[]): boolean => {
+  const target = action.target?.trim()
+  if (SEARCHED[action.verb] !== 'law' || !target) return false
+  return cited.some((doc) => {
+    const provision = doc.line?.role === 'binding' ? doc.line.route?.provision?.trim() : undefined
+    return provision ? target.includes(provision) : false
+  })
+}
+
+const settledBy = (row: WorkRow, rows: readonly WorkRow[], cited: readonly CitedDocument[]): boolean => {
+  const { action } = row
+  if (isInterrupted(row) || action.incomplete || action.missing) return false
+  if (action.status !== 'empty' && action.status !== 'error') return false
+  return (askedAgain(action, rows) && answerRestsOn(action, cited)) || bindingNames(action, cited)
+}
+
 export function openPoints(
   t: Translator,
   rounds: readonly WorkRound[],
-  cards: readonly CitedDocument[] = []
+  cards: readonly CitedDocument[] = [],
+  recovered: ReadonlySet<string> = new Set()
 ): string[] {
-  const rows = rounds.flatMap(allRows)
+  const all = rounds.flatMap(allRows)
+  const cited = cards.filter(isCited)
+  const rows = all.filter((row) => !recovered.has(row.id) && !settledBy(row, all, cited))
   const ordered = [
     ...rows.filter((row) => row.action.status === 'error'),
     ...rows.filter((row) => row.action.status === 'empty' || isInterrupted(row)),
@@ -369,7 +430,8 @@ export function derivationOverview(
     (round) => !prefetch.has(round.index)
   )
   const rows = work.flatMap(allRows)
-  const settled = rows.filter((row) => !row.running)
+  const recovered = recoveredFailures(steps)
+  const settled = rows.filter((row) => !row.running && !recovered.has(row.id))
   const only = rows.length === 1 && !rows[0].fold ? rows[0] : null
   return {
     steps: rounds.length,

@@ -1,5 +1,6 @@
 use crate::geometry::{Groups, Rect, Turned};
 use crate::pdf::Glyph;
+use crate::tint::{self, Tint};
 use crate::{Line, TextBlock};
 use std::collections::BTreeMap;
 
@@ -10,6 +11,7 @@ const PIECE_GAP: f32 = 2.0;
 const FIGURE_GAP: f32 = 0.8;
 const RAISED_DIGIT_SIZE: f32 = 0.85;
 const RAISED_DIGIT_BY: std::ops::RangeInclusive<f32> = 0.15..=0.9;
+const POWERED_UNITS: &[&str] = &["m", "cm", "mm", "dm", "km"];
 const DOUBLE_STRUCK: f32 = 0.15;
 const ASCENT: f32 = 0.8;
 const DESCENT: f32 = 0.22;
@@ -19,6 +21,8 @@ const SAME_SIZE: f32 = 1.2;
 const BOLD_SHARE: f32 = 0.5;
 const RAISED_SIZE: f32 = 1.05;
 const RAISED_BY: f32 = 0.7;
+const SUNK_SIZE: std::ops::RangeInclusive<f32> = 0.5..=0.85;
+const SUNK_BY: f32 = 0.5;
 const BESIDE: f32 = 0.35;
 const OWN_SLOT: f32 = 0.2;
 const LABEL_WIDTH: f32 = 6.0;
@@ -34,6 +38,7 @@ pub(crate) struct Fragment {
     pub(crate) size: f32,
     pub(crate) bold: bool,
     pub(crate) bounds: Rect,
+    pub(crate) tints: Vec<Tint>,
 }
 
 impl Fragment {
@@ -88,7 +93,7 @@ fn cut(glyphs: Vec<Glyph>, into: Cut) -> Vec<Fragment> {
                 row.push(local);
             }
         }
-        for mut row in lowered(rows) {
+        for mut row in risen(lowered(rows)) {
             row.sort_by(|a, b| a.u.total_cmp(&b.u));
             pieces(turn, row, into, &mut out);
         }
@@ -115,28 +120,33 @@ impl Local {
         self.glyph.size <= RAISED_SIZE * host.glyph.size && lift > 0.0 && lift <= RAISED_BY * host.glyph.size
     }
 
-    fn free_over(&self, line: &[Self]) -> bool {
+    fn below(&self, host: &Self) -> bool {
+        let drop = self.v - host.v;
+        SUNK_SIZE.contains(&(self.glyph.size / host.glyph.size)) && drop > 0.0 && drop <= SUNK_BY * host.glyph.size
+    }
+
+    fn free_by(&self, line: &[Self], placed: fn(&Self, &Self) -> bool) -> bool {
         let covers = |host: &Self| host.end().min(self.end()) - host.u.max(self.u) > OWN_SLOT * self.glyph.advance;
-        self.inked() && line.iter().any(|host| host.inked() && self.above(host)) && !line.iter().any(|host| host.inked() && covers(host))
+        self.inked() && line.iter().any(|host| host.inked() && placed(self, host)) && !line.iter().any(|host| host.inked() && covers(host))
     }
 }
 
-fn raised(row: &[Local], line: &[Local]) -> Vec<bool> {
-    let free: Vec<bool> = row.iter().map(|local| local.free_over(line)).collect();
-    let on_the_line = |local: &Local| line.iter().any(|host| host.inked() && local.above(host) && local.beside(host));
-    let mut raised: Vec<bool> = row.iter().zip(&free).map(|(local, free)| *free && on_the_line(local)).collect();
+fn attached(row: &[Local], line: &[Local], placed: fn(&Local, &Local) -> bool) -> Vec<bool> {
+    let free: Vec<bool> = row.iter().map(|local| local.free_by(line, placed)).collect();
+    let on_the_line = |local: &Local| line.iter().any(|host| host.inked() && placed(local, host) && local.beside(host));
+    let mut attached: Vec<bool> = row.iter().zip(&free).map(|(local, free)| *free && on_the_line(local)).collect();
     loop {
-        let beside_raised = |local: &Local| row.iter().zip(&raised).any(|(other, raised)| *raised && local.beside(other));
-        let grown: Vec<bool> = row.iter().zip(&free).zip(&raised).map(|((local, free), raised)| *raised || *free && beside_raised(local)).collect();
-        if grown == raised {
-            return raised;
+        let beside_attached = |local: &Local| row.iter().zip(&attached).any(|(other, attached)| *attached && local.beside(other));
+        let grown: Vec<bool> = row.iter().zip(&free).zip(&attached).map(|((local, free), attached)| *attached || *free && beside_attached(local)).collect();
+        if grown == attached {
+            return attached;
         }
-        raised = grown;
+        attached = grown;
     }
 }
 
 fn lowered(rows: Vec<Vec<Local>>) -> Vec<Vec<Local>> {
-    let raised: Vec<Vec<bool>> = rows.iter().zip(rows.iter().skip(1)).map(|(row, line)| raised(row, line)).collect();
+    let raised: Vec<Vec<bool>> = rows.iter().zip(rows.iter().skip(1)).map(|(row, line)| attached(row, line, Local::above)).collect();
     let mut out: Vec<Vec<Local>> = Vec::with_capacity(rows.len());
     let mut falling: Vec<Local> = Vec::new();
     for (index, row) in rows.into_iter().enumerate() {
@@ -144,6 +154,24 @@ fn lowered(rows: Vec<Vec<Local>>) -> Vec<Vec<Local>> {
         for (place, local) in row.into_iter().enumerate() {
             let falls = raised.get(index).and_then(|row| row.get(place)).copied().unwrap_or(false);
             if falls { falling.push(local) } else { stays.push(local) }
+        }
+        if !stays.is_empty() {
+            out.push(stays);
+        }
+    }
+    out
+}
+
+fn risen(rows: Vec<Vec<Local>>) -> Vec<Vec<Local>> {
+    let mut out: Vec<Vec<Local>> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let rises = out.last().map_or_else(|| vec![false; row.len()], |line| attached(&row, line, Local::below));
+        let mut stays = Vec::with_capacity(row.len());
+        for (local, rises) in row.into_iter().zip(rises) {
+            match out.last_mut().filter(|_| rises) {
+                Some(line) => line.push(local),
+                None => stays.push(local),
+            }
         }
         if !stays.is_empty() {
             out.push(stays);
@@ -163,11 +191,24 @@ struct Piece {
     sizes: BTreeMap<i32, u32>,
     last: Option<(String, f32)>,
     line: f32,
+    tints: Vec<Tint>,
 }
 
 impl Piece {
     fn start(u: f32) -> Self {
-        Self { text: String::new(), u0: u, end: u, v_sum: 0.0, count: 0.0, tallest: 0.0, bold: 0.0, sizes: BTreeMap::new(), last: None, line: 0.0 }
+        Self {
+            text: String::new(),
+            u0: u,
+            end: u,
+            v_sum: 0.0,
+            count: 0.0,
+            tallest: 0.0,
+            bold: 0.0,
+            sizes: BTreeMap::new(),
+            last: None,
+            line: 0.0,
+            tints: Vec::new(),
+        }
     }
 
     fn ends_a_number(&self) -> bool {
@@ -183,9 +224,17 @@ impl Piece {
         (glyph.size <= RAISED_DIGIT_SIZE * self.tallest && lifted && self.ends_a_number()).then_some(digit)
     }
 
+    fn powers(&self, glyph: &Glyph, v: f32) -> Option<char> {
+        let power = single(&glyph.text).filter(|digit| matches!(digit, '2' | '3')).and_then(superscript)?;
+        let unit = self.text.rsplit(|letter: char| !letter.is_alphabetic()).next().unwrap_or_default();
+        let lifted = RAISED_DIGIT_BY.contains(&((self.line - v) / self.tallest.max(f32::EPSILON)));
+        (glyph.size <= RAISED_DIGIT_SIZE * self.tallest && lifted && POWERED_UNITS.contains(&unit)).then_some(power)
+    }
+
     fn finish(mut self, turn: i16, out: &mut Vec<Fragment>) {
         let kept = self.text.trim_end().len();
         self.text.truncate(kept);
+        tint::cut_to(&mut self.tints, kept);
         if self.text.is_empty() || self.count == 0.0 {
             return;
         }
@@ -203,6 +252,7 @@ impl Piece {
             size,
             bold: self.bold / self.count >= BOLD_SHARE,
             bounds: Rect::around(corners.map(|(u, v)| turned.page(u, v))),
+            tints: self.tints,
         });
     }
 }
@@ -246,14 +296,17 @@ fn pieces(turn: i16, row: Vec<Local>, into: Cut, out: &mut Vec<Fragment>) {
             continue;
         }
         let open = piece.get_or_insert_with(|| Piece::start(u));
-        if let Some(raised) = (into == Cut::Figures).then(|| open.raises(&glyph, v)).flatten() {
+        let from = open.text.len();
+        if let Some(raised) = (into == Cut::Figures).then(|| open.raises(&glyph, v)).flatten().or_else(|| open.powers(&glyph, v)) {
             open.text.push(raised);
+            tint::extend(&mut open.tints, &open.text, from..open.text.len(), glyph.colour);
             open.end = open.end.max(u + glyph.advance);
             open.last = Some((glyph.text, u));
             continue;
         }
         open.line = v;
         open.text.push_str(&glyph.text);
+        tint::extend(&mut open.tints, &open.text, from..open.text.len(), glyph.colour);
         open.end = open.end.max(u + glyph.advance.max(glyph.size * 0.2));
         open.v_sum += v;
         open.count += 1.0;
@@ -279,15 +332,31 @@ pub(crate) fn lines_of(mut fragments: Vec<Fragment>) -> Vec<Line> {
     rows.into_iter()
         .map(|(_, mut row)| {
             row.sort_by(|a, b| a.u0.total_cmp(&b.u0));
-            let words: Vec<&str> = row.iter().map(|fragment| fragment.text.as_str()).collect();
+            let (text, tints) = joined(&row);
             Line {
-                text: words.join(" "),
+                text,
                 bounds: row.iter().fold(Rect::EMPTY, |all, one| all.union(one.bounds)),
                 size: row.iter().map(|fragment| fragment.size).fold(0.0, f32::max),
                 bold: row.iter().all(|fragment| fragment.bold),
+                tints,
             }
         })
         .collect()
+}
+
+fn joined(row: &[Fragment]) -> (String, Vec<Tint>) {
+    let (mut text, mut tints) = (String::new(), Vec::new());
+    for fragment in row {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        let at = text.len();
+        text.push_str(&fragment.text);
+        for one in &fragment.tints {
+            tint::extend(&mut tints, &text, at + one.start..at + one.end, Some(one.colour));
+        }
+    }
+    (text, tints)
 }
 
 pub(crate) fn blocks(mut fragments: Vec<Fragment>, labelled: bool) -> Vec<TextBlock> {
@@ -327,8 +396,16 @@ mod tests {
     use super::*;
 
     fn word(text: &str, x: f32, y: f32) -> Vec<Glyph> {
-        let letter =
-            |(letter, place): (char, u8)| Glyph { text: letter.to_string(), x: x + 5.0 * f32::from(place), y, advance: 5.0, size: 10.0, turn: 0, bold: false };
+        let letter = |(letter, place): (char, u8)| Glyph {
+            text: letter.to_string(),
+            x: x + 5.0 * f32::from(place),
+            y,
+            advance: 5.0,
+            size: 10.0,
+            turn: 0,
+            bold: false,
+            colour: None,
+        };
         text.chars().zip(0u8..).map(letter).collect()
     }
 
@@ -346,7 +423,7 @@ mod tests {
     }
 
     fn small(digit: &str, x: f32, y: f32) -> Vec<Glyph> {
-        vec![Glyph { text: digit.to_owned(), x, y, advance: 3.0, size: 6.0, turn: 0, bold: false }]
+        vec![Glyph { text: digit.to_owned(), x, y, advance: 3.0, size: 6.0, turn: 0, bold: false, colour: None }]
     }
 
     #[test]
@@ -360,7 +437,7 @@ mod tests {
     fn a_small_digit_raised_behind_a_number_is_written_as_a_superscript_in_a_figure() {
         assert_eq!(figure_texts([word("2,38", 50.0, 100.0), small("5", 70.0, 96.0)].concat()), ["2,38⁵"]);
         assert_eq!(figure_texts([word("36", 50.0, 100.0), small("5", 60.0, 95.0)].concat()), ["36⁵"]);
-        assert_eq!(figure_texts([word("m", 50.0, 100.0), small("2", 55.0, 96.0)].concat()), ["m2"]);
+        assert_eq!(figure_texts([word("B", 50.0, 100.0), small("2", 55.0, 96.0)].concat()), ["B2"]);
         assert_eq!(figure_texts([word("2,38", 50.0, 100.0), small("5", 70.0, 100.0)].concat()), ["2,385"]);
     }
 
@@ -378,10 +455,38 @@ mod tests {
     }
 
     #[test]
+    fn a_small_two_or_three_raised_behind_a_unit_reads_as_its_power() {
+        let area = [word("1.200", 50.0, 100.0), word("m", 85.0, 100.0), small("2", 90.0, 96.0)].concat();
+        let volume = [word("15", 50.0, 100.0), word("m", 65.0, 100.0), small("3", 70.0, 96.0)].concat();
+        let footnote = [word("Raum", 50.0, 100.0), small("2", 70.0, 96.0)].concat();
+        assert_eq!([read(area, false), read(volume, false), read(footnote, false)], [[["1.200 m²"]], [["15 m³"]], [["Raum2"]]]);
+        assert_eq!(figure_texts([word("m", 50.0, 100.0), small("2", 55.0, 96.0)].concat()), ["m²"]);
+    }
+
+    #[test]
     fn a_far_larger_glyph_leaves_the_lines_beside_it_apart() {
-        let mark = Glyph { text: "W".to_owned(), x: 300.0, y: 102.0, advance: 30.0, size: 40.0, turn: 0, bold: false };
+        let mark = Glyph { text: "W".to_owned(), x: 300.0, y: 102.0, advance: 30.0, size: 40.0, turn: 0, bold: false, colour: None };
         let glyphs = [word("name", 50.0, 100.0), vec![mark], word("0.08", 52.0, 108.0)].concat();
         assert_eq!(read(glyphs, false), [vec!["W"], vec!["name", "0.08"]]);
+    }
+
+    #[test]
+    fn a_coloured_run_keeps_its_place_in_the_line_across_the_words_it_spans() {
+        let blue = Some(crate::Colour([0, 0, 255]));
+        let painted = |glyphs: Vec<Glyph>| glyphs.into_iter().map(|glyph| Glyph { colour: blue, ..glyph }).collect::<Vec<_>>();
+        let glyphs = [word("Wert", 50.0, 100.0), painted(word("neu", 75.0, 100.0)), painted(word("ist", 95.0, 100.0)), word("gut", 115.0, 100.0)].concat();
+        let lines = blocks(fragments(glyphs), false).into_iter().flat_map(|block| block.lines).collect::<Vec<_>>();
+        let line = lines.first().map(|line| (line.text.as_str(), line.tints.iter().map(|tint| &line.text[tint.start..tint.end]).collect::<Vec<_>>()));
+        assert_eq!(line, Some(("Wert neu ist gut", vec!["neu ist"])));
+    }
+
+    #[test]
+    fn a_lowered_run_reads_on_its_line_beside_a_raised_footnote_number() {
+        let floor = [word("C", 50.0, 100.0), small("f", 55.0, 101.25), small("l", 58.0, 101.25), word("-s1", 61.0, 100.0)].concat();
+        let noted = [floor.clone(), word("(", 80.0, 96.7), small("6", 85.0, 96.7), word(")", 88.0, 96.7)].concat();
+        let raised = noted.into_iter().map(|glyph| if glyph.text == "(" || glyph.text == ")" { Glyph { size: 6.0, ..glyph } } else { glyph }).collect();
+        assert_eq!(read(floor, false), [["Cfl-s1"]]);
+        assert_eq!(read(raised, false), [["Cfl-s1 (6)"]]);
     }
 
     #[test]

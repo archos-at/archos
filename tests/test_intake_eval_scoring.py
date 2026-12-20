@@ -453,19 +453,14 @@ class TestTheRoute:
 
 class TestTheReadingTools:
     async def test_a_search_hit_is_filed_where_the_read_log_finds_it(self):
-        from agent.agents.intake.reading import passages_in
-        from agent.common.grounding_block import begin_grounding_capture
-        from agent.common.grounding_block import end_grounding_capture
+        from agent.agents.intake.reading import citation_parts
+        from agent.common.tool_facts import collecting_facts
         from scripts.intake_eval.fixture import shared_tools
 
         tools = {tool.name: tool for tool in shared_tools(load_fixture())}
-        token = begin_grounding_capture()
-        try:
-            text = await tools["knowledge_search"].ainvoke({"query": "Wohnungen gesamt", "match": "exact"})
-            passages = passages_in("knowledge_search", text)
-        finally:
-            end_grounding_capture(token)
-        assert {(name, page) for name, page, _body, _shelf in passages} == {
+        with collecting_facts() as facts:
+            await tools["knowledge_search"].ainvoke({"query": "Wohnungen gesamt", "match": "exact"})
+        assert {citation_parts(hit.citation_key) for hit in facts.hits} == {
             ("EP-01_Grundrisse_Index-A.pdf", 2),
             ("EP-01_Grundrisse_Index-B.pdf", 2),
         }

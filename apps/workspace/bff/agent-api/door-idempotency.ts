@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { CacheUnavailableError, getCachedOrRefuse } from '@/lib/cache'
 import type { OperationInput, OperationResult } from './dispatch'
 import type { AgentOperation } from './operation'
+import { variantOfRoute } from './catalog/merged-routes'
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key'
 
@@ -45,8 +46,9 @@ export async function oncePerKey(
 ): Promise<OperationResult & { replayed?: true }> {
   const key = input.idempotencyKey
   if (key === undefined || readOnly) return run()
-  const fingerprint = fingerprintOf(input)
-  const cacheKey = `agent-door:idempotency:${session.organizationId}:${session.userId}:${op.name}:${key}`
+  const merged = variantOfRoute(op.name)?.operation
+  const fingerprint = merged ? `${op.name}:${fingerprintOf(input)}` : fingerprintOf(input)
+  const cacheKey = `agent-door:idempotency:${session.organizationId}:${session.userId}:${merged ?? op.name}:${key}`
   let ran = false
   let kept: Kept
   try {

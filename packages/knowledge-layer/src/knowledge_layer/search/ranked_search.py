@@ -2,7 +2,6 @@ import asyncio
 import logging
 from typing import Any
 
-from knowledge_layer.search import family_branch
 from knowledge_layer.search import fusion
 from knowledge_layer.search import hit_metadata
 from knowledge_layer.search import hyde
@@ -11,11 +10,20 @@ from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search import span as search_span
 from knowledge_layer.search import superseded as revisions
 
+from .base_channels import BaseChannels
+from .binding_edition import binding_editions_first
+from .chunk_noise import drawings_after_text
+from .chunk_noise import hollow_last
 from .chunk_noise import noise_notice
 from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
+from .edition_changes import reads_changes
 from .focus import turn_focus
+from .folder_channel import folder_lines
+from .page_furniture import page_furniture
+from .passage_pieces import in_reading_order
+from .table_parts import whole_tables
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +51,8 @@ class RankedSearch:
         self.candidate_k = self._candidate_k(
             qdrant_post_filtered(title_contains=args.title_contains, file_name=args.file_name)
         )
-        self.family_key = None
-        self.family_task = None
+        self.reads_changes = reads_changes(doc_class=args.doc_class, file_name=args.file_name)
+        self.base = BaseChannels(self)
         self.folder_task = None
         self.requery_skipped_reason: str | None = None
         self.requery_queries: list[str] = []
@@ -52,7 +60,6 @@ class RankedSearch:
         self.noise_left_out: frozenset[str] = frozenset()
         self.dropped_by_cap = 0
         self.dropped_by_floor = 0
-        self.dropped_by_family = 0
 
     def _candidate_k(self, narrowed: bool) -> int:
         candidate_k = self.top_k * AGENT_FILTER_OVERFETCH if narrowed else self.top_k
@@ -92,9 +99,8 @@ class RankedSearch:
                 f"Technical detail: {e}"
             )
         finally:
-            for task in (self.family_task, self.folder_task):
-                if task is not None and not task.done():
-                    task.cancel()
+            if self.folder_task is not None and not self.folder_task.done():
+                self.folder_task.cancel()
 
     async def _prepare(self) -> None:
         self.superseded = await revisions.superseded_files(self.user_collections)
@@ -115,23 +121,12 @@ class RankedSearch:
             logger.debug("Requery slot reset skipped", exc_info=True)
 
     def _start_side_reads(self) -> None:
-        from agent.common.norm_registry import family_query_number
-
-        from .folder_channel import folder_routes
+        from .folder_channel import folder_matches
 
         args = self.args
-        self.family_key = None if (args.file_name or args.folder or args.grouping) else family_query_number(self.query)
-        if self.family_key:
-            self.family_task = asyncio.create_task(family_branch.family_branch(self.targets, self.family_key))
-        if not args.file_name:
+        if not (args.file_name or args.title_contains):
             self.folder_task = asyncio.create_task(
-                folder_routes(
-                    self.engine.retriever,
-                    self.user_collections,
-                    self.retrieval_query,
-                    folder=args.folder,
-                    hint=self.query,
-                )
+                folder_matches(self.engine.retriever, self.user_collections, self.retrieval_query, folder=args.folder)
             )
 
     async def _ranked(self) -> str:
@@ -142,16 +137,15 @@ class RankedSearch:
         if verdict is not None and verdict.wants_requery:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
         pool = list(merged.chunks)
-        merged = merged.model_copy(update={"chunks": reranked})
-        merged, groups_trailer = self._answer_budget(merged, pool)
-        merged = self._relevance_floor(merged)
+        reranked = binding_editions_first(reranked)
+        furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
+        merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked), furniture)})
+        merged, groups_trailer = await self._answer(merged, pool)
         coverage = await search_results.coverage_gap(
             self.query, merged, verdict, self.engine.config, widened=self.requery_fired
         )
-        branch = await self.family_task if self.family_task is not None else family_branch.NO_FAMILY_BRANCH
-        merged, overview = self._with_family(merged, branch)
-        search_span.emit(self, merged, overview, coverage)
-        return await self._rendered(merged, branch, overview, coverage, groups_trailer)
+        search_span.emit(self, merged, coverage)
+        return await self._rendered(merged, coverage, groups_trailer)
 
     async def _first_retrieval(self) -> tuple[list, list]:
         config = self.engine.config
@@ -184,10 +178,13 @@ class RankedSearch:
         coll = entry.collection
         retriever = self.engine.retriever
         coll_filters = (
-            search_scope.base_collection_filters(self.engine.config, self.args.filters)
+            search_scope.base_collection_filters(self.args.filters, changes=self.reads_changes)
             if coll == self.base_collection
             else None
         )
+        if coll == self.base_collection and self.args.file_name:
+            name_filter = {"file_name": {"$eq": self.args.file_name}}
+            coll_filters = {"$and": [coll_filters, name_filter]} if coll_filters else name_filter
         coll_filters = self.pushdown.narrow(coll_filters, user_shelf=coll != self.base_collection)
         result = await retriever.retrieve(
             query=search_query or self.retrieval_query,
@@ -195,13 +192,21 @@ class RankedSearch:
             top_k=self.candidate_k,
             filters=coll_filters,
         )
-        if self.hidden_revisions.get(coll) and getattr(result, "chunks", None):
-            result = result.model_copy(
-                update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
-            )
-        _tag_with_collection(result, entry)
-        named = await self._named_file(entry) if coll != self.base_collection else None
+        result = self.without_hidden(coll, result)
+        hit_metadata.tag_with_collection(result, entry)
+        if coll == self.base_collection:
+            if search_query is None:
+                return [result, *await self.base.within(entry, search_query, coll_filters)]
+            return [result]
+        named = await self._named_file(entry)
         return [result] if named is None else [result, named]
+
+    def without_hidden(self, coll: str, result):
+        if not (self.hidden_revisions.get(coll) and getattr(result, "chunks", None)):
+            return result
+        return result.model_copy(
+            update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
+        )
 
     def _named_selector(self) -> dict | None:
         if self.args.file_name:
@@ -223,7 +228,7 @@ class RankedSearch:
         except Exception:
             logger.debug("Named-file retrieve skipped for %s", entry.collection, exc_info=True)
             return None
-        _tag_with_collection(named, entry)
+        hit_metadata.tag_with_collection(named, entry)
         return named
 
     def _fused(self, channels: list):
@@ -240,7 +245,7 @@ class RankedSearch:
                 folder=args.folder,
             )
             return merged.model_copy(update={"chunks": narrowed})
-        return merged.model_copy(update={"chunks": merged.chunks})
+        return merged
 
     async def _reranked(self, chunks):
         if not self.engine.reranks:
@@ -248,13 +253,13 @@ class RankedSearch:
         from knowledge_layer.search.rerank import rerank_chunks
 
         rerank_top_n = max(self.top_k, self.engine.config.rerank_candidates)
-        return await rerank_chunks(
+        ranked = await rerank_chunks(
             self.engine.rerank_llm,
             self.query,
             chunks,
-            top_n=rerank_top_n,
             cross_encoder=self.engine.cross_encoder,
         )
+        return ranked[:rerank_top_n]
 
     async def _judged(self, chunks):
         if self.engine.requery_llm is None or self.args.file_name:
@@ -285,8 +290,6 @@ class RankedSearch:
         from knowledge_layer.search.requery import requery_already_fired
         from knowledge_layer.search.requery import should_skip_judge
 
-        if self.family_task is not None and (await self.family_task).overview is not None:
-            return "family"
         if requery_already_fired():
             return "already_fired"
         args = self.args
@@ -341,6 +344,13 @@ class RankedSearch:
             logger.warning("Retrieval loop fan-out failed; keeping the first pool", exc_info=True)
             return merged, reranked
 
+    async def _answer(self, merged, pool) -> tuple[Any, str]:
+        merged, groups_trailer = self._answer_budget(merged, pool)
+        merged = self._relevance_floor(merged)
+        ordered = list(merged.chunks)
+        tables = await whole_tables(self.engine.retriever, ordered, self.query)
+        return merged.model_copy(update={"chunks": in_reading_order(tables)}), groups_trailer
+
     def _answer_budget(self, merged, pool) -> tuple[Any, str]:
         pre_cap_count = len(merged.chunks)
         groups_trailer = ""
@@ -375,43 +385,32 @@ class RankedSearch:
             self.dropped_by_floor = len(merged.chunks) - len(kept)
         return merged.model_copy(update={"chunks": kept})
 
-    def _with_family(self, merged, branch):
-        overview = branch.overview
-        if not merged.success:
-            overview = None
-        if overview is None:
-            return merged, None
-        unaddressed = family_branch.without_chunks(merged.chunks, overview.chunks)
-        ranked = unaddressed[: family_branch.FAMILY_RANKED_HITS]
-        self.dropped_by_family = len(unaddressed) - len(ranked)
-        return merged.model_copy(update={"chunks": [*overview.chunks, *ranked]}), overview
-
-    def _notice(self, merged, branch) -> str:
+    def _notice(self, merged) -> str:
         from knowledge_layer.search.requery import requery_notice
 
-        notice = (
+        return (
             revisions.hidden_revisions_notice(self.hidden_revisions)
             + revisions.named_older_revision_notice(self.args.file_name, self.superseded)
             + requery_notice(self.requery_queries)
             + noise_notice(self.dropped_as_noise)
         )
-        if branch.failed and merged.chunks:
-            notice += family_branch.FAMILY_OVERVIEW_FAILED_NOTICE.format(key=self.family_key)
-        return notice
 
-    async def _rendered(self, merged, branch, overview, coverage, groups_trailer: str) -> str:
+    async def _rendered(self, merged, coverage, groups_trailer: str) -> str:
+        from agent.common.passage_excerpts import places_only_unless_asked
         from agent.common.tool_calls import KNOWLEDGE_SEARCH_TOOL
         from agent.common.turn_status import lane_tool_scope
 
-        notice = self._notice(merged, branch)
-        folders_trailer = await self.folder_task if self.folder_task is not None else ""
+        notice = self._notice(merged)
+        found = await self.folder_task if self.folder_task is not None else []
+        folders_trailer = await asyncio.to_thread(folder_lines, found, self.query, merged.chunks)
         self.outcome.record_chunks(merged.chunks)
         degraded = not merged.success or bool(getattr(merged, "error_message", None))
         self.outcome.failed = not merged.chunks and degraded
         if not merged.chunks:
             if degraded:
                 with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL):
-                    return notice + search_results.format_results(merged, self.query)
+                    degraded_result = notice + search_results.format_results(merged, self.query)
+                return degraded_result
             args = self.args
             empty = search_results.empty_search_message(
                 self.query,
@@ -420,20 +419,19 @@ class RankedSearch:
                 title_contains=args.title_contains,
                 folder=args.folder,
             )
-            return notice + empty + (f"\n\n{folders_trailer}" if folders_trailer else "")
-        trailer = "\n\n".join(
-            part for part in (overview.trailer if overview is not None else "", groups_trailer, folders_trailer) if part
-        )
-        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL):
+            return "\n\n".join(part for part in (notice + empty, folders_trailer) if part)
+        trailer = "\n\n".join(part for part in (groups_trailer, folders_trailer) if part)
+        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(False):
             formatted = await asyncio.to_thread(
                 search_results.format_results,
                 merged,
                 self.query,
                 notice,
                 trailer,
-                overview.preamble if overview is not None else "",
-                overview.opened_files if overview is not None else frozenset(),
+                "",
+                frozenset(),
                 coverage_gap=coverage.reason() if coverage is not None else None,
+                searched=search_results.searched_places(entry.shelf for entry in self.targets),
             )
         logger.info(f"Knowledge search returned {len(merged.chunks)} chunks")
         logger.debug(f"Formatted result for LLM:\n{formatted[:500]}...")
@@ -451,10 +449,3 @@ def _cross_lingual_query(query: str) -> str:
     if retrieval_query != query:
         logger.info("Query expanded for retrieval: %r -> %r", query[:60], retrieval_query[:80])
     return retrieval_query
-
-
-def _tag_with_collection(result, entry) -> None:
-    for chunk in getattr(result, "chunks", []) or []:
-        chunk.metadata.setdefault("collection", entry.collection)
-        if entry.shelf is not None:
-            chunk.metadata.setdefault("shelf", str(entry.shelf))

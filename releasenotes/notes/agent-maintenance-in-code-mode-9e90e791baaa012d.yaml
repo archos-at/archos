@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    Three rare upkeep actions (searching a project's files anew, reading every
+    failed document again, listing pending deletions) now run only when an
+    agent works in code mode. Ordinary searches by an agent, ARCHOS included,
+    show the everyday actions first, and the rare ones are still found by name.

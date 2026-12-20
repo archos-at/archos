@@ -162,6 +162,20 @@ describe('createProject, set up by the agent', () => {
     expect(deleteProjectRow).toHaveBeenCalledWith('p1', 'org_1')
   })
 
+  it('keeps a name longer than WorkOS takes whole, and registers it shortened', async () => {
+    createResource.mockImplementation(async ({ name }: { name: string }) => {
+      if (name.length > 48) throw new Error('name must be shorter than or equal to 48 characters')
+      return { id: 'res_1' }
+    })
+    const name = 'Aufstockung und Sanierung Wohnhausanlage Hauptstraße 12-14'
+
+    await createProject(session, { name, setup: 'agent', description: 'Zwei Geschoße' }, undefined, NOW)
+
+    expect(insertProject).toHaveBeenCalledWith(expect.objectContaining({ name }))
+    expect(createResource).toHaveBeenCalledWith(expect.objectContaining({ name: 'Aufstockung und Sanierung Wohnhausanlage Haupts…' }))
+    expect(deleteProjectRow).not.toHaveBeenCalled()
+  })
+
   it('"self" writes no intake row, and the old audit metadata', async () => {
     await createProject(session, { name: 'Selbst', setup: 'self', description: 'ignored', location }, undefined, NOW)
 

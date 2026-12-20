@@ -15,9 +15,16 @@ from public_sources.engines.base import Passage
 from public_sources.engines.base import ProvisionLink
 
 
+class TextBlocks(EngineConfig):
+    block: str
+    label: str
+    keep: tuple[str, ...]
+
+
 class RisXmlConfig(EngineConfig):
     content_selector: str = "#content"
     drop_selectors: tuple[str, ...] = (".sr-only",)
+    text_blocks: TextBlocks | None = None
     host_rewrites: tuple[tuple[str, str], ...] = ()
 
 
@@ -198,8 +205,14 @@ def parse_search_response(payload: dict[str, Any], rewrites: tuple[tuple[str, st
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
+_INLINE_TAGS = ("a", "abbr", "b", "em", "i", "small", "strong", "sub", "sup", "u")
+
+
 def html_to_text(
-    markup: str, content_selector: str = "#content", drop_selectors: tuple[str, ...] = (".sr-only",)
+    markup: str,
+    content_selector: str = "#content",
+    drop_selectors: tuple[str, ...] = (".sr-only",),
+    text_blocks: TextBlocks | None = None,
 ) -> tuple[str, str]:
     title = ""
     title_match = _TITLE_RE.search(markup)
@@ -207,15 +220,7 @@ def html_to_text(
         title = unescape(re.sub(r"\s+", " ", title_match.group(1))).strip()
 
     try:
-        from bs4 import BeautifulSoup
-
-        soup = BeautifulSoup(markup, "html.parser")
-        for tag in soup(["script", "style", "noscript", "head"]):
-            tag.decompose()
-        for tag in [tag for selector in drop_selectors for tag in soup.select(selector)]:
-            tag.decompose()
-        root = (soup.select_one(content_selector) if content_selector else None) or soup
-        text = root.get_text("\n")
+        text = _soup_text(markup, content_selector, drop_selectors, text_blocks)
     except ImportError:  # pragma: no cover - bs4 is a declared dependency
         text = re.sub(r"(?is)<(script|style|head)[^>]*>.*?</\1>", " ", markup)
         text = unescape(re.sub(r"<[^>]+>", "\n", text))
@@ -228,6 +233,37 @@ def html_to_text(
         elif collapsed and collapsed[-1] != "":
             collapsed.append("")
     return title, "\n".join(collapsed).strip()
+
+
+def _soup_text(
+    markup: str, content_selector: str, drop_selectors: tuple[str, ...], text_blocks: TextBlocks | None
+) -> str:
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(markup, "html.parser")
+    for tag in soup(["script", "style", "noscript", "head"]):
+        tag.decompose()
+    for tag in [tag for selector in drop_selectors for tag in soup.select(selector)]:
+        tag.decompose()
+    root = (soup.select_one(content_selector) if content_selector else None) or soup
+    roots = _labelled_blocks(root, text_blocks) or [root]
+    for tag in [tag for node in roots for tag in node.find_all(_INLINE_TAGS)]:
+        tag.unwrap()
+    for node in roots:
+        node.smooth()
+    return "\n".join(node.get_text("\n") for node in roots)
+
+
+def _labelled_blocks(root, text_blocks: TextBlocks | None) -> list:
+    if text_blocks is None:
+        return []
+    kept = []
+    for block in root.select(text_blocks.block):
+        label = block.select_one(text_blocks.label)
+        if label is not None and label.get_text(" ", strip=True) in text_blocks.keep:
+            label.decompose()
+            kept.append(block)
+    return kept
 
 
 _ELI_RE = re.compile(
@@ -272,7 +308,8 @@ class RisXml(Engine):
         return provision_link(url)
 
     def text(self, markup: str) -> tuple[str, str]:
-        return html_to_text(markup, self.config.content_selector, self.config.drop_selectors)
+        config = self.config
+        return html_to_text(markup, config.content_selector, config.drop_selectors, config.text_blocks)
 
     def document(self, body: bytes, *, url: str = "") -> ParsedDocument:
         title, text = self.text(body.decode("utf-8", errors="replace"))

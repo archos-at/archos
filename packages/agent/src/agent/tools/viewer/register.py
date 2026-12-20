@@ -16,6 +16,7 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.common.tool_facts import note_proposed
 from agent.common.turn_status import emit
 from agent.common.wire_v2 import MAX_VIEWER_PASSAGE_CHARS
 from agent.common.wire_v2 import ViewerActionBody
@@ -29,8 +30,8 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
 from ..canvas.calls import Refused
-from ..canvas.calls import call
 from ..canvas.calls import envelope
+from ..canvas.calls import list_marks
 from ..look.resolve import Resolved
 from ..look.resolve import resolve_document
 
@@ -41,17 +42,18 @@ TOOL = "show_in_viewer"
 ACTIONS: tuple[str, ...] = get_args(ViewerActionName)
 
 DESCRIPTION = (
-    "Takes the person to the place your answer points at, in their own document viewer beside the chat. "
-    "`action`: `open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words "
-    "on that page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the "
-    "page as shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), "
+    "Offers to move the person's document viewer beside the chat to the one place your answer points at, once "
+    "per answer: a second call is refused, and it is never for browsing. For a file the person only wants to open, "
+    "surface_documents' card is lighter; to mark a spot in your answer, write `:place[A]{page=2 x=0.43 y=0.24}` "
+    "there. `action`: "
+    "`open_document` (optionally at `page`), `highlight_passage` (`page` and `passage`, the exact words on that "
+    "page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as "
+    "shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), "
     "`focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name "
-    "from the inventory or a hit's `Citation:` line, or a document id; empty means the document open on the "
-    "canvas, then this chat's document. One call per answer, for the one place the person will want to see; "
-    "a second call is refused, and it is never for browsing. It is a proposal: the person's page shows it once "
-    "your answer has arrived, decides whether it moves, and offers a way back. Do not write that their screen "
-    "moved. Only a document of the office or the project opens; a chat attachment, and a document they may not "
-    "see, are refused."
+    "from the inventory or a hit's citation, or a document id; empty: the document open on the canvas, "
+    "else this chat's document. It is a proposal: once your answer has arrived, their page offers it with a way "
+    "back and they decide, so describe the place, not their screen. Only a document "
+    "of the office or the project opens; a chat attachment, and a document they may not see, are refused."
 )
 
 NOT_ON_THE_LIST = "Not possible: `action` is one of {actions}. Nothing was shown."
@@ -91,7 +93,7 @@ def _is_attachment(resolved: Resolved) -> bool:
 async def _read_as_person(resolved: Resolved) -> None:
     assert resolved.target is not None and resolved.signed is not None
     try:
-        await call({"op": "list"}, resolved.target, resolved.signed)
+        await list_marks(resolved.target)
     except Refused as refused:
         if refused.code == "forbidden":
             raise Refused(READ_FORBIDDEN.format(name=resolved.file_name), "forbidden") from refused
@@ -183,7 +185,7 @@ async def run_show_in_viewer(
         return ONCE
     emit(ViewerActionBody(value=value))
     _observe(action, outcome="proposed", page=value.args.page is not None)
-    return PROPOSED.format(what=_what(value))
+    return note_proposed(PROPOSED.format(what=_what(value)))
 
 
 def _observe(action: str, *, outcome: str, page: bool = False) -> None:
@@ -219,7 +221,7 @@ class ShowInViewerConfig(FunctionBaseConfig, name="show_in_viewer"): ...
 async def show_in_viewer(config: ShowInViewerConfig, _builder: Builder):
 
     async def _show_in_viewer(
-        action: str,
+        action: ViewerActionName,
         document: str = "",
         page: int | None = None,
         passage: str = "",

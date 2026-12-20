@@ -45,6 +45,8 @@ _GUIDE_FILE = Path(__file__).with_name("view_guide.md")
 
 ViewForm = Literal["chart", "drawing", "control", "3d"]
 
+GuideAsked = Literal["all", "chart", "drawing", "control", "3d"]
+
 _LIBRARY_FORMS: dict[str, frozenset[str]] = {
     "- Chart.js": frozenset({"chart"}),
     "- d3": frozenset({"chart", "drawing"}),
@@ -52,20 +54,17 @@ _LIBRARY_FORMS: dict[str, frozenset[str]] = {
 }
 
 _SHOW_VIEW_DESCRIPTION = (
-    "Shows a small page you write as a live view in the answer. Before your first view in a conversation, read "
-    "view_guide: when a view is right, how to place it, the theme, the layout classes and the libraries. `html`: "
-    "one self-contained page, everything inline, nothing from another host; images data: or blob:; libraries "
-    "only as the guide names them; at most 256 KB. Colours only as the theme's variables (var(--chart-1)), never "
-    "a literal colour; the content sets the height, never vh. Never use a view to hand over a file. `path` (`"
-    + DRAFT_ROOT
-    + "<name>.html`) defaults from `title`; the same path again updates the view."
+    "Shows a page you write (chart, drawing, control or 3D scene) as a live view in the answer, where it "
+    "carries what words cannot: the shape of data, a structure, a sequence, a layout in space, a quantity to vary. "
+    "A definition, a single value or a table already shown gets none; a file you made is present_draft's. Before "
+    "a conversation's first view, call it with only `guide` (`all` or one form): it returns "
+    "the forms, placement, theme, classes and libraries. `html`: one "
+    "self-contained page, all inline, nothing from another host; images data: or blob:; libraries as "
+    "the guide names them; at most 256 KB. `path` (`" + DRAFT_ROOT + "<name>.html`) defaults from `title`; the same "
+    "path again updates the view."
 )
 
-_VIEW_GUIDE_DESCRIPTION = (
-    "Returns the guide to show_view: when a view earns its place and when words, a table or a block are better, "
-    "where to place it in the answer, the theme variables, layout classes and libraries, with worked examples. "
-    "`form` (chart, drawing, control, 3d) keeps only that form's library notes; leave it out for all."
-)
+_GUIDE_INSTEAD = "Nothing was shown: a call with `guide` only returns the guide. Call again without it.\n\n"
 
 _NO_CONVERSATION = (
     "Error: This run belongs to no conversation, so there is no working directory. Nothing was shown. Do not retry."
@@ -167,7 +166,12 @@ def _shown(title: str, path: str) -> str:
     )
 
 
-async def run_show_view(title: str, html: str, path: str | None = None) -> str:
+async def run_show_view(
+    title: str = "", html: str = "", path: str | None = None, guide: GuideAsked | None = None
+) -> str:
+    if guide is not None:
+        text = view_guide_text(None if guide == "all" else guide)
+        return _GUIDE_INSTEAD + text if html.strip() else text
     title = " ".join(title.split())
     refusal = _input_refusal(title, html)
     if refusal is not None:
@@ -200,35 +204,6 @@ def view_guide_text(form: ViewForm | None = None) -> str:
     )
 
 
-async def run_view_guide(form: ViewForm | None = None) -> str:
-    return view_guide_text(form)
-
-
 @register_function(config_type=ShowViewConfig)
 async def show_view(tool_config: ShowViewConfig, builder: Builder):
     yield FunctionInfo.from_fn(run_show_view, description=_SHOW_VIEW_DESCRIPTION)
-
-
-declare(
-    ToolDeclaration(
-        name="view_guide",
-        nat_type="view_guide",
-        chat=True,
-        evidence=NotASource("returns the fixed guide to drawing a view"),
-        corpus=None,
-        status="status.action.viewShown",
-        step="view",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "returns a fixed text; reads no collection"),
-    )
-)
-
-
-class ViewGuideConfig(FunctionBaseConfig, name="view_guide"): ...
-
-
-@register_function(config_type=ViewGuideConfig)
-async def view_guide(tool_config: ViewGuideConfig, builder: Builder):
-    yield FunctionInfo.from_fn(run_view_guide, description=_VIEW_GUIDE_DESCRIPTION)

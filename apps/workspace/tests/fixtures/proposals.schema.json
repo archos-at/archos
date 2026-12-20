@@ -3,18 +3,11 @@
   "title": "Grid proposed changes wire contract",
   "description": "Generated from apps/workspace/bff/proposals/types.ts. Do not edit by hand: proposal-schema.spec.ts rewrites this file and fails when it is stale.",
   "$defs": {
-    "InternalProposalRequest": {
+    "CreateProposalRequest": {
       "oneOf": [
         {
           "type": "object",
           "properties": {
-            "op": {
-              "const": "create"
-            },
-            "answerMessageId": {
-              "type": "string",
-              "format": "uuid"
-            },
             "originCardIndex": {
               "type": "integer",
               "minimum": 0
@@ -228,7 +221,6 @@
             }
           },
           "required": [
-            "op",
             "kind",
             "payload"
           ],
@@ -237,13 +229,6 @@
         {
           "type": "object",
           "properties": {
-            "op": {
-              "const": "create"
-            },
-            "answerMessageId": {
-              "type": "string",
-              "format": "uuid"
-            },
             "originCardIndex": {
               "type": "integer",
               "minimum": 0
@@ -318,7 +303,6 @@
             }
           },
           "required": [
-            "op",
             "kind",
             "payload"
           ],
@@ -327,13 +311,6 @@
         {
           "type": "object",
           "properties": {
-            "op": {
-              "const": "create"
-            },
-            "answerMessageId": {
-              "type": "string",
-              "format": "uuid"
-            },
             "originCardIndex": {
               "type": "integer",
               "minimum": 0
@@ -395,7 +372,6 @@
             }
           },
           "required": [
-            "op",
             "kind",
             "payload"
           ],
@@ -406,7 +382,7 @@
         "propertyName": "kind"
       }
     },
-    "InternalProposalResponse": {
+    "CreateProposalResponse": {
       "type": "object",
       "properties": {
         "id": {

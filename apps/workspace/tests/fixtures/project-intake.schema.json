@@ -9,147 +9,6 @@
           "type": "object",
           "properties": {
             "op": {
-              "const": "needs"
-            },
-            "jobId": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          },
-          "required": [
-            "op",
-            "jobId"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "record"
-            },
-            "jobId": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "values": {
-              "minItems": 1,
-              "maxItems": 20,
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "value": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "evidence": {
-                    "type": "object",
-                    "properties": {
-                      "fileName": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 512
-                      },
-                      "page": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "quote": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 400
-                      }
-                    },
-                    "required": [
-                      "fileName",
-                      "page",
-                      "quote"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "key",
-                  "value",
-                  "evidence"
-                ],
-                "additionalProperties": false
-              }
-            }
-          },
-          "required": [
-            "op",
-            "jobId",
-            "values"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "withdraw"
-            },
-            "jobId": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "keys": {
-              "minItems": 1,
-              "maxItems": 20,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              }
-            }
-          },
-          "required": [
-            "op",
-            "jobId",
-            "keys"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
               "const": "progress"
             },
             "jobId": {
@@ -365,6 +224,10 @@
                     "reason"
                   ]
                 }
+              },
+              "display": {
+                "type": "string",
+                "maxLength": 1000
               },
               "decisive": {
                 "type": "boolean"
@@ -782,6 +645,10 @@
               "reason"
             ]
           }
+        },
+        "display": {
+          "type": "string",
+          "maxLength": 1000
         },
         "decisive": {
           "type": "boolean"
@@ -1860,6 +1727,10 @@
                   ]
                 }
               },
+              "display": {
+                "type": "string",
+                "maxLength": 1000
+              },
               "decisive": {
                 "type": "boolean"
               },
@@ -2021,6 +1892,10 @@
                     "reason"
                   ]
                 }
+              },
+              "display": {
+                "type": "string",
+                "maxLength": 1000
               },
               "decisive": {
                 "type": "boolean"
@@ -3768,6 +3643,10 @@
                       ]
                     }
                   },
+                  "display": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
                   "decisive": {
                     "type": "boolean"
                   },
@@ -3970,6 +3849,10 @@
                               "reason"
                             ]
                           }
+                        },
+                        "display": {
+                          "type": "string",
+                          "maxLength": 1000
                         },
                         "decisive": {
                           "type": "boolean"

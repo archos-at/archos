@@ -97,7 +97,8 @@ import { RESTORING_NOTE_AFTER_MS, useConnectionRestoring } from '../connection-r
 import type { ChatMessage, Conversation } from '../types'
 import { focusRegionOf, registerCanvasFocusProvider } from '../lib/canvas-bridge'
 import { registerCanvasBeside } from '@/shared/canvas-beside'
-import { askFrameOn, dropAskFrame, holdAskFrame } from '../ask-frame'
+import { askFrameOn, dropAskFrame, holdAskFrame, regionOf } from '../ask-frame'
+import { heldAskFocusOf } from '../held-ask'
 import { useAskedArea } from '../asked-area'
 
 const conversationOf = (id: string, messages: ChatMessage[] = []): Conversation => ({
@@ -264,7 +265,7 @@ describe('a question', () => {
             versionId: null,
             versionState: null,
             shelf: 'project',
-            region: frame.region,
+            region: regionOf(frame),
             replyInThread: false,
           }
         : null
@@ -289,6 +290,47 @@ describe('a question', () => {
     act(() => void result.current.sendMessage('Und sonst?'))
     expect(sentOf('user_message')[1]).not.toHaveProperty('focus_region')
     expect(useAskedArea.getState().area).toBeNull()
+    withdraw()
+  })
+
+  it('sends an element asked about with one question, keeps no area for it, and the next question goes without it', () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    holdAskFrame('doc-1', { element: { globalId: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifcClass: 'IfcDoor', storey: 'EG' } })
+    const model = { documentId: 'doc-1', fileName: 'Haus.ifc', versionId: null, versionState: null, shelf: 'project' } as const
+    const withdraw = registerCanvasFocusProvider(() => heldAskFocusOf(model))
+
+    act(() => void result.current.sendMessage('Ist die breit genug?'))
+    expect(sentOf('user_message')[0]).toMatchObject({
+      focus_document_id: 'doc-1',
+      focus_file_name: 'Haus.ifc',
+      focus_region: null,
+      focus_element: { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' },
+    })
+    expect(askFrameOn('doc-1')).toBeNull()
+    expect(useAskedArea.getState().area).toBeNull()
+
+    act(() => void result.current.sendMessage('Und sonst?'))
+    expect(sentOf('user_message')[1]).not.toHaveProperty('focus_element')
+    withdraw()
+  })
+
+  it('sends a passage asked about with one question, and the next question goes without it', () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    holdAskFrame('doc-1', { passage: { text: 'Die Fluchtweglänge darf 40 m nicht überschreiten.' } })
+    const notes = { documentId: 'doc-1', fileName: 'Brandschutz.md', versionId: null, versionState: null, shelf: 'project' } as const
+    const withdraw = registerCanvasFocusProvider(() => heldAskFocusOf(notes))
+
+    act(() => void result.current.sendMessage('Gilt das im Keller?'))
+    expect(sentOf('user_message')[0]).toMatchObject({
+      focus_file_name: 'Brandschutz.md',
+      focus_region: null,
+      focus_passage: { text: 'Die Fluchtweglänge darf 40 m nicht überschreiten.' },
+    })
+    expect(sentOf('user_message')[0]).not.toHaveProperty('focus_element')
+    expect(askFrameOn('doc-1')).toBeNull()
+
+    act(() => void result.current.sendMessage('Und sonst?'))
+    expect(sentOf('user_message')[1]).not.toHaveProperty('focus_passage')
     withdraw()
   })
 
@@ -320,7 +362,7 @@ describe('a question', () => {
       focus_region: focusRegionOf(thread.region),
       reply_in_thread: true,
     })
-    expect(askFrameOn('doc-1')?.region).toEqual(held)
+    expect(regionOf(askFrameOn('doc-1'))).toEqual(held)
     expect(useAskedArea.getState().area).toBeNull()
     withdraw()
   })

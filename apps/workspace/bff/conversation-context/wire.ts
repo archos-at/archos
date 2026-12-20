@@ -25,9 +25,27 @@ export const decisionMaySchema = z
     personalMemory: z.boolean(),
     personalShelf: z.boolean(),
     workspaceRead: z.enum(WORKSPACE_READS),
-    features: z.object({ deepResearch: z.boolean(), tasks: z.boolean() }).strict(),
+    features: z.object({ deepResearch: z.boolean(), tasks: z.boolean(), licensedText: z.literal(true).optional() }).strict(),
   })
   .strict()
+
+const focusShare = z.number().min(0).max(1)
+
+export const focusRegionSchema = z
+  .object({ page: z.number().int().min(1), x: focusShare, y: focusShare, w: focusShare, h: focusShare })
+  .strict()
+
+export const turnFocusRequestSchema = z
+  .object({ documentId: z.guid(), versionId: z.guid().nullish(), region: focusRegionSchema.nullish() })
+  .strict()
+
+export const turnFocusSchema = z
+  .object({ documentId: z.guid(), versionId: z.guid().nullable(), region: focusRegionSchema.nullable() })
+  .strict()
+
+export type TurnFocusRequest = z.infer<typeof turnFocusRequestSchema>
+
+export type TurnFocus = z.infer<typeof turnFocusSchema>
 
 export const conversationDecisionSchema = z
   .object({
@@ -41,13 +59,14 @@ export const conversationDecisionSchema = z
     audienceVersion: z.number().int().min(0).nullable(),
     issuedAt: z.number().int().min(0),
     may: decisionMaySchema,
+    focus: turnFocusSchema.nullable().optional(),
   })
   .strict()
 
 export type ConversationDecision = z.infer<typeof conversationDecisionSchema>
 
 export const turnDecisionRequestSchema = z
-  .object({ answerMessageId: z.guid().nullish() })
+  .object({ answerMessageId: z.guid().nullish(), focus: turnFocusRequestSchema.nullish() })
   .strict()
 
 export const turnDecisionResponseSchema = z

@@ -8,15 +8,20 @@ from pathlib import Path
 import pytest
 
 from agent.common.tool_declaration import INDEX_PATH
+from agent.common.tool_declaration import RETIRED_TOOL_NAMES
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declared_member
+from agent.common.tool_declaration import declared_tool
 from agent.common.tool_declaration import declared_tools
 from agent.common.tool_declaration import from_record
+from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import to_record
 from scripts.generate_tool_declarations import TS_PATH
 
@@ -109,6 +114,25 @@ def test_a_declaration_survives_the_index() -> None:
     assert from_record(to_record(group)) == group
 
 
+def test_a_member_that_returns_evidence_survives_the_index_and_one_that_does_not_writes_no_key() -> None:
+    cited = Member(
+        name="cited_member",
+        status="status.action.dummy",
+        step="dummy",
+        writes_project_state=False,
+        scripts=Scripts.IN_THE_RUN,
+        evidence=Source(source="knowledge_layer", records=True),
+    )
+    plain = Member(name="plain_member", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN)
+    group = ToolDeclaration(**{**_complete(), "members": (cited, plain)})
+
+    record = to_record(group)
+
+    assert from_record(record) == group
+    assert record["members"][0]["evidence"] == {"source": "knowledge_layer", "records": True}
+    assert "evidence" not in record["members"][1]
+
+
 def test_every_name_is_declared_once() -> None:
     names = [declaration.name for declaration in declared_tools()]
     members = [member.name for declaration in declared_tools() for member in declaration.members]
@@ -121,5 +145,11 @@ def test_a_script_may_call_every_bound_tool_but_these() -> None:
     from agent.common.tool_declaration import after_the_run
     from agent.common.tool_declaration import not_script_callable
 
-    assert not_script_callable() == {"execute", "ask_user", "workspace__report_missing"}
+    assert not_script_callable() == {"execute", "ask_user"}
     assert after_the_run() == {"present_draft"}
+
+
+def test_every_retired_name_reaches_a_tool_that_is_still_declared() -> None:
+    for retired, current in RETIRED_TOOL_NAMES.items():
+        assert model_tool_name(retired) == current
+        assert declared_tool(current) is not None or declared_member(current) is not None, retired

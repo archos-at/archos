@@ -108,7 +108,7 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
             await builder.add_function(name, config)
 
         chat_config = builder.get_function_config("shallow_research_agent")
-        chat = agent_register._chat_bound(await agent_register._load_tools(chat_config, builder), chat_config, builder)
+        chat = await agent_register._load_tools(chat_config, builder)
         out.update(_tool_entries("chat", bind_to_code([*chat, deep_ask_user_tool])))
 
         intake_config = builder.get_function_config("project_intake_agent")
@@ -147,15 +147,14 @@ async def _web_search_without_key(out: dict[str, dict[str, Any]]) -> None:
 
 
 def _chat_file_tools(out: dict[str, dict[str, Any]]) -> None:
-    from knowledge_layer.estate import EstateBackend
     from langgraph.store.memory import InMemoryStore
 
+    from agent.core.deep.backend import chat_backend
     from agent.skills.backend import SkillsBackend
     from agent.tools.documents.draft_store import DraftBackend
+    from agent.tools.documents.tools import chat_filesystem
     from agent.tools.documents.tools import draft_tools
-    from agent.tools.documents.tools import filesystem_tools
 
-    estate = EstateBackend(SimpleNamespace())
     drafts = DraftBackend(store=InMemoryStore(), conversation_id="snapshot")
     skills = SkillsBackend({})
     for label, with_drafts, with_skills in (
@@ -163,16 +162,14 @@ def _chat_file_tools(out: dict[str, dict[str, Any]]) -> None:
         ("drafts", True, False),
         ("skills", False, True),
     ):
-        args = (drafts if with_drafts else None, estate)
-        kwargs = {"skills": skills if with_skills else None}
-        out.update(_tool_entries(f"chat.files.estate+{label}", filesystem_tools(*args, **kwargs)))
-        out.update(_tool_entries(f"chat.files.{label}", draft_tools(args[0], **kwargs)))
-    out.update(_tool_entries("chat.files.estate", filesystem_tools(None, estate)))
+        own = drafts if with_drafts else None
+        out.update(_tool_entries(f"chat.files.{label}", draft_tools(own, skills=skills if with_skills else None)))
+    own_files = chat_filesystem(chat_backend(InMemoryStore()), evict_tokens=20_000)
+    out.update(_tool_entries("chat.files.own", list(own_files.tools)))
 
 
 def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     from openai.lib._parsing._completions import type_to_response_format_param
-    from public_sources.source import load_sources
     from ris_adapter.lookup.picker import RisPassagePlan
     from ris_adapter.register import RisSearchPlan
 
@@ -180,9 +177,6 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     from agent.common.llm_factory import strict_json_response_format
     from agent.knowledge.dossier import DossierReply
     from agent.knowledge.folder_cards.build import CardReply
-    from agent.knowledge.law_lookup.picker import PassagePlan
-    from agent.knowledge.law_lookup.planner import plan_model
-    from agent.knowledge.law_lookup.source import law_source
     from agent.knowledge.permit_extraction import PermitExtraction
     from agent.knowledge.project_experience import ChosenFiles
     from agent.knowledge.project_experience import DecisionReply
@@ -205,13 +199,8 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     )
     for model in bound:
         out.update(_response_format(model.__qualname__, strict_json_response_format(model)))
-    for model in (PassagePlan, RisSearchPlan, RisPassagePlan):
+    for model in (RisSearchPlan, RisPassagePlan):
         out.update(_response_format(model.__qualname__, type_to_response_format_param(model)))
-    for source_id, source in load_sources().items():
-        if source.lookup is not None:
-            schema = plan_model(law_source(source_id))
-            payload = type_to_response_format_param(schema)
-            out.update(_response_format(f"{schema.__qualname__}[{source_id}]", payload))
 
 
 def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:

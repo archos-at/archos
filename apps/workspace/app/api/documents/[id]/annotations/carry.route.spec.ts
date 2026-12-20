@@ -43,7 +43,7 @@ vi.mock('@/lib/annotations/carry-place', () => ({
   placeOnNewer: vi.fn(async () => new Map()),
 }))
 vi.mock('@/lib/annotations/carry-repository', () => ({ undoInPlace: vi.fn(async () => true), undoAcross: vi.fn(async () => true) }))
-vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
+vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findDocumentVersion: vi.fn() }))
 vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/annotations/attention', async (original) => ({
   ...(await original<typeof import('@/lib/annotations/attention')>()),
@@ -372,6 +372,19 @@ describe('carrying a mark of a document another one replaced', () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...ON_B, delegatedBy: 'user_me', delegatedAt: new Date() })
     await expect(carry('doc_b', 'ann_b')).rejects.toMatchObject({ status: 422, reason: 'delegated' })
     expect(carryAnnotationToDocument).toHaveBeenCalledTimes(2)
+  })
+
+  it('carries a mark on a passage only to a text file, with its words and no place read from a drawing', async () => {
+    const quoted: AnnotationRecord = { ...ON_B, anchor: 'passage', passageExact: 'Raumhöhe 2,50 m', passagePrefix: null, passageSuffix: null }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(quoted)
+    await expect(carry('doc_b', 'ann_b')).rejects.toMatchObject({ status: 422, reason: 'not-a-text' })
+    expect(carryAnnotationToDocument).not.toHaveBeenCalled()
+
+    DOCS.set('doc_c', { ...C, filename: 'Baubeschreibung Index C.md', contentType: 'text/markdown' })
+    await carry('doc_b', 'ann_b')
+    DOCS.set('doc_c', C)
+    expect(placeOnReplacement).not.toHaveBeenCalled()
+    expect(vi.mocked(carryAnnotationToDocument).mock.calls[0][0]).toMatchObject({ source: quoted, place: null })
   })
 
   it('needs the right to write the replacing document too', async () => {

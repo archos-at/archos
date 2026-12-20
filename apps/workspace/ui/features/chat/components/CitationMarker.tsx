@@ -9,7 +9,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { citationSnippet, type CitationRef } from '../lib/citations'
-import { useHoverPopover, type HoverPopover } from '@/hooks/use-hover-popover'
+import { useHoverPopover } from '@/hooks/use-hover-popover'
 import { useCitationScope } from './CitationScope'
 import { thumbnailDocumentId } from './CitationPageThumbnail'
 import { CitationPeek } from './CitationPeek'
@@ -21,15 +21,15 @@ import { useChatStore } from '../store'
 import { PENDING_CITATION_ANCHOR_PREFIX } from '@/features/layout/lib/citation-markers'
 import { useAnswerLive } from './CardSlotArrival'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import { MARKER_PILL, markerTint } from './marker-pill'
 
-const MARKER_PILL =
-  'mx-0.5 inline-flex h-5 items-center whitespace-nowrap rounded-full px-2 align-[1px] text-xs leading-none tabular-nums'
-const BARE_NUMBER = 'min-w-5 justify-center px-1.5 pointer-coarse:h-11 pointer-coarse:min-w-11'
+/** Out of running text a marker takes a whole touch target; in a sentence it keeps to its line. */
+const OUT_OF_TEXT = 'pointer-coarse:h-11 pointer-coarse:min-w-11'
 
-export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: boolean }> = ({
+export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: boolean }> = ({
   href,
   fallback,
-  worded = true,
+  inText = true,
 }) => {
   const scope = useCitationScope()
   const t = useTranslations(chatCopy)
@@ -41,7 +41,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
   const openFromMarker = useRef<(() => void) | null>(null)
 
   const pending = numberFromHref(href, PENDING_CITATION_ANCHOR_PREFIX)
-  if (pending != null) return live ? <PendingCitationMarker number={pending} worded={worded} /> : <>{`[${pending}]`}</>
+  if (pending != null) return live ? <PendingCitationMarker number={pending} inText={inText} /> : <>{`[${pending}]`}</>
   const number = scope ? numberFromHref(href, scope.anchorPrefix) : null
   const ref = number != null ? scope?.referenceFor(number) : undefined
   if (!scope || number == null || !ref) return <>{fallback}</>
@@ -70,17 +70,14 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
         })}
         className={cn(
           MARKER_PILL,
-          !worded && BARE_NUMBER,
+          !inText && OUT_OF_TEXT,
           PRESSABLE,
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
           'hover:brightness-95 dark:hover:brightness-125'
         )}
-        style={{
-          backgroundColor: `var(--source-${ref.document.tint}-tint, var(--muted))`,
-          color: `var(--source-${ref.document.tint}-text, var(--muted-foreground))`,
-        }}
+        style={markerTint(ref.document.tint)}
       >
-        <MarkerFace number={number} worded={worded} />
+        {number}
       </button>
       {/* Beside the marker, not around it, and mounted on first engagement:
           see `HoverPeekPanel`. A read answer holds dozens of these. On a touch
@@ -88,7 +85,9 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
       {touch ? (
         peek.engaged && (
           <CitationSheet
-            peek={peek}
+            open={peek.open}
+            onOpenChange={peek.onOpenChange}
+            onInteractOutside={peek.contentProps.onInteractOutside}
             title={ref.document.title}
             onReturnFocus={() => {
               returningFocus.current = true
@@ -143,7 +142,7 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
             key={number}
             href={`#${scope.anchorPrefix}${number}`}
             fallback={<>{`[${number}]`}</>}
-            worded={false}
+            inText={false}
           />
         ) : (
           <span key={number}>{`[${number}]`}</span>
@@ -153,20 +152,22 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
   )
 }
 
-const CitationSheet: FC<{
-  peek: HoverPopover
+export const CitationSheet: FC<{
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onInteractOutside?: (event: Event) => void
   title: string
   onReturnFocus: () => void
   children: ReactNode
-}> = ({ peek, title, onReturnFocus, children }) => {
+}> = ({ open, onOpenChange, onInteractOutside, title, onReturnFocus, children }) => {
   const t = useTranslations(chatCopy)
   const tCommon = useTranslations(commonCopy)
   return (
-    <Sheet open={peek.open} onOpenChange={peek.onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
         closeLabel={tCommon('actions.close')}
-        onInteractOutside={peek.contentProps.onInteractOutside}
+        onInteractOutside={onInteractOutside}
         data-citation-sheet=""
         className="max-h-[82dvh] gap-3 overflow-hidden rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5"
         onCloseAutoFocus={(event) => {
@@ -184,25 +185,16 @@ const CitationSheet: FC<{
   )
 }
 
-const MarkerFace: FC<{ number: number; worded: boolean }> = ({ number, worded }) => {
-  const t = useTranslations(chatCopy)
-  return worded ? (
-    <span className="font-medium">{t('citationPeek.marker', { number })}</span>
-  ) : (
-    <span className="font-semibold">{number}</span>
-  )
-}
-
-const PendingCitationMarker: FC<{ number: number; worded: boolean }> = ({ number, worded }) => {
+const PendingCitationMarker: FC<{ number: number; inText: boolean }> = ({ number, inText }) => {
   const t = useTranslations(chatCopy)
   return (
     <span
       data-citation-pending={number}
       role="img"
       aria-label={t('citationPeek.pendingAria', { number })}
-      className={cn(MARKER_PILL, !worded && BARE_NUMBER, 'bg-muted text-muted-foreground')}
+      className={cn(MARKER_PILL, !inText && OUT_OF_TEXT, 'bg-muted text-muted-foreground')}
     >
-      <MarkerFace number={number} worded={worded} />
+      {number}
     </span>
   )
 }

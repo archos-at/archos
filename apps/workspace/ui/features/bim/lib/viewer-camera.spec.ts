@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, wheelZoomDelta, wheelZooms, type BimViewerCameraState } from './viewer-camera'
+import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, framedBounds, keptBySection, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
 
 const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
   const params = new URLSearchParams()
@@ -140,6 +140,14 @@ describe('the camera state in a link', () => {
   })
 })
 
+describe('a building section in the link', () => {
+  it('keeps the axis it was cut along', () => {
+    const state: BimViewerCameraState = { view: 'south', section: { atMetres: -4.2, flipped: false, axis: 'z' }, orthographic: true }
+    expect(roundTrip(state)).toEqual(state)
+    expect(parseCameraState(new URLSearchParams('cut=1&cutup=0&cutaxis=up')).section).toEqual({ atMetres: 1, flipped: false })
+  })
+})
+
 describe('a link written by the old encoding', () => {
   const read = (query: string) => parseCameraState(new URLSearchParams(query))
 
@@ -184,9 +192,9 @@ describe('wheelZoomDelta', () => {
     1 + Math.sign(delta) * Math.min(Math.abs(delta) * 0.001, 0.1)
 
   it('turns one wheel notch into a step a person can see', () => {
-    expect(wheelZoomDelta(100, 0, 800)).toBeCloseTo(50)
-    expect(cameraFactor(wheelZoomDelta(100, 0, 800))).toBeCloseTo(1.05)
-    expect(wheelZoomDelta(-100, 0, 800)).toBeCloseTo(-50)
+    expect(wheelZoomDelta(100, 0, 800)).toBeCloseTo(80)
+    expect(cameraFactor(wheelZoomDelta(100, 0, 800))).toBeCloseTo(1.08)
+    expect(wheelZoomDelta(-100, 0, 800)).toBeCloseTo(-80)
   })
 
   it('leaves headroom above one notch rather than saturating on every event', () => {
@@ -196,14 +204,14 @@ describe('wheelZoomDelta', () => {
   })
 
   it('scales line-mode deltas, which Firefox reports instead of pixels', () => {
-    expect(wheelZoomDelta(3, 1, 800)).toBeCloseTo(24)
-    expect(wheelZoomDelta(3, 0, 800)).toBeCloseTo(1.5)
+    expect(wheelZoomDelta(3, 1, 800)).toBeCloseTo(38.4)
+    expect(wheelZoomDelta(3, 0, 800)).toBeCloseTo(2.4)
     expect(wheelZoomDelta(3, 1, 800)).toBeGreaterThan(wheelZoomDelta(3, 0, 800))
   })
 
   it('treats page-mode as one viewport, and survives a zero-height canvas', () => {
-    expect(wheelZoomDelta(1, 2, 900)).toBeCloseTo(450)
-    expect(wheelZoomDelta(1, 2, 0)).toBeCloseTo(0.5)
+    expect(wheelZoomDelta(1, 2, 900)).toBeCloseTo(720)
+    expect(wheelZoomDelta(1, 2, 0)).toBeCloseTo(0.8)
   })
 
   it('keeps direction, because the sign is what zooms in rather than out', () => {
@@ -211,6 +219,29 @@ describe('wheelZoomDelta', () => {
       expect(Math.sign(wheelZoomDelta(-5, mode, 800))).toBe(-1)
       expect(Math.sign(wheelZoomDelta(5, mode, 800))).toBe(1)
     }
+  })
+})
+
+describe('a trackpad pinch', () => {
+  const cameraStep = (delta: number): number => Math.min(Math.abs(delta) * 0.001, 0.1)
+
+  it('zooms about as far as the fingers spread, not a tenth of it', () => {
+    expect(cameraStep(wheelZoomDelta(-3, 0, 800, true))).toBeCloseTo(0.03)
+    expect(Math.abs(wheelZoomDelta(-3, 0, 800, true))).toBeGreaterThan(10 * Math.abs(wheelZoomDelta(-3, 0, 800)))
+  })
+})
+
+describe('continuesWheelGesture', () => {
+  it('reuses the point under the cursor while the wheel keeps turning in place', () => {
+    const start = { at: 1000, x: 200, y: 150 }
+    expect(continuesWheelGesture(start, { at: 1050, x: 202, y: 149 })).toBe(true)
+  })
+
+  it('looks again after a pause, a moved cursor, or with nothing before', () => {
+    const start = { at: 1000, x: 200, y: 150 }
+    expect(continuesWheelGesture(start, { at: 1000 + WHEEL_GESTURE_GAP_MS, x: 200, y: 150 })).toBe(false)
+    expect(continuesWheelGesture(start, { at: 1050, x: 220, y: 150 })).toBe(false)
+    expect(continuesWheelGesture(null, start)).toBe(false)
   })
 })
 
@@ -471,5 +502,53 @@ describe('wheelZooms', () => {
     expect(wheelZooms(plain, true, true)).toBe(true)
     expect(wheelZooms({ ctrlKey: true, metaKey: false }, true, false)).toBe(true)
     expect(wheelZooms({ ctrlKey: false, metaKey: true }, true, false)).toBe(true)
+  })
+})
+
+describe('the default cut of a storey', () => {
+  it('lands a metre above the floor where the shifted frame puts it', () => {
+    expect(defaultCut(3.2, { minMetres: -20, maxMetres: 10, storeyBaseMetres: -17.5 })).toBe(-13.3)
+    expect(defaultCut(3.2, { minMetres: 0, maxMetres: 10 })).toBe(4.2)
+  })
+
+  it('takes a third of the building without a storey', () => {
+    expect(defaultCut(null, { minMetres: -3, maxMetres: 9, storeyBaseMetres: 0 })).toBe(1)
+    expect(defaultCut(null, null)).toBe(0)
+  })
+})
+
+describe('what Home frames', () => {
+  const model = { min: { x: 0, y: 0, z: 0 }, max: { x: 40, y: 9, z: 20 } }
+  const boxes: Record<number, { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }> = {
+    1: { min: { x: 1, y: 0, z: 1 }, max: { x: 2, y: 3, z: 2 } },
+    2: { min: { x: 5, y: 0, z: 4 }, max: { x: 6, y: 3, z: 8 } },
+  }
+  const boxOf = (id: number) => boxes[id] ?? null
+
+  it('is the whole model while nothing is isolated', () => {
+    expect(framedBounds(model, null, boxOf)).toBe(model)
+    expect(framedBounds(model, new Set(), boxOf)).toBe(model)
+  })
+
+  it('is the box around the isolated components, skipping one without geometry', () => {
+    expect(framedBounds(model, new Set([1, 2, 99]), boxOf)).toEqual({ min: { x: 1, y: 0, z: 1 }, max: { x: 6, y: 3, z: 8 } })
+  })
+
+  it('falls back to the model when nothing isolated has geometry', () => {
+    expect(framedBounds(model, new Set([99]), boxOf)).toBe(model)
+  })
+})
+
+describe('keptBySection', () => {
+  const house = { min: { x: 0, y: -0.5, z: 0 }, max: { x: 17, y: 3.4, z: 9 } }
+
+  it('frames what lies below a plan cut, not the roof it hides', () => {
+    expect(keptBySection(house, { atMetres: 1, flipped: false })?.max.y).toBe(1)
+    expect(keptBySection(house, { atMetres: 1, flipped: true })?.min.y).toBe(1)
+  })
+
+  it('keeps the box whole for a vertical cut, or a cut that misses the model', () => {
+    expect(keptBySection(house, { atMetres: 4, flipped: false, axis: 'x' })).toBe(house)
+    expect(keptBySection(house, { atMetres: -2, flipped: false })).toBe(house)
   })
 })

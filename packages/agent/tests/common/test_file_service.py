@@ -326,3 +326,15 @@ def test_an_object_under_an_old_key_is_asked_after_as_the_office_and_a_gone_one_
     service.down = True
     with pytest.raises(file_service.FileServiceError):
         file_service.object_waits(ORGANISATION, "base-corpus/oib-rl_1.pdf")
+
+
+def test_a_server_error_of_the_lookup_is_an_outage_not_a_refusal(monkeypatch) -> None:
+    from agent.common import bff_http
+
+    def broken(*_args, **_kwargs):
+        raise bff_http.BffRefusedError("boom", status=503, body={})
+
+    monkeypatch.setattr(bff_http, "get_json", broken)
+    with pytest.raises(stored_file.StoredFileUnavailable) as raised:
+        stored_file.locate_stored_file("proj_1", "Plan.pdf", {})
+    assert raised.value.reason == "unreachable"

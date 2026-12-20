@@ -28,6 +28,7 @@ const BINDABLE_KINDS: ReadonlySet<KnowledgeWorkKind> = new Set([
   'model_code',
   'technical_standard',
   'guideline',
+  'commentary',
 ])
 
 const NORM_KINDS: ReadonlySet<KnowledgeWorkKind> = new Set(['model_code', 'technical_standard', 'guideline'])
@@ -234,47 +235,74 @@ function interpreted(
   return { works, editionId: found[0] ? (targetEdition(graph, found[0], editionFor)?.id ?? null) : null }
 }
 
-function unroutedUses(
+function editionCurrentOn(graph: KnowledgeGraph, workId: string, day: string): GraphEdition | null {
+  const issued = editionsOf(graph, workId).filter((edition) => editionDate(edition) !== '' && editionDate(edition) <= day)
+  return issued.reduce<GraphEdition | null>((newest, edition) => (!newest || editionDate(edition) > editionDate(newest) ? edition : newest), null)
+}
+
+function commentaryOfBoundEdition(
   graph: KnowledgeGraph,
-  work: GraphWork,
-  context: {
-    chain: readonly string[]
-    date: string
-    editionFor: EditionFor
-    relations: readonly GraphRelation[]
-    boundEditions: ReadonlySet<string>
-    boundWorks: ReadonlySet<string>
-  },
-): EditionUse[] {
-  const editions = editionsOf(graph, work.id)
+  commentaryEditions: readonly GraphEdition[],
+  interpretedWorks: readonly GraphWork[],
+  context: { date: string; boundEditions: ReadonlySet<string> },
+): { commentary: GraphEdition; interprets: string } | null {
+  for (const interpretedWork of interpretedWorks) {
+    const bound = editionsOf(graph, interpretedWork.id).find((edition) => context.boundEditions.has(edition.id))
+    if (!bound) continue
+    const written = commentaryEditions.filter(
+      (commentary) => editionCurrentOn(graph, interpretedWork.id, editionDate(commentary))?.id === bound.id,
+    )
+    const commentary = newestEdition(written, context.date)
+    if (commentary) return { commentary, interprets: bound.id }
+  }
+  return null
+}
+
+interface UnroutedContext {
+  chain: readonly string[]
+  date: string
+  editionFor: EditionFor
+  relations: readonly GraphRelation[]
+  boundEditions: ReadonlySet<string>
+  boundWorks: ReadonlySet<string>
+}
+
+function newestAs(work: GraphWork, role: EditionRole, editions: readonly GraphEdition[], date: string): EditionUse[] {
+  const newest = newestEdition(editions, date)
+  return newest ? [editionUse(work.id, newest.id, role, [])] : []
+}
+
+function editionsBesideTheBound(work: GraphWork, editions: readonly GraphEdition[], context: UnroutedContext): EditionUse[] {
   const bound = editions.filter((edition) => context.boundEditions.has(edition.id))
   const rest = editions.filter((edition) => !context.boundEditions.has(edition.id))
-  if (work.kind === 'commentary') {
-    const target = interpreted(graph, work, context.relations, context.editionFor)
-    const interpretsHere = target.works.some(
-      (interpretedWork) => inScope(interpretedWork, context.chain, false) || context.boundWorks.has(interpretedWork.id),
-    )
-    if (!inScope(work, context.chain, interpretsHere)) return []
-    const newest = newestEdition(editions, context.date)
-    return newest ? [editionUse(work.id, newest.id, 'interpretation', [], [], target.editionId)] : []
-  }
-  if (bound.length === 0 && !inScope(work, context.chain, false)) return []
-  if (work.kind === 'authority_directive') {
-    const newest = newestEdition(editions, context.date)
-    return newest ? [editionUse(work.id, newest.id, 'authority_practice', [])] : []
-  }
-  if (NORM_KINDS.has(work.kind)) {
-    const newest = newestEdition(rest, context.date)
-    const bindingEdition = bound[0]?.id ?? null
-    const guides = newest && (!bound[0] || editionDate(newest) > editionDate(bound[0])) ? newest : null
-    return rest.map((edition) =>
-      editionUse(work.id, edition.id, edition.id === guides?.id ? 'guidance' : 'information', [], [], bindingEdition),
-    )
-  }
-  if (INFORMATION_KINDS.has(work.kind) && bound.length === 0) {
-    const newest = newestEdition(editions, context.date)
-    return newest ? [editionUse(work.id, newest.id, 'information', [])] : []
-  }
+  const binding = newestEdition(bound, context.date) ?? bound[0] ?? null
+  const newest = newestEdition(rest, context.date)
+  const guides = newest && (!binding || editionDate(newest) > editionDate(binding)) ? newest : null
+  return rest.map((edition) =>
+    editionUse(work.id, edition.id, edition.id === guides?.id ? 'guidance' : 'information', [], [], binding?.id ?? null),
+  )
+}
+
+function commentaryUses(graph: KnowledgeGraph, work: GraphWork, editions: readonly GraphEdition[], context: UnroutedContext): EditionUse[] {
+  const target = interpreted(graph, work, context.relations, context.editionFor)
+  const interpretsHere = target.works.some(
+    (interpretedWork) => inScope(interpretedWork, context.chain, false) || context.boundWorks.has(interpretedWork.id),
+  )
+  if (!inScope(work, context.chain, interpretsHere)) return []
+  const ofBound = commentaryOfBoundEdition(graph, editions, target.works, context)
+  if (ofBound) return [editionUse(work.id, ofBound.commentary.id, 'interpretation', [], [], ofBound.interprets)]
+  const newest = newestEdition(editions, context.date)
+  return newest ? [editionUse(work.id, newest.id, 'interpretation', [], [], target.editionId)] : []
+}
+
+function unroutedUses(graph: KnowledgeGraph, work: GraphWork, context: UnroutedContext): EditionUse[] {
+  const editions = editionsOf(graph, work.id)
+  const isBound = editions.some((edition) => context.boundEditions.has(edition.id))
+  if (work.kind === 'commentary' && !isBound) return commentaryUses(graph, work, editions, context)
+  if (!isBound && !inScope(work, context.chain, false)) return []
+  if (work.kind === 'authority_directive') return newestAs(work, 'authority_practice', editions, context.date)
+  if (work.kind === 'commentary' || NORM_KINDS.has(work.kind)) return editionsBesideTheBound(work, editions, context)
+  if (INFORMATION_KINDS.has(work.kind) && !isBound) return newestAs(work, 'information', editions, context.date)
   return []
 }
 

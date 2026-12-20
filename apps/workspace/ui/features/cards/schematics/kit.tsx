@@ -42,7 +42,7 @@ export const NormRefFooter: FC<NormRefFooterProps> = ({ reference, bare = false 
   const corpusFiles = useCorpusFiles()
   const [viewerOpen, setViewerOpen] = useState(false)
   if (!reference?.document) return null
-  const corpusFileName = resolveCorpusFileName(reference.document, corpusFiles)
+  const corpusFileName = resolveCorpusFileName(reference.document, corpusFiles, reference.edition)
   return (
     <div className={bare ? 'flex flex-col gap-2' : 'flex flex-col gap-2 border-t pt-3'}>
       <div className="card-caption flex flex-wrap items-center gap-2 text-muted-foreground">
@@ -69,7 +69,13 @@ export const NormRefFooter: FC<NormRefFooterProps> = ({ reference, bare = false 
         <Quote className="card-caption max-w-prose">{reference.excerpt}</Quote>
       )}
       {corpusFileName && viewerOpen && (
-        <PdfViewerDialog open onOpenChange={setViewerOpen} fileName={corpusFileName} title={reference.document} />
+        <PdfViewerDialog
+          open
+          onOpenChange={setViewerOpen}
+          fileName={corpusFileName}
+          title={reference.document}
+          highlight={reference.excerpt}
+        />
       )}
     </div>
   )

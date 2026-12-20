@@ -4,6 +4,8 @@ from agent.common.steering import MAX_STEERS_PER_TURN
 from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
 from agent.common.steering import is_write_call
+from agent.tools.canvas import writes as canvas_writes
+from agent.tools.workspace import presenters as workspace_presenters
 
 
 def _note(steer_id: str, text: str = "die Treppe") -> SteerNote:
@@ -41,11 +43,34 @@ class TestTheInbox:
 
 class TestWhatTheModelReads:
     def test_writes_are_told_apart_from_reads_by_basename(self):
-        assert is_write_call({"name": "canvas__mark"})
-        assert is_write_call({"name": "canvas__reply"})
-        assert is_write_call({"name": "file_draft"})
+        assert is_write_call({"name": "presence"})
         assert is_write_call({"name": "propose_file_change"})
         assert not is_write_call({"name": "look"})
-        assert not is_write_call({"name": "canvas__marks"})
+        assert not is_write_call({"name": "annotation_list"})
         assert not is_write_call({"name": "knowledge_search"})
         assert not is_write_call({})
+
+    def test_a_canvas_write_through_the_door_is_held_like_its_own_tool(self):
+        for operation in (canvas_writes.UPDATE, canvas_writes.DELETE, canvas_writes.REPLY):
+            assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
+        assert not is_write_call({"name": "call_operation", "args": {"name": "annotation-list"}})
+
+    def test_a_mark_or_a_filed_draft_through_the_door_is_a_project_state_write(self):
+        mark = {"name": "call_operation", "args": {"name": "annotation-create", "input": {"params": {"id": "d1"}}}}
+        filed = {
+            "name": "call_operation",
+            "args": {
+                "name": "conversation-message-change",
+                "input": {"act": "draft-file", "body": {"path": "/drafts/a.docx"}},
+            },
+        }
+        vote = {"name": "call_operation", "args": {"name": "conversation-message-change", "input": {"act": "vote"}}}
+
+        assert is_write_call(mark) and is_write_call(filed)
+        assert not is_write_call(vote)
+        assert not is_write_call({"name": "call_operation", "args": {"name": "bim-model-query", "input": {}}})
+
+    def test_a_memory_note_or_a_task_through_the_door_is_held_like_a_canvas_write(self):
+        for operation in ("memory-note-create", workspace_presenters.TASK_DELEGATE_OPERATION):
+            assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
+        assert not is_write_call({"name": "call_operation"})

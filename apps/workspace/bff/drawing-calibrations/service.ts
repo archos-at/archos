@@ -5,9 +5,9 @@ import { nextOffsetCursor, offsetPageOf } from '@/lib/api/offset-page'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { FEATURE_FLAGS, isDrawingMeasureEnabled } from '@/lib/authz/feature-flags'
-import type { Document } from '@/lib/db/schema/documents'
 import type { DrawingCalibrationRow } from '@/lib/db/schema/drawing-calibrations'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { hasPages } from '@/lib/documents/file-surface'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { isUuid } from '@/lib/ids'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
@@ -46,11 +46,6 @@ function requireEntitlement(session: AuthorizedSession): void {
   if (!isDrawingMeasureEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.drawingMeasure)
 }
 
-export function isPdfDocument(doc: Pick<Document, 'contentType' | 'filename'>): boolean {
-  if (doc.contentType?.toLowerCase().startsWith('application/pdf')) return true
-  return doc.filename.toLowerCase().endsWith('.pdf')
-}
-
 const toView = (row: DrawingCalibrationRow): CalibrationView => ({
   ...toPageCalibration(row),
   documentId: row.documentId,
@@ -72,7 +67,7 @@ export async function listCalibrations(
   const window = offsetPageOf(query)
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const versionId = doc.publishedVersionId ?? null
-  if (!versionId || !isPdfDocument(doc)) return { calibrations: [], nextCursor: null, versionId, canCalibrate: false }
+  if (!versionId || !hasPages(doc)) return { calibrations: [], nextCursor: null, versionId, canCalibrate: false }
   const [rows, writable] = await Promise.all([
     listDrawingCalibrations(
       {
@@ -102,7 +97,7 @@ export async function setCalibration(
 ): Promise<{ calibration: CalibrationView }> {
   requireEntitlement(session)
   const doc = await getAccessibleDocument(session, documentId, 'write')
-  if (!isPdfDocument(doc)) throw new UnprocessableError('Only a PDF drawing can be calibrated.')
+  if (!hasPages(doc)) throw new UnprocessableError('Only a file with pages can be calibrated.')
   const versionId = doc.publishedVersionId ?? null
   if (!versionId) throw new ConflictError('This document has no version yet, so it cannot be calibrated.')
   try {

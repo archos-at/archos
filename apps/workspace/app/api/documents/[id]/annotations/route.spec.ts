@@ -758,7 +758,7 @@ describe('whom the agent’s proposals tell', () => {
     vi.mocked(insertDocumentAnnotations).mockResolvedValue([PROPOSAL])
     vi.mocked(listDocumentAnnotations).mockResolvedValue([PROPOSAL])
 
-    await service.proposeAnnotations(session, 'doc_1', [PROPOSED])
+    await service.createAgentAnnotation(session, 'doc_1', PROPOSED, null)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(onMarksSet).not.toHaveBeenCalled()

@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Literal
 
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.backends.protocol import EditResult
@@ -23,6 +22,10 @@ from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import action_place
 from agent.common.estate_paths import asked_document
 from agent.common.estate_paths import parse_estate_path
+from agent.common.quoted_lines import one_line
+from agent.common.source_records import SourceVersion
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import version_line
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
 from knowledge_layer.browse import file_rows
@@ -52,6 +55,7 @@ from .glob import _suggestions  # noqa: F401
 from .glob import children  # noqa: F401
 from .glob import glob_files  # noqa: F401
 from .glob import resolve_in  # noqa: F401
+from .glob import resolve_versioned
 from .pages import PagesRefused  # noqa: F401
 from .pages import pages_for_lines  # noqa: F401
 from .pages import pages_label  # noqa: F401
@@ -77,7 +81,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-DESCRIBED_SHELVES: dict[Mount, Literal["project", "office_shelf"]] = {"project": "project", "office": "office_shelf"}
+FOLDER_LISTS: dict[Mount, str] = {"project": "project-folder-list", "office": "office-shelf-folder-list"}
 
 
 class EstateBackend(BackendProtocol):
@@ -156,6 +160,9 @@ class EstateBackend(BackendProtocol):
         files = await self.readable_files()
         return resolve_in(files, parsed)
 
+    async def resolve_versioned(self, parsed: EstatePath) -> tuple[Resolution, VersionSelector | None]:
+        return resolve_versioned(await self.readable_files(), parsed)
+
     async def read_file(
         self,
         file_path: str,
@@ -194,7 +201,7 @@ class EstateBackend(BackendProtocol):
             if card is not None:
                 folder = parsed.path[: -len(parsed.leaf)]
                 return ToolOutput(card.text), ReadRowFacts(card_folder=folder, card=card)
-        resolution = await self.resolve(parsed)
+        resolution, version = await self.resolve_versioned(parsed)
         file = resolution.file
         if file is None:
             miss = ToolOutput(resolution.miss(parsed.path), status="error")
@@ -208,28 +215,50 @@ class EstateBackend(BackendProtocol):
         if file.row.file_name.lower().endswith(MODEL_EXTENSIONS):
             return ToolOutput(_model_message(file)), facts
         clause_text = str(clause).strip().strip(".") if clause is not None else ""
+        if clause_text and version is not None:
+            message = f"clause= reads the current version from the index; read {parsed.path} with pages= instead."
+            return ToolOutput(message, status="error"), facts
         if clause_text:
             return await self._read_clause(file, clause_text, resolution.note), facts
         try:
             wanted = parse_pages(pages)
         except PagesRefused as refusal:
             return ToolOutput(str(refusal), status="error"), replace(facts, refused_pages=True)
-        output = await self._read_pages(file, wanted, offset, limit, resolution.note)
+        output = await self._read_pages(file, wanted, offset, limit, resolution.note, version)
         return output, facts
 
     async def _page_text(
-        self, file: EstateFile, wanted: set[int] | None, *, opening: bool = False
+        self,
+        file: EstateFile,
+        wanted: set[int] | None,
+        *,
+        opening: bool = False,
+        version: VersionSelector | None = None,
     ) -> stored_pages.PageText | None:
+        pinned = {"version": version} if version is not None else {}
         return await self._page_reader(
-            file.row.collection, file.row.file_name, wanted=wanted, document_id=file.row.document_id, opening=opening
+            file.row.collection,
+            file.row.file_name,
+            wanted=wanted,
+            document_id=file.row.document_id,
+            opening=opening,
+            **pinned,
         )
 
     async def _read_pages(
-        self, file: EstateFile, wanted: list[int] | None, offset: int, limit: int, note: str
+        self,
+        file: EstateFile,
+        wanted: list[int] | None,
+        offset: int,
+        limit: int,
+        note: str,
+        version: VersionSelector | None = None,
     ) -> ToolOutput:
         opening = not wanted and file.paged and offset <= 0 and limit == DEFAULT_LINE_LIMIT
         try:
-            text = await self._page_text(file, set(wanted) if wanted else None, opening=opening)
+            text = await self._page_text(file, set(wanted) if wanted else None, opening=opening, version=version)
+        except stored_pages.StoredReadRefused as refusal:
+            return ToolOutput(str(refusal), status="error")
         except Exception:  # noqa: BLE001 - an outage is said as one, never as an empty document
             logger.warning("estate read: the store could not be read for a document", exc_info=True)
             return ToolOutput(_store_down(file), status="error")
@@ -248,7 +277,7 @@ class EstateBackend(BackendProtocol):
         if wanted is None:
             first = next((page.number for page in text.pages if page.text.strip()), text.pages[0].number)
             wanted = [first]
-            outline = await self._outline(file)
+            outline = "" if version is not None else await self._outline(file)
         return self._render_pages(file, text, wanted, note=note, extra_note=mapped_note, outline=outline)
 
     def _render_pages(
@@ -283,9 +312,11 @@ class EstateBackend(BackendProtocol):
                 else f"Page(s) {pages_label(wanted)} of {file.path} hold no text."
             )
             return ToolOutput(message, status="empty")
-        hits = tuple(_page_hit(file, page, budget=MAX_READ_CHARS) for page in served)
+        version = SourceVersion.of(text.served)
+        hits = tuple(_page_hit(file, page, budget=MAX_READ_CHARS, version=version) for page in served)
         preamble = _read_preamble(file, text, served)
-        notices = [line for line in (note, extra_note, _older_revision_notice(file)) if line]
+        served_line = version_line(file.row.file_name, text.served)
+        notices = [line for line in (note, extra_note, served_line, _older_revision_notice(file)) if line]
         trailer = _read_trailer(file, text, served, wanted, missing, stopped_at, outline)
         return _render(hits, preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 
@@ -301,13 +332,10 @@ class EstateBackend(BackendProtocol):
         page = stored_pages.Page(
             number=0, text=window, source=text.pages[0].source, content_types=text.pages[0].content_types
         )
-        hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False)
-        preamble = (
-            f"{file.path}, lines {start + 1}-{end} of {len(lines)}. The block is one citable passage; "
-            "cite its Citation line."
-        )
+        hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False, version=SourceVersion.of(text.served))
+        preamble = f"{one_line(file.path)}, lines {start + 1}-{end} of {len(lines)}."
         trailer = f"Next: offset={end}." if end < len(lines) else "That is the whole file."
-        notices = [line for line in (note, _rebuilt_line(text)) if line]
+        notices = [line for line in (note, version_line(file.row.file_name, text.served), _rebuilt_line(text)) if line]
         return _render((hit,), preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
 
     async def _outline(self, file: EstateFile) -> str:
@@ -326,7 +354,7 @@ class EstateBackend(BackendProtocol):
         except Exception:  # noqa: BLE001 - the outline is an index beside the page, never worth the read
             logger.info("estate read: no outline for a document", exc_info=True)
             return ""
-        return _outline_block(outline.entries) if outline.entries else ""
+        return _outline_block(file.row.document_id or file.row.file_name, outline.entries) if outline.entries else ""
 
     async def _read_clause(self, file: EstateFile, clause: str, note: str) -> ToolOutput:
         from knowledge_layer.read_passage import PassageTarget
@@ -347,11 +375,11 @@ class EstateBackend(BackendProtocol):
             return ToolOutput(_store_down(file), status="error")
         if not chunks:
             return ToolOutput(
-                f'{file.path} has no Punkt "{clause}". `read_file` without `clause` returns its Gliederung.',
+                f'{file.path} has no clause "{clause}". `read_file` without `clause` returns its contents.',
                 status="empty",
             )
         hits = tuple(_chunk_hit(file, chunk) for chunk in chunks[:12])
-        preamble = f"{file.path}, Punkt {clause}. Each block is one citable passage; cite its Citation line."
+        preamble = f"{one_line(file.path)}, clause {one_line(str(clause))}."
         notices = [line for line in (note, _older_revision_notice(file)) if line]
         return _render(hits, preamble=preamble, notices=notices, trailer="", tool=READ_FILE_TOOL)
 
@@ -369,20 +397,28 @@ class EstateBackend(BackendProtocol):
             return {}
 
     async def _described(self, mount: Mount | None) -> dict[str, str]:
-        from agent.common.bff_http import SignedEnvelope
-        from agent.knowledge.estate_tree_client import read_estate_tree
-        from agent.project_context import get_request_envelope_from_context
+        from agent.common.merged_routes import merged_call
+        from agent.project_context import get_project_id_from_context
+        from agent.tools.workspace.register import read_operation_result
 
-        shelf = DESCRIBED_SHELVES.get(mount) if mount is not None else None
-        header, signature = get_request_envelope_from_context()
-        if shelf is None or not header or not signature:
+        operation = FOLDER_LISTS.get(mount) if mount is not None else None
+        project_id = get_project_id_from_context()
+        if operation is None or (mount == "project" and not project_id):
             return {}
+        named = {"id": project_id} if mount == "project" else {}
         try:
-            tree = await read_estate_tree(shelf, SignedEnvelope(header=header, signature=signature), limit=1)
+            listed = await read_operation_result(*merged_call(operation, named))
         except Exception:  # noqa: BLE001 - a description is a line beside the counts, never worth the listing
             logger.info("estate: no folder descriptions", exc_info=True)
             return {}
-        return {folder.path: folder.description for folder in tree.folders if folder.description}
+        folders = listed.structured.get("folders") if listed and not listed.is_error and listed.structured else None
+        if not isinstance(folders, list):
+            return {}
+        return {
+            folder["path"]: folder["description"]
+            for folder in folders
+            if isinstance(folder, dict) and isinstance(folder.get("path"), str) and folder.get("description")
+        }
 
     async def _folder_card(self, parsed: EstatePath) -> Listing | None:
         from .listing import has_real_readme

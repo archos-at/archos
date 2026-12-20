@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Exposure } from './exposure.config'
-import type { AgentOperation } from './operation'
+import type { AgentOperation, DoorOperation, MergedOperation } from './operation'
+import { mergeOperations, variantKey, variantsOfRoutes } from './variants'
 
 const load = async () => ({})
 
@@ -101,16 +102,98 @@ export const PLATFORM_FAKE_OPERATIONS: readonly AgentOperation[] = [
 ]
 
 export const FAKE_EXPOSURE: Readonly<Record<string, Exposure>> = {
-  'project-list': { external: true, agent: true },
-  'project-member-add': { external: true, agent: true },
-  'project-delete': { external: true, agent: true },
-  'workspace-search': { external: true, agent: true },
-  'project-folder-access-set': { external: true, agent: false, reason: 'sensitive: Piloti never proposes it' },
-  'platform-overview-get': { external: false, agent: false, platform: true },
-  'platform-model-defaults-update': { external: false, agent: false, platform: true },
-  'platform-audit-portal-link': { external: false, agent: false, platform: true },
+  'project-list': {},
+  'project-member-add': {},
+  'project-delete': {},
+  'workspace-search': {},
+  'project-folder-access-set': { reason: 'sensitive: only under the earned grant, which a turn never holds' },
+  'platform-overview-get': { platform: true },
+  'platform-model-defaults-update': { platform: true },
+  'platform-audit-portal-link': { platform: true },
+}
+
+export const DIRECT_WRITE_OPERATION: AgentOperation = {
+  name: 'task-delegate',
+  domain: 'tasks',
+  summary: 'Hand a goal to a background run',
+  description: 'Starts a run that works on the goal in the background and reports back in the conversation.',
+  method: 'POST',
+  path: '/api/projects/[id]/tasks/delegate',
+  params: z.object({ id: z.string() }),
+  body: z.object({ goal: z.string() }).strict(),
+  load,
+}
+
+export const DIRECT_WRITE_EXPOSURE: Readonly<Record<string, Exposure>> = {
+  'task-delegate': { agentWrites: 'direct', reason: 'the agent hands a goal on in the turn' },
+}
+
+const labelRoute = (name: string, method: AgentOperation['method'], summary: string): AgentOperation => ({
+  name,
+  domain: 'documents',
+  summary,
+  description: `${summary} on one document, by its id from document-list.`,
+  method,
+  path: `/api/documents/[id]/labels/${name}`,
+  params: z.object({ id: z.string() }),
+  ...(method === 'DELETE' ? {} : { body: z.object({ label: z.string() }).strict() }),
+  load,
+})
+
+export const LABEL_ROUTES: readonly AgentOperation[] = [
+  labelRoute('label-add', 'POST', 'Add a label'),
+  labelRoute('label-remove', 'DELETE', 'Remove a label'),
+  labelRoute('label-lock', 'POST', 'Lock the labels'),
+]
+
+export const LABEL_CHANGE = mergeOperations({
+  name: 'label-change',
+  domain: 'documents',
+  summary: 'Add, remove or lock a document’s labels',
+  description: 'Changes the labels of one document: `act` add puts one on, remove takes it off, lock freezes them.',
+  discriminator: 'act',
+  variants: {
+    add: LABEL_ROUTES[0] as AgentOperation,
+    remove: LABEL_ROUTES[1] as AgentOperation,
+    lock: LABEL_ROUTES[2] as AgentOperation,
+  },
+})
+
+export const LABEL_EXPOSURE: Readonly<Record<string, Exposure>> = {
+  [variantKey('label-change', 'add')]: {},
+  [variantKey('label-change', 'remove')]: {},
+  [variantKey('label-change', 'lock')]: {
+    withheld: { category: 'ui-state', reason: 'a lock a person sets in the label picker of the document view' },
+  },
+}
+
+export function fakeCatalog(operations: readonly AgentOperation[], merged: readonly MergedOperation[] = []) {
+  const variants = variantsOfRoutes(merged)
+  const door: readonly DoorOperation[] = [...operations.filter((op) => !variants.has(op.name)), ...merged]
+  const findOperation = (name: string) => operations.find((op) => op.name === name)
+  const findMergedOperation = (name: string) => merged.find((op) => op.name === name)
+  const variantOfRoute = (name: string) => variants.get(name)
+  return {
+    AGENT_OPERATIONS: operations,
+    MERGED_OPERATIONS: merged,
+    DOOR_OPERATIONS: door,
+    findOperation,
+    findMergedOperation,
+    findDoorOperation: (name: string): DoorOperation | undefined => findMergedOperation(name) ?? findOperation(name),
+    variantOfRoute,
+    variantKeyOfRoute: (name: string) => {
+      const of = variants.get(name)
+      return of && variantKey(of.operation, of.variant)
+    },
+    routeNamesOf: (name: string) => {
+      const routes = [...variants].filter(([, of]) => of.operation === name).map(([route]) => route)
+      return routes.length > 0 ? routes : undefined
+    },
+    isVariantRoute: (name: string) => variants.has(name),
+    renamedTo: (_name: string): string | undefined => undefined,
+  }
 }
 
 export function withFakeExposure<T extends { EXPOSURE: Readonly<Record<string, Exposure>> }>(real: T): T {
-  return { ...real, EXPOSURE: { ...real.EXPOSURE, ...FAKE_EXPOSURE } }
+  return { ...real, EXPOSURE: { ...real.EXPOSURE, ...FAKE_EXPOSURE, ...LABEL_EXPOSURE } }
 }

@@ -191,15 +191,15 @@ describe('ProfileStep', () => {
 
     it('keeps the German values in the German UI', async () => {
       expect(await workedOutFrom('de')).toEqual({
-        Bauwerkstyp: 'Gebäude',
+        'Bauwerkstyp': 'Gebäude',
         'Anzahl oberirdischer Geschoße': '4',
-        Fluchtniveau: '9,2 m',
+        'Fluchtniveau': '9,2 m',
         'Brutto-Grundfläche der oberirdischen Geschoße': '1.500 m²',
         'Anzahl Nutzungseinheiten': '12',
         'Eine Nutzungseinheit über 400 m² BGF': 'Nein',
-        Gebäudestellung: 'angebaut',
+        'Gebäudestellung': 'angebaut',
         'Von mindestens drei Seiten für die Feuerwehr zugänglich': 'Ja',
-        Nutzungen: 'Wohnen, Büro / Verwaltung',
+        'Nutzungen': 'Wohnen, Büro / Verwaltung',
       })
     })
 

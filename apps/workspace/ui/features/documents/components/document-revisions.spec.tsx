@@ -33,7 +33,7 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Veröffentlicht')
   })
 
-  it('gives a Fassung that went through review its state and the four stages, named, the current one in ink', async () => {
+  it('gives a Fassung that went through review its state and the three stages, named, the current one in ink', async () => {
     renderSection({
       viewer: reviewer,
       client: clientOf([reviewed(1, 'published', { approvedBy: 'user_markus', publishedBy: 'user_markus' })]),
@@ -44,11 +44,10 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect([...track.querySelectorAll('[data-stage-label]')].map((label) => label.textContent)).toEqual([
       'Entwurf',
       'In Prüfung',
-      'Freigegeben',
       'Veröffentlicht',
     ])
     expect(track.querySelector('[data-current]')).toHaveTextContent('Veröffentlicht')
-    expect(screen.getByTestId('document-lifecycle-position')).toHaveTextContent('Schritt 4 von 4: Veröffentlicht')
+    expect(screen.getByTestId('document-lifecycle-position')).toHaveTextContent('Schritt 3 von 3: Veröffentlicht')
   })
 
   it('describes the newest Fassung and names the older one the agent still answers from, so header and rows agree', async () => {

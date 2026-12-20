@@ -23,6 +23,7 @@ export const settings: typeof en.settings = {
       skills: 'Skills',
       usage: 'Nutzung & Budget',
       documents: 'Dokumente & Index',
+      design: 'Erscheinungsbild',
       references: 'Ähnliche Projekte',
     },
     overview: {
