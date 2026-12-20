@@ -8,7 +8,7 @@ import {
   createProjectIntakeClient,
   type ProjectIntakeClient,
 } from '@/lib/project-intake/client'
-import type { BuildingOperation, IntakeDecision, IntakeView } from '@/lib/project-intake/types'
+import type { BuildingRequestOperation, IntakeDecision, IntakeView } from '@/lib/project-intake/types'
 
 export const INTAKE_POLL_MS = 5000
 export const INTAKE_WATCH_MS = 3 * 60 * 1000
@@ -24,7 +24,7 @@ export interface UseIntake {
   busy: boolean
   stale: boolean
   decide: (decisions: IntakeDecision[]) => Promise<boolean>
-  changeBuilding: (operation: BuildingOperation) => Promise<string | null>
+  changeBuilding: (operation: BuildingRequestOperation) => Promise<string | null>
   reread: () => Promise<void>
   complete: () => Promise<boolean>
   refresh: () => Promise<void>
@@ -88,7 +88,7 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
   )
 
   const changeBuilding = useCallback(
-    async (operation: BuildingOperation): Promise<string | null> => {
+    async (operation: BuildingRequestOperation): Promise<string | null> => {
       const answer = await guarded(() => api.current.changeBuilding(projectId, operation), t('errors.building'))
       if (!answer) return null
       setView(answer.intake)

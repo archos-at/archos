@@ -191,6 +191,7 @@ describe('the exposure config', () => {
         'agent-ask-get never',
         'document-upload#link never',
         'project-get#intake-needs only',
+        'project-intake-change#reading-propose only',
         'project-intake-change#reading-record only',
         'project-intake-change#reading-withdraw only',
         'proposal-change#apply never',

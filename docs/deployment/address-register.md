@@ -2,9 +2,38 @@
 
 A typed site address is confirmed against the official address register held in
 the cell's own Postgres (ADR-0172), never at a public geocoder. Austria's is the
-BEV Adressregister. Until a cell has imported a release, every typed address
-resolves `unverified: no_register`, and setup keeps it as an unconfirmed
-assumption: nothing breaks, nothing is confirmed.
+BEV Adressregister. A typed address resolves `unverified: no_register`, and
+setup keeps it as an unconfirmed assumption, until the cell has both:
+
+- the country's released `fact_definitions` record naming the register
+  (`addressRegister`, see [Before you import](#before-you-import)), and
+- an imported release of that register (below).
+
+Nothing breaks without them; nothing is confirmed.
+
+## Before you import
+
+The resolver reads which register places an address from Austria's released
+`ruleset:at-setup-fact-definitions` record, not from the build. A released
+record replaces the copy the build carries (`rulesets/shipped.ts`), so a
+released revision without `addressRegister` switches the register off however
+many releases are imported: the dev cell's first revision (published
+2026-11-11) had none. Check the head revision before you import:
+
+```sql
+SELECT v.payload ? 'addressRegister' AS names_register
+FROM knowledge_ruleset_revisions v
+JOIN knowledge_records r ON r.head_revision_id = v.revision_id
+WHERE v.record_id = 'ruleset:at-setup-fact-definitions';
+```
+
+The runtime role reads no row without a tenant scope, so run it as the
+cluster's superuser (`kubectl exec` into the CloudNativePG primary, `psql -d
+app`). `false` means the record needs a new revision first: propose the
+`fact_definitions` record of `configs/knowledge-packs/at-setup.json` in a
+change request for AT, then review, approve and publish it
+([`country-onboarding.md`](../operations/country-onboarding.md)). No row means
+nothing is released and the build's copy, which names the register, is read.
 
 ## What you import
 
@@ -25,7 +54,10 @@ with the reference date; the resolver carries it on every answer
 ## Running it
 
 From `apps/workspace`, with the cell's database reachable (a port-forward to
-the CloudNativePG service, or a shell in the cluster):
+the CloudNativePG service, or a shell in the cluster). The cell's own
+`APP_DATABASE_URL` (secret `grid-secrets`) names the pooler,
+`grid-pg-pooler-rw`; through a port-forward to `svc/grid-pg-rw`, keep its role,
+database and `sslmode` and point host and port at the forward:
 
 ```bash
 # 1. Dry run: parse the archive, count, write nothing.
@@ -84,9 +116,11 @@ SELECT register, reference_date, status, entry_count, activated_at
 FROM address_register_releases ORDER BY imported_at DESC;
 ```
 
-Then resolve a known address through the door or the route
-(`GET /api/sites/resolve?q=Herrengasse 16, 8010 Graz`): `status: verified`
-with `municipality.code` `60101`. The `site-resolution` flag must be on for the
+Then resolve a known address through the door (`knowledge-get` `view: site`)
+or the route (`GET /api/sites/resolve?q=Herrengasse 16, 8010 Graz`): `status:
+verified` with `municipality.code` `60101`. A `no_register` there with an
+`active` release in the table is the missing `addressRegister` of
+[Before you import](#before-you-import). The `site-resolution` flag must be on for the
 organization (a rollout flag in WorkOS).
 
 ## Rolling back

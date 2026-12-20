@@ -80,6 +80,7 @@ export const EXPOSURE = {
   'project-get#intake-needs': { needs: TURN_ONLY, reason: INTAKE_READING },
   'project-intake-change#reading-record': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
   'project-intake-change#reading-withdraw': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
+  'project-intake-change#reading-propose': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
   'project-intake-change#start': OFFERED,
   'project-list#projects': OFFERED,
   'access-change#member-add': SENSITIVE,
