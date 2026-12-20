@@ -333,6 +333,7 @@ export function ModelAdvancedSheet({
             onQuantityChange={setTakeoffQuantity}
             byMaterial={takeoffByMaterial}
             onByMaterialChange={setTakeoffByMaterial}
+            filename={model.filename}
           />
         </TabsContent>
 

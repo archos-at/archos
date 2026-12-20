@@ -1,4 +1,4 @@
-import { render, screen } from '@/test-utils'
+import { fireEvent, render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import { describe, expect, test } from 'vitest'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -18,6 +18,10 @@ const steps = mapServerMessageToChatMessage(turn.question)?.thinkingSteps ?? []
 const STORED_FILE = /\.(?:pdf|docx?|xlsx?|md|ifc|dwg)\b|[0-9a-f]{10,}|-text-[0-9a-f]/i
 const PLUMBING = /knowledge_search|read_file|read_passage|law_lookup|base_corpus|office_shelf|checkpoint|\/law\/|\/skills\//
 const CUT_MID_WORD = /\p{L}…/u
+
+const openEveryStep = () => {
+  for (const gist of screen.queryAllByTestId('work-round-gist')) fireEvent.click(gist)
+}
 
 const visibleText = (root: HTMLElement): string[] => {
   const texts: string[] = []
@@ -99,6 +103,7 @@ describe('the Herleitung of „was weißt du zur oib 2“ (dev, 2026-12-03) spea
         retrievalLedger={answer?.retrievalLedger}
       />
     )
+    openEveryStep()
     const reads = screen.getAllByTestId('work-row').filter((row) => row.dataset.verb === 'read')
     expect(reads.map((row) => row.textContent)).toEqual([
       'Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S. 21 Stelle',
@@ -119,6 +124,7 @@ describe('a search reads as what the colleague does; the question it asked stays
   test('the row heads with verb and place, the query is the line under it, whole', () => {
     const restore = installLayoutObservers()
     inLocale('de', <ChatThinking steps={searched} isThinking={false} defaultOpen userQuestion="Fluchtwege im Büro?" />)
+    openEveryStep()
     const [search, law] = screen.getAllByTestId('work-row')
     expect(search).toHaveTextContent(/^Sucht im Basiswissen„Welche Bestimmungen/)
     expect(law).toHaveTextContent(/^Sucht im RIS: Arbeitsstättenverordnung„Welche/)

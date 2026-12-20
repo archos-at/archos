@@ -12,6 +12,8 @@ vi.mock('@/lib/documents/repository', () => ({
   findReadableStoredFileById: vi.fn(async () => null),
 }))
 
+vi.mock('@/lib/documents/version-repository', () => ({ listVersionsToServe: vi.fn(async () => []) }))
+
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
 vi.mock('@/lib/drawing-symbol-sorting/page-read', () => ({ symbolSortingOfPage: vi.fn() }))
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ admitPersonalShelf: vi.fn(async () => []) }))
@@ -32,6 +34,8 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename } from '@/lib/documents/repository'
+import { listVersionsToServe } from '@/lib/documents/version-repository'
+import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { REQUEST_CONTEXT_HEADER_NAMES, buildRequestContextEnvelope } from '@/lib/request-context'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER, decisionOf, signDecision } from '@/lib/conversation-context/wire'
@@ -83,13 +87,52 @@ function decided(
   return { [TURN_DECISION_HEADER]: header, [TURN_DECISION_SIGNATURE_HEADER]: signature }
 }
 
-const STORED = { id: '11111111-1111-4111-8111-111111111111', fileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', contentType: 'image/png', versionId: null }
+const STORED = {
+  id: '11111111-1111-4111-8111-111111111111',
+  organizationId: 'org_1',
+  fileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  contentType: 'image/png',
+  versionId: null,
+  status: 'completed',
+  authoredBy: 'user',
+  screeningOutcome: 'clean' as const,
+  contentHash: 'hash-head',
+  screenedHash: 'hash-head',
+}
+
+const UNVERSIONED_ANSWER = {
+  fileId: STORED.fileId,
+  contentType: 'image/png',
+  contentHash: 'hash-head',
+  versionId: null,
+  versionNumber: null,
+  versionState: 'unversioned',
+  indexCode: null,
+  isCurrent: true,
+  current: null,
+  newerDraft: null,
+  versionCount: 0,
+}
+
+const versionRow = (overrides: Partial<DocumentVersion>): DocumentVersion =>
+  ({
+    id: '22222222-2222-4222-8222-222222222222',
+    documentId: STORED.id,
+    versionNumber: 1,
+    state: 'published',
+    fileId: STORED.fileId,
+    contentType: 'image/png',
+    contentHash: 'hash-head',
+    screenedHash: 'hash-head',
+    ...overrides,
+  }) as DocumentVersion
 
 describe('GET /api/internal/document-file', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([])
     vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
+    vi.mocked(listVersionsToServe).mockResolvedValue([])
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubEnv('APP_ENV', 'development')
   })
@@ -126,9 +169,9 @@ describe('GET /api/internal/document-file', () => {
       const draft = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}`))
       const submission = await GET(request(`?collection=proj_1&documentId=${SUBMISSION.id}`))
 
-      expect(await draft.json()).toEqual({ documentId: DRAFT.id, fileId: DRAFT.fileId, contentType: 'image/png', versionId: null })
+      expect(await draft.json()).toEqual({ ...UNVERSIONED_ANSWER, documentId: DRAFT.id, fileId: DRAFT.fileId })
       expect(await submission.json()).toMatchObject({ documentId: SUBMISSION.id, fileId: SUBMISSION.fileId })
-      expect(vi.mocked(findReadableStoredFileById).mock.calls[0]).toEqual([DRAFT.id, 'proj_1', undefined])
+      expect(vi.mocked(findReadableStoredFileById).mock.calls[0]).toEqual([DRAFT.id, 'proj_1', undefined, {}])
       expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
@@ -136,7 +179,7 @@ describe('GET /api/internal/document-file', () => {
       vi.mocked(findReadableStoredFileById).mockResolvedValue(DRAFT)
       const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&filename=Plan.pdf&organizationId=org_1`))
       expect(res.status).toBe(200)
-      expect(vi.mocked(findReadableStoredFileById).mock.calls[0]).toEqual([DRAFT.id, 'proj_1', 'org_1'])
+      expect(vi.mocked(findReadableStoredFileById).mock.calls[0]).toEqual([DRAFT.id, 'proj_1', 'org_1', {}])
       expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
     })
 
@@ -149,6 +192,48 @@ describe('GET /api/internal/document-file', () => {
     it('404s an id with no readable row in that collection', async () => {
       vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
       expect((await GET(request(`?collection=proj_1&documentId=${DRAFT.id}`))).status).toBe(404)
+    })
+  })
+
+  describe('choosing a version', () => {
+    const CURRENT = '22222222-2222-4222-8222-222222222222'
+    const OLDER = '66666666-6666-4666-8666-666666666666'
+    beforeEach(() => {
+      vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([{ ...STORED, versionId: CURRENT }])
+      vi.mocked(listVersionsToServe).mockResolvedValue([
+        versionRow({ id: OLDER, versionNumber: 1, state: 'superseded', fileId: 'ffffffff-ffff-4fff-8fff-ffffffffffff', contentHash: 'h1', screenedHash: 'h1' }),
+        versionRow({ id: CURRENT, versionNumber: 2 }),
+      ])
+    })
+
+    it('serves the asked version with its own file and says which one it served', async () => {
+      const res = await GET(request('?collection=proj_1&filename=Plan.pdf&version=v1'))
+      expect(await res.json()).toMatchObject({
+        versionId: OLDER,
+        versionNumber: 1,
+        versionState: 'superseded',
+        fileId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+        isCurrent: false,
+        current: { versionId: CURRENT, versionNumber: 2 },
+        versionCount: 2,
+      })
+    })
+
+    it('404s a version the document does not have, naming why, rather than serving the current one', async () => {
+      const res = await GET(request('?collection=proj_1&filename=Plan.pdf&version=v7'))
+      expect(res.status).toBe(404)
+      expect(await res.json()).toMatchObject({ details: { reason: 'no_such_version' } })
+    })
+
+    it('400s a selector that is neither v<n> nor an id', async () => {
+      expect((await GET(request('?collection=proj_1&filename=Plan.pdf&version=latest'))).status).toBe(400)
+    })
+
+    it('lists the history, newest first, when asked', async () => {
+      const res = await GET(request('?collection=proj_1&filename=Plan.pdf&history=1'))
+      const body = await res.json()
+      expect(body.versions.map((entry: { versionNumber: number }) => entry.versionNumber)).toEqual([2, 1])
+      expect(body.versions[0]).toMatchObject({ isCurrent: true, readable: true })
     })
   })
 
@@ -166,7 +251,7 @@ describe('GET /api/internal/document-file', () => {
     vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([])
     const res = await GET(request())
     expect(res.status).toBe(404)
-    expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', undefined])
+    expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', undefined, {}])
   })
 
   it('names the file of the file service and its type, and no key and no bucket', async () => {
@@ -175,7 +260,7 @@ describe('GET /api/internal/document-file', () => {
     const res = await GET(request())
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ documentId: STORED.id, fileId: STORED.fileId, contentType: 'image/png', versionId: null })
+    expect(await res.json()).toEqual({ ...UNVERSIONED_ANSWER, documentId: STORED.id })
   })
 
   describe("with the turn's signed envelope", () => {
@@ -188,7 +273,7 @@ describe('GET /api/internal/document-file', () => {
       const res = await GET(request('?collection=proj_1&filename=plan.png', 'test-token', envelope()))
       expect(res.status).toBe(200)
       expect(vi.mocked(withTenant).mock.calls[0][0]).toEqual({ organizationId: 'org_1', userId: 'user_asker' })
-      expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', 'org_1'])
+      expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', 'org_1', { userId: 'user_asker' }])
     })
 
     it('404s a collection outside the signed scope, before any lookup', async () => {
@@ -231,6 +316,17 @@ describe('GET /api/internal/document-file', () => {
       const res = await GET(request(query, 'test-token', headers))
       expect(res.status).toBe(404)
       expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
+    })
+
+    it('answers a call that names no chat for its owner’s own shelf alone, which nothing records, and no one else’s (ADR-0193)', async () => {
+      const own = 'personal_org_1__user_asker'
+      const colleagues = 'personal_org_1__user_ina'
+      const headers = envelope({ collectionScope: [own, colleagues], conversationId: null })
+      const read = async (collection: string) => (await GET(request(`?collection=${collection}&filename=plan.png`, 'test-token', headers))).status
+
+      expect(await read(own)).toBe(200)
+      expect(await read(colleagues)).toBe(404)
+      expect(admitPersonalShelf).not.toHaveBeenCalled()
     })
 
     it('404s a restricted folder in an envelope with no conversation to admit it in', async () => {
@@ -345,6 +441,9 @@ describe('GET /api/internal/document-file', () => {
 
     beforeEach(() => {
       vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([VERSIONED])
+      vi.mocked(listVersionsToServe).mockImplementation(async (documentId) =>
+        documentId === VERSIONED.id ? [versionRow({ id: VERSIONED.versionId })] : []
+      )
       vi.mocked(activeCalibrationsOfPage).mockResolvedValue([CALIBRATION])
       vi.mocked(symbolSortingOfPage).mockResolvedValue(SORTING)
     })
@@ -376,8 +475,22 @@ describe('GET /api/internal/document-file', () => {
       expect(symbolSortingOfPage).not.toHaveBeenCalled()
     })
 
+    it('keys them on the version it served, not on the current one', async () => {
+      vi.mocked(listVersionsToServe).mockResolvedValue([
+        versionRow({ id: '44444444-4444-4444-8444-444444444444', versionNumber: 1, state: 'superseded', fileId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', contentHash: 'h1', screenedHash: 'h1' }),
+        versionRow({ id: VERSIONED.versionId, versionNumber: 2 }),
+      ])
+      const res = await GET(request(`${query}&version=v1`, 'test-token', envelope()))
+      expect(await res.json()).toMatchObject({ versionId: '44444444-4444-4444-8444-444444444444', versionNumber: 1, isCurrent: false })
+      expect(vi.mocked(activeCalibrationsOfPage).mock.calls[0]).toEqual([
+        'org_1',
+        { documentId: VERSIONED.id, versionId: '44444444-4444-4444-8444-444444444444', page: 2 },
+      ])
+    })
+
     it('carries none for a document with no version row', async () => {
       vi.mocked(findStoredFilesByCollectionAndFilename).mockResolvedValue([STORED])
+      vi.mocked(listVersionsToServe).mockResolvedValue([])
       const res = await GET(request(query, 'test-token', envelope()))
       expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
       expect(activeCalibrationsOfPage).not.toHaveBeenCalled()

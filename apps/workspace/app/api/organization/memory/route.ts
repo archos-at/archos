@@ -1,4 +1,6 @@
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
+import { addAgentOrganizationMemoryItem, agentOrganizationMemorySchema } from '@/lib/projects/agent-memory'
 import { listOrganizationMemory } from '@/lib/projects/memory-service'
 import { createOrganizationMemoryItem } from '@/lib/projects/service'
 import { createOrgMemorySchema } from '@/lib/organizations/organization-wire'
@@ -37,6 +39,11 @@ export const GET = apiRoute(
 
 export const POST = apiRoute(
   async ({ session, request }) => {
+    if (actingReaderIsAgent()) {
+      const input = await parseJsonBody(request, agentOrganizationMemorySchema)
+      const { item, supersededId, created } = await addAgentOrganizationMemoryItem(session, input)
+      return { item: toMemoryWireItem(item), supersededId, created }
+    }
     const input = await parseJsonBody(request, createOrgMemorySchema)
     const item = await createOrganizationMemoryItem(session, input)
     return { item: toMemoryWireItem(item) }

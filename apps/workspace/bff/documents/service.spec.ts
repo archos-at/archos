@@ -4,6 +4,9 @@ vi.mock('@/lib/office-shelf/service', () => ({ deleteOfficeShelfDocument: vi.fn(
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/search/refresh-rows', () => ({ refreshSearchRows: vi.fn(async () => undefined) }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   DOCUMENT_VERSION_LIST_LIMIT: 200,
   insertDocumentVersion: vi.fn(async (values: Record<string, unknown>) => ({
     id: 'version_1',
@@ -90,6 +93,9 @@ vi.mock('@/lib/jobs-queue/repository', () => ({
 }))
 
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/drawing-reviews/changes-service', () => ({
+  comparedRevision: vi.fn(async () => ({ status: 'none', askAgainInSeconds: null, current: [], changes: [], unlisted: 0 })),
+}))
 vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisionStates: vi.fn(async () => []) }))
 vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
@@ -143,6 +149,10 @@ import {
   type ProjectFolderAccess,
 } from '@/lib/authz/folder-access'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
+import { comparedRevision } from '@/lib/drawing-reviews/changes-service'
+import { loadRevisionLinks } from './revision-links-loader'
+import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
+import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { listIssuedRevisionStates, type IssuedRevisionState } from './sheet-revisions-repository'
 import { findOpenVersion } from './version-repository'
 import { deleteDocument, renameDocument } from './document-edits'
@@ -930,6 +940,35 @@ describe('getDocumentStatus', () => {
     expect(listIssuedRevisionStates).toHaveBeenCalledWith(session.organizationId, projectDoc.id)
   })
 
+  it('says what changed as the drawing comparison found it, never the summaries’ “no change” beside seven changes', async () => {
+    vi.mocked(loadRevisionLinks).mockResolvedValueOnce(
+      new Map([[projectDoc.id, { supersededBy: null, supersedes: [], suggestion: null, changeSummary: { text: 'Keine inhaltliche Änderung aus den Zusammenfassungen erkennbar.', basis: 'previous' as const } }]])
+    )
+    const page = { id: 'cmp-1', state: 'aligned', olderDocumentId: projectDoc.id, differences: 7, leftOut: 0, declared: { lines: ['B: Wand Küche/Schlafen um 1,00 m versetzt'] } } as unknown as RevisionComparisonRow
+    const change = (words: string) => ({ comparisonId: 'cmp-1', words }) as ChangeView
+    vi.mocked(comparedRevision).mockResolvedValueOnce({
+      status: 'compared',
+      askAgainInSeconds: null,
+      current: [page],
+      changes: [change('Küche: 3,00, war 4,00'), change('Schlafen: 6,00, war 5,00')],
+      unlisted: 0,
+    })
+
+    const status = await getDocumentStatus(session, 'doc-1')
+
+    expect(status.comparison).toEqual({ status: 'compared', changes: 7, askAgainInSeconds: null })
+    expect(status.revision?.changeSummary).toEqual({
+      text: '- B: Wand Küche/Schlafen um 1,00 m versetzt\n- Küche: 3,00, war 4,00\n- Schlafen: 6,00, war 5,00',
+      basis: 'previous',
+    })
+  })
+
+  it('names the bytes it serves by their hash, so an open viewer sees a new version as new (#2183)', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, contentHash: 'sha256:v3' })
+
+    await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('contentHash', 'sha256:v3')
+  })
+
   it('carries why a held document is held, as the stored verdict says', async () => {
     await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('quarantine', null)
 
@@ -1202,6 +1241,22 @@ describe('runReindexSlice', () => {
     expect(result.payload.counts).toEqual({ queued: 1, skipped: 1, failed: 0, failedNames: [] })
   })
 
+  it('reads a filed document the agent wrote again, and leaves one nobody filed', async () => {
+    vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({
+      rows: [listRow('doc-filed', 'protokoll.md'), listRow('doc-unfiled', 'notiz.md')],
+      nextCursor: null,
+    })
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) =>
+      makeDocument({ id, authoredBy: 'agent', status: 'completed' as const, publishedVersionId: id === 'doc-filed' ? 'version-1' : null })
+    )
+    vi.mocked(declareDocuments).mockResolvedValueOnce([declared('doc-filed')])
+
+    const result = await runReindexSlice(session, sliceState())
+
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-filed'], { readAgain: true, priority: 'bulk' })
+    expect(result.payload.counts).toEqual({ queued: 1, skipped: 1, failed: 0, failedNames: [] })
+  })
+
   it('counts a document the declaration left out as skipped', async () => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(
@@ -1277,13 +1332,11 @@ describe('runReindexSlice', () => {
     expect(second.payload.counts.queued).toBe(2)
     expect(listProjectDocumentPage).toHaveBeenNthCalledWith(1, 'proj-1', 'org-1', {
       reader: { kind: 'internal', why: 'ingest' },
-      authoredBy: 'user',
       cursor: undefined,
       limit: REINDEX_SLICE_DOCUMENTS,
     })
     expect(listProjectDocumentPage).toHaveBeenNthCalledWith(2, 'proj-1', 'org-1', {
       reader: { kind: 'internal', why: 'ingest' },
-      authoredBy: 'user',
       cursor,
       limit: REINDEX_SLICE_DOCUMENTS,
     })

@@ -9,11 +9,13 @@ from deepagents.middleware.filesystem import FilesystemMiddleware
 from deepagents.middleware.filesystem import FilesystemPermission
 from langchain_core.tools import BaseTool
 
+from agent.common.door_operations import FILES_BROWSE
+from agent.common.estate_paths import CONTEXT_ROOT
+from agent.common.estate_paths import OFFICE_ROOTS
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ThroughMounts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.project_context import get_conversation_id_from_context
@@ -25,6 +27,8 @@ from .draft_store import get_draft_backend
 from .filesystem import DocumentFilesystem
 from .filesystem import composite_backend
 from .filesystem import with_bare_schema
+from .scratch import HISTORY_ROOT
+from .scratch import LARGE_RESULTS_ROOT
 
 logger = logging.getLogger(__name__)
 
@@ -35,35 +39,24 @@ ESTATE_TOOL_NAMES = ("ls", "read_file", "glob", "grep")
 DRAFT_ONLY_TOOL_NAMES = ("write_file", "edit_file")
 
 
-_READS_MOUNTS = ThroughMounts(
-    "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+_READS_OWN_FILES = NotASource(
+    "reads the agent's own files: its drafts, skills, context files and offloaded results; the office's documents "
+    f"are read through {FILES_BROWSE}"
 )
 _WRITES_DRAFTS = NotASource("writes the conversation's own working directory, which only the agent reads")
 _RESTRICTED = {
-    "ls": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_listing.py::test_a_restricted_folder_reads_like_one_that_does_not_exist",
-    ),
-    "glob": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_action_rows.py::test_a_name_pattern_no_file_matches_is_empty_and_a_restricted_name_too",
-    ),
-    "grep": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_grep.py::test_a_restricted_folder_reads_as_a_folder_that_does_not_exist",
-    ),
-    "read_file": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_read.py::test_a_guessed_restricted_path_reads_exactly_like_a_miss",
-    ),
+    "ls": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "lists the agent's own files"),
+    "glob": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "finds the agent's own files by name"),
+    "grep": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "searches the agent's own files"),
+    "read_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "reads the agent's own files"),
     "write_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "writes the conversation's own working directory"),
     "edit_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "edits the conversation's own working directory"),
 }
 _FILESYSTEM_VERBS = (
-    ("ls", _READS_MOUNTS, "status.action.draftList", "draft"),
-    ("read_file", _READS_MOUNTS, "status.action.draftRead", "draft"),
-    ("glob", _READS_MOUNTS, None, None),
-    ("grep", _READS_MOUNTS, None, None),
+    ("ls", _READS_OWN_FILES, "status.action.draftList", "draft"),
+    ("read_file", _READS_OWN_FILES, "status.action.draftRead", "draft"),
+    ("glob", _READS_OWN_FILES, None, None),
+    ("grep", _READS_OWN_FILES, None, None),
     ("write_file", _WRITES_DRAFTS, "status.action.draftWrite", "draft"),
     ("edit_file", _WRITES_DRAFTS, "status.action.draftEdit", "draft"),
 )
@@ -103,8 +96,8 @@ _WRITE_DESCRIPTIONS = {
 _TOOL_DESCRIPTIONS = {
     "ls": (
         "Lists the drafts of this conversation. The working directory is at "
-        f"`{DRAFT_ROOT}` and contains only what was written in this conversation — "
-        "no project files, no office shelf (Bürobibliothek). Call it before a revision when the "
+        f"`{DRAFT_ROOT}` and contains only what was written in this conversation, "
+        "nothing of /project/ or /office/. Call it before a revision when the "
         "path of the draft is not known."
     ),
     "read_file": (
@@ -133,16 +126,17 @@ _ESTATE_DESCRIPTIONS = {
         "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, "
         "Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), "
         "/office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the "
-        f'OIB-Richtlinien), {DRAFT_ROOT} (this conversation\'s drafts), {SKILLS_ROOT} (procedures); `ls("/")` '
-        "lists the mounts this turn has. `depth` 2 to 4 returns the tree below as folder cards; a folder's "
-        "`README.md` is its card. At most 40 files a folder are listed; a listing is an index, never cited. Use "
-        "it to see what a project or folder holds; to find a file by part of its name, glob is quicker."
+        f'OIB-Richtlinien), {DRAFT_ROOT} (this conversation\'s drafts), {SKILLS_ROOT} (procedures); `ls("/")` lists '
+        "the mounts this turn has. `depth` 2 to 4 returns the tree below, "
+        "each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` "
+        "and `offset=` pages through the rest. A listing is an index, never cited."
     ),
     "glob": (
         "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is "
         "ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one "
         "folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at "
-        "most 100. Names only: for words inside documents use grep, for a topic knowledge_search."
+        "most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, "
+        "Dokumentart or Fassungen list_files."
     ),
     "grep": (
         "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl "
@@ -151,12 +145,13 @@ _ESTATE_DESCRIPTIONS = {
         'characters matches whole words only. `mode="regex"` takes a regular expression (Python syntax, '
         "case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits "
         "the search to a folder or one document and `glob` filters file names; without `path` every document "
-        f"mount is searched, the OIB corpus included, and the drafts only with a {DRAFT_ROOT} path.\n"
+        f"mount is searched, /law/oib/ included, and the drafts only with a {DRAFT_ROOT} path.\n"
         "`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how "
         "many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over "
         "files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per "
         "file. `max_count` caps the matches returned. It matches words, not meaning: a question worded "
-        "differently from the documents is knowledge_search's."
+        "differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or "
+        "`@<version id>` to search that version instead of the current one."
     ),
     "read_file": (
         f"Reads a file by its absolute path: a document, a draft under {DRAFT_ROOT} or a skill under "
@@ -164,9 +159,12 @@ _ESTATE_DESCRIPTIONS = {
         '`.pdf` path works too. `pages` ("3", "3-5", "3,7,11"; at most 30) reads those pages and `clause` '
         '("3.5.2", "Tabelle 3", or the Punkt a hit printed) one Punkt of a structured document such as an '
         "OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one "
-        "citable passage per page, up to about 6k tokens a call. `offset` and `limit` count lines (default 0 and "
-        "100) and apply to drafts, skills and text files; on a paginated document use `pages`. A draft is what "
-        "the answer wrote, never evidence."
+        "citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) "
+        "page drafts, skills and text files. A draft is what "
+        "the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or "
+        "`@<version id>`; without it the current version is read, and the header names the version read and "
+        "any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's "
+        "occurrences grep's."
     ),
     **_WRITE_DESCRIPTIONS,
 }
@@ -258,16 +256,37 @@ _CHAT_PERMISSIONS = [
     FilesystemPermission(operations=["write"], paths=["/**"], mode="deny"),
 ]
 
+_OWN_FOLDERS = (
+    f"{DRAFT_ROOT} (this conversation's drafts), {SKILLS_ROOT} (procedures), {CONTEXT_ROOT} (the project "
+    f"facts and standing notes), {LARGE_RESULTS_ROOT} (tool results too long to keep in the conversation) and "
+    f"{HISTORY_ROOT} (earlier turns of a long conversation)"
+)
 
-def chat_filesystem(backend: BackendProtocol, estate: Any, *, evict_tokens: int) -> DocumentFilesystem:
-    descriptions = (
-        dict(_ESTATE_DESCRIPTIONS) if estate is not None else {**_TOOL_DESCRIPTIONS, "read_file": _READ_WITH_SKILLS}
-    )
+_AT_THE_DOOR = (
+    f"The office's documents ({', '.join(OFFICE_ROOTS)}) are not your own files: `call_operation` with "
+    f"`{FILES_BROWSE}` lists, finds, greps and reads them."
+)
+
+_OWN_FILES_DESCRIPTIONS = {
+    "ls": f'Lists one of your own folders: {_OWN_FOLDERS}; `ls("/")` lists them. {_AT_THE_DOOR}',
+    "read_file": (
+        f"Reads one of your own files: a draft under {DRAFT_ROOT}, a context file, an offloaded result, an "
+        "earlier turn, or "
+        f"{_SKILL_READ} The output starts with a header line `@@ lines … @@` that belongs to the display and not "
+        "to the file; the lines below it are the file verbatim, so `old_string` for edit_file comes from them. "
+        f"A draft is what the answer wrote, never evidence. {_AT_THE_DOOR}"
+    ),
+    "glob": f"Finds your own files by name under `path`, one of {_OWN_FOLDERS}. {_AT_THE_DOOR}",
+    "grep": f"Finds wording in your own files under `path`, one of {_OWN_FOLDERS}. {_AT_THE_DOOR}",
+    **_WRITE_DESCRIPTIONS,
+}
+
+
+def chat_filesystem(backend: BackendProtocol, *, evict_tokens: int) -> DocumentFilesystem:
     return DocumentFilesystem(
-        estate=estate,
         drafts=True,
         backend=backend,
-        custom_tool_descriptions=descriptions,
+        custom_tool_descriptions=dict(_OWN_FILES_DESCRIPTIONS),
         permissions=list(_CHAT_PERMISSIONS),
         tools=list(CHAT_FILESYSTEM_TOOLS),
         tool_token_limit_before_evict=evict_tokens,

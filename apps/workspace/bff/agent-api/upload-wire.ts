@@ -61,7 +61,7 @@ export const documentUploadFields = {
     .string()
     .guid()
     .optional()
-    .describe('The batch uuid given to upload-batch-open, to file this upload under that batch.'),
+    .describe('The batch uuid given to document-upload-batch `act: open`, to file this upload under that batch.'),
 } satisfies Record<string, z.ZodType>
 
 export const uploadConflictField = {

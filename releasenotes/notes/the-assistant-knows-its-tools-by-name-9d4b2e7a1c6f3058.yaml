@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-15
+improvements:
+  - >
+    The assistant's tools now carry plain names and short descriptions of what
+    each one does and returns, and rarely used actions such as saving a memory
+    note are looked up only when needed. It reads less before it starts on a
+    question and picks the right tool more often.

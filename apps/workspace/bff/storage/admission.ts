@@ -71,6 +71,19 @@ export function storeFile(
   )
 }
 
+export function stageFile(
+  organizationId: string,
+  id: string,
+  home: string,
+  bytes: { body: ReadableStream<Uint8Array>; length: number; contentType: string },
+): Promise<StoredFile> {
+  return admitted(
+    (limit) => files.upload(organizationId, id, { home, limit, contentType: bytes.contentType, body: bytes.body, length: bytes.length }),
+    organizationId,
+    bytes.length,
+  )
+}
+
 export function copyFile(organizationId: string, housed: Housed, source: { fileId: string; fileSize: number }): Promise<StoredFile> {
   return admitted(
     (limit) => files.copy(organizationId, crypto.randomUUID(), { from: source.fileId, home: homeOf(housed), limit }),

@@ -3,6 +3,8 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
@@ -15,6 +17,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 BASE = "base_corpus"
 PROJECT = "proj_1"
@@ -101,7 +105,7 @@ def search(monkeypatch):
         )
         async with knowledge_retrieval(config, MagicMock()) as info:
             out = await info.single_fn(info.input_schema(query="Fluchtwege", **kwargs))
-        return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+        return cited_keys(out)
 
     set_turn_intent(file_name=OPEN, shelf="project")
     yield run

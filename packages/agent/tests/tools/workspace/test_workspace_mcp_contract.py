@@ -150,10 +150,10 @@ def test_every_server_tool_the_agent_names_is_in_the_fixture() -> None:
 
 EXPECTED_TEXT = {
     "search": ["project-list", "project-member-add"],
-    "describe": ["project-member-add", "inputSchema"],
-    "call_write": ["Proposed", "the person decides", "Nothing was changed"],
+    "describe": ["project-member-add", "Input, JSON Schema:"],
+    "call_write": ["Waits for the person: ", "Nothing has changed yet."],
     "call_read": ["proj_1"],
-    "report_missing": ["recorded"],
+    "report_missing": ["Recorded."],
 }
 
 
@@ -200,7 +200,9 @@ def test_a_proposed_write_carries_the_shape_the_card_is_made_from(monkeypatch: p
         "summary": "Add user_2 to proj_1 as viewer",
         "operation": "project-member-add",
     }
-    assert result.text == "Proposed — the person decides. Nothing was changed."
+    assert result.text == (
+        "Waits for the person: Add user_2 to proj_1 as viewer (proposal prop_1). Nothing has changed yet."
+    )
 
 
 def test_a_read_has_no_decision_to_propose(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -210,7 +212,8 @@ def test_a_read_has_no_decision_to_propose(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(bff_http, "_opener", _Opener(_reply_for(entry)))
     tool, arguments = next((t, a) for n, t, a in CASES if n == "call_read")
 
-    assert proposal_from(client.call_tool_result(tool, arguments, _envelope()).structured) is None
+    result = client.call_tool_result(tool, arguments, _envelope())
+    assert proposal_from(result.records, result.structured) is None
 
 
 @pytest.mark.parametrize("case", ["refused_no_envelope", "refused_forged_envelope", "refused_wrong_token"])
@@ -229,7 +232,7 @@ def test_a_tool_level_error_comes_back_as_text(monkeypatch: pytest.MonkeyPatch) 
     entry = _responses()["responses"]["unknown_operation"]
     monkeypatch.setattr(bff_http, "_opener", _Opener(_reply_for(entry)))
     text = client.call_tool("describe-operation", {"name": "nope"}, _envelope())
-    assert text.startswith("Error: Unknown operation")
+    assert text.startswith("Error: Not found: no operation is called")
 
 
 def test_a_read_refused_in_a_shared_conversation_reaches_the_model_as_the_servers_sentence(monkeypatch) -> None:
@@ -240,5 +243,5 @@ def test_a_read_refused_in_a_shared_conversation_reaches_the_model_as_the_server
 
     result = client.call_tool_result(tool, arguments, _envelope(), answer_message_id=ANSWER_MESSAGE_ID)
 
-    assert result.text.startswith("Error: This conversation is shared")
+    assert result.text.startswith("Error: Not allowed: This conversation is shared")
     assert result.structured is None

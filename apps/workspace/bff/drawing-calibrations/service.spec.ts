@@ -47,7 +47,7 @@ import {
   setDrawingCalibration,
   withdrawDrawingCalibration,
 } from './repository'
-import { isPdfDocument, listCalibrations, setCalibration, withdrawCalibration } from './service'
+import { listCalibrations, setCalibration, withdrawCalibration } from './service'
 
 const DOC_ID = '11111111-1111-4111-8111-111111111111'
 const VERSION_ID = '22222222-2222-4222-8222-222222222222'
@@ -256,7 +256,7 @@ describe('setCalibration', () => {
     reads(doc({ filename: 'EG.ifc', contentType: null }))
     await expect(setCalibration(session(), DOC_ID, INPUT)).rejects.toMatchObject({
       status: 422,
-      message: 'Only a PDF drawing can be calibrated.',
+      message: 'Only a file with pages can be calibrated.',
     })
     expect(setDrawingCalibration).not.toHaveBeenCalled()
   })
@@ -322,14 +322,5 @@ describe('withdrawCalibration', () => {
     vi.mocked(findDrawingCalibration).mockResolvedValue(row())
     vi.mocked(withdrawDrawingCalibration).mockResolvedValue(null)
     await expect(withdrawCalibration(session(), DOC_ID, CALIBRATION_ID)).rejects.toMatchObject({ status: 409 })
-  })
-})
-
-describe('isPdfDocument', () => {
-  it('reads the stored type first, then the name', () => {
-    expect(isPdfDocument({ contentType: 'application/pdf', filename: 'scan' })).toBe(true)
-    expect(isPdfDocument({ contentType: null, filename: 'EG.PDF' })).toBe(true)
-    expect(isPdfDocument({ contentType: 'application/octet-stream', filename: 'EG.pdf' })).toBe(true)
-    expect(isPdfDocument({ contentType: 'image/png', filename: 'EG.png' })).toBe(false)
   })
 })

@@ -1,0 +1,20 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    Tables of the OIB guidelines now read classes such as Cfl-s1 and BROOF
+    whole where a footnote number stands beside them, and print their
+    footnotes under the table instead of as empty rows.
+  - >
+    A table row that stacks two alternatives, such as building class 4 in the
+    explanations to OIB guideline 2, and the 2019 rows grouped under one rule
+    keep each value in its own row and column.
+operators:
+  - >
+    Passages are cut anew: after the deploy the file service's sweep cuts
+    again every document whose page reads it kept, and 23 documents of the
+    base corpus read differently. A document without kept page reads keeps
+    its old passages and is marked skipped (recut_skipped_why
+    kept_reads_missing) until it is read again with "Erneut lesen"; on dev
+    no document lacks them.

@@ -2,7 +2,13 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { oibDisplayTitle, documentDisplayName, documentEdition, documentShortName } from './document-names'
+import {
+  oibDisplayTitle,
+  documentDisplayName,
+  documentEdition,
+  documentShortName,
+  personShortName,
+} from './document-names'
 
 describe('oibDisplayTitle — mirror of norm_registry.guess_display_title', () => {
   test.each([
@@ -95,6 +101,23 @@ describe('documentShortName', () => {
 
   test('never returns an empty name', () => {
     expect(documentShortName('Ausgabe Mai 2023')).toBe('Ausgabe Mai 2023')
+  })
+})
+
+describe('personShortName', () => {
+  test('a corpus document is named by its title, the storage key never shows', () => {
+    expect(personShortName('oib-rl-2-2019-text-4a5eab72c567', 'OIB-Richtlinie 2, Ausgabe April 2019')).toBe(
+      'OIB-Richtlinie 2'
+    )
+    expect(personShortName('oib-rl-2-2019-text-4a5eab72c567.md', 'oib-rl-2-2019-text-4a5eab72c567')).toBeNull()
+    expect(personShortName('oib-rl-2-1-2019-text-66f337515389')).toBeNull()
+    expect(personShortName('Plan-3f9a2c1b7e4d')).toBeNull()
+  })
+
+  test('a file a person named reads as before', () => {
+    expect(personShortName('oib-rl_2_ausgabe_mai_2023.pdf')).toBe('OIB-Richtlinie 2')
+    expect(personShortName('Brandschutzkonzept.pdf')).toBe('Brandschutzkonzept')
+    expect(personShortName('')).toBeNull()
   })
 })
 

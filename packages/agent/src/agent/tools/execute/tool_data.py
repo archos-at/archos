@@ -4,10 +4,14 @@ import json
 import logging
 import re
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import current_step_scope
 
 from ..documents import draft_store
@@ -70,7 +74,24 @@ def _count(data: ToolData, size: int) -> str:
     return f"{rows}{_size(size)}"
 
 
+_handed_to_the_door: ContextVar[list[ToolData] | None] = ContextVar("handed_to_the_door", default=None)
+
+
+@contextmanager
+def handing_tool_data_to_the_door() -> Iterator[list[ToolData]]:
+    handed: list[ToolData] = []
+    token = _handed_to_the_door.set(handed)
+    try:
+        yield handed
+    finally:
+        _handed_to_the_door.reset(token)
+
+
 async def keep_tool_data(data: ToolData) -> str:
+    handed = _handed_to_the_door.get()
+    if handed is not None:
+        handed.append(data)
+        return ""
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id or current_step_scope() != "chat":
         return ""
@@ -104,6 +125,7 @@ async def _keep_in_scratch(conversation_id: str, data: ToolData) -> str:
     if await is_erased(conversation_id):
         await delete_conversation_scratch(store, conversation_id)
         return ""
+    noted_facts().data_path = path
     return (
         f"Full result ({_count(data, len(body))}) at {path}: read_file reads it, and "
         f'execute(data=["{path}"]) reads every row of it exactly, as JSON under {INPUT_DIR}; do not copy these '

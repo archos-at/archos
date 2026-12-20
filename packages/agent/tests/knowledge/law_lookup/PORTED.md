@@ -1,3 +1,9 @@
+> **Current contract (2026-12-19).** `law_lookup` now takes explicit `view`, `instrument`,
+> `provisions`, `query`, `jurisdiction`, `application` and `as_of` and no longer parses a
+> question or calls planner/picker models. The ported suites and the parity runner below
+> were rewritten or removed with that change; this file remains as the record of the
+> original port.
+
 # The RIS tool's behaviour tests, ported to `law_lookup`
 
 The country-as-data plan (step 4, `docs/design/international/country-as-data.md`)

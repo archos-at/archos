@@ -233,10 +233,10 @@ def _chunk(text: str, chunk_id: str = "c1", score: float = 0.5):
     return Chunk(
         chunk_id=chunk_id,
         content=text,
-        file_name="oib-rl_4.pdf",
+        file_name="oib-rl_2.pdf",
         page_number=3,
         score=score,
-        display_citation="oib-rl_4.pdf p.3",
+        display_citation="oib-rl_2.pdf p.3",
         content_type="text",
     )
 
@@ -438,7 +438,7 @@ class TestSpanEnrichment:
         assert captured["tool_name"] == "knowledge_search"
         assert captured["input"]["tool"] == "knowledge_search"
         assert captured["input"]["normalized_query"] == "fluchtweg gk4"
-        assert captured["picks"]["citation_keys"] == ["oib-rl_4.pdf p.3"]
+        assert captured["picks"]["citation_keys"] == ["oib-rl_2.pdf p.3"]
 
     async def test_gated_search_records_why_the_judge_did_not_run(self, loop_harness, monkeypatch):
         captured: dict = {}

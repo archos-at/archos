@@ -90,7 +90,7 @@ export const releaseSummarySeenBodySchema = z.object({
   week: z
     .string()
     .regex(RELEASE_WEEK_PATTERN)
-    .describe('The week whose summary the person has seen, `2026-W44`, from release-summary-unseen-get.'),
+    .describe('The week whose summary the person has seen, `2026-W44`, from preference-get `view: release-unseen`.'),
   stop: z
     .boolean()
     .optional()

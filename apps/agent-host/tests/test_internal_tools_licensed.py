@@ -114,7 +114,7 @@ def test_a_licensed_passage_reaches_an_outside_agent_listed_only(door, tool):
     unattested = door(tool, _rendered(**UNATTESTED))
 
     assert NORM_LINE not in attested and WITHHELD_NOTE in attested
-    assert "oenorm_b_1600.pdf" in attested and "Page: 12" in attested, "the place is the agent's to cite"
+    assert ", p.12\n" in attested, "the place is the agent's to cite"
     assert NORM_LINE not in unattested and UNATTESTED_NOTE in unattested
     assert NORM_LINE in door(tool, _rendered()), "positive control: an unmarked passage reaches the agent whole"
 

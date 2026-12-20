@@ -66,7 +66,7 @@ Nothing writes them now: `dossier.fact_changes` has no caller.
 | `document_type` | `submission_drawing` `construction_drawing` `site_plan` `zoning_plan` `building_description` `fire_safety_concept` `structural_analysis` `energy_certificate` `building_physics` `soil_report` `expert_report` `permit` `application` `meeting_minutes` `correspondence` `offer` `invoice` `contract` `specification` `schedule` `calculation` `photo` `legal_text` `other` |
 | `parties[].role` | `client` `architect` `engineer` `authority` `contractor` `author` `other` |
 | `dates[].kind` | `issued` `plan_date` `received` `valid_until` `meeting` `deadline` `other` |
-| `facts[].key` | `building_class` `storeys_above_ground` `storeys_below_ground` `building_height` `gross_floor_area` `usable_floor_area` `plot_area` `floor_area_ratio` `site_coverage_ratio` `units` `parking_spaces` `use` `construction_method` `escape_route_length` `room_height` `energy_class` `heating_demand` |
+| `facts[].key` | `building_class` `storeys_above_ground` `storeys_below_ground` `building_height` `escape_level` `gross_floor_area` `usable_floor_area` `plot_area` `floor_area_ratio` `site_coverage_ratio` `units` `parking_spaces` `use` `construction_method` `escape_route_length` `room_height` `energy_class` `heating_demand` |
 
 Bounds: 8 parties, 8 dates, 24 facts, 240 characters per quote. A value outside its
 vocabulary is dropped, never stored as free text: two documents can only contradict

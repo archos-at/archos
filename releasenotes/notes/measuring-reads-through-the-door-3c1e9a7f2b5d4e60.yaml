@@ -1,0 +1,21 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    When an AI client you connected, such as Claude or Cursor, measures a
+    building model, a DXF site plan or a PDF drawing, it now also gets what the
+    measurement rests on as records: each value with its provenance and
+    tolerance, the file and page it read, the measured line or area, and the
+    places a count found. A plan of the building model reaches it as an image.
+  - >
+    The descriptions of these measuring operations now say everything ARCHOS
+    itself is told: which operation answers what, how a scale is trusted, and
+    that an undecidable answer is a finding about the file.
+operators:
+  - >
+    ARCHOS's own ifc_measure, dxf_measure and drawing_measure now run through
+    the same MCP operations as every connected client (ifc-measure,
+    dxf-measure, drawing-measure). Their names, chat steps, measurement sources
+    and count rings are unchanged. A count no longer keeps the page's symbol
+    sorting for the next count; the next count sorts again.

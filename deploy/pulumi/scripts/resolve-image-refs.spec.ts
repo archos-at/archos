@@ -119,14 +119,14 @@ function run(script: string, env: Record<string, string>, args: string[] = []): 
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-const repository = (service: string) => (["cms", "code-runner", "browser-renderer", "files"].includes(service) ? service : `grid-oib-${service}`);
+const repository = (service: string) => (["cms", "code-runner", "browser-renderer", "files", "gotenberg"].includes(service) ? service : `grid-oib-${service}`);
 
 const ref = (service: string, commitName: string) =>
   `ghcr.io/archos-at/${repository(service)}:sha-${C[commitName]}`;
 
 const publishedAt = (...commitNames: string[]) =>
   commitNames
-    .flatMap((n) => ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files"].map((s) => `${s} sha-${C[n]}`))
+    .flatMap((n) => ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg"].map((s) => `${s} sha-${C[n]}`))
     .join("\n");
 
 const deployed = (refs: Record<string, string>) => JSON.stringify({ deployedImages: refs });
@@ -156,6 +156,7 @@ describe("resolve-image-refs.sh", () => {
       CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
       BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
       FILES_IMAGE_REF: ref("files", "c5"),
+      GOTENBERG_IMAGE_REF: ref("gotenberg", "c5"),
     });
   });
 
@@ -182,6 +183,7 @@ describe("resolve-image-refs.sh", () => {
       CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
       BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
       FILES_IMAGE_REF: ref("files", "c5"),
+      GOTENBERG_IMAGE_REF: ref("gotenberg", "c5"),
     });
   });
 
@@ -270,7 +272,7 @@ describe("resolve-image-refs.sh", () => {
     const out = resolve({
       RESOLVE_DEPTH: "2",
       STUB_PUBLISHED: publishedAt("c1"),
-      STUB_OUTPUTS: deployed({ backend: keep, frontend: ref("frontend", "c1"), web: ref("web", "c1"), cms: ref("cms", "c1"), files: ref("files", "c1") }),
+      STUB_OUTPUTS: deployed({ backend: keep, frontend: ref("frontend", "c1"), web: ref("web", "c1"), cms: ref("cms", "c1"), files: ref("files", "c1"), gotenberg: ref("gotenberg", "c1") }),
     });
     expect(out.status, out.stderr).toBe(0);
     expect(pinned(out).BACKEND_IMAGE_REF).toBe(keep);
@@ -330,7 +332,7 @@ describe("resolve-image-refs.sh", () => {
 });
 
 describe("resolve-image-refs.sh with PIN_DIGESTS=1", () => {
-  const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files"];
+  const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files", "gotenberg"];
   const digest = (service: string, commitName: string) => {
     return `sha256:${execFileSync("sha256sum", { input: `${service} sha-${C[commitName]}`, encoding: "utf8" }).slice(0, 64)}`;
   };
@@ -384,7 +386,7 @@ describe("resolve-image-refs.sh with PIN_DIGESTS=1", () => {
 });
 
 describe("resolve-image-refs.sh, the code runner", () => {
-  const older = () => ["backend", "frontend", "web", "cms", "files"].map((s) => `${s} sha-${C.c2}`).join("\n");
+  const older = () => ["backend", "frontend", "web", "cms", "files", "gotenberg"].map((s) => `${s} sha-${C.c2}`).join("\n");
 
   it("looks the code runner up in its own repository and prints CODE_RUNNER_IMAGE_REF", () => {
     const out = resolve({ STUB_PUBLISHED: publishedAt("c3") });
@@ -461,9 +463,13 @@ describe("find-published-tag.sh", () => {
 
 describe("verify-image-tag.sh", () => {
   const all = (tag: string, code: string) =>
-    [...["backend", "frontend", "web"].map((s) => `archos-at/grid-oib-${s}:${tag} ${code}`), `archos-at/files:${tag} ${code}`].join("\n");
+    [
+      ...["backend", "frontend", "web"].map((s) => `archos-at/grid-oib-${s}:${tag} ${code}`),
+      `archos-at/files:${tag} ${code}`,
+      `archos-at/gotenberg:${tag} ${code}`,
+    ].join("\n");
 
-  it("passes when all four images carry the tag", () => {
+  it("passes when all five images carry the tag", () => {
     const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200") }, ["archos-at", "sha-a"]);
     expect(out.status, out.stdout + out.stderr).toBe(0);
   });
@@ -498,5 +504,12 @@ describe("verify-image-tag.sh", () => {
     const out = run("verify-image-tag.sh", { STUB_CURL_CODES: withoutFiles }, ["archos-at", "sha-a"]);
     expect(out.status).toBe(1);
     expect(out.stdout).toContain("not published for files");
+  });
+
+  it("always checks the converter image: the default stack runs it, and every Office preview goes through it", () => {
+    const withoutConverter = all("sha-a", "200").split("\n").filter((line) => !line.includes("/gotenberg:")).join("\n");
+    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: withoutConverter }, ["archos-at", "sha-a"]);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain("not published for gotenberg");
   });
 });

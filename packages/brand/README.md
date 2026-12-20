@@ -8,19 +8,19 @@ or a brand string changes here and reaches every surface on the next sync.
 
 | Path | What it is |
 |---|---|
-| `tokens.json` | **Source of truth** for colours, type, spacing, radii, strokes, layout, motion. Every token carries its `usage` in German; a token with `"scope": "app"` belongs to the workspace only (see [Two layers](#two-layers-website-and-app)). |
+| `tokens.json` | **Source of truth** for colours, type, spacing, radii, strokes, layout, motion, and (group `document`) the slots of the design system the agent's files take their look from ([file-design-system.md](../../docs/design/file-design-system.md)). Every token carries its `usage` in German; a token with `"scope": "app"` belongs to the workspace only (see [Two layers](#two-layers-website-and-app)). A scalar with `supports` and `fallback` takes the fallback everywhere and its `value` inside `@supports (<supports>)`. |
 | `identity.json` | Every brand string: name, claim, legal entity, address, e-mail, domain, hosting city. |
 | `css/components.css` | Hand-maintained component classes (prefix `ui-`). Values come from the tokens. |
 | `css/motion.css` | Arrival on load and on scroll: the hero's entrance, the one unveiled drawing, the timeline's line, and text arriving (`data-reveal`). Values come from the tokens; the website's `src/scripts/reveal.ts` decides when a block goes. |
 | `css/covers.css` | The blog covers' pens and fills (`ui-cover`), from the tokens: [docs/blog-covers.md](docs/blog-covers.md). |
 | `css/status.css` | The website's 404, 410 and 500 pages (`ui-status`): the layout, and the motion of their drawings, which use the covers' pens. The workspace draws the same scenes on its own tokens (`apps/workspace/ui/styles/status-drawing.css`). |
 | `css/blocks.css` | The content blocks of a blog post (`ui-chart`, `ui-figures`, `ui-compare`, `ui-annotated`, `ui-legal`, `ui-qa`, `ui-takeaways`): the website's `src/components/blocks/`, one sheet each in `docs/components/`. Chart series are steps of the one ink, validated as an ordinal ramp ([Chart.md](docs/components/Chart.md#farbe)). |
-| `fonts/` | The two WOFF2 files (General Sans variable, Switzer Semibold). |
+| `fonts/` | The two WOFF2 files (General Sans variable, Switzer Semibold). The static TTFs the agent's files embed are in `packages/document-design/default/fonts/`. |
 | `assets/logos/` | Client logos in grey (Pilotbüros, funding logo). The brand video is not here; it lives with the website. |
 | `docs/components/` | One Markdown rules sheet per component, plus `ColorUsage.md`. |
 | `docs/blog-covers.md` | The blog's cover format: canvas, frame, pens, composition, and how to draw the next one. |
 | `docs/brand-basis.md` | What the brand says and stands for (Markenbasis): positioning, mission, values, antonyms, tonality, Belegpflicht, image families, logo clear space and minimum size, and which source wins when the Markenbasis and the design system disagree. |
-| `build-tokens.mjs` | Builds `dist/document-colors.json` (the light colours for printed and Office documents) and `dist/tokens.css` (the website layer: shared tokens only) and `dist/tokens.vars.css` (the app layer: every token, app-scoped ones included, as variables prefixed `--ds-`, dark under `.dark` too) from `tokens.json`, and copies `css/` and `fonts/` into `dist/`. The workspace imports `tokens.vars.css` and maps its own names onto it rather than typing a value. |
+| `build-tokens.mjs` | Builds `dist/tokens.css` (the website layer: shared tokens only) and `dist/tokens.vars.css` (the app layer: every token, app-scoped ones included, as variables prefixed `--ds-`, dark under `.dark` too) from `tokens.json`, and copies `css/` and `fonts/` into `dist/`. It also writes the brand default's design system, `packages/document-design/default/design.json`, from the `document` group, aliases resolved to their light value, with the name from `identity.json`. The workspace imports `tokens.vars.css` and maps its own names onto it rather than typing a value. |
 | `sync.mjs` | Copies each app the files of its layer (`TARGETS`) and deletes any it no longer receives; copies `identity.json` alone into the agent's package (a `shared` target: nothing else there is touched); writes the product's name into the files listed in `name-copies.mjs`. `--check` writes nothing and fails on a stale, missing or unexpected file. |
 | `name-copies.mjs` | The files that must spell the product's name as a literal (the service worker's fallback title, the icons' SVG `<title>`). `sync.mjs` fills them from `identity.json`, so a rename is still one edit (ADR-0149). |
 | `dist/` | Built output, committed on purpose (see the root `.gitignore` negation). |
@@ -36,7 +36,7 @@ Apps receive copies, not imports: neither Docker build sees `packages/`.
 | `apps/workspace/shared/brand/` | `tokens.vars.css`, `fonts/`, `identity.json` |
 | `packages/agent/src/agent/common/` | `identity.json` only: `agent.common.brand` reads the name from it |
 | `apps/agent-host/src/agent_host/drawings/brand/` | `fonts/`, `identity.json`: the title block of the sheet a DXF is drawn on, and its „Erstellt mit …“ line (ADR-0152) |
-| `apps/code-runner/src/house-style/brand/` | `document-colors.json`: the light colours, aliases resolved, which the runner's `house-style` module builds the agent's decks, PDFs, Word and Excel files from |
+| `apps/workspace/shared/document-design/` | `default/`: the brand default's design system as the run mounts it (`design.json`, `README.md`, `fonts/`, `manifest.json`, `build/`), compiled by `compiler/`: a copy of `packages/document-design/src/`, which the BFF compiles office design systems with |
 
 ## Two layers: website and app
 
@@ -126,7 +126,7 @@ Full text: the component sheets in `docs/components/`.
 **Layout and shape**
 
 - Two widths: content in a 1280px container with 32px margins; header and hero image full width with 64px margins. Mobile margins are 16px.
-- The website stays crisp: controls 4px (`radius-md`), images, cards, fields and sections square. The app has its own ladder ([Two layers](#two-layers-website-and-app)): the same kind of element always takes the same step; a radius inside another is the outer one minus the padding between them.
+- The website stays crisp: controls 4px (`radius-md`), images, cards, fields and sections square. The app has its own ladder ([Two layers](#two-layers-website-and-app)): the same kind of element always takes the same step; a radius inside another is the outer one minus the padding between them. Where the browser draws squircles (Chrome, Edge), the app makes every corner one at 1.841× its radius (`corner-shape`, `radius-scale`), which cuts as much of the corner as the round radius: the ladder keeps its round-pixel values, and Safari and Firefox draw it round.
 - Lines only where they carry a function: field borders, underlines, FAQ and info list dividers, the timeline. No line between sections, and none under the header, also not while scrolling.
 - Motion is quiet and architectural: the page is drawn as the reader arrives, then holds still; nothing bounces. Tokens `--duration-*` (`--duration-reveal` 800ms for an entrance), `--ease-settle`/`--ease-unveil`/`--ease-draft`, `--stagger-row`/`--stagger-word`/`--stagger-max`, `--travel-sm`, `--rise-bleed`, `--unveil-scale`; hover is `--duration-quick` (200ms) `ease-out`, the gallery 400ms, the duo cards 450ms, as handed over. Added beyond the handover, on purpose (`css/motion.css`), few moments and each with a reason. *The hero*, once on load: its headline's words rise out of their line (`MaskedWords`, 30ms apart) and its image is uncovered from the top edge, settling from 3% larger with the mask's sides held still. *Unveil*: the one drawing below the hero (the floor plan) is uncovered from its top edge like a sheet pulled off a drawing, at its own size, once it is decoded. *Draw*: the timeline's line is drawn step by step. A section intro arrives as one unit, and tiles, logos, a quote and a band's text arrive 8px up in 480ms, staggered among the siblings that arrive together. Photos, videos, cards and panels do not move: scrolling brings them in. A heading below the hero is never split into words. Nothing else on screen at load moves, a block reached by scrolling back up is simply there, an FAQ answer opens by height, the mobile menu settles in. With `prefers-reduced-motion`, without script and in print none of it runs and the still page is complete.
 
@@ -154,6 +154,7 @@ is review.
 | Rule | Held by |
 |---|---|
 | App copies match the package; each app carries only its layer | `node packages/brand/sync.mjs --check` (website `bun run check`, CI) |
+| The brand default's design system compiles, passes every check of the contract and matches its snapshots; its theme opens in real Office files and its Typst preamble compiles | `task pkg:test:document-design` (CI's packages job); its `print.css` loading General Sans in Chromium: `task website:verify` |
 | No colour literal (hex, `rgb()`, `hsl()`) in the website's CSS, its `.astro` styles or the design system's stylesheets (`css/*.css`) | `scripts/check_brand_rules.mjs` |
 | No shadow on the website except `--focus-ring` | same |
 | No app-only token on the website; every `var(--radius-*)`, `--space-*`, `--shadow-*` … the website reads exists in its token copy | same |

@@ -40,7 +40,7 @@ register_source_parser(lambda name: "law_lookup" in name or "ris_lookup" in name
 register_source_parser(lambda name: "read_passage" in name, parse_knowledge_layer)
 
 
-register_source_parser(lambda name: "project_lookup" in name, parse_knowledge_layer)
+register_source_parser(lambda name: "project_lookup" in name or "cross_project_" in name, parse_knowledge_layer)
 
 
 register_source_parser(lambda name: name.endswith("list_files"), lambda content, tool_name: [])

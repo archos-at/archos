@@ -1,0 +1,14 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now learns, as it connects, what it can work
+    on here, one line per area, so it looks for what you ask instead of
+    assuming it cannot do it.
+operators:
+  - >
+    The agent door's tools mode (one tool per operation, asked for with
+    ?mode=tools) is retired, ADR-0224: a client that still asks for it gets the
+    four search tools. The mode field is gone from agent_operation_called,
+    agent_operation_missing and the agent-tool-call trace.

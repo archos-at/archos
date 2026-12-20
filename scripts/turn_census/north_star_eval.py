@@ -30,8 +30,8 @@ ROW_KEYS = frozenset(
 HARNESS: dict[str, str] = {
     "given_box": "a turn that carries a drawn box (`turn_input.py`; `visual_eval` refuses `box: given`)",
     "canvas": "a turn sent from the canvas with a document open (`turn_input.py`)",
-    "proposals": "the fixture BFF filing a proposal (POST /api/internal/proposals, `fixture_bff.py`)",
-    "marks": "the fixture BFF recording the marks a turn proposes (`fixture_bff.py`, document-annotations)",
+    "proposals": "the fixture BFF filing a proposal (proposal-create on the door, `fixture_bff.py`)",
+    "marks": "the fixture BFF recording the marks a turn proposes (`fixture_bff.py`, annotation-create on the door)",
     "upload": "a turn an upload starts through the real upload path (not fixture-driven)",
     "second_project": "a second project of the same fixture office",
 }

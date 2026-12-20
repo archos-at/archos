@@ -12,6 +12,7 @@ export const organization = {
     budgets: 'Usage & budgets',
     storage: 'Storage',
     screening: 'Sensitive data',
+    design: 'Appearance',
     quarantine: 'Quarantine',
     downloads: 'Download log',
     compliance: 'Compliance',
@@ -244,6 +245,10 @@ export const organization = {
       skills_manage: {
         name: 'Manage skills',
         hint: 'Write, change and delete the office’s skills. Everyone can use them.',
+      },
+      design_systems_manage: {
+        name: 'Manage design systems',
+        hint: 'Create, change and delete the look of the office’s files. Everyone’s files take it.',
       },
       projects_create: { name: 'Create projects', hint: 'Start new projects.' },
       projects_administer: {

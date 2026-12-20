@@ -14,7 +14,7 @@ function fetchProjectModels(projectId: string): Promise<{ models: BimModelHeader
   const existing = modelsInFlight.get(projectId)
   if (existing) return existing
   const request = getJson<{ models: BimModelHeaderView[] }>(
-    `/api/projects/${projectId}/bim/models`
+    `/api/projects/${projectId}/bim/models?detail=full`
   ).finally(() => {
     modelsInFlight.delete(projectId)
   })

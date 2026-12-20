@@ -1,7 +1,9 @@
 import { z } from 'zod'
-import { personInkSchema } from '@/lib/person-inks/wire'
 import { bulkGroupSchema, bulkNoteViewSchema } from './changes-wire'
 import { REVIEW_RESPONSES, REVIEW_ROLES } from './roles'
+import { reviewViewSchema } from './review-view-wire'
+
+export { reviewPersonViewSchema, reviewViewSchema, type ReviewPersonView, type ReviewView } from './review-view-wire'
 
 const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 export const PERSON_LABEL_MAX = 40
@@ -40,32 +42,6 @@ export const reviewResponseRequestSchema = z
   .object({ response: z.enum(REVIEW_RESPONSES), note: z.string().trim().min(1).max(2000).nullable().optional() })
   .strict()
 export type ReviewResponseRequest = z.input<typeof reviewResponseRequestSchema>
-
-export const reviewPersonViewSchema = z.object({
-  personId: z.string(),
-  name: z.string(),
-  role: z.enum(REVIEW_ROLES),
-  label: z.string().nullable(),
-  external: z.boolean(),
-  response: z.enum(REVIEW_RESPONSES).nullable(),
-  responseNote: z.string().nullable(),
-  respondedAt: z.string().nullable(),
-  ink: personInkSchema.nullable().optional(),
-})
-export type ReviewPersonView = z.infer<typeof reviewPersonViewSchema>
-
-export const reviewViewSchema = z.object({
-  id: z.string(),
-  documentId: z.string(),
-  revisionNumber: z.number().int().nullable(),
-  dueOn: z.string().nullable(),
-  note: z.string().nullable().default(null),
-  startedBy: z.string(),
-  startedAt: z.string(),
-  closedAt: z.string().nullable(),
-  people: z.array(reviewPersonViewSchema),
-})
-export type ReviewView = z.infer<typeof reviewViewSchema>
 
 export const documentReviewResponseSchema = z.object({
   review: reviewViewSchema.nullable(),

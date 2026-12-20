@@ -3,285 +3,6 @@
   "title": "Grid document lifecycle wire contract",
   "description": "Generated from apps/workspace/bff/documents/lifecycle-types.ts. Do not edit by hand: lifecycle-schema.spec.ts rewrites this file and fails when it is stale.",
   "$defs": {
-    "internalDocumentVersionRequest": {
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "create"
-            },
-            "projectId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "ref": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "title": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "content": {
-              "type": "string",
-              "maxLength": 2000000
-            },
-            "folder": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 500
-            }
-          },
-          "required": [
-            "op",
-            "projectId",
-            "ref",
-            "title",
-            "content"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "update"
-            },
-            "documentId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "versionId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "content": {
-              "type": "string",
-              "maxLength": 2000000
-            },
-            "ifMatch": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "op",
-            "documentId",
-            "versionId",
-            "content",
-            "ifMatch"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "create_file"
-            },
-            "projectId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "ref": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "title": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "filename": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255
-            },
-            "folder": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 500
-            },
-            "sourceDocumentId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "contentType": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255,
-              "description": "One of: application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.openxmlformats-officedocument.presentationml.presentation, application/pdf, image/svg+xml, image/png. text/csv is refused: file tables as .xlsx."
-            },
-            "contentBase64": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 33333336,
-              "format": "base64",
-              "contentEncoding": "base64",
-              "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
-            }
-          },
-          "required": [
-            "op",
-            "projectId",
-            "ref",
-            "title",
-            "contentType",
-            "contentBase64"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "update_file"
-            },
-            "documentId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "versionId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "contentType": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255,
-              "description": "One of: application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.openxmlformats-officedocument.presentationml.presentation, application/pdf, image/svg+xml, image/png. text/csv is refused: file tables as .xlsx."
-            },
-            "contentBase64": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 33333336,
-              "format": "base64",
-              "contentEncoding": "base64",
-              "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
-            },
-            "ifMatch": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "op",
-            "documentId",
-            "versionId",
-            "contentType",
-            "contentBase64",
-            "ifMatch"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "status"
-            },
-            "documentId": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "required": [
-            "op",
-            "documentId"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "revise_file"
-            },
-            "documentId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "versionId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "ifMatch": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "contentType": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255,
-              "description": "One of: application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.openxmlformats-officedocument.presentationml.presentation, application/pdf, image/svg+xml, image/png. text/csv is refused: file tables as .xlsx."
-            },
-            "contentBase64": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 33333336,
-              "format": "base64",
-              "contentEncoding": "base64",
-              "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
-            },
-            "changeNote": {
-              "type": "string",
-              "maxLength": 500
-            }
-          },
-          "required": [
-            "op",
-            "documentId",
-            "contentType",
-            "contentBase64"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "op": {
-              "const": "submit"
-            },
-            "documentId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "versionId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "reviewerUserIds": {
-              "default": [],
-              "maxItems": 20,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "reviewer": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            }
-          },
-          "required": [
-            "op",
-            "documentId",
-            "versionId"
-          ],
-          "additionalProperties": false
-        }
-      ],
-      "discriminator": {
-        "propertyName": "op"
-      }
-    },
     "replaceContentRequest": {
       "type": "object",
       "properties": {
@@ -312,6 +33,12 @@
             "minLength": 1
           }
         },
+        "reviewer": {
+          "description": "One colleague by name or email, instead of `reviewerUserIds`; an unknown or ambiguous name is refused.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
         "orderMessage": {
           "type": "string",
           "minLength": 1,
@@ -339,13 +66,13 @@
         "state": {
           "type": "string",
           "enum": [
+            "published",
+            "superseded",
             "draft",
             "in_review",
             "changes_requested",
-            "approved",
-            "published",
-            "superseded",
-            "rejected"
+            "rejected",
+            "discarded"
           ]
         },
         "contentType": {
@@ -436,6 +163,54 @@
         },
         "createdBy": {
           "type": "string"
+        },
+        "createdByActor": {
+          "type": "string",
+          "enum": [
+            "human",
+            "agent"
+          ]
+        },
+        "baseVersionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "restoredFromVersionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "behind": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "baseVersionNumber": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "currentVersionId": {
+                  "type": "string"
+                },
+                "currentVersionNumber": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "baseVersionNumber",
+                "currentVersionId",
+                "currentVersionNumber"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "createdAt": {
           "type": "string"
@@ -567,13 +342,13 @@
               "state": {
                 "type": "string",
                 "enum": [
+                  "published",
+                  "superseded",
                   "draft",
                   "in_review",
                   "changes_requested",
-                  "approved",
-                  "published",
-                  "superseded",
-                  "rejected"
+                  "rejected",
+                  "discarded"
                 ]
               },
               "contentType": {
@@ -664,6 +439,54 @@
               },
               "createdBy": {
                 "type": "string"
+              },
+              "createdByActor": {
+                "type": "string",
+                "enum": [
+                  "human",
+                  "agent"
+                ]
+              },
+              "baseVersionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "restoredFromVersionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "behind": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "baseVersionNumber": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "currentVersionId": {
+                        "type": "string"
+                      },
+                      "currentVersionNumber": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "baseVersionNumber",
+                      "currentVersionId",
+                      "currentVersionNumber"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "createdAt": {
                 "type": "string"
@@ -810,13 +633,13 @@
             "state": {
               "type": "string",
               "enum": [
+                "published",
+                "superseded",
                 "draft",
                 "in_review",
                 "changes_requested",
-                "approved",
-                "published",
-                "superseded",
-                "rejected"
+                "rejected",
+                "discarded"
               ]
             },
             "contentType": {
@@ -907,6 +730,54 @@
             },
             "createdBy": {
               "type": "string"
+            },
+            "createdByActor": {
+              "type": "string",
+              "enum": [
+                "human",
+                "agent"
+              ]
+            },
+            "baseVersionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "restoredFromVersionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "behind": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "baseVersionNumber": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "currentVersionId": {
+                      "type": "string"
+                    },
+                    "currentVersionNumber": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "baseVersionNumber",
+                    "currentVersionId",
+                    "currentVersionNumber"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "createdAt": {
               "type": "string"

@@ -7,7 +7,7 @@ import { isUuid } from '@/lib/ids'
 import { documentAliasKey, documentNameVariants } from '../name-match'
 import { FILENAME_LOOKUP_MAX_NAMES } from '../filename-lookup'
 import { documents, type DocumentAuthor, type DocumentLifecycle } from '@/lib/db/schema/documents'
-import { documentVisibleTo, type DocumentReader } from '../visibility'
+import { documentVisibleTo, underLiveNameIndex, type DocumentReader } from '../visibility'
 import { DOCUMENT_LIST_LIMIT, type ListProjectDocumentsOptions, outsideHiddenFolders } from './list'
 
 export interface RevisionCounterpartRow {
@@ -99,7 +99,7 @@ function nameProbeWhere(names: readonly string[]): SQL | undefined {
   const exact = [...new Set(names.flatMap(documentNameVariants))]
   const folded = [...new Set(names.flatMap((name) => documentNameVariants(documentAliasKey(name))))]
   return and(
-    eq(documents.authoredBy, 'user'),
+    underLiveNameIndex(),
     or(
       inArray(documents.filename, exact),
       inArray(sql`lower(${documents.filename})`, folded),

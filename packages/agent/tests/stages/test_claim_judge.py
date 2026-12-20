@@ -260,6 +260,37 @@ class TestTheReply:
 
         assert finding.source == "[1]" and claim_judge.finding_kind(finding) == "source_silent"
 
+    def test_the_prompt_counts_an_omitted_condition_as_a_contradiction(self):
+        prompt = claim_judge.SYSTEM_PROMPT
+
+        assert "leaving out a condition, exception, footnote, limit or scope" in prompt
+        assert "makes the statement contradicted" in prompt
+
+    def test_a_long_reason_is_kept_up_to_the_finding_limit(self):
+        reason = (
+            "Fußnote 5 erlaubt R 60 für die beiden obersten Geschoße, wenn alle übrigen oberirdischen Geschoße "
+            "R 90 und A2 erfüllen. " * 12
+        )
+        reply = {
+            "findings": [
+                {
+                    "statement": "R 90 im 3. OG",
+                    "problem": "contradicted",
+                    "citation": "[1]",
+                    "regulation": "none",
+                    "reason": reason,
+                    "source": "[1]",
+                }
+            ],
+            "open_points": [],
+        }
+
+        [finding] = parse_reply(json.dumps(reply), self.ANSWER).findings
+
+        assert len(finding.reason) == claim_judge.MAX_FINDING_REASON_CHARS
+        assert finding.reason.startswith("Fußnote 5 erlaubt R 60")
+        assert len(reason) > claim_judge.MAX_FINDING_REASON_CHARS
+
     def test_the_findings_are_bounded(self):
         many = [
             {

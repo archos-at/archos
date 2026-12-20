@@ -56,6 +56,7 @@ Every pixel of a screen belongs to one plane. Name the plane in the class (`bg-p
 - **Type** (General Sans, size/line/weight): 11/16/500 codes only (a format: PDF, DWG); 12/16/440 meta (`text-meta`); **12/16/500 muted label** (`SectionLabel`, the card eyebrow: a column head, a group label over a list such as „Dateien“, a field label such as „E-Mail-Text“); 13/20/500 names and controls (`text-name`); 14/20/440 body; 16/24/600 section (`text-section`: a group heading, the preview's file name, an empty state's headline); 18/26/500 pane title (`text-pane-title`: the open mail's subject); 20/28/500 page title (`text-page-title`, the `PageHeader`, and `PAGE_TITLE_CLASS` where a page lays out its own header); **mono 13/20/440** a string to copy (the project's mail address). Every row's name is `text-name`, the mail list's subject included (it was 14px). Weights 440, 500 and 600 only; a title carries its rank by size at 500 (the page title was 24/600 and the pane title 20/600 from 2026-11-10 to 2026-11-11, and read heavy beside every page that still set its own 20/500 title), 600 is for the 16px heading and for state (a mail or point that needs the reader), 500 for one that waits on a press, 440 for one that is handled; 700 stays the wordmark's. `cn()` knows these sizes (`TYPE_SCALE` in `bff/utils.ts`): before, tailwind-merge read `text-name` as a colour and dropped it beside `text-foreground`.
 - **Spacing**: 4, 8, 12, 16, 24, 32, 48. Row 40 for one line, 56 for a name and one meta line (10px around 20 + 16; the Papierkorb, the mail list, Offene Punkte), compact 32 not built. Control 32 (touch 44). **On a phone a row is 56, or 72 with two meta lines; a meta line breaks only at a separator and never ends a line with one** (the Papierkorb's two fixed lines: what it holds, then what stays and who deleted it; Offene Punkte's one line: what, where, who has it, by when).
 - **Radius**: 4 control and inline, 8 sheet and card, 14 overlay, floating bar and bubble, full for pills; each step 2px under the first ladder (6 / 10 / 16, 2026-11-24, the founder: „slightly reduce all the radii“). Hand-written values took the same 2px off from 6 up. There is no `--radius`.
+- **Corner shape**: in Chrome and Edge every corner with a radius is a squircle (`corner-shape`, since 2026-12-15), drawn at 1.841× its radius: a squircle that size crosses the diagonal where the round corner did (Chromium 158: 368.2px squircle and 200px round both at 57.75px), so a corner keeps its size and a concentric pair stays concentric. Safari and Firefox draw the same radius round. Write every radius in round pixels as before, as a class or in CSS: `config/postcss/squircle-corners.cjs` runs after Tailwind, multiplies each `border-radius` by `--ds-radius-scale`, keeps a full radius (a pill, a circle, 50%) round and lets `inherit` inherit the shape too (`packages/brand/tokens.json` `corner-shape`, `radius-scale`). A radius set from script (`style.borderRadius`) is not seen by it and stays round at its own size. `check-concentric-radius.mjs --live` divides what it measures by the scale.
 - **Concentric radius**: a rounded box inside a rounded box takes the outer radius less the gap between their edges (the outer's border and padding), so both curves share a centre. A menu item 4px inside an 8 menu is 4 (`DropdownMenu`, `ContextMenu`, `Select`: a menu is a small list on the surface step, its rows 4px in; at 14 a 220px menu read rounder than every card around it, 2026-11-24); `Command` sits its rows 6px inside the 14 palette, so 8; a 4 tab 4px inside its track makes the track 8 (`Tabs`); a 4 segment 2px inside its track makes the track 6 (`ToggleGroup segmented`, the section nav, the rail's switch); a press 4px inside an 8 floating bar is 4 (the BIM viewer's bars, `FloatingToolbar`). A corner under 4px reads as square, so the outer grows instead. A wrapper that paints nothing (a focus ring around a chip) takes the shape of what it wraps. The rule holds while the gap is at most half the outer radius: further in, a box no longer runs along the curve. A 6 item at 6px inside a 16 menu bulged against the menu's curve (2026-11-24). `scripts/check-concentric-radius.mjs` in `bun run lint` reads the JSX and fails a nesting off the rule, `--fix` rewrites the class where it is written (in the kit for a kit pair), and `--live` measures the rendered `/dev` previews for what JSX cannot show (a class chosen by a condition, a button rendered by a child component).
 - **Neutrals**: the table above. **Lines**: hairline `rgb(15 14 13 / 0.08)` (`--hairline`; dark `rgb(245 244 242 / 0.08)`), edge `rgb(15 14 13 / 0.12)` (`--edge`; dark 0.12 of paper white), field border `#8a8784` (`--field-border`; dark `#73716e`): a field is white with it, never a desk well (the Ordner tab's search). **The thumb** (`--elevation-thumb`, `shadow-thumb`): the press's edge and 1px shadow in light; in dark the field border is its edge, since its fill stands barely above the track and the edge 3.7:1 (the open tab and the chosen view were barely lighter than their track, review of 2026-11-10).
 - **The press** (`--elevation-press`, `shadow-press`): `0 0 0 1px var(--edge)`; under the pointer `--elevation-xs` (`shadow-xs`), the edge and `0 1px 2px rgb(15 14 13 / .06)`, which is also the thumb's at rest. **Elevation 1** (sheet, `--elevation-1`, `shadow-sm`): `0 0 0 1px var(--edge), 0 1px 2px rgb(15 14 13 / .06), 0 2px 6px rgb(15 14 13 / .04)`. **Elevation 2** (menu, floating bar, a document's page on its stage, `shadow-md`): `0 0 0 1px rgb(15 14 13 / .08), 0 4px 12px rgb(15 14 13 / .10), 0 12px 32px rgb(15 14 13 / .08)`; dark adds the 13% edge and an `inset 0 1px 0` lit top. **A field's list** (a `Select`'s, `--elevation-list`, `shadow-list`) is elevation 2 in light; in dark it takes the field border as its edge, since it opens over a dialog nearly its own grey and the 13% edge was lost there (the share dialog's „Wer diesen Chat sehen kann“, review of 2026-12-11). **Elevation 3** (dialog only, `shadow-lg`): `0 0 0 1px rgb(15 14 13 / .10), 0 24px 64px rgb(15 14 13 / .22)` over a 40% ink scrim.
@@ -376,7 +377,7 @@ only if it arrives whole.
 - **Page container:** `mx-auto w-full max-w-5xl px-4 py-8 md:px-8` (content pages). Chat/full-bleed surfaces are exceptions.
 - **Vertical section gap:** `space-y-8` between major sections; `space-y-4` within a section; `gap-3` in tight lists.
 - **Card padding:** `p-6` for feature cards, `p-5` for stat cards, `px-4 py-3` for list rows.
-- **Radius ladder:** the app's own ladder from the brand package (`tokens.json` radius tokens with `"scope": "app"`, as `--ds-radius-*` in `apps/workspace/shared/brand/tokens.vars.css`; the website never receives them). Small inline things take `rounded-inline` (4px — kbd, checkbox, a tag inside a field); controls `rounded-control` (4px — buttons, fields, selects, tabs, list items; a row inside a menu or a tab inside a track follows „Concentric radius“); surfaces `rounded-surface` (8px — cards, panels, list containers, toasts, tables, code blocks); floating layers `rounded-overlay` (14px — dialogs, popovers, sheets, the command palette); menus and select lists take `rounded-surface` (8px), since a small floating list sits beside cards; chat messages and the composer `rounded-bubble` (14px); `rounded-full` only for what is round (chips, badges, counts, avatars, dots, switches). Tailwind's `rounded-sm/md/lg/xl` are mapped onto the same four steps for code not yet on a semantic name. The names differ from the website's `radius-md` (4px, controls) on purpose, so no name means two sizes. Radius is paint: a radius-only change moves no layout box.
+- **Radius ladder:** the app's own ladder from the brand package (`tokens.json` radius tokens with `"scope": "app"`, as `--ds-radius-*` in `apps/workspace/shared/brand/tokens.vars.css`; the website never receives them). Small inline things take `rounded-inline` (4px — kbd, checkbox, a tag inside a field); controls `rounded-control` (4px — buttons, fields, selects, tabs, list items; a row inside a menu or a tab inside a track follows „Concentric radius“); surfaces `rounded-surface` (8px — cards, panels, list containers, toasts, tables, code blocks); floating layers `rounded-overlay` (14px — dialogs, popovers, sheets, the command palette); menus and select lists take `rounded-surface` (8px), since a small floating list sits beside cards; chat messages and the composer `rounded-bubble` (14px); `rounded-full` only for what is round (chips, badges, counts, avatars, dots, switches). Tailwind's `rounded-sm/md/lg/xl` are mapped onto the same four steps for code not yet on a semantic name. Each step is written in round pixels; Chrome and Edge draw it as a squircle („Corner shape“). The names differ from the website's `radius-md` (4px, controls) on purpose, so no name means two sizes. Radius is paint: a radius-only change moves no layout box.
 - **Glyph sizes:** the glyph sits two steps below its well — `size-3.5` in badges/chips, `size-4` free-floating UI glyphs (pagination chevrons, dialog close, `size-9` wells), `size-3.5` in `size-7` wells, `size-5` in the empty-state/confirm discs. A new well picks the glyph its size already owns; it does not invent one.
 - **Borders:** hairline `border` (border-border — alpha ink, composites on any surface). Prefer a single border + `bg-card` over nested boxes. Use `divide-y` for list groups inside one bordered container (the previous language's habit: a reworked surface draws neither, see [Surface rules](#surface-rules-dateien-and-the-e-mail-eingang-2026-11)). Depth = surface step + layered soft shadow (`shadow-xs/sm/md/lg` are bound to `--elevation-*`, and a bare `shadow` is the `sm` step rather than Tailwind's cold black default), never a heavy border.
 
@@ -668,6 +669,7 @@ trapping, Escape and scroll locking are identical; what differs is intent.
 | `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `task-detail.tsx`, `schedule-detail.tsx`, `skill-detail.tsx` |
 | `PageSheet` | A whole PLACE, independent of wherever the reader is standing. Route-backed, reached from the org nav. | Archiv, chat history |
 | `Popover` | A transient choice attached to the control that opened it. Never a panel with its own header and scroll region. | the `/` command picker, filter menus |
+| `ToolHelp` (`features/documents/components/review/tool-help.tsx`) | How a tool in hand is used: a „?“ beside its word opens each gesture as a small picture with one line, a note, and the keys on a computer, the modifier as this computer names it (⌘ or Strg); while the tool is in hand the key `?` toggles it instead of the shortcut sheet. A new tool gets its gestures here, never a hint of its own. | „So messen Sie“, „So setzen Sie Anmerkungen“ |
 | `HoverPeekPanel` | A glance at what a reference in running text stands for: hover or focus to see, click or tap to pin, Escape or an outside click to close (`useHoverPopover`). Mounted on first engagement and BESIDE its trigger, never around it, so a page of references costs nothing until one is looked at and the trigger never remounts. It stays inside the window: it opens on the side with room, never taller than that side holds, and scrolls inside. | citation chips, `[N]` markers, Herleitung source cards, file references, @-mentions |
 | `Collapsible` | More of THIS row, in place. No scrim, nothing dimmed. | the wizard's „Erweitert", the document lifecycle panel |
 | No overlay | A multi-step flow that owns its section, or a second pane you read the first pane AGAINST. | `ScheduleWizard` inline in Tasks, the file peek |
@@ -1059,6 +1061,31 @@ provenance or error content is tween-only; and anything appearing more than
 about five times per screenful is tween-only, because a spring repeated thirty
 times stops being a physical cue and becomes texture.
 
+### A box that opens grows out of what it was (the morph)
+
+A disclosure whose closed form is a line, a pill or a chip opens the way the
+Dynamic Island does: the box grows out of that shape, and what stands below
+it moves down with it, so nothing appears in one frame and nothing jumps.
+`useMorph(boxRef, open, anchor)` in `ui/components/motion/morph.ts` is the one
+way to do it; the Herleitung uses it first.
+
+- The box's `clip-path` opens from the anchor's rect to the whole box, and
+  every element after it inside the nearest `data-morph-flow` container
+  starts where it stood and slides down by the box's growth. Both are WAAPI on
+  `clip-path` and `translate`: nothing is laid out per frame.
+- The curve is `motionDeliberateMove`, a tween. The travel is the box's
+  height, hundreds of pixels, past any spring's pixel budget (Springs), and
+  what such a box holds is often provenance, which is tween-only. The ease-in-out of
+  the move curve is what keeps the frames in between: on the entrance curve a
+  900px slide is mostly done in its first 80ms and reads as a jump.
+- What is uncovered comes into focus: `morphContentFrom` → `morphContentTo`
+  (opacity, a 6px blur to sharp, an 8px rise) on `morphContentTransition`. It
+  is Apple's blur-replace, a focus pull, not motion blur.
+- A box that measures itself after mounting (a graph) re-aims the morph from
+  where it stands on screen, so the content below never overshoots its place.
+- Closing is a plain fold on `motionQuickExit`; under reduced motion the box
+  stands open at once.
+
 ### Fixed choreography
 
 - **A keyboard-summoned overlay does not animate.** The ⌘K palette and the
@@ -1125,7 +1152,8 @@ times stops being a physical cue and becomes texture.
   A typing indicator already running when the thread mounts is simply there,
   and fades in only for a wait that begins in the open thread. The thread reopens
   where the reader left it (`lib/thread-positions`), and a side reopens the chat
-  last open on it (`lastChatBySide`), unless a link names another. Focus is not moved into the composer after
+  last open on it (`lastChatBySide`, written whenever a chat opens and kept across
+  a reload), unless a link names another. Focus is not moved into the composer after
   a switch: it stays on the switch the reader pressed.
 - **Turning a chat temporary is one calm change, on colour alone** (the owner,
   2026-11-24, against the concept on `claude/funny-meitner-k4hjls`). The
@@ -1309,8 +1337,8 @@ times stops being a physical cue and becomes texture.
   - Radix Collapsible, for an accordion the reader opened.
   - `useSlideBelow(listRef, clipRef?)` (`components/motion`): a list growing
     while the reader watches it, where the growth is not at its end (the
-    Herleitung's rows and the blocks under its graph, live and while the
-    panel folds). It measures the children's layout in the commit that moved
+    Herleitung's rows and the blocks under its graph, live and when the reader
+    opens a step). It measures the children's layout in the commit that moved
     them and plays the move as motion the browser does not count as a layout
     shift: what moved slides from where it stood by `translate`, and what grew
     or joined is revealed from its top by `clip-path`, both on
@@ -1331,7 +1359,7 @@ times stops being a physical cue and becomes texture.
   a new turn mounting). A block above the reading point never animates its
   height: it moves the text the reader is on. Anything else that must change
   size while visible **fades first, then changes height in one frame while
-  invisible** (a masthead gated out, the Herleitung's fold). Any other
+  invisible** (a masthead gated out). Any other
   `height` in a motion target carries an
   `eslint-disable-next-line grid/motion-vocabulary -- <why>` above the element.
 - **Disabled eases.** A control turning disabled or dimmed (`opacity-50`,
@@ -1397,18 +1425,18 @@ times stops being a physical cue and becomes texture.
   `--ease-cycle`, `motion-reduce:animate-none`, resting at full ink). It sits
   inside the text and takes no width
   ([streaming-chat-answer.md](streaming-chat-answer.md#the-reveal-is-paced-not-typed)).
-- **The live Herleitung moves only its frontier edges.** While a turn is
-  live, the connectors into the newest row march (`reasoning-flow-edge-live`
-  in `globals.css`, the dash React Flow's `animated` edge drew,
-  standing still under reduced motion); nothing else in the graph loops, and
-  a settled graph has no marching edge. The cost is accepted and bounded: one marching edge measured ~245 ms of main thread per second on a
-  4x throttled phone, so the flag is limited to the frontier edges and to live
-  turns (`renderedEdges` in `flow-inner.tsx`, preview
+- **The live Herleitung moves only its frontier segment.** While a turn is
+  live, the spine segment into the newest node marches (`reasoning-flow-edge-live`
+  in `globals.css`, standing still under reduced motion); nothing else in the
+  graph loops, and a settled graph has no marching segment. The cost is
+  accepted and bounded: one marching edge measured ~245 ms of main thread per
+  second on a 4x throttled phone, so the flag is limited to the frontier and
+  to live turns (`renderedEdges` in `flow-inner.tsx`, preview
   `/dev/derivation?variant=live`).
 - **The Herleitung is laid out before it is painted.** Its rows are CSS
   (`flow-inner.tsx`): each node stands in its row at the column its fan
   planned, so the graph has its height in the first frame, a stored one
-  included, and its connectors are drawn from the boxes the browser laid out
+  included, and its spine is drawn from the boxes the browser laid out
   in the same frame. Until 2026-11 React Flow placed the nodes once it had
   measured them, after the paint: the graph stood invisible at 160 px and then
   took its height (CLS 0.150 on a cold `/dev/chat-turn` at 390). What joins a
@@ -1423,9 +1451,9 @@ times stops being a physical cue and becomes texture.
   progress sweep, text shimmer, the caret breath) runs on `--motion-ambient`
   (or `-slow`) and `--ease-cycle`, and at most one of them is on screen at a
   time. The working chat turn is the one exception, on purpose: its
-  Herleitung header spins and shimmers, the graph's frontier connectors march
-  and a running step chip pulses, because people watch that panel to see the
-  agent work (2026-10). While the answer streams the label stops shimmering and
+  Herleitung header spins and shimmers, the spine's frontier segment marches
+  and a running step chip pulses, because people who open that panel watch it
+  to see the agent work (2026-10). While the answer streams the label stops shimmering and
   the caret is the text's one loop, pending citation pills muted and still;
   after the settle, none. At rest, only a skeleton. A spinner is a loop too: a state that repeats on rows (each attachment being scanned or filed) is a still glyph, and the one spinner is the surface's own line („Wird abgelegt …“). A stagger inside a loop belongs to its `@utility` and derives from
   the token (`animate-typing-dot` staggers its own siblings), never to an
@@ -1467,6 +1495,7 @@ More than one ambient loop on screen. `ease-linear`. `transition-all`.
 ## Domain-specific treatments
 
 - **LegalBasisCard** = the product's proof-of-work. Treat as a first-class quotation: a distinct but quiet card on the card ground, the law/Richtlinie + article/§ in a header row (§ refs in `font-mono`, the law's chip carrying the provenance signal), the cited excerpt as an actual blockquote set with the `Quote` atom (italic, readable measure, no rule down its edge), and a plain-language summary. It should read like an authoritative citation, not a chat bubble. This used to prescribe a law-tinted left accent (`border-l-2 border-l-source-law/40`) and a muted `border-l` on the excerpt; both went on 2026-10-27, when the owner said he prefers boxes without side stripes (see **Emphasis without a stripe**).
+- **Herleitung** (2026-12) — calm by default, whole on demand. From the send it is one line on the paper, the status icon, the live or settled sentence and a chevron that follows the words (while it works the sentence names the work, each phrase held at least 1.2 s, its box gliding to new words so they are uncovered, never drawn over what follows; a clock only past 15 s; [streaming-chat-answer.md](streaming-chat-answer.md#from-the-send-to-the-settle)): it opens only when the reader taps it and stays open through the answer once they have, never by itself, so nothing folds above the answer the reader is on. Open, it is the desk (`bg-desk`) with no shadow: a spine runs under the header's status icon and carries one 20px node per beat, a „?“ ring for the question, a numbered ring per step and the Basis as the one filled node with a check (`SpineMark` in `flow-nodes.tsx`). The files and calculations a turn made are one more numbered step, never a section of their own ([agent-made-files-ux.md](agent-made-files-ux.md#in-der-herleitung)). Steps and the Basis are text beside their node, never cards: the documents are the only sheets, so the eye lands on the evidence. A settled step folds its calls to their gist (verb icons, „3 Aktionen · 1 ohne Ergebnis“, `roundGist` in `lib/work-list.ts`), its documents to one line each (glyph, name, markers; `brief` in `SourceCard.tsx`) and what it read but the answer did not cite to one muted line, and opens on a tap or when a citation in the answer points into it; „Alle Schritte aufklappen“ under the graph opens every step at once for the whole picture and folds them back (`reasoning-every-step` in `ReasoningFlow.tsx`); a live step shows its rows, and the profile switch „Technische Herleitung anzeigen“ opens every step. The reasoning is chunked the way people read a derivation: question, steps, basis, each with one sentence first and its detail one tap below (preview `/dev/derivation?variant=work`).
 - **Citations/sources** — numbered, verifiable, hover-to-preview where possible; every citation chip carries its provenance signal (icon + label + color); source filenames in the file corpus should feel traceable.
 - **Knowledge gaps ("Lücke")** — missing knowledge is rendered honestly as a first-class source entry in the gray `--source-auto` family (gap icon + label + remediation hint), never hidden.
 - **Deep-research progress** — legible over noisy: a calm task checklist as the primary signal; thinking/tools/files are secondary tabs. Progress should feel like watching a competent analyst work, not a log stream.

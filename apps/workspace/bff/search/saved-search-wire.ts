@@ -43,7 +43,7 @@ export const listSavedSearchesQuerySchema = z.object({ ...pageQueryShape })
 export type ListSavedSearchesQuery = z.infer<typeof listSavedSearchesQuerySchema>
 
 export const savedSearchParamsSchema = z.object({
-  id: z.guid().describe('The saved search id, from saved-search-list.'),
+  id: z.guid().describe('The saved search id, from preference-get `view: saved-searches`.'),
 })
 
 export interface SavedSearchView {

@@ -16,6 +16,7 @@ Where it is going, with the numbers: [ci-north-star.md](ci-north-star.md).
 | Prove that the file service survives outages, deaths and floods (`task files:test:proof`), which takes too long for a pull request | nightly on `develop`, and by hand | `files-proof.yml` | No. A red run opens or comments on one issue, *The nightly file service proof fails* |
 | Run the suites that need a real Hatchet engine (ingest, folder cards, research, the BFF's jobs) | by hand only (Actions → **Hatchet engine** → **Run workflow**), after changing the Hatchet layer: the ingest, folder card or research workflows, `bff/jobs-queue/`, `bff/scheduling/`, the SDK pins or the engine tag | `hatchet-engine.yml` | No. Nothing runs them on its own since 2026-12-03, when they left CI, where they cost ~5 minutes of every full run |
 | PR hygiene: Conventional title, closing keywords, labels | PR events | `pr.yml` | The title check |
+| Keep the repository labels equal to `.github/labels.yml` (created and updated, never deleted); GitHub refuses a description over 100 characters, which `tests/test_ci_workflows.py` checks | a push to `develop` that changes the file or the workflow, and by hand; a pull request that changes them runs it as a dry run | `labels.yml` | No |
 | Build the dev cluster's CI runner image ([ADR-0184](../adr/0184-pull-request-ci-runs-on-runners-in-the-dev-cluster.md)) | a pull request that changes `deploy/ci-runner/` builds it; dispatched on `develop`, it pushes it | `ci-runner-image.yml` | No |
 | Merge Dependabot's minor and patch updates once `CI OK` passes | Dependabot pull requests | `dependabot-auto-merge.yml` | `CI OK`, through auto-merge ([setup](testing-and-verification.md)) |
 | Warn seven days before a legacy marker's week ends, before the **Repo checks** job fails every PR (`task legacy:soon`) | every PR, and daily on `develop` | `legacy-expiry.yml` | No. It is not a need of `CI OK`; a red run means move the marker's week or delete the legacy code |
@@ -123,7 +124,7 @@ light run always runs in full.
 | Image vulns (`trivy`) | a pin added or moved | trivy on those pins |
 | Image build (`image`) | `ci:full` PRs that change an image's inputs (the merge queue and a push build in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
 | Image build + push (`image-push`) | merge queue runs and pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache. The queue run builds it, so the push that lands the PR finds the tag and only `publish` tags it |
-| Tag images (`publish`) | pushes, after every check passed | `sha-<commit>` on every image `ci/image_inputs.py` lists (backend, frontend, web, cms, code-runner, browser-renderer), and `latest` on `develop` |
+| Tag images (`publish`) | pushes, after every check passed | `sha-<commit>` on every image `ci/image_inputs.py` lists (backend, frontend, web, cms, code-runner, browser-renderer, files, gotenberg), and `latest` on `develop` |
 | `CI OK` (`ci-ok`) | always | fails unless every needed job passed or was skipped; on a green `ci:full` PR, records the tested tree for reuse |
 
 One more workflow runs on a push to `develop` and is not CI:

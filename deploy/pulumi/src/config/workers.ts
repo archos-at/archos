@@ -1,6 +1,7 @@
 import * as pulumi from "@pulumi/pulumi";
 import { GOTENBERG_SLOTS_PER_REPLICA, renditionCeiling } from "../rendition-sizing";
 import type { FilesConfig } from "./files";
+import type { ImagesConfig } from "./images";
 import { bool, num } from "./readers";
 import type { ResourceSpec } from "./resources";
 
@@ -52,9 +53,14 @@ export function assertFolderCardsWorkerRunsSchedules(minReplicas: number): void 
   );
 }
 
+export function gotenbergImage(images: Pick<ImagesConfig, "registry" | "tag">, override: string | undefined): string {
+  return override ?? `${images.registry}/gotenberg:${images.tag}`;
+}
+
 export function loadWorkers(
   cfg: pulumi.Config,
   files: Pick<FilesConfig, "replicas" | "bulkMaxReplicas">,
+  images: Pick<ImagesConfig, "registry" | "tag">,
 ): { gotenberg: GotenbergConfig; folderCardsWorker: FolderCardsWorkerConfig; bffJobs: BffJobsConfig; keda: KedaConfig; providerLimits: ProviderLimitsConfig } {
   const bffJobsMinReplicas = num(cfg, "bffJobsMinReplicas", 1);
   assertBffJobsRunsSchedules(cfg.getBoolean("bffJobsEnabled") !== false, bffJobsMinReplicas);
@@ -63,7 +69,7 @@ export function loadWorkers(
   return {
     gotenberg: {
       enabled: bool(cfg, "gotenbergEnabled", true),
-      image: cfg.get("gotenbergImage") ?? "gotenberg/gotenberg:8.37.0-libreoffice",
+      image: gotenbergImage(images, cfg.get("gotenbergImage")),
       replicas: Math.max(
         1,
         num(

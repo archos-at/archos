@@ -4,9 +4,8 @@ import logging
 import os
 from typing import Any
 
-from agent.common import bff_http
 from agent.common import cache as shared_cache
-from agent.skills.legacy_names import metadata_value
+from agent.skills import door
 from agent.skills.models import MAX_NAME_CHARS
 from agent.skills.models import Skill
 from agent.skills.models import SkillValidationError
@@ -15,18 +14,7 @@ from agent.skills.models import build_skill_from_payload
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TTL_SECONDS = 60
-_REQUEST_TIMEOUT_SECONDS = 5.0
-
 LAST_KNOWN_ALWAYS_TTL_SECONDS = 24 * 60 * 60
-
-RETIRED_AGENTS = frozenset({"deep_researcher"})
-KNOWN_AGENTS = frozenset({"researcher"}) | RETIRED_AGENTS
-
-AGENT_ALIASES: dict[str, str] = {"shallow_researcher": "researcher"}
-
-
-def canonical_agent(name: str) -> str:
-    return AGENT_ALIASES.get(name, name)
 
 
 def _cache_ttl_seconds() -> float:
@@ -40,32 +28,6 @@ def _cache_ttl_seconds() -> float:
     return float(ttl) if ttl > 0 else float(_DEFAULT_TTL_SECONDS)
 
 
-def _agent_allows(skill: Skill, agent: str | None) -> bool:
-    if agent is None:
-        return True
-    allowed = metadata_value(skill.metadata, "agents")
-    if not allowed:
-        return True
-    agent = canonical_agent(agent)
-    names = {canonical_agent(name.strip()) for name in allowed.split(",") if name.strip()}
-    unknown = names - KNOWN_AGENTS
-    if unknown:
-        logger.warning(
-            "Skill %r lists unknown agent(s) in agents: %s (known: %s)",
-            skill.name,
-            sorted(unknown),
-            sorted(KNOWN_AGENTS),
-        )
-    known = names & KNOWN_AGENTS
-    if not known:
-        return True
-    return agent in known
-
-
-def _skill_applies_to_agent(skill: Skill, agent: str | None) -> bool:
-    return _agent_allows(skill, agent)
-
-
 PLATFORM_ORIGIN = "platform"
 
 DELIVERY_ALWAYS = "always"
@@ -73,6 +35,12 @@ DELIVERY_ALWAYS = "always"
 
 def _platform_row(row: dict[str, Any]) -> bool:
     return row.get("origin") == PLATFORM_ORIGIN
+
+
+def _manifest_rows(files: Any) -> list[dict[str, Any]] | None:
+    if not isinstance(files, list):
+        return None
+    return [{**entry, "is_text": entry.get("isText")} for entry in files if isinstance(entry, dict)]
 
 
 def _build_org_skills(payload: Any) -> list[Skill]:
@@ -87,15 +55,13 @@ def _build_org_skills(payload: Any) -> list[Skill]:
         payload_flat = {
             "name": row.get("name"),
             "description": row.get("description"),
-            "body": row.get("body"),
+            "body": "",
             "metadata": row.get("metadata") or {},
             "license": row.get("license"),
             "compatibility": row.get("compatibility"),
             "allowed_tools": row.get("allowed_tools"),
-            "id": row.get("id"),
-            "revision": row.get("revision"),
             "delivery": row.get("delivery") if platform else None,
-            "files": row.get("files") if platform else None,
+            "files": _manifest_rows(row.get("files")),
         }
         try:
             skill = build_skill_from_payload(payload_flat, origin="org", scope=row.get("scope"))
@@ -113,9 +79,6 @@ def _always_rows(rows: list[Any]) -> list[Any]:
 
 
 class SkillResolver:
-    def __init__(self, agent: str | None = None) -> None:
-        self.agent = agent
-
     def resolve(
         self,
         organization_id: str | None = None,
@@ -124,18 +87,18 @@ class SkillResolver:
         user_id: str | None = None,
     ) -> tuple[Skill, ...]:
         by_name = {s.name: s for s in self._resolve_org_skills(organization_id, project_id=project_id, user_id=user_id)}
-        return tuple(skill for skill in by_name.values() if _skill_applies_to_agent(skill, self.agent))
+        return tuple(by_name.values())
 
     @property
     def _always_key(self) -> str:
-        return f"skills:always:{self.agent or '_all'}"
+        return "skills:always"
 
     def _resolve_org_skills(
         self, organization_id: str | None, *, project_id: str | None = None, user_id: str | None = None
     ) -> tuple[Skill, ...]:
         from agent.common.profiler import annotate_current_span
 
-        cache_key = f"skills:{organization_id or '_'}:{project_id or '_'}:{user_id or '_'}:{self.agent or '_all'}"
+        cache_key = f"skills:{organization_id or '_'}:{project_id or '_'}:{user_id or '_'}"
         cached = shared_cache.get_json(cache_key)
         if cached is not None and isinstance(cached, list):
             known = self._known_org_names(cached)
@@ -186,16 +149,4 @@ class SkillResolver:
     def _fetch_org_skills(
         self, organization_id: str | None, *, project_id: str | None = None, user_id: str | None = None
     ) -> list[Any]:
-        params: dict[str, str] = {}
-        if organization_id:
-            params["organization_id"] = organization_id
-        if project_id:
-            params["project_id"] = project_id
-        if user_id:
-            params["user_id"] = user_id
-        if self.agent:
-            params["agent"] = self.agent
-        payload = bff_http.get_json("/api/internal/skills/resolve", query=params, timeout=_REQUEST_TIMEOUT_SECONDS)
-        if not isinstance(payload, dict):
-            raise ValueError("skills/resolve returned a non-object payload")
-        return payload.get("skills", [])
+        return door.read_catalog(project_id)

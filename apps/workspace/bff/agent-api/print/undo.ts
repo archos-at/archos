@@ -1,0 +1,138 @@
+import { type AskState, isTerminalAskState } from '@/lib/agent-asks/ask-wire'
+import type { OperationName } from '../catalog'
+import type { OperationInput } from '../dispatch'
+import { isRecord } from '../json-record'
+import type { Row } from './cell'
+
+export interface RouteCall {
+  readonly route: OperationName
+  readonly input: OperationInput
+}
+
+interface Made {
+  readonly sent: Row
+  readonly body: Row
+  readonly params: Readonly<Record<string, string>>
+}
+
+type Next = OperationName | ((made: Made) => Partial<RouteCall> | null)
+type NextTable = Partial<Record<OperationName, Next>>
+
+const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
+
+const inner = (body: Row): Row[] => Object.values(body).filter(isRecord)
+
+export function idOf(body: Row, key: string): string | null {
+  const named = [body, ...inner(body)].map((record) => text(record[key])).find((value) => value !== null)
+  return named ?? text(body.id) ?? inner(body).map((record) => text(record.id)).find((id) => id !== null) ?? (key === 'id' ? text(body.documentId) : null)
+}
+
+const isOver = (body: Row): boolean => typeof body.state === 'string' && isTerminalAskState(body.state as AskState)
+
+const uploaded = ({ sent, body }: Made): Partial<RouteCall> | null => {
+  const fields = isRecord(sent.fields) ? sent.fields : {}
+  if (body.unchanged === true || (fields.onConflict ?? 'refuse') !== 'refuse' || fields.revisionOf) return null
+  return { route: 'document-bin' }
+}
+
+const noteWritten = ({ sent, body }: Made): Partial<RouteCall> | null => {
+  const scope = text(sent.scope)
+  if (body.created === false) return null
+  if (scope === 'personal') return { route: 'personal-memory-delete' }
+  if (scope === 'project' && typeof sent.projectId === 'string') {
+    const itemId = idOf(body, 'itemId')
+    return itemId ? { route: 'project-memory-delete', input: { params: { id: sent.projectId, itemId } } } : null
+  }
+  return null
+}
+
+const restoreAll = ({ body }: Made): Partial<RouteCall> => ({ route: 'inbox-restore-all', input: { body: { archivedAt: body.archivedAt } } })
+
+export const UNDO: NextTable = {
+  'project-create': ({ body }) => ({ route: 'project-delete', input: { params: { id: String(body.id) }, body: { confirmName: body.name } } }),
+  'project-delete': 'project-restore',
+  'project-person-add': 'project-person-delete',
+  'project-member-add': 'project-member-remove',
+  'document-archive': 'document-unarchive',
+  'document-unarchive': 'document-archive',
+  'document-bin': 'document-restore',
+  'document-restore': 'document-bin',
+  'document-upload': uploaded,
+  'document-bin-run-start': 'document-bin-run-restore',
+  'document-copy-run-start': 'document-copy-run-undo',
+  'document-move-run-start': 'document-move-run-undo',
+  'document-role-declare': ({ body }) => (Array.isArray(body.replaced) && body.replaced.length > 0 ? null : { route: 'document-role-clear' }),
+  'root-sort-run-apply': 'root-sort-run-undo',
+  'office-shelf-root-sort-start': 'root-sort-run-cancel',
+  'project-root-sort-start': 'root-sort-run-cancel',
+  'saved-search-create': 'saved-search-delete',
+  'office-shelf-folder-create': 'office-shelf-folder-delete',
+  'office-shelf-folder-delete': ({ body }) => (body.purgeAfter ? { route: 'office-shelf-folder-restore' } : null),
+  'office-shelf-folder-restore': 'office-shelf-folder-delete',
+  'personal-shelf-folder-create': 'personal-shelf-folder-delete',
+  'personal-shelf-folder-delete': 'personal-shelf-folder-restore',
+  'personal-shelf-folder-restore': 'personal-shelf-folder-delete',
+  'project-folder-create': 'project-folder-delete',
+  'project-folder-delete': 'project-folder-restore',
+  'project-folder-restore': 'project-folder-delete',
+  'inbound-mail-address-create': 'inbound-mail-address-delete',
+  'mail-import-start': 'mail-import-cancel',
+  'mail-thread-follow': 'mail-thread-unfollow',
+  'mail-thread-unfollow': 'mail-thread-follow',
+  'annotation-create': 'annotation-delete',
+  'annotation-photo-upload': 'annotation-photo-delete',
+  'annotation-reply-create': 'annotation-reply-delete',
+  'annotation-set-aside': 'annotation-set-aside-undo',
+  'document-version-fork': ({ body }) => ({ route: 'document-version-discard', input: discardOf(body) }),
+  'document-version-submit': 'document-version-withdraw',
+  'drawing-calibration-set': 'drawing-calibration-withdraw',
+  'review-guest-invite': 'review-guest-link-revoke',
+  'agent-ask-create': ({ body }) => (isOver(body) ? {} : { route: 'agent-ask-cancel' }),
+  'answer-feedback-submit': ({ sent }) => ({ route: 'answer-feedback-retract', input: { query: { messageId: sent.messageId } } }),
+  'conversation-create': 'conversation-delete',
+  'assignment-add': ({ sent, params }) => ({ route: 'assignment-remove', input: { params, query: { userId: sent.userId } } }),
+  'inbox-archive-all': restoreAll,
+  'inbox-item-archive': 'inbox-item-restore',
+  'inbox-item-restore': 'inbox-item-archive',
+  'inbox-item-mark-read': ({ sent }) => ({ route: 'inbox-item-mark-unread', input: { body: { itemIds: sent.itemIds } } }),
+  'inbox-item-mark-unread': ({ sent }) => ({ route: 'inbox-item-mark-read', input: { body: { itemIds: sent.itemIds } } }),
+  'memory-note-create': noteWritten,
+  'sharing-grant-add': ({ sent, params }) =>
+    sent.subjectUserId ? { route: 'sharing-grant-revoke', input: { params: { ...params, subjectUserId: String(sent.subjectUserId) } } } : null,
+  'task-create': 'task-delete',
+  'task-delegate': ({ body, params }) =>
+    isRecord(body.definition) ? { route: 'task-delete', input: { params: { ...params, taskId: String(body.definition.id) } } } : null,
+  'task-run-start': 'task-run-cancel',
+  'skill-category-create': 'skill-category-delete',
+  'skill-create': 'skill-delete',
+  'base-knowledge-propose': 'base-knowledge-unlist',
+  'bim-check-confirm': ({ sent, params }) => ({ route: 'bim-check-withdraw', input: { params, body: { ruleId: sent.ruleId, modelId: sent.modelId } } }),
+  'design-system-create': 'design-system-delete',
+  'organization-role-create': 'organization-role-delete',
+  'hold-create': 'hold-release',
+}
+
+export const FOLLOW: NextTable = {
+  'document-bin-run-start': 'document-bin-run-get',
+  'document-copy-run-start': 'document-copy-run-get',
+  'document-move-run-start': 'document-move-run-get',
+  'bin-entry-run-start': 'bin-entry-run-get',
+  'office-shelf-root-sort-start': 'root-sort-run-get',
+  'project-root-sort-start': 'root-sort-run-get',
+  'root-sort-run-apply': 'root-sort-run-get',
+  'agent-ask-create': ({ body }) => (isOver(body) ? null : { route: 'agent-ask-get' }),
+  'task-run-start': 'task-run-get',
+  'task-delegate': ({ body, params }) =>
+    isRecord(body.run) ? { route: 'task-run-get', input: { params: { ...params, runId: String(body.run.id) } } } : null,
+}
+
+function discardOf(body: Row): OperationInput {
+  const version = isRecord(body.version) ? body.version : {}
+  return { params: { id: String(version.documentId), versionId: String(version.id) }, body: { ifMatch: version.contentHash } }
+}
+
+export function nextOf(table: NextTable, route: string, made: Made): Partial<RouteCall> | null {
+  const next = table[route as OperationName]
+  if (next === undefined) return null
+  return typeof next === 'string' ? { route: next } : next(made)
+}

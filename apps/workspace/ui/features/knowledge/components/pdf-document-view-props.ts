@@ -38,6 +38,8 @@ export interface PdfDocumentViewProps {
   toolbarTrail?: ReactNode
   stageHead?: ReactNode
   stageCorner?: ReactNode
+  stageOverlay?: ReactNode
+  onStageMenu?: (at: { x: number; y: number }, fit: () => void) => void
   coveredFootPx?: number
   focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number; box?: PageRegion['box']; fill?: boolean } | null
   onViewport?: (viewport: { page: number; y: number }) => void

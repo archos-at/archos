@@ -98,10 +98,10 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
       return cause instanceof Error ? cause.message : String(error)
     }
   }
-  const internalRequest = (path: string, body: unknown) =>
+  const internalRequest = (path: string, body: unknown, envelope: Record<string, string> = {}) =>
     new Request(`https://example.test${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-internal-token': TOKEN },
+      headers: { 'content-type': 'application/json', 'x-internal-token': TOKEN, ...envelope },
       body: JSON.stringify(body),
     })
 
@@ -256,20 +256,9 @@ describe.skipIf(!url)('a chat without a project against live Postgres (migration
     await expect(asReader('conversation-memory', () => requireConversationKeepsMemory(TEMPORARY_CHAT, ORG))).rejects.toMatchObject({
       code: 'TEMPORARY_CONVERSATION',
     })
-    const { POST } = await import('@/app/api/internal/memory/route')
-    const response = await POST(
-      internalRequest('/api/internal/memory', {
-        scope: 'project',
-        projectId,
-        organizationId: ORG,
-        kind: 'derived_fact',
-        content: 'Die Bauklasse ist II.',
-        sourceConversationId: TEMPORARY_CHAT,
-      })
-    )
-    expect(response.status).toBe(403)
-    expect(await response.json()).toMatchObject({ code: 'TEMPORARY_CONVERSATION' })
-    expect(await platformIds(sql`select id::text as id from project_memory where source_conversation_id = ${TEMPORARY_CHAT}`)).toEqual([])
+    await expect(as(OWNER, () => requireConversationKeepsMemory(TEMPORARY_CHAT, ORG))).rejects.toMatchObject({
+      code: 'TEMPORARY_CONVERSATION',
+    })
   })
 
   it('lets the named system readers act for the chat: the agent host writes the answer, the document notices read it', async () => {

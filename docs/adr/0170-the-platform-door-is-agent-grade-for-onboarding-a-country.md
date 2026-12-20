@@ -79,6 +79,8 @@ refusals the door words itself (invalid input, the read gate, an unknown
 operation, a server error, `person_required`). The platform
 knowledge routes that validate answer `application/problem+json` themselves
 (ADR-0163's `asProblem`).
+**Amendment, 2026-12-17:** the problem object goes to a call that says a program
+reads it. Every other caller reads the reason, the status and the code in the text.
 
 **Per-record results and dry runs.** `records-propose` answers each record's
 status (`valid`, `invalid`, `written`, `unchanged`) and problems; a problem is

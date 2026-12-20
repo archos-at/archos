@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import quote
 from ris_adapter.lookup.address import Address
 from ris_adapter.lookup.address import federal_state_sentence
 from ris_adapter.lookup.trace import LookupTrace
@@ -26,7 +28,7 @@ def _as_of_lines(trace: LookupTrace) -> list[str]:
     return [
         f"Asked for the version in force on {trace.as_of}: no RIS version document of that day was found "
         f"({trace.versions_dropped} hit(s) were versions of other days). Today's text is not given in its place; "
-        "say the version of that day is not held, or call base-knowledge-edition-as-of for the edition."
+        "say the version of that day is not held, or call `knowledge-get` `view: edition-as-of` for the edition."
     ]
 
 
@@ -35,7 +37,7 @@ def _candidate_lines(trace: LookupTrace) -> list[str]:
     if not unread:
         return []
     return ["Matched but not read:"] + [
-        f"  - {candidate.title or candidate.citation_url}: "
+        f"  - {named(candidate.title or candidate.citation_url)}: "
         f"{candidate.unavailable or candidate.citation_url or candidate.url}"
         for candidate in unread
     ]
@@ -47,7 +49,7 @@ def _headings_lines(trace: LookupTrace) -> list[str]:
     return [
         "",
         "The document was read; no § in it answers the question. Its paragraphs (INDEX, not evidence):",
-        *trace.headings,
+        *(quote(heading) for heading in trace.headings),
     ]
 
 

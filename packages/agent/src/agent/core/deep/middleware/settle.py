@@ -13,7 +13,6 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware import AgentState
 from langchain.agents.middleware.types import PrivateStateAttr
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.runtime import Runtime
 
@@ -252,8 +251,7 @@ async def read_settled_input(text: str, turn: Sequence[Any]) -> Read:
 
 
 def _derived_meta(written: AnswerMeta | None, turn: Sequence[Any]) -> AnswerMeta:
-    results = [content_to_text(m.content) for m in turn if isinstance(m, ToolMessage) and m.status != "error"]
-    work = proposed_work(results)
+    work = proposed_work(turn)
     kind = derive_answer_kind(
         written, handed_off=False, proposed=work is not None, retrieved=_source_lookup_attempted(turn)
     )

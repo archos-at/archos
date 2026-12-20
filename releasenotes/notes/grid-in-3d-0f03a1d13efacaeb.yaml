@@ -1,0 +1,6 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    The 3D view of an IFC model now shows its grid axes on the ground, tagged at their ends.
+    A tag the building hides fades back once the view comes to rest.

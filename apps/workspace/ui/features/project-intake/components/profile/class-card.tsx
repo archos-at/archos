@@ -7,13 +7,21 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useTranslations, type Translator } from '@/i18n'
+import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { CrossedLimit as CrossedLimitView, DerivationReview, IntakeBuilding } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
-import { baseKeyOf, buildingNumber, displayValue, keyLabel } from '../../lib/display'
-import { CLASS_INPUT_IDS, leadDerivation, REASON_INPUT_IDS, reasonInputs, shortLabel } from './profile-review'
+import { baseKeyOf, buildingNumber, keyLabel } from '../../lib/display'
+import {
+  CLASS_INPUT_IDS,
+  classInputValue,
+  leadDerivation,
+  REASON_INPUT_IDS,
+  reasonInputs,
+  shortLabel,
+  yesNo,
+} from './profile-review'
 
 interface ClassCardProps {
   derivations: readonly DerivationReview[]
@@ -120,16 +128,18 @@ const CHANGE_SLOT = '\u0000'
 
 function CrossedLimit({ limit: { key, existing, planned, limit } }: { limit: CrossedLimitView }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
+  const shown = (value: CrossedLimitView['limit']): string => classInputValue(t, locale, key, value)
   const [before, after = ''] = t('class.shift.crossed', {
     input: inputLabel(t, key),
     change: CHANGE_SLOT,
-    limit: displayValue(key, limit),
+    limit: shown(limit),
   }).split(CHANGE_SLOT)
   return (
     <>
       {before}
       <span className="whitespace-nowrap" data-testid="profile-class-change">
-        {t('class.shift.change', { existing: displayValue(key, existing), planned: displayValue(key, planned) })}
+        {t('class.shift.change', { existing: shown(existing), planned: shown(planned) })}
       </span>
       {after}
     </>
@@ -147,6 +157,7 @@ function joined(parts: readonly ReactNode[]): ReactNode {
 
 function useReason(derivation: DerivationReview): ReactNode {
   const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
   const crossed = (raisedFrom(derivation) === null ? [] : (derivation.shift?.crossed ?? [])).map((limit) => (
     <CrossedLimit key={limit.key} limit={limit} />
   ))
@@ -167,9 +178,9 @@ function useReason(derivation: DerivationReview): ReactNode {
   return reasonInputs(derivation)
     .map(({ base, key, value }) => {
       if (base === 'units_over_400') {
-        return value === true ? t('class.reason.unitOver400') : t('class.reason.unitOver400None')
+        return yesNo(value) === true ? t('class.reason.unitOver400') : t('class.reason.unitOver400None')
       }
-      return t(`class.reason.${REASON_INPUT_IDS[base]}`, { value: displayValue(key, value) })
+      return t(`class.reason.${REASON_INPUT_IDS[base]}`, { value: classInputValue(t, locale, key, value) })
     })
     .join(' · ')
 }
@@ -180,6 +191,7 @@ function ClassResult({
   switcher,
 }: Pick<ClassCardProps, 'onAnswer'> & { derivation: DerivationReview; switcher: ReactNode }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
   const [open, setOpen] = useState(false)
   const reason = useReason(derivation)
   const suggestion = derivation.suggestion
@@ -259,7 +271,7 @@ function ClassResult({
               <li key={input.key} className="flex items-baseline justify-between gap-3">
                 <span className="text-muted-foreground min-w-0 truncate">{inputLabel(t, input.key)}</span>
                 <span className="shrink-0 font-medium">
-                  {displayValue(input.key, input.value)}
+                  {classInputValue(t, locale, input.key, input.value)}
                   {input.suggested && (
                     <span className="text-muted-foreground font-normal"> · {t('class.suggestedMark')}</span>
                   )}

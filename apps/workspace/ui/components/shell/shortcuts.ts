@@ -12,6 +12,9 @@ import {
   Delete,
   Eye,
   FolderUp,
+  Box,
+  Maximize2,
+  Move,
   Pencil,
   Scissors,
   Trash2,
@@ -164,8 +167,9 @@ export type ShortcutOwner =
   | 'search'
   | 'inboundMail'
   | 'files'
+  | 'model'
 
-export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'files' | 'review' | 'inbox' | 'inboundMail'
+export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'files' | 'model' | 'review' | 'inbox' | 'inboundMail'
 
 export interface ShortcutRow {
   id: string
@@ -295,6 +299,18 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
         { id: 'filesCopy', label: shortcutLabel('filesCopy'), keys: [chord(MOD, 'C'), THEN, chord(MOD, 'V')], owner: 'files', icon: Copy },
         { id: 'filesCopyDrop', label: shortcutLabel('filesCopyDrop'), keys: [chord('Alt')], owner: 'files', icon: Copy },
         { id: 'filesUndo', label: shortcutLabel('filesUndo'), keys: [chord(MOD, 'Z')], owner: 'files', icon: Undo2 },
+      ],
+    },
+    {
+      id: 'model',
+      i18nKey: 'model',
+      note: false,
+      rows: [
+        { id: 'modelAddPick', label: shortcutLabel('modelAddPick'), keys: [chord('Shift'), OR, chord(MOD)], owner: 'model', icon: SquareCheck },
+        { id: 'modelMarquee', label: shortcutLabel('modelMarquee'), keys: [chord(MOD)], owner: 'model', icon: SquareDashed },
+        { id: 'modelPan', label: shortcutLabel('modelPan'), keys: [chord('Shift')], owner: 'model', icon: Move },
+        { id: 'modelFit', label: shortcutLabel('modelFit'), keys: [chord('F')], owner: 'model', icon: Maximize2 },
+        { id: 'modelBack', label: shortcutLabel('modelBack'), keys: [chord('Esc')], owner: 'model', icon: Box },
       ],
     },
     {

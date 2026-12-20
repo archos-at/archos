@@ -7,7 +7,7 @@ import { documentNameFamily, nextFreeDocumentName } from '../next-free-name'
 import { documentNameKey, documentNameMatchKey, holdsDocumentName } from '../name-match'
 import { documents, type Document, type DocumentAuthor } from '@/lib/db/schema/documents'
 import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
-import { documentVisibleTo, internalRead } from '../visibility'
+import { documentVisibleTo, internalRead, underLiveNameIndex } from '../visibility'
 import { DOCUMENT_LIST_LIMIT } from './list'
 
 export async function findDocumentAuthoredByRef(
@@ -122,7 +122,7 @@ export async function findLiveDocumentByFilename(
           eq(documents.organizationId, organizationId),
           ...inPlace(place),
           mayHoldName(nameLikePattern(documentNameKey(name))),
-          eq(documents.authoredBy, 'user'),
+          underLiveNameIndex(),
           ...(excluding ? [ne(documents.id, excluding)] : []),
           documentVisibleTo(internalRead('identity')),
         ),
@@ -130,7 +130,8 @@ export async function findLiveDocumentByFilename(
       .orderBy(desc(documents.createdAt))
       .limit(DOCUMENT_LIST_LIMIT),
   )
-  return rows.find((row) => holdsDocumentName(row, name)) ?? null
+  const key = documentNameMatchKey(name)
+  return rows.find((row) => documentNameMatchKey(row.filename) === key) ?? rows.find((row) => holdsDocumentName(row, name)) ?? null
 }
 
 export async function findTakenDocumentNameKeys(

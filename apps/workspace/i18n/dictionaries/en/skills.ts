@@ -46,10 +46,6 @@ export const skills = {
       platform: 'From {productName}',
       shadowedBy: 'Not in use: the {holder} skill of this name wins',
     },
-    scope: {
-      chatOnly: 'Chat agent only',
-      deepOnly: 'Deep research only',
-    },
     actions: {
       edit: 'Edit',
       delete: 'Delete',
@@ -222,18 +218,6 @@ export const skills = {
       split: 'Text and preview',
       preview: 'Preview only',
       fullscreen: 'Fullscreen',
-    },
-    agents: {
-      heading: 'Availability',
-      hint: 'Which agents may use this skill. Both, by default.',
-      chat: {
-        label: 'Chat agent',
-        hint: 'Answers questions in chat. This is where you invoke the skill with “/”.',
-      },
-      deep: {
-        label: 'Deep research agent',
-        hint: 'Runs the long-form research in the background and writes the report.',
-      },
     },
     raw: {
       heading: 'Advanced: edit the SKILL.md directly',

@@ -18,8 +18,8 @@ class NormReference(CardModel):
             "description": (
                 "A verifiable pointer into a regulation (the atom of grounding).\n"
                 "\n"
-                "Every required value MUST carry one so the architect can verify it against\n"
-                "the source. Never fabricate a reference."
+                "Every required value carries one so the architect can verify it against\n"
+                "the source. A reference nothing retrieved cannot be verified, so never make one up."
             )
         }
     )

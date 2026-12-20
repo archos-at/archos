@@ -12,11 +12,14 @@ import {
   findReadableStoredFileById,
   findStoredFilesByCollectionAndFilename,
   type StoredDocumentFile,
+  type StoredFileReader,
 } from '@/lib/documents/repository'
+import { listVersionsToServe } from '@/lib/documents/version-repository'
+import { selectServedVersion, VersionNotServedError, versionHistory, versionSelectorSchema } from '@/lib/documents/served-version'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { type VerifiedRequestContext } from '@/lib/request-context'
-import { isPersonalShelfCollectionName } from '@/lib/personal-shelf/collection'
+import { isPersonalShelfCollectionName, personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 
 type DocumentFileTarget = { readonly documentId: string } | { readonly filename: string }
@@ -27,6 +30,8 @@ const querySchema = z
     documentId: z.guid().optional(),
     filename: z.string().min(1).optional(),
     organizationId: z.string().min(1).optional(),
+    version: versionSelectorSchema.optional(),
+    history: z.literal('1').optional(),
     calibrationsPage: z.coerce.number().int().min(1).optional(),
   })
   .transform(({ documentId, filename, ...rest }, ctx) => {
@@ -69,6 +74,7 @@ async function requireReadable(
   if (!context.collectionScope.includes(collection)) throw new NotFoundError('Document not found')
   if (decision && !decidedFor(decision, context, collection, restricted)) throw new NotFoundError('Document not found')
   if (!restricted) return
+  if (!context.conversationId && collection === personalShelfCollectionName(context.organizationId, context.userId)) return
   if (!context.conversationId) throw new NotFoundError('Document not found')
   if (personal) {
     const request = {
@@ -95,24 +101,32 @@ async function requireReadable(
 async function onlyDocumentNamed(
   collection: string,
   filename: string,
-  organizationId: string | undefined
+  organizationId: string | undefined,
+  reader: StoredFileReader
 ): Promise<StoredDocumentFile | null> {
-  const rows = await findStoredFilesByCollectionAndFilename(collection, filename, organizationId)
+  const rows = await findStoredFilesByCollectionAndFilename(collection, filename, organizationId, reader)
   if (rows.length > 1) throw new AmbiguousDocumentNameError()
   return rows[0] ?? null
 }
 
-async function lookUp({ collection, target }: DocumentFileQuery, organizationId: string | undefined) {
+async function lookUp(
+  { collection, target, version, history }: DocumentFileQuery,
+  organizationId: string | undefined,
+  reader: StoredFileReader
+) {
   const document =
     'documentId' in target
-      ? await findReadableStoredFileById(target.documentId, collection, organizationId)
-      : await onlyDocumentNamed(collection, target.filename, organizationId)
+      ? await findReadableStoredFileById(target.documentId, collection, organizationId, reader)
+      : await onlyDocumentNamed(collection, target.filename, organizationId, reader)
   if (!document) throw new NotFoundError('Document not found')
+  const picks = [...(document.versionId ? [{ id: document.versionId }] : []), ...(version ? [version] : [])]
+  const versions = await listVersionsToServe(document.id, document.organizationId, picks)
+  const answer = selectServedVersion(document, versions, version)
+  if (answer.kind === 'refused') throw new VersionNotServedError(answer.reason)
   return {
     documentId: document.id,
-    fileId: document.fileId,
-    contentType: document.contentType,
-    versionId: document.versionId,
+    ...answer.served,
+    ...(history ? { versions: versionHistory(document, versions) } : {}),
   }
 }
 
@@ -142,7 +156,8 @@ export const GET = internalApiRoute(
       }
       return withTenant({ organizationId: context.organizationId, userId: context.userId }, async () => {
         await requireReadable(query.collection, context, decision)
-        return withCalibrations(await lookUp(query, context.organizationId), query.calibrationsPage, context)
+        const found = await lookUp(query, context.organizationId, { userId: context.userId })
+        return withCalibrations(found, query.calibrationsPage, context)
       })
     }
     return withOptionalSystemReader(
@@ -151,7 +166,7 @@ export const GET = internalApiRoute(
       'document addressed by collection name, with no envelope and no organization supplied',
       async () => {
         await requireReadable(query.collection, null)
-        return withCalibrations(await lookUp(query, query.organizationId), query.calibrationsPage, null)
+        return withCalibrations(await lookUp(query, query.organizationId, {}), query.calibrationsPage, null)
       }
     )
   },

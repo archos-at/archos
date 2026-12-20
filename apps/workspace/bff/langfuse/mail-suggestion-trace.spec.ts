@@ -3,16 +3,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ batch: vi.fn() }))
-vi.mock('@langfuse/client', () => ({
-  LangfuseClient: class {
-    api = { ingestion: { batch: api.batch } }
-  },
-}))
-
 import {
+  FILING_FIT_TRACE_NAME,
   MAIL_SUGGESTION_EVENT_NAME,
-  mailSuggestionBatch,
+  mailSuggestionSpan,
   recordMailSuggestionOutcome,
   type MailSuggestionTraceRecord,
 } from './mail-suggestion-trace'
@@ -31,9 +25,11 @@ const record = (patch: Partial<MailSuggestionTraceRecord> = {}): MailSuggestionT
   ...patch,
 })
 
+const fetchMock = vi.fn<typeof fetch>()
+
 beforeEach(() => {
-  vi.clearAllMocks()
-  api.batch.mockResolvedValue({})
+  fetchMock.mockImplementation(async () => Response.json({}))
+  vi.stubGlobal('fetch', fetchMock)
   vi.stubEnv('LANGFUSE_PUBLIC_KEY', 'pk-lf-1')
   vi.stubEnv('LANGFUSE_SECRET_KEY', 'sk-lf-1')
   vi.stubEnv('LANGFUSE_HOST', 'http://langfuse-web:3000')
@@ -41,30 +37,31 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
-describe('mailSuggestionBatch', () => {
-  it('puts a failure on the generation’s trace as an ERROR event, with the mail id to search by', () => {
-    const [event] = mailSuggestionBatch(record(), 'event-1').batch
-    expect(event).toMatchObject({
-      type: 'event-create',
-      id: 'event-1',
-      body: {
-        traceId: TRACE,
-        name: MAIL_SUGGESTION_EVENT_NAME,
-        level: 'ERROR',
-        statusMessage: 'llm_response_malformed',
-        metadata: { mail_id: 'mail-1', status: 'failed', reason: 'llm_response_malformed', will_retry: true },
-      },
+describe('mailSuggestionSpan', () => {
+  it('puts a failure on the generation’s trace as an ERROR event, with the mail id to search by, and keeps the trace’s name', () => {
+    const span = mailSuggestionSpan(record(), 'b'.repeat(16))
+    expect(span).toMatchObject({ traceId: TRACE, spanId: 'b'.repeat(16), name: MAIL_SUGGESTION_EVENT_NAME, failed: 'llm_response_malformed' })
+    expect(span.attributes).toMatchObject({
+      'langfuse.trace.name': FILING_FIT_TRACE_NAME,
+      'langfuse.observation.type': 'event',
+      'langfuse.observation.level': 'ERROR',
+      'langfuse.observation.status_message': 'llm_response_malformed',
+      'langfuse.observation.metadata.mail_id': 'mail-1',
+      'langfuse.observation.metadata.status': 'failed',
+      'langfuse.observation.metadata.will_retry': true,
     })
   })
 })
 
 describe('recordMailSuggestionOutcome', () => {
-  it('sends one batch, and never throws when Langfuse fails', async () => {
+  it('sends one span over OTLP, and never throws when Langfuse fails', async () => {
     await recordMailSuggestionOutcome(record())
-    expect(api.batch).toHaveBeenCalledTimes(1)
-    api.batch.mockRejectedValueOnce(new Error('down'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://langfuse-web:3000/api/public/otel/v1/traces')
+    fetchMock.mockRejectedValueOnce(new Error('down'))
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     await expect(recordMailSuggestionOutcome(record())).resolves.toBeUndefined()
   })
@@ -72,6 +69,6 @@ describe('recordMailSuggestionOutcome', () => {
   it('sends nothing without Langfuse configured', async () => {
     vi.stubEnv('LANGFUSE_PUBLIC_KEY', '')
     await recordMailSuggestionOutcome(record())
-    expect(api.batch).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

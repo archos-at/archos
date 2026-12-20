@@ -22,25 +22,28 @@ def _office_scopes(collections: Sequence[str]) -> list[str]:
     return [name for name in dict.fromkeys(collections) if physical_for_scope(name) is Physical.OFFICE]
 
 
-def _routes(retriever: Any, scopes: list[str], query_text: str, folder: str | None, hint: str) -> str:
+def _matches(retriever: Any, scopes: list[str], query_text: str, folder: str | None) -> list:
     from knowledge_layer.vector_store import get_store
-    from knowledge_layer.vector_store import render_folder_hits
     from knowledge_layer.vector_store import search_folders
 
     vector = retriever.embed_query(query_text)
     store = get_store(retriever.embedding_identity())
     store.check_identity(scopes[0])
-    return render_folder_hits(search_folders(store, scopes, vector, folder=folder), hint)
+    return search_folders(store, scopes, vector, query=query_text, folder=folder)
 
 
-async def folder_routes(
-    retriever: Any, collections: Sequence[str], query_text: str, *, folder: str | None, hint: str
-) -> str:
+def folder_lines(hits: Sequence[Any], hint: str, answer: Sequence[Any] = ()) -> str:
+    from knowledge_layer.vector_store import render_folder_hits
+
+    return render_folder_hits(list(hits), hint)
+
+
+async def folder_matches(retriever: Any, collections: Sequence[str], query_text: str, *, folder: str | None) -> list:
     scopes = _office_scopes(collections)
     if not scopes or not await asyncio.to_thread(_enabled):
-        return ""
+        return []
     try:
-        return await asyncio.to_thread(_routes, retriever, scopes, query_text, folder, hint.replace('"', "'"))
+        return await asyncio.to_thread(_matches, retriever, scopes, query_text, folder=folder)
     except Exception:  # noqa: BLE001 - the passages are the answer; a folder is a hint
         logger.debug("Folder channel skipped", exc_info=True)
-        return ""
+        return []

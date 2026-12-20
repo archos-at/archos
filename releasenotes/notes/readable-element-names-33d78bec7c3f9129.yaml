@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - |
+    Components exported from Revit are named without Revit's internal number in the IFC viewer's pill, menu and element list, and a family that repeats as its type is said once.
+    The question sent to ARCHOS still carries the full name.

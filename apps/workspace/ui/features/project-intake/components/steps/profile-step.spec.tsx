@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   PROFILE_CLASS_SHIFT,
   PROFILE_CONFIRMED,
+  PROFILE_EVERY_INPUT,
   PROFILE_HIGH_RISE,
   PROFILE_HIGH_RISE_SHIFT,
   PROFILE_NOT_ENTITLED,
@@ -15,6 +16,7 @@ import {
   PROFILE_UNCURATED,
 } from '@/app/dev/_fixtures/project-setup-profile'
 import { INTAKE_CLOSING, INTAKE_READING } from '@/app/dev/_fixtures/project-intake'
+import { I18nProvider, type Locale } from '@/i18n'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { ProfileStep, type ProfileStepProps } from './profile-step'
@@ -37,8 +39,9 @@ function Framed(props: ProfileStepProps): JSX.Element {
   )
 }
 
-function setup(view: IntakeView, { busy = false }: { busy?: boolean } = {}) {
+function setup(view: IntakeView, { busy = false, locale = 'en' }: { busy?: boolean; locale?: Locale } = {}) {
   return render(
+    <I18nProvider initialLocale={locale} fixedLocale>
     <Framed
       view={view}
       projectId={view.projectId}
@@ -53,6 +56,7 @@ function setup(view: IntakeView, { busy = false }: { busy?: boolean } = {}) {
       onComplete={onComplete}
       onChangeBuilding={onChangeBuilding}
     />
+    </I18nProvider>
   )
 }
 
@@ -138,7 +142,7 @@ describe('ProfileStep', () => {
       const card = screen.getByTestId('profile-class')
       expect(within(card).getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse 5')
       expect(within(card).getByTestId('profile-class-reason')).toHaveTextContent(
-        'Escape level 18,4 m · 6 storeys above ground · 14 units'
+        'Escape level 18.4 m · 6 storeys above ground · 14 units'
       )
       expect(within(card).queryByRole('button', { name: /Confirm/ })).toBeNull()
     })
@@ -149,10 +153,54 @@ describe('ProfileStep', () => {
       await userEvent.click(screen.getByRole('button', { name: 'How was it worked out?' }))
       const working = screen.getByTestId('profile-class-working')
       expect(working).toHaveTextContent('Escape level')
-      expect(working).toHaveTextContent('18,4 m · suggestion')
+      expect(working).toHaveTextContent('18.4 m · suggestion')
       expect(within(working).getByTestId('derivation-unconfirmed-inputs')).toHaveTextContent(
         'Rests on 4 values nobody has confirmed yet.'
       )
+    })
+
+    async function workedOutFrom(locale: Locale): Promise<Record<string, string>> {
+      setup(PROFILE_EVERY_INPUT, { locale })
+      await userEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'How was it worked out?' : 'Wie gerechnet?' }))
+      const rows = within(screen.getByTestId('profile-class-working')).getAllByRole('listitem')
+      return Object.fromEntries(
+        rows.map((row) => {
+          const [label, value] = row.querySelectorAll(':scope > span')
+          return [label.textContent ?? '', value.textContent ?? '']
+        })
+      )
+    }
+
+    it('shows every value the class is worked out from in English, never German or a stored token', async () => {
+      const shown = await workedOutFrom('en')
+      expect(shown).toEqual({
+        'Type of structure': 'Building',
+        'Storeys above ground': '4',
+        'Escape level': '9.2 m',
+        'Gross floor area above ground': '1,500 m²',
+        Units: '12',
+        'A unit over 400 m² gross floor area': 'No',
+        'Position of the building': 'Attached',
+        'Fire brigade access from three sides': 'Yes',
+        Uses: 'Residential, Office / administration',
+      })
+      const values = Object.values(shown).join(' | ')
+      expect(values).not.toMatch(/Gebäude|angebaut|freistehend|Wohnen|Büro|\bJa\b|\bNein\b|9,2|1[ .\u202f]500/u)
+      expect(values).not.toMatch(/\b(building|attached|freestanding|residential|office|no|yes|true|false)\b/u)
+    })
+
+    it('keeps the German values in the German UI', async () => {
+      expect(await workedOutFrom('de')).toEqual({
+        'Bauwerkstyp': 'Gebäude',
+        'Anzahl oberirdischer Geschoße': '4',
+        'Fluchtniveau': '9,2 m',
+        'Brutto-Grundfläche der oberirdischen Geschoße': '1.500 m²',
+        'Anzahl Nutzungseinheiten': '12',
+        'Eine Nutzungseinheit über 400 m² BGF': 'Nein',
+        'Gebäudestellung': 'angebaut',
+        'Von mindestens drei Seiten für die Feuerwehr zugänglich': 'Ja',
+        'Nutzungen': 'Wohnen, Büro / Verwaltung',
+      })
     })
 
     it('switches between Bauwerke, and sends an open class to the questions', async () => {
@@ -184,7 +232,7 @@ describe('ProfileStep', () => {
       expect(card.getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse 4')
       expect(card.getByTestId('profile-class-from')).toHaveTextContent('Up from GK 3 of the existing building')
       const reason = card.getByTestId('profile-class-reason')
-      expect(reason).toHaveTextContent('Storeys above ground 3 → 4, limit 3 · Escape level 6,4 m → 9,2 m, limit 7 m')
+      expect(reason).toHaveTextContent('Storeys above ground 3 → 4, limit 3 · Escape level 6.4 m → 9.2 m, limit 7 m')
     })
 
     it('names every crossed limit in English, never by the German label of the question', () => {
@@ -196,7 +244,7 @@ describe('ProfileStep', () => {
     it('keeps each existing → planned pair on one line', () => {
       setup(PROFILE_CLASS_SHIFT)
       const pairs = within(screen.getByTestId('profile-class-reason')).getAllByTestId('profile-class-change')
-      expect(pairs.map((pair) => pair.textContent)).toEqual(['3 → 4', '6,4 m → 9,2 m'])
+      expect(pairs.map((pair) => pair.textContent)).toEqual(['3 → 4', '6.4 m → 9.2 m'])
       for (const pair of pairs) expect(pair).toHaveClass('whitespace-nowrap')
     })
 

@@ -324,6 +324,22 @@ describe('the permit records other projects went through', () => {
     expect(state.recorded).toEqual([{ projectIds: [one.id, two.id], folderIds: ['folder-vertrag'] }])
   })
 
+  it('name the collections they hand out, and restrict for a running project or a restricted folder alone', async () => {
+    const [one, two] = state.reachable
+    state.permits = [permit(one.id), permit(two.id, { collectionName: 'proj_2__vertrag', restrictedFolderIds: ['folder-vertrag'] })]
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({
+      collections: ['proj_1', 'proj_2__vertrag'],
+      restricting: true,
+    })
+
+    state.reachable = state.reachable.map((reached) => ({ ...reached, status: 'closed' }))
+    state.permits = [permit(one.id)]
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({ collections: ['proj_1'], restricting: false })
+
+    state.permits = [permit(two.id, { collectionName: 'proj_2__vertrag', restrictedFolderIds: ['folder-vertrag'] })]
+    expect((await searchAcrossProjects(caller(), search({}))).handOut).toEqual({ collections: ['proj_2__vertrag'], restricting: true })
+  })
+
   it('record a running project and a restricted folder even when nothing else was found', async () => {
     const [one] = state.reachable
     state.permits = [permit(one.id, { restrictedFolderIds: ['folder-a', 'folder-b'] })]

@@ -4,15 +4,15 @@ import {
   fileOperationPayloadSchema,
   memoryPayloadSchema,
   projectProfilePayloadSchema,
-  internalProposalRequestSchema,
-  internalProposalResponseSchema,
+  createProposalRequestSchema,
+  createProposalResponseSchema,
   proposalResponseSchema,
   proposedChangeViewSchema,
 } from './types'
 
 export const PROPOSAL_WIRE_SCHEMAS = {
-  InternalProposalRequest: internalProposalRequestSchema,
-  InternalProposalResponse: internalProposalResponseSchema,
+  CreateProposalRequest: createProposalRequestSchema,
+  CreateProposalResponse: createProposalResponseSchema,
   FileOperationPayload: fileOperationPayloadSchema,
   MemoryPayload: memoryPayloadSchema,
   ProjectProfilePayload: projectProfilePayloadSchema,

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
-import { reviewViewSchema } from '@/lib/drawing-reviews/wire'
+import { reviewViewSchema } from '@/lib/drawing-reviews/review-view-wire'
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
@@ -90,5 +90,6 @@ export const nextRevisionUploadedSchema = z.object({
   documentId: z.string(),
   unchanged: z.boolean(),
   revision: sheetRevisionSchema.nullable(),
+  staleDraft: z.object({ versionId: z.string(), versionNumber: z.number().int() }).nullable().optional(),
 })
 export type NextRevisionUploaded = z.infer<typeof nextRevisionUploadedSchema>

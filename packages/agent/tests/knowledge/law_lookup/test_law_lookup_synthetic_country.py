@@ -45,7 +45,7 @@ def _upstream() -> Upstream:
 
 
 async def test_a_turn_in_xa_reads_the_provision_from_its_gazette():
-    case = Case("xa", {"question": "How high may a building in Xanadu be?", "instrument": "§ 2 Building Code"})
+    case = Case("xa", {"instrument": "Building Code", "provisions": ["§ 2"]})
 
     result = await run_law_lookup(case, _upstream(), turn_record=XA_GAZETTE)
 
@@ -56,7 +56,7 @@ async def test_a_turn_in_xa_reads_the_provision_from_its_gazette():
 
 
 async def test_a_provision_the_gazette_does_not_hold_is_a_miss_in_its_own_words():
-    case = Case("xa-miss", {"question": "What does § 9 say?", "instrument": "§ 9 Building Code"})
+    case = Case("xa-miss", {"instrument": "Building Code", "provisions": ["§ 9"]})
 
     result = await run_law_lookup(case, _upstream(), turn_record=XA_GAZETTE)
 
@@ -88,7 +88,7 @@ def _code_use(value: str):
     ],
 )
 async def test_a_passage_from_the_gazette_finds_its_work_by_a_scheme_only_records_name(declares, carried, work):
-    case = Case("xa-numbered", {"question": "How high may a building in Xanadu be?", "instrument": "§ 2 Building Code"})
+    case = Case("xa-numbered", {"instrument": "Building Code", "provisions": ["§ 2"]})
     upstream = Upstream(responses={_NUMBERED_URL: {"content_type": "text/html; charset=utf-8", "body": _PAGE}})
 
     result = await run_law_lookup(case, upstream, turn_record=_numbered(declares), uses=(_code_use(carried),))

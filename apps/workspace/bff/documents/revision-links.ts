@@ -141,3 +141,25 @@ export function changeSummaryAgainst(summary: RevisionLinks['changeSummary'], ol
   if (!summary || summary.basis === 'previous') return null
   return summary.basis.id === olderId ? summary.text : null
 }
+
+export const COMPARED_CHANGE_LINES = 5
+
+export interface ComparedChange {
+  olderDocumentId: string
+  differences: number
+  lines: readonly string[]
+}
+
+/** On a drawing the comparison laid on the revision before, what it found is what changed; the summaries of the two only guessed. */
+export function withComparedChange(links: RevisionLinks | null, ownId: string, compared: ComparedChange | null): RevisionLinks | null {
+  if (!compared || compared.differences === 0) return links
+  const known = [...(links?.supersedes ?? []), ...(links?.history ?? [])]
+  const summarized = links?.changeSummary?.basis
+  if (summarized && summarized !== 'previous') known.push(summarized)
+  const ref = known.find((candidate) => candidate.id === compared.olderDocumentId)
+  const basis: RevisionRef | 'previous' | null = compared.olderDocumentId === ownId ? 'previous' : ref ? { id: ref.id, filename: ref.filename } : null
+  const lines = compared.lines.slice(0, COMPARED_CHANGE_LINES)
+  const changeSummary = basis && lines.length > 0 ? { text: lines.map((line) => `- ${line}`).join('\n'), basis } : null
+  if (!links && !changeSummary) return null
+  return { ...(links ?? EMPTY_REVISION_LINKS), changeSummary }
+}

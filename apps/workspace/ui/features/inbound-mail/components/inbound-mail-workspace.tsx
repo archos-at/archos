@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ProjectSectionActions, ProjectSectionBack, useSectionBackSlot } from '@/components/shell/project-section-frame'
 import { PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useMounted } from '@/hooks/use-mounted'
 import { useTranslations } from '@/i18n'
 import {
   INBOUND_MAIL_DECISION_MAX_MAILS,
@@ -127,6 +128,7 @@ export function InboundMailWorkspace({
   const [focusTarget, setFocusTarget] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(() => now ?? Date.now())
   const lastReload = useRef(initialList ? Date.now() : 0)
+  const mounted = useMounted()
   const { enabled: shortcutsOn } = useShortcutsPreference()
   const [closedNoticeHidden, setClosedNoticeHidden] = useState(false)
   const [addressOpen, setAddressOpen] = useState(false)
@@ -158,14 +160,16 @@ export function InboundMailWorkspace({
     lastReload.current = Date.now()
     try {
       const page = await client.list(projectId, { status, outcome: outcome ?? undefined, limit: INBOUND_MAIL_LIST_LIMIT })
+      if (!mounted.current) return null
       setList({ kind: 'ready', ...page })
       if (now === undefined) setNowMs(Date.now())
       return page
     } catch {
+      if (!mounted.current) return null
       setList((current) => (current.kind === 'ready' ? current : { kind: 'error' }))
       return null
     }
-  }, [client, projectId, status, outcome, now])
+  }, [client, projectId, status, outcome, now, mounted])
 
   const firstFilter = useRef(`${status}:${outcome ?? ''}`)
   useEffect(() => {

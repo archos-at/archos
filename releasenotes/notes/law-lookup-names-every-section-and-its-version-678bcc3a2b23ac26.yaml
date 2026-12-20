@@ -1,0 +1,18 @@
+---
+# area: building-law
+# date: 2026-12-18
+fixes:
+  - >
+    When you ask for several sections of a law at once, every one comes back,
+    or the answer names the one it could not find and why. Before, a third
+    section could go missing without a word.
+  - >
+    Every section quoted from a law says the day of its version and whether
+    that version is in force today. When you name a law by an older year, such
+    as a 2020 ordinance a 2023 one replaced, the answer says it reads the
+    newer law instead.
+  - >
+    A law named with its state in the title, such as „Bautechnikverordnung
+    Vorarlberg", or by a short name the binding data knows, is now found. When
+    a law still cannot be found, the answer shows the request to send with the
+    title filled in.

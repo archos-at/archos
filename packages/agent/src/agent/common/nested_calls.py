@@ -15,9 +15,10 @@ Refusal = Callable[[str, Any], str | None]
 class Grounded:
     text: str
     sources: tuple[str, ...] = ()
+    artifact: Any = None
 
 
-Grounder = Callable[[str, str, Any], Awaitable[Grounded]]
+Grounder = Callable[[str, str, Any, Any], Awaitable[Grounded]]
 
 _refusal: ContextVar[Refusal | None] = ContextVar("nested_call_refusal", default=None)
 _grounder: ContextVar[Grounder | None] = ContextVar("nested_call_grounder", default=None)
@@ -46,6 +47,6 @@ def refusal_of(name: str, args: Any) -> str | None:
     return refusal(name, args) if refusal is not None else None
 
 
-async def ground(name: str, text: str, artifact: Any = None) -> Grounded:
+async def ground(name: str, text: str, artifact: Any = None, args: Any = None) -> Grounded:
     grounder = _grounder.get()
-    return await grounder(name, text, artifact) if grounder is not None else Grounded(text)
+    return await grounder(name, text, artifact, args) if grounder is not None else Grounded(text, artifact=artifact)

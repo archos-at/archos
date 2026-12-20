@@ -375,7 +375,48 @@ freed for the next read rather than handing it back, which the reserve covers.
 
 A law text is cut by its numbered clauses, an office document by its headings
 (sections), a page without either whole; a captioned table is its own passage
-under its caption, a drawing region one passage each. A passage and its header
+under its caption, a drawing region one passage each. A table without a caption
+belongs to the clause or section it stands in: it carries that `clause_id` and
+path and follows its text. Above the first clause it belongs to none and opens
+with „[TABLE from page n]“. A word broken at a line end inside a cell is joined. The footnotes that close a
+table („(6) Laubhölzer … sind zulässig;“, a row whose other cells are empty) stand under it as lines, in every
+part they fall in. Values stacked in two or more cells of one row, one of them a placeholder („1“ over „--“
+beside „--“ over „je ≤ 400“), are rows of their own; stacked values without a placeholder („REI 30“ over
+„EI 30“) stay one row and read „REI 30 / EI 30“: a line under another is a value of its own when both open
+with a number, a comparison sign or a class („REI“, „A2“, „E 30-C“), the upper one does not run on („und“,
+„mit“, a comma, a lowercase word that is no unit), and the lower one would have fit beside the upper one or
+both are values alone (`reader/src/stack.rs`); a line set lower for want of room stays joined by a space. A
+value cell that spans several columns of a body row (Tabelle 2b 10 Außentreppen, across the four GK 5
+columns) stands in each of them, when the row has its label and the grid has one row with a value of its own
+in every column; a form drawn on a fine grid, a heading across the row, a row without a label and a group
+heading that starts in the label columns („4 | Wände und Türen“ in Tabelle 5, where the header's first cell
+spans the number and the name) keep it in the first column it covers (`tables::spread`, `label_width`). A label cell that stacks sub-items, each opening with
+its number or a dash („1.2.1 Gesamtsystem oder“, „1.2.2 Einzelkomponenten“, „- Außenschicht“), is a row per
+sub-item: each value line goes to the sub-item whose lines it stands beside, so „B-d1 (1)“ and „A2-d1 (2)“
+land in the rows of Gesamtsystem and Außenschicht; a value line between two sub-items keeps the row whole
+(`cell::banded`). A row the PDF draws without the column rules of the rows above it, one cell from the first
+column to the last, takes its text apart at those columns when no word crosses a column edge (`tables::parted`:
+Tabelle 1a 1.3 Vorhangfassaden); a sentence or a heading across the row stays in its first cell. A column rule the PDF draws in pieces, with a gap beside a
+line that spans the row and no rule across at either end, is one rule (`tables::bridged`), so the values
+under it stay in their columns. A lowered run („fl“ in „Cfl-s1“, „ROOF“ in „BROOF“) reads in its line even
+when a raised footnote number („(6)“) stands beside it (`text::risen`). A small „2“ or „3“ raised right
+behind a unit („m“, „cm“, „mm“, „dm“, „km“) reads as its power, „1.200 m²“, in text and in drawings
+(`text::Piece::powers`); after any other word a raised digit stays a plain digit. An explanatory note with
+five or more „Zu Punkt 7.8.11: …“ headings is cut by those headings, each passage
+named by the Punkt it explains; a heading that names several Punkte („Zu den Punkten 7.8.12 und 7.8.13“, „7.8.7 bis 7.8.10“, a comma list, „sowie“) keeps the first as `clause_id` and lists every one in `clause_ids` (a range expands to its members at the same depth, at most 60), which `read_passage` matches beside `clause_id` and the header of the embedded text names. Lines that repeat at the top or bottom margin of most pages (a document header, „Seite 57 von 59“, a document number, digits ignored) are no text, so a clause's last page is the page of its last content line. A „Seite 2 von 2“ is
+no text on any page. A heading set over several lines is one title, in the clause
+and in the path of everything below it: it takes the next lines of its own block
+in its own size and weight, up to 6, when it stands out from the body text, when
+its own sub-clause follows, or when it has the block to itself; a run that ends
+like a sentence is text. A word broken at a line end is joined, and a hyphen the
+document also writes before a space („Rauch- und Wärmeabzug“) stays. A clause's passage holds only its own text: from
+a line that opens another clause (a „Zu Punkt“ heading of another Punkt, or a
+numbered heading that sorts between this clause and the next one found) to the
+next clause, the text is a passage without a clause. A passage spans at most
+`passages::MAX_PASSAGE_PAGES` (4) pages and names the pages its own text is on,
+never those of the whole clause or table it is part of; `read_passage` looks
+back 8 pages from the pages it is asked for, so it finds a passage on every page
+the passage spans (`test_read_passage_ranges.py` holds the two numbers together). A passage and its header
 (`file_name`, the clause or heading path, the page, `doc_class`) stay within
 1,024 `cl100k_base` tokens, and a section's parts within 640, with the heading
 path opening each part. What is longer is cut by `text-splitter` (`split.rs`) at
@@ -387,7 +428,35 @@ overlap by whole sentences, up to 128 tokens (96 in a section). A table is cut
 between rows into parts of at most 1,600 characters, every part repeating the
 head rows and the caption with „(Teil n von m)“; a row longer than a part stays
 whole unless it alone passes the token limit. `text-splitter` keeps no unit
-whole and repeats no head, so the rows are packed by `table.rs`.
+whole and repeats no head, so the rows are packed by `table.rs`. A read joins the
+parts again, with the head once and the footnote rows as lines under the table
+(`knowledge_layer/read_passage/tables.py`).
+
+A change list marks its changes in colour and says so in its own text: the OIB's
+„Änderungen zu …“ PDFs state „blau = inhaltliche Änderung gegenüber Ausgabe April
+2019, grün = editorielle Änderung“. The reader keeps the colour of every glyph
+that is not black or grey as runs on its line (`reader::Tint`), and the cutter
+reads a document that states that legend as a change list (`passages/src/marks.rs`):
+the most used blue of its lines is a content change, the most used green an
+editorial one, so a cover in another blue marks nothing, and a run that is only a
+web address is a link, not a change. Both colours must be written somewhere in the
+document, or none of it is read for marks. A table keeps its colours cell by cell
+(`reader::Table::tints`, carried through every row, part and caption by
+`reader::Tinted`), and a page cut whole because the list has no Punkte, as in
+the Begriffsbestimmungen and the Zitierte Normen, keeps them line by line; the
+running header and footer repeated on every page and the page that states the
+legend mark nothing; the legend page's colours are taken off before the cut, so a
+clause or table that runs on from it keeps the marks of its next page. Each passage cut from its text carries
+`change_marks` (`start`, `end` in characters of `text`, `kind` `content` or
+`editorial`, an empty list where nothing is marked) and `changes_against` (the
+edition the legend names); a passage of another document carries neither field,
+and so does a passage of a page read from its picture, whose colours cannot be
+read: a page with no glyphs, or one transcribed over garbled glyphs, which the
+transcript's page records as holding none. Nothing is
+struck through in these PDFs, so deleted text is not in the passages. The cut
+text is the same with or without the colours, so `CUT_VERSION` stays: a change
+list read before carries no marks until it is read again (the operator's
+`files_read_again.py` below), and until then its print says the marks are not in its text.
 
 `passages::CUT_VERSION` names how passages are cut, and the version a
 document's passages were cut by is kept beside it (`files.document.shown_cut`).
@@ -399,7 +468,7 @@ answer still current and asks again only what an older version of a step gave
 same round (a move, a rename) is cut again from its kept page reads. Every other document
 cut by an older version is cut again by the service's own sweep
 (`read/recut.rs`), so after a deploy that raised it the index holds both cuts
-only until the sweep is through:
+only until the sweep is through (for the base corpus too: a write into `base_corpus` also deletes the older points of the same `file_name` that carry no `document_id`, in `base_corpus` and the legacy `oib_knowledge`, which the retired Python ingest wrote and the document-id match never reached; an office scope keeps them, as names repeat across folders):
 
 - It works only while no read is queued or running, a batch of 4 documents at a
   time, one after the other, and rests a minute when it finds nothing or a
@@ -424,6 +493,7 @@ only until the sweep is through:
   ends the service cannot keep a replica restarting.
   `files_documents_outdated_cut` ([metrics](../observability/metrics.md#the-file-service))
   counts both, and every batch logs how many it cut, skipped and left for later.
+- A document read before screening existed (`screened` NULL, as the base corpus's older files) is cut again like any other and recorded as `unchecked`; one without `learned` is skipped as `kept_reads_missing`. A document holding passages of an older cut that the sweep does not take (a read queued or running, or its shown file or round not the declared one) shows as `unswept`, so no document stays on an older cut unseen.
 
 ---
 

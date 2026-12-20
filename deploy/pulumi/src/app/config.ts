@@ -283,6 +283,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     sref("INTERNAL_API_TOKEN"),
     sref("FILES_CALLBACK_TOKEN"),
     ...filesCallerEnv("web"),
+    ...codeRunnerEnv(w.codeRunnerUrl),
     sref("ADMIN_TOKEN"),
     sref("CORPUS_EXPORT_TOKEN"),
     sref("INBOUND_MAIL_SIGNING_KEYS"),

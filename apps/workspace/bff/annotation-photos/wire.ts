@@ -32,7 +32,7 @@ export type PhotoRefusal = (typeof PHOTO_REFUSALS)[number]
 export const photoIdsSchema = z
   .array(z.string().guid())
   .max(MAX_PHOTOS_PER_MESSAGE)
-  .describe('Photos you uploaded with annotation-photo-upload on this document and have not sent yet; they go with this message.')
+  .describe('Photos you uploaded with issue-comment-change `act: photo-add` on this document and have not sent yet; they go with this message.')
 
 export const annotationPhotoViewSchema = z.object({
   id: z.string(),

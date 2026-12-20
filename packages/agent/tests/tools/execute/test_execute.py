@@ -16,6 +16,7 @@ from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common.stored_file import StoredFile
+from agent.common.tool_facts import collecting_facts
 from agent.tools.documents.draft_store import DERIVED_FROM_KEY
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
@@ -236,7 +237,7 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
     async def resolve(name: str) -> Resolved:
         return Resolved("Plan.pdf", "proj_abc", Target(document_id, "Plan.pdf", "proj_abc"))
 
-    def locate(collection, name, headers, document_id=None):
+    def locate(collection, name, headers, document_id=None, version=None):
         located.append(document_id)
         return StoredFile(ORGANISATION, FILE_ID)
 
@@ -252,7 +253,6 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
 
 
 async def test_a_named_document_reports_its_collection(store, monkeypatch) -> None:
-    from agent.knowledge import restricted_use
     from agent.tools.look.resolve import Resolved
 
     async def resolve(name: str) -> Resolved:
@@ -263,19 +263,15 @@ async def test_a_named_document_reports_its_collection(store, monkeypatch) -> No
     monkeypatch.setattr(
         run,
         "locate_stored_file",
-        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, FILE_ID),
+        lambda collection, name, headers, document_id=None, version=None: StoredFile(ORGANISATION, FILE_ID),
     )
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     seen: list[dict] = []
     _runner(monkeypatch, _ok({}), seen)
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.pdf"])
-    finally:
-        restricted_use._call_reads.reset(token)
 
-    assert reads == {"proj_abc_restricted"}
+    assert facts.collections == ["proj_abc_restricted"]
     assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.pdf"]
 
 
@@ -289,11 +285,11 @@ def _documents(monkeypatch: pytest.MonkeyPatch, named: dict[str, tuple[str, str,
     by_key = {f"{collection}/{file_name}": data for collection, file_name, data in named.values()}
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
-    monkeypatch.setattr(
-        run,
-        "locate_stored_file",
-        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, f"{collection}/{name}"),
-    )
+
+    def locate(collection, name, headers, document_id=None, version=None):
+        return StoredFile(ORGANISATION, f"{collection}/{name}")
+
+    monkeypatch.setattr(run, "locate_stored_file", locate)
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: by_key[stored.file_id])
 
 
@@ -431,8 +427,8 @@ class TestDeletingAndDeriving:
     async def test_a_changed_copy_of_a_project_document_records_where_it_came_from(
         self, store, monkeypatch, registry
     ) -> None:
-        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
-            return "proj_p1", "Ordner/Raumbuch.xlsx", b"PK-original", "doc-raumbuch"
+        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None, str]:
+            return "proj_p1", "Ordner/Raumbuch.xlsx", b"PK-original", "doc-raumbuch", ""
 
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, _ok({"/workspace/Raumbuch.xlsx": b"PK-changed"}), [])
@@ -452,8 +448,8 @@ class TestDeletingAndDeriving:
     async def test_a_new_file_of_the_same_type_under_another_name_is_not_a_copy_of_the_input(
         self, store, monkeypatch
     ) -> None:
-        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None]:
-            return "proj_p1", "Raumbuch.xlsx", b"PK", "doc-raumbuch"
+        async def document(name: str, budget: int) -> tuple[str, str, bytes, str | None, str]:
+            return "proj_p1", "Raumbuch.xlsx", b"PK", "doc-raumbuch", ""
 
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, _ok({"/workspace/Flaechen.xlsx": b"PK2"}), [])
@@ -526,21 +522,21 @@ class TestAFiledDraftAPersonChanged:
                 FILED_DOCUMENT_KEY: "doc-1",
                 FILED_VERSION_KEY: "ver-1",
                 FILED_HASH_KEY: "sha256:filed",
-                FILED_STATE_KEY: "approved",
+                FILED_STATE_KEY: "published",
             },
             draft_version=1,
         )
 
     def _project(self, monkeypatch: pytest.MonkeyPatch, content_hash: str, seen: list) -> None:
-        from agent.common.bff_http import SignedEnvelope
-        from agent.tools.execute import project_state
+        from agent.tools.workspace import register as workspace
 
-        def post(payload: dict, envelope: Any) -> dict:
-            seen.append(payload)
-            return {"documentId": "doc-1", "version": {"contentHash": content_hash, "versionNumber": 3}}
+        async def read(name: str, input: dict) -> dict:  # noqa: A002 - the server's argument name
+            seen.append((name, input["id"]))
+            published = {"id": "ver-2", "state": "published", "versionNumber": 2, "contentHash": "sha256:old"}
+            draft = {"id": "ver-3", "state": "draft", "versionNumber": 3, "contentHash": content_hash}
+            return {"documentId": input["id"], "publishedVersionId": "ver-2", "versions": [published, draft]}
 
-        monkeypatch.setattr(project_state, "_envelope", lambda: SignedEnvelope(header="h", signature="s"))
-        monkeypatch.setattr(project_state, "post_document_version", post)
+        monkeypatch.setattr(workspace, "read_operation", read)
 
     async def test_the_run_says_it_worked_on_the_stale_copy(self, store, monkeypatch) -> None:
         await self._filed(store)
@@ -550,7 +546,7 @@ class TestAFiledDraftAPersonChanged:
 
         answer = await run.execute(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
 
-        assert seen == [{"op": "status", "documentId": "doc-1"}]
+        assert seen == [("document-version-get", "doc-1")]
         assert f"note: {DRAFT_ROOT}Raumbuch.xlsx was changed in the project by a person since it was filed" in answer
         assert "(now Fassung 3)" in answer
 
@@ -701,9 +697,32 @@ async def test_a_document_named_for_a_script_is_read_from_the_file_service(store
 
     await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.xlsx"])
 
-    assert [call.path for call in bff.calls] == ["/api/internal/document-file"]
+    assert [call.path for call in bff.calls] == ["/api/internal/document-file", "/api/internal/design-system"]
     assert [(asked.route, asked.path) for asked in service.asked] == [
         ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
     ]
     assert service.asked[0].headers["x-organization-id"] == ORGANISATION
     assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.xlsx"]
+
+
+class TestTheCurrentVersion:
+    def test_the_newest_open_version_wins_over_the_published_one(self) -> None:
+        from agent.tools.execute.project_state import current_version
+
+        listing = {
+            "publishedVersionId": "v1",
+            "versions": [
+                {"id": "v1", "state": "published", "versionNumber": 1},
+                {"id": "v2", "state": "in_review", "versionNumber": 2},
+                {"id": "v3", "state": "draft", "versionNumber": 3},
+            ],
+        }
+        assert current_version(listing)["id"] == "v3"
+
+    def test_without_an_open_version_it_is_the_published_one_and_without_either_nothing(self) -> None:
+        from agent.tools.execute.project_state import current_version
+
+        published = {"id": "v1", "state": "published", "versionNumber": 1}
+        superseded = {"id": "v0", "state": "superseded", "versionNumber": 0}
+        assert current_version({"publishedVersionId": "v1", "versions": [superseded, published]}) == published
+        assert current_version({"publishedVersionId": None, "versions": [superseded]}) == {}

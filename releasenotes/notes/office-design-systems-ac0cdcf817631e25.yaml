@@ -1,0 +1,9 @@
+---
+# area: administration
+# date: 2026-12-15
+features:
+  - >
+    An office can now give the files ARCHOS makes its own look, with its colours,
+    fonts, logo and templates, and give a project a client's look of its own. So
+    far this is done by asking an assistant, ARCHOS or your own; admins hold the new
+    permission "Manage design systems", and project admins choose a project's look.

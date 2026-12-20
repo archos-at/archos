@@ -58,10 +58,6 @@ const ONE_FACT_ONE_WORD: Record<string, string[]> = {
     'files.lifecycle.states.changesRequested',
     'files.lifecycle.versions.changesRequested',
   ],
-  'fassung status: approved': [
-    'files.lifecycle.states.approved',
-    'files.lifecycle.versions.approved',
-  ],
   'fassung status: published': [
     'files.lifecycle.states.published',
     'files.lifecycle.versions.published',

@@ -19,8 +19,8 @@ pub(super) fn tokens(text: &str) -> usize {
     bpe_openai::cl100k_base().count(text)
 }
 
-pub(super) fn parts(text: &str, room: usize) -> Vec<String> {
-    Budget { capacity: room, overlap: OVERLAP }.spans(text).into_iter().filter_map(|span| text.get(span)).map(str::to_owned).collect()
+pub(super) fn spans(text: &str, room: usize) -> Vec<Range<usize>> {
+    Budget { capacity: room, overlap: OVERLAP }.spans(text)
 }
 
 #[derive(Debug, Clone, Copy)]

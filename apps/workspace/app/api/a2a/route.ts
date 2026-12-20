@@ -32,7 +32,7 @@ export const POST = tenantSlotRoute(async (request: Request): Promise<Response> 
 
   const principal = await principalOrRefusal(request, 'a2a')
   if (principal instanceof Response) return principal
-  if (principal.actor !== 'external_agent') {
+  if (principal.credential !== 'person') {
     return Response.json({ error: AGENT_DOOR_REFUSAL, code: 'FORBIDDEN' }, { status: 403 })
   }
 

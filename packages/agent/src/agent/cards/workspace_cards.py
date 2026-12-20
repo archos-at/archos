@@ -68,10 +68,10 @@ DocumentVersionState = Literal[
     "draft",
     "in_review",
     "changes_requested",
-    "approved",
     "published",
     "superseded",
     "rejected",
+    "discarded",
 ]
 
 

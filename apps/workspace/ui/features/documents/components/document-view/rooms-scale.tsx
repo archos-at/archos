@@ -33,15 +33,12 @@ export function ScaleSuggestion({ doubt }: { doubt: ScaleDoubt }): JSX.Element |
   )
 }
 
-export interface ScaleTool {
-  inHand: string | null
-  arm: (tool: 'measure') => void
-}
+export interface ScaleTool { hold: (tool: 'measure') => void }
 
 export function scaleCheck(calibration: ReviewCalibration, tool: ScaleTool | null): CheckScale {
   if (!tool) return null
   return () => {
-    if (tool.inHand !== 'measure') tool.arm('measure')
+    tool.hold('measure')
     calibration.setOpen(true)
   }
 }
@@ -66,7 +63,7 @@ export function RoomsScaleLine({
   if (!asked || !inDoubt(doubt) || !(calibration.shown || calibration.loading)) return null
   const set = tool
     ? (at: number) => {
-        if (tool.inHand !== 'measure') tool.arm('measure')
+        tool.hold('measure')
         calibration.beginSetting(at)
       }
     : null

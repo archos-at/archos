@@ -14,6 +14,7 @@ from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import get_grounding_block
 from agent.common.licensed_text import quotable
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
+from agent.common.turn_budget import without_turn_budget
 
 logger = logging.getLogger(__name__)
 
@@ -24,12 +25,13 @@ def extract_sources_from_tool_result(
     source_id: str | None = None,
     artifact: Any = None,
 ) -> list[SourceEntry]:
-    from agent.common.citation_collector import hits_from_artifact
+    from agent.common.tool_facts import hits_from_artifact
 
     carried = hits_from_artifact(artifact)
     if carried is not None:
         return [_entry_from_hit(hit, tool_name) for hit in carried]
 
+    content = without_turn_budget(content)
     block = get_grounding_block(content)
     if block is not None:
         return [_entry_from_hit(hit, tool_name) for hit in block.hits]
@@ -146,6 +148,9 @@ def _entry_from_hit_fields(hit: GroundingHit, tool_name: str) -> SourceEntry:
         public_url=(hit.public_url or "").strip() or None,
         revision_index=hit.revision.index if hit.revision else None,
         revision_date=hit.revision.date if hit.revision else None,
+        version_id=hit.version.id if hit.version else None,
+        version_number=hit.version.number if hit.version else None,
+        content_hash=hit.version.content_hash if hit.version else None,
     )
 
 

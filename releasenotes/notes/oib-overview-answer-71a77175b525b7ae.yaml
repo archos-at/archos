@@ -1,0 +1,12 @@
+---
+# area: building-law
+# date: 2026-12-18
+improvements:
+  - >
+    Asking what ARCHOS knows about an OIB guideline, such as OIB 2, now gives one overview:
+    each part in the edition that binds at your site, its contents to the last Punkt, one
+    line on how the other edition differs, and the Erläuterungen, Leitfaden and Änderungen
+    to read with it.
+  - >
+    Wherever an answer says an edition is binding in a state, it now names the law that
+    makes it binding there, for every state it lists.

@@ -130,6 +130,82 @@ describe('law and routes', () => {
     })
   })
 
+  it('a commentary interprets the edition that binds: the 2019 Leitfaden where OIB-RL 2 binds in 2019, the 2023 one where 2023 binds', () => {
+    const withGuide = graphFromProposals(
+      parse([
+        ...AUSTRIA,
+        work('oib-rl-2-leitfaden', 'commentary'),
+        edition('oib-rl-2-leitfaden-2019', 'oib-rl-2-leitfaden', '2019-04-12'),
+        edition('oib-rl-2-leitfaden-2023', 'oib-rl-2-leitfaden', '2023-05-25'),
+        {
+          type: 'relation',
+          key: 'leitfaden-on-rl2',
+          relationType: 'interprets',
+          from: { type: 'work', key: 'oib-rl-2-leitfaden' },
+          to: { type: 'work', key: 'oib-rl-2' },
+        },
+      ]),
+    )
+    const guideUses = (leaf: string) =>
+      usesOf(resolveChain(withGuide, leaf, '2026-11-10'), 'work:oib-rl-2-leitfaden').map((use) => [use.editionId, use.role, use.relatedEditionId])
+    expect(guideUses('AT-6')).toEqual([['edition:oib-rl-2-leitfaden-2019', 'interpretation', 'edition:oib-rl-2-2019']])
+    expect(guideUses('AT-9')).toEqual([['edition:oib-rl-2-leitfaden-2023', 'interpretation', 'edition:oib-rl-2-2023']])
+  })
+
+  describe('a Leitfaden a regulation names', () => {
+    const GUIDE_RECORDS = [
+      work('oib-rl-2-leitfaden', 'commentary'),
+      edition('oib-rl-2-leitfaden-2015', 'oib-rl-2-leitfaden', '2015-03-26'),
+      edition('oib-rl-2-leitfaden-2019', 'oib-rl-2-leitfaden', '2019-04-12'),
+      edition('oib-rl-2-leitfaden-2023', 'oib-rl-2-leitfaden', '2023-05-25'),
+      {
+        type: 'relation',
+        key: 'leitfaden-on-rl2',
+        relationType: 'interprets',
+        from: { type: 'work', key: 'oib-rl-2-leitfaden' },
+        to: { type: 'work', key: 'oib-rl-2' },
+      },
+    ]
+    const named = (...relations: object[]) => graphFromProposals(parse([...AUSTRIA, ...GUIDE_RECORDS, ...relations]))
+    const guideUses = (resolved: ResolvedChain) =>
+      usesOf(resolved, 'work:oib-rl-2-leitfaden').map((use) => [use.editionId, use.role, use.relatedEditionId])
+    const inStyria = binds('stmk-leitfaden-2019', 'work:stbtv', 'edition:oib-rl-2-leitfaden-2019', {
+      mode: 'static_reference',
+      validFrom: '2020-09-01',
+      provision: '§ 1 Abs. 1 Z 1 lit. d StBTV 2020',
+    })
+
+    it('binds in the edition it names, through that regulation; a newer edition guides and an older one informs', () => {
+      const resolved = resolveChain(named(inStyria), 'AT-6', '2026-11-10')
+      expect(guideUses(resolved)).toEqual([
+        ['edition:oib-rl-2-leitfaden-2019', 'binding', null],
+        ['edition:oib-rl-2-leitfaden-2023', 'guidance', 'edition:oib-rl-2-leitfaden-2019'],
+        ['edition:oib-rl-2-leitfaden-2015', 'information', 'edition:oib-rl-2-leitfaden-2019'],
+      ])
+      expect(usesOf(resolved, 'work:oib-rl-2-leitfaden')[0].route[1]).toMatchObject({
+        workId: 'work:stbtv',
+        mode: 'static_reference',
+        provision: '§ 1 Abs. 1 Z 1 lit. d StBTV 2020',
+      })
+    })
+
+    it('still only interprets in a Land whose regulation does not name it, and before the naming one is in force', () => {
+      expect(guideUses(resolveChain(named(inStyria), 'AT-9', '2026-11-10'))).toEqual([
+        ['edition:oib-rl-2-leitfaden-2023', 'interpretation', 'edition:oib-rl-2-2023'],
+      ])
+      expect(guideUses(resolveChain(named(inStyria), 'AT-6', '2020-08-31')).map(([, role]) => role)).toEqual(['interpretation'])
+    })
+
+    it('guides from the newest edition a Land binds where two of them bind at once', () => {
+      const both = named(inStyria, binds('stmk-leitfaden-2015', 'work:stbtv', 'edition:oib-rl-2-leitfaden-2015'))
+      expect(guideUses(resolveChain(both, 'AT-6', '2026-11-10'))).toEqual([
+        ['edition:oib-rl-2-leitfaden-2015', 'binding', null],
+        ['edition:oib-rl-2-leitfaden-2019', 'binding', null],
+        ['edition:oib-rl-2-leitfaden-2023', 'guidance', 'edition:oib-rl-2-leitfaden-2019'],
+      ])
+    })
+  })
+
   it('a norm no Land declares here guides in its newest edition only', () => {
     const resolved = resolveChain(graph, 'AT-6', '2026-11-10')
     expect(usesOf(resolved, 'work:oib-rl-6').map((use) => [use.editionId, use.role])).toEqual([
@@ -436,7 +512,7 @@ describe('every kind', () => {
     edition('ma37-e', 'ma37', '2024-01-01'),
     binds('accession', 'work:law', 'edition:treaty-e'),
     binds('directive-is-never-bound', 'work:law', 'edition:epbd-2024'),
-    binds('commentary-is-never-bound', 'work:law', 'edition:commentary-2018'),
+    binds('authority-directive-is-never-bound', 'work:law', 'edition:ma37-e'),
   ])
   const vienna = resolveChain(graphFromProposals(kinds), 'AT-9', '2026-11-10')
   const graz = resolveChain(graphFromProposals(kinds), 'AT-6', '2026-11-10')

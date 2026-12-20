@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - >
+    Scrolling to zoom after panning, or while the pointer drifts slowly, now zooms into what is under the pointer rather than where it was a moment ago.

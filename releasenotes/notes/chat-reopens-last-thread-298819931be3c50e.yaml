@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-15
+fixes:
+  - >
+    Coming back to the chat from another page, or after the page loads again,
+    now opens the chat you last worked in, not an earlier one that only looked
+    newer in the history.

@@ -27,8 +27,8 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'c', scopes: [], session }
-const inProduct: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 const otherOffice: AgentPrincipal = { ...outside, session: { ...session, organizationId: 'org_2', userId: 'user_2' } }
 
 const READABLE = new Set(['p-1'])
@@ -41,7 +41,7 @@ beforeEach(async () => {
   await __setHubTransportForTests(null)
   vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, _name, input) => {
     const id = String((input.params as { id?: string } | undefined)?.id)
-    return READABLE.has(id) ? { body: { project: { id } } } : { refusal: 'project-overview-get was refused (HTTP 403).' }
+    return READABLE.has(id) ? { body: { project: { id } } } : { refusal: 'project-get was refused (HTTP 403).' }
   })
 })
 
@@ -49,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const authInfoFor = (principal: AgentPrincipal): AuthInfo => ({ token: '', clientId: 'c', scopes: [], extra: { principal, mode: 'search' } })
+const authInfoFor = (principal: AgentPrincipal): AuthInfo => ({ token: '', clientId: 'c', scopes: [], extra: { principal } })
 
 function modernRequest(method: string, params: Record<string, unknown>, signal?: AbortSignal): Request {
   return new Request('https://app.example.test/api/mcp', {
@@ -163,7 +163,7 @@ describe('listening to a project', () => {
 
 describe('capabilities', () => {
   async function capabilitiesOf(principal: AgentPrincipal, era: 'modern' | 'legacy') {
-    const server = buildMcpServer(principal, 'search', era)
+    const server = buildMcpServer(principal, era)
     return server.server.getCapabilities()
   }
 

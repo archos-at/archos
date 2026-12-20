@@ -100,7 +100,7 @@ export default async function ProjectLayout({
           }}
         >
           <ProjectStatusBanner />
-          <FilePreviewBridge>
+          <FilePreviewBridge side={id}>
             {/* A file dropped on any page of the project lands in its Dateien;
                 a closed project takes none, and a reader who may only read at
                 its root is told so. */}

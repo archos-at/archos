@@ -110,7 +110,7 @@ export const projectSiteSetBodySchema = z
       .string()
       .regex(/^[a-z]{2}-[a-z0-9-]{2,30}:[A-Za-z0-9._-]{1,64}$/)
       .optional()
-      .describe('From site-resolve.'),
+      .describe('From knowledge-get `view: site`.'),
     typed: z
       .string()
       .trim()

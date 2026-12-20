@@ -10,6 +10,7 @@ import {
   foldScene,
   mockupCitations,
   mockupScene,
+  retriedCallScene,
   singleReadCitations,
   singleReadScene,
 } from '@/test-utils/work-list-scenes'
@@ -58,6 +59,17 @@ describe('ChatThinking', () => {
         />
       )
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent('1 call failed')
+    })
+
+    test('a failed call the turn made good by trying again warns of nothing', () => {
+      render(
+        <ChatThinking
+          steps={foldScene(retriedCallScene())}
+          citations={failedCallCitations()}
+          isThinking={false}
+        />
+      )
+      expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
     })
 
     test('no warning while the turn works', () => {

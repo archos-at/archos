@@ -34,12 +34,21 @@ async function everyoneOpens(organizationId: string, people: readonly string[], 
   return true
 }
 
+export async function askedInProject(organizationId: string, conversationId: string): Promise<string | null> {
+  return (await readConversationRow(organizationId, conversationId)).projectId
+}
+
 export async function audienceReach(session: AuthorizedSession, conversationId: string): Promise<AudienceReach> {
   const [audience, chat] = await Promise.all([
     readConversationRow(session.organizationId, conversationId),
     listChatProjects(session, 'newest'),
   ])
   return reachOver(session, conversationId, audience, chat)
+}
+
+export async function personReach(session: AuthorizedSession): Promise<AudienceReach> {
+  const reach = otherProjectsOf('external', null, true)
+  return { projects: await listChatProjects(session, 'newest'), restrictedFolders: reach.restrictedFolders, version: null, ownProjectId: null }
 }
 
 export async function audienceReachAmong(

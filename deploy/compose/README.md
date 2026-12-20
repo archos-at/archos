@@ -126,8 +126,8 @@ Services started:
 The compose files pass these variables into the UI container:
 
 - `REQUIRE_AUTH`: Set to `true` to require WorkOS AuthKit login, or `false` (default) for anonymous access.
-- `BACKEND_URL`: The backend's `api` role for the UI container: every HTTP call (default `http://api:8000`).
-- `BACKEND_CHAT_URL`: The backend's `chat` role, which the UI container's gateway dials for the WebSocket alone (default `http://chat:8000`). Required, with no fallback to `BACKEND_URL`.
+- `BACKEND_URL`: The backend's `api` role for the UI container: every other HTTP call (default `http://api:8000`).
+- `BACKEND_CHAT_URL`: The backend's `chat` role, which the UI container dials for the WebSocket and for a design system's sample files, the one tier that reaches the code runner (default `http://chat:8000`). Required, with no fallback to `BACKEND_URL`.
 - `WORKOS_CLIENT_ID`: WorkOS client ID (required when `REQUIRE_AUTH=true`).
 - `WORKOS_API_KEY`: WorkOS API key (required when `REQUIRE_AUTH=true`).
 - `WORKOS_REDIRECT_URI`: AuthKit callback URL, e.g. `http://localhost:3000/api/auth/callback` (required when `REQUIRE_AUTH=true`).

@@ -4,7 +4,7 @@ interface ProxyRoute {
   shape: readonly string[]
 }
 
-const PROXY_ROUTES: readonly ProxyRoute[] = [{ method: 'GET', shape: ['data_sources'] }]
+export const PROXY_ROUTES: readonly ProxyRoute[] = [{ method: 'GET', shape: ['data_sources'] }]
 
 function matches(route: ProxyRoute, method: string, path: readonly string[]): boolean {
   if (route.method !== method || route.shape.length !== path.length) return false

@@ -224,6 +224,10 @@ def _model(wire: Wire, *, streaming: bool, zero_retention: bool = True):
     )
 
 
+def _unquoted(text: str) -> str:
+    return text.replace("\\n> ", "\\n").replace("\n> ", "\n")
+
+
 def _turn_messages(block: str) -> list:
     return [
         SystemMessage(content="Du bist eine Kollegin im Planungsbüro."),
@@ -252,10 +256,10 @@ async def test_licensed_text_reaches_only_the_wire_and_every_reply_is_capped(str
     caplog.set_level(logging.DEBUG)
     wire, recorder, messages, reply = await _turn(licence=TERMS, streaming=streaming)
 
-    assert SHINGLE in _all_text(wire.bodies[0]), "the provider must read the passage inside the call"
-    assert SHINGLE not in recorder.text, "a callback (Langfuse, the runtime's spans) saw the licensed text"
-    assert SHINGLE not in _serialised(messages), "the checkpointed messages hold the text"
-    assert SHINGLE not in caplog.text
+    assert SHINGLE in _unquoted(_all_text(wire.bodies[0])), "the provider must read the passage inside the call"
+    assert SHINGLE not in _unquoted(recorder.text), "a callback (Langfuse, the runtime's spans) saw the licensed text"
+    assert SHINGLE not in _unquoted(_serialised(messages)), "the checkpointed messages hold the text"
+    assert SHINGLE not in _unquoted(caplog.text)
     assert longest_licensed_run(recorder.text) <= CAP
     assert longest_licensed_run(str(reply.content)) <= CAP
     assert licensed_text.CAP_MARKER in reply.content
@@ -267,8 +271,8 @@ async def test_licensed_text_reaches_only_the_wire_and_every_reply_is_capped(str
 async def test_positive_control_an_unmarked_passage_is_seen_by_the_same_recorders():
     wire, recorder, messages, reply = await _turn(licence=None)
 
-    assert SHINGLE in recorder.text
-    assert SHINGLE in _serialised(messages)
+    assert SHINGLE in _unquoted(recorder.text)
+    assert SHINGLE in _unquoted(_serialised(messages))
     assert longest_licensed_run(str(reply.content)) > CAP
 
 
@@ -287,7 +291,7 @@ async def test_with_the_flag_off_the_passage_is_listed_and_no_text_is_sent():
     sent = _all_text(wire.bodies[0])
     assert longest_licensed_run(sent) < licensed_text.SHINGLE_CHARS
     assert licensed_text.WITHHELD_NOTE in sent
-    assert "Page: 12" in sent and "Punkt: 4.3" in sent
+    assert "\n[1] 4.3, p.12\n" in sent
 
 
 async def test_a_reference_from_an_earlier_turn_is_not_expanded():
@@ -423,7 +427,7 @@ async def test_an_unattested_licensed_passage_reaches_no_model_even_with_the_fla
     sent = _all_text(wire.bodies[0])
     assert longest_licensed_run(sent) < licensed_text.SHINGLE_CHARS
     assert licensed_text.UNATTESTED_NOTE in sent
-    assert "Page: 12" in sent and "Punkt: 4.3" in sent, "the reference to the place stays"
+    assert "\n[1] 4.3, p.12\n" in sent, "the reference to the place stays"
     assert longest_licensed_run(recorder.text) < licensed_text.SHINGLE_CHARS
 
 
@@ -477,7 +481,7 @@ async def test_the_model_reads_the_passage_whole_and_every_call_sends_the_same_b
         end_grounding_capture(token)
 
     first, second = (_all_text(body) for body in wire.bodies)
-    assert _norm(LICENSED) in _norm(first), "the expanded passage is the whole passage"
+    assert _norm(LICENSED) in _norm(_unquoted(first)), "the expanded passage is the whole passage"
     assert first == second
 
 

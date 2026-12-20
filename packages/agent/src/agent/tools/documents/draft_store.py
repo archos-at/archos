@@ -18,6 +18,7 @@ from langgraph.store.base import Item
 
 from agent.common import is_postgres_dsn
 
+from ..execute.runner_client import WORKSPACE as RUN_WORKSPACE
 from .cards import emit_draft_card
 from .draft_legacy import DRAFT_ROOT
 from .draft_legacy import LEGACY_DRAFT_ROOT
@@ -83,6 +84,13 @@ def modernize_draft_path(path: str) -> str:
     if candidate == legacy_bare.lstrip("/") or candidate.startswith(LEGACY_DRAFT_ROOT.lstrip("/")):
         return DRAFT_ROOT.rstrip("/") + "/" + candidate[len(legacy_bare) :].lstrip("/")
     return path
+
+
+def draft_path(path: str) -> str:
+    candidate = modernize_draft_path(path.strip())
+    if candidate.startswith(RUN_WORKSPACE):
+        return DRAFT_ROOT + candidate[len(RUN_WORKSPACE) :]
+    return candidate
 
 
 def normalize_draft_text(text: str) -> str:
@@ -441,6 +449,10 @@ class DraftBackend(StoreBackend):
                 break
             offset += _PAGE_SIZE
         return files
+
+    async def aread_file(self, file_path: str) -> bytes | None:
+        item = await self._get_store().aget(self._get_namespace(), file_path)
+        return stored_bytes(item.value) if item is not None else None
 
     async def aread_bytes(self, file_path: str) -> tuple[bytes, DraftUsage] | None:
         usage = await self.ausage(file_path)

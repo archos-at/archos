@@ -158,26 +158,35 @@ a pin only with its reason in mind, and change this table with it.
 ### Returning evidence
 
 A producer builds `GroundingHit` records and calls `render_grounding_block`
-(`agent/common/grounding_block.py`, ADR-0061). It never writes `Source:`,
-`Citation:` or `Relevance Score:` lines itself, and never puts a body outside the
-renderer's `<document_content>` fence (`agent/common/passage_fence.py`): that
-fence keeps an instruction inside a document or a filed mail from reading as one.
-A trailer that prints a document's own lines goes through `fence()` too, and code
-that splits rendered text on `--- Result N ---` or `## Trace-Lanes` finds them
-with `passage_fence.unfenced`, or a body spelling them forges a hit. The renderer
-files the records under the bytes it returns, and
-`extract_sources_from_tool_result` reads them back; text it did not render falls
-to the regex parser, which recovers less.
+(`agent/common/grounding_block.py`, ADR-0061). It never writes a document or passage line
+itself. Text from outside that a producer prints in its preamble or trailer (a contents
+list, a matching line, a file name) goes through `quote()` or `named()`
+(`agent/common/quoted_lines.py`): a quoted line starts with `> `, a name stands in double
+quotes on one line, and that is what keeps an instruction inside a document or a filed mail
+from reading as the door's. A call printed for the reader is built with `door_call()`
+(`agent/common/door_calls.py`). Code that looks for a passage's number in rendered text uses
+`passage_labels()`. The renderer files the records under the bytes it returns, and
+`extract_sources_from_tool_result` reads them back; the printed text alone gives no source.
 
-**The family overview.** A query that names a Richtlinie and nothing else returns
-the whole family: `norm_registry.family_query_number` detects it,
-`read_passage.family_overview` reads every member the corpus holds, and
-`ranked_search.RankedSearch` renders their scope passages ahead of the ranked hits
-with one `## Gliederung` per member as the block's trailer. It keeps at most four
-ranked hits (`family_branch.FAMILY_RANKED_HITS`), and the requery judge does not
-run on a query whose overview was built (`search_input["requery_skipped"] =
-"family"`); a family the corpus lacks is judged as usual. Membership is derived
-from what is indexed, never listed.
+**A document is stated once.** All its passages stand under one line with its id, title and
+facts (where the edition binds, path, document type, version, project), each as `[N] place`
+over its quoted text, and the hits without text in one line by place. The text prints no
+score, no citation key and no collection: they ride on the record. The one exception is a
+collection with limited readers, whose name is how `agent/knowledge/restricted_use.py`
+withholds a passage it only has as text. The form in full:
+[`backend-deep-dive.md`](backend-deep-dive.md#the-grounding-block-a-record-and-the-text-that-renders-it-adr-0061).
+
+**A query names its own place.** A tool takes explicit, validated arguments and returns
+authoritative evidence or deterministic results; it never parses query prose for a Land,
+date, section, year, intent or comparison. Normal retrieval (embeddings, lexical and hybrid
+search, reranking, requery, HyDE and query expansion over the raw query) stays in the search
+layer, while `jurisdiction`, `edition`, `clause`, `page` and `against` are schema arguments
+filled by the model. `read_passage` opens a named document's outline, Punkt or page, with
+`changes: true` returning only the publisher's marked spans, and with `against` returning the
+same place from two documents verbatim. Binding editions and their commentaries come from
+the signed turn context (`binding_edition.site_editions`) and lead after the rerank while
+nothing is dropped. Membership of an OIB family is derived from what is indexed
+(`oib_families`), never listed.
 
 **The coverage gap.** A ranked search the requery judge found insufficient is
 re-read by the `jev` decider after the requery round (`requery.judge_coverage`). A

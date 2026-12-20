@@ -1,12 +1,17 @@
 import {
+  centreOf,
   distanceMetres,
   formatMetres,
+  formatSquareMetres,
+  isArea,
   horizontalMetres,
   isSkew,
   midpoint,
   verticalMetres,
   type MeasureAnchor,
   type MeasurePoint,
+  type AreaMeasurement,
+  type Measured,
   type Measurement,
   type MeasureSnapKind,
 } from './viewer-measure'
@@ -43,6 +48,8 @@ const MARK_KIND: Record<MeasureSnapKind, MeasureMarkKind> = {
 }
 
 const LABEL_CLASS = `${MEASURE_LABEL_AT_CLASS} ${MEASURE_LABEL_CLASS}`
+const SCENE_AREA_FILL = 0.22
+const AREA_LABEL_BELOW_PX = 30
 
 interface MeasurementNodes {
   halo: SVGLineElement
@@ -53,14 +60,21 @@ interface MeasurementNodes {
   measurement: Measurement
 }
 
+interface AreaNodes {
+  shape: SVGPolygonElement
+  label: HTMLDivElement
+  area: AreaMeasurement
+}
+
 function markerPath(kind: MeasureSnapKind, radius: number): string {
   return measureMarkerPath(MARK_KIND[kind], radius)
 }
 
 export function measurementText(
-  measurement: Measurement,
+  measurement: Measured,
   labels: MeasureOverlayLabels
 ): string {
+  if (isArea(measurement)) return formatSquareMetres(measurement.squareMetres, labels.locale)
   const { from, to } = measurement
   const total = formatMetres(distanceMetres(from.point, to.point), labels.locale)
   if (!isSkew(from.point, to.point)) return total
@@ -74,6 +88,9 @@ export class MeasureOverlay {
   private readonly labelLayer: HTMLElement
   private readonly labels: MeasureOverlayLabels
   private nodes: MeasurementNodes[] = []
+  private areaNodes: AreaNodes[] = []
+  private draftShape: SVGPolygonElement | null = null
+  private draft: readonly MeasureAnchor[] = []
 
   private pendingHalo: SVGLineElement | null = null
   private pendingLine: SVGLineElement | null = null
@@ -89,7 +106,7 @@ export class MeasureOverlay {
     this.labels = labels
   }
 
-  setMeasurements(measurements: readonly Measurement[]): void {
+  setMeasurements(measured: readonly Measured[]): void {
     for (const node of this.nodes) {
       node.halo.remove()
       node.line.remove()
@@ -97,7 +114,19 @@ export class MeasureOverlay {
       node.to.remove()
       node.label.remove()
     }
-    this.nodes = measurements.map((measurement) => {
+    for (const node of this.areaNodes) {
+      node.shape.remove()
+      node.label.remove()
+    }
+    this.areaNodes = measured.filter(isArea).map((area) => {
+      const label = document.createElement('div')
+      label.className = LABEL_CLASS
+      label.textContent = measurementText(area, this.labels)
+      this.labelLayer.appendChild(label)
+      return { shape: this.appendShape(false), label, area }
+    })
+    const lines = measured.filter((candidate): candidate is Measurement => !isArea(candidate))
+    this.nodes = lines.map((measurement) => {
       const { halo, line } = this.appendLine(false)
 
       const from = this.appendMarker(measurement.from.snap, TICK_RADIUS)
@@ -137,7 +166,26 @@ export class MeasureOverlay {
     }
   }
 
+  setDraft(corners: readonly MeasureAnchor[] | null): void {
+    this.draft = corners ?? []
+    if (this.draft.length > 1 && !this.draftShape) this.draftShape = this.appendShape(true)
+    if (this.draft.length < 2) {
+      this.draftShape?.remove()
+      this.draftShape = null
+    }
+  }
+
   update(project: Projector): void {
+    for (const node of this.areaNodes) {
+      const corners = this.outline(node.shape, node.area.corners, project)
+      const centre = corners ? project(centreOf(node.area.corners.map((corner) => corner.point))) : null
+      node.label.style.display = centre ? '' : 'none'
+      if (centre) {
+        node.label.style.left = `${centre.x}px`
+        node.label.style.top = `${centre.y + AREA_LABEL_BELOW_PX}px`
+      }
+    }
+    if (this.draftShape) this.outline(this.draftShape, this.cursor ? [...this.draft, this.cursor] : this.draft, project)
     for (const node of this.nodes) {
       const from = project(node.measurement.from.point)
       const to = project(node.measurement.to.point)
@@ -193,7 +241,27 @@ export class MeasureOverlay {
 
   destroy(): void {
     this.setMeasurements([])
+    this.setDraft(null)
     this.setPending(null, null)
+  }
+
+  private appendShape(draft: boolean): SVGPolygonElement {
+    const shape = this.svg.insertBefore(document.createElementNS(SVG_NS, 'polygon'), this.svg.firstChild)
+    shape.setAttribute('fill', MEASURE_STROKE.ink)
+    shape.setAttribute('fill-opacity', String(draft ? SCENE_AREA_FILL / 2 : SCENE_AREA_FILL))
+    shape.setAttribute('stroke', draft ? 'none' : MEASURE_STROKE.ink)
+    shape.setAttribute('stroke-width', String(MEASURE_STROKE.lineWidth))
+    shape.setAttribute('stroke-linejoin', MEASURE_STROKE.join)
+    shape.setAttribute('vector-effect', 'non-scaling-stroke')
+    return shape
+  }
+
+  private outline(shape: SVGPolygonElement, corners: readonly MeasureAnchor[], project: Projector): boolean {
+    const points = corners.map((corner) => project(corner.point))
+    const seen = points.every((point) => point !== null)
+    shape.style.display = seen ? '' : 'none'
+    if (seen) shape.setAttribute('points', points.map((point) => `${point!.x},${point!.y}`).join(' '))
+    return seen
   }
 
   private appendLine(dashed: boolean): { halo: SVGLineElement; line: SVGLineElement } {

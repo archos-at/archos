@@ -7,4 +7,5 @@ export interface SeaweedTopology {
   masterAddress: string;
   filerAddress: string;
   pdbs: k8s.policy.v1.PodDisruptionBudget[];
+  ready: k8s.batch.v1.Job[];
 }
