@@ -73,9 +73,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -655,9 +656,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -747,9 +749,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "asOf",
@@ -812,9 +815,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -903,9 +907,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -980,9 +985,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -1332,9 +1338,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -1403,9 +1410,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -1455,9 +1463,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -1529,9 +1538,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -1583,9 +1593,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -1717,9 +1728,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -1771,9 +1783,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -1976,9 +1989,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -2030,9 +2044,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -2082,9 +2097,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -2159,9 +2175,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "jobId",
@@ -2223,9 +2240,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -2374,9 +2392,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -2460,9 +2479,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -2549,9 +2569,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "scope",
@@ -2636,9 +2657,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "assignmentId",
@@ -2701,9 +2723,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "itemId",
@@ -2763,9 +2786,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "itemId",
@@ -2893,9 +2917,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "includeArchived",
@@ -2995,9 +3020,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -3090,9 +3116,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -3144,9 +3171,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -3218,9 +3246,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -3272,9 +3301,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -3398,9 +3428,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "personId",
@@ -3460,9 +3491,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "personId",
@@ -3596,9 +3628,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -3648,9 +3681,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -4725,9 +4759,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -4823,9 +4858,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -4877,9 +4913,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -5005,9 +5042,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -5087,9 +5125,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -5203,9 +5242,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -5273,9 +5313,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -5325,9 +5366,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -7494,9 +7536,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "bindingId",
@@ -7558,9 +7601,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -7660,9 +7704,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -8533,9 +8578,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "documentId",
@@ -8598,9 +8644,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "kind",
@@ -8702,9 +8749,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "cursor",
@@ -11744,9 +11792,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "folderId",
@@ -11806,9 +11855,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "folderId",
@@ -11940,9 +11990,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "limit",
@@ -12013,9 +12064,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "folderId",
@@ -12077,9 +12129,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -12160,9 +12213,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "counts",
@@ -12245,9 +12299,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "folderId",
@@ -12307,9 +12362,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "folderId",
@@ -12410,9 +12466,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -12499,9 +12556,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "folderId",
@@ -12563,9 +12621,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -12615,9 +12674,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -12942,9 +13002,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -12994,9 +13055,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -13046,9 +13108,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -13123,9 +13186,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -13177,9 +13241,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -13231,9 +13296,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -13311,9 +13377,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -13600,9 +13667,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "mailId",
@@ -13664,9 +13732,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "status",
@@ -13773,9 +13842,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "mailId",
@@ -13846,9 +13916,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "mailId",
@@ -13941,9 +14012,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "mailId",
@@ -14005,9 +14077,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "mailId",
@@ -14069,9 +14142,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "mailId",
@@ -14133,9 +14207,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "importId",
@@ -14195,9 +14270,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "importId",
@@ -14259,9 +14335,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "importId",
@@ -14323,9 +14400,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "limit",
@@ -14398,9 +14476,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -14477,9 +14556,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "importId",
@@ -14563,9 +14643,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "threadId",
@@ -14708,9 +14789,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "threadId",
@@ -14791,9 +14873,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "threadId",
@@ -14873,9 +14956,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "threadId",
@@ -14949,9 +15033,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "threadId",
@@ -15013,9 +15098,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "documentId",
@@ -20993,9 +21079,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "status",
@@ -21117,9 +21204,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "status",
@@ -22892,7 +22980,7 @@
                       "documentId": {
                         "type": "string",
                         "format": "uuid",
-                        "description": "The document the question is about, from document-list or document-search."
+                        "description": "The document the question is about, from document-list or workspace-search."
                       },
                       "region": {
                         "description": "A place on one of its pages: the answer looks at that place cropped from the page first, and is about what lies within it. Omit to ask about the whole document.",
@@ -29553,9 +29641,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "limit",
@@ -29683,9 +29772,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -29818,9 +29908,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "limit",
@@ -29893,9 +29984,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -29993,9 +30085,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "taskId",
@@ -30055,9 +30148,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "taskId",
@@ -30117,9 +30211,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "taskId",
@@ -30260,9 +30355,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "runId",
@@ -30324,9 +30420,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "runId",
@@ -30419,9 +30516,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "runId",
@@ -30496,9 +30594,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "runId",
@@ -30586,9 +30685,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "taskId",
@@ -30650,9 +30750,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "runId",
@@ -34483,9 +34584,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -34571,9 +34673,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "responses": {
@@ -34623,9 +34726,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {
@@ -34702,9 +34806,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "modelId",
@@ -34864,9 +34969,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           },
           {
             "name": "detail",
@@ -35745,9 +35851,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The project id, from project-list."
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
             },
-            "description": "The project id, from project-list."
+            "description": "The project id (a UUID), from project-list."
           }
         ],
         "requestBody": {

@@ -25,11 +25,8 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import FunctionRef
 from nat.plugin_api import register_function
 
-from .changed_here import changed_here
-from .changed_here import wording_trailer
 from .changes import changed
 from .changes import changes_trailer
-from .changes import slight_line
 from .changes import unmarked_message
 from .cursor import _PAGES_PATTERN  # noqa: F401
 from .cursor import RangeRefused  # noqa: F401
@@ -43,13 +40,6 @@ from .cursor import _parse_pages  # noqa: F401
 from .cursor import decode_cursor  # noqa: F401
 from .cursor import encode_cursor  # noqa: F401
 from .designation import edition_of_title
-from .family import _MAX_FAMILY_SCOPE_CHUNKS  # noqa: F401
-from .family import FamilyMember  # noqa: F401
-from .family import FamilyOverview  # noqa: F401
-from .family import FamilyUnreadable  # noqa: F401
-from .family import _member_title  # noqa: F401
-from .family import _read_member  # noqa: F401
-from .family import family_overview  # noqa: F401
 from .fetch import _fetch  # noqa: F401
 from .fetch import _fetch_all  # noqa: F401
 from .fetch import _fetch_query  # noqa: F401
@@ -157,8 +147,8 @@ _READ_PASSAGE_DESCRIPTION = (
     "`changes=true` on a change list (the publisher's list of what changed in a guideline since its "
     "edition before) returns only its marked changes, "
     "content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt "
-    "and its sub-Punkte. A missing mark is not proof that nothing changed: after the marks come, labelled as our "
-    "own comparison, the differences in wording against the edition before that the content marks do not show.\n"
+    "and its sub-Punkte. Only the publisher's marked passages are returned; a missing mark is not a claim that "
+    "nothing changed elsewhere.\n"
     "`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring "
     "chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same "
     "`document=`.\n"
@@ -308,12 +298,9 @@ async def _changes(shelves: _Shelves, document: str, clause: str | None, outcome
         logger.warning("read_passage: every fetch failed for %r", query, exc_info=found.failures[0])
         return await shelves.miss(document, targets, _store_silent_message(query), outcome)
     _count(outcome, len(found.chunks), targets)
-    wording = await wording_trailer(targets, found.scope, found.against)
-    lines = (slight_line(found.slight), wording, changes_trailer(found.unread))
-    trailer = "\n\n".join(line for line in lines if line)
+    trailer = changes_trailer(found.unread)
     if not found.chunks:
-        lines = ("" if found.slight else unmarked_message(document, clause, found.against), trailer)
-        return "\n\n".join(line for line in lines if line)
+        return "\n\n".join(line for line in (unmarked_message(document, clause, found.against), trailer) if line)
     formatted = await asyncio.to_thread(
         format_results,
         _passage_result(found.chunks, query),
@@ -401,12 +388,11 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         _count(outcome, len(merged.chunks), targets)
         work = (edition_of_title(document) or (document, ""))[0]
         edition = document.removeprefix(work).strip(" ,")
-        tables, changes, elsewhere = await asyncio.gather(
+        tables, elsewhere = await asyncio.gather(
             openable_tables(targets, tables_named(merged.chunks, work), query),
-            changed_here(targets, clause),
             elsewhere_lines(tables_elsewhere(merged.chunks, work), edition, query, _resolve_or_refuse),
         )
-        lines = (changes, subtree.trailer, tables_line(document, tables), *elsewhere)
+        lines = (subtree.trailer, tables_line(document, tables), *elsewhere)
         formatted = await asyncio.to_thread(
             format_results,
             merged,

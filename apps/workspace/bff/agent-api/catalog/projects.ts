@@ -32,7 +32,7 @@ import type { AgentOperation } from '../operation'
 import { generatedAt } from '../ai-generated-meta'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 
 const memberParams = projectParams.extend({
   assignmentId: z

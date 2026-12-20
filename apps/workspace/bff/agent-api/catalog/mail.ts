@@ -16,7 +16,7 @@ import type { OperationInput } from '../dispatch'
 import type { AgentOperation } from '../operation'
 import { rawBodySchema } from '../upload-wire'
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const mailParams = projectParams.extend({
   mailId: z.string().describe('From mail-get `view: held`.'),
 })

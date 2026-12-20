@@ -852,7 +852,7 @@
           "type": "string"
         },
         "reason": {
-          "maxLength": 300,
+          "maxLength": 1000,
           "title": "Reason",
           "type": "string"
         },

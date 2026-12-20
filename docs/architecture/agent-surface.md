@@ -1889,7 +1889,7 @@ law and provision in `boundBy`), and `project-get` `view: base` reads the projec
 `law-lookup` and `knowledge-search` take an optional `jurisdiction`, a Land's canonical name, alias or territory id
 resolved against the source record's `territory` names and aliases (`context/jurisdiction.ts`, `address.resolve_territory`).
 Omitted, it is the project's site or the office's default place from the signed turn context; an unknown or ambiguous
-value is refused with every accepted name. No question or query text is read for a Land, date, section or intent.
+value is refused with every accepted name. No question or query text is read for a Land, date, section or intent; normal retrieval over the raw query (embeddings, lexical or hybrid search, reranking, requery, HyDE, query expansion) is allowed and returns no structured field.
 With no jurisdiction on `view: "editions"` every Land is listed, one line each with its edition, the law, the day
 since and any provision that deviates from it; a place the turn only assumes is named beside it. A Land the binding
 data holds no record for on that day says so, never that no edition binds.

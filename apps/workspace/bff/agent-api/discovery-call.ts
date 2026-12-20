@@ -31,7 +31,7 @@ import { fromBackendResult, fromOperationResult, said, withRecords } from './dis
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, annotationsOf } from './operation'
-import { doorNameOf, findMergedOperation } from './catalog'
+import { doorNameOf, findMergedOperation, renamedTo } from './catalog'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
 import { valuesBefore } from './read-before'
@@ -243,7 +243,19 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     const conflict = await versionConflict(ctx, op, input, outcome.result, readOperationBody)
     return conflict ?? refusalResult(outcome.result, nextStepAfter(op, input, outcome.result.status))
   }
-  return fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) })
+  return withRenamedNotice(
+    fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) }),
+    name
+  )
+}
+
+function withRenamedNotice(result: CallToolResult, requested: string): CallToolResult {
+  const to = renamedTo(requested)
+  const notice = to && to !== requested ? `"${requested}" is now ${to}; call ${to} instead.` : undefined
+  if (!notice) return result
+  const [first, ...rest] = result.content
+  if (first?.type !== 'text') return result
+  return { ...result, content: [{ ...first, text: `${notice}\n\n${first.text}` }, ...rest] }
 }
 
 const PAGED_WRITE = `${ANSWER_PAGE} pages an answer that was read. This call changes something, so it was not run again. Send the idempotencyKey of the first call to see its answer.`

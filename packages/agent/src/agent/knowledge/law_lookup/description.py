@@ -67,18 +67,48 @@ def describe(law: LawSource) -> str:
     )
 
 
+_VIEW_DESCRIPTION = (
+    "`passages` fetches a law and its addressed provisions; `editions` reads the base knowledge’s "
+    "binding data for a work in a jurisdiction."
+)
+_INSTRUMENT_DESCRIPTION = (
+    "The law’s title, a document number or a URL; for `view: editions` the work’s title or designation "
+    "(e.g. a guideline family). Put sections in `provisions`, not here."
+)
+_PROVISIONS_DESCRIPTION = (
+    'Explicit citations in the law’s language, up to six, e.g. "§ 63", "§ 63 Abs 1" or '
+    '"§§ 75 and 81 ABGB"; each is cut out by its number and subsection.'
+)
+_QUERY_DESCRIPTION = (
+    "Search terms in the law’s language only when the law is not named or not addressable; "
+    "never parsed for a section, date or jurisdiction."
+)
+_JURISDICTION_DESCRIPTION = (
+    "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this "
+    "turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the "
+    "names it accepts. Never guessed from `query`."
+)
+_AS_OF_DESCRIPTION = (
+    "YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past "
+    "day reads only that day’s versions."
+)
+
+
 def input_model(law: LawSource) -> type[BaseModel]:
     collections = tuple(c.id for c in law.lookup.collections)
     application_type = Literal[("", *collections)]
     return create_model(
         "LawLookupInput",
         __config__=ConfigDict(extra="forbid"),
-        view=(Literal["passages", "editions"], Field(default="passages")),
-        instrument=(str, Field(default="")),
-        provisions=(list[str], Field(default_factory=list, max_length=6)),
-        query=(str, Field(default="")),
-        jurisdiction=(str, Field(default="")),
-        as_of=(str, Field(default="")),
-        application=(application_type, Field(default="")),
+        view=(Literal["passages", "editions"], Field(default="passages", description=_VIEW_DESCRIPTION)),
+        instrument=(str, Field(default="", description=_INSTRUMENT_DESCRIPTION)),
+        provisions=(list[str], Field(default_factory=list, max_length=6, description=_PROVISIONS_DESCRIPTION)),
+        query=(str, Field(default="", description=_QUERY_DESCRIPTION)),
+        jurisdiction=(str, Field(default="", description=_JURISDICTION_DESCRIPTION)),
+        as_of=(str, Field(default="", description=_AS_OF_DESCRIPTION)),
+        application=(
+            application_type,
+            Field(default="", description="Which law collection to search; default statutes."),
+        ),
         conclusion=(str, Field(default="", description=CONCLUSION_DESCRIPTION)),
     )

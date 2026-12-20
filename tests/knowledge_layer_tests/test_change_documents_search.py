@@ -109,19 +109,16 @@ async def test_a_rule_question_never_reads_a_change_document():
     assert all(f"'$nin': ['{CHANGE_CLASS_STORED}']" in str(filters) for filters in store.filters)
 
 
-async def test_a_change_question_returns_the_changes_of_the_named_guideline_first():
+async def test_a_question_naming_a_change_is_an_ordinary_search_until_the_class_or_file_is_asked_for():
     store = _Store()
     cited = await _cited("Was hat sich in der OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019 geändert?", store)
-    assert cited[0] == CHANGES_2
-    assert set(cited) == {CHANGES_2, CHANGES_22, RULE_2}
-    narrowed = [str(filters) for filters in store.filters]
-    assert any(f"'doc_class': {{'$in': ['{CHANGE_CLASS_STORED}']}}" in filters for filters in narrowed)
-    assert any(f"'$in': ['{CHANGES_2}']" in filters for filters in narrowed)
+    assert cited == [RULE_2]
+    assert all(f"'$nin': ['{CHANGE_CLASS_STORED}']" in str(filters) for filters in store.filters)
 
 
 async def test_a_change_document_named_by_its_file_is_read():
     store = _Store()
-    assert CHANGES_2 in await _cited("Änderungen", store, file_name=CHANGES_2)
+    assert await _cited("Änderungen", store, file_name=CHANGES_2) == [CHANGES_2]
     assert any(f"'$eq': '{CHANGES_2}'" in str(filters) for filters in store.filters)
 
 
@@ -130,11 +127,10 @@ async def test_the_change_documents_are_read_when_their_class_is_asked_for():
     assert set(await _cited("Fluchtweglänge", store, doc_class="oib_amendment")) == {CHANGES_2, CHANGES_22}
 
 
-async def test_a_change_answer_leads_with_what_the_change_list_is_and_how_to_see_the_difference():
+async def test_a_change_search_has_no_prose_lead():
     config = KnowledgeRetrievalConfig(collection_name=BASE, top_k=3, max_chunks_per_document=0)
     query = "OIB-Richtlinie 2 Ausgabe 2023 wesentliche Änderungen gegenüber Ausgabe 2019"
     out = await KnowledgeSearch(config, _Store()).search(query, match="meaning", stemmed=False, **ARGUMENTS)
 
-    assert out.startswith('What changed: "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023" is the change list; ')
-    assert 'call-operation {"name":"knowledge-search","input":{"query":"OIB-Richtlinie 2"}}' in out
-    assert "a change list against the edition before, not law;" in out
+    assert not out.startswith("What changed:")
+    assert "is the change list" not in out

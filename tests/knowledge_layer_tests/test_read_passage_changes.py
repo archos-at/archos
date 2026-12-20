@@ -143,16 +143,16 @@ async def test_a_short_blue_run_in_body_text_shows_on_its_line_and_is_not_figure
     assert "> […]" in text and "höchstens 30 Sitzplätze" not in text
 
 
-async def test_a_passage_changed_only_in_its_number_or_punctuation_is_one_line_not_a_quote(chunks):
+async def test_a_passage_changed_only_in_its_number_or_punctuation_returns_its_marked_span(chunks):
     renumbered, stop = "7.1.8 Garagen sind zu lüften.", "7.1.9 Stellplätze sind zu kennzeichnen."
     chunks[:] = [
         _chunk("p718", "7.1.8", 15, renumbered, _marks(renumbered, ("7.1.8", "editorial"))),
         _chunk("p719", "7.1.9", 15, stop, [{"start": len(stop) - 1, "end": len(stop), "kind": "editorial"}]),
     ]
     text = await _read(document=CHANGES, changes=True)
-    assert (
-        text == "Changed in number or punctuation only, not quoted: 7.1.8 p.15 (renumbered), 7.1.9 p.15 (punctuation)."
-    )
+    assert "[~7.1.8~] Garagen sind zu lüften." in text
+    assert "7.1.9 Stellplätze sind zu kennzeichnen[~.~]" in text
+    assert "Changed in number or punctuation" not in text
 
 
 async def test_the_changes_of_one_clause_take_its_sub_clauses_and_leave_the_rest(chunks):
@@ -209,11 +209,12 @@ async def test_a_table_value_equal_to_its_clause_number_is_not_a_renumbering(chu
     assert "renumbered" not in text
 
 
-async def test_a_clause_whose_heading_number_alone_is_marked_is_a_renumbering(chunks):
+async def test_a_clause_whose_heading_number_alone_is_marked_keeps_its_marked_span(chunks):
     clause = "7.1.8 Garagen sind zu lüften, siehe 7.1.8 der Ausgabe davor."
     chunks[:] = [_chunk("p718", "7.1.8", 15, clause, _marks(clause, ("7.1.8", "editorial")))]
     text = await _read(document=CHANGES, changes=True)
-    assert text == "Changed in number or punctuation only, not quoted: 7.1.8 p.15 (renumbered)."
+    assert "[~7.1.8~] Garagen sind zu lüften, siehe 7.1.8 der Ausgabe davor." in text
+    assert "renumbered" not in text
 
 
 async def test_a_drawing_page_of_a_change_list_is_not_named_as_not_read_for_marks(chunks):

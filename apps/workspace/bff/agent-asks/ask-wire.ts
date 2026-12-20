@@ -81,7 +81,7 @@ export const askPassageSchema = z
 
 export const askFocusSchema = z
   .object({
-    documentId: z.guid().describe('The document the question is about, from document-list or document-search.'),
+    documentId: z.guid().describe('The document the question is about, from document-list or workspace-search.'),
     region: askRegionSchema
       .optional()
       .describe(
@@ -188,6 +188,7 @@ export interface AskSource {
   kind: SourceKind
   url: string
   citation: string
+  binding?: string
 }
 
 export interface AskConfidence {
