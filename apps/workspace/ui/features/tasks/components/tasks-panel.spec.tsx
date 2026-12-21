@@ -106,16 +106,12 @@ const jobFixture = (overrides: Partial<Job> = {}): Job => ({
 
 let tasks: TaskRunView[] = []
 let jobs: Job[] = []
-let taskCalls = 0
-let jobCalls = 0
 let failNext = false
 let failJobsNext = false
 
 beforeEach(async () => {
   tasks = [row()]
   jobs = [jobFixture()]
-  taskCalls = 0
-  jobCalls = 0
   failNext = false
   failJobsNext = false
   window.history.replaceState(null, '', '/')
@@ -129,7 +125,6 @@ beforeEach(async () => {
         return Response.json({ templates: BUILTIN_TEMPLATES })
       }
       if (url.includes('/runs')) {
-        taskCalls += 1
         if (failNext) return new Response('nope', { status: 500 })
         return Response.json({ runs: tasks, nextCursor: null })
       }
@@ -137,7 +132,6 @@ beforeEach(async () => {
     })
   )
   vi.spyOn(await import('@/adapters/api/jobs-client'), 'listJobs').mockImplementation(async () => {
-    jobCalls += 1
     if (failJobsNext) throw new Error('jobs down')
     return jobs
   })

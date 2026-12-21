@@ -58,9 +58,7 @@ describe.skipIf(!url)('memory evidence names against live Postgres', () => {
   const inserted = (statement: ReturnType<typeof sql>) => inOrg(() => db.execute<{ id: string }>(statement))
   const idOf = (rows: Iterable<{ id: unknown }>) => String(Array.from(rows)[0]?.id)
 
-  let keys = 0
   async function document(filename: string, extra: { status?: string; outcome?: string; createdBy?: string } = {}): Promise<string> {
-    keys += 1
     return idOf(
       await inserted(sql`
         insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
