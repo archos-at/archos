@@ -2838,6 +2838,21 @@
     "project-intake-reading-withdraw"
    ]
   },
+  "project-intake-change#reading-propose": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "the intake reading’s own reads and writes, which no person makes: the job sends a turn envelope with its id, which only that run holds, and the route checks the id; a person’s token has no job to name, and the rows move to a job credential once one exists",
+   "routes": [
+    "project-intake-reading-propose"
+   ]
+  },
   "document-version-get#list": {
    "kind": "variant",
    "domain": "review",
@@ -5087,6 +5102,20 @@
     "task-run-get"
    ]
   },
+  "task-get#templates": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-list"
+   ]
+  },
   "task-change#delegate": {
    "kind": "variant",
    "domain": "tasks",
@@ -5211,6 +5240,48 @@
    "reason": null,
    "routes": [
     "task-run-review"
+   ]
+  },
+  "task-change#template-save": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-save"
+   ]
+  },
+  "task-change#template-update": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-update"
+   ]
+  },
+  "task-change#template-delete": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-delete"
    ]
   },
   "skill-get#list": {

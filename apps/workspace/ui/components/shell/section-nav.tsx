@@ -158,7 +158,7 @@ function SectionNavLink({
   variant: 'strip' | 'track' | 'rail' | 'words'
 }): JSX.Element {
   const Icon = item.icon
-  if (variant === 'words') return <SectionNavWord item={item} active={active} compactOnPhone={compactOnPhone} />
+  if (variant === 'words') return <SectionNavWord item={item} active={active} pillId={pillId} compactOnPhone={compactOnPhone} />
   const onTrack = variant === 'track'
   return (
     <Link
@@ -215,7 +215,17 @@ function SectionNavLink({
   )
 }
 
-function SectionNavWord({ item, active, compactOnPhone }: { item: SectionNavItem; active: boolean; compactOnPhone: boolean }): JSX.Element {
+function SectionNavWord({
+  item,
+  active,
+  pillId,
+  compactOnPhone,
+}: {
+  item: SectionNavItem
+  active: boolean
+  pillId: string
+  compactOnPhone: boolean
+}): JSX.Element {
   const Icon = item.icon
   return (
     <Link
@@ -224,10 +234,19 @@ function SectionNavWord({ item, active, compactOnPhone }: { item: SectionNavItem
       aria-current={active ? 'page' : undefined}
       title={compactOnPhone && !active ? item.label : undefined}
       className={cn(
-        'duration-quick focus-visible:ring-ring/60 inline-flex h-10 items-center gap-2 border-b-2 text-sm transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11',
-        active ? 'border-foreground text-foreground font-medium' : 'text-muted-foreground hover:text-foreground border-transparent'
+        'duration-quick focus-visible:ring-ring/60 relative inline-flex h-10 items-center justify-center gap-2 border-b-2 border-transparent text-sm transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        active ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
       )}
     >
+      {active && (
+        <motion.span
+          layoutId={pillId}
+          aria-hidden
+          data-slot="section-nav-word-rule"
+          className="bg-foreground absolute inset-x-0 -bottom-0.5 h-0.5"
+          transition={springGlide}
+        />
+      )}
       <Icon className="size-4 shrink-0" aria-hidden />
       <span className={cn(compactOnPhone && !active && 'phone:sr-only')}>{item.label}</span>
       {item.count === null && (

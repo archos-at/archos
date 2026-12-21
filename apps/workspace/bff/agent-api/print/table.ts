@@ -70,14 +70,16 @@ function below(key: string, value: unknown): string {
 
 const short = (value: unknown): unknown => (isLong(value) ? BELOW : value)
 
-function dataColumns(rows: readonly Row[]): Column[] {
+function dataColumns(rows: readonly Row[], urlColumn = false): Column[] {
   const keys = new Set(rows.flatMap((row) => Object.keys(row).filter((key) => !isHiddenInLists(key, row))))
   const ordered = keys.has('id') ? ['id', ...[...keys].filter((key) => key !== 'id')] : [...keys]
-  return ordered.filter((key) => key !== 'url' || hasManyLinks(rows)).map((key) => ({ label: label(key), keys: [key], of: (row) => short(row[key]) }))
+  return ordered
+    .filter((key) => key !== 'url' || urlColumn || hasManyLinks(rows))
+    .map((key) => ({ label: label(key), keys: [key], of: (row) => short(row[key]) }))
 }
 
-export function wholeTable(rows: readonly Row[], title?: string): Table {
-  const columns = dataColumns(rows)
+export function wholeTable(rows: readonly Row[], title?: string, options: { urlColumn?: boolean } = {}): Table {
+  const columns = dataColumns(rows, options.urlColumn === true)
   const { section, shared } = table(rows, columns, title)
   const blocks = section.blocks.map((line, at) => {
     const row = rows[at] as Row

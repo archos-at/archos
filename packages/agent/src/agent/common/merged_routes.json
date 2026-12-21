@@ -783,7 +783,8 @@
         "building": "project-intake-building",
         "complete": "project-intake-complete",
         "reading-record": "project-intake-reading-record",
-        "reading-withdraw": "project-intake-reading-withdraw"
+        "reading-withdraw": "project-intake-reading-withdraw",
+        "reading-propose": "project-intake-reading-propose"
       }
     },
     "project-list": {
@@ -894,7 +895,10 @@
         "run-cancel": "task-run-cancel",
         "run-add-document": "task-run-document-add",
         "run-write-now": "task-run-write-now",
-        "run-review": "task-run-review"
+        "run-review": "task-run-review",
+        "template-save": "task-template-save",
+        "template-update": "task-template-update",
+        "template-delete": "task-template-delete"
       }
     },
     "task-get": {
@@ -904,7 +908,8 @@
         "list": "task-list",
         "one": "task-get",
         "runs": "project-task-run-list",
-        "run": "task-run-get"
+        "run": "task-run-get",
+        "templates": "task-template-list"
       }
     }
   },
@@ -1009,6 +1014,12 @@
       "query": [
         "jobId"
       ]
+    },
+    "project-intake-reading-propose": {
+      "params": [
+        "id"
+      ],
+      "body": true
     },
     "project-intake-reading-record": {
       "params": [
@@ -2943,6 +2954,35 @@
         "id",
         "runId"
       ]
+    },
+    "task-template-delete": {
+      "params": [
+        "id",
+        "templateId"
+      ]
+    },
+    "task-template-list": {
+      "params": [
+        "id"
+      ],
+      "query": [
+        "limit",
+        "cursor"
+      ]
+    },
+    "task-template-save": {
+      "params": [
+        "id",
+        "taskId"
+      ],
+      "body": true
+    },
+    "task-template-update": {
+      "params": [
+        "id",
+        "templateId"
+      ],
+      "body": true
     },
     "task-update": {
       "params": [

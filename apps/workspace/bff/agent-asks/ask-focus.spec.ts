@@ -56,7 +56,7 @@ describe('findFocusedDocument', () => {
     ['withheld', new ForbiddenError()],
   ])('answers a %s document as not found, naming where to find one', async (_why, error) => {
     vi.mocked(getAccessibleDocument).mockRejectedValue(error)
-    await expect(findFocusedDocument(SESSION, doc().id)).rejects.toThrow(/document-list or document-search/)
+    await expect(findFocusedDocument(SESSION, doc().id)).rejects.toThrow(/document-list or workspace-search/)
     await expect(findFocusedDocument(SESSION, doc().id)).rejects.toBeInstanceOf(NotFoundError)
   })
 })

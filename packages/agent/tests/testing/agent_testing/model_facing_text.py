@@ -170,7 +170,6 @@ def _chat_file_tools(out: dict[str, dict[str, Any]]) -> None:
 
 def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     from openai.lib._parsing._completions import type_to_response_format_param
-    from public_sources.source import load_sources
     from ris_adapter.lookup.picker import RisPassagePlan
     from ris_adapter.register import RisSearchPlan
 
@@ -178,9 +177,6 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     from agent.common.llm_factory import strict_json_response_format
     from agent.knowledge.dossier import DossierReply
     from agent.knowledge.folder_cards.build import CardReply
-    from agent.knowledge.law_lookup.picker import PassagePlan
-    from agent.knowledge.law_lookup.planner import plan_model
-    from agent.knowledge.law_lookup.source import law_source
     from agent.knowledge.permit_extraction import PermitExtraction
     from agent.knowledge.project_experience import ChosenFiles
     from agent.knowledge.project_experience import DecisionReply
@@ -203,13 +199,8 @@ def _response_formats(out: dict[str, dict[str, Any]]) -> None:
     )
     for model in bound:
         out.update(_response_format(model.__qualname__, strict_json_response_format(model)))
-    for model in (PassagePlan, RisSearchPlan, RisPassagePlan):
+    for model in (RisSearchPlan, RisPassagePlan):
         out.update(_response_format(model.__qualname__, type_to_response_format_param(model)))
-    for source_id, source in load_sources().items():
-        if source.lookup is not None:
-            schema = plan_model(law_source(source_id))
-            payload = type_to_response_format_param(schema)
-            out.update(_response_format(f"{schema.__qualname__}[{source_id}]", payload))
 
 
 def _prompt_texts(out: dict[str, dict[str, Any]]) -> None:

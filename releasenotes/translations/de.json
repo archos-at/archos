@@ -1860,12 +1860,20 @@
     "de": "Ein Auftrag, den Piloti in einer Unterhaltung startet, und eine Verbindungsmeldung erscheinen jetzt in dieser Unterhaltung, auch wenn Sie inzwischen eine andere geöffnet haben."
   },
   {
+    "en": "A task can be run again with the newest versions of its files or with exactly the versions an earlier run read. Each run shows which versions it read and what is newer since.",
+    "de": "Eine Aufgabe lässt sich erneut ausführen, mit den neuesten Fassungen ihrer Dateien oder genau mit den Fassungen eines früheren Laufs. Jeder Lauf zeigt, welche Fassungen er gelesen hat und was seither neuer ist."
+  },
+  {
     "en": "A task can now run once on a date you choose, recur, or run only when you start it. A one-off task such as checking the Einreichplanung the day before the Abgabe no longer needs a weekly schedule you have to delete afterwards.",
     "de": "Eine Aufgabe läuft jetzt einmal zu einem gewählten Termin, wiederkehrend oder nur auf Knopfdruck. Eine einmalige Aufgabe, etwa die Einreichplanung am Tag vor der Abgabe zu prüfen, braucht keinen Wochenplan mehr, den man danach löschen muss."
   },
   {
     "en": "A task card no longer redraws itself a moment after the Aufgaben page opens. It first shows the date and time a task was started, then says how long ago that was, without anything else on the card moving.",
     "de": "Eine Aufgabenkarte wird kurz nach dem Öffnen der Aufgaben-Seite nicht mehr neu gezeichnet. Zunächst zeigt sie Datum und Uhrzeit des Aufgabenstarts an, danach, wie lange dieser zurückliegt – ohne dass sich sonst etwas auf der Karte bewegt."
+  },
+  {
+    "en": "A task in Aufgaben opens as a page of its own, with the result of its latest run at the top: the report, the versions it read, and a way to ask further in the chat. Clicking an earlier run shows its result in the same place, and each task in the list says how its last run went.",
+    "de": "Eine Aufgabe öffnet sich in Aufgaben als eigene Seite, ganz oben mit dem Ergebnis ihres letzten Laufs: dem Bericht, den gelesenen Fassungen und einem Weg, im Chat weiterzufragen. Ein Klick auf einen früheren Lauf zeigt dessen Ergebnis an derselben Stelle, und jede Aufgabe in der Liste sagt, wie ihr letzter Lauf ausgegangen ist."
   },
   {
     "en": "A task no longer attaches a skill automatically; you name it in the request itself, with the same / menu as in the chat. Existing schedules keep running unchanged.",
@@ -1882,6 +1890,18 @@
   {
     "en": "A task now works with the same skills as a chat with {productName} in its project, and follows the skill you attached to it. Until now a task run saw no skills at all and ignored the attached one.",
     "de": "Ein Task verwendet jetzt dieselben Skills wie ein Chat mit {productName} in seinem Projekt und folgt dem ihm zugewiesenen Skill. Bisher standen einem Task-Run keine Skills zur Verfügung, und der angehängte Skill wurde ignoriert."
+  },
+  {
+    "en": "A task saved as a template appears for every project of the office under \"Von eurem Büro\", with how many tasks use it. Whoever saved it, or whoever manages the office's skills, can rename or delete it from its card.",
+    "de": "Eine als Vorlage gespeicherte Aufgabe erscheint in jedem Projekt des Büros unter „Von eurem Büro“, mit der Zahl der Aufgaben, die sie nutzen. Wer sie gespeichert hat oder die Skills des Büros verwaltet, kann sie über ihre Karte umbenennen oder löschen."
+  },
+  {
+    "en": "A task set up from a template follows it: when the template's instructions change, the task runs on the new ones. The task says which template it follows; changing its instructions makes it your own version, and \"Wieder der Vorlage folgen\" switches it back.",
+    "de": "Eine aus einer Vorlage eingerichtete Aufgabe folgt ihr: Ändert sich der Auftrag der Vorlage, läuft die Aufgabe mit dem neuen. Die Aufgabe zeigt, welcher Vorlage sie folgt; ändern Sie ihren Auftrag, wird sie zu Ihrer eigenen Fassung, und „Wieder der Vorlage folgen“ stellt sie zurück."
+  },
+  {
+    "en": "A task that has never run now offers „Jetzt ausführen“ instead of „Erneut ausführen“, and the runs of a task name the action that repeats one the same way everywhere.",
+    "de": "Eine Aufgabe, die noch nie ausgeführt wurde, bietet jetzt „Jetzt ausführen“ statt „Erneut ausführen“, und bei den Ausführungen einer Aufgabe ist die Aktion zum Wiederholen überall einheitlich benannt."
   },
   {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
@@ -2708,6 +2728,10 @@
     "de": "Antworten beginnen jetzt mit einer klaren Überschrift, egal worum es geht: Übersichten erhalten einen Titel und eine Zeile zum Umfang, Gerichtsentscheidungen behalten ihren Kopf mit dem Urteil, und Antworten zu einer einzelnen Vorschrift zitieren darunter direkt die entscheidende Textstelle."
   },
   {
+    "en": "Answers now point out when a cited rule leaves out a condition, exception, footnote or limit, and project classification shows contested profile and document values with both outcomes.",
+    "de": "Antworten weisen jetzt darauf hin, wenn eine zitierte Regelung eine Bedingung, Ausnahme, Fußnote oder Einschränkung auslässt, und die Projektklassifizierung zeigt strittige Profil- und Dokumentwerte mit beiden Ergebnissen."
+  },
+  {
     "en": "Answers now say how far the base knowledge goes where a project stands: not set up for that country, read from the official source without review, or overdue for a check. Your documents and your office's own copies still answer, and the HOAI is shown as depending on the office's seat.",
     "de": "Antworten zeigen jetzt den Stand des Basiswissens für das jeweilige Projekt: für das betreffende Land nicht eingerichtet, aus der offiziellen Quelle übernommen, aber nicht geprüft, oder eine Prüfung ist überfällig. Ihre Dokumente und die eigenen Kopien Ihres Büros liefern weiterhin Antworten; die HOAI wird abhängig vom Sitz Ihres Büros angezeigt."
   },
@@ -2934,6 +2958,10 @@
   {
     "en": "At the top level of a project's files, a new list shows every drawing sheet in the project's PDFs, whatever the files are called: drawing number, view, storey, revision letter and scale, read from what is printed in each sheet's title block. {productName} can list it for you in the chat too.",
     "de": "Auf oberster Ebene der Projektdateien zeigt eine neue Liste alle Planblätter in den Projekt-PDFs – unabhängig von den Dateinamen: Zeichnungsnummer, Ansicht, Geschoss, Revisionsbuchstabe und Maßstab, aus dem Schriftfeld jedes Blatts ausgelesen. {productName} kann diese Liste auch im Chat anzeigen."
+  },
+  {
+    "en": "Aufgaben has a new Empfohlen tab with ready-made tasks to set up, such as comparing two versions of a list or checking plans against a guideline. Every task now has a basis: the files and the guideline it works on.",
+    "de": "Aufgaben hat einen neuen Bereich „Empfohlen“ mit fertigen Aufgaben zum Einrichten, etwa zwei Fassungen einer Liste abgleichen oder Pläne gegen eine Richtlinie prüfen. Jede Aufgabe hat jetzt eine Grundlage: die Dateien und die Richtlinie, mit denen sie arbeitet."
   },
   {
     "en": "Austrian legal texts from the RIS are now part of every task, like your project documents; only web search remains optional. Existing tasks use the RIS the next time they run.",
@@ -3262,6 +3290,10 @@
   {
     "en": "Comparing two editions now reads tables cell by cell and notices a condition dropped from a sentence, so a changed table is no longer called \"editorial changes only\".",
     "de": "Beim Vergleich zweier Ausgaben werden Tabellen jetzt Zelle für Zelle geprüft und auch eine aus einem Satz entfernte Bedingung erkannt, sodass eine geänderte Tabelle nicht mehr als „nur redaktionelle Änderungen“ eingestuft wird."
+  },
+  {
+    "en": "Comparing two editions now reads tables cell by cell and notices a condition dropped from a sentence, so a changed table is no longer called \"editorial changes only\". It keeps decimals and classes such as A2-s1,d0 whole, pairs rows within their group, and does not count notation, an empty cell or a renumbered row as a change; a table rewritten beyond pairing is said to be rewritten.",
+    "de": "Der Vergleich zweier Ausgaben liest Tabellen jetzt Zelle für Zelle und erkennt, wenn eine Bedingung aus einem Satz gestrichen wurde. Eine geänderte Tabelle gilt daher nicht mehr als „nur redaktionell geändert“. Dezimalzahlen und Klassen wie A2-s1,d0 bleiben unverändert, Zeilen werden innerhalb ihrer Gruppe einander zugeordnet und Schreibweisen, leere Zellen oder neu nummerierte Zeilen nicht als Änderungen gewertet; lässt sich eine Tabelle nicht mehr zuordnen, gilt sie als umgeschrieben."
   },
   {
     "en": "Comparing two plans now lists each opening a consultant's plan names, such as „WD 05 · 100/210“, with whether your plan has an opening there or the wall drawn through, the mismatches first. You see at a glance which opening is missing, and choosing one rings it on the plan.",
@@ -4708,6 +4740,10 @@
     "de": "Große Plansätze mit vielen Zeichnungen lassen sich jetzt hochladen und werden durchsuchbar, ohne dass der Upload mittendrin abbricht. Auch umfangreiche Dokumente werden verarbeitet, ohne dass dem System der Arbeitsspeicher ausgeht."
   },
   {
+    "en": "Law lookups and edition readings now take the state, edition and provisions you name explicitly, and refuse an unknown or ambiguous state with the names it accepts. A comparison returns both editions' passages side by side with their citations, so what changed is judged from the wording itself.",
+    "de": "Gesetzesabfragen und das Abrufen von Fassungen berücksichtigen jetzt das von Ihnen ausdrücklich angegebene Bundesland, die Fassung und die Bestimmungen. Unbekannte oder mehrdeutige Bundesländer werden zurückgewiesen, wobei die akzeptierten Bezeichnungen genannt werden. Ein Vergleich stellt die Textstellen beider Fassungen samt Fundstellen nebeneinander, sodass sich Änderungen direkt anhand des Wortlauts beurteilen lassen."
+  },
+  {
     "en": "Law questions in the chat look up the law again instead of failing at the first step; since the move to the shared door every lookup from the chat was refused.",
     "de": "Bei Rechtsfragen im Chat wird das Gesetz erneut nachgeschlagen, statt bereits beim ersten Schritt abzubrechen. Seit der Umstellung auf das gemeinsame Gateway wurden alle Abfragen aus dem Chat abgelehnt."
   },
@@ -6100,6 +6136,10 @@
     "de": "Die Suche findet alles, was das Büro hat, von überall mit Strg+K: Dokumente nach ihrem Namen, nach ihrer Art und nach ihrem Inhalt, mit der passenden Fundstelle und Seite, dazu Anmerkungen, Ordner, Projekte und Unterhaltungen. Sie durchsucht alle Projekte und die Büroablage auf einmal oder nur ein Projekt oder einen Ordner."
   },
   {
+    "en": "Searches and passage reads take explicit state, edition, document and place arguments, return only publisher-marked changes, and compare two documents verbatim.",
+    "de": "Suchanfragen und Passagenabrufe benötigen explizite Angaben zu Status, Ausgabe, Dokument und Fundstelle, geben nur vom Herausgeber gekennzeichnete Änderungen zurück und vergleichen zwei Dokumente wortgetreu."
+  },
+  {
     "en": "Searching a project's documents or the Archiv now also finds a document by its name and by what it is, not only by what it says. Each result shows the matching passage and its page in ranked order, without a relevance percentage.",
     "de": "Bei der Suche in den Dokumenten eines Projekts oder im Archiv werden Dokumente jetzt nicht nur anhand ihres Inhalts, sondern auch anhand ihres Namens und Dokumenttyps gefunden. Die Ergebnisse zeigen den passenden Textabschnitt und die Seitenzahl und sind nach Relevanz sortiert – ohne Prozentangabe zur Relevanz."
   },
@@ -6312,6 +6352,10 @@
     "de": "Beim Wechsel zwischen Persönlich und einem Projekt oder zwischen Projekten werden Bewegungen, die Sie nicht ausgelöst haben, nicht mehr wiederholt: Das Chat-Eingabefeld bleibt an Ort und Stelle, die Begrüßung erscheint direkt dort und bei langsamen Wechseln wird das Ladefenster der Projektübersicht nicht mehr kurz eingeblendet. Der neue Bereich bleibt einfach ruhig stehen, damit Ihr Blick bei Ihrer Aufgabe bleibt."
   },
   {
+    "en": "Switching between the task board, a task and its runs, the schedule builder and the recommended templates now settles in place instead of jumping, and changes in the skill list, grounding documents and run results fade in step. Reduced motion lands every change at once.",
+    "de": "Der Wechsel zwischen dem Task-Board, einem Task und seinen Runs, dem Schedule Builder und den empfohlenen Vorlagen erfolgt nun fließend statt sprunghaft; Änderungen an Skill-Liste, Grounding-Dokumenten und Run-Ergebnissen werden nach und nach eingeblendet. Bei reduzierter Bewegung werden alle Änderungen sofort angezeigt."
+  },
+  {
     "en": "Switching the inbox filter no longer shows the previous filter's rows for a moment, and a failed background refresh keeps the list on screen.",
     "de": "Beim Wechsel des Posteingangsfilters werden die Einträge des vorherigen Filters nicht mehr kurz angezeigt, und bei einem fehlgeschlagenen Hintergrund-Update bleibt die Liste sichtbar."
   },
@@ -6378,6 +6422,10 @@
   {
     "en": "Technical status words no longer appear on task rows, and scheduled results link back to their task instead of getting lost in the chat history.",
     "de": "Technische Statuswörter erscheinen nicht mehr in den Zeilen der Aufgaben, und geplante Ergebnisse verlinken auf ihre Aufgabe, statt im Chatverlauf verloren zu gehen."
+  },
+  {
+    "en": "Template names under Empfohlen stay whole in a narrow window, and the hint under „Von eurem Büro“ names the menu to save a task as a template from.",
+    "de": "Vorlagennamen unter Empfohlen bleiben auch in einem schmalen Fenster vollständig sichtbar, und der Hinweis unter „Von eurem Büro“ nennt das Menü, über das Sie eine Aufgabe als Vorlage speichern."
   },
   {
     "en": "Text and CSV files saved by Excel or older Windows programs keep their umlauts and ß. Before, those letters were silently dropped.",
@@ -7888,6 +7936,10 @@
     "de": "Die wichtigste Einladung auf der Website lautet jetzt, Piloti mit einer echten Planungsfrage aus einem laufenden Projekt auszuprobieren. Die vorbereitete E-Mail bittet um die Frage, den Standort und den Gebäudetyp."
   },
   {
+    "en": "The week timetable in Aufgaben is gone. Each task in the list shows when it runs next, \"Als Nächstes\" at the top lists the next four runs, and a scheduled task is paused or resumed from its More menu.",
+    "de": "Der Wochenplan in Aufgaben entfällt. Jede Aufgabe in der Liste zeigt, wann sie als Nächstes läuft, „Als Nächstes“ oben nennt die nächsten vier Läufe, und eine geplante Aufgabe wird über ihr Menü „Mehr“ pausiert oder fortgesetzt."
+  },
+  {
     "en": "The welcome and project tours show the app as it is today: the Persönlich | Projekt switch, your projects, the Bürobibliothek, the Postfach, search and your account with the switch to another office. On a phone they point at the switch at the top of the chat, the tab bar and „Mehr“.",
     "de": "Die Willkommens- und Projekttouren zeigen die App, wie sie heute aussieht: den Umschalter Persönlich | Projekt, Ihre Projekte, die Bürobibliothek, das Postfach, die Suche und Ihr Konto mit der Möglichkeit, zu einem anderen Büro zu wechseln. Auf dem Smartphone zeigen sie auf den Umschalter oben im Chat, die Tab-Leiste und „Mehr“."
   },
@@ -8632,6 +8684,10 @@
     "de": "Wenn die Inhaltsprüfung eine Datei aus mehr Gründen zurückhält, als sie auflistet, hält das Audit-Log nun fest, wie viele Gründe ausgelassen wurden. Eine gekürzte Liste der Gründe erscheint dadurch nicht mehr vollständig."
   },
   {
+    "en": "When the documents describe several buildings, the project setup now proposes each one with its name and the sentence and page that name it. Only a building you take over is added, with the values found for it as suggestions, and one you dismiss is not proposed again.",
+    "de": "Wenn die Dokumente mehrere Gebäude beschreiben, schlägt die Projekteinrichtung nun jedes Gebäude mit seinem Namen sowie dem Satz und der Seite vor, auf denen es genannt wird. Nur ein Gebäude, das Sie übernehmen, wird hinzugefügt; die dafür gefundenen Werte dienen als Vorschläge. Ein verworfenes Gebäude wird nicht erneut vorgeschlagen."
+  },
+  {
     "en": "When the edition before an OIB guideline is in the library, a changed point now also says how its wording differs from that edition: a limit that changed (garages 50 → 250 m² in 3.9.12), a condition that moved under another item, or a dropped sentence. It is marked as our own comparison, because the publisher's colours mark some of these changes as editorial or cannot show them at all.",
     "de": "Wenn die Vorgängerausgabe einer OIB-Richtlinie in der Bibliothek liegt, zeigt ein geänderter Punkt jetzt auch, wie sich sein Wortlaut von dieser Ausgabe unterscheidet: ein geänderter Grenzwert (Garagen: 50 → 250 m² in 3.9.12), eine Bedingung, die zu einem anderen Punkt verschoben wurde, oder ein entfallener Satz. Der Vergleich ist als unser eigener gekennzeichnet, weil die Farben des Herausgebers manche dieser Änderungen als redaktionell markieren oder gar nicht darstellen können."
   },
@@ -8690,6 +8746,10 @@
   {
     "en": "When you ask ARCHOS to change a text it filed, it now writes the change into a new Fassung right away and asks you once, to file it or to send it for approval, instead of showing two cards for one change.",
     "de": "Wenn Sie ARCHOS bitten, einen von ARCHOS abgelegten Text zu ändern, schreibt ARCHOS die Änderung jetzt gleich in eine neue Fassung und fragt Sie nur einmal, ob Sie sie ablegen oder zur Freigabe senden, statt für eine Änderung zwei Karten zu zeigen."
+  },
+  {
+    "en": "When you ask ARCHOS to search documents or look up a law for a named Land or for Austria, such as Wien or Salzburg, it now answers for that place instead of saying the place cannot be resolved.",
+    "de": "Wenn Sie ARCHOS bitten, Dokumente zu durchsuchen oder ein Gesetz für ein bestimmtes Bundesland oder für Österreich nachzuschlagen, etwa für Wien oder Salzburg, liefert ARCHOS jetzt eine Antwort für diesen Ort, statt mitzuteilen, dass der Ort nicht erkannt werden kann."
   },
   {
     "en": "When you ask Piloti to show you files on a topic, it now finds them with the same search you use, in the language of your documents, and the files it offers carry a link that opens that search with every result.",

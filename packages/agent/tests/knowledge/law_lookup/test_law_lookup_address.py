@@ -1,283 +1,120 @@
 from __future__ import annotations
 
-import time
-
 import pytest
 
-from agent.knowledge.law_lookup import address as _address
-from agent.knowledge.law_lookup.address import TERRITORY_FROM_ARGUMENT as FEDERAL_STATE_FROM_ARGUMENT
-from agent.knowledge.law_lookup.address import TERRITORY_FROM_INSTRUMENT as FEDERAL_STATE_FROM_INSTRUMENT
-from agent.knowledge.law_lookup.address import TERRITORY_FROM_QUESTION as FEDERAL_STATE_FROM_QUESTION
+from agent.common.knowledge_context import KnowledgeContext
+from agent.common.knowledge_context import set_turn_knowledge_context
+from agent.knowledge.law_lookup.address import AddressRefusal
+from agent.knowledge.law_lookup.address import parse_address
+from agent.knowledge.law_lookup.address import resolve_territory
 from agent.knowledge.law_lookup.source import law_source
 
-_LAW_SOURCE = law_source("at-ris")
+_LAW = law_source("at-ris")
 
 
-def parse_address(question, instrument, jurisdiction):
-    return _address.parse_address(question, instrument, jurisdiction, _LAW_SOURCE)
+def _address(instrument: str, provisions: list[str] | None = None, jurisdiction: str = ""):
+    return parse_address(instrument, provisions or [], jurisdiction, _LAW)
 
 
-def federal_state_sentence(address):
-    return _address.territory_sentence(address, _LAW_SOURCE)
+def test_a_provision_lists_its_sign_number_and_subsection():
+    address = _address("Bauordnung für Wien", ["§ 63 Abs 1"])
+
+    assert address.law == "Bauordnung für Wien"
+    assert address.has_section
+    assert [(p.kind, p.number, p.subsection) for p in address.provisions] == [("§", "63", "1")]
 
 
-class TestTheSection:
-    def test_a_paragraph_in_the_instrument(self):
-        address = parse_address("Was ist zu tun?", "§ 63 Abs 1 BO Wien", "")
-
-        assert (address.kind, address.number, address.subsection) == ("§", "63", "1")
-        assert address.has_section
-
-    def test_a_paragraph_in_the_question_alone(self):
-        address = parse_address("Was verlangt § 63 der Bauordnung?", "", "")
-
-        assert (address.kind, address.number) == ("§", "63")
-
-    def test_an_artikel_is_an_address_too(self):
-        address = parse_address("Was steht in Artikel 5?", "", "")
-
-        assert (address.kind, address.number) == ("Art", "5")
-
-    def test_no_section_named_means_no_deterministic_path(self):
-        address = parse_address("Welche Unterlagen braucht die Einreichung?", "Bauordnung für Wien", "")
-
-        assert not address.has_section
-        assert address.law == "Bauordnung für Wien"
-
-    def test_the_law_name_survives_the_paragraph_being_cut_out_of_it(self):
-        assert parse_address("?", "§ 63 Abs 1 Bauordnung für Wien", "").law == "Bauordnung für Wien"
+def test_an_artikel_and_a_list_or_range_expand_in_order():
+    assert _address("B-VG", ["Art. 5 und 7"]).sections == ("5", "7")
+    assert _address("BO Wien", ["§§ 63 bis 65"]).sections == ("63", "64", "65")
+    assert _address("BO Wien", ["§ 5a-5c"]).sections == ("5a", "5b", "5c")
 
 
-class TestTheLawsName:
-    @pytest.mark.parametrize(
-        ("instrument", "law"),
-        [
-            ("§ 1 Abs. 1 Z 1 StBTV 2020, LGBl. Nr. 73/2020", "StBTV 2020"),
-            ("NÖ BTV 2014 idF LGBl. 41/2025", "NÖ BTV 2014"),
-            ("Sbg. BTV, LGBl. 83/2026, § 1", "Sbg. BTV"),
-            ("§ 63 Abs 1 BO für Wien", "BO für Wien"),
-        ],
-    )
-    def test_a_gazette_citation_is_no_part_of_the_name(self, instrument, law):
-        assert parse_address("Was gilt?", instrument, "").law == law
+def test_a_full_citation_in_instrument_is_split_by_the_legal_grammar_not_by_prose():
+    address = _address("§ 63 Abs 1 Bauordnung für Wien")
+
+    assert address.law == "Bauordnung für Wien"
+    assert address.sections == ("63",)
+    assert address.subsection == "1"
 
 
-class TestTheDirectAddress:
-    def test_a_ris_url_is_an_address(self):
-        url = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006"
-
-        address = parse_address("Was steht da?", url, "")
-
-        assert address.url == url
-        assert address.law == ""
-
-    def test_a_url_on_the_ogd_host_is_the_public_one(self):
-        address = parse_address("Was steht da?", "https://ogd.ris.bka.gv.at/Dokumente/x/y.html", "")
-
-        assert address.url == "https://www.ris.bka.gv.at/Dokumente/x/y.html"
-        assert address.law == ""
-
-    def test_a_foreign_url_is_not_one(self):
-        address = parse_address("Was steht da?", "https://example.com/gesetz.html", "")
-
-        assert address.url == ""
-
-    def test_a_document_number_is_an_address(self):
-        address = parse_address("Was steht da?", "NOR40217157", "")
-
-        assert address.document_number == "NOR40217157"
-
-    def test_a_case_law_document_number_is_one_too(self):
-        assert parse_address("?", "JWT_2020130074_20210415J00", "").document_number == "JWT_2020130074_20210415J00"
-
-    def test_a_named_law_is_not_mistaken_for_a_document_number(self):
-        address = parse_address("Welche Stellplätze sind nötig? § 60", "Bauordnung", "")
-
-        assert address.document_number == ""
-        assert address.law == "Bauordnung"
+def test_a_url_and_a_document_number_are_addresses_without_a_law_name():
+    url = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006"
+    assert (_address(url).url, _address(url).law) == (url, "")
+    assert _address("NOR40217157").document_number == "NOR40217157"
+    assert _address("JWT_2020130074_20210415J00").document_number == "JWT_2020130074_20210415J00"
 
 
-class TestTheJurisdiction:
-    def test_the_argument_wins_over_everything(self):
-        address = parse_address("Bauordnung in Wien?", "BO Wien", "Tirol")
-
-        assert address.territory == "Tirol"
-        assert address.territory_source == FEDERAL_STATE_FROM_ARGUMENT
-
-    def test_the_instrument_wins_over_the_question(self):
-        address = parse_address("Wie ist das in Wien?", "Tiroler Bauordnung", "")
-
-        assert (address.territory, address.territory_source) == ("Tirol", FEDERAL_STATE_FROM_INSTRUMENT)
-
-    def test_the_question_is_read_when_nothing_else_names_one(self):
-        address = parse_address("Was verlangt die Bauordnung in Salzburg?", "", "")
-
-        assert (address.territory, address.territory_source) == ("Salzburg", FEDERAL_STATE_FROM_QUESTION)
-
-    def test_an_unresolved_land_says_so_rather_than_guessing(self):
-        address = parse_address("Was verlangt die Bauordnung?", "", "")
-
-        assert address.territory == ""
-        assert "No Bundesland was resolved" in federal_state_sentence(address)
-
-    def test_a_resolved_land_names_where_it_came_from(self):
-        sentence = federal_state_sentence(parse_address("?", "", "Wien"))
-
-        assert sentence == f"Assumed Bundesland: Wien (from {FEDERAL_STATE_FROM_ARGUMENT})."
+def test_a_foreign_url_is_not_an_address():
+    assert _address("https://example.com/gesetz.html").url == ""
 
 
-class TestAListOfParagraphs:
-    def test_every_paragraph_of_a_list_is_addressed(self):
-        address = parse_address("Wie hoch darf gebaut werden?", "§§ 75 und 81 Bauordnung für Wien", "")
-
-        assert address.sections == ("75", "81")
-        assert address.number == "75"
-        assert address.law == "Bauordnung für Wien"
-
-    def test_commas_and_repeated_signs_are_a_list_too(self):
-        assert parse_address("x", "§§ 2, 3 Baupolizeigesetz Salzburg", "").sections == ("2", "3")
-        assert parse_address("Was verlangen § 5 und § 7 der Bauordnung?", "", "").sections == ("5", "7")
-
-    def test_a_short_range_is_expanded(self):
-        assert parse_address("x", "§§ 63 bis 65 BO Wien", "").sections == ("63", "64", "65")
-
-    def test_a_list_past_the_budget_reads_its_first_six_and_names_the_rest(self):
-        address = parse_address("x", "§§ 3 bis 12 BO Wien", "")
-
-        assert address.sections == ("3", "4", "5", "6", "7", "8")
-        assert address.unread == ("9", "10", "11", "12")
-        assert address.law == "BO Wien"
-
-    def test_a_range_from_a_lettered_paragraph_continues_after_it(self):
-        assert parse_address("x", "§§ 7a bis 9 BO Wien", "").sections == ("7a", "8", "9")
-
-    def test_a_subsection_list_leaves_nothing_in_the_laws_name(self):
-        assert parse_address("x", "§ 5 Abs 2 und 3 BO Wien", "").law == "BO Wien"
-        assert parse_address("x", "§ 81 Abs. 1 bis 3 BO Wien", "").law == "BO Wien"
-
-    def test_a_list_of_artikel_is_a_list_too(self):
-        address = parse_address("x", "Art. 5 und 7 B-VG", "")
-
-        assert (address.kind, address.sections, address.law) == ("Art", ("5", "7"), "B-VG")
-
-    def test_a_subsection_narrows_one_paragraph_never_a_list(self):
-        single = parse_address("x", "§ 2 Abs. 5 Baupolizeigesetz", "")
-        listed = parse_address("x", "§§ 2 und 3 Abs. 4 Baupolizeigesetz", "")
-
-        assert (single.sections, single.subsection) == (("2",), "5")
-        assert (listed.sections, listed.subsection) == (("2", "3"), "")
-
-
-def test_a_list_shares_one_budget_and_one_named_paragraph_keeps_its_own():
-    from agent.knowledge.law_lookup.passages import LIST_MAX_CHARS
-    from agent.knowledge.law_lookup.passages import passage_limit as _passage_limit
-    from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
-
-    one = parse_address("x", "§ 63 BO Wien", "")
-    six = parse_address("x", "§§ 63 bis 68 BO Wien", "")
-
-    assert _passage_limit(one, 2) == SECTION_MAX_CHARS
-    assert _passage_limit(six, 6) * 6 <= LIST_MAX_CHARS
-
-
-def test_a_range_past_the_old_span_names_every_paragraph_it_did_not_read():
-    address = parse_address("x", "§§ 1 bis 300 BO Wien", "")
+def test_more_than_six_provisions_keeps_the_rest_as_unread():
+    address = _address("BO Wien", ["§§ 1 bis 300"])
 
     assert address.sections == ("1", "2", "3", "4", "5", "6")
-    assert address.unread[0] == "7" and address.unread[-1] == "300" and len(address.unread) == 294
+    assert [provision.number for provision in address.unread][0] == "7"
+    assert address.unread[-1].number == "300"
+    assert len(address.unread) == 294
 
 
-def test_the_unread_line_says_bis_only_for_a_run():
-    from agent.knowledge.law_lookup.render import unread_sentence
-
-    def _unread_sentence(address):
-        return unread_sentence(address, _LAW_SOURCE)
-
-    address = parse_address("x", "§§ 1, 2, 3, 4, 5, 6, 9 und 12 BO Wien", "")
-
-    assert "not read: § 9, § 12" in _unread_sentence(address)
+@pytest.mark.parametrize("provision", ["Abs 2", "see § 3", "§", "63", "section 3"])
+def test_a_provision_that_is_not_an_explicit_citation_is_refused(provision):
+    with pytest.raises(AddressRefusal, match="is not a provision"):
+        _address("Bauordnung für Wien", [provision])
 
 
-class TestTheListReaderAgainstPracticeInputs:
-    def test_the_list_starts_at_the_first_paragraph_named(self):
-        assert parse_address("Gilt § 3 BO auch für §§ 75 und 81?", "", "").sections == ("3",)
-        address = parse_address("x", "§ 3 BO Wien, siehe §§ 75 und 81", "")
-        assert (address.sections, address.law) == (("3",), "BO Wien")
+def test_a_provision_without_a_law_is_refused():
+    with pytest.raises(AddressRefusal, match="needs `instrument`"):
+        _address("", ["§ 3"])
 
-    @pytest.mark.parametrize(
-        "instrument",
-        ["§ 3 BO Wien, siehe §§ 75 und 81", "§ 3 BO Wien, vgl. § 75", "§ 3 BO Wien (s. § 75)", "§ 3 BO Wien vgl § 7"],
+
+@pytest.mark.parametrize(
+    ("said", "land"),
+    [
+        ("Wien", "Wien"),
+        ("AT-6", "Steiermark"),
+        ("Styria", "Steiermark"),
+        ("Stmk", "Steiermark"),
+        ("Lower Austria", "Niederösterreich"),
+        ("vlbg", "Vorarlberg"),
+    ],
+)
+def test_a_jurisdiction_resolves_by_name_alias_or_territory_id(said, land):
+    assert _address("Bauordnung", [], said).territory == land
+
+
+def test_an_unknown_jurisdiction_is_refused_with_the_valid_names():
+    with pytest.raises(AddressRefusal) as raised:
+        _address("Bauordnung", [], "Atlantis")
+
+    assert "Valid:" in str(raised.value)
+    assert "Steiermark" in str(raised.value)
+    assert "Wien" in str(raised.value)
+
+
+def test_the_context_site_supplies_the_default_jurisdiction():
+    set_turn_knowledge_context(
+        KnowledgeContext(gate="core", site_basis="project", chains={"AT:gkz:60101": ("AT:gkz:60101", "AT-6", "AT")})
     )
-    def test_the_word_that_introduced_a_reference_is_not_part_of_the_law(self, instrument):
-        assert parse_address("x", instrument, "").law == "BO Wien"
+    try:
+        address = _address("Bauordnung")
+    finally:
+        set_turn_knowledge_context(None)
 
-    def test_a_run_of_unclosed_references_is_read_in_linear_time(self):
-        started = time.perf_counter()
-        parse_address("x", "§ 3 BO Wien (s." + " (s." * 40 + "x", "")
-        assert time.perf_counter() - started < 1.0
-
-    def test_a_subsection_between_two_paragraphs_does_not_end_the_list(self):
-        address = parse_address("x", "§ 5 Abs 2 und § 7 BO Wien", "")
-        assert (address.sections, address.subsection, address.law) == (("5", "7"), "", "BO Wien")
-
-    def test_every_qualifier_of_a_paragraph_is_read_before_the_next_one(self):
-        cases = {
-            "§ 5 Abs 1 Z 2 und § 7 BO Wien": (("5", "7"), "BO Wien"),
-            "§ 5 Abs 2 lit. a und § 7": (("5", "7"), ""),
-            "§ 63 Abs. 1 lit. b BO für Wien": (("63",), "BO für Wien"),
-            "§ 5 lit. b und c BO Wien": (("5",), "BO Wien"),
-            "§ 5 lit. a, b BO Wien": (("5",), "BO Wien"),
-            "§ 5 Z 4 und Z 6 BO Wien": (("5",), "BO Wien"),
-            "§ 5 Abs 2 und Abs 3 BO Wien": (("5",), "BO Wien"),
-            "§ 63 Abs. 1 lit. b und c Bauordnung für Wien": (("63",), "Bauordnung für Wien"),
-            "§ 5 lit. b und § 7 BO Wien": (("5", "7"), "BO Wien"),
-        }
-        for instrument, expected in cases.items():
-            address = parse_address("x", instrument, "")
-            assert (address.sections, address.law) == expected, instrument
-
-    def test_an_ordinal_or_a_year_after_a_comma_is_not_a_paragraph(self):
-        assert parse_address("x", "§ 8, 2. Satz BO", "").sections == ("8",)
-        assert parse_address("x", "§ 8, 2. Satz BO", "").law == "BO"
-        assert parse_address("x", "§ 5, 1996 K-BO", "").sections == ("5",)
-
-    def test_a_lettered_range_names_the_letters_between(self):
-        assert parse_address("x", "§ 5a-5c BO", "").sections == ("5a", "5b", "5c")
-        assert parse_address("x", "§ 5a bis 5c BO", "").sections == ("5a", "5b", "5c")
-
-    def test_a_range_that_does_not_ascend_adds_nothing(self):
-        assert parse_address("x", "§ 12 bis 3 BO", "").sections == ("12",)
-        assert parse_address("x", "§ 20 bis 18a BO", "").sections == ("20",)
-
-    def test_a_dash_before_the_law_is_not_part_of_its_name(self):
-        assert parse_address("x", "§ 5 - Bautechnikgesetz 2015", "").law == "Bautechnikgesetz 2015"
+    assert (address.territory, address.territory_source) == ("Steiermark", "the project's site")
 
 
-def test_one_surviving_paragraph_of_a_list_gets_no_more_than_a_named_one():
-    from agent.knowledge.law_lookup.passages import passage_limit as _passage_limit
-    from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
+def test_the_office_default_is_labelled_as_such():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", site_basis="office", chains={"AT": ("AT-9", "AT")}))
+    try:
+        address = _address("Bauordnung")
+    finally:
+        set_turn_knowledge_context(None)
 
-    assert _passage_limit(parse_address("x", "§§ 63 bis 68 BO Wien", ""), 1) == SECTION_MAX_CHARS
+    assert (address.territory, address.territory_source) == ("Wien", "the office's default place")
 
 
-def test_a_list_across_two_documents_shares_one_budget():
-    from agent.knowledge.law_lookup.candidates import Candidate
-    from agent.knowledge.law_lookup.client import Document as RisDocument
-    from agent.knowledge.law_lookup.extract import Selection
-    from agent.knowledge.law_lookup.fetch import FetchedDocument
-    from agent.knowledge.law_lookup.passages import LIST_MAX_CHARS
-    from agent.knowledge.law_lookup.passages import build_passages
-    from agent.knowledge.law_lookup.sections import Section
-
-    body = "\n".join(f"({n}) " + "x" * 2000 for n in range(1, 11))
-
-    def selection(title: str, numbers: range) -> Selection:
-        document = RisDocument(url=f"https://www.ris.bka.gv.at/{title}", title=title, text=body)
-        picks = tuple((Section(kind="§", number=str(n), heading="", body=body), "") for n in numbers)
-        return Selection(fetched=FetchedDocument(candidate=Candidate(title=title), document=document), picks=picks)
-
-    address = parse_address("x", "§§ 1 bis 6 BO", "")
-    passages = build_passages([selection("A", range(1, 2)), selection("B", range(2, 7))], address, _LAW_SOURCE)
-
-    assert len(passages) == 6
-    assert sum(len(passage.body) for passage in passages) <= LIST_MAX_CHARS
+def test_without_an_argument_or_site_no_jurisdiction_is_assumed():
+    set_turn_knowledge_context(None)
+    assert resolve_territory("", _LAW) == ("", "")

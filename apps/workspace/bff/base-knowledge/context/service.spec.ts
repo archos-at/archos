@@ -48,7 +48,7 @@ vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import
 import { graphFromProposals } from '../chain/from-proposals'
 import { editionBindingsOf } from './resolve'
 import { proposedRecordSchema } from '../platform/wire'
-import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
+import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForJurisdiction, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
 import { knowledgeContextSchema } from './wire'
 
 const AUSTRIA = {
@@ -290,5 +290,31 @@ describe('a project’s context on a day a question names (`asOf`)', () => {
     expect(context.date).toBe('2026-10-01')
     expect(bindingRl6(context)).toEqual(['edition:oib-rl-6-2019'])
     expect(context.text).not.toContain('filing day')
+  })
+})
+
+
+describe('knowledgeContextForJurisdiction', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cache.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-12T09:00:00Z'))
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
+    loadGraph.mockResolvedValue({ graph: AUSTRIA_PACKS, truncated: false })
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('resolves the binding editions at the explicit Land, not the project site', async () => {
+    const context = await knowledgeContextForJurisdiction('org_a', 'project_1', 'AT-6')
+
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-6', basis: 'jurisdiction', certainty: 'verified' })
+    expect(context.gate.leaves[0]?.places).toContain('Steiermark')
+    expect(context.uses.filter((use) => use.workId === 'work:oib-rl-2' && use.role === 'binding').map((use) => use.editionId)).toEqual([
+      'edition:oib-rl-2-2019',
+    ])
+    expect(context.procedures).toEqual([])
   })
 })

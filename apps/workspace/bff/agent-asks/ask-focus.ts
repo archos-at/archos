@@ -31,7 +31,7 @@ export async function findFocusedDocument(session: AuthorizedSession, documentId
     return await getAccessibleDocument(session, documentId, 'read')
   } catch (error) {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
-      throw new NotFoundError('No document you may read has that id. Find it with document-list or document-search.')
+      throw new NotFoundError('No document you may read has that id. Find it with document-list or workspace-search.')
     }
     throw error
   }

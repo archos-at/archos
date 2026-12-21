@@ -1,5 +1,6 @@
 import { type VariantOfRoute, variantKey } from '../variants'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
+import { TASK_ROUTES } from './task-routes'
 
 type ShelfRouteNames = { readonly project: string; readonly office: string; readonly personal?: string }
 
@@ -238,6 +239,7 @@ export const MERGED_ROUTES = {
     complete: 'project-intake-complete',
     'reading-record': 'project-intake-reading-record',
     'reading-withdraw': 'project-intake-reading-withdraw',
+    'reading-propose': 'project-intake-reading-propose',
   },
   'file-run-start': {
     move: 'document-move-run-start',
@@ -373,40 +375,7 @@ export const MERGED_ROUTES = {
     'topic-delete': 'personal-memory-topic-delete',
     clear: 'personal-memory-clear',
   },
-  'task-get': {
-    list: 'task-list',
-    one: 'task-get',
-    runs: 'project-task-run-list',
-    run: 'task-run-get',
-  },
-  'task-change': {
-    delegate: 'task-delegate',
-    create: 'task-create',
-    update: 'task-update',
-    delete: 'task-delete',
-    run: 'task-run-start',
-    'run-cancel': 'task-run-cancel',
-    'run-add-document': 'task-run-document-add',
-    'run-write-now': 'task-run-write-now',
-    'run-review': 'task-run-review',
-  },
-  'skill-get': {
-    list: 'skill-list',
-    invocable: 'skill-invocable-list',
-    search: 'skill-search',
-    one: 'skill-get',
-    categories: 'skill-category-list',
-    review: 'skill-review',
-  },
-  'skill-change': {
-    create: 'skill-create',
-    update: 'skill-update',
-    delete: 'skill-delete',
-    'category-create': 'skill-category-create',
-    'category-update': 'skill-category-update',
-    'category-delete': 'skill-category-delete',
-    'curated-enable': 'skill-curated-set-enabled',
-  },
+  ...TASK_ROUTES,
   'bim-model-get': {
     list: 'bim-model-list',
     one: 'bim-model-get',

@@ -53,6 +53,13 @@ function sourcesOf(
         kind: document.kind,
         url: address && isHttpUrl(address) ? address : `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
         citation: sourceLabel({ document, locus }, { untitled: UNTITLED_SOURCE, now: answeredAt, styles: thread.styles, withUrl: true }),
+        ...(document.line?.route?.provision
+          ? {
+              binding: [document.line.route.provision, document.line.route.designation && `(${document.line.route.designation})`]
+                .filter(Boolean)
+                .join(' '),
+            }
+          : {}),
       })
     }
   }

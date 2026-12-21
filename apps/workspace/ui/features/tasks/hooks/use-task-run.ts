@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import type { RunLedger } from '@/lib/runs/run-ledger-types'
+import type { RunLedger, RunView } from '@/lib/runs/run-ledger-types'
 import { fetchRunView } from '@/lib/runs/run-view-client'
 
 export interface UseTaskRunInput {
@@ -10,44 +10,71 @@ export interface UseTaskRunInput {
   revision?: string
 }
 
+export type RunReport = NonNullable<RunView['report']>
+
 export interface UseTaskRun {
   ledger: RunLedger | null
+  report: RunReport | null
   loading: boolean
   failed: boolean
 }
 
+interface LoadedRun {
+  requestKey: string | null
+  runKey: string | null
+  ledger: RunLedger | null
+  report: RunReport | null
+  failed: boolean
+}
+
+const EMPTY: LoadedRun = {
+  requestKey: null,
+  runKey: null,
+  ledger: null,
+  report: null,
+  failed: false,
+}
+
 export function useTaskRun({ projectId, runId, revision }: UseTaskRunInput): UseTaskRun {
-  const [ledger, setLedger] = useState<RunLedger | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const requestKey = runId ? `${projectId}\u0000${runId}\u0000${revision ?? ''}` : null
+  const runKey = runId ? `${projectId}\u0000${runId}` : null
+  const [state, setState] = useState<LoadedRun>(EMPTY)
 
   useEffect(() => {
-    if (!runId) {
-      setLedger(null)
-      setFailed(false)
-      setLoading(false)
+    if (requestKey === null || runId === null || runKey === null) {
+      setState((current) => (current.runKey === null ? current : EMPTY))
       return
     }
     let active = true
-    setLoading(true)
-    setFailed(false)
     fetchRunView(projectId, runId)
       .then((view) => {
         if (!active) return
-        setLedger(view.ledger)
+        setState({
+          requestKey,
+          runKey,
+          ledger: view.ledger,
+          report: view.report ?? null,
+          failed: false,
+        })
       })
       .catch(() => {
         if (!active) return
-        setLedger(null)
-        setFailed(true)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
+        setState({ requestKey, runKey, ledger: null, report: null, failed: true })
       })
     return () => {
       active = false
     }
-  }, [projectId, runId, revision])
+  }, [projectId, runId, runKey, requestKey])
 
-  return { ledger, loading, failed }
+  if (requestKey === null) return { ledger: null, report: null, loading: false, failed: false }
+  if (state.runKey !== runKey) {
+    return { ledger: null, report: null, loading: true, failed: false }
+  }
+  const settled = state.requestKey === requestKey
+  return {
+    ledger: state.ledger,
+    report: state.report,
+    loading: !settled,
+    failed: settled && state.failed,
+  }
 }

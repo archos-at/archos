@@ -11,13 +11,18 @@ import {
 } from '@/lib/tasks/task-wire'
 import { reviewTaskSchema } from '@/lib/tasks/types'
 import { delegateTaskRequestSchema } from '@/lib/tasks/wire'
+import { editTemplateSchema, saveAsTemplateSchema, TEMPLATE_PAGE_MAX_LIMIT, templateListQuerySchema } from '@/lib/task-templates/wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 
 const taskParams = projectParams.extend({
   taskId: z.string().describe('The task id, from task-get `view: list`.'),
+})
+
+const templateParams = projectParams.extend({
+  templateId: z.string().describe('The office task template id, from task-get `view: templates`.'),
 })
 
 const runParams = projectParams.extend({
@@ -88,7 +93,8 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Change a task',
     description:
-      'Patch a task’s name, prompt, skill, data sources, schedule, due time or `enabled` (false pauses it).',
+      'Patch a task’s name, prompt, skill, data sources, schedule, due time, `enabled` (false pauses it) or `pinned` ' +
+      '(true pins it to the top of the task list; needs project:skills:manage).',
     method: 'PATCH',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
@@ -204,5 +210,58 @@ export const tasksOperations = [
     path: '/api/projects/[id]/runs/[runId]/write-now',
     params: runParams,
     load: () => import('@/app/api/projects/[id]/runs/[runId]/write-now/route'),
+  },
+  {
+    name: 'task-template-list',
+    domain: 'tasks',
+    summary: 'List the task templates a project can start from',
+    description:
+      'The templates a task can be made from: ' + PRODUCT_NAME + '’s own and the office’s, each with its prompt, skill, ' +
+      'how many files it needs, the guidelines it offers, its usual cadence and `canEdit`. Answers `{ templates, nextCursor }`, ' +
+      `at most ${TEMPLATE_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as \`cursor\` for the next.`,
+    method: 'GET',
+    path: '/api/projects/[id]/task-templates',
+    params: projectParams,
+    query: templateListQuerySchema,
+    load: () => import('@/app/api/projects/[id]/task-templates/route'),
+  },
+  {
+    name: 'task-template-save',
+    domain: 'tasks',
+    summary: 'Save a task as a template for the whole office',
+    description:
+      'Save a task’s prompt, skill, how many files it needs and cadence as an office template; its files stay ' +
+      'behind. Optional `name`, `description`, `category`. Answers the template.',
+    method: 'POST',
+    path: '/api/projects/[id]/tasks/[taskId]/template',
+    params: taskParams,
+    body: saveAsTemplateSchema,
+    load: () => import('@/app/api/projects/[id]/tasks/[taskId]/template/route'),
+  },
+  {
+    name: 'task-template-update',
+    domain: 'tasks',
+    summary: 'Change an office task template',
+    description:
+      'Change an office template’s `name`, `description`, `category` or `prompt`; its author or org:skills:manage. ' +
+      'Answers the template.',
+    method: 'PATCH',
+    path: '/api/projects/[id]/task-templates/[templateId]',
+    params: templateParams,
+    body: editTemplateSchema,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/task-templates/[templateId]/route'),
+  },
+  {
+    name: 'task-template-delete',
+    domain: 'tasks',
+    summary: 'Delete an office task template',
+    description:
+      'Delete an office template for good; tasks made from it keep their own prompt. Its author or org:skills:manage.',
+    method: 'DELETE',
+    path: '/api/projects/[id]/task-templates/[templateId]',
+    params: templateParams,
+    destructive: true,
+    load: () => import('@/app/api/projects/[id]/task-templates/[templateId]/route'),
   },
 ] as const satisfies readonly AgentOperation[]

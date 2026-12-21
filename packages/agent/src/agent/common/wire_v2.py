@@ -244,7 +244,7 @@ class QuoteStamp(_Model):
 class ConfidenceFinding(_Model):
     statement: str = Field(max_length=300)
     problem: Literal["unbacked", "contradicted"]
-    reason: str = Field(max_length=300)
+    reason: str = Field(max_length=1000)
     source: str = Field(max_length=200)
 
 

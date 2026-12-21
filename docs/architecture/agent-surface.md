@@ -1881,32 +1881,29 @@ today, `candidates.picked_versions`), `url`, ids (`documentId`, `workId`, `editi
 version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; a text past one
 page is paged and `sources` stays whole. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
-A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
-knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
-`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the law and provision in `boundBy`), and by
-`project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
-With no Land in the question it lists every Land, one line each with its edition, the law, the day since and
-any provision that deviates from it; a place the turn only assumes (the office's default place, the project's site) does
-not narrow that list, it is named beside it. Each Land the question names gets its edition, in the order asked, by its
-name, its short form ("Ktn.", "Vlbg.") or its adjective ("Kärntner", "steirisch"), and one the binding data holds no
-record for on that day says so for that Land; the `jurisdiction` argument counts only when the question names no Land
-(`Address.territories`). Every binding line says "with deviations (…)"
-when a `deviates_from` record holds one, and each deviating provision that is a § of consolidated law comes with the
-`law-lookup` call that reads its wording as of the day asked, or else the last day of the law version that line names
-(`EditionBindings.law_until`, from the run's other periods); one that stands in an annex is named as one `law-lookup` does not read. `knowledge-search` asked the same question leads with the same table
-before its passages (`common/binding_table.py`, `binding_lead`), so neither door answers it from whatever text ranks first.
-With `as_of` the same answer is read for that day, and with `as_of` or a question about what bound before it lists the
-Land's editions by period, first and last day each, then one line per change of edition on procedures pending at it
-(`common/binding_periods.py`): the rule the `transition` of the `makes_binding` relation that started the new edition
-holds (`keep_earlier`, `take_new`, or `no_rule` when the amending act sets none), the provision that says so, and the
-`law-lookup` call that reads it as of the new edition's first day, when it is a § of consolidated law (the day
-procedures are counted on can come before the provision is in force: Tirol's § 46 Abs. 4 counts 2026-07-07 and
-holds from 2026-07-16). A change whose relation holds no `transition` says
-the binding data holds none; no generic search for transitional provisions is printed, as one finds nothing in an amending act.
-A Land the binding data holds no record for on that day is named as unrecorded, never as one where no edition
-binds, and a question about what bound before that finds one edition says no earlier one is recorded.
-Beside the table its passages are listed by place, without text, unless the call sets `excerpts`: the hits of such a
-question are Punkt 0 or an impressum, and their text read as if it bore on which edition binds.
+An edition lookup is explicit: `law-lookup` with `view: "editions"` and `instrument` naming the work reads the
+base knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search); `knowledge-get`
+`view: edition-as-of` reads the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the
+law and provision in `boundBy`), and `project-get` `view: base` reads the project's site: one source
+(`makes_binding` relations), three doors, one answer.
+`law-lookup` and `knowledge-search` take an optional `jurisdiction`, a country's or Land's name, alias or territory id
+resolved at the door against the released territory records the office reads (`context/released-jurisdictions.ts`,
+`context/jurisdiction.ts`); a released source's `lookup.territory` aliases add spellings, never a territory of their own.
+Omitted, it is the project's site or the office's default place from the signed turn context; an unknown or ambiguous
+value is refused with every accepted name. No question or query text is read for a Land, date, section or intent; normal retrieval over the raw query (embeddings, lexical or hybrid search, reranking, requery, HyDE, query expansion) is allowed and returns no structured field.
+With no jurisdiction on `view: "editions"` every Land is listed, one line each with its edition, the law, the day
+since and any provision that deviates from it; a place the turn only assumes is named beside it. A Land the binding
+data holds no record for on that day says so, never that no edition binds.
+Every binding line says "with deviations (…)" when a `deviates_from` record holds one, and each deviating provision
+that is a § of consolidated law comes with the `law-lookup` call that reads its wording as of the day asked, or else
+the last day of the law version that line names (`EditionBindings.law_until`, from the run's other periods); one that
+stands in an annex is named as one `law-lookup` does not read. With `as_of` the answer is read for that day and
+lists the Land's editions by period, first and last day each, then one line per change of edition on procedures
+pending at it (`common/binding_periods.py`): the rule the `transition` of the `makes_binding` relation that started
+the new edition holds (`keep_earlier`, `take_new`, or `no_rule` when the amending act sets none), the provision that
+says so, and the `law-lookup` call that reads it as of the new edition's first day, when it is a § of consolidated
+law. A change whose relation holds no `transition` says the binding data holds none. A Land the binding data holds no
+record for on that day is named as unrecorded, never as one where no edition binds.
 A client that knows no work id gets it from `knowledge-get` `view: works` (`time/works.ts`): the works the office reads, by
 id, narrowed by `territoryId` or `q`. `view: edition-as-of` refuses a work it does not read with the closest ids
 (`time/closest-ids.ts`) and that call, ready to copy in the flat form (`callText`, `call-text.ts`), and its schema says it is
@@ -1914,14 +1911,14 @@ asked one way only; a refusal names the flat field (`asOf`), never an empty path
 The `law-lookup` answer names the edition, the provision that makes it binding and the day since, as far as the records
 hold them, and files each such law as a source to cite (`format_edition_answer` in `law_lookup/render.py`). Its text is the
 base knowledge's record and says so (`statusNote`); it has a `url` only when the record's source page is on the law source's own host.
-The state in the question is read from the source record's `territory`: its `choices` and its `aliases` (English names and
-abbreviations such as Vienna or NÖ), so "Vienna" resolves Wien.
 A `law-lookup` text with passages says under its count whether each version printed is the one in force today
 (`asked.in_force_lines`), names every asked § it does not print with the reason (`asked.unfound_lines`), and says in
 one line when a later law of the name replaced the year asked for (`named_law.replaced_note`); the count counts laws,
-not the version documents a § is held in. A named law is searched by its name, then without the state in it, then by
-the title of the binding record that names it (`named_law.searched_titles`); a miss for a named law prints the
-`law-lookup` call with the binding record's title when the question is about a binding edition.
+not the version documents a § is held in. `instrument` names the law (title, document number or URL); explicit
+`provisions` are citations in the source grammar (`§ 63`, `§ 63 Abs 1`, up to six), each cut out by number; omitted with
+a law that has sections, the table of contents comes back as an index, never a guess. A named law is searched by its
+name, then without the state in it, then by the title of the binding record that names it
+(`named_law.searched_titles`); a miss for a named law prints the `law-lookup` call with the binding record's title.
 A quote holds the norm's text only: a RIS version page is read from its `Text` block, never its record of dates and
 numbers around it (`text_blocks` in the `at-ris` source record), and a footnote such as „*) Fassung LGBl.Nr. 93/2016,
 67/2021" stays one line.

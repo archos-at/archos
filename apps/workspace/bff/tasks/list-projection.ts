@@ -30,6 +30,7 @@ export function toTaskRunView(
     finishedAt: task.finishedAt?.toISOString() ?? null,
     error: task.error,
     runSummary,
+    grounding: task.plan.groundingSnapshot ?? null,
   }
 }
 

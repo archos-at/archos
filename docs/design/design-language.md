@@ -32,7 +32,7 @@ Every pixel of a screen belongs to one plane. Name the plane in the class (`bg-p
 
 ### One edge (2026-11-11)
 
-**A surface draws one edge.** Every elevation token starts with its own 1px ring (`--elevation-xs/sm/md/lg`: `0 0 0 1px var(--edge)` before the drop shadow), so the shadow is the edge. A surface (a card, a menu, a popover, a dialog, a toast, a floating bar, a chip) sets no `border` beside a `shadow-*`; until 2026-11-11 the seven shared primitives (`Card`, `Popover`, `DropdownMenu`, `ContextMenu`, `Select`, `Dialog`, the toast) and about fifty hand-rolled panels kept theirs, and every one of them drew an 8% border inside a 12% ring (owner: „die doppelten Ränder“). A control whose border is its boundary (a radio, a key cap, a toggle, a field), and a border that carries meaning (a series colour, a warning, a dash for a placeholder), keeps its border and takes no ringed shadow; where it wants feedback under the pointer it changes tone, not elevation (the timetable's blocks, `hover:brightness-95`). `tests/one-edge.spec.ts` holds it: no class string sets a neutral `border` beside a ringed shadow.
+**A surface draws one edge.** Every elevation token starts with its own 1px ring (`--elevation-xs/sm/md/lg`: `0 0 0 1px var(--edge)` before the drop shadow), so the shadow is the edge. A surface (a card, a menu, a popover, a dialog, a toast, a floating bar, a chip) sets no `border` beside a `shadow-*`; until 2026-11-11 the seven shared primitives (`Card`, `Popover`, `DropdownMenu`, `ContextMenu`, `Select`, `Dialog`, the toast) and about fifty hand-rolled panels kept theirs, and every one of them drew an 8% border inside a 12% ring (owner: „die doppelten Ränder“). A control whose border is its boundary (a radio, a key cap, a toggle, a field), and a border that carries meaning (a series colour, a warning, a dash for a placeholder), keeps its border and takes no ringed shadow; where it wants feedback under the pointer it changes tone, not elevation (`hover:bg-hover`). `tests/one-edge.spec.ts` holds it: no class string sets a neutral `border` beside a ringed shadow.
 
 ### Its principles
 
@@ -336,7 +336,7 @@ app's own choices, not defects). Inside that level the rules are the brand's:
   review pointer's ring on a page, a diagram export, text on a collaborator's
   fixed-hue cursor) and on printed PDFs (`bff/pdf/theme.ts`: a laser prints
   white, not a warm wash). `tests/brand-literals.spec.ts` lists them.
-- **Data colours** (charts, meters, the timetable) are typed once, in
+- **Data colours** (charts and meters) are typed once, in
   `ui/styles/data-palette.css`, with the validator notes; a chart reads
   `--chart-series-N` / `--spend-series-N`. Diagram colours are read off the
   tokens (`diagram-palette.ts`). Nothing else carries a data hex.
@@ -666,7 +666,7 @@ trapping, Escape and scroll locking are identical; what differs is intent.
 | Use | When the content is | Example |
 |---|---|---|
 | `Dialog` | One question with an answer — confirm, rename, a short form — or one artifact you look at with full attention. What is behind it does not matter while it is open. Also a self-contained conversation opened from the shell menu and closed again, with its own list beside it, when it belongs to no page: two panes from `md:` up, one with a back step below, full screen on a phone. | `ConfirmDialog`, `skill-editor-dialog.tsx`, the PDF viewer, „Mein Feedback" (`feedback-threads.tsx`) |
-| `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `task-detail.tsx`, `schedule-detail.tsx`, `skill-detail.tsx` |
+| `Sheet` (side) | The DETAIL of a row the reader just selected. The list stays put behind it and keeps updating. | `skill-detail.tsx` |
 | `PageSheet` | A whole PLACE, independent of wherever the reader is standing. Route-backed, reached from the org nav. | Archiv, chat history |
 | `Popover` | A transient choice attached to the control that opened it. Never a panel with its own header and scroll region. | the `/` command picker, filter menus |
 | `ToolHelp` (`features/documents/components/review/tool-help.tsx`) | How a tool in hand is used: a „?“ beside its word opens each gesture as a small picture with one line, a note, and the keys on a computer, the modifier as this computer names it (⌘ or Strg); while the tool is in hand the key `?` toggles it instead of the shortcut sheet. A new tool gets its gestures here, never a hint of its own. | „So messen Sie“, „So setzen Sie Anmerkungen“ |
@@ -770,8 +770,8 @@ a tint shouts — a red card is a red card even when the failure it names is fou
 days old and already understood.
 
 The swatch is the quiet version of the same signal, and it is a shape this
-product already uses to mean "this colour stands for this row": the timetable's
-legend and the schedule cards pair exactly this square with a name. Reusing it
+product already uses to mean "this colour stands for this row": a chart legend
+pairs exactly this square with a name. Reusing it
 costs nothing to learn. `features/tasks/components/task-card.tsx`
 (`STATUS_SWATCH`) is the reference.
 
@@ -797,7 +797,7 @@ status it carried it in colour alone. This replaces the old quotation rule
 | This row is unread / this series is this colour | `AttentionDot` in the leading gutter; the 10px swatch beside the name |
 
 A 1px `border-l` is still the right tool as a **structural divider**, where it
-separates two things side by side: a pane seam, a table or timetable column, a
+separates two things side by side: a pane seam, a table column, a
 segmented control's segments, a timeline's axis with its nodes, a tree's guide
 line. If a stripe seems genuinely the clearest answer somewhere else, say why
 in the review.
@@ -1307,6 +1307,22 @@ way to do it; the Herleitung uses it first.
   fades the new rows in. Reduced motion lands the card in one frame
   (`useMotionToken`). `features/tasks/components/task-list.tsx`; the ids are
   mirrored onto `data-layout-id` and asserted in `task-list.spec.tsx`.
+- **Automation settles in place.** The Aufgaben pane swaps between the board,
+  a task, a run, every run and the builder by fading its persistent frame
+  (`useSwapFade`, keyed by the place and the shown task); the builder's and
+  skill editor's step frames, the task page's result frame, the run page, the
+  run result body, the run ledger, the task board, Empfohlen and its category
+  chips, and the Skills card fade and glide height (`useHeightGlide`) only for
+  the frame whose content was swapped, keyed by state and ids so a quiet 10 s
+  poll never replays it. The schedule step's cadence body fades and glides,
+  its recurring fields fade in place while their frame glides, the grounding
+  documents and picker results fade in place, and a run row's file list folds
+  with `useHeightGlide` (the closed list is gone from the DOM). A report's
+  versions and run block, an upcoming-tasks list, the wizard's error and
+  preview arrive with `HeightArrival` under
+  `AnimatePresence initial={false}`; the Aufgaben/Empfohlen/Skills underline
+  is the shared-layout pill. Each hook and primitive is keyed, stands still
+  on first paint, and is instant under reduced motion.
 - **Staggers are always capped** — `Stagger` ships a ceiling
   (`staggerMaxSteps`), because an uncapped stagger delayed one screen's seventh
   row by 350ms. Never on a list the reader opened to reach one specific row.

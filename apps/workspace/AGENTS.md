@@ -9,8 +9,7 @@ code, and heed its deprecation notices.
 Each rule in full, with its reason: [`workspace-rules.md`](../../docs/architecture/workspace-rules.md).
 For how the UI looks, [`design-language.md`](../../docs/design/design-language.md) wins over any design skill; for shape, elevation and status colour the design system in `packages/brand/` wins over it (ADR-0192).
 
-- Declare `authz` on every `app/api` route's factory (`@/lib/api/handler`). `authz-coverage.spec.ts`.
-- Check a permission, never a role name, through `bff/authz/decide.ts` or its gates. Review.
+- Declare `authz` on every `app/api` route's factory (`@/lib/api/handler`). `authz-coverage.spec.ts`. Check a permission, never a role name, through `bff/authz/decide.ts` or its gates. Review.
 - Remove a permission by adding its slug to `RETIRED_PERMISSIONS` (`bff/authz/retired-permissions.ts`)
   as well. Nothing in CI: the deploy's `grid-app-authz-catalog` Job fails with `UNKNOWN <slug>`.
 - A new table gets `SELECT secure_table(...)` in its migration. `rls-coverage.spec.ts`.
@@ -20,6 +19,7 @@ For how the UI looks, [`design-language.md`](../../docs/design/design-language.m
   its own WHERE. `documents/document-visibility.spec.ts`.
 - Only `bff/agent-api/dispatch.ts` calls `runAsActingSession`. `acting-session.spec.ts`.
 - The agent reaches the workspace through `/api/mcp` operations; an internal route it calls is registered in `app/api/internal/internal-routes.json`. `internal-routes.spec.ts`, `test_one_door.py`. A new capability is a variant of an existing operation (`mergeOperations`, `bff/agent-api/variants.ts`), under `AGENT_OPERATION_CEILING`, named from `AGENT_NOUNS`. `agent-catalog-ceiling.spec.ts`.
+- An agent operation takes explicit, validated arguments and reads defaults from the signed turn or project, never from query text; a state or Land argument resolves against the released record and an unknown or ambiguous one is refused with the candidates. Normal retrieval over the raw query is fine; parsing or guessing structured arguments from it is not ([the rule](../../docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
 - Reach the Python backend through `getBackendUrl` and `internalServiceHeaders`. `internal-auth.spec.ts`, `backend-url.spec.ts`.
 - Coerce a raw `sql<T>` result at the repository (`new Date(row.x)`). Nothing checks it.
 - Translate through the namespace's module (`@/i18n/namespaces/<ns>`), never the whole dictionary. `aggregate-imports.spec.ts`.

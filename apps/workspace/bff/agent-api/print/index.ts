@@ -51,10 +51,11 @@ function chosenAnswer(op: Printed, call: DoorCall, body: unknown, layout: Layout
   const link = { label: 'url', keys: ['url'], of: (row: Row) => row.url }
   const { section, shared, cut } = table(rows, hasManyLinks(rows) ? [...columns, link] : columns)
   const line = sharedLine(shared)
+  const count = countLine({ shown: rows.length, noun, total, atLeast, more, order: orderOf(rows) })
   return {
-    head: [countLine({ shown: rows.length, noun, total, atLeast, more, order: orderOf(rows) }), ...(layout.facts ?? []), ...(line ? [line] : [])],
-    sections: rows.length > 0 ? [section] : [],
-    notes: [...pageLinks(rows), ...leftOut(layout), ...(cut ? [CUT_NOTE] : [])],
+    head: [...(layout.head ?? [count]), ...(layout.facts ?? []), ...(line ? [line] : [])],
+    sections: [...(rows.length > 0 ? [section] : []), ...(layout.sections ?? [])],
+    notes: [...pageLinks(rows), ...(layout.notes ?? []), ...leftOut(layout), ...(cut ? [CUT_NOTE] : [])],
     calls: moreCalls(op, call, body, layout.next),
   }
 }

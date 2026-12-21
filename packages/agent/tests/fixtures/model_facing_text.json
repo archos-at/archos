@@ -896,27 +896,28 @@
     }
   },
   "backend_tool:knowledge_search": {
-    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
           "default": "",
+          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
           "title": "Conclusion",
           "type": "string"
         },
         "context": {
           "anyOf": [
             {
+              "maximum": 3,
+              "minimum": 0,
               "type": "integer"
-            },
-            {
-              "type": "string"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
+          "description": "Exact and regex only: show this many lines around every hit (0 to 3).",
           "title": "Context"
         },
         "doc_class": {
@@ -929,6 +930,7 @@
             }
           ],
           "default": null,
+          "description": "A document type key from the inventory.",
           "title": "Doc Class"
         },
         "document_type": {
@@ -941,6 +943,7 @@
             }
           ],
           "default": null,
+          "description": "A document kind recognised at upload, e.g. `fire_safety_concept`.",
           "title": "Document Type"
         },
         "file_name": {
@@ -953,6 +956,7 @@
             }
           ],
           "default": null,
+          "description": "Exact file name as the inventory or a listing shows it.",
           "title": "File Name"
         },
         "filters": {
@@ -966,6 +970,7 @@
             }
           ],
           "default": null,
+          "description": "Indexed-metadata filter tree over stored fields (Mongo-style operators `$and`, `$or`, `$eq`, `$ne`, `$in`, `$nin`); prefer `doc_class`, `file_name`, `folder`, `document_type` or `shelf`. An unindexed field is refused with the names that work.",
           "title": "Filters"
         },
         "folder": {
@@ -978,6 +983,7 @@
             }
           ],
           "default": null,
+          "description": "A folder path; covers everything beneath it.",
           "title": "Folder"
         },
         "group_by": {
@@ -991,10 +997,25 @@
             }
           ],
           "default": null,
+          "description": "Ranked search only: `document` returns one entry per document instead of passages.",
           "title": "Group By"
+        },
+        "jurisdiction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names.",
+          "title": "Jurisdiction"
         },
         "match": {
           "default": "meaning",
+          "description": "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; `regex` takes a Python-syntax pattern.",
           "enum": [
             "meaning",
             "exact",
@@ -1013,9 +1034,11 @@
             }
           ],
           "default": null,
+          "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused.",
           "title": "Path"
         },
         "query": {
+          "description": "Search terms in the documents' language: topic and year, not the raw question.",
           "title": "Query",
           "type": "string"
         },
@@ -1029,6 +1052,7 @@
             }
           ],
           "default": null,
+          "description": "A norm, law, plan number or document kind the document cites.",
           "title": "Refers To"
         },
         "shelf": {
@@ -1049,10 +1073,12 @@
             }
           ],
           "default": null,
+          "description": "One shelf only: `project` (needs projectId), `office` or `office_shelf`, `personal`, `session` or `base` (the shared building-law corpus).",
           "title": "Shelf"
         },
         "stemmed": {
           "default": false,
+          "description": "Exact mode only: also match inflected forms of each word.",
           "title": "Stemmed",
           "type": "boolean"
         },
@@ -1066,6 +1092,7 @@
             }
           ],
           "default": null,
+          "description": "Words in the document's title.",
           "title": "Title Contains"
         }
       },
@@ -1077,17 +1104,35 @@
     }
   },
   "backend_tool:law_lookup": {
-    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two laws and cuts out the provisions that answer; no document number is needed. A law named with its Bundesland in the title, or by a name the binding data knows, is found by its own title.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a § named is cut out by its number, and one not found is named with the reason; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today's text and says so; a past day is read only from RIS version documents of that day, a miss rather than today's text; which edition of a guideline bound that day is read from the binding data, each edition's period with it, and which law binds that day is the project's legal basis (`project-get` `view: base` with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns the provisions read, under the law they stand in, each headed by its id `[S…]`, which the answer cites, and its § with the day of its version, the wording in lines that start with `> `; it says whether each version is in force today, and that a later law replaced one named by an earlier year. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search terms in German only when the law is not named or not addressable; never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id); omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
     "schema": {
       "additionalProperties": false,
       "properties": {
         "application": {
           "default": "",
+          "description": "Which law collection to search; default statutes.",
+          "enum": [
+            "",
+            "BrKons",
+            "LrKons",
+            "BgblAuth",
+            "LgblAuth",
+            "Begut",
+            "RegV",
+            "Vwgh",
+            "Vfgh",
+            "Justiz",
+            "Bvwg",
+            "Lvwg",
+            "Dsk",
+            "Erlaesse"
+          ],
           "title": "Application",
           "type": "string"
         },
         "as_of": {
           "default": "",
+          "description": "YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions.",
           "title": "As Of",
           "type": "string"
         },
@@ -1099,22 +1144,42 @@
         },
         "instrument": {
           "default": "",
+          "description": "The law’s title, a document number or a URL; for `view: editions` the work’s title or designation (e.g. a guideline family). Put sections in `provisions`, not here.",
           "title": "Instrument",
           "type": "string"
         },
         "jurisdiction": {
           "default": "",
+          "description": "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
           "title": "Jurisdiction",
           "type": "string"
         },
-        "question": {
-          "title": "Question",
+        "provisions": {
+          "description": "Explicit citations in the law’s language, up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 ABGB\"; each is cut out by its number and subsection.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Provisions",
+          "type": "array"
+        },
+        "query": {
+          "default": "",
+          "description": "Search terms in the law’s language only when the law is not named or not addressable; never parsed for a section, date or jurisdiction.",
+          "title": "Query",
+          "type": "string"
+        },
+        "view": {
+          "default": "passages",
+          "description": "`passages` fetches a law and its addressed provisions; `editions` reads the base knowledge’s binding data for a work in a jurisdiction.",
+          "enum": [
+            "passages",
+            "editions"
+          ],
+          "title": "View",
           "type": "string"
         }
       },
-      "required": [
-        "question"
-      ],
       "title": "LawLookupInput",
       "type": "object"
     }
@@ -1169,9 +1234,22 @@
     }
   },
   "backend_tool:read_passage": {
-    "description": "Opens a document by name or id: `document=` alone returns its OUTLINE, the document's opening passage plus the contents of its top-level clauses; `document=` with `page=` returns exactly that passage, and with `clause=` that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\nInputs: `document`, the exact name or display title as the inventory or a hit printed it (e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its subject in quotes; without an edition the one binding at the project's site is read; when two documents share a name, its folder path ('Bestand/Plan.pdf') or the id a hit's document line prints. `clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. `page`, one page number. `changes=true` on a change list (the publisher's list of what changed in a guideline since its edition before) returns only its marked changes, content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt and its sub-Punkte. A missing mark is not proof that nothing changed: after the marks come, labelled as our own comparison, the differences in wording against the edition before that the content marks do not show.\n`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same `document=`.\nReturns: the document with its id, then each passage as `[n]` with its clause and page, its text in lines that start with `> `. The contents list is an index, not evidence; a clause it lists, or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown document name is refused, with up to three labelled guesses from this turn's readable inventory when anything is close.\n`conclusion=` is optional: one line on what you are looking for; it has no effect on the call.",
+    "description": "Opens a document by name or id: `document=` alone returns its OUTLINE, the document's opening passage plus the contents of its top-level clauses; `document=` with `page=` returns exactly that passage, and with `clause=` that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\nInputs: `document`, the exact name or display title as the inventory or a hit printed it (e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its subject in quotes; without an edition the one binding at the project's site is read; when two documents share a name, its folder path ('Bestand/Plan.pdf') or the id a hit's document line prints. `clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. `page`, one page number. `changes=true` on a change list (the publisher's list of what changed in a guideline since its edition before) returns only its marked changes, content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt and its sub-Punkte. Only the publisher's marked passages are returned; a missing mark is not a claim that nothing changed elsewhere.\n`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same `document=`.\nReturns: the document with its id, then each passage as `[n]` with its clause and page, its text in lines that start with `> `. The contents list is an index, not evidence; a clause it lists, or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown document name is refused, with up to three labelled guesses from this turn's readable inventory when anything is close.\n`jurisdiction` names the Land whose binding editions this read is for (full name, alias or territory id; omitted, the project's site or the office's default); an unknown or ambiguous value is refused with the names it accepts. `edition` chooses an edition of a work by its label or year. `against`, with `clause` or `page`, returns the same place from two documents verbatim with both citations; the model compares the wording.\n`conclusion=` is optional: one line on what you are looking for; it has no effect on the call.",
     "schema": {
       "properties": {
+        "against": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Another document's id, file name or display title to compare with `document`. Returns the same clause or page from both documents verbatim, with each document's citation; the model compares the wording. Requires `clause` or `page`.",
+          "title": "Against"
+        },
         "changes": {
           "default": false,
           "title": "Changes",
@@ -1225,6 +1303,32 @@
           "default": "",
           "title": "Document",
           "type": "string"
+        },
+        "edition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The edition to read when `document` names a work with more than one: its edition label as a listing or hit prints it (for example `Ausgabe Mai 2023`), or its year. Omitted, the one binding at the site is read.",
+          "title": "Edition"
+        },
+        "jurisdiction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The Land whose binding editions this read is for: a full name, alias or territory id the binding data names. Omitted, the read uses the project's site or the office's default. An unknown or ambiguous jurisdiction is refused with the names it accepts.",
+          "title": "Jurisdiction"
         },
         "page": {
           "anyOf": [
@@ -10887,60 +10991,6 @@
       "type": "json_schema"
     }
   },
-  "response_format:PassagePlan": {
-    "description": null,
-    "schema": {
-      "json_schema": {
-        "name": "PassagePlan",
-        "schema": {
-          "$defs": {
-            "PassagePick": {
-              "additionalProperties": false,
-              "description": "One provision the picker believes answers the question.",
-              "properties": {
-                "reason": {
-                  "default": "",
-                  "description": "One short sentence: why this provision",
-                  "title": "Reason",
-                  "type": "string"
-                },
-                "section": {
-                  "description": "The provision id exactly as listed",
-                  "title": "Section",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "section",
-                "reason"
-              ],
-              "title": "PassagePick",
-              "type": "object"
-            }
-          },
-          "additionalProperties": false,
-          "description": "Ranked provision ids for one document. Strict structured output, like the search plan.",
-          "properties": {
-            "picks": {
-              "description": "Up to six provisions, best first",
-              "items": {
-                "$ref": "#/$defs/PassagePick"
-              },
-              "title": "Picks",
-              "type": "array"
-            }
-          },
-          "required": [
-            "picks"
-          ],
-          "title": "PassagePlan",
-          "type": "object"
-        },
-        "strict": true
-      },
-      "type": "json_schema"
-    }
-  },
   "response_format:PermitExtraction": {
     "description": null,
     "schema": {
@@ -11398,100 +11448,6 @@
       "type": "json_schema"
     }
   },
-  "response_format:SearchPlan[at-ris]": {
-    "description": null,
-    "schema": {
-      "json_schema": {
-        "name": "SearchPlan",
-        "schema": {
-          "additionalProperties": false,
-          "description": "A structured search of RIS.",
-          "properties": {
-            "collection": {
-              "description": "RIS collection to search",
-              "enum": [
-                "BrKons",
-                "LrKons",
-                "BgblAuth",
-                "LgblAuth",
-                "Begut",
-                "RegV",
-                "Vwgh",
-                "Vfgh",
-                "Justiz",
-                "Bvwg",
-                "Lvwg",
-                "Dsk",
-                "Erlaesse"
-              ],
-              "title": "Collection",
-              "type": "string"
-            },
-            "date_from": {
-              "default": "",
-              "description": "YYYY-MM-DD or empty",
-              "title": "Date From",
-              "type": "string"
-            },
-            "date_to": {
-              "default": "",
-              "description": "YYYY-MM-DD or empty",
-              "title": "Date To",
-              "type": "string"
-            },
-            "reasoning": {
-              "default": "",
-              "description": "One short sentence: why this collection and these terms",
-              "title": "Reasoning",
-              "type": "string"
-            },
-            "terms": {
-              "description": "Full-text search terms in German (precise legal terminology)",
-              "title": "Terms",
-              "type": "string"
-            },
-            "territory": {
-              "default": "",
-              "description": "Bundesland filter, empty if not specific to one",
-              "enum": [
-                "",
-                "Wien",
-                "Niederösterreich",
-                "Oberösterreich",
-                "Steiermark",
-                "Kärnten",
-                "Salzburg",
-                "Tirol",
-                "Vorarlberg",
-                "Burgenland"
-              ],
-              "title": "Territory",
-              "type": "string"
-            },
-            "title": {
-              "default": "",
-              "description": "Optional filter on the work's title, empty if unused",
-              "title": "Title",
-              "type": "string"
-            }
-          },
-          "required": [
-            "collection",
-            "terms",
-            "title",
-            "territory",
-            "date_from",
-            "date_to",
-            "reasoning"
-          ],
-          "title": "SearchPlan",
-          "type": "object"
-        },
-        "strict": true
-      },
-      "type": "json_schema"
-    }
-  },
   "tool:chat.files.drafts+skills:edit_file": {
     "description": "Changes part of a draft: replaces `old_string`, which must occur exactly once (or pass `replace_all=true`), with `new_string`. Copy `old_string` verbatim from read_file's output below its `@@ … @@` header, anchored on a heading and covering the whole paragraph you change. Only /drafts/ is editable.",
     "schema": {
@@ -11917,7 +11873,7 @@
     }
   },
   "tool:chat:call_operation": {
-    "description": "Run one operation as the signed-in person, with that person's rights. All fields stand at the top of `input`, as describe-operation shows them, beside the `act`, `view` or `kind` of an operation with variants and the `shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. Do not repeat a refused call unchanged. Most writes answer \"Waits for the person\": nothing changed until the person accepts the card, so say in one sentence what is proposed, not that it is done. These apply at once and say what changed: annotation-batch-create, annotation-create, annotation-delete, annotation-reply-create, annotation-update, conversation-draft-file, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two more operations run by name through call_operation: describe-operation with input { name } returns an operation's input schema that search did not hand over; report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
+    "description": "Run one operation as the signed-in person, with that person's rights. All fields stand at the top of `input`, as describe-operation shows them, beside the `act`, `view` or `kind` of an operation with variants and the `shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. Do not repeat a refused call unchanged. Most writes answer \"Waits for the person\": nothing changed until the person accepts the card, so say in one sentence what is proposed, not that it is done. These apply at once and say what changed: annotation-batch-create, annotation-create, annotation-delete, annotation-reply-create, annotation-update, conversation-draft-file, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-propose, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two more operations run by name through call_operation: describe-operation with input { name } returns an operation's input schema that search did not hand over; report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
     "schema": {
       "properties": {
         "input": {
@@ -12414,26 +12370,27 @@
     }
   },
   "tool:intake:knowledge_search": {
-    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
     "schema": {
       "properties": {
         "conclusion": {
           "default": "",
+          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
           "type": "string"
         },
         "context": {
           "anyOf": [
             {
+              "maximum": 3,
+              "minimum": 0,
               "type": "integer"
-            },
-            {
-              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Exact and regex only: show this many lines around every hit (0 to 3)."
         },
         "doc_class": {
           "anyOf": [
@@ -12444,7 +12401,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A document type key from the inventory."
         },
         "document_type": {
           "anyOf": [
@@ -12455,7 +12413,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A document kind recognised at upload, e.g. `fire_safety_concept`."
         },
         "file_name": {
           "anyOf": [
@@ -12466,7 +12425,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Exact file name as the inventory or a listing shows it."
         },
         "filters": {
           "anyOf": [
@@ -12478,7 +12438,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Indexed-metadata filter tree over stored fields (Mongo-style operators `$and`, `$or`, `$eq`, `$ne`, `$in`, `$nin`); prefer `doc_class`, `file_name`, `folder`, `document_type` or `shelf`. An unindexed field is refused with the names that work."
         },
         "folder": {
           "anyOf": [
@@ -12489,7 +12450,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A folder path; covers everything beneath it."
         },
         "group_by": {
           "anyOf": [
@@ -12501,10 +12463,24 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Ranked search only: `document` returns one entry per document instead of passages."
+        },
+        "jurisdiction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names."
         },
         "match": {
           "default": "meaning",
+          "description": "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; `regex` takes a Python-syntax pattern.",
           "enum": [
             "meaning",
             "exact",
@@ -12521,9 +12497,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
         },
         "query": {
+          "description": "Search terms in the documents' language: topic and year, not the raw question.",
           "type": "string"
         },
         "refers_to": {
@@ -12535,7 +12513,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A norm, law, plan number or document kind the document cites."
         },
         "shelf": {
           "anyOf": [
@@ -12554,10 +12533,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "One shelf only: `project` (needs projectId), `office` or `office_shelf`, `personal`, `session` or `base` (the shared building-law corpus)."
         },
         "stemmed": {
           "default": false,
+          "description": "Exact mode only: also match inflected forms of each word.",
           "type": "boolean"
         },
         "title_contains": {
@@ -12569,7 +12550,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Words in the document's title."
         }
       },
       "required": [
@@ -12754,6 +12736,143 @@
       "type": "object"
     }
   },
+  "tool:intake:propose_building": {
+    "description": "Propose a building the documents describe as one of several separate buildings of this project (Haus A and Haus B, a Turm and a Hofhaus, Bauteil 1 and 2), when the profile does not list it as a Bauwerk yet. Give its name as the document writes it, the verbatim quote that names it with where it stands, and the values the documents state for THIS building, keyed as intake_needs lists a Bauwerk's needs but without @bldgN (escape_level_m, storeys_above_ground, dwelling_units@residential), each with its own quote, checked as record_values checks them. A proposal is not a building: a person confirms or dismisses each one in the setup, and only on confirmation do its values become suggestions on that building. Propose each building once; to add values found later, call again with the same name. Never propose a single building the documents describe alone (its values go on @bldg1 with record_values), a Geschoß, a Nutzungseinheit, a neighbouring building or an existing building that is not part of the works. Outcomes: proposed; merged (the name was proposed already); refused, with the reason: dismissed (a person said no; do not propose it again), exists (the project has this building; the answer names its @bldgN for record_values), too-many, unreadable-file. Each value is held or refused with its reason.",
+    "schema": {
+      "properties": {
+        "citation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the quote naming the building stands, as the reading tool printed it. Give this or file_name."
+        },
+        "file_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The file the quote naming the building stands in, exactly as the reading tool named it."
+        },
+        "name": {
+          "description": "The building's name as the document writes it (`Haus B – Hofhaus`), at most 80 characters.",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The page from the [Seite N] marker or the hit; null if none."
+        },
+        "quote": {
+          "description": "The document's own words that name this building as one of the project's, copied verbatim, at most 300 characters.",
+          "type": "string"
+        },
+        "values": {
+          "description": "0 to 20 values the documents state for THIS building, each with its evidence.",
+          "items": {
+            "properties": {
+              "citation": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Where the quote stands, the document's file name and the page: `Baubeschreibung.pdf, p.3`. Give this or file_name."
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The file the quote stands in, exactly as the reading tool named it."
+              },
+              "key": {
+                "description": "The profile key as intake_needs lists it for a Bauwerk, without its @bldgN: storeys_above_ground, escape_level_m, dwelling_units@residential for a Nutzungszone.",
+                "type": "string"
+              },
+              "page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The page from the [Seite N] marker or the hit; null if none."
+              },
+              "quote": {
+                "description": "The document's own words that state the value, copied verbatim from text a tool showed you in this run, at most 300 characters. Never paraphrased, never assembled from two places.",
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ],
+                "description": "The value the document states for THIS project. Select: the option token exactly (multi_select: a list of tokens). Number: a number in the question's unit, no unit text. Boolean: true or false. Text: the words as written."
+              }
+            },
+            "required": [
+              "key",
+              "value",
+              "quote"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "quote"
+      ],
+      "type": "object"
+    }
+  },
   "tool:intake:read_document": {
     "description": "Read a project document's text in full, page by page, under [Seite N] markers, as indexed. At most 12000 characters per call; the answer says when it stopped and which pages to read next. Use it to READ the page a value is on before you record it: a quote you record must stand in text a tool showed you in this run. To FIND which document or page holds a value, use knowledge_search first and then read that page here. Only the project's own documents can be read; the Richtlinien corpus is not a source of project values. An older Fassung says which document replaced it.",
     "schema": {
@@ -12785,9 +12904,21 @@
     }
   },
   "tool:intake:read_passage": {
-    "description": "Opens a document by name or id: `document=` alone returns its OUTLINE, the document's opening passage plus the contents of its top-level clauses; `document=` with `page=` returns exactly that passage, and with `clause=` that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\nInputs: `document`, the exact name or display title as the inventory or a hit printed it (e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its subject in quotes; without an edition the one binding at the project's site is read; when two documents share a name, its folder path ('Bestand/Plan.pdf') or the id a hit's document line prints. `clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. `page`, one page number. `changes=true` on a change list (the publisher's list of what changed in a guideline since its edition before) returns only its marked changes, content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt and its sub-Punkte. A missing mark is not proof that nothing changed: after the marks come, labelled as our own comparison, the differences in wording against the edition before that the content marks do not show.\n`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same `document=`.\nReturns: the document with its id, then each passage as `[n]` with its clause and page, its text in lines that start with `> `. The contents list is an index, not evidence; a clause it lists, or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown document name is refused, with up to three labelled guesses from this turn's readable inventory when anything is close.\n`conclusion=` is optional: one line on what you are looking for; it has no effect on the call.",
+    "description": "Opens a document by name or id: `document=` alone returns its OUTLINE, the document's opening passage plus the contents of its top-level clauses; `document=` with `page=` returns exactly that passage, and with `clause=` that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\nInputs: `document`, the exact name or display title as the inventory or a hit printed it (e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its subject in quotes; without an edition the one binding at the project's site is read; when two documents share a name, its folder path ('Bestand/Plan.pdf') or the id a hit's document line prints. `clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. `page`, one page number. `changes=true` on a change list (the publisher's list of what changed in a guideline since its edition before) returns only its marked changes, content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt and its sub-Punkte. Only the publisher's marked passages are returned; a missing mark is not a claim that nothing changed elsewhere.\n`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same `document=`.\nReturns: the document with its id, then each passage as `[n]` with its clause and page, its text in lines that start with `> `. The contents list is an index, not evidence; a clause it lists, or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown document name is refused, with up to three labelled guesses from this turn's readable inventory when anything is close.\n`jurisdiction` names the Land whose binding editions this read is for (full name, alias or territory id; omitted, the project's site or the office's default); an unknown or ambiguous value is refused with the names it accepts. `edition` chooses an edition of a work by its label or year. `against`, with `clause` or `page`, returns the same place from two documents verbatim with both citations; the model compares the wording.\n`conclusion=` is optional: one line on what you are looking for; it has no effect on the call.",
     "schema": {
       "properties": {
+        "against": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Another document's id, file name or display title to compare with `document`. Returns the same clause or page from both documents verbatim, with each document's citation; the model compares the wording. Requires `clause` or `page`."
+        },
         "changes": {
           "default": false,
           "type": "boolean"
@@ -12836,6 +12967,30 @@
           "default": "",
           "type": "string"
         },
+        "edition": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The edition to read when `document` names a work with more than one: its edition label as a listing or hit prints it (for example `Ausgabe Mai 2023`), or its year. Omitted, the one binding at the site is read."
+        },
+        "jurisdiction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The Land whose binding editions this read is for: a full name, alias or territory id the binding data names. Omitted, the read uses the project's site or the office's default. An unknown or ambiguous jurisdiction is refused with the names it accepts."
+        },
         "page": {
           "anyOf": [
             {
@@ -12880,7 +13035,7 @@
     }
   },
   "tool:intake:record_values": {
-    "description": "Record values the project's documents state, each with where it stands (citation, or file_name and page) and the verbatim quote that states it. Up to 20 per call, several keys at once. Nothing you record becomes a fact: each value is a suggestion a person confirms against the quote, so record only what a document states for THIS project, as its Zielzustand (a Bestand key: the existing building), never a guess, a typical value or something you worked out. A value the document calls undecided, under review or one of several options is not stated: a person would be confirming a decision nobody made. A drawing's Planart (Einreichplan) names the drawing, not the project's phase. Never record the building class, even where a document states one: the system derives it from the inputs you record and a person confirms it there, so record the inputs the document gives. Value: select, the option token exactly (multi_select: a list); number, a plain number in the question's unit, no unit text (`7,2 m` is 7.2); yes/no, true or false; text, the words as written. Quote: the document's own words, copied from text a tool showed you in this run in that file, at most 300 characters, the sentence, table row or title-block line, never paraphrased or joined from two places. Checked before anything is sent: the quote stands in what you read of that file (when it does not, the answer shows the closest passage you did read), a select value is one of the option tokens and its quote says it. Example: {\"values\": [{\"key\": \"storeys_above_ground@bldg1\", \"value\": 3, \"citation\": \"Baubeschreibung.pdf, S. 3\", \"quote\": \"Das Gebäude hat drei oberirdische Geschoße\"}]}. Outcomes, one per value: suggested (new on the profile, a person will check it); corroborated (the profile holds the same value; your evidence was added); contradiction (the profile holds a different value; yours is kept beside it for a person to decide); refused, with the reason and what to do instead. The answer also names the needs your values opened (a building opens its storeys, heights and areas), decisive ones marked: they are needs now, and intake_needs lists them with their options.",
+    "description": "Record values the project's documents state, each with where it stands (citation, or file_name and page) and the verbatim quote that states it. Up to 20 per call, several keys at once. Nothing you record becomes a fact: each value is a suggestion a person confirms against the quote, so record only what a document states for THIS project, as its Zielzustand (a Bestand key: the existing building), never a guess, a typical value or something you worked out. A value the document calls undecided, under review or one of several options is not stated: a person would be confirming a decision nobody made. A drawing's Planart (Einreichplan) names the drawing, not the project's phase. Never record the building class, even where a document states one: the system derives it from the inputs you record and a person confirms it there, so record the inputs the document gives. When the documents describe several separate buildings that the profile does not list as Bauwerke yet, a value of one of them goes with propose_building, never on another Bauwerk's key. Value: select, the option token exactly (multi_select: a list); number, a plain number in the question's unit, no unit text (`7,2 m` is 7.2); yes/no, true or false; text, the words as written. Quote: the document's own words, copied from text a tool showed you in this run in that file, at most 300 characters, the sentence, table row or title-block line, never paraphrased or joined from two places. Checked before anything is sent: the quote stands in what you read of that file (when it does not, the answer shows the closest passage you did read), a select value is one of the option tokens and its quote says it. Example: {\"values\": [{\"key\": \"storeys_above_ground@bldg1\", \"value\": 3, \"citation\": \"Baubeschreibung.pdf, S. 3\", \"quote\": \"Das Gebäude hat drei oberirdische Geschoße\"}]}. Outcomes, one per value: suggested (new on the profile, a person will check it); corroborated (the profile holds the same value; your evidence was added); contradiction (the profile holds a different value; yours is kept beside it for a person to decide); refused, with the reason and what to do instead. The answer also names the needs your values opened (a building opens its storeys, heights and areas), decisive ones marked: they are needs now, and intake_needs lists them with their options.",
     "schema": {
       "properties": {
         "values": {
@@ -13858,15 +14013,33 @@
     }
   },
   "tool:unbound:law_lookup": {
-    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two laws and cuts out the provisions that answer; no document number is needed. A law named with its Bundesland in the title, or by a name the binding data knows, is found by its own title.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a § named is cut out by its number, and one not found is named with the reason; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today's text and says so; a past day is read only from RIS version documents of that day, a miss rather than today's text; which edition of a guideline bound that day is read from the binding data, each edition's period with it, and which law binds that day is the project's legal basis (`project-get` `view: base` with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns the provisions read, under the law they stand in, each headed by its id `[S…]`, which the answer cites, and its § with the day of its version, the wording in lines that start with `> `; it says whether each version is in force today, and that a later law replaced one named by an earlier year. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search terms in German only when the law is not named or not addressable; never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id); omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
     "schema": {
       "properties": {
         "application": {
           "default": "",
+          "description": "Which law collection to search; default statutes.",
+          "enum": [
+            "",
+            "BrKons",
+            "LrKons",
+            "BgblAuth",
+            "LgblAuth",
+            "Begut",
+            "RegV",
+            "Vwgh",
+            "Vfgh",
+            "Justiz",
+            "Bvwg",
+            "Lvwg",
+            "Dsk",
+            "Erlaesse"
+          ],
           "type": "string"
         },
         "as_of": {
           "default": "",
+          "description": "YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions.",
           "type": "string"
         },
         "conclusion": {
@@ -13876,19 +14049,37 @@
         },
         "instrument": {
           "default": "",
+          "description": "The law’s title, a document number or a URL; for `view: editions` the work’s title or designation (e.g. a guideline family). Put sections in `provisions`, not here.",
           "type": "string"
         },
         "jurisdiction": {
           "default": "",
+          "description": "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
           "type": "string"
         },
-        "question": {
+        "provisions": {
+          "description": "Explicit citations in the law’s language, up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 ABGB\"; each is cut out by its number and subsection.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "type": "array"
+        },
+        "query": {
+          "default": "",
+          "description": "Search terms in the law’s language only when the law is not named or not addressable; never parsed for a section, date or jurisdiction.",
+          "type": "string"
+        },
+        "view": {
+          "default": "passages",
+          "description": "`passages` fetches a law and its addressed provisions; `editions` reads the base knowledge’s binding data for a work in a jurisdiction.",
+          "enum": [
+            "passages",
+            "editions"
+          ],
           "type": "string"
         }
       },
-      "required": [
-        "question"
-      ],
       "type": "object"
     }
   },

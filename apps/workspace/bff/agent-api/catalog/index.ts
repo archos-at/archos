@@ -208,6 +208,11 @@ export function renamedTo(name: string): string | undefined {
   return typeof renamed === 'string' ? renamed : renamed?.to
 }
 
+export function renamedFromNotice(name: string): string | undefined {
+  const to = renamedTo(name)
+  return to && to !== name ? `"${name}" is now ${to}; call ${to} instead.` : undefined
+}
+
 export function findDoorOperation(name: string): DoorOperation | undefined {
   return findMergedOperation(name) ?? findOperation(name)
 }

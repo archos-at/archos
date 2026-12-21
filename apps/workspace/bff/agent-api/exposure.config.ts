@@ -80,6 +80,7 @@ export const EXPOSURE = {
   'project-get#intake-needs': { needs: TURN_ONLY, reason: INTAKE_READING },
   'project-intake-change#reading-record': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
   'project-intake-change#reading-withdraw': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
+  'project-intake-change#reading-propose': { needs: TURN_ONLY, agentWrites: 'direct', reason: INTAKE_READING },
   'project-intake-change#start': OFFERED,
   'project-list#projects': OFFERED,
   'access-change#member-add': SENSITIVE,
@@ -403,6 +404,10 @@ export const EXPOSURE = {
   'task-change#run': OFFERED,
   'task-change#run-write-now': OFFERED,
   'task-change#update': OFFERED,
+  'task-get#templates': OFFERED,
+  'task-change#template-save': OFFERED,
+  'task-change#template-update': OFFERED,
+  'task-change#template-delete': OFFERED,
 
   'skill-change#category-create': OFFERED,
   'skill-change#category-delete': OFFERED,

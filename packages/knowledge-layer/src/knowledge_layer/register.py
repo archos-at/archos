@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 from collections.abc import Sequence
+from typing import Annotated
 from typing import Any
 from typing import Literal
 
@@ -23,8 +24,10 @@ SearchShelf = Literal["project", "office", "office_shelf", "session", "base", "p
 MatchMode = Literal["meaning", "exact", "regex"]
 
 SCOPE_PARAGRAPH = (
-    "Inputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user "
-    "message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not "
+    "Inputs: `query`, a search query in the documents' language (topic, year), not the raw user "
+    "message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory "
+    "id from the binding data); omitted, the project's site or the office's default. Narrow with "
+    "`file_name=` (a name from the inventory, a listing or the person; a name that is not "
     "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
     "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind "
@@ -418,6 +421,117 @@ async def _bound_retriever(config: KnowledgeRetrievalConfig, summary_llm_obj) ->
     return retriever
 
 
+_SearchQuery = Annotated[
+    str, Field(description="Search terms in the documents' language: topic and year, not the raw question.")
+]
+_SearchFilters = Annotated[
+    dict | None,
+    Field(
+        description=(
+            "Indexed-metadata filter tree over stored fields (Mongo-style operators `$and`, `$or`, `$eq`, "
+            "`$ne`, `$in`, `$nin`); prefer `doc_class`, `file_name`, `folder`, `document_type` or `shelf`. "
+            "An unindexed field is refused with the names that work."
+        )
+    ),
+]
+_SearchDocClass = Annotated[str | None, Field(description="A document type key from the inventory.")]
+_SearchTitle = Annotated[str | None, Field(description="Words in the document's title.")]
+_SearchFile = Annotated[str | None, Field(description="Exact file name as the inventory or a listing shows it.")]
+_SearchFolder = Annotated[str | None, Field(description="A folder path; covers everything beneath it.")]
+_SearchMatch = Annotated[
+    MatchMode,
+    Field(
+        description=(
+            "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; "
+            "`regex` takes a Python-syntax pattern."
+        )
+    ),
+]
+_SearchContext = Annotated[
+    int | None,
+    Field(ge=0, le=3, description="Exact and regex only: show this many lines around every hit (0 to 3)."),
+]
+_SearchGroupBy = Annotated[
+    Literal["document"] | None,
+    Field(description="Ranked search only: `document` returns one entry per document instead of passages."),
+]
+_SearchStemmed = Annotated[bool, Field(description="Exact mode only: also match inflected forms of each word.")]
+_SearchShelf = Annotated[
+    SearchShelf | None,
+    Field(
+        description=(
+            "One shelf only: `project` (needs projectId), `office` or `office_shelf`, `personal`, "
+            "`session` or `base` (the shared building-law corpus)."
+        )
+    ),
+]
+_SearchDocumentType = Annotated[
+    str | None, Field(description="A document kind recognised at upload, e.g. `fire_safety_concept`.")
+]
+_SearchRefersTo = Annotated[
+    str | None, Field(description="A norm, law, plan number or document kind the document cites.")
+]
+_SearchConclusion = Annotated[str, Field(description=CONCLUSION_DESCRIPTION)]
+_SearchPath = Annotated[
+    str | None,
+    Field(
+        description=(
+            "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): "
+            "narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
+        )
+    ),
+]
+_SearchJurisdiction = Annotated[
+    str | None,
+    Field(
+        description=(
+            "The state whose binding editions are searched (full name, alias or territory id); omitted, "
+            "this turn's project site or the office's default place. Never read from `query`; an unknown or "
+            "ambiguous value is refused with the accepted names."
+        )
+    ),
+]
+
+
+def _search_fn(engine: KnowledgeSearch):
+    async def search(
+        query: _SearchQuery,
+        filters: _SearchFilters = None,
+        doc_class: _SearchDocClass = None,
+        title_contains: _SearchTitle = None,
+        file_name: _SearchFile = None,
+        folder: _SearchFolder = None,
+        match: _SearchMatch = "meaning",
+        context: _SearchContext = None,
+        group_by: _SearchGroupBy = None,
+        stemmed: _SearchStemmed = False,
+        shelf: _SearchShelf = None,
+        document_type: _SearchDocumentType = None,
+        refers_to: _SearchRefersTo = None,
+        conclusion: _SearchConclusion = "",
+        path: _SearchPath = None,
+        jurisdiction: _SearchJurisdiction = None,
+    ) -> str:
+        return await engine.search(
+            query,
+            filters=filters,
+            doc_class=doc_class,
+            title_contains=title_contains,
+            file_name=file_name,
+            folder=folder,
+            match=match,
+            context=context,
+            group_by=group_by,
+            stemmed=stemmed,
+            shelf=shelf,
+            document_type=document_type,
+            refers_to=refers_to,
+            path=path,
+        )
+
+    return search
+
+
 @register_function(config_type=KnowledgeRetrievalConfig)
 async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builder):
     summary_llm_obj = None
@@ -441,39 +555,7 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
         "Knowledge retrieval initialized: backend=%s, collection=%s, top_k=%d", BACKEND, config.collection_name, top_k
     )
 
-    async def search(
-        query: str,
-        filters: dict | None = None,
-        doc_class: str | None = None,
-        title_contains: str | None = None,
-        file_name: str | None = None,
-        folder: str | None = None,
-        match: MatchMode = "meaning",
-        context: int | str | None = None,
-        group_by: Literal["document"] | None = None,
-        stemmed: bool = False,
-        shelf: SearchShelf | None = None,
-        document_type: str | None = None,
-        refers_to: str | None = None,
-        conclusion: str = "",
-        path: str | None = None,
-    ) -> str:
-        return await engine.search(
-            query,
-            filters=filters,
-            doc_class=doc_class,
-            title_contains=title_contains,
-            file_name=file_name,
-            folder=folder,
-            match=match,
-            context=context,
-            group_by=group_by,
-            stemmed=stemmed,
-            shelf=shelf,
-            document_type=document_type,
-            refers_to=refers_to,
-            path=path,
-        )
+    search = _search_fn(engine)
 
     try:
         yield FunctionInfo.from_fn(

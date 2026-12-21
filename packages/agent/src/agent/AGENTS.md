@@ -12,9 +12,8 @@ a test run ([gotchas](../../../../docs/contributing/gotchas.md)).
 
 ## Rules
 
-- Nothing under `agent` imports `agent_host`; take a parameter (`agent-api-seam` contract).
-- Call the BFF only through `common/bff_http.py` (`test_bff_http_ratchet.py`), and
-  a model only through `common/openrouter.py` (`test_openrouter_call_sites.py`).
+- A tool takes explicit, validated arguments and returns authoritative records or deterministic results; normal retrieval over the raw query is allowed, but it never parses prose for intent and never calls a model to plan or choose its answer ([the rule](../../../../docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
+- Nothing under `agent` imports `agent_host`; take a parameter (`agent-api-seam` contract). Call the BFF only through `common/bff_http.py` (`test_bff_http_ratchet.py`), and a model only through `common/openrouter.py` (`test_openrouter_call_sites.py`).
 - Keep per-turn state in a `ContextVar` registry bound per turn, as
   `cards/registry.py` does; module-level state may hold no tenant or turn data.
 - A pydantic type carried in `ConversationState` is listed in

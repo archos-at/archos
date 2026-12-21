@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import BaseModel
@@ -18,12 +19,12 @@ _KIND_WORDS = (
 )
 
 
-def _ids(law: LawSource, kind: str) -> str:
-    return "/".join(f'"{c.id}"' for c in law.lookup.collections if c.kind == kind)
-
-
 def _collections_line(law: LawSource) -> str:
-    parts = [f"{ids} for {words}" for kind, words in _KIND_WORDS if (ids := _ids(law, kind))]
+    parts = [
+        "/".join(f'"{c.id}"' for c in law.lookup.collections if c.kind == kind) + f" for {words}"
+        for kind, words in _KIND_WORDS
+        if any(c.kind == kind for c in law.lookup.collections)
+    ]
     return ", ".join(parts)
 
 
@@ -38,46 +39,76 @@ def describe(law: LawSource) -> str:
     units = "/".join(unit.forms[0] for unit in law.lookup.locus.units)
     sign, plural, work = law.section_sign, law.section_plural, law.wording.example_work
     choices = law.lookup.territory.choices[:2] if law.lookup.territory else ()
-    conjunction = law.lookup.locus.conjunctions[0] if law.lookup.locus.conjunctions else ","
     examples = ", ".join(f'"{choice}"' for choice in choices)
+    language = law.wording.language or law.lookup.language
     return (
-        f"Answers a legal question from {name} with the provisions themselves: the national statutes, each "
-        f"{word}'s statutes (building codes among them) and court decisions. Office uploads and the technical "
-        "guidelines are knowledge_search's.\n"
-        f"One call reads the address out of the question ({units}, the named law, the {word}), finds the law in "
-        f"the verified catalogue or searches {name} live, reads at most two laws and cuts out the provisions "
-        f"that answer; no document number is needed. A law named with its {word} in the title, or by a name the "
-        "binding data knows, is found by its own title.\n"
-        f"`question`: in {law.wording.language or law.lookup.language}, as the person means it, not a search "
-        "string. "
-        f'`instrument`: a law\'s name ("{work}"), with a {sign} ("{sign} 63 {work}"; up to six, '
-        f'"{plural} 75 {conjunction} 81 {work}", and past six it names those it did not read), a {name} document '
-        f"number or a {_document_host(law)} URL; a {sign} named is cut out by its number, and one not found is named "
-        "with the reason; a route address from "
-        "the project's legal basis goes in verbatim. "
-        f"`jurisdiction`: the {word} ({examples}, …); omitted, it comes from `instrument`, the question, then the "
-        "project's site, and the answer says which. "
-        f"`as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today's text and "
-        f"says so; a past day is read only from {name} version documents of that day, a miss rather than today's "
-        "text; which edition of a guideline bound that day is read from the binding data, each edition's period "
-        "with it, and which law binds that day is the project's legal basis (`project-get` "
-        f"`view: base` with asOf). `application`: only for {_collections_line(law)}.\n"
-        "Returns the provisions read, under the law they stand in, each headed by its id `[S…]`, which the answer "
-        f"cites, and its {sign} with the day of its version, the wording in lines that start with `> `; it says "
-        "whether each version is in force today, and that a later law replaced one named by an earlier year. A miss "
-        f"says what was searched, which {word} was assumed and where "
-        "that came from, what matched but was not read, and one concrete retry."
+        f"Reads {name} ({law.source.title}) at its official source by explicit citation; it never parses a question.\n"
+        f'`view`: "passages" (default) fetches a law and returns the addressed provisions; "editions" reads the '
+        f"base knowledge's binding data for a work in a {word}, without searching {name}.\n"
+        f'`instrument`: the law\'s title ("{work}"), a document number or a {_document_host(law)} URL; for '
+        '"editions" the work\'s title or designation (e.g. a guideline family). Put sections in `provisions`, '
+        "not here.\n"
+        f'`provisions`: explicit citations in {language} ({units}), up to six, e.g. "{sign} 63", '
+        f'"{sign} 63 Abs 1" or "{plural} 75 and 81 {work}"; each is cut out by its number and subsection. '
+        f"Omitted with a law that has "
+        f"sections, returns its table of contents as an index, never a guess; a provision not printed is named "
+        f"with the reason.\n"
+        f"`query`: search terms in {language} only when the law is not named or not addressable; never parsed for a "
+        f"section, date or {word}.\n"
+        f"`jurisdiction`: the {word} ({examples}, …, or its territory id); omitted, this turn's project site or the "
+        f"office's default place; an unknown or ambiguous value is refused with the names it accepts.\n"
+        f"`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past "
+        f"day reads only that day's versions (a miss rather than today's text).\n"
+        f"`application`: only for {_collections_line(law) or 'other collections'}; default statutes.\n"
+        f"Returns numbered passages under their law, each with its id, clause, version day and in-force state, text "
+        f"in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, "
+        f"which {word} was assumed and from where, what matched but was not read, and one concrete retry. "
+        f'"editions" answers with the binding rows and periods for that {word} and day.'
     )
 
 
+_VIEW_DESCRIPTION = (
+    "`passages` fetches a law and its addressed provisions; `editions` reads the base knowledge’s "
+    "binding data for a work in a jurisdiction."
+)
+_INSTRUMENT_DESCRIPTION = (
+    "The law’s title, a document number or a URL; for `view: editions` the work’s title or designation "
+    "(e.g. a guideline family). Put sections in `provisions`, not here."
+)
+_PROVISIONS_DESCRIPTION = (
+    'Explicit citations in the law’s language, up to six, e.g. "§ 63", "§ 63 Abs 1" or '
+    '"§§ 75 and 81 ABGB"; each is cut out by its number and subsection.'
+)
+_QUERY_DESCRIPTION = (
+    "Search terms in the law’s language only when the law is not named or not addressable; "
+    "never parsed for a section, date or jurisdiction."
+)
+_JURISDICTION_DESCRIPTION = (
+    "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this "
+    "turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the "
+    "names it accepts. Never guessed from `query`."
+)
+_AS_OF_DESCRIPTION = (
+    "YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past "
+    "day reads only that day’s versions."
+)
+
+
 def input_model(law: LawSource) -> type[BaseModel]:
+    collections = tuple(c.id for c in law.lookup.collections)
+    application_type = Literal[("", *collections)]
     return create_model(
         "LawLookupInput",
         __config__=ConfigDict(extra="forbid"),
-        question=(str, ...),
+        view=(Literal["passages", "editions"], Field(default="passages", description=_VIEW_DESCRIPTION)),
+        instrument=(str, Field(default="", description=_INSTRUMENT_DESCRIPTION)),
+        provisions=(list[str], Field(default_factory=list, max_length=6, description=_PROVISIONS_DESCRIPTION)),
+        query=(str, Field(default="", description=_QUERY_DESCRIPTION)),
+        jurisdiction=(str, Field(default="", description=_JURISDICTION_DESCRIPTION)),
+        as_of=(str, Field(default="", description=_AS_OF_DESCRIPTION)),
+        application=(
+            application_type,
+            Field(default="", description="Which law collection to search; default statutes."),
+        ),
         conclusion=(str, Field(default="", description=CONCLUSION_DESCRIPTION)),
-        jurisdiction=(str, ""),
-        instrument=(str, ""),
-        application=(str, ""),
-        as_of=(str, ""),
     )

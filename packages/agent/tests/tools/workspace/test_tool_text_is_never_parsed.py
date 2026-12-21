@@ -121,7 +121,7 @@ CALLS: tuple[tuple[str, dict[str, Any], dict[str, Any]], ...] = (
     ),
     (
         "law-lookup",
-        {"question": "Fluchtweglänge"},
+        {"instrument": "BO für Wien", "provisions": ["§ 63"]},
         _answer(_printed("law_lookup", LAW), {"sources": door_sources([LAW])}),
     ),
     (

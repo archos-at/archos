@@ -27,7 +27,7 @@ import {
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const folderParams = projectParams.extend({
   folderId: z.string().describe('The folder id, from folder-list.'),
 })

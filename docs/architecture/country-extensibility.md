@@ -255,9 +255,8 @@ Status, 2026-11-11 (plan step 4a, #1624): the record carries its `lookup`
 block (the locus grammar, the applications as collections, the Bundesland
 filter, the words written back), a turn carries the released sources of its
 countries, Austria's record is a door payload
-(`configs/knowledge-packs/at-sources.json`), and the parity rig holds the
-country-neutral lookup to the RIS tool's requests and text on 26 recorded calls
-(`packages/agent/tests/knowledge/test_law_lookup_parity.py`). Step 4b, part
+(`configs/knowledge-packs/at-sources.json`), and the country-neutral lookup reads the same recorded source answers as the RIS tool
+(`packages/agent/tests/knowledge/law_lookup/`, recorded fixtures under `tests/fixtures/law_lookup/`). Step 4b, part
 one: the model tool is `law_lookup`, bound under that name and still under the
 `ris` data source and its switch: a second, country-neutral entry would be a box
 in the job wizard and the composer that no one can uncheck, and that deep

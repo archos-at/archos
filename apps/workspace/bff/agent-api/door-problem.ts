@@ -66,7 +66,13 @@ export function validationRefusalText(detail: unknown): string | null {
     const field = (PLACES.has(String(path[0])) ? path.slice(1) : path).join('.') || 'the input'
     const kind = typeof issue.type === 'string' ? issue.type : ''
     const expected = expectedOf(issue)
-    const send = expected ? `send one of ${expected}` : (SEND[kind] ?? `${issue.msg.charAt(0).toLowerCase()}${issue.msg.slice(1)}`)
+    const format = isRecord(issue.ctx) && typeof issue.ctx.format === 'string' ? issue.ctx.format : ''
+    const uuid = kind === 'invalid_format' && (format === 'uuid' || format === 'guid')
+    const send = expected
+      ? `send one of ${expected}`
+      : uuid
+        ? 'send a UUID'
+        : (SEND[kind] ?? `${issue.msg.charAt(0).toLowerCase()}${issue.msg.slice(1)}`)
     lines.push(`\`${field}\`: ${send}.`)
   }
   return `The input was refused. ${lines.join(' ')}`
@@ -108,7 +114,8 @@ export const READ_GATE_DETAIL = 'The read gate refused this read in this convers
 export function refusalResult(result: OperationResult, hint = ''): CallToolResult {
   const problem = problemOf(result.status, result.body)
   const body = isRecord(result.body) ? result.body : {}
-  const message = typeof body.error === 'string' ? body.error : problem.detail
+  const raw = typeof body.error === 'string' ? body.error : problem.detail
+  const message = result.status === 404 && /^not found[.\s]*$/i.test(raw.trim()) ? 'Not found or no access.' : raw
   const said = withFirstWords(result.status, hint ? `${message.replace(/[.\s]+$/, '')}. ${hint}` : message)
   const details = problem.details === undefined ? '' : `\nDetails: ${JSON.stringify(problem.details)}`
   return {

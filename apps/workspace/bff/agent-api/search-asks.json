@@ -2505,6 +2505,14 @@
         "Werte aus den Unterlagen in die Projektaufnahme eintragen"
       ]
     },
+    "project-intake-change#reading-propose": {
+      "en": [
+        "propose a building found in the documents"
+      ],
+      "de": [
+        "ein in den Unterlagen gefundenes Bauwerk vorschlagen"
+      ]
+    },
     "project-intake-change#reading-withdraw": {
       "en": [
         "withdraw intake reading values"
@@ -3012,6 +3020,38 @@
       ],
       "de": [
         "in allen Unterlagen nach dem Brandschutzkonzept suchen"
+      ]
+    },
+    "task-get#templates": {
+      "en": [
+        "task templates"
+      ],
+      "de": [
+        "Aufgabenvorlagen lesen"
+      ]
+    },
+    "task-change#template-save": {
+      "en": [
+        "save a task as a template"
+      ],
+      "de": [
+        "Aufgabe als Vorlage speichern"
+      ]
+    },
+    "task-change#template-update": {
+      "en": [
+        "change a task template"
+      ],
+      "de": [
+        "Aufgabenvorlage ändern"
+      ]
+    },
+    "task-change#template-delete": {
+      "en": [
+        "delete a task template"
+      ],
+      "de": [
+        "Aufgabenvorlage löschen"
       ]
     }
   },
