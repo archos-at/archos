@@ -4,7 +4,8 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import { ChevronDown, FileText } from 'lucide-react'
 
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { AnimatePresence } from '@/components/motion'
+import { HeightArrival } from '@/components/motion/height-arrival'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { StepHeading } from '@/components/ui/step-form'
 import { Switch } from '@/components/ui/switch'
@@ -111,35 +112,42 @@ export function ReviewStep({
         )}
       </dl>
 
-      <Collapsible open={promptOpen} onOpenChange={setPromptOpen} className="mt-4">
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2"
-          >
-            <ChevronDown
-              className={cn(
-                'size-4 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none',
-                promptOpen && 'rotate-180',
-              )}
-              aria-hidden
-            />
-            <FileText className="size-4 shrink-0" aria-hidden />
-            {t('builder.preview.title')}
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="duration-base ease-out motion-reduce:animate-none">
-          <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-            {t('builder.preview.subtitle')}
-          </p>
-          <pre
-            data-testid="job-prompt-preview"
-            className="bg-muted text-foreground mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg p-4 font-mono text-xs leading-relaxed"
-          >
-            {compiled}
-          </pre>
-        </CollapsibleContent>
-      </Collapsible>
+      <div className="mt-4">
+        <button
+          type="button"
+          aria-expanded={promptOpen}
+          aria-controls={promptOpen ? 'wizard-review-prompt' : undefined}
+          onClick={() => setPromptOpen((open) => !open)}
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2"
+        >
+          <ChevronDown
+            className={cn(
+              'size-4 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none',
+              promptOpen && 'rotate-180',
+            )}
+            aria-hidden
+          />
+          <FileText className="size-4 shrink-0" aria-hidden />
+          {t('builder.preview.title')}
+        </button>
+        <AnimatePresence initial={false}>
+          {promptOpen && (
+            <HeightArrival key="prompt-preview">
+              <div id="wizard-review-prompt" aria-hidden={!promptOpen}>
+                <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
+                  {t('builder.preview.subtitle')}
+                </p>
+                <pre
+                  data-testid="job-prompt-preview"
+                  className="bg-muted text-foreground mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg p-4 font-mono text-xs leading-relaxed"
+                >
+                  {compiled}
+                </pre>
+              </div>
+            </HeightArrival>
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* The only switch left in the wizard, and only where "paused" says
           something: a task that fires on its own can be saved switched OFF,

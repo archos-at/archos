@@ -10,6 +10,10 @@ import { FieldShell, useAppForm } from '@/components/form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { AnimatePresence } from '@/components/motion'
+import { HeightArrival } from '@/components/motion/height-arrival'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Stepper } from '@/components/ui/stepper'
 import { Advanced, StepHeading } from '@/components/ui/step-form'
 import { useLocale, useTranslations } from '@/i18n'
@@ -256,6 +260,9 @@ export function ScheduleWizard({
 
   const steps = STEP_KEYS.map((key) => ({ key, label: t(`builder.steps.${key}`) }))
   const step: StepKey = STEP_KEYS[stepIndex]
+  const stepFrameRef = useRef<HTMLDivElement>(null)
+  useSwapFade(stepFrameRef, step)
+  useHeightGlide(stepFrameRef, step)
 
   const goTo = useCallback(
     (index: number) => {
@@ -318,7 +325,7 @@ export function ScheduleWizard({
         })}
       />
 
-      <div className="min-h-[22rem]">
+      <div ref={stepFrameRef} className="min-h-[22rem]">
         {/* Step 1 is rendered here rather than extracted, because it is the
             only step that binds form FIELDS and `form.AppField` has to be
             reached from the form it belongs to. */}
@@ -519,11 +526,15 @@ export function ScheduleWizard({
         )}
       </div>
 
-      {formError && (
-        <Alert variant="destructive">
-          <AlertDescription>{formError}</AlertDescription>
-        </Alert>
-      )}
+      <AnimatePresence initial={false}>
+        {formError && (
+          <HeightArrival key="form-error">
+            <Alert variant="destructive">
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
+          </HeightArrival>
+        )}
+      </AnimatePresence>
 
       <form.Subscribe
         selector={(state) =>

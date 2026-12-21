@@ -1,8 +1,10 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileText, Plus, X } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -51,6 +53,10 @@ export function GroundingBlock({
 }: GroundingBlockProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [picked, setPicked] = useState<Record<string, DocumentDetail>>({})
+  const docsRef = useRef<HTMLDivElement>(null)
+  const docsKey = value.documents.map((doc) => `${doc.documentId}:${doc.name}`).join('|')
+  useSwapFade(docsRef, docsKey)
+  useHeightGlide(docsRef, docsKey)
   const details = { ...knownDetails, ...picked }
   const chosen = new Set(value.guidelines.map(guidelineKey))
   const offered = useMemo(() => {
@@ -88,42 +94,44 @@ export function GroundingBlock({
       <div className="clear-both flex flex-col gap-1.5">
         <span className="text-meta text-foreground font-medium">{t('grounding.documents')}</span>
         <div className="bg-sheet rounded-lg shadow-press">
-          {value.documents.length === 0 ? (
-            <p className="text-meta text-muted-foreground px-3 py-2.5" data-testid="grounding-empty">
-              {minDocuments > 0 ? t('grounding.needsDocuments', { count: minDocuments }) : t('grounding.noDocuments')}
-            </p>
-          ) : (
-            <ul>
-              {value.documents.map((doc) => (
-                <li
-                  key={doc.documentId}
-                  className="border-hairline flex h-12 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
-                  data-testid="grounding-document"
-                >
-                  <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate">{doc.name}</span>
-                    {detailLine(details[doc.documentId]) && (
-                      <span className="text-meta text-muted-foreground truncate" data-testid="grounding-document-detail">
-                        {detailLine(details[doc.documentId])}
-                      </span>
-                    )}
-                  </span>
-                  <Button
-                    data-testid="grounding-document-remove"
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label={t('grounding.removeDocument', { name: doc.name })}
-                    onClick={() => removeDocument(doc.documentId)}
+          <div ref={docsRef}>
+            {value.documents.length === 0 ? (
+              <p className="text-meta text-muted-foreground px-3 py-2.5" data-testid="grounding-empty">
+                {minDocuments > 0 ? t('grounding.needsDocuments', { count: minDocuments }) : t('grounding.noDocuments')}
+              </p>
+            ) : (
+              <ul>
+                {value.documents.map((doc) => (
+                  <li
+                    key={doc.documentId}
+                    className="border-hairline flex h-12 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
+                    data-testid="grounding-document"
                   >
-                    <X className="size-3.5" aria-hidden />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{doc.name}</span>
+                      {detailLine(details[doc.documentId]) && (
+                        <span className="text-meta text-muted-foreground truncate" data-testid="grounding-document-detail">
+                          {detailLine(details[doc.documentId])}
+                        </span>
+                      )}
+                    </span>
+                    <Button
+                      data-testid="grounding-document-remove"
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="size-8"
+                      aria-label={t('grounding.removeDocument', { name: doc.name })}
+                      onClick={() => removeDocument(doc.documentId)}
+                    >
+                      <X className="size-3.5" aria-hidden />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="px-1.5 py-1.5">
             <DocumentPicker
               projectId={projectId}
@@ -225,6 +233,15 @@ function DocumentPicker({
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState<Map<string, GroundingDocument>>(new Map())
   const [found, setFound] = useState<Record<string, DocumentDetail>>({})
+  const listRef = useRef<HTMLDivElement>(null)
+  const listKey = failed
+    ? 'failed'
+    : rows === null
+      ? 'loading'
+      : rows.length === 0
+        ? `${shelf}:empty:${query}`
+        : `${shelf}:${rows.map((row) => row.id).join('|')}`
+  useSwapFade(listRef, listKey)
 
   useEffect(() => {
     if (open) setPicked(new Map(chosen.map((doc) => [doc.documentId, doc])))
@@ -272,34 +289,36 @@ function DocumentPicker({
           </div>
         </div>
         <div className="h-72 overflow-y-auto px-1.5" data-testid="grounding-picker-list">
-          {failed ? (
-            <p className="text-meta text-muted-foreground px-3 py-3">{t('grounding.pickerError')}</p>
-          ) : rows === null ? (
-            <p className="text-muted-foreground flex items-center px-3 py-3"><Spinner size="sm" aria-hidden /></p>
-          ) : rows.length === 0 ? (
-            <p className="text-meta text-muted-foreground px-3 py-3">{t('grounding.pickerEmpty')}</p>
-          ) : (
-            <ul>
-              {rows.map((doc) => {
-                const on = picked.has(doc.id)
-                return (
-                  <li key={doc.id}>
-                    <label className="border-hairline hover:bg-hover flex h-12 cursor-pointer items-center gap-2.5 rounded-sm border-b px-2.5 text-sm last:border-b-0">
-                      <Checkbox checked={on} onCheckedChange={() => toggle(doc)} aria-label={doc.name} />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate">{doc.name}</span>
-                        {doc.folder && <span className="text-meta text-muted-foreground truncate">{doc.folder}</span>}
-                      </span>
-                      <span className="text-meta text-muted-foreground flex shrink-0 flex-col items-end tabular-nums">
-                        {doc.version && <span>{doc.version}</span>}
-                        {doc.updatedAt && <span>{formatDate(doc.updatedAt, locale)}</span>}
-                      </span>
-                    </label>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
+          <div ref={listRef}>
+            {failed ? (
+              <p className="text-meta text-muted-foreground px-3 py-3">{t('grounding.pickerError')}</p>
+            ) : rows === null ? (
+              <p className="text-muted-foreground flex items-center px-3 py-3"><Spinner size="sm" aria-hidden /></p>
+            ) : rows.length === 0 ? (
+              <p className="text-meta text-muted-foreground px-3 py-3">{t('grounding.pickerEmpty')}</p>
+            ) : (
+              <ul>
+                {rows.map((doc) => {
+                  const on = picked.has(doc.id)
+                  return (
+                    <li key={doc.id}>
+                      <label className="border-hairline hover:bg-hover flex h-12 cursor-pointer items-center gap-2.5 rounded-sm border-b px-2.5 text-sm last:border-b-0">
+                        <Checkbox checked={on} onCheckedChange={() => toggle(doc)} aria-label={doc.name} />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate">{doc.name}</span>
+                          {doc.folder && <span className="text-meta text-muted-foreground truncate">{doc.folder}</span>}
+                        </span>
+                        <span className="text-meta text-muted-foreground flex shrink-0 flex-col items-end tabular-nums">
+                          {doc.version && <span>{doc.version}</span>}
+                          {doc.updatedAt && <span>{formatDate(doc.updatedAt, locale)}</span>}
+                        </span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
         </div>
         <div className="border-hairline flex items-center justify-between border-t px-4 py-2.5">
           <span className="text-meta text-muted-foreground">{t('grounding.pickerChosen', { count: picked.size })}</span>
@@ -326,6 +345,9 @@ function NormPicker({ onPick }: { onPick: (guideline: GroundingGuideline) => voi
   const [q, setQ] = useState('')
   const query = useDebounced(q, 200)
   const [rows, setRows] = useState<{ id: string; short: string; title: string }[] | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const listKey = rows === null ? 'loading' : rows.length === 0 ? `empty:${query}` : rows.map((row) => row.id).join('|')
+  useSwapFade(listRef, listKey)
 
   useEffect(() => {
     if (!open) return
@@ -353,7 +375,7 @@ function NormPicker({ onPick }: { onPick: (guideline: GroundingGuideline) => voi
         className="flex w-[min(25rem,calc(100vw-2rem))] flex-col gap-2 p-3"
       >
         <SearchField value={q} onChange={setQ} placeholder={t('grounding.guideline')} label={t('grounding.guideline')} size="sm" />
-        <ul className="h-64 overflow-y-auto">
+        <ul ref={listRef} className="h-64 overflow-y-auto">
           {rows === null ? (
             <li className="text-muted-foreground flex items-center px-2 py-2"><Spinner size="sm" aria-hidden /></li>
           ) : rows.length === 0 ? (

@@ -1,10 +1,13 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
+import { useRef } from 'react'
 import { ChevronRight, History, Pin, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
@@ -32,21 +35,10 @@ const SHEET = 'bg-sheet overflow-hidden rounded-lg shadow-sm'
 export function TaskBoard({ tasks, lastRunOf, loading, canManage, onSelect, onRerun, onSelectRuns }: TaskBoardProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { pinned, rest } = orderTasks(tasks)
-
-  if (loading) {
-    return (
-      <div className="listing-container px-4 pt-6 md:px-8" aria-hidden="true">
-        <div className={SHEET}>
-          {[0, 1, 2, 3].map((row) => (
-            <div key={row} className="border-hairline border-b px-3 py-2.5 last:border-b-0">
-              <Skeleton className="h-4 w-2/5" />
-              <Skeleton className="mt-1.5 h-3 w-1/4" />
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
+  const frameRef = useRef<HTMLDivElement>(null)
+  const stateKey = loading ? 'loading' : tasks.length === 0 ? 'empty' : 'board'
+  useSwapFade(frameRef, stateKey)
+  useHeightGlide(frameRef, stateKey)
 
   const rows = (list: readonly TaskView[], testId: string) => (
     <ul className={SHEET} data-testid={testId}>
@@ -66,43 +58,58 @@ export function TaskBoard({ tasks, lastRunOf, loading, canManage, onSelect, onRe
   )
 
   return (
-    <nav className="listing-container flex flex-col gap-6 px-4 pb-8 pt-6 md:px-8" aria-label={t('places.tasks')} data-testid="task-board">
-      {tasks.length === 0 ? (
-        <div className="flex flex-col gap-1" data-testid="task-board-empty">
-          <p className="text-name">{t('board.empty')}</p>
-          <p className="text-meta text-muted-foreground">{t('board.emptyHint')}</p>
+    <div ref={frameRef}>
+      {loading ? (
+        <div className="listing-container px-4 pt-6 md:px-8" aria-hidden="true">
+          <div className={SHEET}>
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} className="border-hairline border-b px-3 py-2.5 last:border-b-0">
+                <Skeleton className="h-4 w-2/5" />
+                <Skeleton className="mt-1.5 h-3 w-1/4" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
-        <>
-          <TaskBoardUpcoming tasks={tasks} onSelect={onSelect} />
-          {pinned.length > 0 &&
-            group(
-              <>
-                <Pin className="size-3" aria-hidden />
-                {t('board.pinned')}
-              </>,
-              pinned,
-              'task-board-pinned',
-            )}
-          {rest.length > 0 && group(t('board.all'), rest, 'task-board-all')}
-        </>
+        <nav className="listing-container flex flex-col gap-6 px-4 pb-8 pt-6 md:px-8" aria-label={t('places.tasks')} data-testid="task-board">
+          {tasks.length === 0 ? (
+            <div className="flex flex-col gap-1" data-testid="task-board-empty">
+              <p className="text-name">{t('board.empty')}</p>
+              <p className="text-meta text-muted-foreground">{t('board.emptyHint')}</p>
+            </div>
+          ) : (
+            <>
+              <TaskBoardUpcoming tasks={tasks} onSelect={onSelect} />
+              {pinned.length > 0 &&
+                group(
+                  <>
+                    <Pin className="size-3" aria-hidden />
+                    {t('board.pinned')}
+                  </>,
+                  pinned,
+                  'task-board-pinned',
+                )}
+              {rest.length > 0 && group(t('board.all'), rest, 'task-board-all')}
+            </>
+          )}
+          {onSelectRuns && (
+            <button
+              type="button"
+              onClick={onSelectRuns}
+              className={cn(SHEET, 'hover:bg-sheet-hover flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left transition-colors duration-snap ease-out')}
+              data-testid="task-board-runs"
+            >
+              <History className="text-muted-foreground size-4 shrink-0" aria-hidden />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-name">{t('board.allRuns')}</span>
+                <span className="text-meta text-muted-foreground">{t('board.allRunsHint')}</span>
+              </span>
+              <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+            </button>
+          )}
+        </nav>
       )}
-      {onSelectRuns && (
-        <button
-          type="button"
-          onClick={onSelectRuns}
-          className={cn(SHEET, 'hover:bg-sheet-hover flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left transition-colors duration-snap ease-out')}
-          data-testid="task-board-runs"
-        >
-          <History className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-name">{t('board.allRuns')}</span>
-            <span className="text-meta text-muted-foreground">{t('board.allRunsHint')}</span>
-          </span>
-          <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        </button>
-      )}
-    </nav>
+    </div>
   )
 }
 

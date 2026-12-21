@@ -12,6 +12,7 @@ import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { listJobs, listProjectRuns, listTaskTemplates, runJob, type Job } from '@/adapters/api/jobs-client'
 import { toast } from 'sonner'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { AutomationPlaces } from './automation-places'
 import { RunPage } from './run-page'
 import { TaskBoard } from './task-board'
@@ -315,11 +316,18 @@ export function TasksPanel({
   const isList = mode === 'list'
   const view = shownTask ? 'task' : place.runId !== null ? 'run' : place.allRuns ? 'runs' : 'board'
   const onBoard = isList && view === 'board'
-  const viewRef = useRef<HTMLDivElement>(null)
+  const paneRef = useRef<HTMLDivElement>(null)
   const boardScrollRef = useRef(0)
+  const viewKey = shownTask ? `task:${shownTask.id}` : view
+  const paneKey = isList
+    ? viewKey
+    : `wizard:${editing?.id ?? wizardDraft?.template?.id ?? 'new'}`
   useLayoutEffect(() => {
-    if (onBoard && viewRef.current) viewRef.current.scrollTop = boardScrollRef.current
-  }, [onBoard])
+    const pane = paneRef.current
+    if (!pane) return
+    pane.scrollTop = onBoard ? boardScrollRef.current : 0
+  }, [onBoard, paneKey])
+  useSwapFade(paneRef, paneKey)
   const noTasks = !loading && jobs.length === 0
 
   const feed = (
@@ -370,78 +378,78 @@ export function TasksPanel({
         )}
       </ProjectSectionActions>
 
-      {isList ? (
-        <div
-          key={shownTask ? `task:${shownTask.id}` : view}
-          ref={viewRef}
-          className="min-h-0 flex-1 overflow-y-auto"
-          onScroll={onBoard ? (event) => { boardScrollRef.current = event.currentTarget.scrollTop } : undefined}
-          data-testid="tasks-view"
-          data-view={view}
-        >
-          {shownTask ? (
-            <TaskPage
-              projectId={projectId}
-              task={shownTask}
-              lastRun={lastRunOf(shownTask.id)}
-              pickedRunId={place.runId}
-              pickedRun={pickedRun}
-              canManage={canManageJobs}
-              onChanged={handleJobChanged}
-              onDeleted={handleJobDeleted}
-              onEdit={openEdit}
-              onRan={() => void load(true)}
-              onPickRun={(run) => go({ taskId: shownTask.id, runId: run?.id ?? null, allRuns: false }, 'replace')}
-              onBack={() => go(TASK_LIST_PLACE)}
-            />
-          ) : view === 'run' ? (
-            <RunPage
-              projectId={projectId}
-              run={pickedRun}
-              resolving={loading}
-              goneReason={runEverResolvedRef.current ? 'deleted' : 'unresolved'}
-              canManageJobs={canManageJobs}
-              onPromoteToTask={handlePromoteToTask}
-              onBack={() => go({ taskId: null, runId: null, allRuns: true })}
-            />
-          ) : view === 'runs' ? (
-            <div className="listing-container flex flex-col gap-4 px-4 pb-8 pt-4 md:px-8 [&>*]:max-w-4xl" data-testid="task-runs-page">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="text-muted-foreground -ml-2.5 self-start"
-                onClick={() => go(TASK_LIST_PLACE)}
-                data-testid="task-runs-back"
-              >
-                <ArrowLeft className="size-4" aria-hidden />
-                {t('board.all')}
-              </Button>
-              <h2 className="text-page-title">{t('board.allRuns')}</h2>
-              {feed}
-            </div>
-          ) : (
-            <>
-              <TaskBoard
-                tasks={jobs}
-                lastRunOf={lastRunOf}
-                loading={loading}
+      <div
+        ref={paneRef}
+        className={isList ? 'min-h-0 flex-1 overflow-y-auto' : 'min-h-0 flex-1 overflow-y-auto p-4 md:p-6'}
+        onScroll={onBoard ? (event) => { boardScrollRef.current = event.currentTarget.scrollTop } : undefined}
+        data-testid={isList ? 'tasks-view' : undefined}
+        data-view={isList ? view : undefined}
+      >
+        {isList ? (
+          <>
+            {shownTask ? (
+              <TaskPage
+                key={shownTask.id}
+                projectId={projectId}
+                task={shownTask}
+                lastRun={lastRunOf(shownTask.id)}
+                pickedRunId={place.runId}
+                pickedRun={pickedRun}
                 canManage={canManageJobs}
-                onSelect={openTask}
-                onRerun={(job) => void rerunFromList(job)}
-                onSelectRuns={noTasks ? undefined : () => go({ taskId: null, runId: null, allRuns: true })}
+                onChanged={handleJobChanged}
+                onDeleted={handleJobDeleted}
+                onEdit={openEdit}
+                onRan={() => void load(true)}
+                onPickRun={(run) => go({ taskId: shownTask.id, runId: run?.id ?? null, allRuns: false }, 'replace')}
+                onBack={() => go(TASK_LIST_PLACE)}
               />
-              {noTasks && (
-                <div className="listing-container flex flex-col gap-4 px-4 pb-8 md:px-8 [&>*]:max-w-4xl" data-testid="task-runs-inline">
-                  <h2 className="text-name">{t('board.allRuns')}</h2>
-                  {feed}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+            ) : view === 'run' ? (
+              <RunPage
+                projectId={projectId}
+                run={pickedRun}
+                resolving={loading}
+                goneReason={runEverResolvedRef.current ? 'deleted' : 'unresolved'}
+                canManageJobs={canManageJobs}
+                onPromoteToTask={handlePromoteToTask}
+                onBack={() => go({ taskId: null, runId: null, allRuns: true })}
+              />
+            ) : view === 'runs' ? (
+              <div className="listing-container flex flex-col gap-4 px-4 pb-8 pt-4 md:px-8 [&>*]:max-w-4xl" data-testid="task-runs-page">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-muted-foreground -ml-2.5 self-start"
+                  onClick={() => go(TASK_LIST_PLACE)}
+                  data-testid="task-runs-back"
+                >
+                  <ArrowLeft className="size-4" aria-hidden />
+                  {t('board.all')}
+                </Button>
+                <h2 className="text-page-title">{t('board.allRuns')}</h2>
+                {feed}
+              </div>
+            ) : (
+              <>
+                <TaskBoard
+                  tasks={jobs}
+                  lastRunOf={lastRunOf}
+                  loading={loading}
+                  canManage={canManageJobs}
+                  onSelect={openTask}
+                  onRerun={(job) => void rerunFromList(job)}
+                  onSelectRuns={noTasks ? undefined : () => go({ taskId: null, runId: null, allRuns: true })}
+                />
+                {noTasks && (
+                  <div className="listing-container flex flex-col gap-4 px-4 pb-8 md:px-8 [&>*]:max-w-4xl" data-testid="task-runs-inline">
+                    <h2 className="text-name">{t('board.allRuns')}</h2>
+                    {feed}
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        ) : (
           <ScheduleWizard
             projectId={projectId}
             job={editing}
@@ -449,8 +457,8 @@ export function TasksPanel({
             onSaved={handleSaved}
             onCancel={leaveWizard}
           />
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

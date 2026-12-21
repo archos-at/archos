@@ -1,13 +1,15 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ChevronRight, RotateCcw, XCircle } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/format'
@@ -58,6 +60,11 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
 
   useEffect(() => load(false), [load, refreshToken])
 
+  const frameRef = useRef<HTMLDivElement>(null)
+  const stateKey = failed ? 'failed' : runs === null ? 'loading' : runs.length === 0 ? 'empty' : 'ready'
+  useSwapFade(frameRef, stateKey)
+  useHeightGlide(frameRef, stateKey)
+
   const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
   useEffect(() => {
     if (!anyActive) return
@@ -65,36 +72,40 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
     return () => clearTimeout(timer)
   }, [anyActive, runs, load])
 
-  if (failed) return <LoadError title={t('runs.loadError')} onRetry={() => load(false)} />
+  if (failed) return <div ref={frameRef}><LoadError title={t('runs.loadError')} onRetry={() => load(false)} /></div>
   if (runs === null) {
     return (
-      <div className="bg-sheet rounded-lg shadow-sm" aria-hidden="true">
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="border-hairline flex h-14 items-center gap-4 border-b px-3 last:border-b-0">
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-3.5 flex-1" />
-          </div>
-        ))}
+      <div ref={frameRef}>
+        <div className="bg-sheet rounded-lg shadow-sm" aria-hidden="true">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="border-hairline flex h-14 items-center gap-4 border-b px-3 last:border-b-0">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3.5 flex-1" />
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
-  if (runs.length === 0) return <p className="text-meta text-muted-foreground">{t('runs.empty')}</p>
+  if (runs.length === 0) return <div ref={frameRef}><p className="text-meta text-muted-foreground">{t('runs.empty')}</p></div>
 
   return (
-    <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
-      {runs.map((run, index) => (
-        <RunRow
-          key={run.id}
-          run={run}
-          change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
-          newer={newerSinceRun(current, run.grounding ?? null)}
-          canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
-          shown={run.id === shownId}
-          onRepeat={onRepeat}
-          onOpen={onOpen}
-        />
-      ))}
-    </ul>
+    <div ref={frameRef}>
+      <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
+        {runs.map((run, index) => (
+          <RunRow
+            key={run.id}
+            run={run}
+            change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
+            newer={newerSinceRun(current, run.grounding ?? null)}
+            canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
+            shown={run.id === shownId}
+            onRepeat={onRepeat}
+            onOpen={onOpen}
+          />
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -122,11 +133,15 @@ function RunRow({
   const grounding = run.grounding ?? null
   const asOfDay = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
   const pinned = grounding?.pinnedFrom != null
+  const filesRef = useRef<HTMLDivElement>(null)
+  const filesKey = grounding ? (open ? 'open' : 'closed') : 'none'
+  useHeightGlide(filesRef, filesKey)
+  useSwapFade(filesRef, filesKey)
 
   return (
     <li
       className={cn(
-        'border-hairline group hover:bg-hover relative cursor-pointer border-b last:border-b-0',
+        'border-hairline group hover:bg-hover relative cursor-pointer border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
         open && 'bg-desk hover:bg-desk',
         shown && 'bg-selected hover:bg-selected',
       )}
@@ -162,7 +177,7 @@ function RunRow({
               onClick={() => setOpen((value) => !value)}
               data-testid="run-ledger-files-toggle"
             >
-              <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
+              <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-snap ease-out motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
               <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
                 {basisLine(t, grounding, asOfDay)}
               </span>
@@ -186,7 +201,7 @@ function RunRow({
               size="icon"
               variant="ghost"
               className={cn(
-                'text-muted-foreground hover:text-foreground size-8',
+                'text-muted-foreground hover:text-foreground size-8 transition-opacity duration-quick ease-out motion-reduce:transition-none',
                 'group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
                 open ? 'opacity-100' : 'opacity-0',
               )}
@@ -200,28 +215,30 @@ function RunRow({
           </span>
         )}
       </div>
-      {open && grounding && (
-        <ul className="text-meta text-muted-foreground -mt-2 flex flex-col gap-1 pb-3 pl-[9.875rem] pr-3 @3xl/runs:pl-[16.875rem]" data-testid="run-ledger-files">
-          <li className="@2xl/runs:hidden" data-testid="run-ledger-change-inline">
-            {pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
-          </li>
-          {grounding.documents.map((doc) => {
-            const moved = newer.find((entry) => entry.documentId === doc.documentId)
-            return (
-              <li key={doc.documentId} data-testid="run-ledger-file">
-                <span className="text-foreground">{doc.name}</span>
-                {doc.versionLabel ? ` · ${doc.versionLabel}` : ''}
-                {moved && (
-                  <span data-testid="run-ledger-file-newer">
-                    {' · '}
-                    {moved.versionLabel ? t('runs.newerMark', { label: moved.versionLabel }) : t('runs.newerMarkUnlabelled')}
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <div ref={filesRef}>
+        {open && grounding && (
+          <ul className="text-meta text-muted-foreground flex flex-col gap-1 pb-3 pl-[9.875rem] pr-3 @3xl/runs:pl-[16.875rem]" data-testid="run-ledger-files">
+            <li className="@2xl/runs:hidden" data-testid="run-ledger-change-inline">
+              {pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
+            </li>
+            {grounding.documents.map((doc) => {
+              const moved = newer.find((entry) => entry.documentId === doc.documentId)
+              return (
+                <li key={doc.documentId} data-testid="run-ledger-file">
+                  <span className="text-foreground">{doc.name}</span>
+                  {doc.versionLabel ? ` · ${doc.versionLabel}` : ''}
+                  {moved && (
+                    <span data-testid="run-ledger-file-newer">
+                      {' · '}
+                      {moved.versionLabel ? t('runs.newerMark', { label: moved.versionLabel }) : t('runs.newerMarkUnlabelled')}
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
     </li>
   )
 }

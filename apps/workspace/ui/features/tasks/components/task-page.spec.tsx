@@ -131,11 +131,14 @@ describe('a file with a newer version since the last run', () => {
 
   test('the run lists the version it read, and what is newer now', async () => {
     await renderPage([run()])
+    expect(screen.queryByTestId('run-ledger-files')).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
     const [a, b] = screen.getAllByTestId('run-ledger-file')
     expect(a).toHaveTextContent('B_GR_EG · Index D · newer: Index E')
     expect(b).toHaveTextContent('Raumliste · V3')
     expect(within(b).queryByTestId('run-ledger-file-newer')).toBeNull()
+    fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
+    expect(screen.queryByTestId('run-ledger-files')).not.toBeInTheDocument()
   })
 
   test('repeating on the earlier versions stays possible, and says how many files stay older', async () => {

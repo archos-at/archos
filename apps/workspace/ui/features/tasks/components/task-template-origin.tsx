@@ -1,9 +1,10 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link2, Link2Off } from 'lucide-react'
 import { toast } from 'sonner'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
@@ -24,6 +25,8 @@ export function TaskTemplateOrigin({ projectId, task, canManage, onChanged, onEd
   const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
   const template = task.template
+  const sectionRef = useRef<HTMLElement>(null)
+  useSwapFade(sectionRef, template ? `${template.id}:${template.follows}` : 'none')
   if (!template) return null
 
   const source = template.source === 'builtin' ? t('recommended.sourceBuiltin') : t('recommended.sourceOffice')
@@ -44,6 +47,7 @@ export function TaskTemplateOrigin({ projectId, task, canManage, onChanged, onEd
 
   return (
     <section
+      ref={sectionRef}
       className="bg-sheet flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2.5 shadow-press"
       aria-label={t('origin.label')}
       data-testid="task-template-origin"

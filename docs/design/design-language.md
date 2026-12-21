@@ -1307,6 +1307,22 @@ way to do it; the Herleitung uses it first.
   fades the new rows in. Reduced motion lands the card in one frame
   (`useMotionToken`). `features/tasks/components/task-list.tsx`; the ids are
   mirrored onto `data-layout-id` and asserted in `task-list.spec.tsx`.
+- **Automation settles in place.** The Aufgaben pane swaps between the board,
+  a task, a run, every run and the builder by fading its persistent frame
+  (`useSwapFade`, keyed by the place and the shown task); the builder's and
+  skill editor's step frames, the task page's result frame, the run page, the
+  run result body, the run ledger, the task board, Empfohlen and its category
+  chips, and the Skills card fade and glide height (`useHeightGlide`) only for
+  the frame whose content was swapped, keyed by state and ids so a quiet 10 s
+  poll never replays it. The schedule step's cadence body fades and glides,
+  its recurring fields fade in place while their frame glides, the grounding
+  documents and picker results fade in place, and a run row's file list folds
+  with `useHeightGlide` (the closed list is gone from the DOM). A report's
+  versions and run block, an upcoming-tasks list, the wizard's error and
+  preview arrive with `HeightArrival` under
+  `AnimatePresence initial={false}`; the Aufgaben/Empfohlen/Skills underline
+  is the shared-layout pill. Each hook and primitive is keyed, stands still
+  on first paint, and is instant under reduced motion.
 - **Staggers are always capped** — `Stagger` ships a ceiling
   (`staggerMaxSteps`), because an uncapped stagger delayed one screen's seventh
   row by 350ms. Never on a list the reader opened to reach one specific row.

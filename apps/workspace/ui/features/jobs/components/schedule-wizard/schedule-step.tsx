@@ -1,8 +1,11 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { AnimatePresence } from '@/components/motion'
+import { HeightArrival } from '@/components/motion/height-arrival'
 import { Chip } from '@/components/ui/chip'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -15,6 +18,7 @@ import {
 } from '@/components/ui/select'
 import { Advanced, StepHeading } from '@/components/ui/step-form'
 import { Switch } from '@/components/ui/switch'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { cn } from '@/lib/utils'
@@ -71,6 +75,9 @@ export function ScheduleStep({
 }): JSX.Element {
   const t = useTranslations(jobsCopy)
   const timezones = useMemo(() => supportedTimezones(), [])
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useSwapFade(bodyRef, cadence)
+  useHeightGlide(bodyRef, cadence)
 
   return (
     <section data-testid="wizard-step-schedule">
@@ -114,66 +121,128 @@ export function ScheduleStep({
         ))}
       </div>
 
-      {cadence === 'once' && (
-        <div className="animate-in fade-in-0 mt-5 space-y-5 duration-base ease-out motion-reduce:animate-none">
+      <div ref={bodyRef}>
+        {cadence === 'once' && (
+          <div className="space-y-5 pt-5">
+            <Field>
+              <FieldLabel htmlFor="due-at">{t('builder.dueAtLabel')}</FieldLabel>
+              <FieldDescription>{t('builder.dueAtHint')}</FieldDescription>
+              {/* `min` is advisory — the browser will not stop a typed past date
+                  and the server is the real check — but it makes the calendar
+                  open on the right side of today. */}
+              <Input
+                id="due-at"
+                type="datetime-local"
+                value={dueAtLocal}
+                min={minDueAtLocal}
+                onChange={(event) => onDueAtLocalChange(event.target.value)}
+                aria-invalid={error ? true : undefined}
+              />
+            </Field>
+
+            <UpcomingRuns cron={null} dueAt={dueAt} timezone={timezone} locale={locale} />
+
+            <ScheduleError error={error} />
+          </div>
+        )}
+
+        {cadence === 'recurring' && (
+          <RecurringSchedule
+            customCron={customCron}
+            onCustomCronChange={onCustomCronChange}
+            parts={parts}
+            onPartsChange={onPartsChange}
+            cron={cron}
+            onCronChange={onCronChange}
+            timezone={timezone}
+            onTimezoneChange={onTimezoneChange}
+            effectiveCron={effectiveCron}
+            error={error}
+            locale={locale}
+            timezones={timezones}
+          />
+        )}
+      </div>
+    </section>
+  )
+}
+
+function RecurringSchedule({
+  customCron,
+  onCustomCronChange,
+  parts,
+  onPartsChange,
+  cron,
+  onCronChange,
+  timezone,
+  onTimezoneChange,
+  effectiveCron,
+  error,
+  locale,
+  timezones,
+}: {
+  customCron: boolean
+  onCustomCronChange: (next: boolean) => void
+  parts: CronParts
+  onPartsChange: (next: CronParts) => void
+  cron: string
+  onCronChange: (next: string) => void
+  timezone: string
+  onTimezoneChange: (next: string) => void
+  effectiveCron: string | null
+  error: string | null
+  locale: string
+  timezones: readonly string[]
+}): JSX.Element {
+  const t = useTranslations(jobsCopy)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const fieldsRef = useRef<HTMLDivElement>(null)
+  const modeKey = customCron ? 'cron' : 'preset'
+  const fieldKey = customCron ? 'cron' : parts.frequency
+  useSwapFade(bodyRef, modeKey)
+  useHeightGlide(bodyRef, fieldKey)
+  useSwapFade(fieldsRef, parts.frequency)
+
+  return (
+    <div className="space-y-5 pt-5">
+      <div ref={bodyRef} className="space-y-5">
+        {!customCron && (
           <Field>
-            <FieldLabel htmlFor="due-at">{t('builder.dueAtLabel')}</FieldLabel>
-            <FieldDescription>{t('builder.dueAtHint')}</FieldDescription>
-            {/* `min` is advisory — the browser will not stop a typed past date
-                and the server is the real check — but it makes the calendar
-                open on the right side of today. */}
-            <Input
-              id="due-at"
-              type="datetime-local"
-              value={dueAtLocal}
-              min={minDueAtLocal}
-              onChange={(event) => onDueAtLocalChange(event.target.value)}
-              aria-invalid={error ? true : undefined}
-            />
+            <FieldLabel id="schedule-frequency-label">{t('builder.presetLabel')}</FieldLabel>
+            {/* Chips, not a dropdown: four options that fit on one line are
+                faster to compare side by side than behind a click, and the
+                chosen one stays visible while the time below it is set. */}
+            <div
+              role="radiogroup"
+              aria-labelledby="schedule-frequency-label"
+              className="flex flex-wrap gap-2"
+            >
+              {SCHEDULE_FREQUENCIES.map((frequency) => (
+                <Chip
+                  key={frequency}
+                  size="md"
+                  interactive
+                  asChild
+                  variant={parts.frequency === frequency ? 'default' : 'outline'}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={parts.frequency === frequency}
+                    onClick={() => onPartsChange({ ...parts, frequency })}
+                    data-testid={`wizard-frequency-${frequency}`}
+                  >
+                    {t(`schedule.frequency.${frequency}`)}
+                  </button>
+                </Chip>
+              ))}
+            </div>
           </Field>
+        )}
 
-          <UpcomingRuns cron={null} dueAt={dueAt} timezone={timezone} locale={locale} />
-
-          {error && <FieldError>{error}</FieldError>}
-        </div>
-      )}
-
-      {cadence === 'recurring' && (
-        <div className="animate-in fade-in-0 mt-5 space-y-5 duration-base ease-out motion-reduce:animate-none">
+        <div ref={fieldsRef} className="space-y-5">
           {!customCron && (
             <>
-              <Field>
-                <FieldLabel id="schedule-frequency-label">{t('builder.presetLabel')}</FieldLabel>
-                {/* Chips, not a dropdown: four options that fit on one line are
-                    faster to compare side by side than behind a click, and the
-                    chosen one stays visible while the time below it is set. */}
-                <div
-                  role="radiogroup"
-                  aria-labelledby="schedule-frequency-label"
-                  className="flex flex-wrap gap-2"
-                >
-                  {SCHEDULE_FREQUENCIES.map((frequency) => (
-                    <Chip
-                      key={frequency}
-                      size="md"
-                      interactive
-                      asChild
-                      variant={parts.frequency === frequency ? 'default' : 'outline'}
-                    >
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={parts.frequency === frequency}
-                        onClick={() => onPartsChange({ ...parts, frequency })}
-                        data-testid={`wizard-frequency-${frequency}`}
-                      >
-                        {t(`schedule.frequency.${frequency}`)}
-                      </button>
-                    </Chip>
-                  ))}
-                </div>
-              </Field>
-
               <div className="grid gap-4 sm:grid-cols-2">
                 {/* Hourly reads only the minute, so asking for a full time
                     would be asking for an answer that is then half-ignored. */}
@@ -296,46 +365,58 @@ export function ScheduleStep({
               <FieldDescription>{t('builder.cronHint')}</FieldDescription>
             </Field>
           )}
-
-          <UpcomingRuns cron={effectiveCron} timezone={timezone} locale={locale} />
-
-          {error && <FieldError>{error}</FieldError>}
-
-          <Advanced
-            label={t('builder.advancedSchedule')}
-            summary={customCron ? t('builder.cronLabel') : null}
-          >
-            <Field>
-              <FieldLabel htmlFor="schedule-timezone">{t('builder.timezoneLabel')}</FieldLabel>
-              <Select value={timezone} onValueChange={onTimezoneChange}>
-                <SelectTrigger id="schedule-timezone">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-72">
-                  {timezones.map((tz) => (
-                    <SelectItem key={tz} value={tz}>
-                      {tz}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldDescription>{t('builder.timezoneHint')}</FieldDescription>
-            </Field>
-
-            <Field orientation="horizontal">
-              <div className="flex flex-col gap-0.5">
-                <FieldLabel htmlFor="schedule-custom-cron">{t('builder.customCronLabel')}</FieldLabel>
-                <FieldDescription>{t('builder.customCronHint')}</FieldDescription>
-              </div>
-              <Switch
-                id="schedule-custom-cron"
-                checked={customCron}
-                onCheckedChange={onCustomCronChange}
-              />
-            </Field>
-          </Advanced>
         </div>
+      </div>
+
+      <UpcomingRuns cron={effectiveCron} timezone={timezone} locale={locale} />
+
+      <ScheduleError error={error} />
+
+      <Advanced
+        label={t('builder.advancedSchedule')}
+        summary={customCron ? t('builder.cronLabel') : null}
+      >
+        <Field>
+          <FieldLabel htmlFor="schedule-timezone">{t('builder.timezoneLabel')}</FieldLabel>
+          <Select value={timezone} onValueChange={onTimezoneChange}>
+            <SelectTrigger id="schedule-timezone">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+              {timezones.map((tz) => (
+                <SelectItem key={tz} value={tz}>
+                  {tz}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>{t('builder.timezoneHint')}</FieldDescription>
+        </Field>
+
+        <Field orientation="horizontal">
+          <div className="flex flex-col gap-0.5">
+            <FieldLabel htmlFor="schedule-custom-cron">{t('builder.customCronLabel')}</FieldLabel>
+            <FieldDescription>{t('builder.customCronHint')}</FieldDescription>
+          </div>
+          <Switch
+            id="schedule-custom-cron"
+            checked={customCron}
+            onCheckedChange={onCustomCronChange}
+          />
+        </Field>
+      </Advanced>
+    </div>
+  )
+}
+
+function ScheduleError({ error }: { error: string | null }): JSX.Element {
+  return (
+    <AnimatePresence initial={false}>
+      {error && (
+        <HeightArrival key="error">
+          <FieldError>{error}</FieldError>
+        </HeightArrival>
       )}
-    </section>
+    </AnimatePresence>
   )
 }

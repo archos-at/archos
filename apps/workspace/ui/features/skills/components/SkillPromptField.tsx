@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useId, useRef, type KeyboardEvent } from 'react'
-import { AnimatePresence, motion, motionEntrance, motionQuick } from '@/components/motion'
+import { AnimatePresence, motion, motionEntrance, motionQuick, useMotionToken } from '@/components/motion'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -41,6 +41,8 @@ export function SkillPromptField({
   const fieldId = id ?? fallbackId
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const anchorRef = useRef<HTMLDivElement>(null)
+  const enter = useMotionToken(motionEntrance)
+  const exit = useMotionToken(motionQuick)
 
   const slash = useSlashCommand({
     text: value,
@@ -129,8 +131,8 @@ export function SkillPromptField({
           <motion.div
             key={`invoked-skill-${slash.invokedSkill.name}`}
             initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0, transition: motionEntrance }}
-            exit={{ opacity: 0, y: 2, transition: motionQuick }}
+            animate={{ opacity: 1, y: 0, transition: enter }}
+            exit={{ opacity: 0, y: 2, transition: exit }}
           >
             <InvokedSkillChip
               name={slash.invokedSkill.name}
