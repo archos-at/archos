@@ -17,7 +17,7 @@ def allowlisted(path: str) -> bool:
 @pytest.mark.parametrize(
     "path",
     [
-        "apps/workspace/observability/otel-traces.spec.mjs",
+        "apps/workspace/observability/token-redaction.spec.mjs",
         "apps/workspace/bff/upload.spec.ts",
         "apps/workspace/ui/Card.spec.tsx",
         "apps/workspace/observability/redact.spec.js",
