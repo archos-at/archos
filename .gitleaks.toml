@@ -60,7 +60,7 @@ paths = [
   '''(^|/)(apps/workspace/bff|frontends/ui/src/lib)/inbound-mail/__fixtures__/''',
   '''(^|/)__mocks__/''',
   '''(^|/)mocks/''',
-  '''\.spec\.tsx?$''',
+  '''\.spec\.[mc]?[jt]sx?$''',
   '''test_.*\.py$''',
   '''conftest\.py$''',
   '''\.env\.example$''',
