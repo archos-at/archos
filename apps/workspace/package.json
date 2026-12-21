@@ -140,7 +140,7 @@
     "mailauth": "^8.2.1",
     "marked": "^18.4.1",
     "mermaid": "^12.4.0",
-    "motion": "^14.14.0",
+    "motion": "^15.0.2",
     "next": "^16.5.1",
     "nextstepjs": "2.3.0",
     "pdfjs-dist": "^6.5.438",
