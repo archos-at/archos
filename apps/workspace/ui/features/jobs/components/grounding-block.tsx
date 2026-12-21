@@ -14,7 +14,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatDate } from '@/lib/format'
 import type { GroundingDocument, GroundingGuideline, TaskGrounding } from '@/lib/tasks/grounding'
 import type { TemplateGuidelineNeed } from '@/lib/task-templates/wire'
-import { FilterChip } from '@/features/documents'
+import { FilterChip } from '@/components/ui/filter-chip'
 import {
   searchDocuments,
   searchNorms,

@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { listTaskTemplates } from '@/adapters/api/jobs-client'
-import { FilterChip } from '@/features/documents'
+import { FilterChip } from '@/components/ui/filter-chip'
 import {
   TEMPLATE_CATEGORIES,
   type TaskTemplateView,
