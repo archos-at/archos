@@ -220,3 +220,20 @@ test('the page leads back to the list', async () => {
   fireEvent.click(screen.getByTestId('task-page-back'))
   expect(back).toHaveBeenCalled()
 })
+
+describe('the run action', () => {
+  test('a task that never ran is run now, and the runs say nothing about running again', async () => {
+    await renderPage([])
+    expect(screen.getByTestId('task-page-rerun-latest')).toHaveTextContent(/^Run now$/)
+    expect(screen.queryByTestId('task-page-rerun-options')).toBeNull()
+    expect(screen.getByTestId('task-page')).not.toHaveTextContent(/again|repeat/i)
+  })
+
+  test('a task that ran is run again, and the runs hint names the action each run offers', async () => {
+    await renderPage([run()])
+    expect(screen.getByTestId('task-page-rerun-latest')).toHaveTextContent(/^Run again$/)
+    const action = screen.getByTestId('run-ledger-repeat').getAttribute('title')
+    expect(action).toBeTruthy()
+    expect(screen.getByTestId('task-page-runs-hint')).toHaveTextContent(`“${action}”`)
+  })
+})

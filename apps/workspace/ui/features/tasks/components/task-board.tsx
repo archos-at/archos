@@ -144,6 +144,7 @@ function TaskBoardRow({
       ? tj('list.disabled')
       : whenSummary(tj, task, locale, { withTimezone: task.scheduleTimezone !== OFFICE_TIME_ZONE })
   const meta = basis ? `${basis} · ${when}` : when
+  const runLabel = t(lastRun || task.lastRunAt ? 'board.rerun' : 'board.run', { name: task.name })
 
   return (
     <li className="border-hairline group relative border-b last:border-b-0">
@@ -183,8 +184,8 @@ function TaskBoardRow({
           size="icon"
           variant="ghost"
           className="text-muted-foreground hover:text-foreground absolute right-2 top-1/2 size-8 -translate-y-1/2"
-          aria-label={t('board.rerun', { name: task.name })}
-          title={t('board.rerun', { name: task.name })}
+          aria-label={runLabel}
+          title={runLabel}
           onClick={() => onRerun(task)}
           data-testid="task-board-rerun"
         >

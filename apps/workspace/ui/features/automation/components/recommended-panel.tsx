@@ -11,7 +11,7 @@ import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { listTaskTemplates } from '@/adapters/api/jobs-client'
-import { FilterChip } from '@/features/documents'
+import { FilterChip } from '@/components/ui/filter-chip'
 import {
   TEMPLATE_CATEGORIES,
   type TaskTemplateView,
@@ -29,6 +29,8 @@ interface RecommendedPanelProps {
 }
 
 type CategoryFilter = TemplateCategory | 'all'
+
+const TEMPLATE_GRID = 'grid gap-4 @2xl/templates:grid-cols-2 @6xl/templates:grid-cols-3'
 
 export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname }: RecommendedPanelProps): JSX.Element {
   const t = useTranslations(tasksCopy)
@@ -77,7 +79,7 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto" data-testid="recommended-panel">
       <AutomationPlaces projectId={projectId} basePath={basePath} pathname={pathname} />
-      <div className="listing-container flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
+      <div className="listing-container @container/templates flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
         <div ref={filterRef} className="-mx-4 flex gap-2 overflow-x-auto px-4 *:shrink-0 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label={t('recommended.filterLabel')}>
           <FilterChip
             label={t('recommended.all')}
@@ -174,7 +176,7 @@ function TemplateSection({
         <h2 className="text-section">{heading}</h2>
         <span className="text-meta text-muted-foreground">{hint}</span>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{children}</div>
+      <div className={TEMPLATE_GRID}>{children}</div>
     </section>
   )
 }
@@ -207,9 +209,9 @@ function TemplateCard({
       data-testid="template-card"
       data-template-id={template.id}
     >
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-name min-w-0 truncate">{template.name}</h3>
-        <span className="flex shrink-0 items-center gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="text-name min-w-0 break-words text-pretty">{template.name}</h3>
+        <span className="ml-auto flex shrink-0 items-center gap-1">
           <span className="text-meta text-muted-foreground">{t(`recommended.category.${template.category}`)}</span>
           {manage}
         </span>
@@ -233,7 +235,7 @@ function TemplateCard({
 
 function TemplateCardsSkeleton(): JSX.Element {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+    <div className={TEMPLATE_GRID} aria-hidden="true">
       {[0, 1, 2].map((key) => (
         <div key={key} className="bg-sheet rounded-lg p-4 shadow-sm">
           <Skeleton className="h-4 w-2/5" />

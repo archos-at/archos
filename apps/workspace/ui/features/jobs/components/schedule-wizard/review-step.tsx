@@ -116,7 +116,7 @@ export function ReviewStep({
         <button
           type="button"
           aria-expanded={promptOpen}
-          aria-controls="wizard-review-prompt"
+          aria-controls={promptOpen ? 'wizard-review-prompt' : undefined}
           onClick={() => setPromptOpen((open) => !open)}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 flex w-full items-center gap-2 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2"
         >

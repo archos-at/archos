@@ -20,46 +20,61 @@ export interface UseTaskRun {
 }
 
 interface LoadedRun {
-  key: string | null
+  requestKey: string | null
+  runKey: string | null
   ledger: RunLedger | null
   report: RunReport | null
   failed: boolean
 }
 
-const EMPTY: LoadedRun = { key: null, ledger: null, report: null, failed: false }
+const EMPTY: LoadedRun = {
+  requestKey: null,
+  runKey: null,
+  ledger: null,
+  report: null,
+  failed: false,
+}
 
 export function useTaskRun({ projectId, runId, revision }: UseTaskRunInput): UseTaskRun {
   const requestKey = runId ? `${projectId}\u0000${runId}\u0000${revision ?? ''}` : null
+  const runKey = runId ? `${projectId}\u0000${runId}` : null
   const [state, setState] = useState<LoadedRun>(EMPTY)
 
   useEffect(() => {
-    if (requestKey === null || runId === null) {
-      setState((current) => (current.key === null ? current : EMPTY))
+    if (requestKey === null || runId === null || runKey === null) {
+      setState((current) => (current.runKey === null ? current : EMPTY))
       return
     }
     let active = true
     fetchRunView(projectId, runId)
       .then((view) => {
         if (!active) return
-        setState({ key: requestKey, ledger: view.ledger, report: view.report ?? null, failed: false })
+        setState({
+          requestKey,
+          runKey,
+          ledger: view.ledger,
+          report: view.report ?? null,
+          failed: false,
+        })
       })
       .catch(() => {
         if (!active) return
-        setState({ key: requestKey, ledger: null, report: null, failed: true })
+        setState({ requestKey, runKey, ledger: null, report: null, failed: true })
       })
     return () => {
       active = false
     }
-  }, [projectId, runId, requestKey])
+  }, [projectId, runId, runKey, requestKey])
 
   if (requestKey === null) return { ledger: null, report: null, loading: false, failed: false }
-  if (state.key !== requestKey) {
+  if (state.runKey !== runKey) {
     return { ledger: null, report: null, loading: true, failed: false }
   }
+  const settled = state.requestKey === requestKey
   return {
     ledger: state.ledger,
     report: state.report,
-    loading: false,
-    failed: state.failed,
+    loading: !settled,
+    failed: settled && state.failed,
   }
 }

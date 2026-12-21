@@ -182,7 +182,9 @@ export function TaskPage({
           onOpen={showRun}
           onLoaded={onLedgerLoaded}
         />
-        <p className="text-meta text-muted-foreground">{t('pane.runsHint')}</p>
+        {ledgerRuns && ledgerRuns.length > 0 && (
+          <p className="text-meta text-muted-foreground" data-testid="task-page-runs-hint">{t('pane.runsHint')}</p>
+        )}
       </section>
     </div>
   )

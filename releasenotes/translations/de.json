@@ -1900,6 +1900,10 @@
     "de": "Eine aus einer Vorlage eingerichtete Aufgabe folgt ihr: Ändert sich der Auftrag der Vorlage, läuft die Aufgabe mit dem neuen. Die Aufgabe zeigt, welcher Vorlage sie folgt; ändern Sie ihren Auftrag, wird sie zu Ihrer eigenen Fassung, und „Wieder der Vorlage folgen“ stellt sie zurück."
   },
   {
+    "en": "A task that has never run now offers „Jetzt ausführen“ instead of „Erneut ausführen“, and the runs of a task name the action that repeats one the same way everywhere.",
+    "de": "Eine Aufgabe, die noch nie ausgeführt wurde, bietet jetzt „Jetzt ausführen“ statt „Erneut ausführen“, und bei den Ausführungen einer Aufgabe ist die Aktion zum Wiederholen überall einheitlich benannt."
+  },
+  {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
     "de": "Ein Auftrag, den Sie Piloti übergeben, erscheint jetzt als Block in der Unterhaltung, in der Sie ihn erteilt haben: Titel, Stand, Phasen und Laufzeit, laufend aktualisiert, mit dem fertigen Bericht darunter."
   },
@@ -6414,6 +6418,10 @@
   {
     "en": "Technical status words no longer appear on task rows, and scheduled results link back to their task instead of getting lost in the chat history.",
     "de": "Technische Statuswörter erscheinen nicht mehr in den Zeilen der Aufgaben, und geplante Ergebnisse verlinken auf ihre Aufgabe, statt im Chatverlauf verloren zu gehen."
+  },
+  {
+    "en": "Template names under Empfohlen stay whole in a narrow window, and the hint under „Von eurem Büro“ names the menu to save a task as a template from.",
+    "de": "Vorlagennamen unter Empfohlen bleiben auch in einem schmalen Fenster vollständig sichtbar, und der Hinweis unter „Von eurem Büro“ nennt das Menü, über das Sie eine Aufgabe als Vorlage speichern."
   },
   {
     "en": "Text and CSV files saved by Excel or older Windows programs keep their umlauts and ß. Before, those letters were silently dropped.",

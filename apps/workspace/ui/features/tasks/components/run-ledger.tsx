@@ -205,8 +205,8 @@ function RunRow({
                 'group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
                 open ? 'opacity-100' : 'opacity-0',
               )}
-              aria-label={t('runs.repeatLabel', { when })}
-              title={t('runs.repeat')}
+              aria-label={t('runs.againLabel', { when })}
+              title={t('runs.again')}
               onClick={() => onRepeat(run)}
               data-testid="run-ledger-repeat"
             >

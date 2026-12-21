@@ -225,6 +225,19 @@ describe('the views', () => {
     expect(states[2]).toBe('not run yet')
   })
 
+  test('a row runs its task again once it ran, and runs it now before that', async () => {
+    jobs = [
+      jobFixture({ id: 'job-1', name: 'Gelaufen', updatedAt: '2026-12-03T09:00:00.000Z' }),
+      jobFixture({ id: 'job-2', name: 'Neu', updatedAt: '2026-12-01T09:00:00.000Z' }),
+    ]
+    tasks = [row({ id: 'run-1', taskId: 'job-1', status: 'succeeded' })]
+    renderPanel()
+    await settle()
+    const [ran, fresh] = screen.getAllByTestId('task-board-rerun')
+    expect(ran).toHaveAccessibleName('Run again: Gelaufen')
+    expect(fresh).toHaveAccessibleName('Run now: Neu')
+  })
+
   test('every run, chat requests included, is one entry of the list away, as quiet rows', async () => {
     renderPanel()
     await settle()
