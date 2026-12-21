@@ -3,6 +3,7 @@ import { BUILTIN_TEMPLATES } from '@/lib/task-templates/catalog'
 import type { TaskTemplateView } from '@/lib/task-templates/wire'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import type { RunLedger, RunView } from '@/lib/runs/run-ledger-types'
+import type { SkillListItem } from '@/adapters/api/skills-client'
 
 export const AUTOMATION_PROJECT_ID = 'p1'
 
@@ -77,6 +78,24 @@ const FIXTURE_SKILLS = [
   { name: 'listen-abgleich', description: 'Listen und Pläne Zeile für Zeile abgleichen', origin: 'platform' },
   { name: 'plan-checks', description: 'Pläne prüfen', origin: 'platform' },
 ]
+
+const projectSkill = (skill: (typeof FIXTURE_SKILLS)[number]): SkillListItem => ({
+  id: `skill-${skill.name}`,
+  name: skill.name,
+  description: skill.description,
+  body: '',
+  metadata: {},
+  origin: 'org',
+  scope: 'project',
+  projectId: AUTOMATION_PROJECT_ID,
+  shadowedBy: null,
+  canEdit: true,
+  enabled: true,
+  clonedFrom: null,
+  categoryId: null,
+  createdAt: null,
+  updatedAt: null,
+})
 
 export const FIXTURE_DOCUMENTS = PROJECT_DOCUMENTS.map(listed)
 export const FIXTURE_OFFICE_DOCUMENTS = OFFICE_DOCUMENTS.map(listed)
@@ -287,6 +306,7 @@ export function fixtureRuns(): TaskRunView[] {
     { ...runBase, id: 'r-plan-1', taskId: 't-plannummern', title: 'Plannummern und Indizes', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(1, 7), finishedAt: daysAgo(1, 7, 6), grounding: snapshot([10, 6, 7], daysAgo(1, 7), []) },
     { ...runBase, id: 'r-week-1', taskId: 't-wochenbericht', title: 'Wochenbericht Projekt', status: 'succeeded', filedDocumentId: doc(10), trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(3, 16), finishedAt: daysAgo(3, 16, 4), grounding: null },
     { ...runBase, id: 'r-chat-1', taskId: null, kind: 'deep-research', trigger: 'delegated', title: 'Stellplatznachweis Bauteil B', goal: 'Prüfe, ob die Stellplätze in der Tiefgarage von Bauteil B für die geplanten 42 Wohnungen reichen.', status: 'succeeded', requesterName: 'J. Wolf', createdAt: daysAgo(1, 15, 10), finishedAt: daysAgo(1, 15, 21), grounding: null },
+    { ...runBase, id: 'r-chat-2', taskId: null, kind: 'deep-research', trigger: 'delegated', title: 'Belichtung Bauteil A', goal: 'Prüfe, ob alle Aufenthaltsräume in Bauteil A ausreichend belichtet sind.', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(4, 9, 30), finishedAt: daysAgo(4, 9, 41), grounding: null },
     { ...runBase, id: 'r-topo-2', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'failed', requesterName: 'M. Gerner', createdAt: daysAgo(2, 11, 15), finishedAt: daysAgo(2, 11, 17), error: 'Raumbuch_TGA.pdf konnte nicht gelesen werden: Die Datei ist passwortgeschützt.', grounding: snapshot([1, 5, 4], daysAgo(2, 11, 15), []) },
     { ...runBase, id: 'r-topo-1', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'succeeded', requesterName: 'M. Gerner', createdAt: daysAgo(17), finishedAt: daysAgo(17, 10, 3), grounding: snapshot([1, 5, 4], daysAgo(17), []) },
   ] satisfies TaskRunView[]).map(withMessage)
@@ -349,6 +369,12 @@ const REPORTS: Record<string, string> = {
     '',
     '- **Erforderlich:** 1 Stellplatz je Wohnung. Fundstelle: Bauordnung Wien, Garagengesetz § 50',
     '- **Geplant:** 44 Stellplätze, davon 2 barrierefrei. Fundstelle: B_GR_EG.pdf, Raum 0.12',
+  ].join('\n'),
+  'r-chat-2': [
+    '**Zwei Räume sind zu knapp belichtet**, alle anderen Aufenthaltsräume in Bauteil A erreichen die Lichteintrittsfläche.',
+    '',
+    '- **Top A.3.04, Zimmer 2:** 1,10 m² Lichteintritt statt mindestens 1,25 m². Fundstelle: OIB-RL 3, 9.1.2',
+    '- **Top A.4.01, Küche:** nur über die Loggia belichtet. Fundstelle: OIB-RL 3, 9.1.3',
   ].join('\n'),
   't-topo': 'Top 4: Nutzfläche 61,2 m² in der Topo-Liste, 59,8 m² in der Flächenaufstellung. Fundstelle: Flächenaufstellung_Nutzfläche.xlsx, Zeile 7. Alle anderen Tops stimmen überein.',
 }
@@ -431,14 +457,18 @@ export function installAutomationShim(): void {
   const w = window as unknown as { __automationShim?: boolean }
   if (w.__automationShim) return
   w.__automationShim = true
+  window.fetch = automationFetch(window.fetch.bind(window))
+}
+
+/** The automation backend in memory, fresh on each call: the previews install it once, a spec once per test. */
+export function automationFetch(real: typeof window.fetch): typeof window.fetch {
   let tasks = fixtureTasks()
   let runs = fixtureRuns()
   let templates = [...FIXTURE_TEMPLATES]
-  const real = window.fetch.bind(window)
 
   const json = (body: unknown, status = 200) => Response.json(body, { status })
 
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
     const url = new URL(raw, window.location.origin)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -449,6 +479,7 @@ export function installAutomationShim(): void {
     if (path === '/api/user/preferences') return method === 'GET' ? json({ prefs: {} }) : json({ ok: true })
     if (path === '/api/conversations' && method === 'GET') return json({ conversations: [] })
     if (path === '/api/skills/invocable') return json({ skills: FIXTURE_SKILLS })
+    if (path === '/api/skills' && method === 'GET') return json({ skills: FIXTURE_SKILLS.map(projectSkill), categories: [] })
     if (path === '/api/norms') {
       const q = (url.searchParams.get('topic') ?? '').toLowerCase()
       return json({ norms: FIXTURE_NORMS.filter((norm) => !q || `${norm.short} ${norm.title}`.toLowerCase().includes(q)), nextCursor: null })
