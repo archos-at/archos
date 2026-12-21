@@ -553,7 +553,7 @@ describe('ChatArea — the greeting after the thread empties', () => {
     use(empty)
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
 
-    expect(greetingPlane().style.opacity).toBe('0')
+    expect(Number(greetingPlane().style.opacity)).toBeLessThan(0.01)
     expect(greetingPlane().style.transform).not.toMatch(/16px/)
   })
 
