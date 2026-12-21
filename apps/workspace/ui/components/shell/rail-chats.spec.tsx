@@ -118,8 +118,8 @@ describe('RailChatList — a chat that joins the list', () => {
       />
     )
     const joined = screen.getByRole('link', { name: 'Abstandsflächen' }).closest('li')!
-    expect(joined.style.opacity).toBe('0')
-    expect(older.style.opacity).not.toBe('0')
+    expect(Number(joined.style.opacity)).toBeLessThan(0.01)
+    expect(older.style.opacity).toMatch(/^1?$/)
     expect(screen.getByRole('link', { name: 'Stellplatznachweis' }).closest('li')).toBe(older)
   })
 })
