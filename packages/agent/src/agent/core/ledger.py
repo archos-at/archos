@@ -129,6 +129,7 @@ def answer_fields(
         "answer_citation_grounded": final.citation_grounded,
         "answer_measurement_grounded": measurement_grounded,
         "answer_lookup_found_nothing": final.lookup_found_nothing,
+        "answer_rests_on_records": final.rests_on_records,
         "answer_quotes_verified": final.quotes_verified,
         "answer_law_unsettled": law_unsettled(source.entry for source in final.cited) or bool(claims),
         "source_lookup_attempted": final.source_lookup_attempted,

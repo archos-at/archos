@@ -49,6 +49,7 @@ class ResearchAgentState(BaseModel):
     answer_measurement_grounded: bool = False
     confidence_pending: bool = False
     answer_lookup_found_nothing: bool = False
+    answer_rests_on_records: bool = False
     answer_meta: dict[str, Any] | None = None
     verified_sources: list[dict[str, Any]] | None = None
     read_sources: list[dict[str, Any]] | None = None

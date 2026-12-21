@@ -252,6 +252,7 @@ const restoreProvenance = (value: unknown): Partial<ChatMessage> => {
   }
   if (provenance.confidencePending === true) out.confidencePending = true
   if (provenance.lookupFoundNothing === true) out.lookupFoundNothing = true
+  if (provenance.restsOnRecords === true) out.restsOnRecords = true
 
   return out
 }

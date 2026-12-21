@@ -58,6 +58,7 @@ class ConversationState(BaseModel):
     quote_stamps: list[dict[str, Any]] | None = None
     confidence_pending: bool = False
     lookup_found_nothing: bool = False
+    rests_on_records: bool = False
     reasoning_effort: str | None = None
     pending_interaction: dict[str, Any] | None = None
     routing_decision: RoutingDecision | None = None

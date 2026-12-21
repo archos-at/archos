@@ -90,6 +90,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             answerConfidenceVersion={message.answerConfidenceVersion}
             confidencePending={message.confidencePending}
             lookupFoundNothing={message.lookupFoundNothing}
+            restsOnRecords={message.restsOnRecords}
             citationsRemoved={message.citationsRemoved}
             readSources={message.readSources}
             researchTruncated={message.researchTruncated}

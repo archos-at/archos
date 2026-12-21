@@ -355,3 +355,24 @@ From this amendment the verifier writes no marker into an answer:
 - What made a label worth having, a claim without a backed pointer, is what the answer check reads in the final text since ADR-0139: the judge sees the claim without its `[N]` and grades it against the evidence.
 
 `UNVERIFIED_QUOTE_MARKER` and `DROPPED_CITATION_MARKER` stay named for stored answers that carry them (the BFF still translates those for an agent). `test_answer_check_pipeline.py::test_no_verification_marker_reaches_the_answer` fails any of the four spellings in a finalised answer.
+
+## Amendment, 2026-12-20: a listing is no lookup that found nothing
+
+Found on staging: „what files are in this project?" answered from `list_files`
+(7 files) carried the banner „The search found no sources" and the badge „Ohne
+Quellenbeleg". A listing registers no source by design (amendment 2026-10-22
+(b)), so `_passage_lookup_attempted` saw a source tool with nothing captured
+and called it a lookup that found nothing.
+
+A listing at the door is now a record read: the `files-browse` values list,
+tree, revisions and glob, the last three as `list_files`, are
+`Source(records=True)` (`door_operations._listing`), so
+`retrieval_attempts._passage_lookup_attempted` passes them over. Grep and read
+stay passage lookups. A turn with no
+registered source, no passage lookup and at least one workspace record
+(`workspace_records.records_from_messages`) sets `rests_on_records`
+(`answer_pipeline._rests_on_records`); the sources row shows no gap badge for
+it. A passage search that found nothing still sets `lookup_found_nothing`,
+beside a listing or not, and the verdict gate reads that same flag.
+Confirmation: `test_settle_pipeline.py` (both cases), `test_door_operations.py`,
+`answer-rests-on-records.spec.tsx`.

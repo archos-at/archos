@@ -32,6 +32,7 @@ const BACKEND_ANSWER_KEYS = [
   'answer_confidence_version',
   'confidence_pending',
   'lookup_found_nothing',
+  'rests_on_records',
   'routing_decision',
   'escalation_reason',
   'skills_activated',
@@ -256,6 +257,7 @@ export function provenanceFromBackendMetadata(
   candidate.answerConfidenceVersion = metadata.answer_confidence_version
   if (metadata.confidence_pending === true) candidate.confidencePending = true
   if (metadata.lookup_found_nothing === true) candidate.lookupFoundNothing = true
+  if (metadata.rests_on_records === true) candidate.restsOnRecords = true
 
   return sanitizeProvenance(candidate)
 }

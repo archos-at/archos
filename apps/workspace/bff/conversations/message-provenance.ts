@@ -143,6 +143,7 @@ export interface MessageProvenance {
   answerConfidenceVersion?: 1 | 2
   confidencePending?: true
   lookupFoundNothing?: true
+  restsOnRecords?: true
 }
 
 export const MAX_THINKING_STEPS = 600
@@ -536,6 +537,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
   }
   if (input.confidencePending === true) out.confidencePending = true
   if (input.lookupFoundNothing === true) out.lookupFoundNothing = true
+  if (input.restsOnRecords === true) out.restsOnRecords = true
 
   return Object.keys(out).length > 0 ? out : null
 }

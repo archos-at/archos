@@ -74,6 +74,7 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
     answerConfidenceVersion: result.answer_confidence_version ?? undefined,
     confidencePending: result.confidence_pending ? true : undefined,
     lookupFoundNothing: result.lookup_found_nothing ? true : undefined,
+    restsOnRecords: result.rests_on_records ? true : undefined,
   }
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
 }

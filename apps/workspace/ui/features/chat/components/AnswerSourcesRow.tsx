@@ -27,6 +27,8 @@ interface AnswerSourcesRowProps {
   documents: CitedDocument[]
   anchorPrefix?: string
   routingDecision?: 'meta' | 'shallow' | 'deep' | 'error'
+  /** The answer rests on workspace records (a file listing, a workspace read), not on general knowledge. */
+  restsOnRecords?: boolean
   isStreaming?: boolean
   withDivider?: boolean
   /** `strip`: one line that scrolls sideways, for the answer footer's single row. */
@@ -82,6 +84,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   documents: allDocuments,
   anchorPrefix,
   routingDecision,
+  restsOnRecords = false,
   isStreaming = false,
   withDivider = true,
   layout = 'wrap',
@@ -114,7 +117,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
 
   if (shown.length === 0) {
     const isSubstantive = routingDecision !== 'meta' && routingDecision !== 'error'
-    if (!isSubstantive) return null
+    if (!isSubstantive || restsOnRecords) return null
     if (isStreaming) {
       return <div className={cn('min-h-6', withDivider && 'border-t pt-2')} aria-hidden="true" />
     }

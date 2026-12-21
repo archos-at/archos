@@ -4043,6 +4043,11 @@
           "title": "Research Truncated",
           "type": "boolean"
         },
+        "rests_on_records": {
+          "default": false,
+          "title": "Rests On Records",
+          "type": "boolean"
+        },
         "retrieval_ledger": {
           "items": {
             "additionalProperties": true,
