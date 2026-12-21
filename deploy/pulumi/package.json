@@ -23,7 +23,7 @@
     "dockerfile-ast": "0.7.1",
     "http-message-signatures": "1.1.2",
     "structured-headers": "2.1.1",
-    "tsrs": "7.1.0-rc.1",
+    "tsrs": "7.1.0-rc.4",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },
