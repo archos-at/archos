@@ -11,7 +11,6 @@ import {
   OFFICE_SHELF,
   type OperationExample,
   type ShelfKind,
-  type ShelfRoutes,
   type VariantRoutes,
   annotationsOf,
   isDestructiveVariant,
@@ -54,16 +53,25 @@ const shelfMeaning = (personal: boolean): string => shelfChoices(personal)
 const shelfSchemaOf = (personal: boolean): JsonSchemaNode =>
   ({ type: 'string', minLength: 1, description: `Which shelf: ${shelfMeaning(personal)}.` })
 
-const shelfRoutesOf = (op: MergedOperation, value: string): ShelfRoutes | undefined => {
-  const routes = op.variants[value] as VariantRoutes
-  return isShelfRoutes(routes) ? routes : undefined
+interface ShelfRoute {
+  readonly required: boolean
+  readonly personal: boolean
 }
 
+const shelfRouteOf = (routes: VariantRoutes): ShelfRoute | undefined => {
+  if (isShelfRoutes(routes)) return { required: true, personal: routes.personal !== undefined }
+  return routes.shelfSelector ? { required: routes.shelfSelector.required, personal: true } : undefined
+}
+
+const shelfRouteAt = (op: MergedOperation, value: string): ShelfRoute | undefined =>
+  shelfRouteOf(op.variants[value] as VariantRoutes)
+
 function shelfSchema(op: MergedOperation, values: readonly string[]): { node: JsonSchemaNode; required: boolean } | undefined {
-  const onShelf = values.filter((value) => shelfRoutesOf(op, value))
+  const onShelf = values.filter((value) => shelfRouteAt(op, value))
   if (onShelf.length === 0) return undefined
-  const personal = onShelf.every((value) => shelfRoutesOf(op, value)?.personal !== undefined)
-  if (onShelf.length === values.length) return { node: shelfSchemaOf(personal), required: true }
+  const personal = onShelf.every((value) => shelfRouteAt(op, value)?.personal !== false)
+  const required = onShelf.length === values.length && onShelf.every((value) => shelfRouteAt(op, value)?.required === true)
+  if (onShelf.length === values.length) return { node: shelfSchemaOf(personal), required }
   const description = `Which shelf, with ${op.discriminator} ${onShelf.join(' or ')} only: ${shelfMeaning(personal)}.`
   return { node: { ...shelfSchemaOf(personal), description }, required: false }
 }

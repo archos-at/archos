@@ -209,6 +209,22 @@ describe('shelf belongs to the variants that are a shelf pair, not to the whole 
   })
 })
 
+describe('an operation whose variants take a shelf through their route', () => {
+  const documentList = MERGED_OPERATIONS.find((op) => op.name === 'document-list')!
+  type Schema = { properties: Record<string, { description?: string }>; required?: string[] }
+
+  it('outlines shelf for the variants that take it, and says which ones they are', () => {
+    const mixed = outlineSchemaOf(documentList, ['documents', 'summary', 'sheets', 'uploads']) as Schema
+    expect(mixed.required ?? []).not.toContain('shelf')
+    expect(mixed.properties.shelf?.description).toContain('with view documents or summary only')
+  })
+
+  it('asks for shelf when every shown variant takes it, and leaves it out for variants that do not', () => {
+    expect((outlineSchemaOf(documentList, ['documents', 'summary']) as Schema).required).toContain('shelf')
+    expect(outlineSchemaOf(documentList, ['sheets', 'uploads']) as Schema).not.toHaveProperty('properties.shelf')
+  })
+})
+
 describe('the file runs: one route per kind, the shelf only where a root is sorted', () => {
   const RUN = '6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b'
   type Schema = { properties: Record<string, { description?: string; enum?: string[] }>; required?: string[] }
@@ -256,13 +272,13 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     expect(refused).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "file-run-change", variant }') })
   })
 
-  it('outlines the discriminator first, one line per value, and shelf as optional for root-sort only', () => {
+  it('outlines the discriminator first, one line per value, and shelf as optional where a kind takes one', () => {
     const outline = outlineSchemaOf(fileRunStart, Object.keys(fileRunStart.variants)) as Schema
     expect(Object.keys(outline.properties)[0]).toBe('kind')
     expect(outline.properties.kind?.enum).toEqual(['move', 'copy', 'bin', 'bin-entries', 'root-sort'])
     expect(outline.properties.kind?.description).toContain('root-sort: Propose a folder for every loose file in a shelf root')
     expect(outline.required).toEqual(['kind'])
-    expect(outline.properties.shelf?.description).toContain('with kind root-sort only')
+    expect(outline.properties.shelf?.description).toContain('with kind bin-entries or root-sort only')
   })
 
   it('asks the person before a bin or an emptied bin, not before a move', () => {
