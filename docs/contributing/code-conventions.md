@@ -116,10 +116,10 @@ sync by its pre-commit hook).
 
 **A spec sets the environment through `vi.stubEnv`**, never by assigning to
 `process.env`: `vi.stubEnv(name, value)`, and `vi.stubEnv(name, undefined)` to
-unset. Every spec file a test worker runs shares its one `process.env`, so a
-direct assignment leaked into whichever file ran next (the red
-`internal-auth.spec.ts` of #1763). `config/test-runner/setup.ts` calls
-`vi.unstubAllEnvs()` after each file. The `spec-env-writes` hook
+unset. A direct assignment outlives the test that made it and reaches every
+later test of the file; `vi.stubEnv` is undone by `vi.unstubAllEnvs()`, which
+`config/test-runner/setup.ts` calls after each file. The next file gets its own
+`process.env` from the runner (`config/test-runner/carried-state.spec.ts`). The `spec-env-writes` hook
 (`scripts/check_spec_env_writes.py`) fails a spec or test helper that assigns,
 deletes or `Object.assign`s `process.env`.
 
