@@ -6,6 +6,8 @@ import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
@@ -65,6 +67,10 @@ export function TaskPage({
   const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null)
 
   const resultRef = useRef<HTMLDivElement>(null)
+  const resultKey = shownRun?.id ?? 'none'
+  const resultSwapKey = shownRun ? `${resultKey}:${runningAside ? 'aside' : 'result'}` : 'none'
+  useSwapFade(resultRef, resultSwapKey)
+  useHeightGlide(resultRef, resultSwapKey)
 
   const onLedgerLoaded = useCallback((runs: TaskRunView[]) => setLedgerRuns(runs), [])
 
@@ -132,30 +138,32 @@ export function TaskPage({
         onRunExact={() => lastRun && repeat(lastRun)}
       />
 
-      {shownRun ? (
-        <div ref={resultRef} className="flex scroll-mt-4 flex-col gap-3">
-          {runningAside && (
-            <p className="bg-sheet text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-sm shadow-press" data-testid="task-page-running">
-              {t('result.runningAside')}
-              <Button type="button" variant="inline" className="text-sm" onClick={() => onPickRun(runningAside)} data-testid="task-page-running-follow">
-                {t('result.followRun')}
-              </Button>
-            </p>
-          )}
-          <RunResult
-            key={shownRun.id}
-            projectId={projectId}
-            run={shownRun}
-            label={shownRun.id === latestResult?.id ? t('result.latest') : t('detail.result')}
-            onShowLatest={shownRun.id === latestResult?.id ? undefined : () => onPickRun(null)}
-          />
-        </div>
-      ) : (
-        <section className="flex flex-col gap-2.5" aria-label={t('detail.result')} data-testid="run-result-none">
-          <SectionLabel as="h3">{t('result.latest')}</SectionLabel>
-          <p className="bg-sheet text-muted-foreground rounded-lg p-4 text-sm shadow-sm md:p-6">{t('result.none')}</p>
-        </section>
-      )}
+      <div ref={resultRef} className="flex scroll-mt-4 flex-col gap-3">
+        {shownRun ? (
+          <>
+            {runningAside && (
+              <p className="bg-sheet text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-sm shadow-press" data-testid="task-page-running">
+                {t('result.runningAside')}
+                <Button type="button" variant="inline" className="text-sm" onClick={() => onPickRun(runningAside)} data-testid="task-page-running-follow">
+                  {t('result.followRun')}
+                </Button>
+              </p>
+            )}
+            <RunResult
+              key={shownRun.id}
+              projectId={projectId}
+              run={shownRun}
+              label={shownRun.id === latestResult?.id ? t('result.latest') : t('detail.result')}
+              onShowLatest={shownRun.id === latestResult?.id ? undefined : () => onPickRun(null)}
+            />
+          </>
+        ) : (
+          <section className="flex flex-col gap-2.5" aria-label={t('detail.result')} data-testid="run-result-none">
+            <SectionLabel as="h3">{t('result.latest')}</SectionLabel>
+            <p className="bg-sheet text-muted-foreground rounded-lg p-4 text-sm shadow-sm md:p-6">{t('result.none')}</p>
+          </section>
+        )}
+      </div>
 
       <TaskTemplateOrigin projectId={projectId} task={task} canManage={canManage} onChanged={onChanged} onEdit={onEdit} />
 

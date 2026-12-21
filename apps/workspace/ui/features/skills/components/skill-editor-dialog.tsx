@@ -5,11 +5,13 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 import { toast } from 'sonner'
 import { FieldShell, useAppForm } from '@/components/form'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { Stepper } from '@/components/ui/stepper'
 import { Advanced, StepHeading } from '@/components/ui/step-form'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { skillsCopy } from '@/i18n/namespaces/skills'
 import { cn } from '@/lib/utils'
@@ -104,6 +106,9 @@ export function SkillEditorDialog({
   const [stepIndex, setStepIndex] = useState(0)
   const [furthest, setFurthest] = useState(0)
   const step: StepKey = STEP_KEYS[stepIndex] ?? 'what'
+  const stepFrameRef = useRef<HTMLDivElement>(null)
+  useSwapFade(stepFrameRef, step)
+  useHeightGlide(stepFrameRef, step)
   const goToField = useCallback((field: SkillReviewField) => {
     setStepIndex(STEP_KEYS.indexOf(STEP_FOR_FIELD[field]))
     requestAnimationFrame(() => {
@@ -369,7 +374,7 @@ export function SkillEditorDialog({
                   })}
                 />
 
-                <div className="min-h-[24rem]">
+                <div ref={stepFrameRef} className="min-h-[24rem]">
                   {step === 'what' && (
                     <section data-testid="skill-step-what">
                       <StepHeading

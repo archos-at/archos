@@ -102,6 +102,15 @@ describe('the result is read in place', () => {
     expect(fetchRunView).not.toHaveBeenCalled()
     expect(screen.getByTestId('run-result-empty')).toBeInTheDocument()
   })
+
+  test('a second run does not show the previous run’s report while its own is loading', async () => {
+    const view = result()
+    expect(await screen.findByTestId('run-result-report')).toBeInTheDocument()
+    fetchRunView.mockReturnValueOnce(new Promise(() => {}))
+    view.rerender(<RunResult projectId="p1" run={run({ id: 'run-2', runMessageId: 'msg-2' })} label="Result" />)
+    expect(screen.getByTestId('run-result-loading')).toBeInTheDocument()
+    expect(screen.queryByTestId('run-result-report')).not.toBeInTheDocument()
+  })
 })
 
 describe('a run that has no result', () => {

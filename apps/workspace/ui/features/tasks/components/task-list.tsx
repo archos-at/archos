@@ -3,6 +3,7 @@
 import { useId, useRef, type JSX } from 'react'
 import { CircleDashed, Inbox } from 'lucide-react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { LayoutGroup, motion, springGlide, useMotionToken } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
@@ -56,13 +57,17 @@ export function TaskList({
   const groups = groupByRecency(visible)
   const swapRef = useRef<HTMLDivElement>(null)
   useSwapFade(swapRef, filter)
+  const stateRef = useRef<HTMLDivElement>(null)
+  const stateKey = loading ? 'loading' : failed ? 'failed' : 'ready'
+  useSwapFade(stateRef, stateKey)
+  useHeightGlide(stateRef, stateKey)
   const instanceId = useId()
   const layoutScope = `${instanceId}-${filter}`
   const glide = useMotionToken(springGlide)
 
   if (loading) {
     return (
-      <div className={cn(column, embedded ? '' : 'py-4 md:py-6')} data-testid="task-list-loading">
+      <div ref={stateRef} className={cn(column, embedded ? '' : 'py-4 md:py-6')} data-testid="task-list-loading">
         <div className="flex flex-col gap-3" aria-hidden="true">
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="bg-muted/50 rounded-lg border p-3">
@@ -78,7 +83,7 @@ export function TaskList({
 
   if (failed) {
     return (
-      <div className={cn(column, embedded ? '' : 'py-4 md:py-6')}>
+      <div ref={stateRef} className={cn(column, embedded ? '' : 'py-4 md:py-6')}>
         <EmptyState
           icon={CircleDashed}
           tone="destructive"
@@ -97,7 +102,7 @@ export function TaskList({
   }
 
   return (
-    <div className={cn(column, embedded ? '' : 'pb-4 pt-3 md:py-6')} data-testid="task-list">
+    <div ref={stateRef} className={cn(column, embedded ? '' : 'pb-4 pt-3 md:py-6')} data-testid="task-list">
       {/* Counts on the chips, not only in the list: the number is the point of
           `unreviewed`, and a filter a reader has to click to discover is empty
           costs them a click to learn nothing. A zero count still renders — an

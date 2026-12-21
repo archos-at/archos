@@ -1,11 +1,13 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { listTaskTemplates } from '@/adapters/api/jobs-client'
@@ -62,12 +64,21 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
   )
   const builtin = shown.filter((template) => template.source === 'builtin')
   const office = shown.filter((template) => template.source === 'office')
+  const contentRef = useRef<HTMLDivElement>(null)
+  const filterRef = useRef<HTMLDivElement>(null)
+  const stateKey = failed ? 'failed' : templates === null ? 'loading' : 'ready'
+  const swapKey = `${stateKey}:${filter}:${shown.length}`
+  useSwapFade(contentRef, swapKey)
+  useHeightGlide(contentRef, swapKey)
+  const filterKey = `${stateKey}:${present.join('|')}`
+  useSwapFade(filterRef, filterKey)
+  useHeightGlide(filterRef, filterKey)
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto" data-testid="recommended-panel">
       <AutomationPlaces projectId={projectId} basePath={basePath} pathname={pathname} />
       <div className="listing-container flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 *:shrink-0 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label={t('recommended.filterLabel')}>
+        <div ref={filterRef} className="-mx-4 flex gap-2 overflow-x-auto px-4 *:shrink-0 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label={t('recommended.filterLabel')}>
           <FilterChip
             label={t('recommended.all')}
             active={filter === 'all'}
@@ -85,60 +96,62 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
           ))}
         </div>
 
-        {failed ? (
-          <LoadError title={t('recommended.loadError')} onRetry={load} />
-        ) : templates === null ? (
-          <TemplateCardsSkeleton />
-        ) : (
-          <>
-            <TemplateSection
-              heading={t('recommended.builtinHeading')}
-              hint={t('recommended.builtinHint')}
-              testId="recommended-builtin"
-            >
-              {builtin.length === 0 ? (
-                <p className="text-meta text-muted-foreground">{t('recommended.empty')}</p>
-              ) : (
-                builtin.map((template) => (
+        <div ref={contentRef} className="flex flex-col gap-8">
+          {failed ? (
+            <LoadError title={t('recommended.loadError')} onRetry={load} />
+          ) : templates === null ? (
+            <TemplateCardsSkeleton />
+          ) : (
+            <>
+              <TemplateSection
+                heading={t('recommended.builtinHeading')}
+                hint={t('recommended.builtinHint')}
+                testId="recommended-builtin"
+              >
+                {builtin.length === 0 ? (
+                  <p className="text-meta text-muted-foreground">{t('recommended.empty')}</p>
+                ) : (
+                  builtin.map((template) => (
+                    <TemplateCard
+                      key={template.id}
+                      template={template}
+                      href={canManageJobs ? hrefs.setUp(template.id) : null}
+                    />
+                  ))
+                )}
+              </TemplateSection>
+
+              <TemplateSection
+                heading={t('recommended.officeHeading')}
+                hint={t('recommended.officeHint')}
+                testId="recommended-office"
+              >
+                {office.map((template) => (
                   <TemplateCard
                     key={template.id}
                     template={template}
                     href={canManageJobs ? hrefs.setUp(template.id) : null}
+                    manage={
+                      template.canEdit ? (
+                        <OfficeTemplateMenu
+                          projectId={projectId}
+                          template={template}
+                          onChanged={replace}
+                          onDeleted={drop}
+                        />
+                      ) : null
+                    }
                   />
-                ))
-              )}
-            </TemplateSection>
-
-            <TemplateSection
-              heading={t('recommended.officeHeading')}
-              hint={t('recommended.officeHint')}
-              testId="recommended-office"
-            >
-              {office.map((template) => (
-                <TemplateCard
-                  key={template.id}
-                  template={template}
-                  href={canManageJobs ? hrefs.setUp(template.id) : null}
-                  manage={
-                    template.canEdit ? (
-                      <OfficeTemplateMenu
-                        projectId={projectId}
-                        template={template}
-                        onChanged={replace}
-                        onDeleted={drop}
-                      />
-                    ) : null
-                  }
-                />
-              ))}
-              {filter === 'all' && (
-                <div className="text-muted-foreground flex min-h-21 items-center justify-center rounded-lg border border-dashed border-edge p-4 text-center text-sm">
-                  {t('recommended.officeEmpty')}
-                </div>
-              )}
-            </TemplateSection>
-          </>
-        )}
+                ))}
+                {filter === 'all' && (
+                  <div className="text-muted-foreground flex min-h-21 items-center justify-center rounded-lg border border-dashed border-edge p-4 text-center text-sm">
+                    {t('recommended.officeEmpty')}
+                  </div>
+                )}
+              </TemplateSection>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )

@@ -13,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
@@ -218,11 +217,10 @@ function RerunButton({
         size="sm"
         className="rounded-r-none"
         disabled={disabled}
-        aria-busy={running}
+        loading={running}
         onClick={onLatest}
         data-testid="task-page-rerun-latest"
       >
-        {running && <Spinner size="sm" aria-hidden />}
         {t('rerun.run')}
       </Button>
       <DropdownMenu>
