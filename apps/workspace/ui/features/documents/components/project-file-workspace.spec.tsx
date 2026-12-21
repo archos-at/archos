@@ -149,9 +149,8 @@ describe('ProjectFileWorkspace', () => {
     expect(overlay).toHaveTextContent(/read only/i)
 
     fireEvent.drop(zone, { dataTransfer })
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await waitFor(() => expect(screen.queryByTestId('workspace-drop-overlay')).toBeNull())
     expect(mockUploadFiles).not.toHaveBeenCalled()
-    expect(screen.queryByTestId('workspace-drop-overlay')).toBeNull()
   })
 
   it('uploads a drop made elsewhere in the project once it arrives, and only once', async () => {

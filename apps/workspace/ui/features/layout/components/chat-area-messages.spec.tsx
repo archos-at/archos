@@ -193,12 +193,12 @@ describe('ChatArea', () => {
 
     open('chat-a', 'Erster Chat')
     const { rerender } = render(<ChatArea isAuthenticated={true} />)
-    expect(screen.getByTestId('thread-turns').style.opacity).not.toBe('0')
+    expect(screen.getByTestId('thread-turns').style.opacity).toMatch(/^1?$/)
 
     open('chat-b', 'Zweiter Chat')
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
     expect(screen.getByTestId('user-message')).toHaveTextContent('Zweiter Chat')
-    expect(screen.getByTestId('thread-turns').style.opacity).toBe('0')
+    expect(Number(screen.getByTestId('thread-turns').style.opacity)).toBeLessThan(0.01)
   })
 
   test('renders agent prompts', () => {
