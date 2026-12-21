@@ -3396,9 +3396,9 @@ dependencies = [
 
 [[package]]
 name = "reqwest-ssrf-guard"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c206d62b77fb3dad80c6230d87b02585756f267d7a3662d0025879d3cdb7af46"
+checksum = "ba9650010ac6da1846243c2228e4fcd92cad1b6eeae0b2d1e7c3ae687464c796"
 dependencies = [
  "ipnet",
  "reqwest",
