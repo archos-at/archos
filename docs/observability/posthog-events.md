@@ -200,7 +200,7 @@ No-op until `initPosthogClient` ran, which needs the host and project token in
 | `job_created` | `additional_source_count`, `schedule_enabled`, `cadence`, `enabled` | `features/jobs/components/schedule-wizard.tsx` |
 | `job_updated` | the same as `job_created` | `features/jobs/components/schedule-wizard.tsx` |
 | `job_enabled_changed` | `enabled` | `features/tasks/components/task-header.tsx` |
-| `job_run_submitted` | `output`, `rerun_mode` | `features/tasks/components/task-page.tsx` (a person pressed "Erneut ausführen"; the schedule's own start is the server's `job_run_started`) |
+| `job_run_submitted` | `output`, `rerun_mode` | `features/tasks/components/task-page.tsx` (a person pressed „Jetzt ausführen“, or „Erneut ausführen“ once the task ran; the schedule's own start is the server's `job_run_started`) |
 | `job_deleted` | `output` | `features/tasks/components/task-header.tsx` |
 | `skill_created` | `scope`, `enabled`, `hidden`, `preferred_card_count`, `agent_count` | `features/skills/components/skill-editor-dialog.tsx` |
 | `skill_updated` | the same as `skill_created` | `features/skills/components/skill-editor-dialog.tsx` |

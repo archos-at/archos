@@ -167,6 +167,7 @@ export function TaskHeader({
           <RerunButton
             disabled={running || !task.enabled}
             running={running}
+            ran={lastRun !== null || task.lastRunAt !== null}
             newerCount={newerCount}
             lastRun={lastRun}
             onLatest={onRunLatest}
@@ -193,6 +194,7 @@ export function TaskHeader({
 function RerunButton({
   disabled,
   running,
+  ran,
   newerCount,
   lastRun,
   onLatest,
@@ -201,6 +203,7 @@ function RerunButton({
 }: {
   disabled: boolean
   running: boolean
+  ran: boolean
   newerCount: number
   lastRun: TaskRunView | null
   onLatest: () => void
@@ -211,6 +214,21 @@ function RerunButton({
   const { locale } = useLocale()
   const exactAvailable = lastRun?.grounding != null
   const exactDay = lastRun ? formatShortDay(localCalendarDay(new Date(versionsAsOf(lastRun))), locale) : ''
+  if (!ran) {
+    return (
+      <Button
+        type="button"
+        size="sm"
+        disabled={disabled}
+        aria-busy={running}
+        onClick={onLatest}
+        data-testid="task-page-rerun-latest"
+      >
+        {running && <Spinner size="sm" aria-hidden />}
+        {t('rerun.first')}
+      </Button>
+    )
+  }
   return (
     <div className="inline-flex" data-testid="task-page-rerun">
       <Button
@@ -249,6 +267,7 @@ function RerunButton({
               </span>
             </span>
           </DropdownMenuItem>
+          {lastRun && (
           <DropdownMenuItem onSelect={onExact} disabled={!exactAvailable} data-testid="rerun-exact">
             <span className="flex flex-col">
               <span className="text-name">{t('rerun.exact', { date: exactDay })}</span>
@@ -259,6 +278,7 @@ function RerunButton({
               )}
             </span>
           </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={onChange} data-testid="rerun-change">
             <span className="flex flex-col">
               <span className="text-name">{t('rerun.change')}</span>
