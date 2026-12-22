@@ -6,6 +6,7 @@ import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
+import { phoneSheet } from '@/components/ui/phone-sheet'
 
 const DropdownMenu = DropdownMenuPrimitive.Root
 
@@ -24,11 +25,12 @@ const MENU_COLLISION_PADDING = 8
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, collisionPadding = MENU_COLLISION_PADDING, ...props }, ref) => (
+>(({ className, sideOffset = 4, collisionPadding = MENU_COLLISION_PADDING, onTouchStart, ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
       data-slot="dropdown-menu-content"
+      {...phoneSheet(onTouchStart)}
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
       className={cn(
@@ -191,11 +193,12 @@ DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayNam
 const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(({ className, collisionPadding = MENU_COLLISION_PADDING, ...props }, ref) => (
+>(({ className, collisionPadding = MENU_COLLISION_PADDING, onTouchStart, ...props }, ref) => (
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     collisionPadding={collisionPadding}
     data-slot="dropdown-menu-sub-content"
+    {...phoneSheet(onTouchStart)}
     className={cn(
       'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-surface p-1 shadow-md '
         + OVERLAY_MOTION,

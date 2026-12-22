@@ -54,7 +54,7 @@ export function ResultsSkeleton({ rows = 6 }: { rows?: number }): JSX.Element {
 export function ResultsBody({ stale, children }: { stale: boolean; children: ReactNode }): JSX.Element {
   return (
     <div
-      className={cn('flex min-w-0 flex-col gap-6 transition-opacity duration-quick motion-reduce:transition-none', stale && 'opacity-60')}
+      className={cn('arrives flex min-w-0 flex-col gap-6 transition-opacity duration-quick motion-reduce:transition-none', stale && 'opacity-60')}
       aria-busy={stale || undefined}
       data-testid="search-results"
     >

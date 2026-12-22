@@ -7,9 +7,11 @@ import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { Logo } from '@/components/brand/logo'
 import { FIRST_PLACE } from '@/components/shell/landing'
 import { Button } from '@/components/ui/button'
+import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { cn } from '@/lib/utils'
 import type { CadStation } from '../hooks/use-cad-station'
 import { isDesk, useThisComputer } from '../hooks/use-this-computer'
 import { openOutside } from '../lib/host'
@@ -54,7 +56,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
     <SetupFrame>
       {!asks && (
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-medium text-balance sm:text-4xl">{t('setup.title')}</h1>
+          <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{t('setup.title')}</h1>
           <p className="text-muted-foreground text-pretty">{t('setup.lead')}</p>
         </div>
       )}
@@ -189,7 +191,7 @@ export function SetupSwitchedOff(): JSX.Element {
   return (
     <SetupFrame>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-medium text-balance sm:text-4xl">{t('setup.title')}</h1>
+        <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{t('setup.title')}</h1>
         <p className="text-muted-foreground text-pretty" data-testid="cad-setup" data-state="switched-off">
           {t('station.states.switched-off')}
         </p>

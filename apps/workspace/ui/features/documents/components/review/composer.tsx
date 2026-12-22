@@ -425,6 +425,7 @@ export function Composer({
           <PopoverAnchor asChild>{field}</PopoverAnchor>
         )}
         <PopoverContent
+          anchoredOnPhone
           side={pickerSide === 'above' ? 'top' : 'bottom'}
           align="start"
           sideOffset={4}

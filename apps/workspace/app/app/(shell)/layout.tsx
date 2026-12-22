@@ -8,6 +8,7 @@ import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
 import { CadOfferProvider } from '@/features/cad'
 import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
+import { PageArrivals } from '@/components/shell/page-arrivals'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
 import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
 import { sideOfLastPlace } from '@/components/shell/shell-side'
@@ -66,9 +67,10 @@ export default async function AppShellLayout({
       <main
         id="main-content"
         tabIndex={-1}
-        className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
+        className="page-slot bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
       >
         <RouteFocus />
+        <PageArrivals />
         <MainScrollMemory />
         {children}
       </main>

@@ -223,7 +223,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   }
   if (chats.items.length === 0 && !chats.loading) return null
   return (
-    <section aria-label={t('recentChats')} className={cn('mt-8 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
+    <section aria-label={t('recentChats')} className={cn('mt-8 max-md:mt-4 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
       {/* The heading is the fold: the chevron points down while the list is open and right while it is folded. */}
       <h2 className="shrink-0">
         <button

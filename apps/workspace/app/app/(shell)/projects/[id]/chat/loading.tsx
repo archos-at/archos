@@ -9,7 +9,7 @@ export default async function ProjectChatLoading(): Promise<JSX.Element> {
   const t = await getTranslations(projectsCopy)
   return (
     <div
-      className={`${CHAT_COLUMN} bg-background animate-in fade-in-0 duration-quick ease-out motion-reduce:animate-none flex min-h-0 flex-1 flex-col justify-end`}
+      className={`${CHAT_COLUMN} bg-background flex min-h-0 flex-1 flex-col justify-end`}
       aria-busy="true"
       data-slot="chat-loading"
     >

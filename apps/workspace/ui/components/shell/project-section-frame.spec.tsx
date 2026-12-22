@@ -1,6 +1,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { cleanup, render, screen, within } from '@/test-utils'
 import type { ReactNode } from 'react'
+import { PhoneBarActionsSlot } from './phone-bar-actions'
 import { ProjectSectionActions, ProjectSectionBack, ProjectSectionFrame } from './project-section-frame'
 import { primeInboundMailWaiting, resetInboundMailWaitingForTests } from '@/hooks/use-inbound-mail-waiting'
 
@@ -45,20 +46,23 @@ describe('ProjectSectionFrame', () => {
     expect(slot()).toContain('empty:hidden')
   })
 
-  test('on a phone a section’s action stands on the title’s line, so its arrival pushes nothing down', () => {
+  test('on a phone a section’s action stands in the bar beside the title, so its arrival pushes nothing down', () => {
     pathname = '/app/projects/p1/automation'
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
     )
     render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
-        <ProjectSectionActions>
-          <button type="button">New task</button>
-        </ProjectSectionActions>
-      </ProjectSectionFrame>,
+      <>
+        <PhoneBarActionsSlot />
+        <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
+          <ProjectSectionActions>
+            <button type="button">New task</button>
+          </ProjectSectionActions>
+        </ProjectSectionFrame>
+      </>,
     )
     vi.mocked(window.matchMedia).mockRestore()
-    expect(screen.getByRole('button', { name: 'New task' }).closest('header')).toHaveClass('flex-row')
+    expect(screen.getByTestId('phone-bar-actions')).toContainElement(screen.getByRole('button', { name: 'New task' }))
   })
 
   test('renders children only on the chat route — no page heading', () => {
@@ -167,14 +171,12 @@ describe('ProjectSectionFrame', () => {
     }
     const titleLine = (): HTMLElement => screen.getByRole('banner').querySelector<HTMLElement>('[data-slot="page-header-title-line"]')!
 
-    test('a page under the Übersicht has its way back at the start of the title’s line', () => {
+    test('a page the bar names keeps its heading for a screen reader and takes no room', () => {
       show('/app/projects/p1/settings/members')
-      const back = screen.getByTestId('page-header-back')
-      expect(titleLine().firstElementChild).toContainElement(back)
-      expect(back).toHaveAttribute('href', '/app/projects/p1/settings')
-      expect(back).toHaveAccessibleName('Back to Project settings')
-      expect(back).toHaveClass('size-11', 'md:hidden')
-      expect(titleLine().firstElementChild).toHaveClass('contents')
+      expect(screen.queryByTestId('page-header-back')).toBeNull()
+      const heading = screen.getByRole('heading', { level: 1, name: 'Project settings' })
+      expect(heading.closest('[data-titled-above]')).not.toBeNull()
+      expect(heading.className).toContain('max-md:sr-only')
     })
 
     test('Dateien’s places are tabs and have no way back; an opened mail hands the header its own, the one arrow', () => {
