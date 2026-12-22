@@ -21401,7 +21401,7 @@
       "get": {
         "operationId": "project-annotation-list",
         "summary": "List a project’s open points",
-        "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`). The first page also carries `issues`: the open points handed over from an answer, on no document.",
+        "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon), `anchor` (view: only the marks on building models) and `order`; follow `nextCursor` (pass it as `cursor`). The first page also carries `issues`: the open points handed over from an answer, on no document.",
         "tags": [
           "review"
         ],
@@ -21465,6 +21465,21 @@
                 "due"
               ]
             }
+          },
+          {
+            "name": "anchor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only marks set on this: `view` a view of a building model, `page` a page, `passage` words of a text.",
+              "type": "string",
+              "enum": [
+                "page",
+                "view",
+                "passage"
+              ]
+            },
+            "description": "Only marks set on this: `view` a view of a building model, `page` a page, `passage` words of a text."
           },
           {
             "name": "limit",
@@ -36561,7 +36576,7 @@
       "get": {
         "operationId": "bim-model-list",
         "summary": "List the BIM models in scope for a project",
-        "description": "The IFC models a project can use, newest first, each with id, name, revision, status, `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building), and a short summary: storeys, totals and floor areas. `detail: \"full\"` adds the whole extracted summary (large); one model’s is bim-model-get `view: one`. Pages with `limit` and `cursor` (`nextCursor`). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-change `act: confirm`.",
+        "description": "The IFC models a project can use, newest first, each with id, name, revision, status, `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building), `filed` (which version of the file this is, from when and by whom) and a short summary: storeys, totals and floor areas. `detail: \"full\"` adds the whole extracted summary (large); one model’s is bim-model-get `view: one`. Pages with `limit` and `cursor` (`nextCursor`). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-change `act: confirm`.",
         "tags": [
           "bim"
         ],

@@ -594,6 +594,7 @@ export function useModelViewController(options: ModelViewOptions) {
     measureLabels,
     measures,
     menuEntries,
+    menuTarget,
     isolation,
     boxed,
     className,

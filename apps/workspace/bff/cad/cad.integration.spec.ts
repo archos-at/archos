@@ -476,6 +476,21 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     await expect(showing.showInModel(ANNA, projectId, { ...clear, again: randomUUID() })).rejects.toMatchObject({ status: 404 })
   })
 
+  it('shows elements of the filed model by their IFC ids to a person who may only read, and says what the open one lacks', async () => {
+    const { requireProjectAccess } = await import('@/lib/authz/projects')
+    vi.mocked(requireProjectAccess).mockClear()
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const groups = [{ color: '#d92d20', guids: [], ifcGlobalIds: ['2O2Fr$t4X7Zf8NOew3AAAA'] }]
+    const [told, call] = await Promise.all([
+      showing.showInModel(ANNA, projectId, { projectKey: KEY, mode: 'highlight', groups, zoom: true, window: '3d' }),
+      machine.work(() => completed({ shown: 0, notFound: 1 })),
+    ])
+    expect(call.input).toMatchObject({ groups })
+    expect(told).toEqual({ shown: 0, notFound: 1 })
+    expect(new Set(vi.mocked(requireProjectAccess).mock.calls.map(([, , permission]) => permission))).toEqual(new Set(['project:view']))
+  })
+
   it('shows in the open window where the connector does not know the choice of one yet', async () => {
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY)

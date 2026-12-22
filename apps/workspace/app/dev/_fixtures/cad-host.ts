@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ifcId } from './cad-model'
+import { markOnModel, viewOf } from './cad-marks'
 import type { CadScene } from './cad-scenes'
 
 const PROJECTS = [
@@ -33,6 +35,9 @@ export function useSceneHost(scene: CadScene | null): boolean {
       if (scene?.signedOut && address === '/api/user/session') return Promise.resolve(new Response(null, { status: 401 }))
       if (address === '/api/projects')
         return Promise.resolve(Response.json((scene?.projects ?? PROJECTS).map((name, index) => ({ id: `project-${index}`, name }))))
+      if (scene?.marks && address.includes('/annotations?'))
+        return Promise.resolve(Response.json({ marks: Array.from({ length: scene.marks }, (_, index) => markOnModel(index + 1)), issues: [], nextCursor: null }))
+      if (scene?.marks && address.includes('/viewpoint')) return Promise.resolve(Response.json({ viewpoint: viewOf('mark', [ifcId(1)]) }))
       return real(input, init)
     }
     setReady(true)

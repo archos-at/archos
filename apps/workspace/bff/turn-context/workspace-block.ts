@@ -28,7 +28,15 @@ export interface WorkspaceFacts {
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
   openModels?: readonly OpenModelFact[] | null
+  /** What is filed of the project's model, where it is known not to be open. */
+  filedModels?: readonly FiledModelFact[] | null
   modelChanges?: readonly string[] | null
+}
+
+export interface FiledModelFact {
+  name: string
+  at: string
+  by: string | null
 }
 
 export interface OpenModelFact {
@@ -75,6 +83,17 @@ function openModelLine({ name, linked, selected }: OpenModelFact): string {
   return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read · ${chosen}`
 }
 
+function filedModelLine(models: readonly FiledModelFact[]): string {
+  const states = models.map(
+    ({ name, at, by }) => `"${clip(name, MAX_PROPOSAL_LINE_CHARS)}", state of ${at}${by ? ` by ${clip(by, MAX_PROPOSAL_LINE_CHARS)}` : ''}`
+  )
+  return (
+    `this project's model is not open in the asker's Archicad; filed in the project: ${states.join(' · ')}. ` +
+    'Answer from the filed model (bim-model-query) and say in the answer from which state. ' +
+    'Changing the model needs it open in Archicad: when the asker wants a change, say that in one sentence.'
+  )
+}
+
 export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const lines = [
     `${WORKSPACE_BLOCK_HEADER} (the workspace as of this turn; the proposal list is the newest ${MAX_WORKSPACE_PROPOSALS})`,
@@ -100,6 +119,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const openModels = facts.openModels ?? []
   lines.push(...openModels.map(openModelLine))
   if (openModels.some(({ linked }) => linked)) lines.push(OPEN_MODEL_GUIDE)
+  else if (facts.filedModels && facts.filedModels.length > 0) lines.push(filedModelLine(facts.filedModels))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
       "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):",

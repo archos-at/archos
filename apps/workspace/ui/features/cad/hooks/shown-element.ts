@@ -49,8 +49,11 @@ interface HowToShow {
   window?: ShowRequest['window']
 }
 
-/** `show` stays until it is ended; `peek` lasts while the pointer rests on a row, then what was shown comes back. */
-export function useShowElement(projectId: string): {
+/** `projectKey` names the model where nothing on the page has said which one is meant. `show` stays until it is ended; `peek` lasts while the pointer rests on a row, then what was shown comes back. */
+export function useShowElement(
+  projectId: string,
+  projectKey?: string
+): {
   show: (element: ElementToShow, how?: HowToShow) => void
   clear: () => void
   toggle: (element: ElementToShow) => void
@@ -71,7 +74,7 @@ export function useShowElement(projectId: string): {
       try {
         const answer = await client.show(
           projectId,
-          { ...input, projectKey: focusedKey(projectId) },
+          { ...input, projectKey: focusedKey(projectId) ?? projectKey },
           controller.signal
         )
         if (mine === turn && !quiet)
@@ -83,7 +86,7 @@ export function useShowElement(projectId: string): {
           useShownStore.setState({ state: 'failed', problem: problemOf(error) })
       }
     },
-    [client, projectId]
+    [client, projectId, projectKey]
   )
 
   const paint = useCallback(

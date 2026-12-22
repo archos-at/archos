@@ -101,10 +101,11 @@ export async function listProjectAnnotations(
     statuses: STATUSES[query.status],
     assigneeUserId: query.assignee === ASSIGNEE_ME ? session.userId : (query.assignee ?? null),
     due: dueRangeOf(query.due, calendarDayIn(timeZone, now)),
+    anchor: query.anchor,
   }
   const [page, issues] = await Promise.all([
     listProjectAnnotationPage(session.organizationId, projectId, { ...selection, order: query.order, cursor, limit: query.limit }),
-    cursor || query.status === 'proposed' ? [] : openIssuesOf(session, projectId, selection),
+    cursor || query.status === 'proposed' || query.anchor ? [] : openIssuesOf(session, projectId, selection),
   ])
   if (page.records.length === 0) return { marks: [], issues, nextCursor: null, ...(cursor ? {} : { restricted: false }) }
   const restricted = cursor

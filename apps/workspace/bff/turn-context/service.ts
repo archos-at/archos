@@ -33,6 +33,7 @@ import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import { goldenTurnFor } from '@/lib/base-knowledge/golden/turn'
 import { changesForTurn, openModelsForTurn } from '@/lib/cad/connection-service'
+import { filedModelsForTurn } from '@/lib/cad/filed-models'
 import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
@@ -70,6 +71,12 @@ function advisoryPart(missed: Set<TurnContextPart>) {
   }
 }
 
+async function modelsForTurn(session: AuthorizedSession, projectId: string): Promise<Pick<WorkspaceFacts, 'openModels' | 'filedModels'>> {
+  const openModels = await openModelsForTurn(session, projectId)
+  if (openModels.some(({ linked }) => linked)) return { openModels }
+  return { openModels, filedModels: await advisory('list the filed models', () => filedModelsForTurn(session, projectId)) }
+}
+
 async function loadWorkspaceBlock(
   session: AuthorizedSession,
   context: VerifiedRequestContext,
@@ -78,7 +85,7 @@ async function loadWorkspaceBlock(
   decided: PromptFacts,
 ): Promise<string> {
   const { organizationId, projectId, conversationId, userId } = context
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions, openModels, modelChanges] = await Promise.all([
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -91,7 +98,7 @@ async function loadWorkspaceBlock(
       : Promise.resolve(null),
     advisory('load the office conventions', () => officeConventionsForTurn(organizationId, query)),
     projectId && decided.workspaceRead === 'all'
-      ? advisory('list the open CAD models', () => openModelsForTurn(session, projectId))
+      ? advisory('list the open CAD models', () => modelsForTurn(session, projectId))
       : Promise.resolve(null),
     projectId && conversationId
       ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
@@ -117,7 +124,7 @@ async function loadWorkspaceBlock(
     })),
     proposalsTruncated: (proposals?.length ?? 0) > MAX_WORKSPACE_PROPOSALS,
     officeConventions,
-    openModels,
+    ...models,
     modelChanges: modelChanges?.map(({ fact }) => fact),
   }
   return renderWorkspaceBlock(facts)

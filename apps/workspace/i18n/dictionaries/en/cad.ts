@@ -259,6 +259,11 @@ export const cad = {
     clear: 'Clear highlight',
     byAnswer: '{elements} highlighted',
   },
+  marks: {
+    open: '{count, plural, one {# open annotation on the model} other {{shown} open annotations on the model}}',
+    view: 'Open in the viewer',
+    missed: 'The annotation could not be read.',
+  },
   starters: {
     label: 'Questions about the open model',
     selected: '{elements} selected',
@@ -344,7 +349,7 @@ export const cad = {
     choose: 'Choose model',
   },
   notice: {
-    closed: 'The model is no longer open in Archicad.',
+    closed: 'The model is no longer open in Archicad. You can keep asking; open it again to change it.',
     notConnected: 'Archicad is not connected yet.',
     connect: 'Connect',
     elsewhere: '“{model}” belongs to the project “{project}”.',

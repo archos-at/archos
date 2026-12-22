@@ -1,4 +1,4 @@
-import type { BimModelSummary } from '@/lib/bim/types'
+import type { BimModelSummary, FiledState } from '@/lib/bim/types'
 
 export interface BimModelHeaderView {
   id: string
@@ -12,4 +12,5 @@ export interface BimModelHeaderView {
   errorMessage: string | null
   summary: BimModelSummary | null
   updatedAt: string
+  filed?: FiledState | null
 }
