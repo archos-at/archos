@@ -1912,6 +1912,10 @@
     "de": "Eine Aufgabe, die noch nie ausgeführt wurde, bietet jetzt „Jetzt ausführen“ statt „Erneut ausführen“, und bei den Ausführungen einer Aufgabe ist die Aktion zum Wiederholen überall einheitlich benannt."
   },
   {
+    "en": "A task with a guideline but no files now searches the whole project, as the form always promised.",
+    "de": "Eine Aufgabe mit einer Richtlinie, aber ohne Dateien, durchsucht jetzt das gesamte Projekt, wie im Formular immer versprochen."
+  },
+  {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
     "de": "Ein Auftrag, den Sie Piloti übergeben, erscheint jetzt als Block in der Unterhaltung, in der Sie ihn erteilt haben: Titel, Stand, Phasen und Laufzeit, laufend aktualisiert, mit dem fertigen Bericht darunter."
   },
@@ -2818,6 +2822,10 @@
   {
     "en": "Areas and volumes now read \"1.200 m²\" and \"15 m³\" where the PDF raises the 2 or 3, instead of \"m2\" and \"m3\".",
     "de": "Flächen und Volumen werden jetzt als „1.200 m²“ und „15 m³“ statt als „m2“ und „m3“ angezeigt, wobei das PDF die 2 bzw. 3 hochstellt."
+  },
+  {
+    "en": "Arrow keys on the switch between Persönlich and Projekt no longer take you to another page; Enter opens a side.",
+    "de": "Die Pfeiltasten im Umschalter zwischen Persönlich und Projekt führen Sie nicht mehr auf eine andere Seite; mit Enter öffnen Sie eine Seitenleiste."
   },
   {
     "en": "Ask Piloti for a Skizze, such as rooms by how they connect, a site with its access or two options side by side, and it draws one in Excalidraw right in the chat, never to scale. Inside a project you can file the sketch, or open it in Excalidraw, change it and file your version.",
@@ -7252,6 +7260,10 @@
     "de": "Die Ordnerauswahl in Files kann jetzt Ordner erstellen: „Neuer Ordner“ erstellt einen Ordner im markierten Ordner oder auf oberster Ebene und bietet ihn als Ziel zum Verschieben an. Die Option wird nur dort angeboten, wo Sie Ordner erstellen dürfen."
   },
   {
+    "en": "The form for a task now says in one sentence what it reads, when it runs and where you find the report, and a run that could not start says why in plain words.",
+    "de": "Das Formular für eine Aufgabe sagt jetzt in einem Satz, was sie einliest, wann sie läuft und wo Sie den Bericht finden. Läuft eine Aufgabe nicht an, wird der Grund in einfachen Worten angegeben."
+  },
+  {
     "en": "The frame of a question you sent now stays only on the Fassung you drew it on and beside its own answer's letters, never beside the answer to a colleague's later question. Drawing a new frame on any plan lays it down.",
     "de": "Der Rahmen einer von Ihnen gesendeten Frage bleibt jetzt nur auf der Fassung, auf der Sie ihn gezeichnet haben, und neben den Buchstaben der zugehörigen Antwort – nie neben der Antwort auf eine spätere Frage eines Kollegen. Wenn Sie auf einem beliebigen Plan einen neuen Rahmen zeichnen, wird er dort gesetzt."
   },
@@ -7866,6 +7878,10 @@
   {
     "en": "The tabs of the project settings now look and work like the tabs of the files page: a grey track with the open tab in white. A tab or a view you point at darkens, where only its lettering changed before.",
     "de": "Die Tabs der Projekteinstellungen sehen jetzt aus und funktionieren wie die Tabs auf der Dateiseite: mit einer grauen Leiste und dem aktiven Tab in Weiß. Wenn Sie mit der Maus über einen Tab oder eine Ansicht fahren, wird dieser bzw. diese dunkler; bisher änderte sich nur die Schriftfarbe."
+  },
+  {
+    "en": "The task form, folding the sidebar and renaming a chat now work with the keyboard without losing your place.",
+    "de": "Das Aufgabenformular, das Einklappen der Seitenleiste und das Umbenennen eines Chats funktionieren jetzt per Tastatur, ohne dass Sie dabei Ihre Position verlieren."
   },
   {
     "en": "The terms and number checks your office sets now also cover what you type into the chat: before a message with an IBAN or a listed term goes out, Piloti shows what it found and sends only a masked version, or lets you edit it first.",

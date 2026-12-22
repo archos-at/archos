@@ -32,9 +32,11 @@ if (!origin || !cookie || !project || !out) throw new Error('run through `local-
 const BUDGET = { cls: 0.1, axe: 0, overflow: 0, errors: 0 }
 const SLOWDOWN = 4
 const SETTLE_MS = 8000
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
 const VIEWPORTS = {
   desktop: { viewport: { width: 1440, height: 900 } },
-  phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE },
 }
 const inProject = (rest) => `/app/projects/${project}${rest}`
 const PAGES = process.argv.slice(2).length
