@@ -23,6 +23,7 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { OFFICE_TIME_ZONE, formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
 import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { cn } from '@/lib/utils'
+import { runProblem } from '../lib/run-problem'
 import { isActiveTask, taskResultTarget, type TaskRunView } from '../lib/task-view'
 
 const STATUS_TONE: Record<TaskRunStatus, 'muted' | 'destructive' | 'warning'> = {
@@ -216,9 +217,9 @@ export function TaskCard({ projectId, task, onSelect }: TaskCardProps): JSX.Elem
               {/* The sanitized reason on a failure. `error` is a submission that
                   never reached the agent, `failed` one that did and came back
                   broken; both owe the reader the why. */}
-              {(task.status === 'failed' || task.status === 'error') && task.error && (
+              {(task.status === 'failed' || task.status === 'error') && (
                 <p className="text-error line-clamp-2 text-sm leading-relaxed" data-testid="task-error">
-                  {task.error}
+                  {t(runProblem(task).copyKey)}
                 </p>
               )}
             </div>

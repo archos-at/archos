@@ -77,6 +77,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
           <div
             ref={scrollRef}
             data-testid="pdf-scroll"
+            data-page-keys=""
             tabIndex={0}
             role="group"
             aria-label={title}

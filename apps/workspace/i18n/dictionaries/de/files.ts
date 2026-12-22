@@ -125,6 +125,7 @@ export const files: typeof en.files = {
   preview: {
     previousFile: 'Vorherige Datei',
     nextFile: 'Nächste Datei',
+    filePosition: 'Datei {position} von {total}',
     closePreview: 'Vorschau schließen',
     expandPreview: 'Große Vorschau öffnen',
     loadFailed:
@@ -899,7 +900,9 @@ export const files: typeof en.files = {
     open: 'Öffnen',
   },
   list: {
+    indexNamed: 'Index {index}',
     columns: {
+      index: 'Index',
       relevance: 'Relevanz',
       name: 'Name',
       status: 'Status',

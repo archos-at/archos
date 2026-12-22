@@ -54,7 +54,6 @@ export const nextConfig: NextConfig = {
     agentUpgrade: false,
     imgOptSafeMode: true,
     requestInsights: true,
-    useOffline: true,
     turbopackSeedCacheFromWorktree: true,
     serverActions: {
       bodySizeLimit: `${requestBodyLimitMB}mb`,

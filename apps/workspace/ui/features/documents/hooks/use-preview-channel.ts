@@ -100,11 +100,13 @@ export function useDocParamSync({
   const docParam = searchParams?.get('doc')
   const previousDocRef = useRef<string | null>(null)
   const previousOpenRef = useRef<string | null>(null)
+  const writtenRef = useRef<string[]>([])
 
   useEffect(
     () => () => {
       previousDocRef.current = null
       previousOpenRef.current = null
+      writtenRef.current = []
     },
     []
   )
@@ -114,6 +116,9 @@ export function useDocParamSync({
     const urlMoved = previousDocRef.current !== wanted
     const previewMoved = previousOpenRef.current !== openId
     previousOpenRef.current = openId
+    const written = urlMoved && wanted !== null ? writtenRef.current.indexOf(wanted) : -1
+    if (written !== -1) writtenRef.current = writtenRef.current.slice(written + 1)
+    else if (urlMoved && wanted === null) writtenRef.current = []
 
     if (wanted === openId) {
       previousDocRef.current = wanted
@@ -137,12 +142,19 @@ export function useDocParamSync({
         router.replace(query ? `${path}?${query}` : path, { scroll: false })
       } else {
         params.set('doc', openId)
-        router.push(`${path}?${params.toString()}`, { scroll: false })
+        writtenRef.current.push(openId)
+        const href = `${path}?${params.toString()}`
+        if (useFilePreviewStore.getState().steppedTo === openId) router.replace(href, { scroll: false })
+        else router.push(href, { scroll: false })
       }
       return
     }
 
     if (!urlMoved) return
+    if (written !== -1) {
+      previousDocRef.current = wanted
+      return
+    }
 
     if (wanted === null) {
       previousDocRef.current = wanted

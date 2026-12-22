@@ -896,6 +896,37 @@ async def test_a_reply_to_an_ended_turn_runs_as_a_turn_of_its_own_with_every_tur
     assert sock.events(reply_id)[-1]["outcome"] == "answered"
 
 
+async def test_a_reply_that_arrives_while_the_ended_turn_still_cleans_up_runs_as_its_own_turn(harness, monkeypatch):
+    cleanup = asyncio.Event()
+    held: list[bool] = []
+    stop_background = chat_run._stop_background
+
+    async def slow_first_cleanup(*tasks):
+        if not held:
+            held.append(True)
+            await cleanup.wait()
+        await stop_background(*tasks)
+
+    monkeypatch.setattr(chat_run, "_stop_background", slow_first_cleanup)
+    seen: list[dict] = []
+    h = harness(_stops_on_a_question(seen))
+    sock = h.connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED" and held)
+    assert h.registry._turns[CONV].wire.finished
+
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
+    await until(lambda: len(seen) == 2 or bool(sock.rejected()))
+    reply_id = seen[-1]["request"].message_id
+    await until(lambda: _last(sock, reply_id) == "RUN_FINISHED" or bool(sock.rejected()))
+    cleanup.set()
+    await until(lambda: CONV not in h.registry._turns)
+
+    assert sock.rejected() == []
+    assert seen[1]["reply"] == Reply(interaction_id="ask_01", text="2")
+    assert sock.events(reply_id)[-1]["outcome"] == "answered"
+
+
 async def test_a_reply_sent_twice_runs_once(harness):
     seen: list[dict] = []
     sock = harness(_stops_on_a_question(seen)).connect()

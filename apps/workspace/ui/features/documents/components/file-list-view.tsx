@@ -6,11 +6,12 @@ import { ArrowDown, ArrowUp, Mail } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, isCitableStatus } from './document-status'
 import { Checkbox } from '@/components/ui/checkbox'
-import { DocumentVersionStateBadge } from './document-version-badge'
+import { DocumentVersionStateBadge, documentVersionStateLabel } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
-import { approvalSubjectOf, listColumns, type FileListColumns } from './file-list-columns'
-import { FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
+import { AssignmentFaces } from './assignment-faces'
+import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
 export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
@@ -173,14 +174,23 @@ export function FileListView({
                 className="hidden w-[92px] @3xl/filelist:table-cell"
               />
             )}
-            {/* Freigabe and Seiten step in only when a row has something to say (`listColumns`). The reference columns
-                step in where the name keeps ~220px: Freigabe and Größe at 48rem, Hinzugefügt at 56rem, Seiten at 64rem.
+            {/* A column steps in only when a row has something to say (`listColumns`), and where the name keeps ~200px.
                 What is in progress or open on a document („Wird gelesen“, „4 offen“) stands after its name, in one
                 place, as the tile carries both on itself: a Status column held one and not the other. Sorting by
                 status stays in the filter menu. */}
+            {columns.index && (
+              <TableHead scope="col" className={cn('h-auto w-[64px] px-2 py-1.5', FILE_LIST_INDEX_CELL)}>
+                {t('list.columns.index')}
+              </TableHead>
+            )}
             {columns.approval && (
-              <TableHead scope="col" className="hidden h-auto w-[120px] px-2 py-1.5 @3xl/filelist:table-cell">
+              <TableHead scope="col" className={cn('h-auto w-[120px] px-2 py-1.5', FILE_LIST_APPROVAL_CELL)}>
                 {t('list.columns.approval')}
+              </TableHead>
+            )}
+            {columns.responsible && (
+              <TableHead scope="col" className={cn('h-auto w-[96px] px-2 py-1.5', FILE_LIST_RESPONSIBLE_CELL)}>
+                {t('assignment.responsible')}
               </TableHead>
             )}
             {columns.pages && (
@@ -279,6 +289,14 @@ const FileListRowItem = memo(function FileListRowItem({
   const approvalSubject = approvalSubjectOf(file)
   const threadFacts = useMailThreadFileFacts(file)
   const approvalState = documentBadgeState(approvalSubject)
+  const older = isOlderRevisionEntry(file)
+  const indexCode = indexCodeOf(file)
+  const narrowFacts = [
+    indexCode && t('list.indexNamed', { index: indexCode }),
+    older ? t('revisionBadge.older') : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
+    threadFacts ?? (typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
+    formatRelativeTime(file.createdAt, locale),
+  ]
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
   const roving = useRovingItem(rovingKey('file', file.id), listedFileName(file))
@@ -326,8 +344,8 @@ const FileListRowItem = memo(function FileListRowItem({
                 column, and here it never makes a row taller. */}
             {/* Wraps rather than cut the name: a chip that does not fit beside it takes the next line (a phone's
                 „E…_Index-C.pdf“ beside „4 offen · 2 für Sie“ was the name cut to its last letters). */}
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[13px] font-medium leading-5 text-foreground" /* 13px, a 20px line a chip fits */>
-              <FileName text={listedFileName(file)} className="flex-1" />
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[13px] leading-5" /* 13px, a 20px line a chip fits */>
+              <FileName text={listedFileName(file)} className={cn('flex-1 @4xl/filelist:flex-[2]', older ? 'text-muted-foreground font-normal' : 'text-foreground font-medium')} /* the line's width, then the chips: as wide as its own text it measured itself to nothing */ />
               {/* A Verlauf's mails beside its name at desk width; a narrow list says them on its second line. */}
               {file.mailThread ? <MailThreadFileFacts file={file} className="hidden shrink-0 font-normal @xl/filelist:inline" /> : <RevisionCount file={file} />}
               <BaseKnowledgeChip file={file} className="self-center" />
@@ -341,11 +359,14 @@ const FileListRowItem = memo(function FileListRowItem({
               <FilingSuggestionSlot documentId={file.id} className="max-w-[45%] shrink-0 self-center" />
               {/* The summary on the name's line, in what is left of it (Gmail's snippet): one 40px row, not two lines.
                   A narrow list (a phone) has nothing left of it, so there it is the second line. */}
-              {!semantic && file.summary && <span className="text-meta text-muted-foreground hidden min-w-0 truncate font-normal @xl/filelist:block @xl/filelist:flex-1 @xl/filelist:basis-0" title={file.summary}>{file.summary}</span>}
+              {!semantic && file.summary && <span className="text-meta text-muted-foreground hidden min-w-0 truncate font-normal @4xl/filelist:block @4xl/filelist:flex-1 @4xl/filelist:basis-0" title={file.summary}>{file.summary}</span>}
             </span>
             {/* A narrow list's second line: what the columns say at desk width (a phone's 56px row, finding 14). */}
-            <span className={FILE_LIST_META_LINE} data-testid="file-list-meta">
-              {[threadFacts ?? (typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null), formatRelativeTime(file.createdAt, locale)].filter(Boolean).join(CLAUSE_JOIN)}
+            <span className="flex min-w-0 items-center gap-1.5 @xl/filelist:hidden">
+              <span className={FILE_LIST_META_LINE} data-testid="file-list-meta">
+                {narrowFacts.filter(Boolean).join(CLAUSE_JOIN)}
+              </span>
+              {(file.assignees?.length ?? 0) > 0 && <AssignmentFaces assignees={file.assignees} size="xs" className="shrink-0" />}
             </span>
             {file.sourceDeletedAt && <SourceDeletedNote at={file.sourceDeletedAt} />}
             {/* In a ranked result the second line is WHY this row is here: the snippet answers the query, and a
@@ -393,10 +414,19 @@ const FileListRowItem = memo(function FileListRowItem({
           )}
         </TableCell>
       )}
+      {columns.index && (
+        <TableCell
+          className={cn(FILE_LIST_INDEX_CELL, CELL, 'truncate text-[13px] tabular-nums', older ? 'text-muted-foreground' : 'text-foreground font-medium')}
+          title={indexCode ?? undefined}
+          data-testid="file-list-index"
+        >
+          {indexCode ?? <span className="text-muted-foreground text-xs font-normal">—</span>}
+        </TableCell>
+      )}
       {columns.approval && (
-        <TableCell className={cn('hidden @3xl/filelist:table-cell', CELL)}>
+        <TableCell className={cn(FILE_LIST_APPROVAL_CELL, CELL)}>
           {/* The editorial state in the card badge's words, silent by the same rule; an older Fassung is one badge. */}
-          {isOlderRevisionEntry(file) ? (
+          {older ? (
             <OlderRevisionBadge file={file} className="max-w-full truncate" />
           ) : approvalState && !file.mailThread ? (
             <DocumentVersionStateBadge
@@ -411,6 +441,11 @@ const FileListRowItem = memo(function FileListRowItem({
               —
             </span>
           )}
+        </TableCell>
+      )}
+      {columns.responsible && (
+        <TableCell className={cn(FILE_LIST_RESPONSIBLE_CELL, CELL)} data-testid="file-list-responsible">
+          {(file.assignees?.length ?? 0) > 0 ? <AssignmentFaces assignees={file.assignees} /> : <span className="text-muted-foreground text-xs">—</span>}
         </TableCell>
       )}
       {columns.pages && (
