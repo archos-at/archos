@@ -16,6 +16,7 @@ import { dateToMonth, type Month } from './month'
 import { withProjectMembersLock } from './member-change-lock'
 import { findProjectWorkosResourceId } from './repository'
 import { recordMemberLeft, recordMemberRejoined } from './project-record-service'
+import { roleNewsOf, tellRoleNews } from './role-news'
 
 export type ProjectMemberRole =
   | 'project-viewer'
@@ -184,9 +185,7 @@ export async function listProjectMembers(
   const userById = new Map(users.map((user) => [user.id, user]))
   const removalIdOf = removableAssignmentIds(assignments)
 
-  const opensEveryProject = async (membership: (typeof orgMemberships)[number]): Promise<boolean> =>
-    (await rolePermissions(session.organizationId, rolesOfMembership(membership))).has(ORG_PERMISSIONS.projectsAdminister)
-  const officeAccess = await Promise.all(orgMemberships.map(opensEveryProject))
+  const officeAccess = await Promise.all(orgMemberships.map((membership) => opensEveryProject(session.organizationId, membership)))
 
   const rows = orgMemberships.map((organizationMembership, index) => {
     const user = userById.get(organizationMembership.userId)
@@ -212,6 +211,12 @@ export async function listProjectMembers(
   )
   const { rows: members, nextCursor } = pageOfList(listed, options.page ?? { limit: listed.length || 1, offset: 0 })
   return { members, nextCursor }
+}
+
+type OfficeMembership = Parameters<typeof rolesOfMembership>[0]
+
+async function opensEveryProject(organizationId: string, membership: OfficeMembership): Promise<boolean> {
+  return (await rolePermissions(organizationId, rolesOfMembership(membership))).has(ORG_PERMISSIONS.projectsAdminister)
 }
 
 function removableAssignmentIds(
@@ -275,9 +280,14 @@ export async function setProjectMemberRole(
 
   if (!roleSlug && removed.length > 0 && removed.length === held.length) {
     await settleDeparture(session, projectId, organizationMembershipId, held)
-  } else if (roleSlug && held.length === 0) {
-    const userId = await userOfMembership(organizationMembershipId)
-    if (userId) await recordMemberRejoined(session, projectId, userId)
+  } else if (roleSlug) {
+    const slugs = (assignments: readonly ProjectRoleAssignment[]) => assignments.map((assignment) => assignment.role.slug)
+    const news = roleNewsOf(slugs(held), [roleSlug, ...slugs(held.filter((assignment) => !removed.includes(assignment)))])
+    const membership = news || held.length === 0 ? await findMembership(organizationMembershipId) : null
+    if (membership && held.length === 0) await recordMemberRejoined(session, projectId, membership.userId)
+    if (membership && news && !(await opensEveryProject(session.organizationId, membership))) {
+      await tellRoleNews(session, projectId, membership.userId, news)
+    }
   }
 
   await recordAuditEvent({
@@ -359,9 +369,12 @@ function earliestMonth(assignments: ReadonlyArray<{ createdAt: Date }>): Month |
 }
 
 async function userOfMembership(organizationMembershipId: string): Promise<string | null> {
+  return (await findMembership(organizationMembershipId))?.userId ?? null
+}
+
+async function findMembership(organizationMembershipId: string) {
   try {
-    const membership = await getWorkOS().userManagement.getOrganizationMembership(organizationMembershipId)
-    return membership?.userId ?? null
+    return await getWorkOS().userManagement.getOrganizationMembership(organizationMembershipId)
   } catch (error) {
     console.warn('[members-service] membership lookup failed:', error)
     return null

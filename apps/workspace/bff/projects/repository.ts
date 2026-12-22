@@ -39,6 +39,17 @@ export async function listProjectsInOrg(
   )
 }
 
+export async function organizationHasProject(organizationId: string): Promise<boolean> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.organizationId, organizationId), isNull(projects.deletedAt)))
+      .limit(1)
+  )
+  return rows.length > 0
+}
+
 export async function listProjectNamesInOrg(
   organizationId: string,
   projectIds: readonly string[]
