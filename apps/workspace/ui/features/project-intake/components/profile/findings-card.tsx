@@ -23,7 +23,7 @@ interface Decide {
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
 }
 
-const ROW_GRID = 'md:grid md:grid-cols-[200px_minmax(0,1fr)_200px_148px] md:items-center md:gap-3.5'
+const ROW_GRID = 'md:grid md:grid-cols-[200px_minmax(0,1fr)_200px_196px] md:items-center md:gap-3.5'
 
 export function FindingsCard({
   projectId,
