@@ -390,39 +390,6 @@ describe('the task board and the page of a task', () => {
   })
 })
 
-describe('setting up from a template', () => {
-  test('`?template=` opens the builder filled from that template, which keeps its own URL and leads back to Recommended', async () => {
-    window.history.replaceState(null, '', '/?template=builtin:compare-files')
-    renderPanel()
-    const wizard = await screen.findByTestId('schedule-wizard')
-    expect(wizard).toHaveAttribute('data-template-id', 'builtin:compare-files')
-    expect(within(wizard).getByText('Dateien abgleichen')).toBeInTheDocument()
-    expect(new URL(window.location.href).searchParams.get('template')).toBe('builtin:compare-files')
-    expect(new URL(window.location.href).searchParams.get('schedule')).toBeNull()
-    expect(screen.getByTestId('wizard-leave')).toHaveTextContent('Back to Recommended')
-  })
-
-  test('saving selects the new task and leaves the template URL', async () => {
-    window.history.replaceState(null, '', '/?template=builtin:compare-files')
-    renderPanel()
-    await screen.findByTestId('wizard-saved')
-    jobs = [...jobs, jobFixture({ id: 'job-saved', name: 'Neu angelegt', scheduleCron: null })]
-    fireEvent.click(screen.getByTestId('wizard-saved'))
-    await settle()
-    await settle()
-    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Neu angelegt')
-    expect(new URL(window.location.href).searchParams.get('template')).toBeNull()
-  })
-
-  test('a reader who may not manage tasks is not sent into the builder', async () => {
-    window.history.replaceState(null, '', '/?template=builtin:compare-files')
-    renderPanel({ canManageJobs: false })
-    await settle()
-    await settle()
-    expect(screen.queryByTestId('schedule-wizard')).not.toBeInTheDocument()
-  })
-})
-
 describe('creating a task', () => {
   test('cancelling the wizard returns to the list', async () => {
     const user = (await import('@testing-library/user-event')).default.setup()

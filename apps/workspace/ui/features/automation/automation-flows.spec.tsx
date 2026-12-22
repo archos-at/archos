@@ -21,10 +21,20 @@ const route = vi.hoisted(() => {
     href: () => `${window.location.pathname}${window.location.search}`,
     go(href: string, how: 'push' | 'replace') {
       window.history[how === 'push' ? 'pushState' : 'replaceState'](null, '', href)
-      listeners.forEach((listener) => listener())
+    },
+    hearHistory() {
+      for (const how of ['pushState', 'replaceState'] as const) {
+        const write = window.history[how].bind(window.history)
+        window.history[how] = (...args) => {
+          write(...args)
+          listeners.forEach((listener) => listener())
+        }
+      }
     },
   }
 })
+
+route.hearHistory()
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -39,7 +49,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URL(useSyncExternalStore(route.subscribe, route.href), window.location.origin).searchParams,
 }))
 
-type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean; prefetch?: boolean; scroll?: boolean; onNavigate?: () => void }
+type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean; prefetch?: boolean; scroll?: boolean; onNavigate?: (event: { preventDefault: () => void }) => void }
 
 vi.mock('next/link', () => ({
   default: forwardRef<HTMLAnchorElement, LinkProps>(function Link({ href, replace, prefetch: _prefetch, scroll: _scroll, onNavigate, onClick, ...rest }, ref) {
@@ -47,8 +57,9 @@ vi.mock('next/link', () => ({
       onClick?.(event)
       if (event.defaultPrevented) return
       event.preventDefault()
-      onNavigate?.()
-      route.go(href, replace ? 'replace' : 'push')
+      let kept = false
+      onNavigate?.({ preventDefault: () => (kept = true) })
+      if (!kept) route.go(href, replace ? 'replace' : 'push')
     }
     return <a ref={ref} href={href} onClick={follow} {...rest} />
   }),
@@ -195,57 +206,97 @@ describe('the section nav: Tasks, Recommended, Skills', () => {
   })
 })
 
-function TasksPageKeptMountedWhileHidden(): JSX.Element {
+function PagesKeptMountedWhileHidden(): JSX.Element {
   const pathname = new URL(useSyncExternalStore(route.subscribe, route.href), window.location.origin).pathname
+  const onTasks = pathname === PLACES.tasks
   return (
-    <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
-      <Activity mode={pathname === PLACES.tasks ? 'visible' : 'hidden'}>
-        <AutomationPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+    <>
+      <Activity mode={onTasks ? 'visible' : 'hidden'}>
+        <div data-testid="tasks-page" data-shown={onTasks}>
+          <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
+            <AutomationPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+          </ProjectSectionFrame>
+        </div>
       </Activity>
-    </ProjectSectionFrame>
+      <Activity mode={onTasks ? 'hidden' : 'visible'}>
+        <div data-testid="recommended-page" data-shown={!onTasks}>
+          <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
+            <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+          </ProjectSectionFrame>
+        </div>
+      </Activity>
+    </>
   )
 }
 
-describe('the Tasks tab always leads to the list', () => {
-  const setUp = `${PLACES.tasks}?template=${encodeURIComponent(FIXTURE_TEMPLATES[0].id)}`
-  const expectList = async () => {
-    await waitFor(() => expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board'))
-    expect(screen.queryByTestId('wizard-step-task')).not.toBeInTheDocument()
-    expect(markedPlace()).toBe('Tasks')
-  }
+function shownPage() {
+  return within(screen.getAllByTestId(/^(tasks|recommended)-page$/).find((page) => page.dataset.shown === 'true')!)
+}
 
-  test('out of a template being set up', async () => {
+describe('setting up a template, and the Tasks tab', () => {
+  const setUp = `${PLACES.recommended}?template=${encodeURIComponent(FIXTURE_TEMPLATES[0].id)}`
+
+  test('Set up opens the form at once in Recommended, and never by way of the tasks', async () => {
+    open('recommended')
+    const link = (await screen.findAllByTestId('template-set-up'))[0]
+    fireEvent.click(link)
+    expect(screen.getByTestId('wizard-step-task')).toBeInTheDocument()
+    expect(window.location.pathname + window.location.search).toBe(setUp)
+    expect(markedPlace()).toBe('Recommended')
+    expect(screen.queryByTestId('tasks-panel')).not.toBeInTheDocument()
+  })
+
+  test('a link to a setup shows neither the cards nor the tasks while its template loads', async () => {
     window.history.replaceState(null, '', setUp)
     render(<AutomationRoutes />)
+    expect(screen.getByTestId('template-setup')).toBeInTheDocument()
+    expect(screen.queryByTestId('recommended-category-all')).not.toBeInTheDocument()
     await screen.findByTestId('wizard-step-task')
-    fireEvent.click(placeLink('Tasks'))
-    await expectList()
   })
 
-  test.each(['wizard-leave', 'Cancel'])('after the setup was left with %s, though the page kept its state', async (way) => {
+  test.each(['wizard-leave', 'Cancel'])('%s leads back to the templates, and Tasks from there to the list', async (way) => {
     window.history.replaceState(null, '', setUp)
-    render(<TasksPageKeptMountedWhileHidden />)
-    await screen.findByTestId('wizard-step-task')
-    fireEvent.click(way === 'Cancel' ? screen.getByRole('button', { name: way }) : screen.getByTestId(way))
-    expect(window.location.pathname).toBe(PLACES.recommended)
-    act(() => route.go(PLACES.tasks, 'replace'))
-    await expectList()
+    render(<PagesKeptMountedWhileHidden />)
+    await waitFor(() => expect(shownPage().getByTestId('wizard-step-task')).toBeInTheDocument())
+    fireEvent.click(way === 'Cancel' ? shownPage().getByRole('button', { name: way }) : screen.getByTestId(way))
+    expect(shownPage().getAllByTestId('template-card').length).toBeGreaterThan(0)
+    fireEvent.click(shownPage().getByRole('link', { name: 'Tasks' }))
+    expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+    expect(shownPage().queryByTestId('wizard-step-task')).not.toBeInTheDocument()
   })
 
-  test('out of a new task, whose form has the address of the list', async () => {
+  test('a new task left for Recommended is closed when Tasks is opened again', async () => {
+    window.history.replaceState(null, '', PLACES.tasks)
+    render(<PagesKeptMountedWhileHidden />)
+    fireEvent.click(await screen.findByTestId('tasks-new'))
+    expect(shownPage().getByTestId('wizard-step-task')).toBeInTheDocument()
+    fireEvent.click(shownPage().getByRole('link', { name: 'Recommended' }))
+    fireEvent.click(shownPage().getByRole('link', { name: 'Tasks' }))
+    expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+  })
+
+  test('Tasks leads to the list out of a new task, whose form has the address of the list', async () => {
     open('tasks')
     fireEvent.click(await screen.findByTestId('tasks-new'))
     await screen.findByTestId('wizard-step-task')
     fireEvent.click(placeLink('Tasks'))
-    await expectList()
+    expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
   })
 
-  test('out of a task’s own page', async () => {
-    open('tasks')
-    fireEvent.click((await screen.findAllByTestId('task-board-row'))[0])
+  test('Tasks leads to the list out of a task’s own page, and its address shows no list before the task', async () => {
+    window.history.replaceState(null, '', `${PLACES.tasks}?schedule=${fixtureTasks()[0].id}`)
+    render(<AutomationRoutes />)
+    expect(screen.getByTestId('task-page-loading')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-board')).not.toBeInTheDocument()
     await screen.findByTestId('task-page')
     fireEvent.click(placeLink('Tasks'))
-    await expectList()
+    expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+  })
+
+  test('an address of a task that is gone shows the list', async () => {
+    window.history.replaceState(null, '', `${PLACES.tasks}?schedule=gone`)
+    render(<AutomationRoutes />)
+    await waitFor(() => expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board'))
   })
 })
 

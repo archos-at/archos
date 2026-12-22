@@ -3,6 +3,9 @@
 # date: 2026-12-22
 fixes:
   - >
+    Setting up a recommended template opens its form at once. Before, the
+    list of tasks flashed up first.
+  - >
     The Tasks tab in Automation always opens the list of tasks. Before, the
     setup of a template, a new task or a task's own page stayed open after a
     click on the tab.
