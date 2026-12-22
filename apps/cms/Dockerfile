@@ -14,8 +14,7 @@
 # apps/workspace: ci/image_inputs.py puts the ISO week into the image's hash, so
 # a patched base reaches this image within seven days without a pin to move.
 #
-# Configuration is the environment at run time (docs/deployment/environment-variables.md,
-# "The website's CMS"); nothing is baked in.
+# Configuration is the environment at run time; nothing is baked in.
 # =============================================================================
 
 FROM node:22-slim AS base

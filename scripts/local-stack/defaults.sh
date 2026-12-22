@@ -1,8 +1,6 @@
 # shellcheck shell=bash disable=SC2034  # read by local-stack.sh, which sources this file
 # Settings of the local stack, sourced by local-stack.sh. Every one can be set
 # in the environment first; the defaults are what `task local:up` uses.
-#
-# Docs: docs/contributing/local-stack.md.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STACK_SCRIPTS="$REPO_ROOT/scripts/local-stack"
@@ -78,7 +76,7 @@ LOCAL_STACK_BACKEND_AUTH="${LOCAL_STACK_BACKEND_AUTH:-false}"
 
 # More settings for one side only, as `NAME=value NAME=value`: the backend's two
 # roles, and the UI. For a service this stack does not start, beside which the
-# two need different values (FILES_TOKEN: scripts/turn_census/door_benchmark).
+# two need different values (FILES_TOKEN: evals/turn_census/door_benchmark).
 LOCAL_STACK_BACKEND_ENV="${LOCAL_STACK_BACKEND_ENV:-}"
 LOCAL_STACK_UI_ENV="${LOCAL_STACK_UI_ENV:-}"
 

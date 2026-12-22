@@ -3,7 +3,7 @@
 # The intake eval's project (`tests/fixtures/intake_eval/project.yaml`, which this extends and
 # which stays untouched, its answer key depends on it), grown to the shape of an office's drive:
 # nested folders, a 14-page report to read through, and a later letter. Every name, number and
-# party is invented. `scripts/turn_census/fixture_files.py` seeds it into the Qdrant and the
+# party is invented. `evals/turn_census/fixture_files.py` seeds it into the Qdrant and the
 # metadata store the suite's runs read, each file cut by the ingest job's own chunkers: a file
 # with headings gets section chunks with a breadcrumb and an overlap, as production stores it.
 #

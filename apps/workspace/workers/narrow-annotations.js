@@ -1,5 +1,5 @@
 // @ts-check
-/** The narrowing backfill of `docs/architecture/document-annotations.md` ("Narrowing to issues"): `node workers/narrow-annotations.js [--deadline-minutes 15] [--organization <id>]`. */
+/** The backfill that narrows annotations to issues: `node workers/narrow-annotations.js [--deadline-minutes 15] [--organization <id>]`. */
 
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')

@@ -102,7 +102,7 @@ export const documentAnnotations = pgTable(
     doneIn: text('done_in'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     change: jsonb('change').$type<ChangeFacts>(),
-    /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0215). */
+    /** The comparison a change item came from, and which of its differences: written once, whatever reruns (ADR-0218). */
     foundIn: uuid('found_in'),
     foundAt: integer('found_at'),
     carryPlace: text('carry_place').$type<CarryPlace>(),

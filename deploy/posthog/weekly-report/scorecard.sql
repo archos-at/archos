@@ -7,7 +7,7 @@
 --   customers  = every office except the internal ones listed below
 --                (the project's "internal and test" filter, Settings -> Project).
 -- LLM cost is the platform's whole production bill, internal offices included, read from
--- the usage ledger's own event (llm_usage_hourly, docs/observability/org-spend-in-posthog.md).
+-- the usage ledger's own event (llm_usage_hourly).
 -- Errors count as in errors.sql: the Python services' on both stacks, see there.
 WITH
     toStartOfWeek(now(), 1) AS week_end,
