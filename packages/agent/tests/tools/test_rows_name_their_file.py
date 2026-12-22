@@ -31,19 +31,19 @@ def _announced(emitted) -> str | None:
     [("Schnitt.pdf", "Schnitt.pdf"), (DOCUMENT_ID, "Lageplan.dxf"), ("", "Offen.pdf"), ("/drafts/Liste.xlsx",) * 2],
 )
 def test_a_row_names_its_file_while_the_call_still_runs(row, asked, named, one_document, emitted) -> None:
-    row({"operation": "area", "document": asked})
+    row({"operation": "area", "document": asked}).finish()
 
     assert _announced(emitted) == named
 
 
 def test_a_model_row_names_the_model_asked_for(emitted) -> None:
-    measuring_rows.ifc_row({"operation": "measure", "model_name": "Haus_A.ifc"})
+    measuring_rows.ifc_row({"operation": "measure", "model_name": "Haus_A.ifc"}).finish()
 
     assert _announced(emitted) == "Haus_A.ifc"
 
 
 @pytest.mark.parametrize("verb", ["read", "look", "measure", "model"])
 def test_no_row_shows_a_bare_id(verb, emitted) -> None:
-    ActionRow(verb, target=DOCUMENT_ID)
+    ActionRow(verb, target=DOCUMENT_ID).finish()
 
     assert _announced(emitted) is None
