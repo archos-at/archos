@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
@@ -17,7 +18,7 @@ import type { ChatMessage, Conversation } from '@/features/chat/types'
 // and see every box that moves. `?case=personal|project|existing`.
 
 const config: AppConfig = { authRequired: false, fileUpload: getFileUploadConfigFromEnv() }
-const VIEWER = 'default-user'
+const VIEWER = NO_SIGN_IN_USER_ID
 
 const messages: ChatMessage[] = [
   {

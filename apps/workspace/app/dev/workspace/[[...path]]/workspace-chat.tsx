@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -46,7 +47,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   useEffect(() => {
     const conversation = {
       id: 'ws-conv',
-      userId: 'default-user',
+      userId: NO_SIGN_IN_USER_ID,
       projectId,
       title: 'Raumlisten abgleichen',
       messages: fresh ? [] : MESSAGES,

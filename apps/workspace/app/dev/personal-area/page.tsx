@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { Suspense } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
@@ -105,7 +106,7 @@ function PersonalAreaPreview(): JSX.Element {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           {!project && (
             <FilePreviewBridge side={null}>
-              <PersonalShelfWorkspace userId="dev-user" />
+              <PersonalShelfWorkspace userId={NO_SIGN_IN_USER_ID} />
             </FilePreviewBridge>
           )}
         </div>
