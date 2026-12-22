@@ -56,6 +56,7 @@ backend:
   - 'tests/**'
   - 'configs/**'
   - 'scripts/**'
+  - 'conftest.py'
   - 'pyproject.toml'
   - 'uv.lock'
   - 'Taskfile.yml'
@@ -334,6 +335,8 @@ site:
   # The brand rules the website's `bun run check` and `task website:verify` run.
   - 'scripts/check_brand_rules.mjs'
   - 'scripts/check_brand_rules.test.mjs'
+  - 'scripts/chromium.mjs'
+  - 'scripts/chromium.test.mjs'
   - 'apps/workspace/app/icon.svg'
   # The app's inline copy of the mark's path, held by the same --check.
   - 'apps/workspace/bff/brand.ts'
