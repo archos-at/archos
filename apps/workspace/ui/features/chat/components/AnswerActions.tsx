@@ -1,9 +1,12 @@
 'use client'
 
 import { useCallback, useMemo, useState, useSyncExternalStore, type FC } from 'react'
-import { Check, Copy, FileDown, Share } from 'lucide-react'
+import { Check, Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
 import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { useAnswerFooter } from './agent-response/footer-context'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -18,12 +21,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { filesCopy } from '@/i18n/namespaces/files'
-import type { IssueOfAnswer } from '@/lib/project-issues/wire'
 import { cn } from '@/lib/utils'
 import { copyMarkdownToClipboard } from '@/shared/utils/clipboard-rich'
-import { downloadFetched } from '@/lib/browser-download'
-import { capturePosthog } from '@/lib/analytics/posthog'
 import { useAnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { StripOptions } from '@/lib/text/answer-directives'
 import { viewCardLabels } from '@/lib/text/card-markers'
@@ -39,9 +38,6 @@ import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answ
 import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
 import { answerDocumentOf } from '@/shared/cards/answer-places'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { answerPoint } from '@/lib/annotations/answer-point'
-import { HandOverDialog, type HandedOver } from './HandOverDialog'
-import { usePointsOfAnswer } from '../stores/handed-points-store'
 import { useAnswerAsAnnotation } from '../hooks/use-answer-as-annotation'
 
 export interface AnswerActionsProps {
@@ -74,23 +70,12 @@ const wordButton = cn(
   FOCUS_RING
 )
 
-const NO_MARKERS: ReadonlySet<number> = new Set()
-
 const noopSubscribe = (): (() => void) => () => {}
 
 function useNativeShare(): boolean {
   const hasShare = useSyncExternalStore(noopSubscribe, () => canShareNatively(), () => false)
   const touch = useMediaQuery('(pointer: coarse)')
   return hasShare && touch
-}
-
-const PointLabel: FC<{ newest: IssueOfAnswer; count: number }> = ({ newest, count }) => {
-  const t = useTranslations(chatCopy)
-  const tFiles = useTranslations(filesCopy)
-  const { number, status, assigneeName } = newest
-  if (count > 1) return t('answerActions.isPoints', { count })
-  if (status !== 'open') return t('answerActions.isClosedPoint', { number, status: tFiles(`openPoints.issue.status.${status}`) })
-  return assigneeName ? t('answerActions.isOpenPointOf', { number, name: assigneeName }) : t('answerActions.isOpenPoint', { number })
 }
 
 export const AnswerActions: FC<AnswerActionsProps> = ({
@@ -105,6 +90,8 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   pending = false,
 }) => {
   const t = useTranslations(chatCopy)
+  const phone = useMediaQuery(PHONE_QUERY)
+  const footer = useAnswerFooter()
   const swap = useIconSwapTransition()
   const [copiedOn, raiseCopied] = useTransientFlag()
   const [copiedWhich, setCopiedWhich] = useState<Copied>(null)
@@ -115,7 +102,6 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     [project]
   )
   const cardLabel = useMemo(() => viewCardLabels(cards), [cards])
-  const [exporting, setExporting] = useState(false)
 
   const copy = useCallback(
     async (text: string, which: Exclude<Copied, null>): Promise<void> => {
@@ -130,21 +116,6 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     },
     [t, raiseCopied]
   )
-
-  const handleDownloadDocx = useCallback(async (): Promise<void> => {
-    if (!conversationId || !messageId || exporting) return
-    setExporting(true)
-    const result = await downloadFetched(
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/export`,
-      'piloti.docx'
-    )
-    setExporting(false)
-    if (!result.saved) {
-      toast.error(t('answerActions.downloadFailed'))
-      return
-    }
-    capturePosthog('report_exported', { kind: 'answer', format: 'docx' })
-  }, [conversationId, messageId, exporting, t])
 
   const styles = useCitationStyles()
   const sourceLabels = useMemo(
@@ -194,25 +165,33 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
       toast.error(t('answerActions.copyFailed'))
     }
   }, [withSources, body, documents, sourceLabels, content, strip, cardLabel, t, conversationId, raiseCopied])
-  const canExport = Boolean(conversationId && messageId)
   const answerDocumentId = useMemo(() => answerDocumentOf(cards), [cards])
   const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId })
-  const [handing, setHanding] = useState<HandedOver | null>(null)
-  const points = usePointsOfAnswer(messageId)
-  const newestPoint = points.at(-1)
   const asAnnotationLabel =
     asAnnotation.setAs === null ? t('answerActions.asAnnotation') : t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs })
   const showPlainCopy = !withSources
   const copyLabel = copied === 'plain' ? t('answerActions.copied') : t('answerActions.copy')
-  const downloadLabel = t('answerActions.downloadDocx')
   const citations = useCopyCitations(citationRefs)
   const menuCopied = copied !== null || citations.copied
   const copyMenuLabel = menuCopied ? t('answerActions.copied') : t('answerActions.copyMenu')
 
+  const moreEntries: ActionMenuEntry[] = []
+  if (phone) {
+    if (nativeShare) {
+      moreEntries.push({ type: 'item', id: 'share', label: t('answerActions.share'), icon: Share, onSelect: () => void handleShare(), testId: 'answer-share', attr: 'answer-share' })
+    }
+    if (asAnnotation.offered) {
+      moreEntries.push({ type: 'item', id: 'annotation', label: asAnnotationLabel, icon: MapPin, disabled: asAnnotation.busy, movesFocus: true, onSelect: () => void asAnnotation.open(), testId: 'answer-as-annotation', attr: 'answer-as-annotation' })
+    }
+    if (footer?.details) {
+      moreEntries.push({ type: 'item', id: 'details', label: t('answerDetails.trigger'), icon: Info, movesFocus: true, onSelect: () => footer.send({ type: 'open', panel: 'details' }), testId: 'answer-details-open', attr: 'answer-details-trigger' })
+    }
+  }
+
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
+        'phone:gap-0 flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
         pending && 'opacity-0',
         className
       )}
@@ -295,7 +274,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <CopiedAnnouncement copied={menuCopied} />
         </DropdownMenu>
       )}
-      {nativeShare && (
+      {!phone && nativeShare && (
         <button data-attr="answer-share"
           type="button"
           onClick={() => void handleShare()}
@@ -306,7 +285,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <Share className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
         </button>
       )}
-      {asAnnotation.offered && (
+      {!phone && asAnnotation.offered && (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
@@ -325,40 +304,29 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>
         </Tooltip>
       )}
-      {(newestPoint || !asAnnotation.offered) && projectId && conversationId && messageId && (
-        <Tooltip>
-          <TooltipTrigger asChild>
+      {moreEntries.length > 0 && (
+        <ActionMenu
+          mode="dropdown"
+          entries={moreEntries}
+          trigger={
             <button
-              data-attr="answer-hand-over"
-              data-testid="answer-hand-over"
+              data-attr="answer-more"
+              data-testid="answer-more"
               type="button"
-              onClick={() => setHanding({ projectId, conversationId, messageId, text: answerPoint(content, cards, NO_MARKERS) })}
-              className={wordButton}
+              aria-label={t(footer?.details?.needsAttention ? 'answerActions.moreAttention' : 'answerActions.more')}
+              className={cn(actionButton, 'relative')}
             >
-              {newestPoint && <Check className="size-3.5" aria-hidden="true" />}
-              {newestPoint ? <PointLabel newest={newestPoint} count={points.length} /> : t('answerActions.asOpenPoint')}
+              <MoreHorizontal className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              {footer?.details?.needsAttention && (
+                <span
+                  aria-hidden="true"
+                  data-testid="answer-more-attention"
+                  className="text-feedback-warning absolute top-2.5 right-2.5 size-1.5 rounded-full bg-current"
+                />
+              )}
             </button>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-56">{t(newestPoint ? 'answerActions.isOpenPointHint' : 'answerActions.asOpenPointHint')}</TooltipContent>
-        </Tooltip>
-      )}
-      {handing && <HandOverDialog from={handing} onClose={() => setHanding(null)} />}
-      {canExport && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button data-attr="chat-download-docx"
-              type="button"
-              onClick={() => void handleDownloadDocx()}
-              disabled={exporting}
-              aria-busy={exporting || undefined}
-              aria-label={downloadLabel}
-              className={cn(actionButton, exporting && 'cursor-progress opacity-50')}
-            >
-              <FileDown className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{downloadLabel}</TooltipContent>
-        </Tooltip>
+          }
+        />
       )}
     </div>
   )

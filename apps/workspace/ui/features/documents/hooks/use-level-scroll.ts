@@ -93,7 +93,7 @@ export function useLevelScroll<T extends HTMLElement>({
         : restore.focus
           ? findRovingItem(rovingKey('folder', restore.focus), element)
           : null
-    if (target && !typingInto(document.activeElement)) target.focus({ preventScroll: true })
+    if (target && !typingInto(document.activeElement)) target.focus({ preventScroll: true, ...(window.matchMedia?.('(pointer: coarse)').matches && { focusVisible: false }) })
   })
 
   return ref

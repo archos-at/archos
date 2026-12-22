@@ -3,7 +3,7 @@ import { MENTION_ERROR_REASONS } from '@/lib/mentions/types'
 import { SHARING_ERROR_REASONS } from '@/lib/sharing/types'
 import type { SendMessageOutcome } from '@/features/chat/hooks/use-websocket-chat'
 
-export const COMPOSER_ROW = 'mt-2 flex flex-wrap items-center gap-1.5'
+export const COMPOSER_ROW = 'mt-2 flex flex-wrap items-center gap-1.5 phone:group-data-resting/composer:mt-0'
 
 export const COMPOSER_ACTIONS = 'order-3 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1'
 

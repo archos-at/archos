@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 import { useEffect, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -17,9 +17,11 @@ export interface BackLinkProps {
   fallbackHref: string
   fallbackLabel: string
   className?: string
+  /** `float` is the phone bar's button; the page's own link gives way to it there. */
+  appearance?: 'link' | 'float'
 }
 
-export function BackLink({ fallbackHref, fallbackLabel, className }: BackLinkProps): JSX.Element {
+export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 'link' }: BackLinkProps): JSX.Element {
   const pathname = usePathname()
   const router = useRouter()
 
@@ -48,13 +50,22 @@ export function BackLink({ fallbackHref, fallbackLabel, className }: BackLinkPro
     router.back()
   }
 
+  if (appearance === 'float') {
+    return (
+      <Link href={previous?.path ?? fallbackHref} onClick={handleClick} aria-label={label} data-testid="phone-back" className={className}>
+        <ChevronLeft className="size-[1.375rem]" aria-hidden />
+      </Link>
+    )
+  }
+
   return (
     <BackControl
       href={previous?.path ?? fallbackHref}
       label={label}
       onClick={handleClick}
-      className={className}
+      className={cn(className, 'max-md:hidden')}
       testId="back-link"
+      quiet
     />
   )
 }
@@ -79,6 +90,7 @@ export function BackControl({
   onClick,
   className,
   testId,
+  quiet = false,
   'data-attr': dataAttr,
 }: {
   href?: string
@@ -86,10 +98,15 @@ export function BackControl({
   onClick?: (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => void
   className?: string
   testId?: string
+  /** On the line over a page's title, where a project's pages name the project. */
+  quiet?: boolean
   'data-attr'?: string
 }): JSX.Element {
   const shell = cn(
-    'text-muted-foreground hover:bg-hover hover:text-foreground group inline-flex w-fit items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm pointer-coarse:py-2.5 pointer-coarse:pl-2.5 pointer-coarse:pr-4',
+    'text-muted-foreground hover:bg-hover hover:text-foreground w-fit items-center',
+    quiet
+      ? 'flex touch-target min-w-0 max-w-full -mx-1.5 mb-1 h-4 gap-1 rounded-control px-1.5 text-meta hover:bg-transparent'
+      : 'inline-flex gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm pointer-coarse:py-2.5 pointer-coarse:pl-2.5 pointer-coarse:pr-4',
     'transition-[color,background-color,scale] [transition-duration:var(--motion-quick),var(--motion-quick),var(--motion-snap)] ease-out active:scale-[0.98] motion-reduce:transition-none',
     'focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
     className
@@ -97,13 +114,14 @@ export function BackControl({
 
   const body = (
     <>
-      <span
-        aria-hidden
-        className="bg-card border-border/80 flex size-6 shrink-0 items-center justify-center rounded-full border"
-      >
-        <ArrowLeft className="size-3.5" />
-      </span>
-      {label}
+      {quiet ? (
+        <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+      ) : (
+        <span aria-hidden className="bg-card border-border/80 flex size-6 shrink-0 items-center justify-center rounded-full border">
+          <ArrowLeft className="size-3.5" />
+        </span>
+      )}
+      {quiet ? <span className="min-w-0 truncate">{label}</span> : label}
     </>
   )
 

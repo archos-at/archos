@@ -147,7 +147,7 @@ const CommandInput = React.forwardRef<
       ref={ref}
       data-slot="command-input"
       className={cn(
-        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent pointer-coarse:h-12 py-3 text-sm ring-0 focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
+        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent pointer-coarse:h-12 py-3 text-sm ring-0 pointer-coarse:text-base focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}

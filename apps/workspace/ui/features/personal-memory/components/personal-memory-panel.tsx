@@ -283,7 +283,7 @@ export function PersonalMemoryPanel(): JSX.Element {
   return (
     <section className="min-w-0 space-y-4" data-testid="personal-memory-panel">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <FactLine icon={Lock} tone="default" className="min-w-0 flex-1 basis-56 text-sm" testId="personal-memory-audience">
+        <FactLine icon={Lock} tone="default" className="min-w-0 flex-1 basis-56 text-sm phone:basis-full" testId="personal-memory-audience">
           {t('audience')}
         </FactLine>
         <Button

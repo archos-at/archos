@@ -17,4 +17,15 @@ describe('PageHeader', () => {
     render(<PageHeader title="My memory" subtitle="What is kept about you." subtitleOnPhone />)
     expect(screen.getByText('What is kept about you.').className.split(/\s+/)).not.toContain('phone:hidden')
   })
+
+  it('gives its room to the page where the bar above already names it, and keeps a title that says more', () => {
+    const hidden = 'in-[[data-titled-above]]:max-md:sr-only'
+    const { rerender } = render(<PageHeader title="Budgets" subtitle="What the office may spend." />)
+    expect(screen.getByRole('banner').className).toContain(hidden)
+    rerender(<PageHeader title="My memory" subtitle="What is kept about you." subtitleOnPhone />)
+    expect(screen.getByRole('banner').className).not.toContain(hidden)
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain(hidden)
+    rerender(<PageHeader title="brand-check" crumb="Skills" />)
+    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain(hidden)
+  })
 })

@@ -101,6 +101,7 @@ export function SkillPromptField({
           </div>
         </PopoverAnchor>
         <PopoverContent
+          anchoredOnPhone
           side="bottom"
           align="start"
           sideOffset={6}

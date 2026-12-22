@@ -10,7 +10,7 @@ import { FeedbackProvider } from '@/features/product-feedback/components'
 import { useVisualViewport } from '@/hooks/use-visual-viewport'
 import { cn } from '@/lib/utils'
 import { AppSidebar } from './app-sidebar'
-import { PhonePlaceProvider } from './phone-floating-bar'
+import { PhonePlaceProvider, PhoneProjectProvider } from './phone-floating-bar'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useRecordLastPlace } from './last-place'
@@ -84,10 +84,8 @@ export function AppShellChrome({
   const keyboardUp = useKeyboardUp()
   const phonePage = onSideChat(pathname, projectId, onSide) ? 'chat' : 'page'
   const t = useTranslations(navCopy)
-  const placeName =
-    side.mode === 'project'
-      ? (chrome.projects.find((project) => project.id === projectId)?.name ?? t('railModeProject'))
-      : t('railModePersonal')
+  const projectName = side.mode === 'project' ? (chrome.projects.find((project) => project.id === projectId)?.name ?? t('railModeProject')) : null
+  const placeName = projectName ?? t('railModePersonal')
 
   return (
     <ProductTour
@@ -109,6 +107,7 @@ export function AppShellChrome({
       )}
     >
       <PhonePlaceProvider value={placeName}>
+      <PhoneProjectProvider value={onSide ? projectName : null}>
       <AppSidebar
         projectId={projectId}
         onSide={onSide}
@@ -123,6 +122,7 @@ export function AppShellChrome({
         phoneMenuMark={chrome.phoneMenuMark}
       />
       {children}
+      </PhoneProjectProvider>
       </PhonePlaceProvider>
       <React.Suspense fallback={null}>
         <ProjectOverviewWindow

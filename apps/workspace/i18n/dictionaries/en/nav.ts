@@ -56,7 +56,8 @@ export const nav = {
       'What {productName} did while you were away, and what it will do next.',
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
-    intake: 'Guided briefing for this project.',
+    intake:
+      'About 2 minutes. {productName} uses this brief to work on your building and to show which OIB guidelines apply.',
     setup: 'File your documents, {productName} reads them, you ask. Check the project details whenever you like.',
   },
   subpages: {
@@ -109,6 +110,7 @@ export const nav = {
     title: 'Menu',
     news: 'News in the menu',
     place: '{place}, open menu',
+    levels: '{place}, show the folders above',
   },
   search: {
     open: 'Search',

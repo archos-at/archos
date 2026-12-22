@@ -180,13 +180,13 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   }, [isAuthenticated, onNewSession])
 
   return (
-    <header ref={headerRef} className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-16 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
+    <header ref={headerRef} className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-13 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
       <ChatConnectionLine className={cn(THREAD_COLUMN_INNER, 'max-md:landscape:mx-0 max-md:landscape:w-auto max-md:landscape:shrink-0')} />
       <div className={cn(THREAD_COLUMN_INNER, 'flex items-start justify-between gap-3 max-sm:items-stretch sm:items-center max-md:landscape:mx-0 max-md:landscape:min-w-0 max-md:landscape:flex-1')}>
-      {!isChatStarted && <PhonePlaceOfShell className="mx-auto self-center md:hidden" />}
+      {!isChatStarted && <PhonePlaceOfShell className="mt-0.5 self-center md:hidden" />}
       <div
         className={cn(
-          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)] sm:@max-sm/chat:max-w-[calc(100%-6rem)] sm:@max-sm/chat:min-w-[8.5rem]',
+          'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 p-0.5 max-sm:flex-1 sm:-ml-2 sm:min-h-9 sm:flex-1 sm:@max-sm/chat:max-w-[calc(100%-6rem)] sm:@max-sm/chat:min-w-[8.5rem]',
           !isChatStarted && 'max-md:hidden sm:invisible'
         )}
         inert={!isChatStarted || undefined}
@@ -195,24 +195,13 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
         <AnimatePresence initial={false}>
           {isChatStarted && (
             <motion.div
-              key="glass"
-              aria-hidden="true"
-              {...joins}
-              className="pointer-events-none absolute -inset-px -z-10 rounded-surface border border-base bg-card/60 backdrop-blur supports-[backdrop-filter]:bg-card/50"
-            />
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence initial={false}>
-          {isChatStarted && (
-            <motion.div
               key="thread"
               {...joins}
               className="flex min-w-0 flex-1 items-center gap-0.5 self-stretch sm:flex-initial"
               data-slot="chat-header-thread-row"
             >
-                            <nav
-                className="flex min-h-9 min-w-0 flex-1 flex-col justify-center pl-1 pr-1.5 text-sm pointer-coarse:min-h-11 sm:w-[26rem] sm:flex-initial sm:flex-row sm:items-center sm:justify-start sm:gap-1.5"
+              <nav
+                className="flex min-h-9 min-w-0 flex-1 flex-col justify-center pl-1 pr-1.5 text-sm max-md:pl-0 pointer-coarse:min-h-11 sm:flex-initial sm:flex-row sm:items-center sm:justify-start sm:gap-1.5"
                 aria-label={tChat('breadcrumb.ariaLabel')}
                 data-slot="chat-title-slot"
               >
@@ -229,7 +218,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       autoCapitalize="off"
                       autoCorrect="off"
                       spellCheck={false}
-                      className={cn('h-11 w-56 max-w-full rounded-control border bg-card px-2 text-sm font-medium text-foreground pointer-coarse:text-base sm:h-7 sm:pointer-fine:text-xs', FIELD_FOCUS_RING)}
+                      className={cn('h-11 w-56 max-w-full rounded-control border bg-card px-2 text-sm font-medium text-foreground pointer-coarse:text-base sm:h-8 sm:w-96', FIELD_FOCUS_RING)}
                     />
                   ) : sessionTitle ? (
                     <button data-attr="chat-start-editing-title"
@@ -238,7 +227,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       disabled={!canRename}
                       aria-label={canRename ? tChat('breadcrumb.renameTitled', { title: sessionTitle }) : undefined}
                       title={canRename ? tChat('breadcrumb.renameAria') : sessionTitle}
-                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground sm:text-xs sm:leading-4 transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
+                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground max-sm:text-section transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
                     >
                       <ChatTitleText title={sessionTitle} conversationId={currentSessionId} />
                     </button>
@@ -309,30 +298,31 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              <AnimatePresence initial={false}>
-                {changedOn && (
-                  <motion.span
-                    key="changed"
-                    {...joins}
-                    className="text-muted-foreground text-meta hidden shrink-0 whitespace-nowrap pl-1 pr-2 md:inline @max-xl/chat:hidden"
-                    data-testid="chat-changed-on"
-                  >
-                    {t('chatToolbar.changedOn', { date: changedOn })}
-                  </motion.span>
-                )}
-              </AnimatePresence>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
 
+      <div className="flex shrink-0 items-center gap-1 max-sm:hidden sm:-mr-2">
+      <AnimatePresence initial={false}>
+        {isChatStarted && changedOn && (
+          <motion.span
+            key="changed"
+            {...joins}
+            className="text-muted-foreground text-meta hidden whitespace-nowrap px-2 md:inline @max-xl/chat:hidden"
+            data-testid="chat-changed-on"
+          >
+            {t('chatToolbar.changedOn', { date: changedOn })}
+          </motion.span>
+        )}
+      </AnimatePresence>
       <AnimatePresence initial={false}>
         {isChatStarted && (hasStatus || onlyReader || canShare) && (
           <motion.div
             key="people"
             {...joins}
             className={cn(
-              'pointer-events-auto flex min-h-12 shrink-0 items-center gap-0.5 rounded-surface border border-base bg-card/60 p-0.5 backdrop-blur supports-[backdrop-filter]:bg-card/50 max-sm:hidden sm:min-h-8',
+              'text-muted-foreground pointer-events-auto flex shrink-0 items-center gap-0.5',
               !(hasStatus || onlyReader) && '@max-sm/chat:hidden',
               !(hasStatus || onlyReader) && besidePlan && 'pointer-coarse:hidden'
             )}
@@ -371,6 +361,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
       </div>
 
       {isSharingReachable && isShareOpen && conversationId && (

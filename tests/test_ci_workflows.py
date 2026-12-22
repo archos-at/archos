@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 import subprocess
+import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+
+import passed_tiers  # noqa: E402
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 
@@ -57,33 +64,56 @@ CI = load("ci.yml")
 JOBS = CI["jobs"]
 PLAN = JOBS["changes"]
 STEPS = {step["id"]: step for step in PLAN["steps"] if "id" in step}
-TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "files", "sast", "skills", "runner_e2e"]
+TIERS = [
+    "backend",
+    "workspace",
+    "site",
+    "cms",
+    "infra",
+    "packages",
+    "files",
+    "files_memory",
+    "sast",
+    "skills",
+    "runner_e2e",
+]
 BUILD = json.dumps([{"name": "backend"}])
+EVERYTHING = [*TIERS, "tree"]
 
 
 def plan(
     *,
     event: str,
-    parent_green: bool = False,
-    hit: str | None = None,
+    proven: Iterable[str] = passed_tiers.PARTLY_RUN_BY_A_PULL_REQUEST,
+    passed: Iterable[str] = (),
+    ref: str = "refs/heads/develop",
     build: str = BUILD,
     py_mode: str | None = None,
     ui_mode: str | None = None,
     reference: str | None = None,
     depth: str | None = None,
 ) -> dict:
-    github = {"event_name": event}
+    github = {"event_name": event, "ref": ref}
     steps: dict = {}
     if depth:
         steps["depth"] = {"outputs": {"depth": depth}}
     if evaluate(STEPS["green"]["if"], github=github):
-        steps["green"] = {"outputs": {"sha": "f" * 40, "parent-is-green": "true" if parent_green else "false"}}
-    if evaluate(STEPS["reuse"]["if"], github=github, steps=steps) and hit is not None:
-        steps["reuse"] = {"outputs": {"hit": hit}}
+        steps["green"] = {"outputs": {"sha": "f" * 40}}
     if evaluate(STEPS["filter"]["if"], github=github, steps=steps):
         steps["filter"] = {"outputs": dict.fromkeys(TIERS, "true")}
+    keys = {tier: tier for tier in [*TIERS, "tree"]}
+    whole = passed_tiers.runs_whole(event, ref)
+    owed, record = passed_tiers.decide(
+        event=event, whole=whole, touched=set(TIERS), keys=keys, passed=set(passed), proven=set(proven)
+    )
+    steps["owed"] = {
+        "outputs": {tier: str(runs).lower() for tier, runs in owed.items() if tier != "tree"}
+        | {"reused": str(not owed["tree"]).lower(), "record": json.dumps(record), "engine": "true"}
+        | {"rls": str(owed["workspace"] or event != "pull_request").lower()}
+    }
     if evaluate(STEPS["pysel"]["if"], github=github, steps=steps) and (py_mode or ui_mode):
-        steps["pysel"] = {"outputs": {"py_mode": py_mode or "", "ui_mode": ui_mode or "", "reference": reference or ""}}
+        selected = {"py_mode": py_mode or "", "ui_mode": ui_mode or "", "reference": reference or ""}
+        steps["pysel"] = {"outputs": selected | {"py_matrix": '[{"suite": "core"}]'}}
     steps["images"] = {"outputs": {"build": build, "images": "[]"}}
     if evaluate(STEPS["pins"]["if"], github=github, steps=steps):
         steps["pins"] = {"outputs": {"pins": '["x@sha256:' + "0" * 64 + '"]'}}
@@ -125,11 +155,28 @@ def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
     assert left_out == set(FULL_ONLY)
 
 
-def test_a_push_runs_the_full_suite_the_deploy_waits_for():
-    push = plan(event="push", depth="full")
+@pytest.mark.parametrize(
+    ("event", "ref"),
+    [
+        ("push", "refs/heads/release/promote-1"),
+        ("schedule", "refs/heads/develop"),
+        ("workflow_dispatch", "refs/heads/develop"),
+    ],
+)
+def test_a_promotion_and_every_night_run_the_full_suite(event, ref):
+    whole = plan(event=event, ref=ref, depth="full", passed=EVERYTHING, py_mode="select")
 
-    for job in [*FULL_PY, "workspace-test", "agent-engine", "image-push"]:
-        assert runs(job, event="push", outputs=push), job
+    for job in [*FULL_PY, "workspace-test", "workspace-rls", "agent-engine", "files", "site", "repo"]:
+        assert runs(job, event=event, outputs=whole), job
+    assert not runs("backend-affected", event=event, outputs=whole)
+
+
+def test_the_night_run_publishes_and_deploys_nothing():
+    night = plan(event="schedule", depth="full")
+
+    assert CI["on"]["schedule"]
+    assert not [job for job in PUBLISHING if runs(job, event="schedule", outputs=night)]
+    assert "workflow_run.event == 'push'" in load("deploy.yml")["jobs"]["deploy"]["if"]
 
 
 def test_a_failed_depth_step_reads_as_full():
@@ -140,12 +187,6 @@ def test_the_depth_step_reads_labels_with_the_least_permission_it_needs():
     assert PLAN["permissions"]["pull-requests"] == "read"
     assert "statuses" not in PLAN["permissions"]
     assert "types" not in CI["on"]["pull_request"]
-
-
-def test_only_a_full_run_leaves_the_green_marker_a_push_reuses():
-    steps = {step.get("name"): step for step in JOBS["ci-ok"]["steps"]}
-
-    assert "needs.changes.outputs.depth == 'full'" in steps["Name the tree this run tested"]["if"]
 
 
 GREEN = {"green": {"outputs": {"sha": "green"}}}
@@ -214,28 +255,45 @@ def test_closing_a_pull_request_cancels_its_ci_run():
     assert "closed" not in CI["on"]["pull_request"].get("types", [])
 
 
-def test_a_reused_push_skips_every_check_but_still_publishes():
-    outputs = plan(event="push", parent_green=True, hit="true")
+def test_a_merge_of_what_just_passed_repeats_only_what_a_pull_request_leaves_out():
+    outputs = plan(event="push", passed=EVERYTHING)
 
     assert outputs["reused"] == "true"
-    assert {outputs[tier] for tier in TIERS} == {"false"}
     assert outputs["pins"] == "[]"
-    assert [job for job in CHECKS if runs(job, event="push", outputs=outputs)] == []
+    assert [job for job in CHECKS if runs(job, event="push", outputs=outputs)] == ["workspace-rls", "agent-engine"]
     assert runs("image-push", event="push", outputs=outputs)
 
 
-def test_a_pull_request_result_counts_only_on_a_green_parent():
-    outputs = plan(event="push", parent_green=False, hit="true")
+def test_the_next_push_of_a_pull_request_repeats_only_the_checks_of_the_whole_tree():
+    outputs = plan(event="pull_request", passed=EVERYTHING, depth="light")
+    again = [job for job in CHECKS if runs(job, event="pull_request", outputs=outputs)]
 
-    assert outputs["reused"] == "false"
-    assert [job for job in CHECKS if not runs(job, event="push", outputs=outputs) and job != "semgrep"] == [
-        "backend-affected",
-    ]
+    assert [job for job in again if job not in ("semgrep", "trivy")] == ["repo", "repo-tests", "release-notes"]
 
 
-@pytest.mark.parametrize("hit", ["false", None])  # a miss, and a lookup step that failed
-def test_a_miss_runs_every_check_the_filter_selects(hit):
-    outputs = plan(event="push", parent_green=True, hit=hit)
+def test_only_a_pull_request_runs_part_of_the_isolation_suite():
+    step = next(step for step in JOBS["workspace-rls"]["steps"] if "RLS_CHANGED" in step.get("env", {}))
+    changed = step["env"]["RLS_CHANGED"]
+    outputs = {"rls_mode": "select", "ui_files": '["bff/a.ts"]'}
+
+    def given(event, **more):
+        return resolve(changed, github={"event_name": event}, needs={"changes": {"outputs": outputs | more}})
+
+    assert given("pull_request") == '["bff/a.ts"]'
+    assert given("pull_request", rls_mode="full") == ""
+    assert given("push") == ""
+
+
+def test_a_selected_result_counts_only_where_it_is_proven():
+    outputs = plan(event="push", proven=(), passed=EVERYTHING)
+
+    assert outputs["reused"] == "true"
+    assert outputs["backend"] == outputs["workspace"] == "true"
+    assert outputs["files"] == outputs["site"] == "false"
+
+
+def test_a_push_nothing_vouches_for_runs_every_check_the_filter_selects():
+    outputs = plan(event="push", proven=())
     skipped = [job for job in CHECKS if not runs(job, event="push", outputs=outputs)]
 
     assert skipped == ["semgrep", "backend-affected"]
@@ -270,11 +328,18 @@ def test_a_suite_reads_its_own_database_only_against_the_last_green_run(referenc
     assert not evaluate(step["if"], matrix={"suite": "core", "shard": 1}, needs=needs)
 
 
-def test_a_push_always_runs_the_full_python_suite():
-    outputs = plan(event="push", py_mode="select")
+def test_a_merge_runs_the_tests_it_reaches_not_the_whole_suite():
+    outputs = plan(event="push", proven=(), py_mode="select", ui_mode="select")
 
-    assert all(runs(job, event="push", outputs=outputs) for job in FULL_PY)
-    assert not runs("backend-affected", event="push", outputs=outputs)
+    assert runs("backend-affected", event="push", outputs=outputs)
+    assert not any(runs(job, event="push", outputs=outputs) for job in FULL_PY)
+    steps = {step["name"]: step for step in JOBS["workspace-test"]["steps"] if "name" in step}
+    ran = [
+        name
+        for name, step in steps.items()
+        if "if" in step and evaluate(step["if"], needs={"changes": {"outputs": outputs}})
+    ]
+    assert ran == ["The specs this change reaches, shard ${{ matrix.shard }}/4"]
 
 
 def test_the_test_database_follows_every_develop_push_and_holds_nobody_up():
@@ -308,15 +373,6 @@ def test_a_ui_selection_runs_the_shards():
     assert runs("workspace", event="pull_request", outputs=nothing)
 
 
-def test_a_push_always_runs_every_ui_spec():
-    outputs = plan(event="push", ui_mode="none")
-
-    assert runs("workspace-test", event="push", outputs=outputs)
-    steps = {step.get("name", ""): step for step in JOBS["workspace-test"]["steps"]}
-    full = next(step for name, step in steps.items() if name.startswith("All specs"))
-    assert evaluate(full["if"], github={"event_name": "push"}, needs={"changes": {"outputs": outputs}})
-
-
 def test_a_failed_selection_step_reads_as_the_full_suite():
     assert STEPS["pysel"]["continue-on-error"] is True
     assert PLAN["outputs"]["backend_mode"] == "${{ steps.pysel.outputs.py_mode || 'full' }}"
@@ -345,11 +401,11 @@ def test_no_taskfile_declares_a_variable_a_task_takes_from_its_caller():
     )
 
 
-def test_the_reuse_lookup_cannot_fail_the_run():
-    reuse = STEPS["reuse"]
+def test_the_plan_reads_what_passed_and_a_failed_plan_is_red():
+    owed = STEPS["owed"]
 
-    assert reuse["continue-on-error"] is True
-    assert reuse["run"] == "python3 ci/reuse_green_run.py ci-green"
+    assert owed["run"] == "python3 ci/passed_tiers.py"
+    assert "continue-on-error" not in owed
     assert PLAN["permissions"] == {
         "contents": "read",
         "actions": "read",
@@ -358,22 +414,30 @@ def test_the_reuse_lookup_cannot_fail_the_run():
     }
 
 
-def test_the_marker_is_uploaded_only_by_a_passing_pull_request_or_queue_gate():
-    steps = JOBS["ci-ok"]["steps"]
-    check = next(i for i, step in enumerate(steps) if "Require needed jobs" in step.get("name", ""))
-    uploads = [i for i, step in enumerate(steps) if step.get("uses", "").startswith("actions/upload-artifact")]
+def test_the_gate_records_a_tier_only_when_all_its_jobs_passed(tmp_path):
+    gate = JOBS["ci-ok"]
+    step = next(step for step in gate["steps"] if step.get("id") == "passed")
+    upload = gate["steps"][-1]
+    script = step["run"].split("<<'PY'\n")[1].rsplit("PY", 1)[0]
+    results = {"files": "success", "files-lint": "failure", "site": "success", "infra": "cancelled", "cms": "skipped"}
+    record = {"aa": ["files", "files-lint"], "bb": ["site"], "cc": ["infra"], "dd": ["cms", "site"]}
+    out = tmp_path / "out"
+    env = {
+        "NEEDS": json.dumps({job: {"result": result} for job, result in results.items()}),
+        "RECORD": json.dumps(record),
+        "RUNNER_TEMP": str(tmp_path),
+        "GITHUB_OUTPUT": str(out),
+    }
+    subprocess.run([sys.executable, "-c", script], env=env, check=True)
 
-    assert JOBS["ci-ok"]["if"] == "always()"
-    assert set(JOBS["ci-ok"]["needs"]) == set(JOBS) - {"ci-ok"}
-    assert len(uploads) == 1 and uploads[0] > check
-    upload = steps[uploads[0]]
-    assert not re.search(r"always\(\)|failure\(\)|cancelled\(\)", upload["if"])
-    assert "github.event_name != 'push'" in upload["if"]
-    assert upload["with"]["name"] == "ci-green-${{ steps.tree.outputs.tree }}"
-    assert int(upload["with"]["retention-days"]) <= 7
+    assert out.read_text() == "keys=bb-dd\n"
+    assert gate["if"] == "always()"
+    assert set(gate["needs"]) == set(JOBS) - {"ci-ok"}
+    assert "github.event_name == 'pull_request'" in step["if"]
+    assert upload["with"]["name"] == "ci-passed-${{ github.sha }}-${{ steps.passed.outputs.keys }}"
     for other in WORKFLOWS.glob("*.yml"):
         if other.name != "ci.yml":
-            assert "ci-green-" not in other.read_text(encoding="utf-8")
+            assert "ci-passed-" not in other.read_text(encoding="utf-8")
 
 
 def test_only_a_push_can_write_to_the_registry():
@@ -475,12 +539,11 @@ def test_the_agent_engine_job_installs_the_engine_the_way_the_image_does():
     assert not [step for step in steps if "setup-python-env" in step.get("uses", "")]
 
 
-@pytest.mark.parametrize("tier", ["backend", "packages"])
-def test_the_agent_engine_job_runs_when_either_side_of_the_path_changes(tier):
-    nothing = plan(event="pull_request") | {"backend": "false", "packages": "false"}
+def test_the_agent_engine_job_runs_when_either_side_of_the_path_changes():
+    outputs = plan(event="pull_request")
 
-    assert not runs("agent-engine", event="pull_request", outputs=nothing)
-    assert runs("agent-engine", event="pull_request", outputs=nothing | {tier: "true"})
+    assert runs("agent-engine", event="pull_request", outputs=outputs)
+    assert not runs("agent-engine", event="pull_request", outputs=outputs | {"engine": "false"})
 
 
 def test_the_agent_engine_job_waits_for_a_full_run_and_runs_where_there_is_no_depth():
@@ -499,37 +562,97 @@ def test_the_agent_engine_job_runs_when_the_script_it_calls_changes():
     assert "ci/hatchet_engine.sh" in filters["packages"]
 
 
-def test_the_files_job_holds_no_secret_so_no_test_can_reach_a_paid_provider():
-    job = json.dumps(JOBS["files"])
+@pytest.mark.parametrize("name", ["files-lint", "files", "files-memory"])
+def test_the_files_jobs_hold_no_secret_so_no_test_can_reach_a_paid_provider(name):
+    job = json.dumps(JOBS[name])
 
     assert "secrets." not in job
     assert "_API_KEY" not in job
-    assert JOBS["files"]["permissions"] == {"contents": "read"}
+    assert JOBS[name]["permissions"] == {"contents": "read"}
 
 
-def test_the_files_job_runs_the_tasks_a_contributor_runs():
-    runs_tasks = [task for step in JOBS["files"]["steps"] for task in TASK.findall(step.get("run", ""))]
+def _tasks_of(name: str) -> list[str]:
+    return [task for step in JOBS[name]["steps"] for task in TASK.findall(step.get("run", ""))]
 
-    assert runs_tasks == [
-        "files:install",
-        "files:deny",
-        "files:lint",
-        "files:test",
+
+def test_the_files_jobs_run_the_tasks_a_contributor_runs():
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+    assert [command["task"] for command in tasks["files:test"]["cmds"]] == ["files:test:memory", "files:test:code"]
+    assert _tasks_of("files-memory") == ["files:test:memory"]
+    assert _tasks_of("files-lint") == ["files:deny", "files:lint", "files:clean:own"]
+    assert _tasks_of("files") == [
+        "files:test:code",
         "files:stores:up",
         "files:test:index",
         "files:test:contract",
+        "files:clean:own",
     ]
 
 
-def test_the_files_job_saves_its_crates_only_after_a_miss_on_a_push():
-    steps = JOBS["files"]["steps"]
-    restore = next(step for step in steps if step.get("id") == "crates")
+def test_every_test_file_of_the_file_service_is_one_a_task_runs():
+    tasks = (ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8")
+    named = [name.strip("'") for name in re.findall(r"--test ('[^']+'|[\w*]+)", tasks)]
+    found = {
+        path.parent.name if path.name == "main.rs" else path.stem
+        for pattern in ("*/tests/*.rs", "*/tests/*/main.rs")
+        for path in (ROOT / "apps" / "files").glob(pattern)
+    }
+
+    by_script = {"proof"}  # service/tests/proof.sh
+    assert found > by_script
+    assert sorted(test for test in found - by_script if not any(fnmatch.fnmatch(test, name) for name in named)) == []
+
+
+def test_the_file_service_tests_compile_one_set_of_crates():
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+    commands = [
+        command
+        for name in ("files:test:memory", "files:test:code", "files:test:index")
+        for command in tasks[name]["cmds"]
+    ]
+
+    assert [command for command in commands if "--workspace" not in command] == []
+
+
+def test_the_memory_job_measures_the_allocator_the_service_has():
+    main = (ROOT / "apps" / "files" / "service" / "src" / "main.rs").read_text(encoding="utf-8")
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+
+    assert "global_allocator" not in main, "measure the allocator main.rs names in files:test:memory instead"
+    assert "--test resident_system" in tasks["files:test:memory"]["cmds"][0]
+
+
+def test_the_memory_job_runs_when_a_crate_it_is_built_from_changes():
+    filters = yaml.safe_load((WORKFLOWS.parent / "filters.yml").read_text(encoding="utf-8"))
+    crates = ROOT / "apps" / "files"
+    built_from, queue = set(), ["memory"]
+    while queue:
+        crate = queue.pop()
+        if crate not in built_from:
+            built_from.add(crate)
+            queue += re.findall(r'path = "\.\./(\w+)"', (crates / crate / "Cargo.toml").read_text(encoding="utf-8"))
+
+    assert {f"apps/files/{crate}/**" for crate in built_from} <= set(filters["files_memory"])
+
+
+@pytest.mark.parametrize("name", ["files-lint", "files"])
+def test_the_files_jobs_save_their_crates_only_after_a_miss_on_a_push(name):
+    action = yaml.safe_load((ROOT / ".github" / "actions" / "setup-rust" / "action.yml").read_text(encoding="utf-8"))
+    restore = next(step for step in action["runs"]["steps"] if step.get("id") == "crates")
+    steps = JOBS[name]["steps"]
     save = next(step for step in steps if "actions/cache/save" in step.get("uses", ""))
 
-    assert save["if"] == "github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'"
+    saves = action["outputs"]["save"]["value"]
+    assert saves == "${{ github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true' }}"
+    assert save["if"] == "steps.rust.outputs.save == 'true'"
     assert save["with"]["path"] == restore["with"]["path"]
     assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
-    assert "Cargo.lock" not in restore["with"]["restore-keys"]
+    older = restore["with"]["restore-keys"].removeprefix("${{").removesuffix("}}")
+    assert "Cargo.lock" not in older
+    assert evaluate(older, github={"event_name": "push"}) == ""
+
+    clean = next(step for step in steps if step.get("run") == "task files:clean:own")
+    assert clean["if"] == save["if"] and steps.index(clean) < steps.index(save)
 
 
 def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
@@ -583,7 +706,7 @@ def test_the_skill_lockfile_is_audited_only_when_something_it_hashes_changed():
 
     assert audit["if"] == "needs.changes.outputs.skills == 'true'"
     assert {"skills/**", "apm.yml", "apm.lock.yaml", "Taskfile.yml"} <= set(filters["skills"])
-    assert evaluate(PLAN["outputs"]["skills"], steps={"filter": {"outputs": {"skills": "true"}}}) == "true"
+    assert evaluate(PLAN["outputs"]["skills"], steps={"owed": {"outputs": {"skills": "true"}}}) == "true"
 
 
 def test_only_the_helper_unshallows_a_clone():
@@ -931,6 +1054,7 @@ ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
 DOCKER_OR_ROOT = re.compile(r"^(?!\s*#).*\b(docker|sudo)\b", re.M)
+RUNNER_IMAGE_HAS_RUST = "rustup" in (ROOT / "deploy" / "ci-runner" / "Dockerfile").read_text(encoding="utf-8")
 DOCKER_FREE_CALLS = ("ci/hatchet_engine.sh require-ran",)
 
 
@@ -997,11 +1121,13 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
     no_docker = resolve(step.get("env", {}).get("NO_DOCKER", "false"), vars=variables) in (True, "true")
     if not no_docker and _needs_docker(step.get("run", "")):
         return [f"Docker or root in {step.get('name') or step['run'].splitlines()[0]!r}"]
+    if not RUNNER_IMAGE_HAS_RUST and "task files:install" in step.get("run", ""):
+        return ["a Rust toolchain, which the runner image does not carry"]
     return []
 
 
 @pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
-def test_a_job_runs_on_github_exactly_when_it_needs_docker_root_a_secret_or_a_write_token(workflow):
+def test_a_job_runs_on_github_exactly_when_it_needs_what_the_cluster_lacks(workflow):
     for name, job in load(workflow)["jobs"].items():
         if workflow == "ci.yml" and name in GATE_JOBS:
             assert job["runs-on"] == "ubuntu-latest", name
@@ -1044,8 +1170,10 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
     assert hosted == {
-        "packages",
+        "runners",
+        "files-lint",
         "files",
+        "files-memory",
         "image",
         "image-push",
         "publish",
@@ -1133,7 +1261,7 @@ def test_the_file_service_image_is_scanned_before_any_job_can_push_it():
 
 
 def test_the_file_service_crates_are_checked_before_they_are_linted():
-    files = [s.get("run", "") for s in JOBS["files"]["steps"]]
+    files = [s.get("run", "") for s in JOBS["files-lint"]["steps"]]
     assert files.index("task files:deny") < files.index("task files:lint")
 
 
@@ -1174,3 +1302,19 @@ def test_the_label_sync_uses_the_labeler_v7_inputs_and_only_dry_runs_a_pull_requ
     assert evaluate(step["with"]["dry-run"], github={"event_name": "pull_request"})
     assert not evaluate(step["with"]["dry-run"], github={"event_name": "push"})
     assert not evaluate(step["with"]["dry-run"], github={"event_name": "workflow_dispatch"})
+
+
+def test_no_cache_key_searches_the_whole_checkout():
+    files = [*WORKFLOWS.glob("*.yml"), *WORKFLOWS.parent.glob("actions/*/action.yml")]
+    keys = [(path.name, key) for path in files for key in re.findall(r"hashFiles\(([^)]*)\)", path.read_text())]
+
+    assert keys
+    assert [found for found in keys if re.search(r"'\*\*", found[1])] == []
+
+
+def test_only_the_shard_with_the_tests_that_run_the_workspace_installs_its_packages():
+    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    for job in ("backend", "backend-affected"):
+        installs = [step for step in jobs[job]["steps"] if "setup-workspace" in step.get("uses", "")]
+        assert len(installs) == 1
+        assert "matrix.shard" in installs[0]["if"], job

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { cleanup, render, screen, within } from '@/test-utils'
+import { PhoneFloatingBar } from '@/components/shell/phone-floating-bar'
 import { ProjectSectionActions, ProjectSectionFrame, ProjectSectionPlace } from '@/components/shell/project-section-frame'
 import { SectionPlaceScope } from '@/components/shell/section-place'
 import { SectionToolRowScope } from '@/components/shell/section-tool-row'
@@ -22,7 +23,7 @@ beforeEach(() => {
 
 const up = { label: 'Up to Planung', onSelect: () => {} }
 const folder = (inFolder: boolean): ReactNode =>
-  inFolder ? <ProjectSectionPlace title="Index_C" trail={<span>Trail</span>} phoneTrail={<span>Phone trail</span>} up={up} count="240 items" /> : null
+  inFolder ? <ProjectSectionPlace title="Index_C" trail={<span>Trail</span>} levels={[{ id: 'root', label: 'Documents', onSelect: () => {} }]} up={up} count="240 items" /> : null
 const tools = <button type="button">Upload</button>
 
 type Shelf = 'project' | 'office' | 'personal'
@@ -48,7 +49,7 @@ function show(shelf: Shelf, inFolder: boolean): HTMLElement {
         </SectionToolRowScope>
       </SectionPlaceScope>
     )
-  render(view)
+  render(<>{phone && <PhoneFloatingBar onChat={false} newChatHref="/app" back={null} />}{view}</>)
   return screen.getByTestId(BAND[shelf])
 }
 
@@ -79,19 +80,22 @@ describe('the three shelves share one head (ShelfHead)', () => {
   })
 
   for (const shelf of ['project', 'office', 'personal'] as const) {
-    it(`on a phone the ${shelf} head takes the folder as its title, the phone trail as its crumb and ← as the line's start`, () => {
+    it(`on a phone the ${shelf} head gives the folder to the bar, and keeps only the tool row`, () => {
       media.phone = true
       const band = show(shelf, true)
       const heading = within(band).getByRole('heading', { level: 1 })
       expect(heading).toHaveAccessibleName(/^Index_C/)
-      expect(within(heading).getByTestId('page-header-count')).toHaveClass('phone:hidden')
+      expect(heading.closest('header')?.className).toContain('max-md:sr-only')
       expect(heading).toHaveAttribute('title', ['Index_C', '240 items'].join(CLAUSE_JOIN))
-      expect(within(band).getByTestId('page-header-crumb')).toHaveTextContent(/^Phone trail$/)
-      expect(within(band).getByTestId('page-header-up')).toHaveAccessibleName('Up to Planung')
+      expect(within(band).queryByTestId('page-header-crumb')).toBeNull()
+      expect(screen.getAllByTestId('page-header-up')).toHaveLength(1)
+      expect(within(band).queryByTestId('page-header-up')).toBeNull()
+      expect(screen.getByTestId('page-header-up')).toHaveAccessibleName('Up to Planung')
+      expect(screen.getByTestId('phone-folder')).toHaveTextContent('240 items')
       expect(screen.queryByTestId('section-place-line')).toBeNull()
       const rows = within(band).getAllByTestId('files-tool-row')
       expect(rows).toHaveLength(1)
-      expect(rows[0]).toHaveClass(shelf === 'personal' ? 'mt-4' : 'mt-3')
+      expect(rows[0]).toHaveClass('mt-4', 'max-md:mt-0')
       expect(rows[0]).not.toHaveClass('h-9')
     })
   }

@@ -70,6 +70,9 @@ export const PEEK_ACTION_CLASSES = cn(
   FOCUS_RING
 )
 
+const SHEET_OPEN_CLASSES =
+  'min-h-11 w-full justify-center gap-2 bg-foreground px-4 text-sm text-background hover:no-underline [&>svg:last-child]:hidden'
+
 const siteHost = (url: string): string | null => {
   try {
     return new URL(url).hostname.replace(/^www\./, '') || null
@@ -312,7 +315,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
       className={sheet ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-2'}
       data-presentation={presentation}
     >
-      <div className={sheet ? '-m-1 min-h-0 flex-1 space-y-3 overflow-y-auto p-1' : 'space-y-2'} data-citation-body="">
+      <div className={sheet ? '-m-1 min-h-0 flex-1 space-y-2.5 overflow-y-auto p-1' : 'space-y-2'} data-citation-body="">
       {/* What kind of source this is — the answer to "can I rely on it?" */}
       <div className="flex flex-wrap items-center gap-1.5">
         <SourceSignalLabel signal={tint}>{kindLabel}</SourceSignalLabel>
@@ -410,9 +413,9 @@ export const CitationPeek: FC<CitationPeekProps> = ({
       </div>
 
       {/* The ways on, in ink, and the two copies as glyphs on the same row; in a sheet this foot stays on screen. */}
-      <div className={cn('flex items-start gap-3', sheet && 'shrink-0 border-t pt-2')} data-citation-actions="">
+      <div className={cn('flex items-start gap-3', sheet && 'shrink-0 pt-1')} data-citation-actions="">
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1 py-1 pointer-coarse:py-0 empty:hidden">
-          {onOpen && <CitationOpenButton tint={tint} onOpen={onOpen} />}
+          {onOpen && <CitationOpenButton tint={tint} onOpen={onOpen} className={sheet ? SHEET_OPEN_CLASSES : undefined} />}
           {onDownload && !onOpen && (
             <PeekDownloadButton tint={tint} onDownload={onDownload} pending={downloadPending} />
           )}

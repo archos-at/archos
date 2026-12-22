@@ -112,7 +112,7 @@ export const settings = {
       uploadsTitle: 'Upload history',
       indexTitle: 'Knowledge index',
       indexDescription:
-        'Rebuild the indexed content of every document in this project. Nothing you uploaded is deleted, only the derived chunks answers are grounded on. Use this after a change to how documents are indexed.',
+        'Rebuild the indexed content of every document in this project. Your files stay as they are.',
       reindexAction: 'Re-index project',
       reindexConfirmTitle: 'Re-index every document in this project?',
       reindexBusy: 'Re-indexing…',
@@ -120,7 +120,7 @@ export const settings = {
         'Re-indexing started. It runs in the background and carries on after a restart; the status of each document updates as it finishes.',
       reindexFailed: 'Re-indexing could not be started',
       knowledgeTitle: 'Knowledge base',
-      knowledgeDescription: 'What the project’s knowledge base contains, chunk by chunk.',
+      knowledgeDescription: 'What {productName} has read from this project’s documents.',
       knowledgeLink: 'Open knowledge base',
       inboundMailTitle: 'Project mail address',
     },

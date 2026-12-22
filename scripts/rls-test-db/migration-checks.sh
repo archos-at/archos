@@ -112,18 +112,26 @@ run_checks() {
   shift
   for check in "$@"; do . "$check"; done
 }
+run_checks_in_own_cluster() {
+  PORT="$(free_port)"
+  start_cluster
+  provision_roles
+  run_checks "$@"
+}
 # Consecutive files share a worker, because its chain only moves forward. A
-# check that renames the roles renames them for the whole cluster, so those run
-# after the workers, alone.
+# check that renames the roles renames them for its whole cluster, so those get
+# one of their own.
 run_migration_checks() {
-  local check together=() alone=() pids=() worker workers size failed=0
+  local check together=() renaming=() pids=() worker workers size failed=0
   for check in "$@"; do
-    if grep -q '^rename_rls_roles$' "$check"; then alone+=("$check"); else together+=("$check"); fi
+    if grep -q '^rename_rls_roles$' "$check"; then renaming+=("$check"); else together+=("$check"); fi
   done
+  (run_checks_in_own_cluster grid_chain_renaming "${renaming[@]}") >"$WORKDIR/checks-0.log" 2>&1 &
+  pids+=($!)
   workers="${RLS_CHECK_WORKERS:-$(nproc)}"
   size=$(((${#together[@]} + workers - 1) / workers))
   for ((worker = 0; worker * size < ${#together[@]}; worker++)); do
-    (run_checks "grid_chain_$worker" "${together[@]:worker * size:size}") >"$WORKDIR/checks-$worker.log" 2>&1 &
+    (run_checks "grid_chain_$worker" "${together[@]:worker * size:size}") >"$WORKDIR/checks-${#pids[@]}.log" 2>&1 &
     pids+=($!)
   done
   for worker in "${!pids[@]}"; do
@@ -131,5 +139,4 @@ run_migration_checks() {
     cat "$WORKDIR/checks-$worker.log"
   done
   [ "$failed" -eq 0 ] || exit 1
-  run_checks grid_chain_alone "${alone[@]}"
 }

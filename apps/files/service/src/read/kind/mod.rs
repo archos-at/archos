@@ -5,7 +5,9 @@ mod text;
 use reader::{Block, Ink, Line, Page, Rect, Table, TextBlock};
 
 pub(crate) use notes::notes;
-pub(crate) use sheet::sheet_pages;
+#[cfg(test)]
+pub(crate) use sheet::tests::workbook;
+pub(crate) use sheet::{ListedSheet, listed_sheets, sheet_pages};
 pub(crate) use text::text_pages;
 
 pub(crate) const PAGE_WIDTH: f32 = 595.0;

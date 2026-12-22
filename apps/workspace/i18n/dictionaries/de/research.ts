@@ -198,6 +198,7 @@ export const research: typeof en.research = {
     subjectCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     subjectClearedUndo: 'Rückgängig',
     showFileFailed: 'Die Datei lässt sich gerade nicht öffnen.',
+    aiDisclosureShort: '{productName} ist eine KI und kann irren. Quellen prüfen.',
     aiDisclosure:
       '{productName} ist ein KI-System — Antworten können falsch sein; prüfen Sie sie anhand der zitierten Unterlagen.',
     placeholderDefault: 'Datenquellen prüfen und eine Recherchefrage stellen...',

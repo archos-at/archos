@@ -133,7 +133,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
               variant="secondary"
               size="icon"
               className={cn(
-                'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11',
+                'text-muted-foreground hover:text-foreground size-7 shrink-0 pointer-coarse:size-11 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:shadow-none',
                 !isCurrent &&
                   'hidden group-hover:inline-flex group-data-[selected=true]:inline-flex pointer-coarse:inline-flex'
               )}

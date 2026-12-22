@@ -110,6 +110,7 @@ export function MemberSuggestField({
           />
         </PopoverAnchor>
         <PopoverContent
+          anchoredOnPhone
           align="start"
           sideOffset={4}
           className="max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-surface p-1"

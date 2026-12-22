@@ -51,6 +51,7 @@ const LOOK: Duration = Duration::from_millis(20);
 const PATIENCE: Duration = Duration::from_secs(30);
 const A_CONVERSION_TAKES: Duration = Duration::from_millis(400);
 static ONE_INDEX_AT_A_TIME: Turn<()> = Turn::const_new(());
+const XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 const PAGES: [(&str, usize); 3] = [
@@ -200,7 +201,7 @@ async fn embeddings(State(outside): State<Outside>, headers: HeaderMap, Json(bod
 async fn convert_office(State(outside): State<Outside>, body: Bytes) -> (Answered, Vec<u8>) {
     outside.converted.fetch_add(1, Ordering::SeqCst);
     tokio::time::sleep(A_CONVERSION_TAKES).await;
-    let named = String::from_utf8_lossy(&body).contains("filename=\"document.docx\"");
+    let named = ["docx", "xlsx"].iter().any(|own| String::from_utf8_lossy(&body).contains(&format!("filename=\"document.{own}\"")));
     if named { (Answered::OK, converted()) } else { (Answered::BAD_REQUEST, Vec::new()) }
 }
 
@@ -552,6 +553,20 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
         (2, objects_before),
         "loose bytes are converted, nothing is kept"
     );
+
+    let list = Uuid::new_v4();
+    world.upload(ORG, list, XLSX, b"PK\x03\x04 a list".to_vec()).await?;
+    world.ask(Method::GET, &format!("/v1/files/{list}/thumbnail")).send().await?.error_for_status()?;
+    let by_sheets = world.objects().await?.into_iter().filter(|key| key.contains(".sheets.")).count();
+    assert_eq!(by_sheets, 2, "a spreadsheet keeps its form and its thumbnail apart from those printed on pages before");
+
+    let slow = Uuid::new_v4();
+    world.upload(ORG, slow, DOCX, b"PK\x03\x04 a long report".to_vec()).await?;
+    let left = world.ask(Method::GET, &format!("/v1/files/{slow}/bytes?form=pdf")).timeout(A_CONVERSION_TAKES / 2).send().await;
+    assert!(left.is_err_and(|error| error.is_timeout()), "the caller left before the form was made");
+    world
+        .until("the form nobody waited for", async || Ok(world.objects().await?.iter().any(|key| key.contains(&slow.to_string()) && key.ends_with(".pdf"))))
+        .await?;
 
     let wanted =
         json!({ "entries": [{ "file": pdf, "path": "Pläne/EG.pdf" }, { "file": docx, "path": "Text/Bericht.docx" }, { "file": pdf, "path": "Kopie/EG.pdf" }] });

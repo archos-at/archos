@@ -58,7 +58,8 @@ export const nav: typeof en.nav = {
       'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
-    intake: 'Geführtes Briefing für dieses Projekt.',
+    intake:
+      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
     setup: 'Unterlagen ablegen, {productName} liest sie, Sie fragen. Angaben zum Projekt prüfen Sie, wann Sie wollen.',
   },
   subpages: {
@@ -111,6 +112,7 @@ export const nav: typeof en.nav = {
     title: 'Menü',
     news: 'Neues im Menü',
     place: '{place}, Menü öffnen',
+    levels: '{place}, übergeordnete Ordner zeigen',
   },
   search: {
     open: 'Suche',

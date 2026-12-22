@@ -4,6 +4,8 @@ export const TOUCH_MAX_CANVAS_PIXELS = 5 * 1024 * 1024
 
 export const DESKTOP_MAX_CANVAS_PIXELS = 4096 * 4096
 
+export const LONGEST_CANVAS_SIDE = 16_384
+
 export function maxCanvasPixels(coarsePointer: boolean): number {
   return coarsePointer ? TOUCH_MAX_CANVAS_PIXELS : DESKTOP_MAX_CANVAS_PIXELS
 }
@@ -29,7 +31,7 @@ export function rasterFor(options: {
   const { width, height, maxPixels } = options
   const dpr = devicePixelRatioOf(options.dpr)
   if (width <= 0 || height <= 0) return { ratio: dpr, width: 0, height: 0, capped: false }
-  const budgetRatio = Math.sqrt(maxPixels / (width * height))
+  const budgetRatio = Math.min(Math.sqrt(maxPixels / (width * height)), LONGEST_CANVAS_SIDE / Math.max(width, height))
   const ratio = Math.min(dpr, budgetRatio)
   return {
     ratio,

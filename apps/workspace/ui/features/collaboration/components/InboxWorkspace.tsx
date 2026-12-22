@@ -4,7 +4,7 @@ import { undoable } from '@/components/ui/undo-toast'
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Archive, MailOpen } from 'lucide-react'
+import { Archive, MailOpen, Inbox } from 'lucide-react'
 import { toast } from 'sonner'
 import { BackControl } from '@/components/shell/back-link'
 import { Button } from '@/components/ui/button'
@@ -230,7 +230,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
   return (
     <div ref={root} className="relative flex h-full min-h-0 flex-col" data-testid="inbox-workspace">
       <div className={cn('border-base flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b pb-4', named && 'max-lg:invisible')}>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 max-md:sr-only">
           {back}
           {title && <h1 className={PAGE_TITLE_CLASS}>{title}</h1>}
         </div>
@@ -252,7 +252,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
           <Button
             variant="ghost"
             size="sm"
-            className={cn('text-muted-foreground shrink-0', tab === 'archived' && 'invisible max-sm:hidden')}
+            className={cn('text-muted-foreground shrink-0', tab === 'archived' && 'invisible max-sm:hidden', !hasAnything && 'max-sm:hidden')}
             aria-hidden={tab === 'archived' || undefined}
             tabIndex={tab === 'archived' ? -1 : undefined}
             disabled={tab === 'archived' || !hasAnything || list.mutating}
@@ -270,6 +270,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
       {!list.loading && !list.error && entries.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center pb-16" data-testid="inbox-entries">
           <EmptyState
+            icon={Inbox}
             title={t(empty[0])}
             description={t(empty[1], { count: unread })}
             action={

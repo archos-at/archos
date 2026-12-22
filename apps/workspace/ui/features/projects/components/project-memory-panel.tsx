@@ -15,6 +15,7 @@ import {
   type ProjectMemoryNoteControls,
 } from './project-memory-topic-groups'
 import { PROJECT_MEMORY_KINDS, type ProjectMemoryKind } from '@/lib/db/schema/project-memory'
+import { SettingsSectionIntro } from '@/components/settings/settings-panel'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -266,9 +267,8 @@ export function ProjectMemoryPanel({
   return (
     <section className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1 basis-56">
-          <h2 className="text-foreground text-sm font-medium">{t('memory.heading')}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{t('memory.description')}</p>
+        <div className="min-w-0 flex-1 basis-56 phone:basis-full">
+          <SettingsSectionIntro title={t('memory.heading')} description={t('memory.description')} />
           <FactLine icon={Users} className="mt-1.5" testId="memory-audience">
             {t('memory.audience')}
           </FactLine>
