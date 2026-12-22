@@ -8,6 +8,7 @@ import { openOnSide, resumableSessionId } from '@/features/chat/lib/resume-sessi
 import { rememberedOnSide } from '@/features/chat/lib/project-scope'
 import { linkedSession } from '@/features/chat/stores/server-sides'
 import { chatSideOf } from '@/components/shell/rail-mode'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 interface UseSessionUrlOptions {
   isAuthenticated: boolean
@@ -18,7 +19,7 @@ const NEW_CHAT_PARAM = 'new'
 const replaceUrlWithoutServerRender = (pathname: string, params: URLSearchParams): void => {
   params.delete(NEW_CHAT_PARAM)
   const query = params.toString()
-  window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname)
+  settleAddress(() => window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname))
 }
 
 interface UseSessionUrlReturn {

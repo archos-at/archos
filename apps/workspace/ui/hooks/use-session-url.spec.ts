@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import { noteNavigationStart } from '@/shared/utils/settle-address'
 import { useSessionUrl } from './use-session-url'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -77,6 +78,18 @@ describe('useSessionUrl', () => {
     expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?session=just-created')
     expect(mockRouter.replace).not.toHaveBeenCalled()
     expect(mockRouter.push).not.toHaveBeenCalled()
+  })
+
+  test('leaves the URL alone while a tap already leads to another page, which writing it would undo', () => {
+    mockChatStore.currentUserId = 'user-1'
+    mockChatStore.currentConversation = conversation({ id: 'just-created', messages: [message()] })
+    mockChatStore.getUserConversations.mockReturnValue([mockChatStore.currentConversation])
+    noteNavigationStart('/app/projects/p1/files', 'push')
+
+    renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+    expect(replacedUrl).not.toHaveBeenCalled()
+    noteNavigationStart('/', 'replace')
   })
 
   describe('updateSessionUrl', () => {
