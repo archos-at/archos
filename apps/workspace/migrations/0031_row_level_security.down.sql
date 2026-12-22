@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0030: drop the tenant boundary, leaving the data untouched.
 --
 -- Roles are NOT dropped. They may own grants elsewhere, and a deployment whose

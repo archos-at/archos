@@ -190,6 +190,9 @@
         // per deployment. See eslint-rules/require-tenant-cache-key.mjs.
         "grid/require-tenant-cache-key": "error",
 
+        // Parameters Postgres binds as a row or a pattern. See eslint-rules/sql-parameters.mjs.
+        "grid/sql-parameters": "error",
+
         // ESLint's `no-restricted-syntax`, which oxlint does not implement
         // natively; eslint-rules/no-restricted-syntax.mjs runs the same
         // selectors through oxlint's esquery.
@@ -212,6 +215,26 @@
             // was dead in production and its loser got a 500.
             "selector": "Literal[value='23505']",
             "message": "drizzle wraps the driver error: `error.code` is undefined and the SQLSTATE is on `cause`. Use isUniqueViolation(error, '<constraint>') from @/lib/db/errors."
+          },
+          {
+            // Only a selected column is decoded; a fragment typed `Date` arrives as text.
+            "selector": "TaggedTemplateExpression[tag.name='sql'] > TSTypeParameterInstantiation TSTypeReference[typeName.name='Date']",
+            "message": "sql<Date> is a type only: the driver returns text. Use max(column) / min(column) from drizzle-orm, or sql`…`.mapWith(column)."
+          },
+          {
+            // `NOT NULL` is NULL, which a WHERE drops: a row with a NULL column vanished from the negation.
+            "selector": "ImportDeclaration[source.value='drizzle-orm'] ImportSpecifier[imported.name='not']",
+            "message": "drizzle's not() leaves out every row for which the condition is NULL. Use isNotTrue(condition) from @/lib/db/predicates."
+          },
+          {
+            // `found_at` is a place in a list, not a time.
+            "selector": "CallExpression[callee.name='eq'][arguments.0.type='MemberExpression'][arguments.0.property.name=/At$/]:not([arguments.0.property.name='foundAt'])",
+            "message": "timestamptz holds microseconds and a Date milliseconds, so eq() never matches a time the database wrote. Use atInstant(column, date) from @/lib/db/predicates."
+          },
+          {
+            // A hand-written savepoint left the drizzle transaction failed after the refused insert was caught.
+            "selector": "TemplateElement[value.raw=/\\bSAVEPOINT\\b/i]",
+            "message": "Take a savepoint with drizzle's nested tx.transaction(async (savepoint) => …): a hand-written SAVEPOINT leaves the outer transaction failed."
           },
           {
             // pdf.js drains its text stream with `for await`, and Safari before
@@ -350,6 +373,7 @@
       "rules": {
         "grid/require-tenant-scope": "off",
         "grid/require-tenant-cache-key": "off",
+        "grid/sql-parameters": "off",
         "grid/no-restricted-syntax": [
           "error",
           {
