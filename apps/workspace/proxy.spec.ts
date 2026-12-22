@@ -426,6 +426,30 @@ describe('the signed_in cookie for the website', () => {
   })
 })
 
+describe('the root address, where an app installed earlier starts', () => {
+  const root = (cookie?: string) => new NextRequest('https://app.dev.piloti.at/', cookie ? { headers: { cookie } } : undefined)
+  const answering = (...cookies: string[]) => {
+    const headers = new Headers()
+    for (const cookie of cookies) headers.append('set-cookie', cookie)
+    return new Response(null, { status: 200, headers })
+  }
+
+  test('asks a person whose session ran out to sign in, instead of showing the website', async () => {
+    const response = await throughProxy(root('wos-session=stale'), answering('wos-session=; Path=/; Max-Age=0'))
+
+    expect(response?.status).toBe(307)
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+    expect(response?.headers.getSetCookie()).toContain('wos-session=; Path=/; Max-Age=0')
+  })
+
+  test.each([
+    ['a visitor who was never signed in, or signed out', undefined, answering()],
+    ['a person whose session was refreshed', 'wos-session=old', answering('wos-session=new; Path=/')],
+  ])('leaves %s to the page', async (_who, cookie, answer) => {
+    expect((await throughProxy(root(cookie), answer))?.status).toBe(200)
+  })
+})
+
 describe('a /dev preview asked for in a language', () => {
   const localeOf = async (url: string, cookie = ''): Promise<string | undefined> => {
     const { inPreviewLanguage } = await import('./proxy')
