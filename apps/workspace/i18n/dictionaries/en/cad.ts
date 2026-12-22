@@ -373,6 +373,11 @@ export const cad = {
   sharing: {
     sentence:
       'All members of the project then see the state of this model; you can pause that at any time in the settings.',
+    asks:
+      'New: while “{model}” is open in Archicad, its current state can reach the project by itself. All members of the project then see it.',
+    share: 'Share state',
+    decline: 'Do not share',
+    notShared: 'State is not shared',
     state: 'As of {time}',
     stateBy: 'As of {time}, {name}',
     none: 'No state in the project yet',

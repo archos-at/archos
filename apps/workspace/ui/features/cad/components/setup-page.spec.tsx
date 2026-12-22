@@ -290,7 +290,7 @@ describe('the offer to set the program up', () => {
 
 describe('the connection in the profile', () => {
   const card = (devices: ReturnType<typeof device>[]) =>
-    draw({ connection: { installers: [], devices, models: [] } }, <CadConnectionCard />)
+    draw({ connection: { sharesModels: true, installers: [], devices, models: [] } }, <CadConnectionCard />)
 
   it('leads a person without a computer to the page', async () => {
     card([])

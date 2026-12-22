@@ -145,6 +145,8 @@ export const cadProjectLinks = pgTable(
     projectKey: text('project_key').notNull(),
     projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
     modelId: uuid('model_id').references(() => cadModels.id, { onDelete: 'set null' }),
+    /** Null: linked before anybody asked. */
+    shares: boolean('shares'),
     linkedAt: at('linked_at').notNull().defaultNow(),
   },
   (table) => ({

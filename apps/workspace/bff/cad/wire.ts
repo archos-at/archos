@@ -502,6 +502,7 @@ export interface CadModelView {
   linkedProjectId: string | null
   linkedProjectName: string | null
   linkedModelId: string | null
+  shares: boolean | null
 }
 
 export interface CadDeviceView {
@@ -516,6 +517,7 @@ export interface CadDeviceView {
 }
 
 export interface CadConnectionView {
+  sharesModels: boolean
   installers: CadInstaller[]
   devices: CadDeviceView[]
   models: CadModelView[]

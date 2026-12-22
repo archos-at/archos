@@ -17,13 +17,18 @@ export interface CadShown {
   notFound: number
 }
 
+export interface CadLinkChoice {
+  sameModelAs?: string
+  shares?: boolean
+}
+
 export interface CadClient {
   readonly live: boolean
   connection(signal?: AbortSignal): Promise<CadConnectionView>
   createCode(): Promise<CadCode>
   createProject(name: string): Promise<string>
   removeDevice(deviceId: string): Promise<void>
-  link(projectId: string, projectKey: string, sameModelAs?: string): Promise<void>
+  link(projectId: string, projectKey: string, choice?: CadLinkChoice): Promise<void>
   unlink(projectId: string, projectKey: string): Promise<void>
   sharingOn(signal?: AbortSignal): Promise<boolean>
   models(projectId: string, signal?: AbortSignal): Promise<CadSharedModelView[]>
@@ -145,8 +150,8 @@ export const HTTP_CAD_CLIENT: CadClient = {
   removeDevice: async (deviceId) => {
     await request(`/api/cad/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
   },
-  link: async (projectId, projectKey, sameModelAs) => {
-    await request(`${ofProject(projectId)}/link`, { method: 'PUT', body: { projectKey, sameModelAs } })
+  link: async (projectId, projectKey, choice) => {
+    await request(`${ofProject(projectId)}/link`, { method: 'PUT', body: { projectKey, ...choice } })
   },
   unlink: async (projectId, projectKey) => {
     await request(`${ofProject(projectId)}/link`, { method: 'DELETE', body: { projectKey } })

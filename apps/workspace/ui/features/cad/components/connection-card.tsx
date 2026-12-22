@@ -106,6 +106,8 @@ export function CadConnectionCard(): JSX.Element {
                 <LinkedModelRow
                   key={model.projectKey}
                   model={model}
+                  sharesModels={data?.sharesModels ?? false}
+                  onChanged={reload}
                   onUnlink={() => void unlink(model)}
                 />
               ))}

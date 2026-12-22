@@ -387,6 +387,11 @@ export const cad: typeof en.cad = {
   sharing: {
     sentence:
       'Alle Mitglieder des Projekts sehen dann den Stand dieses Modells; anhalten können Sie das jederzeit in den Einstellungen.',
+    asks:
+      'Neu: Solange „{model}“ in Archicad offen ist, kann der aktuelle Stand von selbst ins Projekt kommen. Alle Mitglieder des Projekts sehen ihn dann.',
+    share: 'Stand teilen',
+    decline: 'Nicht teilen',
+    notShared: 'Stand wird nicht geteilt',
     state: 'Stand von {time}',
     stateBy: 'Stand von {time}, {name}',
     none: 'Noch kein Stand im Projekt',

@@ -125,3 +125,13 @@ def test_an_element_too_large_to_send_goes_without_its_shape():
     outbox = Outbox()
     assert outbox.put(huge)["bodies"] == []
     assert sum(map(len, outbox.pieces.values())) < 1000
+
+
+def test_a_slice_holds_one_kind_so_that_a_slow_one_never_rides_on_a_quick_one():
+    copy = ModelCopy()
+    copy.list_all(rows(BEAM="Beam", OTHER="Beam", HILL="Mesh"))
+    assert (copy.next_kind, copy.next_to_read(40)) == ("Beam", ["BEAM", "OTHER"])
+    copy.remove(["BEAM", "OTHER"], 1)
+    assert (copy.next_kind, copy.next_to_read(40)) == ("Mesh", ["HILL"])
+    copy.touch(["NEW"], 2)
+    assert copy.next_to_read(40) == ["NEW"]
