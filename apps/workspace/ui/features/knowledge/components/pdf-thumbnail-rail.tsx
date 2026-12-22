@@ -62,7 +62,7 @@ export const PdfThumbnailRail: FC<PdfThumbnailRailProps> = ({
           number={number}
           name={names?.[number - 1]}
           current={number === currentPage}
-          aria-label={names?.[number - 1] ?? t('viewer.pageLabel', { page: number })}
+          aria-label={[t('viewer.pageLabel', { page: number }), names?.[number - 1]].filter(Boolean).join(', ')}
           onClick={() => onSelect(number)}
         >
           <Thumbnail doc={doc} pageNumber={number} defaultAspect={defaultAspect} railRef={railRef} />

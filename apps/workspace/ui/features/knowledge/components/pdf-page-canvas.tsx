@@ -10,6 +10,7 @@ import type { PageRegion } from '@/shared/page-region'
 import { RegionMarks } from './region-marks'
 import { locatePassage, type HighlightRect } from '../lib/passage-highlight'
 
+import type { PageSize } from '../lib/named-pages'
 import { touchesPart } from '../lib/partial-paint'
 import { pageWidthWithin } from '../lib/pdf-zoom'
 import { detailCovers, detailPlan, rasterFor, sameRaster, visiblePart, type Box } from '../lib/pdf-raster'
@@ -62,6 +63,7 @@ interface PdfPageCanvasProps {
   pageNumber: number
   label: string
   name?: string
+  size?: PageSize
   targetWidth: number
   zoom: number
   defaultAspect: number | null
@@ -88,6 +90,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   pageNumber,
   label,
   name,
+  size,
   targetWidth: columnWidth,
   zoom,
   defaultAspect,
@@ -115,7 +118,9 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   const [near, setNear] = useState(false)
   const openedPage = useRef<PDFPageProxy | null>(null)
   const painted = useRef<PaintedRaster | null>(null)
-  const [base, setBase] = useState<{ width: number; height: number } | null>(null)
+  const [sizeRead, setBase] = useState<PageSize | null>(null)
+  const base = size ?? sizeRead
+  const [userUnit, setUserUnit] = useState(1)
   const targetWidth = pageWidthWithin({ targetWidth: columnWidth, pageWidth: base?.width ?? null, zoom })
   const scale = base && targetWidth > 0 ? targetWidth / base.width : 1
   const paintRef = useRef(onPaint)
@@ -168,6 +173,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
           ? current
           : { width: unscaled.width, height: unscaled.height },
       )
+      setUserUnit(pdfPage.userUnit)
       if (!host) return
 
       const raster = rasterFor({
@@ -185,18 +191,26 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       else showOnly(host, canvas)
       const tally: OperatorTally | null = paintRef.current ? { operators: 0 } : null
       const started = paintClock()
+      const records = !pdfPage.recordedBBoxes
       const task = pdfPage.render({
         canvas,
         viewport,
         recordOperations: true,
         operationsFilter: tally ? countingOperators(tally) : undefined,
       })
-      cancelRender = () => task.cancel()
+      cancelRender = () => {
+        task.cancel()
+        if (records) pdfPage.recordedBBoxes = null
+      }
       const finished = await task.promise.then(
         () => true,
         () => false,
       )
-      if (!finished) return
+      cancelRender = null
+      if (!finished) {
+        if (records && !cancelled) pdfPage.recordedBBoxes = null
+        return
+      }
       if (shown) {
         if (cancelled) return
         offscreen = null
@@ -437,7 +451,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         ref={textLayerRef}
         data-testid="pdf-text-layer"
         className="pdf-text-layer"
-        style={{ ['--total-scale-factor' as string]: scale } as CSSProperties}
+        style={{ ['--total-scale-factor' as string]: scale * userUnit } as CSSProperties}
       />
       {regions && <RegionMarks regions={regions} color={highlightColor} ping={ping} />}
       {overlay && <div className="pointer-events-none absolute inset-0 z-20">{overlay}</div>}

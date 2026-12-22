@@ -204,7 +204,7 @@ impl Pdf {
     }
 
     pub fn page_sizes(&self) -> Vec<(f32, f32)> {
-        guarded(0, || self.parsed.pages().iter().map(hayro::hayro_syntax::page::Page::render_dimensions).collect()).unwrap_or_default()
+        guarded(0, || self.parsed.pages().iter().map(printed_size).collect()).unwrap_or_default()
     }
 
     pub fn pages(&self) -> Vec<Result<Page, PageError>> {
@@ -352,6 +352,11 @@ fn content_bytes(page: &hayro::hayro_syntax::page::Page<'_>) -> u64 {
 
 fn user_unit(page: &hayro::hayro_syntax::page::Page<'_>) -> f32 {
     page.raw().get::<f32>(b"UserUnit".as_slice()).filter(|unit| unit.is_finite() && *unit > 0.0).unwrap_or(1.0)
+}
+
+fn printed_size(page: &hayro::hayro_syntax::page::Page<'_>) -> (f32, f32) {
+    let (width, height) = page.render_dimensions();
+    (width * user_unit(page), height * user_unit(page))
 }
 
 fn guarded<T>(page: u32, work: impl FnOnce() -> T) -> Result<T, PageError> {

@@ -15,9 +15,11 @@ interface RenderCall {
   cancelled: boolean
 }
 
-function fakeDoc(): { doc: PDFDocumentProxy; calls: RenderCall[] } {
+function fakeDoc(userUnit = 1) {
   const calls: RenderCall[] = []
   const page = {
+    userUnit,
+    recordedBBoxes: null as object | null,
     getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 850 * scale }),
     render: ({ viewport, canvas }: { viewport: { width: number }; canvas: HTMLCanvasElement }) => {
       let finish = (): void => {}
@@ -32,13 +34,14 @@ function fakeDoc(): { doc: PDFDocumentProxy; calls: RenderCall[] } {
         promise,
         cancel: () => {
           call.cancelled = true
+          page.recordedBBoxes ??= { halfFilled: true }
           fail(new Error('Rendering cancelled'))
         },
       }
     },
     cleanup: () => {},
   }
-  return { doc: { getPage: () => Promise.resolve(page) } as unknown as PDFDocumentProxy, calls }
+  return { doc: { getPage: () => Promise.resolve(page) } as unknown as PDFDocumentProxy, calls, page }
 }
 
 const viewSignal = { subscribe: () => () => {}, emit: vi.fn() }
@@ -117,6 +120,29 @@ describe('PdfPageCanvas', () => {
     await settle(1000)
     expect(calls[0].cancelled).toBe(true)
     expect(calls.filter((call) => !call.cancelled)).toHaveLength(1)
+  })
+
+  it('forgets what a cancelled first paint recorded, and keeps what a finished one did', async () => {
+    const { doc, calls, page } = fakeDoc()
+    const view = render(canvasAt(doc, 1000))
+    await settle(0)
+    view.rerender(canvasAt(doc, 800))
+    await settle(1000)
+    expect(calls[0].cancelled).toBe(true)
+    expect(page.recordedBBoxes).toBeNull()
+    const whole = {}
+    page.recordedBBoxes = whole
+    calls[1].finish()
+    await settle(0)
+    view.unmount()
+    expect(page.recordedBBoxes).toBe(whole)
+  })
+
+  it('lays the text over the glyphs of a page measured in larger units', async () => {
+    const { doc } = fakeDoc(3)
+    const view = render(canvasAt(doc, 1200))
+    await settle(0)
+    expect(view.getByTestId('pdf-text-layer').style.getPropertyValue('--total-scale-factor')).toBe('6')
   })
 
   it('keeps a finished page when the width moves by less than the raster tolerance', async () => {

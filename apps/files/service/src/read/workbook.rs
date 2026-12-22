@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 const SPREADSHEETS: [&str; 4] = ["xlsx", "xlsm", "xls", "ods"];
 const MOST_CELLS_ON_ONE_PAGE: usize = 30_000;
 const LEAST_PAGE_HEIGHT: f32 = 2.0;
+const LONGEST_PAGE_SIDE: f32 = 100_000.0;
 
 pub(crate) fn is_spreadsheet(extension: &str) -> bool {
     SPREADSHEETS.contains(&extension)
@@ -38,7 +39,7 @@ impl Kept {
     }
 
     fn among(sheets: &[ListedSheet], sizes: &[(f32, f32)]) -> Option<Self> {
-        if sheets.len() != sizes.len() {
+        if sheets.len() != sizes.len() || sheets.iter().zip(sizes).any(|(sheet, (width, height))| sheet.shown && width.max(*height) > LONGEST_PAGE_SIDE) {
             return None;
         }
         let shown = sheets.iter().zip(sizes).enumerate().filter(|(_, (sheet, (_, height)))| sheet.shown && *height >= LEAST_PAGE_HEIGHT);
@@ -83,6 +84,13 @@ mod tests {
     fn pages_that_do_not_match_the_sheets_are_not_trusted() {
         assert_eq!(Kept::among(&[sheet("Räume", true), sheet("Intern", false)], &[PAGE]), None);
         assert_eq!(Kept::among(&[sheet("Leer", true)], &[NOTHING_ON_IT]), None);
+    }
+
+    #[test]
+    fn a_value_far_down_the_sheet_keeps_a_workbook_on_printed_pages() {
+        let far_down = (145.0, 3_000_000.0);
+        assert_eq!(Kept::among(&[sheet("Räume", true), sheet("Liste", true)], &[PAGE, far_down]), None);
+        assert_eq!(Kept::among(&[sheet("Räume", true), sheet("Intern", false)], &[PAGE, far_down]).map(|kept| kept.span()).as_deref(), Some("1"));
     }
 
     #[test]

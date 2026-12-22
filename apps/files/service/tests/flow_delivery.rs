@@ -560,6 +560,14 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
     let by_sheets = world.objects().await?.into_iter().filter(|key| key.contains(".sheets.")).count();
     assert_eq!(by_sheets, 2, "a spreadsheet keeps its form and its thumbnail apart from those printed on pages before");
 
+    let slow = Uuid::new_v4();
+    world.upload(ORG, slow, DOCX, b"PK\x03\x04 a long report".to_vec()).await?;
+    let left = world.ask(Method::GET, &format!("/v1/files/{slow}/bytes?form=pdf")).timeout(A_CONVERSION_TAKES / 2).send().await;
+    assert!(left.is_err_and(|error| error.is_timeout()), "the caller left before the form was made");
+    world
+        .until("the form nobody waited for", async || Ok(world.objects().await?.iter().any(|key| key.contains(&slow.to_string()) && key.ends_with(".pdf"))))
+        .await?;
+
     let wanted =
         json!({ "entries": [{ "file": pdf, "path": "Pläne/EG.pdf" }, { "file": docx, "path": "Text/Bericht.docx" }, { "file": pdf, "path": "Kopie/EG.pdf" }] });
     let packed = world.ask(Method::POST, "/v1/zip").json(&wanted).send().await?.error_for_status()?;

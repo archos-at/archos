@@ -55,7 +55,7 @@ export function PageThumbnailButton({
           current ? 'text-foreground font-medium' : 'text-muted-foreground contrast-more:text-foreground',
         )}
       >
-        {name ?? number}
+        {name ? `${number} ${name}` : number}
       </span>
     </button>
   )

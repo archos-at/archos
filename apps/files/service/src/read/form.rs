@@ -16,6 +16,7 @@ use tracing::warn;
 
 const PDF_MAGIC: &[u8] = b"%PDF-";
 const CONVERTED_WITHIN: Duration = Duration::from_secs(120);
+const BY_SHEETS_WITHIN: Duration = Duration::from_secs(45);
 const FAILURE_REMEMBERED: Duration = Duration::from_secs(300);
 const MOST_REMEMBERED: u64 = 1000;
 const OFFICE_ROUTE: &str = "forms/libreoffice/convert";
@@ -206,9 +207,20 @@ impl Forms {
             return Err(FormError::Refused);
         }
         self.converter(kind)?;
-        let made = self.making.try_get_with(original.id, self.made_alone(db, store, original, kind, &key)).await;
-        self.making.invalidate(&original.id).await;
-        made.map(|()| key).map_err(FormError::from)
+        self.made_even_if_nobody_waits(db, store, original, kind, &key).await?;
+        Ok(key)
+    }
+
+    async fn made_even_if_nobody_waits(&self, db: &Db, store: &Store, original: Original<'_>, kind: Kind, key: &str) -> Result<(), FormError> {
+        let (forms, db, store, key) = (self.clone(), db.clone(), store.clone(), key.to_owned());
+        let (id, source, media) = (original.id, original.key.to_owned(), original.media.to_owned());
+        let making = tokio::spawn(async move {
+            let original = Original { id, key: &source, media: &media };
+            let made = forms.making.try_get_with(id, forms.made_alone(&db, &store, original, kind, &key)).await;
+            forms.making.invalidate(&id).await;
+            made
+        });
+        making.await.map_err(|stopped| FormError::Unreachable(stopped.to_string()))?.map_err(FormError::from)
     }
 
     async fn made_alone(&self, db: &Db, store: &Store, original: Original<'_>, kind: Kind, key: &str) -> Result<(), FormError> {
@@ -250,8 +262,11 @@ impl Forms {
         let base = self.converter(kind)?;
         match kind {
             Kind::Office(extension) => {
-                if let Some(pdf) = self.by_sheets(base, extension, &bytes).await? {
-                    return Ok(pdf);
+                match tokio::time::timeout(BY_SHEETS_WITHIN, self.by_sheets(base, extension, &bytes)).await {
+                    Ok(Ok(Some(pdf))) => return Ok(pdf),
+                    Ok(Ok(None)) => {}
+                    Ok(Err(error)) => warn!(%error, "a workbook is printed, its sheets could not be laid out"),
+                    Err(_) => warn!("a workbook is printed, laying out its sheets took too long"),
                 }
                 self.sent(base, OFFICE_ROUTE, file_field(bytes, format!("document.{extension}"))).await
             }
@@ -267,9 +282,7 @@ impl Forms {
             return Ok(None);
         };
         let whole = file_field(Bytes::clone(bytes), format!("document.{extension}")).text("singlePageSheets", "true");
-        let Some(pdf) = unless_refused(self.sent(base, OFFICE_ROUTE, whole).await)? else {
-            return Ok(None);
-        };
+        let pdf = self.sent(base, OFFICE_ROUTE, whole).await?;
         let Some(kept) = Kept::of(sheets, Bytes::clone(&pdf)).await else {
             return Ok(None);
         };
@@ -277,11 +290,9 @@ impl Forms {
             return Ok(Some(pdf));
         }
         let split = file_field(pdf, "sheets.pdf".to_owned()).text("splitMode", "pages").text("splitSpan", kept.span()).text("splitUnify", "true");
-        let Some(shown) = unless_refused(self.sent(base, SPLIT_ROUTE, split).await)? else {
-            return Ok(None);
-        };
+        let shown = self.sent(base, SPLIT_ROUTE, split).await?;
         let named = file_field(shown, "sheets.pdf".to_owned()).text("bookmarks", kept.bookmarks().to_string());
-        unless_refused(self.sent(base, BOOKMARKS_ROUTE, named).await)
+        self.sent(base, BOOKMARKS_ROUTE, named).await.map(Some)
     }
 
     async fn sent(&self, base: &Url, route: &str, fields: Fields) -> Result<Bytes, FormError> {
@@ -291,13 +302,6 @@ impl Forms {
 
 fn at(base: &Url, route: &str) -> String {
     format!("{}/{route}", base.as_str().trim_end_matches('/'))
-}
-
-fn unless_refused(answer: Result<Bytes, FormError>) -> Result<Option<Bytes>, FormError> {
-    match answer {
-        Err(FormError::Refused) => Ok(None),
-        other => other.map(Some),
-    }
 }
 
 async fn answered(request: RequestBuilder) -> Result<Bytes, FormError> {
@@ -363,14 +367,16 @@ mod tests {
 
     type Asked = Arc<std::sync::Mutex<Vec<(String, String)>>>;
 
-    async fn converter_answering(pages: &[(&str, usize)]) -> Result<(Forms, Asked), Box<dyn std::error::Error>> {
+    async fn converter_answering(pages: &[(&str, usize)], failing_at: Option<&'static str>) -> Result<(Forms, Asked), Box<dyn std::error::Error>> {
         let (asked, pdf) = (Asked::default(), testing::pdf::of(pages));
         let heard = Arc::clone(&asked);
         let answer = move |uri: axum::http::Uri, body: Bytes| {
+            let said = String::from_utf8_lossy(&body).into_owned();
+            let fails = failing_at.is_some_and(|words| said.contains(words));
             if let Ok(mut heard) = heard.lock() {
-                heard.push((uri.path().to_owned(), String::from_utf8_lossy(&body).into_owned()));
+                heard.push((uri.path().to_owned(), said));
             }
-            std::future::ready(pdf.clone())
+            std::future::ready(if fails { Err(StatusCode::SERVICE_UNAVAILABLE) } else { Ok(pdf.clone()) })
         };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let office = Url::parse(&format!("http://{}", listener.local_addr()?))?;
@@ -379,7 +385,7 @@ mod tests {
     }
 
     async fn asked_for(pages: &[(&str, usize)], name: &str, bytes: Vec<u8>) -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
-        let (forms, asked) = converter_answering(pages).await?;
+        let (forms, asked) = converter_answering(pages, None).await?;
         forms.loose(name, "", async { Ok::<_, FormError>(Bytes::from(bytes)) }).await?;
         Ok(asked.lock().map_err(|_| "poisoned")?.clone())
     }
@@ -396,6 +402,17 @@ mod tests {
         let said = |at: usize, words: &str| asked.get(at).is_some_and(|(_, body)| body.contains(words));
         assert!(said(0, "singlePageSheets") && said(1, "\r\n1,3\r\n"));
         assert!(said(2, r#"[{"page":1,"title":"Räume"},{"page":2,"title":"Kosten"}]"#));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_converter_that_fails_at_the_sheets_still_prints_the_workbook() -> Result<(), Box<dyn std::error::Error>> {
+        for failing_at in ["singlePageSheets", "splitSpan", "bookmarks"] {
+            let (forms, asked) = converter_answering(&[("a", 0), ("b", 0), ("c", 0)], Some(failing_at)).await?;
+            forms.loose("Raumbuch.xlsx", "", async { Ok::<_, FormError>(Bytes::from(a_workbook_with_a_hidden_sheet())) }).await?;
+            let last = asked.lock().map_err(|_| "poisoned")?.last().cloned();
+            assert!(last.is_some_and(|(route, body)| route.ends_with(OFFICE_ROUTE) && !body.contains("singlePageSheets")), "{failing_at}");
+        }
         Ok(())
     }
 

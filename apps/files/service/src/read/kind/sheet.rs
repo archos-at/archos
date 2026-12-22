@@ -1,5 +1,5 @@
 use super::{Rows, table_pages};
-use calamine::{Data, Reader, SheetType, SheetVisible, Sheets, open_workbook_auto_from_rs};
+use calamine::{Data, DataRef, Reader, SheetType, SheetVisible, Sheets, open_workbook_auto_from_rs};
 use reader::Page;
 use std::borrow::Cow;
 use std::io::Cursor;
@@ -57,6 +57,16 @@ pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
     Some(pages)
 }
 
+fn filled_cells(book: &mut Sheets<Cursor<&[u8]>>, sheet: &str) -> Option<usize> {
+    let Sheets::Xlsx(book) = book else { return Some(book.worksheet_range(sheet).ok()?.used_cells().count()) };
+    let mut cells = book.worksheet_cells_reader(sheet).ok()?;
+    let mut filled = 0;
+    while let Some(cell) = cells.next_cell().ok()? {
+        filled += usize::from(*cell.get_value() != DataRef::Empty);
+    }
+    Some(filled)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ListedSheet {
     pub(crate) name: String,
@@ -71,7 +81,7 @@ pub(crate) fn listed_sheets(bytes: &[u8]) -> Option<Vec<ListedSheet>> {
     let sheets = book.sheets_metadata().to_vec();
     let listed = sheets.into_iter().map(|sheet| {
         let grid = sheet.typ == SheetType::WorkSheet;
-        let filled = if grid { book.worksheet_range(&sheet.name).ok()?.used_cells().count() } else { 0 };
+        let filled = if grid { filled_cells(&mut book, &sheet.name)? } else { 0 };
         Some(ListedSheet { shown: sheet.visible == SheetVisible::Visible, grid, filled, name: sheet.name })
     });
     listed.collect()
