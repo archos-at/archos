@@ -1,0 +1,11 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    On a phone, menus, filters and pickers now open as a sheet at the bottom
+    of the screen, with rows large enough for a thumb. Swipe a sheet down or
+    the menu to the left to close it.
+  - >
+    An opened folder now shows its name in the top bar, so its files start
+    higher on the screen. Tap the name to jump to any folder above it.

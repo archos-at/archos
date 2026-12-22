@@ -4,8 +4,9 @@ import type { JSX, ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronLeft, Menu, SquarePen } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Menu, SquarePen } from 'lucide-react'
 
+import { ActionMenu } from '@/components/ui/action-menu'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { PRESSABLE } from '@/components/ui/press'
@@ -17,13 +18,20 @@ import { TOUR_ANCHORS } from '@/lib/onboarding/product-tour'
 import { cn } from '@/lib/utils'
 import { BackLink } from './back-link'
 import { ConnectionBand } from './connection-band'
-import { PhoneBarActionsSlot } from './phone-bar-actions'
+import { PhoneBarActionsSlot, usePhoneBarPlace } from './phone-bar-actions'
 import { phonePageTitle, returnsToLastPage } from './phone-page'
 import { useShellOverlays } from './shell-overlays'
+import type { SectionPlace } from './section-place'
 import { ShellSearchButton } from './shell-search-button'
 
 export const PHONE_FLOAT_BUTTON = cn(
   'bg-sheet text-foreground shadow-press active:bg-pressed relative flex size-11 shrink-0 items-center justify-center rounded-full',
+  PRESSABLE,
+  FOCUS_RING
+)
+
+const TITLE_BUTTON = cn(
+  'arrives pointer-events-auto flex h-11 max-w-full min-w-0 flex-col justify-center rounded-control px-1.5 text-left',
   PRESSABLE,
   FOCUS_RING
 )
@@ -45,6 +53,7 @@ export function PhoneFloatingBar({
   const t = useTranslations(navCopy)
   const tCommon = useTranslations(commonCopy)
   const pathname = usePathname() ?? ''
+  const place = usePhoneBarPlace()
   const menuOpen = useShellOverlays((s) => s.menuOpen)
   const setMenuOpen = useShellOverlays((s) => s.setMenuOpen)
 
@@ -87,7 +96,18 @@ export function PhoneFloatingBar({
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         )}
-        {!back && returnsToLastPage(pathname) && (
+        {place && (
+          <button
+            type="button"
+            onClick={place.up.onSelect}
+            aria-label={place.up.label}
+            data-testid="page-header-up"
+            className={cn(PHONE_FLOAT_BUTTON, 'pointer-events-auto')}
+          >
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
+        )}
+        {!back && !place && returnsToLastPage(pathname) && (
           <BackLink
             appearance="float"
             fallbackHref="/app"
@@ -95,9 +115,9 @@ export function PhoneFloatingBar({
             className={cn(PHONE_FLOAT_BUTTON, 'pointer-events-auto')}
           />
         )}
-        <div className="flex min-w-0 flex-1">{!onChat && <PhonePageTitle pathname={pathname} />}</div>
+        <div className="flex min-w-0 flex-1">{!onChat && (place ? <PhonePlaceTitle place={place} /> : <PhonePageTitle pathname={pathname} />)}</div>
         {!onChat && <PhoneBarActionsSlot />}
-        <div key={onChat ? 'chat' : 'page'} className="arrives flex items-center gap-2">
+        <div key={onChat ? 'chat' : 'page'} className="arrives flex items-center gap-2 empty:hidden">
           {onChat ? (
             <Link
               href={newChatHref}
@@ -107,7 +127,7 @@ export function PhoneFloatingBar({
             >
               <SquarePen className="size-[1.125rem]" aria-hidden />
             </Link>
-          ) : (
+          ) : place ? null : (
             <ShellSearchButton
               className={cn(
                 PHONE_FLOAT_BUTTON,
@@ -146,6 +166,28 @@ function PhonePageTitle({ pathname }: { pathname: string }): JSX.Element | null 
   return title ? <PhoneTitle key={title} title={title} project={project} /> : null
 }
 
+function PhonePlaceTitle({ place }: { place: SectionPlace }): JSX.Element {
+  const t = useTranslations(navCopy)
+  const levels = place.levels ?? []
+  return (
+    <ActionMenu
+      key={place.title}
+      mode="dropdown"
+      align="start"
+      entries={levels.map((level) => ({ type: 'item' as const, ...level }))}
+      trigger={
+        <button type="button" aria-label={t('phoneMenu.levels', { place: place.title })} data-testid="phone-folder" className={TITLE_BUTTON}>
+          <span className="flex w-full items-center gap-1">
+            <MiddleTruncate text={place.title} tail={8} className="text-section min-w-0 leading-5 font-medium" />
+            <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          </span>
+          {place.count && <span className="text-muted-foreground w-full truncate text-xs leading-4 tabular-nums" data-testid="page-header-count">{place.count}</span>}
+        </button>
+      }
+    />
+  )
+}
+
 function PhoneTitle({
   title,
   project = null,
@@ -164,9 +206,7 @@ function PhoneTitle({
       aria-label={t('phoneMenu.place', { place: project ? `${title} ${project}` : title })}
       data-testid="phone-place"
       className={cn(
-        'arrives pointer-events-auto flex h-11 max-w-full min-w-0 flex-col justify-center rounded-control px-1.5 text-left',
-        PRESSABLE,
-        FOCUS_RING,
+        TITLE_BUTTON,
         className
       )}
     >

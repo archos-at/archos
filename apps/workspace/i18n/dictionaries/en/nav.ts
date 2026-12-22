@@ -109,6 +109,7 @@ export const nav = {
     title: 'Menu',
     news: 'News in the menu',
     place: '{place}, open menu',
+    levels: '{place}, show the folders above',
   },
   search: {
     open: 'Search',

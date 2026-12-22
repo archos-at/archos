@@ -6,10 +6,17 @@ import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 
+export interface PlaceLevel {
+  id: string
+  label: string
+  onSelect: () => void
+}
+
 export interface SectionPlace {
   title: string
   trail: ReactNode
-  phoneTrail?: ReactNode
+  /** The levels above this one, nearest first: what a phone offers behind the title. */
+  levels?: readonly PlaceLevel[]
   up: { label: string; onSelect: () => void }
   count?: string
 }
@@ -19,13 +26,13 @@ export function useSectionPlaceSlot(): boolean {
   return useContext(PlaceContext) !== null
 }
 
-export function ProjectSectionPlace({ title, trail, phoneTrail, up, count }: SectionPlace): null {
+export function ProjectSectionPlace({ title, trail, levels, up, count }: SectionPlace): null {
   const setPlace = useContext(PlaceContext)
   useLayoutEffect(() => {
     if (!setPlace) return
-    setPlace({ title, trail, phoneTrail, up, count })
+    setPlace({ title, trail, levels, up, count })
     return () => setPlace(null)
-  }, [title, trail, phoneTrail, up, count, setPlace])
+  }, [title, trail, levels, up, count, setPlace])
   return null
 }
 
@@ -50,21 +57,6 @@ export function useSectionPlace(): SectionPlace | null {
 
 export function useSectionPlaceRoot(): string | null {
   return useContext(PlaceRootContext)
-}
-
-export function SectionPlaceUp({ up }: { up: SectionPlace['up'] }): JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={up.onSelect}
-      aria-label={up.label}
-      title={up.label}
-      data-testid="page-header-up"
-      className="text-foreground hover:bg-desk active:bg-desk -ml-3 -mr-2 flex size-11 items-center justify-center rounded-control"
-    >
-      <ArrowLeft className="size-4" aria-hidden />
-    </button>
-  )
 }
 
 export function SectionPlaceLine({ place }: { place: SectionPlace }): JSX.Element {

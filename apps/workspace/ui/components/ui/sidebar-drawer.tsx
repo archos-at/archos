@@ -5,6 +5,7 @@ import * as DrawerPrimitive from '@radix-ui/react-dialog'
 
 import { cn } from '@/lib/utils'
 import { useBackCloses } from '@/hooks/use-back-closes'
+import { dragAway } from '@/components/ui/drag-away'
 import { OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
 
 export interface SidebarDrawer {
@@ -41,6 +42,7 @@ export function SidebarDrawerPanel({
           aria-describedby={undefined}
           data-slot="sidebar-drawer"
           data-side={side}
+          onTouchStart={(event) => side === 'left' && dragAway(event, 'left', () => drawer.onOpenChange(false))}
           className={cn(
             'text-sidebar-foreground bg-sidebar fixed inset-y-0 z-50 flex h-[var(--visual-viewport-bottom,100dvh)] w-[min(85vw,20rem)] flex-col',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-deliberate data-[state=open]:ease-entrance',

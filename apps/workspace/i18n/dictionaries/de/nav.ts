@@ -111,6 +111,7 @@ export const nav: typeof en.nav = {
     title: 'Menü',
     news: 'Neues im Menü',
     place: '{place}, Menü öffnen',
+    levels: '{place}, übergeordnete Ordner zeigen',
   },
   search: {
     open: 'Suche',

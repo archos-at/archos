@@ -1940,3 +1940,60 @@ table[data-stack="always"] > caption {
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* A menu, select or popover on a phone: a sheet at the bottom edge, in the thumb's
+   reach, over a dimmed page (`ui/components/ui/phone-sheet.ts`). Popper's inline
+   position is what `!important` overrules. */
+[data-radix-popper-content-wrapper]:has(> [data-phone-sheet]) {
+  @variant phone {
+    position: fixed !important;
+    inset: auto 0 calc(100dvh - var(--visual-viewport-bottom, 100dvh)) 0 !important;
+    transform: none !important;
+    will-change: auto !important;
+    width: auto !important;
+    max-width: 36rem;
+    min-width: 0 !important;
+    margin-inline: auto;
+  }
+}
+
+[data-phone-sheet] {
+  @variant phone {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 100% !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-y: 100% !important;
+    --tw-exit-scale: 1 !important;
+    --tw-animation-duration: var(--motion-deliberate) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: min(80dvh, calc(var(--visual-viewport-bottom, 100dvh) - 4rem)) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    translate: none !important;
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+    box-shadow: 0 0 0 100vmax var(--overlay) !important;
+
+    &[data-state='closed'] {
+      --tw-animation-duration: var(--motion-base) !important;
+    }
+
+    &::before {
+      content: '';
+      display: block;
+      flex: none;
+      width: 2.25rem;
+      height: 0.25rem;
+      margin: 0.5rem auto 0.75rem;
+      border-radius: 1rem;
+      background: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+    }
+
+    :is([role^='menuitem'], [role='option']) {
+      min-height: 3rem;
+      font-size: 1rem;
+    }
+  }
+}

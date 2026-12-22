@@ -83,6 +83,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             nothing but placement and width. Focus must NOT move here: the user is
             typing, and the textarea forwards the navigation keys. */}
         <PopoverContent
+          anchoredOnPhone
           side="top"
           align="start"
           sideOffset={8}
