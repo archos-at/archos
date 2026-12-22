@@ -4,6 +4,7 @@ export interface RecordedResource {
   type: string;
   name: string;
   dependencies: string[];
+  propertyDependencies: string[];
   ignoreChanges: string[];
   customTimeouts: { create: string; update: string; delete: string };
 }
@@ -19,6 +20,7 @@ export class DependencyGraph {
       getType(): string;
       getName(): string;
       getDependenciesList(): string[];
+      getPropertydependenciesMap(): { forEach(visit: (value: { getUrnsList(): string[] }) => void): void };
       getIgnorechangesList(): string[];
       getCustomtimeouts(): { getCreate(): string; getUpdate(): string; getDelete(): string } | undefined;
     };
@@ -29,10 +31,13 @@ export class DependencyGraph {
     monitor.registerResource = (req, ...rest) => {
       const type = req.getType();
       const name = req.getName();
+      const propertyDependencies: string[] = [];
+      req.getPropertydependenciesMap().forEach((value) => propertyDependencies.push(...value.getUrnsList()));
       this.byUrn.set(urnOf(type, name), {
         type,
         name,
         dependencies: [...req.getDependenciesList()],
+        propertyDependencies,
         ignoreChanges: [...req.getIgnorechangesList()],
         customTimeouts: {
           create: req.getCustomtimeouts()?.getCreate() ?? "",
@@ -48,6 +53,13 @@ export class DependencyGraph {
     const hit = this.byUrn.get(urnOf(type, name));
     if (!hit) throw new Error(`no ${type} named "${name}" was registered`);
     return hit;
+  }
+
+  readingAProperty(type: string, ofType: string): string[] {
+    return [...this.byUrn.values()]
+      .filter((r) => r.type === type)
+      .flatMap((r) => r.propertyDependencies.filter((urn) => this.byUrn.get(urn)?.type === ofType).map((urn) => `${r.name} reads ${this.byUrn.get(urn)?.name}`))
+      .sort();
   }
 
   closure(type: string, name: string): Set<string> {

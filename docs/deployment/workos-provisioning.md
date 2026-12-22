@@ -68,7 +68,8 @@ catalog without retiring it fails the catalog Job on every deploy of every
 environment that still has it: `grid-app-authz-catalog` goes into
 `CrashLoopBackOff` and `Pulumi up` fails. That happened on dev on 2026-11-10,
 when #1594 removed `platform:knowledge:approve_as_second_reviewer`. The log's
-`UNKNOWN <slug>` line names the slug to retire.
+`UNKNOWN <slug>` line names the slug to retire. `released-permissions.spec.ts` refuses
+such a removal before it merges.
 
 An entry stays on the list. `retired-permissions.spec.ts` fails a slug that is
 both retired and declared, which would be created and deleted on every deploy.

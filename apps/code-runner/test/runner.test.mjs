@@ -135,6 +135,20 @@ describe("contract", () => {
     assert.deepEqual(body.value, { area: 43 });
   });
 
+  test("TypeScript may call a method named async inside a ternary, as jszip's file.async", async () => {
+    const { body } = await runner.run({
+      language: "ts",
+      source: `const file: { async(type: string): Promise<string> } | null = { async: async (type) => type };
+        export default async (): Promise<unknown> => {
+          const styles: string | undefined = file ? await file.async("string") : undefined;
+          const later = styles ? async (n: number): Promise<number> => n : undefined;
+          return [styles, await later?.(2)];
+        }`,
+    });
+    assert.equal(body.status, "ok", body.stderr);
+    assert.deepEqual(body.value, ["string", 2]);
+  });
+
   test("plain JavaScript sent as language ts runs unchanged", async () => {
     const { body } = await runner.run({
       language: "ts",
