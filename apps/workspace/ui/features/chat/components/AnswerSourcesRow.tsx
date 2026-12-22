@@ -79,6 +79,13 @@ const useSourceMeta = (): ((doc: CitedDocument) => string | undefined) => {
   }
 }
 
+const ON_PHONE_FULL_ROWS = cn(
+  'phone:flex-col phone:flex-nowrap phone:gap-2 phone:[&>[role=listitem]]:w-full phone:[&>[role=listitem]>span]:w-full',
+  'phone:[&>[role=listitem]>span>:first-child]:h-auto! phone:[&>[role=listitem]>span>:first-child]:min-h-11 phone:[&>[role=listitem]>span>:first-child]:w-full phone:[&>[role=listitem]>span>:first-child]:justify-start phone:[&>[role=listitem]>span>:first-child]:gap-2',
+  'phone:[&>[role=listitem]>span>:first-child]:px-3 phone:[&>[role=listitem]>span>:first-child]:py-2.5 phone:[&>[role=listitem]>span>:first-child]:text-left phone:[&>[role=listitem]>span>:first-child]:text-sm phone:[&>[role=listitem]>span>:first-child]:whitespace-normal',
+  'phone:[&>[role=listitem]>span>:first-child_.truncate]:whitespace-normal'
+)
+
 export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   documents: allDocuments,
   anchorPrefix,
@@ -193,7 +200,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
 
   if (layout === 'list') {
     return (
-      <div role="list" aria-label={t('answerSources.ariaLabel')} className="flex flex-wrap gap-1.5 pointer-coarse:gap-y-3">
+      <div role="list" aria-label={t('answerSources.ariaLabel')} className={cn('flex flex-wrap gap-1.5 pointer-coarse:gap-y-3', ON_PHONE_FULL_ROWS)}>
         {chips}
       </div>
     )
@@ -212,7 +219,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
             aria-expanded={listOpen}
             data-testid="answer-sources-open"
             className={cn(
-              'text-muted-foreground active:text-foreground hidden min-h-11 items-center gap-1 rounded-control text-sm font-medium tabular-nums phone:inline-flex',
+              'text-muted-foreground active:text-foreground touch-target hidden min-h-9 items-center gap-1 rounded-control text-sm font-medium tabular-nums phone:inline-flex',
               FOCUS_RING
             )}
           >

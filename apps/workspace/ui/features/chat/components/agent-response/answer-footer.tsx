@@ -115,7 +115,7 @@ export function AnswerFooter({
           {sources}
           {controller.memoryChip}
           <div
-            className="phone:gap-0 -mr-[5px] ml-auto flex max-w-full flex-wrap items-center justify-end gap-0.5 pointer-coarse:mr-0"
+            className="phone:gap-0 phone:[&_button]:touch-target phone:[&_button]:h-9! -mr-[5px] ml-auto flex max-w-full flex-wrap items-center justify-end gap-0.5 pointer-coarse:mr-0"
             data-testid="answer-footer-actions"
           >
             {actions}
