@@ -52,11 +52,6 @@ describe('POST /api/internal/files/changed', () => {
     }))
   })
 
-  it('refuses a caller without the internal token, and applies nothing', async () => {
-    expect((await push(JSON.stringify(told), null)).status).toBe(403)
-    expect(applyEachFilesState).not.toHaveBeenCalled()
-  })
-
   it('refuses a body that is not a push of the file service', async () => {
     expect((await push('{"told": []}')).status).toBe(400)
     expect((await push('not json')).status).toBe(400)

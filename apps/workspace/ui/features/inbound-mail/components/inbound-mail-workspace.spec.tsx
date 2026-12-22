@@ -460,15 +460,6 @@ describe('InboundMailWorkspace', () => {
     clock.mockRestore()
   })
 
-  it('puts every row of a conversation under its heading, the ready and the waiting alike', () => {
-    renderWorkspace('thread-group')
-    const thread = screen.getByRole('region', { name: /5 new mails/ })
-    const rows = within(within(thread).getByTestId('thread-group-rows')).getAllByTestId(/^inbound-mail-row-[0-9a-f]/)
-    expect(rows).toHaveLength(5)
-    expect(rows.some((row) => within(row).queryByTestId('inbound-mail-row-places'))).toBe(true)
-    expect(rows.some((row) => within(row).queryByTestId('inbound-mail-row-reason'))).toBe(true)
-  })
-
   it('says after „Alle … ablegen“ how many mails went where, once they landed, with a way to look', async () => {
     renderWorkspace('many', { pollMs: 1 })
     await userEvent.click(screen.getByTestId('readiness-file-all'))

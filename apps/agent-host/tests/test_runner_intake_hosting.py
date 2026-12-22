@@ -5,9 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from agent_host.jobs import agent_construction
 from agent_host.jobs import report_passes
-from agent_host.registry import AGENT_REGISTRY
 
 
 class _Reportless:
@@ -57,12 +55,3 @@ class TestReportlessAgentGetsNoReportPasses:
             mock.assert_awaited_once()
         assert cards_result.cards == [{"type": "summary"}]
         assert follow_ups == {"items": [{"question": "q"}]}
-
-    def test_the_agent_registered_before_the_intake_keeps_its_report(self) -> None:
-        agent_cls = AGENT_REGISTRY["researcher"].load()
-        assert report_passes._produces_report(agent_cls) is True
-
-
-class TestRunnerWiring:
-    def test_the_budget_cap_guards_the_intake_only(self) -> None:
-        assert agent_construction._BUDGET_GUARDED_AGENT_TYPES == {"project_intake_agent"}

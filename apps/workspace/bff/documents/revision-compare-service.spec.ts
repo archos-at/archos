@@ -90,20 +90,6 @@ describe('compareRevisionVisually', () => {
     })
   })
 
-  it('names each of two same-named documents in different folders by its own id', async () => {
-    documentsById(
-      doc({ id: 'doc-einreichung', filename: 'Plan.pdf', folderId: 'folder-einreichung' }),
-      doc({ id: 'doc-entwurf', filename: 'Plan.pdf', folderId: 'folder-entwurf' }),
-    )
-
-    await compareRevisionVisually(session, 'doc-einreichung', 'doc-entwurf', 1)
-
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toMatchObject({
-      older_id: 'doc-entwurf',
-      newer_id: 'doc-einreichung',
-    })
-  })
-
   it('encodes the collection name into the path', async () => {
     documentsById(doc({ id: 'doc-b', collectionName: 'archiv_org 1' }), doc({ id: 'doc-a', collectionName: 'archiv_org 1' }))
 

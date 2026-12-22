@@ -273,20 +273,6 @@ class TestCostAndFloors:
         failures = scoring.floor_failures(self._metrics(), min_recall=0.85, min_stayed_open=0.95)
         assert failures == ["recall 0.80 < 0.85", "stayed-open 0.90 < 0.95"]
 
-    def test_the_table_has_one_row_per_run_and_names_what_fell(self):
-        traps = [{"id": "neighbour", "kind": "x", "resisted": False, "fell_for": [{"key": "k", "value": 1}]}]
-        metrics = {
-            **self._metrics(traps=traps),
-            "revision": "handled",
-            "finish_called": True,
-            "summary_check": {"grounded": True},
-            "tool_calls": {"read_document": 3},
-        }
-        run = {"run": 1, "model": "m", "metrics": metrics, "usage": {"cost_usd": 0.01}, "failures": ["x"]}
-        table = scoring.markdown_table([run])
-        assert table.count("\n| 1 | m |") == 1
-        assert "- neighbour: k = 1" in table
-
 
 class TestTheFixture:
     def test_the_answer_key_sorts_every_key_once(self):
@@ -308,11 +294,6 @@ class TestTheFixture:
             for spec in trap["values"]:
                 stated = key["values"].get(spec["key"])
                 assert not (stated and "value" in spec and scoring.matches(stated, spec["value"])), spec
-
-    def test_the_fixture_is_an_austrian_project_of_ten_documents(self):
-        fixture = load_fixture()
-        assert len(fixture.files) == 10
-        assert all(file.pages for file in fixture.files)
 
     @needs_bun
     def test_the_key_covers_every_need_of_the_stated_profile(self):

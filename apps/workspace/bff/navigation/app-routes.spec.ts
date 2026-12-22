@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/app/**
 
 import { readdirSync } from 'node:fs'
@@ -38,9 +39,5 @@ describe('/app route tree', () => {
     const found: string[] = []
     collectRouteUrls(APP_DIR, '/app', found)
     expect(found.filter((url) => url.includes('(') || url.includes(')'))).toEqual([])
-  })
-
-  test('the checked-in list has no duplicates', () => {
-    expect(new Set(APP_ROUTE_URLS).size).toBe(APP_ROUTE_URLS.length)
   })
 })

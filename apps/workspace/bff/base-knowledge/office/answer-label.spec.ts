@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { BaseKnowledgeEntry } from '../wire'
 import { officeAnswerLabel } from './answer-label'

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { I18nProvider } from '@/i18n'
+import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import { AskAboutChip } from './AskAboutChip'
 
 const setComposerPrefill = vi.fn()
@@ -69,26 +70,6 @@ describe('AskAboutChip', () => {
     const { container: second } = renderDe(<AskAboutChip subject={null} />)
     expect(second.querySelector('button')).toBeNull()
   })
-
-  it('sends nothing and fetches nothing on click', async () => {
-    const user = userEvent.setup()
-    renderDe(<AskAboutChip subject="Handlauf beidseitig" missing="kein IfcRailing im Export" />)
-
-    await user.click(screen.getByRole('button', { name: /Handlauf beidseitig/ }))
-
-    expect(chatSendFn).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('carries the whole question in the tooltip', () => {
-    renderDe(<AskAboutChip subject="Handlauf beidseitig" missing="kein IfcRailing im Export" />)
-
-    expect(screen.getByRole('button', { name: /Handlauf beidseitig/ })).toHaveAttribute(
-      'title',
-      'Bei „Handlauf beidseitig“ fehlt eine Angabe: kein IfcRailing im Export. ' +
-        'Wie kann ich das nachreichen, und was gilt bis dahin?',
-    )
-  })
 })
 
 describe('a schematic legend offers the question next to the remedy', () => {
@@ -102,12 +83,17 @@ describe('a schematic legend offers the question next to the remedy', () => {
 
   describe('trailing-mark stripping is linear in the length of the label', () => {
     it('does not stall on a label that is all sentence marks', () => {
-      const started = performance.now()
+      const time = (marks: number) => {
+        const subject = `Neigung${':'.repeat(marks)}-`
+        let view: ReturnType<typeof renderDe> | undefined
+        const elapsed = elapsedMs(() => {
+          view = renderDe(<AskAboutChip subject={subject} missing="Wert fehlt" />)
+        })
+        view?.unmount()
+        return elapsed
+      }
 
-      renderDe(<AskAboutChip subject={`Neigung${':'.repeat(32_000)}-`} missing="Wert fehlt" />)
-      const elapsed = performance.now() - started
-
-      expect(elapsed).toBeLessThan(400)
+      expect(growthRatio(time, { size: 4000 })).toBeLessThan(LINEAR_BOUND)
     })
 
     it('still drops the trailing mark so the template punctuation stands alone', async () => {

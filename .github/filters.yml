@@ -199,8 +199,6 @@ backend:
   - 'deploy/pulumi/src/app/public-source-fetcher.ts'
   - 'docs/README.md'
   - 'docs/adr/README.md'
-  - 'docs/architecture/agent-capabilities.md'
-  - 'docs/architecture/north-star-answers.md'
   - 'docs/architecture/where-is-what.md'
   - 'docs/audit/qdrant-gates-2026-10.md'
   - 'docs/database/schema.md'

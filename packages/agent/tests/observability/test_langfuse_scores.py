@@ -114,9 +114,6 @@ class TestBody:
         assert body["environment"] == "production"
         assert body["metadata"] == {"writer": "chat"}
 
-    def test_a_repost_upserts_the_same_score(self):
-        assert score_id(trace_id=TRACE, writer="chat", name="x") == score_id(trace_id=TRACE, writer="chat", name="x")
-
 
 class TestEmit:
     def test_a_no_op_without_the_tier(self, monkeypatch):

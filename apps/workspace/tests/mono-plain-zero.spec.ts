@@ -1,10 +1,11 @@
+// @vitest-environment node
 // @disk-inputs: app/**, ui/**
 import { readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import * as fontkit from 'fontkit'
 import postcss, { type Root } from 'postcss'
 import { describe, expect, it } from 'vitest'
-import { callsTo, importsOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { callsTo, importsOf, parseSource, ts, sourcesNaming } from '@/test-utils/source-ast'
 import { srcEntries, srcPath } from '@/test-utils/source-tree'
 
 const ROOT = join(__dirname, '..')
@@ -22,7 +23,7 @@ function propertyNamed(object: ts.ObjectLiteralExpression, name: string): ts.Exp
 }
 
 function monoLoader(): { path: string; src: string } | undefined {
-  for (const path of productionSources()) {
+  for (const path of sourcesNaming(['localFont'])) {
     for (const call of callsTo(parseSource(path), 'localFont')) {
       const options = call.arguments[0]
       if (!options || !ts.isObjectLiteralExpression(options)) continue
@@ -100,7 +101,7 @@ describe('the mono face draws a plain zero', () => {
   it('sets the feature wherever code names the mono family by hand', () => {
     const inTree = (path: string): boolean => path.startsWith('app/') || path.startsWith('ui/')
     const offenders = [
-      ...productionSources()
+      ...sourcesNaming([MONO_NAMED])
         .filter(inTree)
         .filter((path) => namesMonoByHand(textsOf(parseSource(path))))
         .map((path) => path),

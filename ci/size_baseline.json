@@ -2,7 +2,7 @@
   "files": {
     "packages/agent/src/agent/common/wire_v2.py": 950,
     "packages/agent/src/agent/tokenomics/report/_report_template_single.py": 760,
-    "packages/ris-adapter/src/ris_adapter/register.py": 636
+    "packages/ris-adapter/src/ris_adapter/register.py": 610
   },
   "functions": {
     "apps/agent-host/src/agent_host/internal_api.py::post_internal_conversation_message": 63,
@@ -77,9 +77,8 @@
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_ramp.py::ramp_slope": 135,
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_treads.py::_measure_run": 109,
     "packages/knowledge-layer/src/knowledge_layer/browse/rows.py::select_files": 66,
-    "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 73,
-    "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 223,
-    "packages/knowledge-layer/src/knowledge_layer/register.py::knowledge_retrieval": 65,
+    "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 72,
+    "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 207,
     "packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py::resolve_cross_encoder": 63,
     "packages/knowledge-layer/src/knowledge_layer/vector_store/rebuild.py::copy_collection": 66,
     "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document": 72,

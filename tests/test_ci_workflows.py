@@ -131,10 +131,6 @@ def test_a_failed_depth_step_reads_as_full():
     assert plan(event="pull_request")["depth"] == "full"
 
 
-def test_light_runs_have_an_off_switch_in_the_repository_variable():
-    assert STEPS["depth"]["env"]["LIGHT_RUNS"] == "${{ vars.CI_LIGHT_RUNS }}"
-
-
 def test_the_depth_step_reads_labels_with_the_least_permission_it_needs():
     assert PLAN["permissions"]["pull-requests"] == "read"
     assert "statuses" not in PLAN["permissions"]
@@ -785,11 +781,6 @@ def test_a_ci_triggered_deploy_of_what_staging_runs_applies_nothing():
     assert "if" not in steps[_step_index(steps, "Smoke check")]
 
 
-def test_deploys_are_one_repository_variable_away_from_self_hosted():
-    for name, job in DEPLOY["jobs"].items():
-        assert job["runs-on"] == "${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}", name
-
-
 def test_source_maps_are_uploaded_after_ci_by_a_workflow_nothing_waits_on():
     workflow = load("sourcemaps.yml")
     job = workflow["jobs"]["upload"]
@@ -861,14 +852,6 @@ def test_every_ci_job_runs_the_node_version_the_repository_pins():
         for step in job.get("steps", []):
             if "actions/setup-node" in step.get("uses", ""):
                 assert step["with"] == {"node-version-file": ".node-version"}, name
-
-
-def test_no_job_posts_a_coverage_comment_or_instruments_the_ui_shards():
-    text = (WORKFLOWS / "ci.yml").read_text()
-    assert "pytest-coverage-comment" not in text and "vitest-coverage-report" not in text
-    shard = next(s for s in JOBS["workspace-test"]["steps"] if s.get("name", "").startswith("All specs"))
-    assert "task workspace:test:shard" in shard["run"]
-    assert not any("--coverage" in str(cmd) for cmd in TASKS["workspace:test:shard"])
 
 
 def test_claude_runs_only_where_a_mention_can_start_it_and_one_ai_review_remains():

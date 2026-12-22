@@ -52,10 +52,4 @@ describe('UsageSettings', () => {
 
     expect(screen.queryByRole('button', { name: 'Set limit' })).not.toBeInTheDocument()
   })
-
-  test('an empty month is said, not drawn', () => {
-    render(<UsageSettings projectId="p1" usage={usage({ perModel: [] })} canEditLimit />)
-
-    expect(screen.getByText('No usage recorded in this project this month.')).toBeInTheDocument()
-  })
 })

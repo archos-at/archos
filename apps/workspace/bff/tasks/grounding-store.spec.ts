@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('@/lib/db', () => ({ getDb: () => { throw new Error('no database in this spec') } }))

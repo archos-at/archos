@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { AI_COMPOSITE_META, AI_GENERATED_META, withAiGeneratedMeta } from './ai-generated-meta'

@@ -257,23 +257,6 @@ describe('InputArea', () => {
   })
 
   describe('per-session composer drafts', () => {
-    test('restores the session draft into the composer on mount (survives remount)', () => {
-      mockDrafts = { 'session-1': 'a half-typed question' }
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(screen.getByRole('textbox')).toHaveValue('a half-typed question')
-    })
-
-    test('persists typed text to the active session draft', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      await user.type(screen.getByRole('textbox'), 'work in progress')
-
-      expect(mockDrafts['session-1']).toBe('work in progress')
-    })
-
     test('shows each session its own draft when switching sessions', () => {
       mockDrafts = { 'session-1': 'draft one', 'session-2': 'draft two' }
 

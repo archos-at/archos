@@ -185,11 +185,6 @@ describe('the shape of a long list', () => {
 })
 
 describe('the three states that are not a list', () => {
-  test('nothing yet reads as an invitation', () => {
-    list({ tasks: [] })
-    expect(screen.getByText('Nothing delegated yet')).toBeInTheDocument()
-  })
-
   test('a failed load says the rest of the project is fine, and offers a retry', async () => {
     const user = userEvent.setup()
     const onRetry = vi.fn()

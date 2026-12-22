@@ -12,7 +12,6 @@ from agent.citations.session import set_session_registry
 from agent.common import retrieval_status
 from agent.common import status_keys
 from agent.common import tool_calls
-from agent.common import turn_notices
 from agent.common import turn_status
 from agent.common.wire_v2 import StatusStep
 from agent.skills.events import ALL_SKILL_KEYS
@@ -303,28 +302,6 @@ class TestRetrieval:
 
 
 class TestCheckpointIsCountable:
-    def test_a_search_round_records_that_its_checkpoint_has_a_body(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "Fluchtweg"}}}],
-            round_index=0,
-            conclusion="Die Grundregel steht.",
-        )
-        (record,) = _technical(steps)
-        assert record.detail["round"] == 0
-        assert record.detail["hasConclusion"] is True
-        assert _started(steps, "status:checkpoint") == ["status:checkpoint:0"]
-
-    def test_a_round_the_model_wrote_no_thought_for_records_the_absence(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}], round_index=1
-        )
-        retrieval_status.emit_retrieval(
-            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
-            round_index=2,
-            conclusion="   ",
-        )
-        assert [(r.detail["round"], r.detail["hasConclusion"]) for r in _technical(steps)] == [(1, False), (2, False)]
-
     def test_it_counts_nothing_the_reader_wrote(self, steps) -> None:
         retrieval_status.emit_retrieval(
             [
@@ -417,15 +394,6 @@ class TestCheckpointIsCountable:
         assert [r.detail["hasConclusion"] for r in _technical(steps)] == [False, True, False]
 
 
-class TestEscalation:
-    def test_the_line_says_why_in_the_readers_terms(self, steps) -> None:
-        retrieval_status.emit_escalation("Shallow agent emitted insufficiency marker")
-        payload = _live(steps)[0]
-        assert payload.key == "status.escalation"
-        assert payload.values == {}
-        assert payload.detail == {"reason": "Shallow agent emitted insufficiency marker"}
-
-
 class TestTheSubjectDocument:
     def test_it_is_a_technical_record_with_no_key(self) -> None:
         step = retrieval_status.subject_document_step(
@@ -451,12 +419,6 @@ class TestTheSubjectDocument:
         )
         assert step.detail == {"loaded": False, "version_id": "ver-9", "reason": "unreachable"}
 
-    def test_it_is_its_own_slot(self) -> None:
-        assert (
-            retrieval_status.subject_document_step(loaded=True).id
-            != retrieval_status.documents_loading_step(["project"]).id
-        )
-
 
 class TestChannels:
     def test_every_status_here_is_addressed_to_the_reader(self, steps) -> None:
@@ -476,27 +438,6 @@ class TestChannels:
 _ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[._,][A-Za-z0-9]+)*$")
 
 _ECHOED_BACK = {"query", "skill", "document", "clause", "page", "file", "count"}
-
-_GERMAN_WORDS = (
-    "wird",
-    "werden",
-    "wurde",
-    "keine",
-    "nötig",
-    "reicht",
-    "sucht",
-    "belege",
-    "unterlagen",
-    "gesichtet",
-    "geprüft",
-    "angewendet",
-    "angefordert",
-    "recherche",
-    "gespräch",
-    " und ",
-    " im ",
-    " aus ",
-)
 
 
 def _every_live_payload(steps) -> list:
@@ -579,10 +520,6 @@ def _every_file_run() -> None:
 
 
 class TestNothingEmittedIsLanguageSpecific:
-    def test_the_text_field_is_gone(self, steps) -> None:
-        for payload in _every_live_payload(steps):
-            assert "text" not in payload, payload
-
     def test_every_product_authored_string_is_an_id(self, steps) -> None:
         for payload in _every_live_payload(steps):
             assert _ID_RE.match(payload.key), payload.key
@@ -590,12 +527,6 @@ class TestNothingEmittedIsLanguageSpecific:
                 if name in _ECHOED_BACK:
                     continue
                 assert _ID_RE.match(value), f"{name}={value!r} in {payload['key']}"
-
-    def test_no_german_survives_anywhere_the_reader_can_see(self, steps) -> None:
-        for payload in _every_live_payload(steps):
-            visible = " ".join([payload.key, *(v for k, v in payload.values.items() if k not in _ECHOED_BACK)]).lower()
-            for word in _GERMAN_WORDS:
-                assert word not in f" {visible} ", f"{word!r} leaked into {payload['key']}"
 
     def test_every_key_emitted_is_one_the_frontend_declares(self, steps) -> None:
         emitted = {payload.key for payload in _every_live_payload(steps)}
@@ -607,10 +538,6 @@ class TestNothingEmittedIsLanguageSpecific:
 
 
 class TestTheRepairRecordCarriesItsCounts:
-    def test_one_step_named_status_repair(self, steps) -> None:
-        retrieval_status.emit_answer_repair(quotes=1)
-        assert {step.id for step in steps.steps} == {"status:repair"}
-
     def test_the_count_is_the_camel_case_the_detail_panel_reads(self, steps) -> None:
         retrieval_status.emit_answer_repair(quotes=1)
         payload = _live(steps)[0]
@@ -787,21 +714,6 @@ class TestFetchSignature:
     def test_every_other_tool_is_never_guarded(self) -> None:
         for name in ("emit_card", "remember", "ris_search_tool", "web_search", "ifc_measure", "read_file"):
             assert tool_calls.fetch_signature({"name": name, "args": {"query": "q"}}) is None
-
-
-class TestTheRepeatFetchRecord:
-    def test_it_never_reaches_the_live_line(self, steps) -> None:
-        turn_notices.emit_repeat_fetch(round_index=1, withheld=2)
-        assert _live(steps) == []
-        (payload,) = _technical(steps)
-        assert payload.channel == turn_status.CHANNEL_TECHNICAL
-        assert payload.key is None
-        assert (payload.detail["round"], payload.detail["withheld"]) == (1, 2)
-
-    def test_each_round_leaves_its_own_step(self, steps) -> None:
-        turn_notices.emit_repeat_fetch(round_index=0, withheld=1)
-        turn_notices.emit_repeat_fetch(round_index=1, withheld=1)
-        assert _started(steps, "status:repeat") == ["status:repeat:0", "status:repeat:1"]
 
 
 def test_a_call_that_still_names_punkt_reads_as_the_same_clause():

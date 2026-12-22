@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { houseKey, placeKey, streetKey } from './normalize'
 import { parseAddress } from './parse'

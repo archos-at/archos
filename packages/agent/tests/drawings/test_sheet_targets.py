@@ -63,12 +63,6 @@ def test_a_dense_page_keeps_its_longest_lines_and_says_it_was_cut(monkeypatch: p
     assert found.truncated and found.segments == (0.0, 0.4, 0.9, 0.4)
 
 
-def test_the_targets_are_read_once_per_sheet() -> None:
-    _, sheet = floor()
-
-    assert sheet_targets.linework(sheet) is sheet_targets.linework(sheet)
-
-
 def test_the_stored_region_is_an_estimated_scale_in_metres_per_share_of_the_page() -> None:
     drawn, sheet = floor()
 

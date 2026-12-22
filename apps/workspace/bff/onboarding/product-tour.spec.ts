@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { onboarding as de } from '@/i18n/dictionaries/de/onboarding'
 import { onboarding as en } from '@/i18n/dictionaries/en/onboarding'

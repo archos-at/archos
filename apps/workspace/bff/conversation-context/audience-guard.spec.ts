@@ -3,7 +3,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { callsTo, parseSource, productionSources, parseSourceText } from '@/test-utils/source-ast'
+import { callsTo, parseSource, parseSourceText, sourcesNaming } from '@/test-utils/source-ast'
 
 const ENTRY = 'readConversationAudience'
 
@@ -24,7 +24,7 @@ const RATCHET: Readonly<Record<string, number>> = {
 
 function callSites(): Record<string, number> {
   const found: Record<string, number> = {}
-  for (const file of productionSources()) {
+  for (const file of sourcesNaming(READS)) {
     const source = parseSource(file)
     const count = READS.reduce((sum, name) => sum + callsTo(source, name).length, 0)
     if (count > 0) found[file] = count

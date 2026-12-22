@@ -3,32 +3,8 @@ from agent.tokenomics.report._report_stats import _load_csv_predictions
 from agent.tokenomics.report._report_stats import _pct
 
 
-def test_pct_empty():
-    assert _pct([], 50) == 0.0
-
-
-def test_pct_single_value():
-    assert _pct([7.0], 50) == 7.0
-    assert _pct([7.0], 99) == 7.0
-
-
 def test_pct_two_values_median():
     assert _pct([10.0, 20.0], 50) == 15.0
-
-
-def test_pct_sorted_order_irrelevant():
-    assert _pct([30.0, 10.0, 20.0], 50) == 20.0
-
-
-def test_latency_stats_empty():
-    assert _latency_stats([]) == {
-        "count": 0,
-        "p50_ms": 0.0,
-        "p90_ms": 0.0,
-        "p99_ms": 0.0,
-        "max_ms": 0.0,
-        "mean_ms": 0.0,
-    }
 
 
 def test_latency_stats_non_empty():
@@ -37,12 +13,6 @@ def test_latency_stats_non_empty():
     assert out["mean_ms"] == 150.0
     assert out["max_ms"] == 200.0
     assert out["p50_ms"] == 150.0
-
-
-def test_load_csv_predictions_missing_file(tmp_path):
-    trace = tmp_path / "all_requests_profiler_traces.json"
-    trace.write_text("[]")
-    assert _load_csv_predictions(str(trace)) == {}
 
 
 def test_load_csv_predictions_parses_llm_start_rows(tmp_path):

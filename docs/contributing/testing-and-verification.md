@@ -108,7 +108,7 @@ test, do not drop the flag.
 **The UI suite runs on `bun test` (`apps/workspace/bunfig.toml`), in four
 timed shards, locally as in CI.** `--parallel` gives each spec file a fresh
 global object and module registry, so specs do not share globals, modules or
-mocks, but a worker process runs many files. Three things follow:
+mocks, but a worker process runs many files. Four things follow:
 
 - An object the runtime itself made (a `Buffer` off a socket, a `URL`, a
   `DOMException` raised by a built-in) is not an `instanceof` the file's own
@@ -118,6 +118,9 @@ mocks, but a worker process runs many files. Three things follow:
   environment before each spec file, so a spec may set a variable without
   restoring it. Anything else a spec changes on `process` (`chdir`, a listener)
   it must undo itself.
+- `findBy*` and `waitFor` wait up to 10 s (`asyncUtilTimeout` in
+  `config/test-runner/setup.ts`), a guard against a hang. The library's 1 s was
+  a speed limit that a busy shard broke. Do not pass a `timeout` of your own.
 - The DOM classes are shared too: happy-dom loads once per worker, so
   `Element.prototype` outlives the file that patched it while that file's
   `window` does not. `config/test-runner/dom-baseline.ts` puts every node
@@ -131,6 +134,18 @@ mocks, but a worker process runs many files. Three things follow:
   shard of ~310 files peaks at about 5 GB on three. So `bun run test` runs the
   four shards one after another, each on every core, and a run of the whole
   suite in one `bun test --parallel` is not one to make.
+
+What a spec file costs before its first test, in CPU (measured 2026-12-22 on 60
+empty files): 6 ms under `// @vitest-environment node`, 70 ms with a DOM, 128 ms
+with a DOM and the mock API. So:
+
+- A spec that renders nothing starts with `// @vitest-environment node`.
+- A spec that needs the mock API imports `tests/mocks/server.ts`, which starts
+  it for that file alone. Any other request, except to this machine, gets a 503, with or
+  without a DOM (`config/test-runner/network-guard.ts`).
+- A guard that reads the source tree asks `sourcesNaming([...])`
+  (`tests/test-utils/source-ast.ts`) for the files that contain the words its
+  finding must contain. Parsing every file costs 5 to 15 s each time.
 
 `bun test` runs on a pinned canary (`test:specs` in `package.json`) until a
 release carries the test environment and the `vi` API the specs use;

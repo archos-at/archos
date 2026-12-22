@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/app/(shell)/organization/**, app/app/(shell)/platform/**, app/app/(shell)/profile/**, ui/components/charts/**, ui/features/budgets/**, ui/features/organization/**, ui/features/platform/**
 
 import { describe, expect, it } from 'vitest'

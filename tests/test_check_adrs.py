@@ -111,10 +111,6 @@ def _record_errors(checker, tmp_path, text: str) -> list[str]:
     return errors
 
 
-def test_a_frontmatter_status_passes(checker, tmp_path):
-    assert _record_errors(checker, tmp_path, "---\nstatus: accepted\n---\n\n# Old\n") == []
-
-
 def test_a_status_only_in_the_body_fails(checker, tmp_path):
     for body in ("- **Status:** Accepted\n", "**Status**: Accepted\n", "## Status\n\nAccepted\n\n## Context\n"):
         errors = _record_errors(checker, tmp_path, f"# Old\n\n{body}")

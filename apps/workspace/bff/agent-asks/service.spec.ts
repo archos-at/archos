@@ -304,11 +304,6 @@ describe('askAgent', () => {
     expect(findProjectProfile).toHaveBeenCalledWith(PROJECT, ORG)
   })
 
-  it('leaves the turn’s start to the chat path’s own time bound', async () => {
-    await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', waitSeconds: 0 })
-    expect(turnRequest().timeoutMs).toBeUndefined()
-  })
-
   it('answers working past the wait, with when to poll', async () => {
     const view = await askAgent(SESSION, { question: 'Lang?' }, { waitMs: 0 })
     expect(view.state).toBe('working')
@@ -578,12 +573,6 @@ describe('endLostAsks (the agent-ask-expiry sweep)', () => {
     vi.mocked(findAsksOpenBefore).mockResolvedValue([{ id: row.id, organizationId: ORG }])
     vi.mocked(endAsk).mockResolvedValue(null)
     expect(await endLostAsks()).toBe(0)
-  })
-
-  it('ends an ask by the rule a read applies', async () => {
-    row = askRow({ state: 'working', createdAt: new Date(Date.now() - (askMaxSeconds() + 60) * 1_000) })
-    const view = await getAsk(SESSION, row.id)
-    expect(view.reason).toBe((lostAskEnd() as { reason: string }).reason)
   })
 })
 

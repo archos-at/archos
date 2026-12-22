@@ -73,11 +73,6 @@ describe('the open Anmerkungen on a file card', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('4 open annotations, 2 for you')
   })
 
-  it('names the count alone when none is the reader’s, and one in the singular', () => {
-    render(<FileCard file={doc({ marks: { open: 1, proposed: 0, forYou: 0 } })} isSelected={false} onSelect={vi.fn()} locale="en" />)
-    expect(screen.getByRole('button', { name: '1 open annotation in “Grundriss_EG.pdf”' })).toHaveTextContent('1 open')
-  })
-
   it('names the document it opens, so two rows with the same count are told apart', () => {
     render(
       <FileListView

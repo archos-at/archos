@@ -115,10 +115,6 @@ class TestRun:
         (facts,) = harness["scheduled"]
         assert facts.confidence is None
 
-    async def test_the_request_envelope_is_parsed_once_per_turn(self, harness):
-        await harness["turn"](_ask("Was gilt?"))
-        assert harness["from_context"] == 1
-
     async def test_a_refused_turn_delivers_one_refused_terminal_and_no_stage(self, harness, monkeypatch):
         async def refuse(agent, state, **_kwargs):
             yield TurnOutcome(state=None, refusal=TurnRefusal("Gerade zu viele Anfragen.", 15))

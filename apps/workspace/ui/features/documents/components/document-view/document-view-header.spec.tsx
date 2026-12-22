@@ -20,28 +20,6 @@ describe('DocumentView', () => {
     expect(screen.getByTestId('file-preview-facts')).toHaveTextContent(/1 MB/i)
   })
 
-  it('stands its presses 12 px apart at every width a mouse reaches, so ⓘ and „…“ never touch', () => {
-    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" onClose={() => {}} onExpand={() => {}} />)
-
-    const header = screen.getByTestId('document-view-header')
-    expect(header).toHaveClass('gap-3')
-    expect(header.className).not.toMatch(/(^|\s)(@max-sm:|@max-xs:)gap-/)
-  })
-
-  it('keeps the name and every control inside a view down to 280 px, on touch too: the name truncates, never the controls', () => {
-    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" onClose={() => {}} onExpand={() => {}} />)
-
-    expect(screen.getByTestId('document-view-header')).toHaveClass('@max-sm:pl-3', '@max-xs:pr-1', 'pointer-coarse:@max-sm:gap-1.5')
-    expect(screen.getByTestId('document-view-title')).toHaveClass('min-w-20', 'flex-1', '@max-sm:min-w-12')
-    expect(screen.getByTestId('document-view-name')).toHaveClass('min-w-0', 'truncate')
-    const details = screen.getByRole('button', { name: 'Details' })
-    expect(details).toHaveClass('shrink-0', '@max-sm:w-8', 'pointer-coarse:@max-sm:w-11')
-    expect(within(details).getByText('Details')).toHaveClass('@max-sm:sr-only')
-    for (const control of ['document-actions-trigger', 'document-view-expand', 'document-view-close']) {
-      expect(screen.getByTestId(control), control).toHaveClass('shrink-0', 'pointer-coarse:size-11')
-    }
-  })
-
   it("names a closed project's file as such, under its name (ADR-0090)", () => {
     const closed = { id: 'proj-1', name: 'Seestadt D12', status: 'closed' as const, closedAt: null, readsBecauseClosed: false }
     const { unmount } = render(
@@ -100,19 +78,6 @@ describe('DocumentView', () => {
     expect(screen.queryByText(/still use the previous revision/)).toBeNull()
   })
 
-  it('draws a PDF in the view itself, with no door to a second mode and no enlarged viewer', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ url: 'https://example.test/plan.pdf' }),
-    } as Response)
-
-    render(<DocumentView placement="page" file={mockFile} projectId="proj-1" />)
-
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: 'Open document' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
-  })
-
   describe('where the document stands, in Details', () => {
     it('says the state beside the facts once the document has a history', () => {
       render(<DocumentView placement="page" file={{ ...mockFile, versionState: 'in_review', versionCount: 2 }} />)
@@ -126,13 +91,6 @@ describe('DocumentView', () => {
       openDetails()
 
       expect(screen.queryByTestId('file-preview-lifecycle-badge')).not.toBeInTheDocument()
-    })
-
-    it('says so when the file has been taken out of the working set', () => {
-      render(<DocumentView placement="page" file={{ ...mockFile, versionState: 'published', versionCount: 1, lifecycle: 'archived' }} />)
-      openDetails()
-
-      expect(screen.getByTestId('file-preview-lifecycle-badge')).toHaveTextContent('Retired')
     })
   })
 

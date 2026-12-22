@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { IDENTITY, aiTagFindings, copyFindings, cssFindings, definedProperties, headingFinding, stringLeaves } from './check_brand_rules.mjs'
+import { IDENTITY, aiTagFindings, copyFindings, cssFindings, definedProperties, headingFinding } from './check_brand_rules.mjs'
 
 test('German copy may not shout; English may', () => {
   assert.equal(copyFindings('Jetzt testen!', 'de').length, 1)
@@ -35,10 +35,6 @@ test('statement headings end with a stop; page names and item labels do not have
   assert.equal(headingFinding(['items', '0', 'title'], 'Hosting in Wien'), null)
   assert.equal(headingFinding(['meta', 'title'], 'Kontakt – {name}'), null)
   assert.equal(headingFinding(['hero', 'text'], 'no stop'), null)
-})
-
-test('stringLeaves walks objects and arrays', () => {
-  assert.deepEqual(stringLeaves({ a: { b: ['x', 'y'] }, n: 3 }).map((l) => l.path.join('.')), ['a.b.0', 'a.b.1'])
 })
 
 test('CSS: colour literals, shadows, app tokens and unknown tokens', () => {

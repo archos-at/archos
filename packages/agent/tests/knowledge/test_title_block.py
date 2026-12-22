@@ -95,9 +95,6 @@ class TestTheRecord:
     def test_a_page_that_is_not_a_page_number_is_dropped(self, page):
         assert "page" not in normalise_revision_facts({"revision": "B", "page": page})
 
-    def test_a_value_is_capped(self):
-        assert len(normalise_revision_facts({"title": "x" * 500})["title"]) == 200
-
     def test_a_title_alone_does_not_say_which_document_or_state(self):
         assert identifies_document({"title": "Grundriss", "scale": "1:100"}) is False
         assert identifies_document({"revision": "B"}) is True
@@ -234,11 +231,6 @@ class TestTheTitleBlocksDecide:
         older = _doc("Grundriss_Index_C.pdf", facts=_facts(revision="B"), revision="Index C", series_key="grundriss")
         assert settle_by_title_block(new, [older])[1].of == "Grundriss_Index_C.pdf"
 
-    def test_a_candidate_that_is_the_later_state_suggests_nothing(self):
-        new = _doc("neu.pdf", facts=_facts(revision="B"))
-        later = _doc("spaeter.pdf", facts=_facts(revision="C"))
-        assert settle_by_title_block(new, [later]) == (True, None)
-
     def test_the_same_state_twice_is_a_copy_and_suggests_nothing(self):
         new = _doc("kopie.pdf", facts=_facts(revision="B"))
         assert settle_by_title_block(new, [_doc("original.pdf", facts=_facts(revision="B"))]) == (True, None)
@@ -267,11 +259,6 @@ class TestTheJudge:
 
         assert verdict is not None and verdict.basis == "title_block"
         llm.invoke.assert_not_called()
-
-    def test_they_decide_without_any_model_at_all(self):
-        new = _doc("Neu.pdf", facts=_facts(revision="C"))
-        verdict = judge_revision(new, [_doc("Alt.pdf", facts=_facts(revision="B"))], None)
-        assert verdict is not None and verdict.of == "Alt.pdf"
 
     def test_a_later_candidate_is_not_asked_about_either(self):
         llm = self._llm(json.dumps({"of": "spaeter.pdf", "confidence": 0.99, "reason": "x"}))

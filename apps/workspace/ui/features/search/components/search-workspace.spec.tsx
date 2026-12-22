@@ -146,20 +146,6 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByTestId('search-status')).toHaveTextContent('eine Ablage wird noch gelesen, die Filter finden dort noch nicht alles')
   })
 
-  it('leads the rail with Plannummer, Index and the current Fassung, always open', async () => {
-    const onChange = vi.fn()
-    german(<Harness initial={EMPTY_SEARCH_STATE} onChange={onChange} />)
-    const rail = screen.getByTestId('search-rail')
-    const groups = within(rail).getAllByRole('heading', { level: 3 })
-    expect(groups[0]).toHaveTextContent('Plannummer und Fassung')
-    const key = screen.getByTestId('search-key-filters')
-    expect(within(key).queryByRole('button', { name: /Plannummer und Fassung/ })).toBeNull()
-    await userEvent.type(within(key).getByTestId('filter-plan-number'), 'EP-0{Enter}')
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { planNumber: 'EP-0' } }))
-    await userEvent.click(within(key).getByTestId('filter-current'))
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { planNumber: 'EP-0', currentOnly: true } }))
-  })
-
   it('gives each filter one control: the counted ones in their group, a party’s name typed inside Beteiligte', async () => {
     const onChange = vi.fn()
     german(<Harness initial={EMPTY_SEARCH_STATE} onChange={onChange} />)
@@ -172,15 +158,6 @@ describe('SearchWorkspaceView', () => {
     await userEvent.type(within(parties).getByTestId('filter-party-name'), 'Haas{Enter}')
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { parties: [{ name: 'Haas' }] } }))
     expect(within(parties).getByTestId('filter-party-name')).toHaveValue('')
-  })
-
-  it('says „Nur aktuelle Fassung“ in the register with its switch alone, never also as a chip', () => {
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, view: 'register', filters: { currentOnly: true, planNumber: 'EP' } }} onChange={() => {}} />)
-    expect(screen.getByTestId('search-register-current')).toBeChecked()
-    expect(screen.queryByTestId('filter-current')).toBeNull()
-    const chips = screen.getByTestId('search-active-filters')
-    expect(chips).toHaveTextContent('Plannummer')
-    expect(chips).not.toHaveTextContent('Nur aktuelle Fassung')
   })
 
   it('marks a replaced Fassung on its name in the register, and spends no default column on „Gelesen“', () => {

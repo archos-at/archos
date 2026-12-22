@@ -41,14 +41,6 @@ describe('buildPatchPreviewRows', () => {
     ])
   })
 
-  it('renders an em dash for a before that is not yet set', () => {
-    const rows = buildPatchPreviewRows(
-      [op('add', '/facts/heat_supply', 'heat_pump')],
-      baseProfile
-    )
-    expect(rows).toEqual([{ label: 'Geplante Wärmeversorgung', before: '—', after: 'Wärmepumpe' }])
-  })
-
   it('renders remove as an em dash after value', () => {
     const rows = buildPatchPreviewRows([op('remove', '/facts/building_type')], baseProfile)
     expect(rows[0]).toMatchObject({

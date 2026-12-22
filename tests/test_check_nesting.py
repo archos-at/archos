@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import subprocess
 from pathlib import Path
 
@@ -32,10 +31,3 @@ def test_ruff_reports_a_third_level_and_not_a_second(tmp_path):
     (tmp_path / "flat.py").write_text(FLAT)
 
     assert check_nesting.findings_per_file(tmp_path, ["nested.py", "flat.py"]) == {"nested.py": 1}
-
-
-def test_the_committed_baseline_is_sorted_and_holds_no_zero():
-    baseline = json.loads((ROOT / check_nesting.BASELINE).read_text(encoding="utf-8"))
-
-    assert list(baseline) == sorted(baseline)
-    assert all(count > 0 for count in baseline.values())

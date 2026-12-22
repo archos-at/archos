@@ -101,20 +101,6 @@ describe('fileGeneratedDocument', () => {
       expect(insertDocument).not.toHaveBeenCalled()
     })
 
-    it('files the same run twice into one document', async () => {
-      const first = await file()
-      findDocumentAuthoredByRef.mockResolvedValue({
-        id: first.documentId,
-        filename: first.filename,
-        folderId: first.folderId,
-      })
-      const second = await file()
-
-      expect(second.documentId).toBe(first.documentId)
-      expect(second.alreadyFiled).toBe(true)
-      expect(insertDocument).toHaveBeenCalledTimes(1)
-    })
-
     it('files ONE document and keeps ONE file when two tabs file the same run at once', async () => {
       const filedByRef = new Map<string, NewDocument>()
       let probes = 0
@@ -180,11 +166,6 @@ describe('fileGeneratedDocument', () => {
 
       await expect(file()).rejects.toThrow('deadlock detected')
       expect(findDocumentAuthoredByRef).toHaveBeenCalledTimes(1)
-    })
-
-    it('looks the run up by its own id, scoped to the organization AND the project', async () => {
-      await file()
-      expect(findDocumentAuthoredByRef).toHaveBeenCalledWith('run_7', 'org-1', 'proj-1', 'deep_research')
     })
 
     it('looks the run up by its PRODUCER too, so a run can owe more than one file', async () => {

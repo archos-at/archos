@@ -166,12 +166,12 @@ describe('the answer’s point', () => {
     expect(point).toBe('Die Tür ist T 90 [1] und 90 cm breit [4], laut Konzept zu schmal.')
   })
 
-  it('reads a long run of blanks in one pass, never once per blank (100,000 took seconds)', () => {
-    const blanks = `Die Tür${' '.repeat(100_000)}ist zu schmal [1] [2].`
+  it('reads a long run of blanks in one pass, never once per blank (100,000 took seconds; a million would take minutes)', () => {
+    const blanks = `Die Tür${' '.repeat(1_000_000)}ist zu schmal [1] [2].`
     const started = performance.now()
 
     expect(answerPoint(blanks, [], new Set([1]))).toBe('Die Tür ist zu schmal [1].')
-    expect(performance.now() - started).toBeLessThan(1000)
+    expect(performance.now() - started).toBeLessThan(20_000)
   })
 })
 

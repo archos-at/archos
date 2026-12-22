@@ -202,19 +202,6 @@ describe('setProjectMemberRole — last-admin guard', () => {
     ).resolves.toBeUndefined()
     expect(writes).toEqual([])
   })
-
-  it('does not block changing a non-admin member', async () => {
-    stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
-
-    await expect(
-      setProjectMemberRole(
-        session,
-        'p1',
-        { organizationMembershipId: 'om_editor', roleSlug: 'project-viewer' },
-        request
-      )
-    ).resolves.toBeUndefined()
-  })
 })
 
 describe('removeProjectRoleAssignment — last-admin guard', () => {
@@ -299,12 +286,6 @@ describe('one removal, whichever route takes it (the members form uses the POST)
 })
 
 describe('a change takes effect at once: the person’s cached grants are forgotten', () => {
-  it('after a role is set', async () => {
-    stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
-    await setProjectMemberRole(session, 'p1', { organizationMembershipId: 'om_editor', roleSlug: '' }, request)
-    expect(grants.forgetResourceGrants).toHaveBeenCalledWith('org_1', 'om_editor')
-  })
-
   it('after an assignment is removed', async () => {
     stubAssignments([admin('ra_1', 'om_admin'), editor('ra_2', 'om_editor')])
     await removeProjectRoleAssignment(session, 'p1', 'ra_2', request)

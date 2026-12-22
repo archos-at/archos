@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { OnRequestErrorBeforeCaptureContext, OnRequestErrorOptions } from '@posthog/next'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 

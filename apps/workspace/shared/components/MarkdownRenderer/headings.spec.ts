@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { describe, expect, test } from 'vitest'
 import { render } from '@/test-utils'
+import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import { MarkdownRenderer } from './MarkdownRenderer'
 import { markdownHeadings } from './headings'
 
@@ -180,14 +181,11 @@ describe('the ids markdownHeadings assigns exist in the rendered document', () =
 
 describe('heading extraction is linear in the length of the markdown', () => {
   test('an unterminated inline tag in a heading does not blow up the scan', () => {
-    const markdown = `## Kennwerte <a ${' '.repeat(40_000)}x\n`
+    const markdown = (spaces: number) => `## Kennwerte <a ${' '.repeat(spaces)}x\n`
+    const scanTime = (spaces: number) => elapsedMs(() => markdownHeadings(markdown(spaces)))
 
-    const started = performance.now()
-    const headings = markdownHeadings(markdown)
-    const elapsed = performance.now() - started
-
-    expect(elapsed).toBeLessThan(400)
-    expect(headings).toHaveLength(1)
+    expect(growthRatio(scanTime, { size: 4_000 })).toBeLessThan(LINEAR_BOUND)
+    expect(markdownHeadings(markdown(40_000))).toHaveLength(1)
   })
 
   test('a heading still loses its inline tags', () => {

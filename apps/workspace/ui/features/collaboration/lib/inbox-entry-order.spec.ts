@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { newestFirstOverdueOnTop, nextAfterLeaving, sameDocumentAs } from './inbox-entry-order'

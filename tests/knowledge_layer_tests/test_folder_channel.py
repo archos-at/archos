@@ -42,9 +42,6 @@ class TestTheLines:
         assert name == 'folder "A" (card may be out of date)'
         assert abstract.startswith("> xxx") and abstract.endswith("…") and len(abstract) < 330
 
-    def test_no_hits_no_lines(self):
-        assert render_folder_hits([]) == ""
-
 
 class _Retriever:
     backend_name = "fake"

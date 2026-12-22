@@ -79,14 +79,6 @@ describe('AgentResponse', () => {
         'https://example.com/article'
       )
     })
-
-    test('renders no sources row when the message has no citation/source data', () => {
-      render(<AgentResponse content="Plain answer" />)
-
-      expect(
-        screen.queryByRole('list', { name: /sources this answer is backed by/i })
-      ).not.toBeInTheDocument()
-    })
   })
 
   describe('consolidated source list', () => {

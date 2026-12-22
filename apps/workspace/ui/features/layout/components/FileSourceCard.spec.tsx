@@ -54,12 +54,6 @@ describe('FileSourceCard', () => {
     ).not.toBeInTheDocument()
   })
 
-  test('renders formatted file size when provided', () => {
-    render(<FileSourceCard {...defaultProps} fileSize={2048} />)
-
-    expect(screen.getByText('2 kB')).toBeInTheDocument()
-  })
-
   test('renders MB file size correctly', () => {
     render(<FileSourceCard {...defaultProps} fileSize={5_200_000} />)
 
@@ -122,19 +116,6 @@ describe('FileSourceCard - Expiration Display', () => {
     expect(screen.queryByText(/expires in/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/deletion pending/i)).not.toBeInTheDocument()
   })
-
-  test('does not show expiry when status is uploading', () => {
-    render(
-      <FileSourceCard
-        {...baseProps}
-        uploadedAt="2025-02-12T10:00:00Z"
-        status="uploading"
-        expirationIntervalHours={12}
-      />
-    )
-
-    expect(screen.queryByText(/expires in/i)).not.toBeInTheDocument()
-  })
 })
 
 describe('FileSourceCard - Busy Session State', () => {
@@ -157,14 +138,5 @@ describe('FileSourceCard - Busy Session State', () => {
 
     const deleteButton = screen.getByRole('button', { name: /delete document.pdf/i })
     expect(deleteButton).toBeDisabled()
-  })
-
-  test('enables delete button when session is not busy', () => {
-    mockUseIsCurrentSessionBusy.mockReturnValue(false)
-
-    render(<FileSourceCard {...defaultProps} />)
-
-    const deleteButton = screen.getByRole('button', { name: /delete document.pdf/i })
-    expect(deleteButton).not.toBeDisabled()
   })
 })

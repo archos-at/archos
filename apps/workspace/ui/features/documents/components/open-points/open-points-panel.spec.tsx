@@ -186,13 +186,6 @@ describe('OpenPointsPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('says nothing is open when the project has nothing open', async () => {
-    fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
-    show({ marks: [], nextCursor: null })
-    expect(screen.getByText('Nothing open')).toBeInTheDocument()
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-  })
-
   it('reads the next page from where the last one stopped', async () => {
     fetchMock.mockImplementation(async () => answer({ ...PAGE, nextCursor: 'abc' }))
     const user = userEvent.setup()

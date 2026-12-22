@@ -304,24 +304,6 @@ describe('memory proposal with a proposal_id', () => {
     expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'dismissed' })
   })
 
-  it("shows a colleague's decision when the channel says so, without a click or a reload", async () => {
-    useFakeStream()
-    const served = serve(memoryProposal())
-    render(memoryCard)
-
-    await screen.findByRole('button', { name: 'Apply' })
-    const stream = await openStream()
-    await waitFor(() => expect(gets()).toHaveLength(2))
-    served.current = memoryProposal(decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1' }]))
-    stream.say(hint('applied'))
-
-    expect(await screen.findByText('Note remembered.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
-    expect(posts()).toEqual([])
-    expect(setCardDecision).not.toHaveBeenCalled()
-  })
-
   it('shows the colleague’s decision instead of an error when the click comes second (409)', async () => {
     let reads = 0
     server.use(
@@ -443,15 +425,6 @@ describe('project profile proposal with a proposal_id', () => {
     expect(await screen.findByText('Discarded. The project context is unchanged.')).toBeInTheDocument()
     expect(invalidateProjectFacts).not.toHaveBeenCalled()
     expect(setCardDecision).not.toHaveBeenCalled()
-  })
-
-  it('hides the actions when the server says this reader may not decide', async () => {
-    serve(profileProposal({ canDecide: false }))
-    render(profileCard)
-
-    expect(await screen.findByTestId('proposal-unavailable')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull()
   })
 
   it('says why the patch did not apply when the profile moved under it', async () => {

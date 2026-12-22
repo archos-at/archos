@@ -87,6 +87,18 @@ that a string appeared in it, so they passed while the behaviour was broken
 and failed on a rename that changed nothing. Wave B1 rewrote them to test
 behaviour, or deleted the ones that only pinned wording.
 
+**A test earns its place by the bug it would catch.** Before you write one, name
+the bug a user, a tenant or an operator would meet that no other test fails for.
+The review of 2026-12 read the outline of some 40,000 tests and cut about 2,500 that
+had no such answer. What it cut, so do not write it again:
+
+- a constant, a default or a getter restated, a library or a mock tested;
+- a class name, a pixel size or a sentence nothing branches on;
+- the same rule in the component, the hook and the helper: keep the layer where
+  the bug would show;
+- the same refusal in every route's spec: that is one structural guard, which also
+  holds for the next route (`authz-coverage.spec.ts`, `client-routes.spec.ts`).
+
 The one exception is a **structural guard across the tree**: an invariant that
 must hold for every file of a kind, including files nobody has written yet
 (every `app/api` route declares `authz`, every table runs `secure_table`, only

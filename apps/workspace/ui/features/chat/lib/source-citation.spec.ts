@@ -325,10 +325,6 @@ describe('renderCitations', () => {
     expect(json).toHaveLength(3)
     expect(json[0].type).toBe('standard')
   })
-
-  test('no sources → empty string, never a stray header', async () => {
-    expect(await renderCitations([], 'bibtex', NOW)).toBe('')
-  })
 })
 
 describe('CSL ids are unique per reference', () => {

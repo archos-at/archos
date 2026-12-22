@@ -501,6 +501,6 @@ tab and the entry page.
 - **The copy says what happens**: the proposal comes from the title page and the file name; a copy never checked
   shows „Prüfung fällig“; a failed recognition after an upload says the recognised norms wait under „Zu
   bestätigen“, since the server recorded them at upload, and a failed „Als Norm führen“ says the file stays in its
-  folder (`i18n/norm-copy-promises.spec.ts`).
+  folder.
 
 The answer-shaping change owes its golden run on dev.

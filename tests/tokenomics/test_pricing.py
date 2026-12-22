@@ -7,15 +7,6 @@ from agent.tokenomics.pricing import PricingRegistryConfig
 from agent.tokenomics.pricing import ToolPriceConfig
 
 
-def test_model_price_cost_uncached_and_completion():
-    mp = ModelPrice(
-        input_per_1m_tokens=1.0,
-        cached_input_per_1m_tokens=0.5,
-        output_per_1m_tokens=4.0,
-    )
-    assert mp.cost(1_000_000, 0, 500_000) == pytest.approx(1.0 + 2.0)
-
-
 def test_model_price_cost_with_cache_split():
     mp = ModelPrice(
         input_per_1m_tokens=2.0,
@@ -106,21 +97,3 @@ def test_pricing_registry_get_tool_exact_and_substring():
     )
     assert reg.get_tool("scholar_search").cost_per_call == pytest.approx(0.0003)
     assert reg.get_tool("my_scholar_search_tool").cost_per_call == pytest.approx(0.0003)
-
-
-def test_pricing_registry_get_tool_unknown_is_zero():
-    reg = PricingRegistry.from_dict(
-        {"models": {"m": {"input_per_1m_tokens": 1.0, "output_per_1m_tokens": 1.0}}, "tools": {}}
-    )
-    assert reg.get_tool("no_such_tool").cost_per_call == 0.0
-
-
-def test_pricing_registry_known_models_and_tools():
-    reg = PricingRegistry.from_dict(
-        {
-            "models": {"a": {"input_per_1m_tokens": 1.0, "output_per_1m_tokens": 1.0}},
-            "tools": {"t": {"cost_per_call": 0.01}},
-        }
-    )
-    assert reg.known_models() == ["a"]
-    assert reg.known_tools() == ["t"]

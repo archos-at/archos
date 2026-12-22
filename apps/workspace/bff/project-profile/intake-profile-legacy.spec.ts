@@ -138,14 +138,6 @@ describe('v1.0 → v1.2 legacy bridges (answersFromProfile)', () => {
     expect(restored.answers['C10@bldg1']).toEqual(['masonry_solid'])
   })
 
-  it('does not silently drop a legacy hybrid Bauweise', () => {
-    const restored = answersFromProfile(
-      { ...empty, facts: { 'construction_method@bldg1': fact('hybrid') } },
-      definition
-    )
-    expect(restored.answers['C10@bldg1']).toEqual(['open'])
-  })
-
   it('carries a legacy Zertifizierung into the fused F4', () => {
     const restored = answersFromProfile(
       {

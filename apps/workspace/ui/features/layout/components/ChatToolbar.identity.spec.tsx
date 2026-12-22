@@ -94,14 +94,6 @@ describe('what the header says about the chat', () => {
     expect(await screen.findByTestId('share-button')).not.toHaveClass('sm:hidden')
   })
 
-  test('the menu leaves Share to the header while the header shows it', async () => {
-    const user = userEvent.setup()
-    render(<ChatToolbar sessionTitle="Stellplatznachweis Tiefgarage" isCollaborationEnabled conversationId="session-1" currentUserId="u-me" />)
-
-    await user.click(screen.getByTestId('thread-menu'))
-    expect(await screen.findByTestId('share-button')).toHaveClass('sm:hidden')
-  })
-
   test('at 280px with touch the title keeps at least 4rem: its pill keeps a floor that fits under the room it leaves for who can read, and the unseen „temporary“ mark gives its room back', () => {
     render(<ChatToolbar sessionTitle="Lage und Größe von Zimmer 1.05" isCollaborationEnabled conversationId="session-1" currentUserId="u-me" />)
 

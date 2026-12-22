@@ -156,12 +156,6 @@ def test_format_results_files_the_lanes_on_the_record():
     assert (lane.key, [source.name for source in lane.sources]) == ("building_law_oib", ["OIB-RL_4.pdf"])
 
 
-def test_format_results_empty_chunks_skips_trace_block():
-    result = SimpleNamespace(success=True, chunks=[], error_message=None)
-    text = format_results(result, "q")
-    assert "Trace-Lanes" not in text
-
-
 _AGENT_FILED = {
     "authored_by": "agent",
     "approved_by": "Maria Huber",
@@ -206,9 +200,3 @@ def test_the_grounding_block_states_who_released_the_document_in_one_line():
     text = format_results(result, "brandschutz")
     assert f'Written by the agent: "{AGENT_AUTHORED_LANE_LABEL} · freigegeben von Maria Huber am 01.09.2026"' in text
     assert text.count("freigegeben") == 1
-
-
-def test_an_unmarked_hit_is_formatted_exactly_as_before():
-    chunk = _chunk(file_name="Konzept.pdf", page=1, shelf="project")
-    text = format_results(SimpleNamespace(success=True, chunks=[chunk], error_message=None), "q")
-    assert "Herkunft" not in text

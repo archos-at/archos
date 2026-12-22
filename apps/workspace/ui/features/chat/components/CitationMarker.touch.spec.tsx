@@ -8,7 +8,6 @@ import { buildCitationModel } from '../lib/citations'
 import { resetSourcePreviewIndexCache } from './source-preview/source-preview-index'
 import type { CitationSource } from '../types'
 import { popoverMounts, resetPopoverMounts } from '@/test-utils/popover-mounts'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 vi.mock('@/components/ui/popover', async (importOriginal) =>
   (await import('@/test-utils/popover-mounts')).countPopoverMounts(await importOriginal())
@@ -136,22 +135,6 @@ describe('a citation marker under a finger', () => {
     expect(body?.contains(actions ?? null)).toBe(false)
   })
 
-  test('offers „open at this passage“ in the one form the desk peek uses, among the other actions', async () => {
-    const user = userEvent.setup()
-    renderAnswer()
-
-    await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
-
-    const sheet = await screen.findByRole('dialog')
-    const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
-    const copyLink = within(sheet).getByRole('button', { name: /Copy a link to this passage/i })
-    const copyQuote = within(sheet).getByRole('button', { name: /Copy citation/i })
-    expect(open.closest('[data-citation-actions]')).toBe(copyLink.closest('[data-citation-actions]'))
-    expect(copyLink.parentElement).toBe(copyQuote.parentElement)
-    expect(copyLink.className).toBe(copyQuote.className)
-    expect(open.className).not.toMatch(/\bw-full\b/)
-  })
-
   test('closes on its own close button and stays closed', async () => {
     const user = userEvent.setup()
     renderAnswer()
@@ -163,21 +146,6 @@ describe('a citation marker under a finger', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.activeElement).toBe(marker)
     expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
-  test('says a source has no file in a sentence, not as a control', async () => {
-    vi.stubGlobal('fetch', fetchWith([]))
-    resetSourcePreviewIndexCache()
-    const user = userEvent.setup()
-    renderAnswer()
-
-    const m = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
-    await user.click(m)
-
-    const sheet = await screen.findByRole('dialog')
-    const note = await within(sheet).findByText(`No file for this source is available in ${PRODUCT_NAME}.`)
-    expect(note.tagName).toBe('P')
-    expect(within(sheet).queryByRole('button', { name: /Open at this passage/i })).toBeNull()
   })
 
   test('a tap beside a marker, on nothing pressable, opens the nearest one', async () => {
@@ -204,15 +172,6 @@ describe('a citation marker under a finger', () => {
     first.getBoundingClientRect = () => ({ left: 100, right: 118, top: 50, bottom: 76 }) as DOMRect
     fireEvent.click(screen.getByText(/Zwei Fluchtwege sind erforderlich/), { clientX: 118 + reach, clientY: 63 })
     expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
-  })
-
-  test('shows its number in a rounded box, says „Source 1“ to a screen reader, and keeps to its line with no overlay over its neighbour', () => {
-    renderAnswer()
-    const first = screen.getByRole('button', { name: /Source 1: OIB/i })
-    expect(first).toHaveTextContent(/^1$/)
-    expect(first.className).toContain('rounded-control')
-    expect(first.className).not.toContain('pointer-coarse:h-11')
-    expect(first.className).not.toContain('touch-target')
   })
 
   test('in the Herleitung, where no nearest tap is spread, the bare number is itself a 44px target to a finger', () => {

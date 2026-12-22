@@ -114,14 +114,6 @@ describe('RailChatsProvider', () => {
     expect(loadServerConversations).toHaveBeenCalledWith(undefined, 'personal')
   })
 
-  test('lists at most RAIL_CHAT_LIMIT, the newest', () => {
-    const many = Array.from({ length: RAIL_CHAT_LIMIT + 5 }, (_, i) => conversation(`m${i}`, day(i + 1)))
-    useChatStore.setState({ conversations: many })
-    show('/app/projects/p1/files')
-    expect(captured?.items).toHaveLength(RAIL_CHAT_LIMIT)
-    expect(captured?.items[0]?.id).toBe(`m${RAIL_CHAT_LIMIT + 4}`)
-  })
-
   test('the open chat is current on the chat route only', () => {
     show('/app/projects/p1/files')
     expect(captured?.items.some((item) => item.current)).toBe(false)

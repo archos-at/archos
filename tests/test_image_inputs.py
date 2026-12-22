@@ -46,10 +46,6 @@ copy lower/ ./lower/
     ]
 
 
-def test_copying_the_whole_context_makes_the_whole_context_an_input(mod):
-    assert mod.copy_sources("FROM node\nCOPY . .\n") == ["."]
-
-
 def test_the_backend_image_watches_what_its_dockerfile_copies(mod):
     backend = next(image for image in mod.IMAGES if image.name == "backend")
     inputs = mod.inputs(backend)

@@ -20,7 +20,6 @@ import judge  # noqa: E402
 import north_star_eval  # noqa: E402
 import render_fixture_drawings as drawings  # noqa: E402
 import run_record  # noqa: E402
-import suite  # noqa: E402
 import turn_input  # noqa: E402
 import visual_eval  # noqa: E402
 
@@ -61,18 +60,6 @@ class TestTheDocumentAndTheRows:
 
     def test_horizon_is_marked_the_same_in_both(self):
         assert {i for i, horizon in EXEMPLARS.items() if horizon} == {r["id"] for r in ROWS if r.get("horizon")}
-
-    def test_the_horizon_is_scene_seven_and_scene_five_has_no_row(self):
-        scenes = {s for row in ROWS if row.get("horizon") for s in row["scene"]}
-        assert scenes == {7}
-        assert not [r["id"] for r in ROWS if 5 in r["scene"]]
-
-    def test_the_exemplars_cover_every_scene_and_the_restraint(self):
-        assert {s for row in ROWS for s in row["scene"]} >= {1, 2, 3, 4, 7, "restraint"}
-
-    def test_the_document_is_linked_from_the_capability_register_and_the_docs_index(self):
-        for page in ("docs/architecture/agent-capabilities.md", "docs/README.md"):
-            assert "north-star-answers.md" in (REPO_ROOT / page).read_text(encoding="utf-8"), page
 
 
 class TestTheRows:
@@ -286,26 +273,6 @@ class TestTheExemplarPassesItsRow:
         assert all(_run(row, "EP-02_Schnitt_A-A.pdf, im Ordner Einreichung/Pläne.", [], 1).values())
         browsed = _run(row, "EP-02_Schnitt_A-A.pdf", [call("knowledge_search", query="Schnitt")], 2)
         assert not browsed["must_not:knowledge_search"]
-
-
-class TestTheSuiteWiring:
-    def test_north_star_is_a_set_the_suite_loads(self):
-        assert [q["id"] for q in suite.set_questions("north-star")] == [r["id"] for r in ROWS]
-
-    def test_the_arm_and_the_look_switch_stay_with_their_sets(self, capsys):
-        with pytest.raises(SystemExit):
-            suite.main(["--set", "north-star", "--arm", "search"])
-        assert "--arm is for --set files" in capsys.readouterr().err
-
-    def test_the_report_lists_what_waits_and_the_horizon(self):
-        text = "\n".join(
-            north_star_eval.report_lines(
-                [], {"not_applicable": ["ns-drawn-box (given_box)"], "horizon": ["ns-learn-office"]}
-            )
-        )
-        assert "No run finished." in text
-        assert "Not applicable on this commit: ns-drawn-box (given_box)." in text
-        assert "Horizon, not run: ns-learn-office." in text
 
 
 class TestTheMarksCheck:

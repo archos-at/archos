@@ -501,13 +501,14 @@ describe('a wake that ends without an answer', () => {
     log.mockRestore()
   })
 
-  it('tells nobody when another end settled the wake first', async () => {
+  it('tells nobody and records nothing when another end settled the wake first', async () => {
     vi.mocked(settleWake).mockResolvedValue(false)
     vi.mocked(resolveTurnContext).mockRejectedValue(new TurnBudgetExhaustedError('user'))
 
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
 
     expect(onWakeEnded).not.toHaveBeenCalled()
+    expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
 
@@ -576,15 +577,6 @@ describe('the audit trail of a wake the job ended', () => {
     log.mockRestore()
     expect(audited()).toHaveLength(1)
     expect(audited()[0].metadata).toMatchObject({ handedBack: false })
-  })
-
-  it('records nothing when another end settled the wake first', async () => {
-    vi.mocked(settleWake).mockResolvedValue(false)
-    vi.mocked(resolveTurnContext).mockRejectedValue(new TurnBudgetExhaustedError('user'))
-
-    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
-
-    expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
   it('keeps agent.wake.suppressed for a wake held before the agent was asked', async () => {

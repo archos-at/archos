@@ -6,7 +6,6 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { I18nProvider } from '@/i18n'
 import { ProjectSwitcher } from './project-switcher'
 import { RECENT_PROJECTS_STORAGE_KEY } from './recent-projects'
-import { useProjectOverview } from './project-overview-entry'
 
 const push = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -31,31 +30,6 @@ beforeEach(() => window.history.replaceState(null, '', '/'))
 const selector = (): HTMLElement => document.querySelector<HTMLElement>('[data-project-selector]')!
 
 describe('the project selector is one press', () => {
-  test('icon rail: the same press as a 36px tile of the initials, the one place they stand', () => {
-    show(true)
-    expect(selector()).toHaveClass('bg-sheet', 'shadow-press', 'size-9')
-    expect(selector().querySelector('[data-slot="project-initials"]')).toHaveTextContent('WS')
-    expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
-  })
-
-  test('ends under a rule in two equal buttons: the overview of every project, and a new one', async () => {
-    const user = userEvent.setup()
-    show()
-    await user.click(selector())
-    const overview = await screen.findByRole('button', { name: 'Overview' })
-    const create = screen.getByRole('button', { name: 'New project' })
-    expect(overview.parentElement).toBe(create.parentElement)
-    expect(overview.parentElement).toHaveClass('grid-cols-2')
-    await user.click(overview)
-    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: false })
-    expect(useProjectOverview.getState().returnFocus).toBe(selector())
-    await user.click(selector())
-    await user.click(await screen.findByRole('button', { name: 'New project' }))
-    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: true })
-    expect(push).not.toHaveBeenCalled()
-    useProjectOverview.getState().setOpen(false)
-  })
-
   test('choosing the current project only closes the menu; its gear alone opens the project settings', async () => {
     const user = userEvent.setup()
     show()

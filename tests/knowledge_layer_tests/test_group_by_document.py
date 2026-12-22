@@ -107,9 +107,6 @@ class TestTheGrouping:
 
         assert "1, 2, 3, 4, 5, 6, 7, 8 (+4 more)" in render_document_groups([group], 12)
 
-    def test_no_groups_render_nothing(self):
-        assert render_document_groups([], 0) == ""
-
 
 class _Retriever:
     backend_name = "fake"

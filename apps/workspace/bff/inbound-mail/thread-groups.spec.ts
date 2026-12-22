@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { mail, summaryOf, thread } from '@/app/dev/inbound-mail/fixtures'
 import type { InboundMailSummaryView } from './inbound-mail-wire'

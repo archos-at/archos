@@ -32,10 +32,6 @@ def test_a_tracked_directory_written_with_its_trailing_slash_passes(checker, tmp
     assert _index(checker, tmp_path, monkeypatch, "`lib/sample/`") == []
 
 
-def test_a_tracked_directory_written_without_the_slash_passes(checker, tmp_path, monkeypatch):
-    assert _index(checker, tmp_path, monkeypatch, "`lib/sample`") == []
-
-
 def test_a_directory_git_does_not_know_still_fails(checker, tmp_path, monkeypatch):
     errors = _index(checker, tmp_path, monkeypatch, "`lib/missing/`")
     assert len(errors) == 1

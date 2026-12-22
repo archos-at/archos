@@ -159,16 +159,6 @@ describe('the addressee ruling (spec MN-1, MN-2, MN-7)', () => {
     stubConversation({ createdBy: 'user_me', visibility: 'project' })
   })
 
-  it('does NOT wake the agent for a plain message while the thread awaits a human', async () => {
-    vi.mocked(threadIsAwaitingHuman).mockResolvedValue(true)
-
-    const [persisted] = await createConversationMessages(session, CONVERSATION_ID, [
-      { id: 'msg_1', role: 'user', content: 'Ja, das passt so.' },
-    ])
-
-    expect(persisted.addressees).toEqual({ agent: false, users: [] })
-  })
-
   it('asks the agent again once the wait has cleared', async () => {
     vi.mocked(threadIsAwaitingHuman).mockResolvedValue(false)
 
@@ -191,20 +181,6 @@ describe('the addressee ruling (spec MN-1, MN-2, MN-7)', () => {
     ])
 
     expect(persisted.addressees).toEqual({ agent: false, users: [] })
-  })
-
-  it('still answers a plain message in an ask-mode thread — the default is unchanged', async () => {
-    vi.mocked(resolveEngagementFor).mockResolvedValue({
-      mode: 'ask',
-      stored: null,
-      suggestion: null,
-    })
-
-    const [persisted] = await createConversationMessages(session, CONVERSATION_ID, [
-      { id: 'msg_1', role: 'user', content: 'Und wie sieht es im EG aus?' },
-    ])
-
-    expect(persisted.addressees).toEqual({ agent: true, users: [] })
   })
 
   it('an outstanding wait outranks the mode — a waiting thread is asking nobody', async () => {
@@ -437,6 +413,7 @@ describe('project:chat gates the AGENT, not the conversation (the message-write 
         { id: 'msg_2', role: 'user', content: 'Nochmal bitte.' },
       ])
     ).rejects.toBeInstanceOf(ForbiddenError)
+    expect(insertMessages).not.toHaveBeenCalled()
   })
 
   it('checks project:chat, not project:view', async () => {
@@ -448,18 +425,6 @@ describe('project:chat gates the AGENT, not the conversation (the message-write 
       'project:chat',
       'project:edit',
     ])
-  })
-
-  it('persists NOTHING when the turn is refused', async () => {
-    asViewer()
-
-    await expect(
-      createConversationMessages(session, CONVERSATION_ID, [
-        { id: 'msg_1', role: 'user', content: 'Und wie sieht es im EG aus?' },
-      ])
-    ).rejects.toThrow()
-
-    expect(insertMessages).not.toHaveBeenCalled()
   })
 
   it('still lets a Viewer reply to a COLLEAGUE — the gate is on the agent alone', async () => {

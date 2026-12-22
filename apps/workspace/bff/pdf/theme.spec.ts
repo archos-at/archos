@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../packages/brand/tokens.json
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,9 +33,5 @@ describe('PDF_THEME', () => {
     expect(PDF_THEME.surfaceAlt).toBe(token('surface'))
     expect(PDF_THEME.hairline).toBe(token('line'))
     expect(PDF_THEME.rule).toBe(mix(token('line'), token('ink'), 0.06))
-  })
-
-  it('prints on white paper, the one documented exception', () => {
-    expect(PDF_THEME.paper).toBe('#ffffff')
   })
 })

@@ -45,10 +45,6 @@ def _sample_norms_file() -> NormsFile:
     )
 
 
-def test_get_empty_returns_none_and_zero(store):
-    assert store.get() == (None, 0)
-
-
 def test_seed_from_yaml_if_empty_seeds_then_idempotent(store):
     assert store.seed_from_yaml_if_empty() is True
     norms_file, version = store.get()

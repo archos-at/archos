@@ -43,34 +43,9 @@ describe('a card the answer placed itself', () => {
       answer.indexOf('Der Auftritt bleibt zulässig.')
     )
   })
-
-  test('never leaves its marker on screen as literal text', () => {
-    const { container } = render(
-      <AgentResponse content={'Die Steigung.\n\n[[card:1]]'} cards={[PLACED]} />
-    )
-
-    expect(readable(container)).not.toContain('[[card')
-    expect(screen.getByText('Platzierte Karte')).toBeInTheDocument()
-  })
-
-  test('is drawn exactly once — the fallback block must not repeat it', () => {
-    render(<AgentResponse content={'Die Steigung.\n\n[[card:1]]'} cards={[PLACED]} />)
-
-    expect(screen.getAllByText('Platzierte Karte')).toHaveLength(1)
-  })
 })
 
 describe('a card the answer did not place', () => {
-  test('lands in the fallback block after the prose', () => {
-    const { container } = render(
-      <AgentResponse content={'Die Steigung ist zu hoch.'} cards={[UNPLACED]} />
-    )
-
-    const answer = readable(container)
-    expect(answer.indexOf('Nachgestellte Karte')).toBeGreaterThan(
-      answer.indexOf('Die Steigung ist zu hoch.')
-    )
-  })
 
   test('shares an answer with a placed one without either being lost or doubled', () => {
     const { container } = render(

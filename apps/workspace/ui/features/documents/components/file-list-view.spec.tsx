@@ -181,11 +181,6 @@ describe('FileListView', () => {
       await user.click(screen.getByRole('button', { name: /relevance/i }))
       expect(rowNames()).toEqual(['Flucht.pdf', 'Statik.pdf'])
     })
-
-    it('has no relevance column in a plain listing', () => {
-      renderList()
-      expect(screen.queryByRole('button', { name: /relevance/i })).not.toBeInTheDocument()
-    })
   })
 
   it('lists a renamed document under its new name', () => {
@@ -226,19 +221,6 @@ describe('FileListView', () => {
 
       expect(screen.getByText('Approval')).toBeInTheDocument()
       expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
-    })
-
-    it('shows an agent draft’s state — triage must see what waits', () => {
-      renderList([
-        doc('Bericht.pdf', {
-          authoredBy: 'agent',
-          status: 'stored',
-          versionState: 'draft',
-          versionCount: 1,
-        }),
-      ])
-
-      expect(screen.getByTestId('document-version-badge')).toHaveTextContent('Draft')
     })
 
     it('has no Status column: what is in progress stands after the name, where „4 offen“ stands too', () => {

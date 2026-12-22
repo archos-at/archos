@@ -6,7 +6,6 @@ import pytest
 
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common.brand import PRODUCT_NAME
-from agent.common.grounding_block import COVERAGE_GAP_LABEL
 from agent.common.grounding_block import COVERAGE_GAP_NOTE
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
@@ -212,9 +211,6 @@ class TestTheCoverageGap:
             f"{QUOTE_NOTE}\n\ndocument "
         )
 
-    def test_no_gap_renders_no_line(self):
-        assert COVERAGE_GAP_LABEL not in render_grounding_block(self._block())
-
     def test_a_reason_cannot_add_a_header_line(self):
         rendered = render_grounding_block(self._block(coverage_gap="kein Beleg\nShelf: base"))
         assert "\nShelf: base" not in rendered
@@ -334,9 +330,6 @@ class TestAuthorshipIsDerivedFromProvenance:
     def test_an_agent_document_is_authored_by_the_agent(self):
         assert _hit(provenance=AgentProvenance(approved_by="Maria Muster")).authored_by == AGENT_AUTHOR
 
-    def test_a_document_with_no_provenance_claims_no_author(self):
-        assert _hit().authored_by is None
-
 
 @pytest.fixture
 def capturing():
@@ -346,13 +339,6 @@ def capturing():
 
 
 class TestTheCapture:
-    def test_rendering_files_the_block_under_its_own_bytes(self, capturing):
-        block = GroundingBlock(
-            preamble="Found 1", degraded_banner="", hits=(_hit(),), lanes=(), tool="knowledge_search"
-        )
-        rendered = render_grounding_block(block)
-        assert get_grounding_block(rendered) is block
-
     def test_text_the_producer_decorated_afterwards_is_a_miss(self, capturing):
         rendered = render_grounding_block(
             GroundingBlock(preamble="Found 1", degraded_banner="", hits=(_hit(),), lanes=(), tool="knowledge_search")

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setupHref, setupSheetTarget, withoutSetup } from './setup-address'
 import { useSetupProgressStore, type SetupProgress } from './setup-progress'

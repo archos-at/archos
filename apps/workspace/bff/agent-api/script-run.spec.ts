@@ -36,7 +36,7 @@ vi.mock('./script-run-design', () => ({
   designForRun: (...args: unknown[]) => designForRun(...args),
 }))
 
-const { offersScriptRun, runScript, scriptToolName } = await import('./script-run')
+const { offersScriptRun, runScript } = await import('./script-run')
 
 type Received = { type: string; tools?: string[]; input?: unknown; timeoutMs?: number }
 
@@ -104,10 +104,6 @@ describe('script-run, code mode for an outside agent', () => {
     expect(offersScriptRun({ actor: 'external_agent', credential: 'person', door: 'office' } as never)).toBe(true)
     expect(offersScriptRun({ actor: AGENT_KIND, credential: 'turn', door: 'office' } as never)).toBe(false)
     expect(offersScriptRun({ actor: 'external_agent', credential: 'person', door: 'platform' } as never)).toBe(false)
-  })
-
-  it('names each operation for the script with _ for -', () => {
-    expect(scriptToolName('project-list')).toBe('project_list')
   })
 
   it('hands the runner the declared names and answers a call with the operation run as the person', async () => {

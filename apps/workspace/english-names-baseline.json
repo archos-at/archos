@@ -15,7 +15,7 @@
   "bff/bim/query-schema.ts": 2,
   "bff/bim/rule-report.ts": 1,
   "bff/bim/rule-types.ts": 1,
-  "bff/bim/rules.spec.ts": 3,
+  "bff/bim/rules.spec.ts": 2,
   "bff/bim/rules.ts": 1,
   "bff/cache/index.spec.ts": 2,
   "bff/conversations/agent-answer-metadata.spec.ts": 1,

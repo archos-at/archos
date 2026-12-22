@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    When ARCHOS asks you something, a quick reply now always arrives. Until now,
+    an answer sent in the moment the question appeared could be refused.

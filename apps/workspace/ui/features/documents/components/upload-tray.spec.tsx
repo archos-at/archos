@@ -14,7 +14,6 @@ vi.mock('@/adapters/api/upload-screening-client', () => ({
   releaseQuarantinedDocument: (documentId: string) => releaseQuarantinedDocument(documentId),
 }))
 import type { TrackedFile } from '../types'
-import { PRODUCT_NAME } from '@/lib/brand'
 import { filesCopy } from '@/i18n/namespaces/files'
 
 const EN_CRASHED = filesCopy.messages.en.ingestFailure.crashed
@@ -36,11 +35,6 @@ function renderTray(files: TrackedFile[], overrides: Partial<Parameters<typeof U
 const track = () => screen.getByTestId('upload-tray-track')
 
 describe('UploadTray', () => {
-  it('renders nothing when there is nothing to report', () => {
-    renderTray([])
-    expect(screen.queryByTestId('upload-tray')).toBeNull()
-  })
-
   describe('honest progress', () => {
     it('states a real percentage only while bytes are actually moving', () => {
       renderTray([tracked({ uploadStartedAt: 1, bytesUploaded: 1_000_000 })])
@@ -127,17 +121,6 @@ describe('UploadTray', () => {
   })
 
   describe('what the header says', () => {
-    it('names the phase in the user’s terms, not the backend’s', () => {
-      const { rerender } = renderTray([tracked({ uploadStartedAt: 1 })])
-      expect(screen.getByText('Uploading 1 document')).toBeDefined()
-
-      rerender(<UploadTray files={[tracked({ status: 'ingesting' })]} onRetry={vi.fn()} />)
-      expect(screen.getByText(`${PRODUCT_NAME} is reading 1 document`)).toBeDefined()
-
-      rerender(<UploadTray files={[tracked({ status: 'success' })]} onRetry={vi.fn()} />)
-      expect(screen.getByText('1 document added')).toBeDefined()
-    })
-
     it('separates what landed from what did not', () => {
       renderTray([
         tracked({ id: 'a', status: 'success' }),
@@ -194,11 +177,6 @@ describe('UploadTray', () => {
     it('offers no labelled retry for a failure a retry would only repeat', () => {
       renderTray([tracked({ status: 'failed', errorMessage: 'refused', retryable: false })])
       expect(screen.queryByTestId('upload-row-retry')).toBeNull()
-    })
-
-    it('carries the size on the status line of a file that is still moving', () => {
-      renderTray([tracked({ fileSize: 4_800_000, uploadStartedAt: 1, bytesUploaded: 1_200_000 })])
-      expect(screen.getByTestId('upload-row')).toHaveTextContent(/25%\s*·\s*4[.,]8 MB/)
     })
   })
 

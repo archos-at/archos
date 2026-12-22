@@ -46,11 +46,6 @@ describe('SetupRailEntry', () => {
 })
 
 describe('SetupResumeCard', () => {
-  it('shows nothing without an unfinished setup', () => {
-    render(<SetupResumeCard projectId="p1" />)
-    expect(screen.queryByTestId('setup-resume-card')).toBeNull()
-  })
-
   it('shows only the setup of the chat’s own project, and none outside a project', () => {
     publish('p2', QUESTIONS)
     const { unmount } = render(<SetupResumeCard projectId="p1" />)

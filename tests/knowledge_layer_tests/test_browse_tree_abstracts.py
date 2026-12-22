@@ -39,13 +39,6 @@ def test_an_abstract_sits_under_its_folders_head_and_a_stale_one_says_so():
     assert "      About: Bescheide. (stale, written 2026-09-01)" in lines
 
 
-def test_no_abstracts_is_the_tier_zero_tree():
-    cards = folder_cards(file_rows(DOCS), root=None)
-
-    assert render_tree(cards, total_rows=2) == render_tree(cards, total_rows=2, abstracts={})
-    assert "About:" not in render_tree(cards, total_rows=2)
-
-
 @pytest.fixture
 def scope(monkeypatch):
     monkeypatch.setattr(

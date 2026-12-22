@@ -136,10 +136,6 @@ describe('the override seam', () => {
     expect(branding.disclaimer).toBe(PLATFORM_DOCUMENT_BRANDING.copy.de.disclaimer)
   })
 
-  it('is null when nothing is stored, which is every organization today', async () => {
-    expect(await loadOrganizationBrandingOverride('org_1')).toBeNull()
-  })
-
   it('does not read anything for a deployment with no organization', async () => {
     expect(await loadOrganizationBrandingOverride(null)).toBeNull()
     expect(getOrgSettings).not.toHaveBeenCalled()

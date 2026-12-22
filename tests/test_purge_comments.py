@@ -35,12 +35,6 @@ def test_a_docstring_sharing_a_line_with_code_is_kept(tmp_path):
     assert out == text
 
 
-def test_a_docstring_only_body_becomes_an_ellipsis(tmp_path):
-    out = _purge(tmp_path, "d.py", 'def f():\n    """Only."""\n\n\nclass C:\n    """Doc."""\n    X = 1\n')
-    ast.parse(out)
-    assert "    ..." in out and '"""' not in out and "X = 1" in out
-
-
 def test_a_module_docstring_sharing_its_line_keeps_the_code_after_it(tmp_path):
     for text in ['"""Doc."""; X = 1\n', '"""\U0001f407\U0001f407\U0001f407"""; X = 1\n']:
         out = _purge(tmp_path, "e.py", text)

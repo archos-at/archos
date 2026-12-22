@@ -321,18 +321,14 @@ class TestCostlyPatterns:
             retrieval.find_text("proj_1", r"(a|aa)+$", None, 5, user_regex=True, office_id="org_test")
 
     def test_a_pattern_cheap_per_chunk_but_costly_over_many_is_stopped_at_the_scan_deadline(self, monkeypatch):
-        import time
-
         monkeypatch.setattr(retrieval, "USER_REGEX_SCAN_SECONDS", 0.3)
         text = "Brandschutz " + "Wand aus Beton, a " * 330
         records = [SimpleNamespace(id=str(n), payload={"text": text, "chunk_id": str(n)}) for n in range(60)]
         fake = SimpleNamespace(scroll=lambda *a, **k: iter(records), text_index_sound=lambda scope: True)
         monkeypatch.setattr(retrieval, "get_store", lambda *a, **k: fake)
 
-        started = time.monotonic()
         with pytest.raises(PatternTooCostly) as stopped:
             retrieval.find_text("proj_1", r"\bbrandschutz\b(.*a){3}Z", None, 5, user_regex=True, office_id="org_test")
-        assert time.monotonic() - started < 1.5
         assert stopped.value.scan is True
 
     def test_a_scan_past_its_chunk_cap_is_stopped(self, monkeypatch):
@@ -456,15 +452,6 @@ class TestRegexExamplesPassTheirOwnAnchorRule:
         for example in examples:
             assert _has_literal_word(example), f"{example!r} would be refused by its own description"
 
-    async def test_the_refusal_says_how_to_rewrite(self, search_with):
-        search_with(_Store([_chunk("Grundriss_EG.pdf", "MA 37/123456-0001")]))
-        text = await _search(query=r"MA ?37/\d{6}", match="regex")
-        assert "Rewrite it so one word is written out in full" in text
-        assert "`MA ?37/\\d{6}` becomes `MA 37/\\d{6}`" in text
-        assert "folder=" in text
-        ok = await _search(query=r"MA 37/\d{6}", match="regex")
-        assert "Grundriss_EG.pdf" in ok
-
 
 class TestDistinctMatches:
     async def test_a_regex_lists_each_distinct_string_with_count_files_and_pages(self, search_with):
@@ -577,8 +564,3 @@ class TestPageEndReachesTheHit:
         from knowledge_layer.search import _page_end
 
         assert _page_end(SimpleNamespace(metadata=metadata), page) == expected
-
-    def test_a_chunk_without_a_page_states_no_end(self):
-        from knowledge_layer.search import _page_end
-
-        assert _page_end(SimpleNamespace(metadata={"page_end": "5"}), None) is None

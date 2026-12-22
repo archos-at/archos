@@ -91,11 +91,6 @@ describe('audit schema coverage', () => {
     expect(new Set(AUDIT_ACTIONS).size).toBe(AUDIT_ACTIONS.length)
   })
 
-  it('covers the actions reported by issues #255 and #256', () => {
-    expect(AUDIT_ACTIONS).toContain('resource.shared')
-    expect(AUDIT_ACTIONS).toContain('resource.ownership.escalated')
-  })
-
   it('gives document.generated its own action, with what produced it as a target', () => {
     const generated = REGISTRY['document.generated']
     expect(generated.targets.map((target) => target.type)).toEqual([

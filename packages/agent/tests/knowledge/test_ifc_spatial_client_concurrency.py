@@ -149,13 +149,14 @@ def test_the_second_question_about_one_building_does_not_queue_behind_another_pa
 
     release = threading.Event()
     parsing = threading.Event()
+    held_to_the_end = []
     real_call = tools_module.call
 
     def instrumented(tools: Any, name: str, args: dict[str, Any]) -> Any:
         result = real_call(tools, name, args)
         if name == "open_model" and threading.current_thread().name == "langsam":
             parsing.set()
-            release.wait(20)
+            held_to_the_end.append(not release.wait(20))
         return result
 
     monkeypatch.setattr(tools_module, "call", instrumented)
@@ -163,9 +164,8 @@ def test_the_second_question_about_one_building_does_not_queue_behind_another_pa
     blocker.start()
     try:
         assert parsing.wait(20)
-        started = time.perf_counter()
         assert engine.open_model(ORGANISATION, _source("a")) == known
-        assert time.perf_counter() - started < 1.0
+        assert held_to_the_end == [], "the known model was answered only after the other parse gave up"
     finally:
         release.set()
         blocker.join(60)

@@ -92,12 +92,6 @@ class TestDrawingReading:
         assert change.annotations_removed == ("3,20",)
         assert change.added_lines == () and change.removed_lines == ()
 
-    def test_the_same_reading_is_no_change(self) -> None:
-        room = {"object": "Wohnraum", "property": "Fläche", "value": "24,5", "unit": "m²"}
-        older = [_drawing("1", [room], ["2,50"], summary="Grundriss.")]
-        newer = [_drawing("1", [room], ["2,50"], summary="Ein Grundriss des Erdgeschosses.")]
-        assert diff_revisions(older, newer).pages == ()
-
 
 class TestTitleBlock:
     def test_index_and_date_moved(self) -> None:

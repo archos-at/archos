@@ -144,9 +144,3 @@ def test_the_oib_n_questions_must_not_share_one_ranking(report):
     assert len(set(vector)) == len(vector), (
         "the vector channel returned identical rankings for different guidelines" + _diff(report)
     )
-
-
-def test_rankings_are_deterministic(entries, report):
-    first = [result.ranked for result in report.results]
-    second = [result.ranked for result in overview.run(entries).results]
-    assert first == second

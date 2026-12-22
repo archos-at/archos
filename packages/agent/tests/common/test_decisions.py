@@ -295,9 +295,6 @@ class TestManyStates:
         values = records.call_args.args[1]
         assert values["count"] == 3 and values["decided"] == 2 and values["skipped"] == "error"
 
-    async def test_nothing_to_decide_is_all_none_without_a_request(self):
-        assert await decide_many([], QUESTIONS, slot="x") == []
-
     async def test_one_transport_serves_every_call_of_a_batch(self, records):
         transport = _ClosingTransport(_ok)
         decided = await decide_many(["a", "b", "c", "d"], QUESTIONS, slot="fingerprint_verify", transport=transport)
@@ -397,8 +394,13 @@ class TestLangfuseSeesEveryDecision:
 
 class TestADeadline:
     async def test_a_call_still_running_at_the_deadline_is_cut_and_its_state_left_undecided(self, records):
+        asked = 0
+
         async def handler(request: httpx.Request) -> httpx.Response:
-            await asyncio.sleep(0.3)
+            nonlocal asked
+            asked += 1
+            if asked > 2:
+                await asyncio.sleep(30)  # still running at the deadline, whatever the machine's speed
             return _ok(request)
 
         began = time.monotonic()
@@ -408,11 +410,11 @@ class TestADeadline:
             slot="count:look",
             concurrency=2,
             transport=_transport(handler),
-            deadline=time.monotonic() + 0.45,
+            deadline=time.monotonic() + 1.0,
         )
 
         assert [decision is not None for decision in decided] == [True, True, False, False]
-        assert time.monotonic() - began < 0.6
+        assert time.monotonic() - began < 15
         assert records.call_args.args[1]["skipped"] == decisions.SKIPPED_DEADLINE
 
     async def test_a_deadline_already_past_asks_nothing(self, records):

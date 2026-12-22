@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { TaskTemplateView } from '@/lib/task-templates/wire'
 import { draftFromTemplate } from './template-draft'

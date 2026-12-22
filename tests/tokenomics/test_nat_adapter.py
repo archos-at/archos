@@ -38,12 +38,6 @@ def test_extract_subagent_type(raw, expected):
     assert _extract_subagent_type(raw) == expected
 
 
-def test_extract_subagent_type_none():
-    assert _extract_subagent_type(None) is None
-    assert _extract_subagent_type({}) is None
-    assert _extract_subagent_type("no marker here") is None
-
-
 def test_build_task_windows_closes_pairs():
     steps = [
         _payload(
@@ -60,33 +54,6 @@ def test_build_task_windows_closes_pairs():
     assert wins[0].subagent_type == "planner-agent"
     assert wins[0].start_ts == 10.0
     assert wins[0].end_ts == 20.0
-
-
-def test_build_task_windows_string_input():
-    steps = [
-        _payload(
-            "TOOL_START",
-            1.0,
-            uuid="u",
-            name="task",
-            data={"input": "{'subagent_type': 'researcher-agent'}"},
-        ),
-        _payload("TOOL_END", 2.0, uuid="u", name="task"),
-    ]
-    wins = _build_task_windows(steps)
-    assert len(wins) == 1
-    assert wins[0].phase == PHASE_RESEARCHER
-
-
-def test_infer_phase_orchestrator_outside_windows():
-    wins = [_TaskWindow(uuid="a", subagent_type="planner-agent", start_ts=10.0, end_ts=20.0)]
-    assert _infer_phase(5.0, wins) == PHASE_ORCHESTRATOR
-    assert _infer_phase(25.0, wins) == PHASE_ORCHESTRATOR
-
-
-def test_infer_phase_inside_window():
-    wins = [_TaskWindow(uuid="a", subagent_type="planner-agent", start_ts=10.0, end_ts=20.0)]
-    assert _infer_phase(15.0, wins) == PHASE_PLANNER
 
 
 def test_infer_phase_first_match_wins_on_overlap():

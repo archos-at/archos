@@ -276,10 +276,6 @@ def test_a_backend_fixture_runs_the_ui_specs_that_read_it(mod):
     assert mod.decide_ui(changed, READERS)[:2] == ("select", list(READERS))
 
 
-def test_a_change_no_ui_spec_reads_runs_no_ui_spec(mod):
-    assert mod.decide_ui(["packages/agent/src/agent/common/llm_factory.py"], READERS)[0] == "none"
-
-
 def test_every_spec_bun_runs_is_one_the_selection_sees(mod):
     tracked = mod._names("ls-files", "--", f"{mod.UI}*.spec.*", f"{mod.UI}*.test.*")
     specs = [path.removeprefix(mod.UI) for path in tracked if not path.startswith(f"{mod.UI}e2e/")]

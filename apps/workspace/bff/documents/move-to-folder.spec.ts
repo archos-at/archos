@@ -295,19 +295,6 @@ describe('moveDocumentToFolder across a restriction (ADR-0087)', () => {
     expect(db.updates).toHaveLength(0)
   })
 
-  it('leaves the declaration of a document that crosses a restriction to its placement', async () => {
-    vi.mocked(getProjectFolderAccess).mockResolvedValueOnce(
-      access({ collectionFor: (id) => (id === 'f-locked' ? 'proj_1_r0123456789ab' : 'proj_1') })
-    )
-    db.selects = [[DOCUMENT], [{ id: 'f-locked', path: 'Verträge' }]]
-
-    const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'f-locked' }, SESSION)
-
-    expect(result.ok).toBe(true)
-    expect(placeProjectDocuments).toHaveBeenCalledWith('org-1', 'proj-1')
-    expect(declareDocuments).not.toHaveBeenCalled()
-  })
-
   it('refuses to move an IFC model into a restricted folder, with a 409', async () => {
     vi.mocked(getProjectFolderAccess).mockResolvedValueOnce(
       access({ collectionFor: (id) => (id === 'f-locked' ? 'proj_1_r0123456789ab' : 'proj_1') })
@@ -379,6 +366,8 @@ describe('moveDocumentToFolder across a restriction: the row first, placement ch
     const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'f-locked' }, SESSION)
 
     expect(order).toEqual(['place after 1 writes'])
+    expect(placeProjectDocuments).toHaveBeenCalledWith('org-1', 'proj-1')
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(result).toEqual({
       ok: true,

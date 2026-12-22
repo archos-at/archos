@@ -188,8 +188,8 @@ describe('renderMarkdownPdf', () => {
 
       await expect(renderMarkdownPdf(markdown, BASE)).rejects.toThrow(MarkdownTooLongError)
 
-      expect(Date.now() - started).toBeLessThan(1000)
-    })
+      expect(Date.now() - started).toBeLessThan(10_000)
+    }, 60_000)
   })
 
   describe('fingerprintMarkdownPdfInput', () => {

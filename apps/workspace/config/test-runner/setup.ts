@@ -8,7 +8,7 @@ import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 // DOM setup costs ~0.17 s per file (measured 2026-10-22 on empty specs).
 const hasDom = typeof document !== 'undefined'
 if (hasDom) await import('@testing-library/jest-dom/vitest')
-const server = hasDom ? (await import('../../tests/mocks/server')).server : null
+if (hasDom) (await import('@testing-library/react')).configure({ asyncUtilTimeout: 10_000 })
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
   AuthKitProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -261,18 +261,16 @@ Number.prototype.toLocaleString = function (
 refuseNetwork()
 
 beforeAll(() => {
+  refuseNetwork()
   localStorageMock.clear()
   sessionStorageMock.clear()
-  return server?.listen({ onUnhandledRequest: 'bypass' })
 })
 
 afterEach(() => {
-  server?.resetHandlers()
   resetHoverPopovers()
 })
 
 afterAll(async () => {
   vi.unstubAllEnvs()
-  server?.close()
   await (globalThis as { happyDOM?: { abort(): Promise<void> } }).happyDOM?.abort()
 })

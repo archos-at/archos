@@ -77,11 +77,6 @@ describe('GET /api/platform/citation-health', () => {
     isOwner.value = false
   })
 
-  it('rejects non-owners with 403', async () => {
-    expect((await GET(request())).status).toBe(403)
-    expect(getCitationHealth).not.toHaveBeenCalled()
-  })
-
   it('passes the scope through to the service: range, organizations, projects', async () => {
     isOwner.value = true
     const res = await GET(

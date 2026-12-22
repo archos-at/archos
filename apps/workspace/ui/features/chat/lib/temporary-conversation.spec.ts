@@ -95,14 +95,3 @@ describe('a switch while the create is in flight', () => {
     stop()
   })
 })
-
-describe('a stored chat', () => {
-  it('is switched with one PATCH and the store takes the server’s answer', async () => {
-    markConversationOnServer('c-1')
-    fetchMock.mockResolvedValueOnce(Response.json({ id: 'c-1', temporary: true }))
-    setConversationTemporary('c-1', true)
-    expect(stored()).toBeFalsy()
-    await vi.waitFor(() => expect(stored()).toBe(true))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-})

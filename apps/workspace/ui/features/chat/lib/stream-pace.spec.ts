@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import {

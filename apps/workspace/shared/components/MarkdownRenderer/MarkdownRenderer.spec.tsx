@@ -234,13 +234,10 @@ describe('MarkdownRenderer', () => {
 
   describe('the streaming stabilizer is linear in the length of a line', () => {
     test('a long run of whitespace under a table does not stall the stabilizer', () => {
-      const content = `| Bauteil | REI |\n${'\t'.repeat(32_000)}|\n`
+      const content = (tabs: number) => `| Bauteil | REI |\n${'\t'.repeat(tabs)}|\n`
+      const stabilizingTime = (tabs: number) => elapsedMs(() => stabilizeStreamingMarkdown(content(tabs)))
 
-      const started = performance.now()
-      stabilizeStreamingMarkdown(content)
-      const elapsed = performance.now() - started
-
-      expect(elapsed).toBeLessThan(200)
+      expect(growthRatio(stabilizingTime, { size: 4_000 })).toBeLessThan(LINEAR_BOUND)
     })
 
     test('a real delimiter row is still recognised, so the table is not escaped', () => {

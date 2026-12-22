@@ -4,7 +4,7 @@ import { ChatThinking } from './ChatThinking'
 import { useLayoutStore } from '@/features/layout/store'
 import { storedStep } from '@/test-utils/wire-v2-steps'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { createStep, header, oibSources, tEn } from './chat-thinking.fixtures'
+import { createStep, header, tEn } from './chat-thinking.fixtures'
 
 const motionPref = vi.hoisted(() => ({ reduced: false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => motionPref.reduced }))
@@ -170,31 +170,6 @@ describe('ChatThinking', () => {
 
       expect(header().getByText('Waiting for response')).toBeInTheDocument()
       expect(screen.queryByText('Interrupted')).not.toBeInTheDocument()
-    })
-
-    test('isThinking takes priority over isWaiting', () => {
-      const steps = [createStep()]
-
-      render(<ChatThinking steps={steps} isThinking={true} isWaiting={true} />)
-
-      expect(screen.getByText('Working on a response …')).toBeInTheDocument()
-      expect(screen.queryByText('Waiting for response')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('header label roll', () => {
-    const withSources = (n: number) => [
-      oibSources(Array.from({ length: n }, (_, i) => ({ name: `OIB-RL_${i + 1}.pdf`, detail: 'p.1' }))),
-    ]
-    const labels = (container: HTMLElement) =>
-      Array.from(container.querySelectorAll('[data-derivation-label]'))
-
-    test('the plural is worded for one source and for several', () => {
-      const { container, rerender } = render(<ChatThinking steps={withSources(1)} isThinking={false} />)
-      expect(labels(container)[0]).toHaveTextContent(/^Trace · 1 source$/)
-
-      rerender(<ChatThinking steps={withSources(2)} isThinking={false} />)
-      expect(labels(container).at(-1)).toHaveTextContent(/^Trace · 2 sources$/)
     })
   })
 })

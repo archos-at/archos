@@ -40,13 +40,6 @@ def test_the_request_carries_exactly_the_payload_keys():
     assert params == {f.name for f in fields(JobRequest)}
 
 
-def test_the_request_reads_who_the_job_runs_for():
-    request = _request(usage_context={"identity": {"organization_id": "org-a", "project_id": "p-1"}}, run_id="r-1")
-
-    assert (request.organization_id, request.identity["project_id"], request.expect_run) == ("org-a", "p-1", True)
-    assert _request().identity == {} and _request().expect_run is False
-
-
 @pytest.fixture
 def statuses(monkeypatch) -> list[str]:
     written: list[str] = []

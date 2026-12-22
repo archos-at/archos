@@ -7,7 +7,6 @@ from datetime import timedelta
 
 from sqlalchemy import text
 
-from agent_host.jobs.checkpoint_retention import _cutoff_iso
 from agent_host.jobs.checkpoint_retention import reap_idle_threads
 from agent_host.jobs.event_store import EventStore
 
@@ -54,11 +53,6 @@ def test_reaps_only_idle_threads(tmp_path):
             assert "fresh" in remaining, f"{table} lost the active thread"
 
 
-def test_noop_without_dsn():
-    assert reap_idle_threads(None, retention_seconds=100) == 0
-    assert reap_idle_threads("", retention_seconds=100) == 0
-
-
 def test_noop_when_no_tables(tmp_path):
     dsn = f"sqlite:///{tmp_path / 'empty.db'}"
     assert reap_idle_threads(dsn, retention_seconds=100) == 0
@@ -68,9 +62,3 @@ def test_noop_when_retention_disabled(tmp_path):
     dsn = f"sqlite:///{tmp_path / 'ckpt.db'}"
     _setup(dsn)
     assert reap_idle_threads(dsn, retention_seconds=0) == 0
-
-
-def test_cutoff_is_chronological():
-    now = datetime(2026, 7, 23, tzinfo=UTC)
-    cutoff = _cutoff_iso(86400, now=now)
-    assert cutoff == (now - timedelta(days=1)).isoformat()

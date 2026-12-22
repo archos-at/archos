@@ -236,10 +236,6 @@ describe('score', () => {
 })
 
 describe('healthCaveat', () => {
-  it('is null when there is nothing an answer needs to qualify', () => {
-    expect(healthCaveat(validateModel(index([element()])))).toBeNull()
-  })
-
   it('states how many elements a per-storey answer leaves out', () => {
     const health = validateModel(
       index([element(), element({ expressId: 22, globalId: '0GridFixture00Wall0002', containerKind: null, storeyGlobalId: null })])

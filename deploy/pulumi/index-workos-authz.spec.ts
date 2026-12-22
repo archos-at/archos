@@ -44,10 +44,6 @@ describe("WorkOS authorization rollout runs with the deploy", () => {
     );
   }, 120_000);
 
-  it("no longer carries folder grants over: both stacks finished the carry-over, and every later run was a no-op", () => {
-    expect(commands.has("grid-app-folder-grants")).toBe(false);
-  });
-
   it("never makes the frontend wait on WorkOS", () => {
     expect(graph.waitsOn(DEPLOYMENT, "frontend", JOB, "grid-app-authz-catalog")).toBe(false);
   });

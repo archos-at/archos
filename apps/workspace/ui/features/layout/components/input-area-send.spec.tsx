@@ -293,14 +293,6 @@ describe('InputArea', () => {
       })
     })
 
-    test('a plain message in the normal state stays the one-argument fast path', async () => {
-      render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-
-      await send('Wie breit muss der Fluchtweg sein?')
-
-      expect(mockSendMessage).toHaveBeenCalledWith('Wie breit muss der Fluchtweg sein?')
-    })
-
     test('a message about a selected part of an answer sends that part and takes it out of the composer', async () => {
       mockComposerExcerpt = { conversationId: 'session-1', messageId: 'a1', text: 'höchstens 40 m' }
       mockSendMessage.mockReturnValue(true)
@@ -486,18 +478,5 @@ describe('InputArea', () => {
       await waitFor(() => expect(mockSendMessage).toHaveBeenCalled())
       expect(String(mockSendMessage.mock.calls[0]?.[0])).toBe('Was gilt allgemein?')
     })
-
-    test('sends immediately when nothing is in flight', async () => {
-      const user = userEvent.setup()
-      withSessionFiles(ready)
-      render(<InputArea isAuthenticated={true} />)
-
-      await user.click(composer())
-      await user.keyboard('Ganz normale Frage{Enter}')
-
-      await waitFor(() => expect(mockSendMessage).toHaveBeenCalled())
-      expect(screen.queryByTestId('composer-held-for-upload')).not.toBeInTheDocument()
-    })
   })
-
 })

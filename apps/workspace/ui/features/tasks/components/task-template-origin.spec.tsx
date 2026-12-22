@@ -57,9 +57,4 @@ describe('where a task’s instructions come from', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith(back))
     expect(updateJob).toHaveBeenCalledWith('p1', 't1', { followTemplate: true })
   })
-
-  test('a task from no template shows nothing', () => {
-    render(<TaskTemplateOrigin projectId="p1" task={{ ...task, template: null }} canManage onChanged={vi.fn()} onEdit={vi.fn()} />)
-    expect(screen.queryByTestId('task-template-origin')).toBeNull()
-  })
 })

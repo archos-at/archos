@@ -52,41 +52,7 @@ function show(shelf: Shelf, inFolder: boolean): HTMLElement {
   return screen.getByTestId(BAND[shelf])
 }
 
-function skeleton(band: HTMLElement): string[] {
-  const of = (element: Element | null | undefined, name: string): string => (element ? `${name}: ${element.className}` : `${name}: none`)
-  const row = within(band).queryByTestId('files-tool-row')
-  const line = band.nextElementSibling?.querySelector('[data-testid="section-place-line"]')
-  return [
-    of(band, 'band'),
-    of(band.querySelector('header'), 'header'),
-    of(within(band).queryByTestId('page-header-crumb'), 'crumb'),
-    of(band.querySelector('h1'), 'title'),
-    of(band.querySelector('[data-slot="page-header-title-line"]'), 'title line'),
-    of(row, 'tool row'),
-    of(row?.firstElementChild, 'tools'),
-    `tool row after the header: ${row?.previousElementSibling?.tagName ?? 'none'}`,
-    of(line?.parentElement, 'path line'),
-  ]
-}
-
 describe('the three shelves share one head (ShelfHead)', () => {
-  for (const inFolder of [false, true]) {
-    it(`draws the project Ablage, the Bürobibliothek and Meine Ablage alike on a desktop ${inFolder ? 'inside a folder' : 'at the top level'}`, () => {
-      const heads = (['project', 'office', 'personal'] as const).map((shelf) => {
-        const band = show(shelf, inFolder)
-        const shape = skeleton(band)
-        document.body.innerHTML = ''
-        return shape
-      })
-      expect(heads[1]).toEqual(heads[0])
-      expect(heads[2]).toEqual(heads[0])
-      expect(heads[0]).toContain('tool row after the header: HEADER')
-      expect(heads[0].find((entry) => entry.startsWith('tool row:'))).toMatch(/\bmt-6\b.*\bh-9\b/)
-      expect(heads[0].includes('path line: none')).toBe(!inFolder)
-      expect(heads[0].includes('crumb: none')).toBe(false)
-    })
-  }
-
   it('Meine Ablage stands still in a folder: its crumb, its title and count, its tool row, the folder on the path line under the head', () => {
     const band = show('personal', true)
     expect(within(band).getByTestId('page-header-crumb')).toHaveTextContent(/^Personal · Only you$/)

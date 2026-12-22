@@ -50,20 +50,6 @@ describe('RailChatList — a chat on its way to a name, and a list on its way fr
   const provisional = (over: Partial<RailChats['items'][number]> = {}): RailChats =>
     chats({ items: [{ id: 'c1', title: 'Wie viele Stellplätze', provisional: true, href: '/app/personal/chat?session=c1', current: true, ...over }] })
 
-  test('the first line stands in a quieter ink until the name arrives, then the name takes the same row', () => {
-    const { rerender } = render(<RailChatList chats={provisional()} />)
-    const link = screen.getByRole('link', { name: 'Wie viele Stellplätze' })
-    const title = link.querySelector('[data-provisional]')
-    expect(title).toHaveClass('text-subtle', 'truncate')
-
-    rerender(<RailChatList chats={provisional({ title: 'Stellplatznachweis', provisional: false })} />)
-
-    const named = screen.getByRole('link', { name: 'Stellplatznachweis' })
-    expect(named).toBe(link)
-    expect(named.querySelector('[data-provisional]')).toBeNull()
-    expect(named).toHaveClass('h-8')
-  })
-
   test('a first line that settles without a name keeps its element: only the ink changes, nothing blinks', () => {
     const { rerender } = render(<RailChatList chats={provisional()} />)
     const before = screen.getByText('Wie viele Stellplätze')
@@ -105,21 +91,5 @@ describe('RailChatList — the open chat’s sheet', () => {
     const sections = [railActivePillId(false, 'personal'), railActivePillId(false, 'project'), railActivePillId(true, 'personal'), railActivePillId(true, 'project')]
     expect(pill.getAttribute('data-pill-id')).toBeTruthy()
     expect(sections).not.toContain(pill.getAttribute('data-pill-id'))
-  })
-})
-
-describe('RailChatList — a chat that joins the list', () => {
-  test('fades in at the top while the chats that were there keep their faces', () => {
-    const { rerender } = render(<RailChatList chats={chats()} />)
-    const older = screen.getByRole('link', { name: 'Stellplatznachweis' }).closest('li')!
-    rerender(
-      <RailChatList
-        chats={chats({ items: [{ id: 'c2', title: 'Abstandsflächen', href: '/app/projects/p1/chat?session=c2', current: true }, ...chats().items] })}
-      />
-    )
-    const joined = screen.getByRole('link', { name: 'Abstandsflächen' }).closest('li')!
-    expect(Number(joined.style.opacity)).toBeLessThan(0.01)
-    expect(older.style.opacity).toMatch(/^1?$/)
-    expect(screen.getByRole('link', { name: 'Stellplatznachweis' }).closest('li')).toBe(older)
   })
 })

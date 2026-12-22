@@ -118,16 +118,6 @@ describe('ProjectChatClient ?session= hydration', () => {
     expect(chatState.selectConversation).toHaveBeenCalledWith('conv-job')
   })
 
-  test('selects an ordinary same-project conversation', () => {
-    const thread = conversation({ id: 'conv-3' })
-    chatState.conversations = [thread]
-    mockSearchParams = new URLSearchParams('session=conv-3')
-
-    render(<ProjectChatClient {...clientProps} />)
-
-    expect(chatState.selectConversation).toHaveBeenCalledWith('conv-3')
-  })
-
   test('never activates another project’s session (UX-8)', () => {
     chatState.conversations = [conversation({ id: 'conv-other', projectId: 'p2' })]
     mockSearchParams = new URLSearchParams('session=conv-other')

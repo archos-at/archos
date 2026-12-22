@@ -190,12 +190,6 @@ def test_a_comment_that_names_a_tool_is_still_prose(checker, repo):
     assert checker.measure(repo, ["w.yml"]) == {"w.yml": 3}
 
 
-def test_a_config_tool_directive_counts_as_prose_in_code(checker, repo):
-    _add(repo, "a.py", "# shellcheck disable=SC2086\n# zizmor: ignore[x]\n# Run actionlint before merging.\nx = 1\n")
-    _add(repo, "b.ts", "// shellcheck disable=SC2086\n// Run shellcheck in CI.\nexport const x = 1\n")
-    assert checker.measure(repo, ["a.py", "b.ts"]) == {"a.py": 3, "b.ts": 2}
-
-
 def test_the_area_and_date_lines_are_free_only_in_a_release_note(checker, repo):
     text = "---\n# area: projects\n# date: 2026-12-03\nfeatures:\n  - x\n"
     _add(repo, "releasenotes/notes/a-0123456789abcdef.yaml", text)
@@ -204,16 +198,6 @@ def test_the_area_and_date_lines_are_free_only_in_a_release_note(checker, repo):
         "releasenotes/notes/a-0123456789abcdef.yaml": 0,
         "other/a.yaml": 2,
     }
-
-
-def test_a_byte_order_mark_does_not_hide_the_first_comment(checker, repo):
-    _add(repo, "bom.yaml", "\ufeff# one\nrun: |\n  # shell\nk: 1\n")
-    assert checker.measure(repo, ["bom.yaml"]) == {"bom.yaml": 1}
-
-
-def test_lines_break_where_the_yaml_scanner_breaks_them(checker, repo):
-    _add(repo, "ls.yaml", "a: 1\u2028b: 2\u2028c: |\n  # shell\n# counted\u2028# also\n")
-    assert checker.measure(repo, ["ls.yaml"]) == {"ls.yaml": 2}
 
 
 def test_toml_quotes_in_a_comment_or_a_one_line_string_open_nothing(checker, repo):

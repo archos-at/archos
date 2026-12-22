@@ -279,13 +279,6 @@ describe('ProfileStep', () => {
       expect(reason).not.toMatch(/Anzahl|Geschoße|Fluchtniveau|Grenze/u)
     })
 
-    it('keeps each existing → planned pair on one line', () => {
-      setup(PROFILE_CLASS_SHIFT)
-      const pairs = within(screen.getByTestId('profile-class-reason')).getAllByTestId('profile-class-change')
-      expect(pairs.map((pair) => pair.textContent)).toEqual(['3 → 4', '6.4 m → 9.2 m'])
-      for (const pair of pairs) expect(pair).toHaveClass('whitespace-nowrap')
-    })
-
     it('still says OIB-RL 2.3 applies when a GK 5 becomes a high-rise, then names the limit crossed', () => {
       setup(PROFILE_HIGH_RISE_SHIFT)
       const card = within(screen.getByTestId('profile-class'))
@@ -464,11 +457,6 @@ describe('ProfileStep', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Resolve it in the questions' }))
     expect(onGoTo).toHaveBeenCalledWith('questions')
     expect(screen.queryByRole('button', { name: /Use 7 for/ })).toBeNull()
-  })
-
-  it('has no contradiction line when none is open', () => {
-    setup(PROFILE_CONFIRMED)
-    expect(screen.queryByTestId('profile-contradictions')).toBeNull()
   })
 
   it('lets a reader look without deciding', () => {

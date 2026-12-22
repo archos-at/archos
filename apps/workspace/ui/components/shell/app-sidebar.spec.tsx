@@ -80,19 +80,6 @@ describe('the inbox bell stands beside the person, for a reader who may reach th
 })
 
 describe('AppSidebar - click-dummy IA (FB-9/FB-10)', () => {
-  test('Members, Research, Knowledge and History no longer appear in the nav', () => {
-    render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
-    expect(screen.queryByText('Members')).not.toBeInTheDocument()
-    expect(screen.queryByText('Research')).not.toBeInTheDocument()
-    expect(screen.queryByText('Knowledge')).not.toBeInTheDocument()
-    expect(screen.queryByText('History')).not.toBeInTheDocument()
-  })
-
-  test('lists no Overview row: the project hub is reached from the project picker', () => {
-    render(<AppSidebar {...baseProps} />)
-    expect(screen.queryByText('Overview')).not.toBeInTheDocument()
-  })
-
   test('Chat links to a FRESH chat (?new=1), not the last thread', () => {
     render(<AppSidebar {...baseProps} />)
     const links = screen
@@ -361,11 +348,5 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     renderWith(chats({ items: chats().items.map((chat) => ({ ...chat, current: false })), chatOpen: true }))
     await userEvent.setup().click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     expect(document.querySelector('[data-sidebar="sidebar"] [aria-current="page"]')).toBeNull()
-  })
-
-  test('a project with no chats shows nothing under „Chat“: no empty list, no „All chats“', () => {
-    renderWith(chats({ items: [] }))
-    expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
-    expect(screen.queryByText('All chats')).not.toBeInTheDocument()
   })
 })

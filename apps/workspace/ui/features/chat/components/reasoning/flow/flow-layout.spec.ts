@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, test, expect } from 'vitest'
 import { planFan } from './flow-layout'
 import { DESKTOP_W } from './reasoning-flow.fixtures'

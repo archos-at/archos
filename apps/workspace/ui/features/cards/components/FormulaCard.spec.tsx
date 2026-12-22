@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
-import { chatCopy } from '@/i18n/namespaces/chat'
 import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
 import { A2uiCard } from '@/features/a2ui/A2uiCard'
 import cases from '../lib/formula-cases.json'
@@ -238,15 +237,6 @@ describe('FormulaCard', () => {
     mount(raw)
     expect(screen.getByRole('spinbutton', { name: 'Gang, Länge' })).toHaveValue('18,5')
   })
-
-  it('writes nothing anywhere: no fetch, no send', async () => {
-    const user = userEvent.setup()
-    mount(stair())
-    await enter(user, riserField(), '19')
-    await user.click(resetButton())
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(chatSendFn).not.toHaveBeenCalled()
-  })
 })
 
 describe('the binding edition at the site', () => {
@@ -420,17 +410,5 @@ describe('reader inputs in the A2UI data model', () => {
     await user.click(screen.getByRole('tab', { name: 'Bestand' }))
     await waitFor(() => expect(checks().getByText('erfüllt')).toBeInTheDocument())
     expect(checks().queryByText('Hinweis')).toBeNull()
-  })
-})
-
-describe('the copy', () => {
-  it('has every formula key in both dictionaries', () => {
-    const keys = (node: unknown, prefix = ''): string[] =>
-      node && typeof node === 'object'
-        ? Object.entries(node).flatMap(([key, value]) => keys(value, `${prefix}${key}.`))
-        : [prefix.slice(0, -1)]
-    const formulaOf = (chat: unknown) => (chat as { cards: { formula: unknown } }).cards.formula
-    expect(keys(formulaOf(chatCopy.messages.en)).sort()).toEqual(keys(formulaOf(chatCopy.messages.de)).sort())
-    expect((chatCopy.messages.de as unknown as { cards: { formula: { eyebrow: string } } }).cards.formula.eyebrow).toBe('Was wäre, wenn')
   })
 })

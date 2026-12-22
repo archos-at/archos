@@ -70,10 +70,6 @@ def test_the_preflight_raises_when_any_module_is_unusable(break_import) -> None:
         ensure_retrieval_dependencies()
 
 
-def test_the_preflight_is_silent_in_a_healthy_environment() -> None:
-    ensure_retrieval_dependencies()
-
-
 def test_the_error_carries_the_triggering_cause_and_the_module_status(break_import) -> None:
     break_import("llama_index.core", _BROKEN_CORE)
 

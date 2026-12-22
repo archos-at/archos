@@ -77,10 +77,6 @@ describe('the table before ADR-0222, row by row', () => {
       expect([...(row?.effects ?? [])].sort()).toEqual([...old.effects].sort())
     })
   }
-
-  it('drops only `publish` of an approved version, which nothing has reached since migration 0249', () => {
-    expect(ROWS.some((row) => (row.op as string) === 'publish')).toBe(false)
-  })
 })
 
 describe('who may do what', () => {

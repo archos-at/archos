@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../deploy/compose/init-db.sql, ../../deploy/postgres/rename-legacy-names.sh, ../../scripts/rls-test-db.sh, migrations/*.sql
 
 import { readdirSync } from 'node:fs'

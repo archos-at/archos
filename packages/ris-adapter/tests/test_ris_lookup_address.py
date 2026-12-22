@@ -185,9 +185,9 @@ class TestTheListReaderAgainstPracticeInputs:
         assert parse_address("x", instrument, "").law == "BO Wien"
 
     def test_a_run_of_unclosed_references_is_read_in_linear_time(self):
-        started = time.perf_counter()
+        started = time.process_time()
         parse_address("x", "§ 3 BO Wien (s." + " (s." * 40 + "x", "")
-        assert time.perf_counter() - started < 1.0
+        assert time.process_time() - started < 1.0
 
     def test_a_subsection_between_two_paragraphs_does_not_end_the_list(self):
         address = parse_address("x", "§ 5 Abs 2 und § 7 BO Wien", "")

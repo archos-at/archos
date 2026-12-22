@@ -2,7 +2,6 @@ import { render, screen, waitFor, within } from '@/test-utils'
 import { act, fireEvent } from '@testing-library/react'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
-import { projectIdFromPathname } from './command-palette'
 import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
 import { ShellSearchButton } from './shell-search-button'
 import { useShellOverlays } from './shell-overlays'
@@ -108,16 +107,6 @@ describe('KeyboardShortcuts', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects/p1/files'))
   })
 
-  test('a project-scoped jump outside a project does nothing', () => {
-    pathname = '/app/profile'
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
-
-    fireEvent.keyDown(window, { key: 'g' })
-    fireEvent.keyDown(window, { key: 'f' })
-
-    expect(push).not.toHaveBeenCalled()
-  })
-
   test('cross-project doorways jump from anywhere, and stay gated', async () => {
     pathname = '/app/profile'
     const { unmount } = render(<KeyboardShortcuts authRequired canViewOrganization canAccessOfficeShelf />)
@@ -208,23 +197,6 @@ describe('KeyboardShortcuts', () => {
     addListener.mockRestore()
   })
 
-  test('the header search button opens the same palette ⌘K does', async () => {
-    render(
-      <>
-        <ShellSearchButton />
-        <KeyboardShortcuts authRequired canViewOrganization />
-      </>,
-    )
-    expect(screen.queryByPlaceholderText('Find files, chats and projects …')).toBeNull()
-
-    fireEvent.click(screen.getByTestId('shell-search'))
-
-    expect(await screen.findByPlaceholderText('Find files, chats and projects …')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByPlaceholderText('Find files, chats and projects …')).toBeNull())
-    expect(useShellOverlays.getState().paletteOpen).toBe(false)
-  })
-
   test('a click on the search button gives the palette its entrance; ⌘K opens it in one frame', async () => {
     render(
       <>
@@ -272,18 +244,5 @@ describe('KeyboardShortcuts', () => {
 
     addListener.mockRestore()
     removeListener.mockRestore()
-  })
-})
-
-describe('projectIdFromPathname', () => {
-  test('extracts the id from project routes', () => {
-    expect(projectIdFromPathname('/app/projects/p1')).toBe('p1')
-    expect(projectIdFromPathname('/app/projects/p1/files')).toBe('p1')
-  })
-
-  test('returns null outside a project', () => {
-    expect(projectIdFromPathname('/app/projects')).toBeNull()
-    expect(projectIdFromPathname('/app/profile')).toBeNull()
-    expect(projectIdFromPathname('')).toBeNull()
   })
 })

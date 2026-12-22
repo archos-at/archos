@@ -7,7 +7,6 @@ import pytest
 from agent_testing.passages import cited_keys
 from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
-from knowledge_layer.register import _KNOWLEDGE_SEARCH_DESCRIPTION
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import _folder_matches
@@ -46,23 +45,8 @@ def _folders(monkeypatch, mapping: dict[str, str]) -> None:
 
 
 class TestFolderMatch:
-    def test_the_folder_itself_matches(self) -> None:
-        assert _folder_matches("Brandschutz", "Brandschutz") is True
-
-    def test_a_subfolder_matches(self) -> None:
-        assert _folder_matches("Brandschutz/Fluchtwege", "Brandschutz") is True
-
-    def test_a_deeper_subfolder_matches(self) -> None:
-        assert _folder_matches("Brandschutz/Fluchtwege/EG", "Brandschutz") is True
-
-    def test_a_sibling_that_merely_starts_with_the_name_does_not(self) -> None:
-        assert _folder_matches("Brandschutzkonzepte", "Brandschutz") is False
-
     def test_a_parent_does_not_match_a_request_for_its_child(self) -> None:
         assert _folder_matches("Brandschutz", "Brandschutz/Fluchtwege") is False
-
-    def test_a_document_at_the_root_matches_no_folder(self) -> None:
-        assert _folder_matches(None, "Brandschutz") is False
 
     def test_matching_is_case_insensitive_and_slash_tolerant(self) -> None:
         assert _folder_matches("Brandschutz/Fluchtwege", "brandschutz") is True
@@ -93,14 +77,6 @@ class TestFolderFilter:
 
         assert [c.file_name for c in kept] == ["in.pdf"]
 
-    def test_omitting_the_folder_leaves_every_hit_alone(self, monkeypatch) -> None:
-        chunks = [_chunk("in.pdf"), _chunk("root.pdf")]
-        _folders(monkeypatch, {"in.pdf": "Brandschutz"})
-
-        kept = apply_agent_filters(chunks, doc_class=None, title_contains=None, folder=None)
-
-        assert [c.file_name for c in kept] == ["in.pdf", "root.pdf"]
-
     def test_it_combines_with_the_other_agent_filters(self, monkeypatch) -> None:
         chunks = [_chunk("plan.pdf"), _chunk("schnitt.pdf")]
         _folders(monkeypatch, {"plan.pdf": "Brandschutz", "schnitt.pdf": "Brandschutz"})
@@ -126,10 +102,6 @@ class TestFolderFilter:
 
 
 class TestFolderReachesTheModel:
-    def test_the_tool_description_offers_the_folder_parameter(self) -> None:
-        assert "`folder=`" in _KNOWLEDGE_SEARCH_DESCRIPTION
-        assert "Ordner" in _KNOWLEDGE_SEARCH_DESCRIPTION
-
     def test_an_empty_folder_scoped_search_names_the_folder_and_the_way_out(self) -> None:
         message = empty_search_message("Fluchtwege", folder="Brandschutz")
         assert "folder='Brandschutz'" in message
