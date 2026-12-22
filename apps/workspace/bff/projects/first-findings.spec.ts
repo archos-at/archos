@@ -13,7 +13,7 @@ vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: access }))
 vi.mock('@/lib/conversations/repository', () => ({ lastProjectActivityByUser: activity }))
 vi.mock('@/lib/documents/repository', () => ({ outsideHiddenFolders: () => [] }))
 vi.mock('@/lib/documents/visibility', () => ({ documentVisibleTo: () => undefined }))
-vi.mock('./service', () => ({ projectOverviewReader: async () => ({ hiddenFolderIds: [], reader: {} }) }))
+vi.mock('./overview-reader', () => ({ projectOverviewReader: async () => ({ hiddenFolderIds: [], reader: {} }) }))
 
 import { getFirstFindings } from './first-findings'
 

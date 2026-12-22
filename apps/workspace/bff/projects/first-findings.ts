@@ -12,7 +12,7 @@ import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo } from '@/lib/documents/visibility'
 import { FIRST_FINDINGS_ROWS, type FirstFindings } from './first-findings-types'
 import type { ProjectOverviewReader } from './overview-query'
-import { projectOverviewReader } from './service'
+import { projectOverviewReader } from './overview-reader'
 import { startersFrom, STARTER_POOL } from './starters'
 
 async function newestRead(organizationId: string, projectId: string, { hiddenFolderIds, reader }: ProjectOverviewReader) {

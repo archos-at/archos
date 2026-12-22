@@ -9,7 +9,7 @@ import { listProjectDocumentsAddedSince, type DocumentListRow } from '@/lib/docu
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { countOpenProjectIssues } from '@/lib/project-issues/repository'
 import type { ProjectStanding } from './project-standing-types'
-import { projectOverviewReader } from './service'
+import { projectOverviewReader } from './overview-reader'
 
 export const NEW_DOCUMENTS_NAMED = 20
 const NEW_DOCUMENTS_READ = 60
