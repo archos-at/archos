@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { CAD_CHANGE_APPLY } from '@/features/cards/lib/cad-proposal'
+import { CAD_CHANGE_APPLY } from '@/shared/cards/model-change'
 import { resetDecidedProposals, useDecidedProposals } from '@/features/cards/decided-proposals'
 import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
 import type { ProposedChangeView } from '@/lib/proposals/types'
