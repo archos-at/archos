@@ -92,7 +92,7 @@ function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
       data-testid="setup-resume-card"
       className={cn(
         'bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface px-4 py-3 shadow-xs',
-        'md:group-has-[[data-slot=sidebar][data-state=expanded]_[data-slot=setup-rail-entry]]/sidebar-wrapper:hidden'
+        'md:[body:has([data-slot=sidebar][data-state=expanded]_[data-slot=setup-rail-entry])_&]:hidden'
       )}
     >
       <div className="min-w-0 flex-1">

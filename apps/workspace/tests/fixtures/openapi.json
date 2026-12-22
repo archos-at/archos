@@ -38691,7 +38691,7 @@
         }
       },
       "post": {
-        "operationId": "organization-invitation-send",
+        "operationId": "organization-colleague-invite",
         "summary": "Invite a colleague to the office by mail, as a member of the organization",
         "description": "Sends `email` an invitation to join the organization with `roleSlug` (`member` when left out), one the caller holds every permission of. Refused with 409 `already-member` or `already-invited`. A project role comes after they joined, with access-change `act: member-add`. Needs org:members:manage. Returns `{ invitation }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [

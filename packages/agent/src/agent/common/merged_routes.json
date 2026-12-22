@@ -12,7 +12,7 @@
         "revoke": "sharing-grant-revoke",
         "visibility": "sharing-visibility-set",
         "folder-access": "project-folder-access-set",
-        "invite": "organization-invitation-send",
+        "invite": "organization-colleague-invite",
         "role-create": "organization-role-create",
         "role-update": "organization-role-update",
         "role-delete": "organization-role-delete",
@@ -3409,7 +3409,7 @@
       "body": true
     },
     "organization-invitation-list": {},
-    "organization-invitation-send": {
+    "organization-colleague-invite": {
       "body": true
     },
     "organization-llm-credential-create": {

@@ -84,20 +84,21 @@ describe('SetupRailEntry', () => {
 })
 
 describe('the setup stands once', () => {
-  const RAIL_SAYS_IT = /^md:group-has-\[(.+)\]\/sidebar-wrapper:hidden$/
+  const HIDDEN_WHERE = /^md:\[body:has\((.+)\)_&\]:hidden$/
 
   const cardYields = (state: 'expanded' | 'collapsed', rail: ReactNode) => {
     publish('p1', QUESTIONS)
-    const { container, unmount } = render(
-      <div data-slot="sidebar-wrapper">
+    const { unmount } = render(
+      <>
         <div data-slot="sidebar" data-state={state}>{rail}</div>
-        <SetupResumeCard projectId="p1" />
-      </div>
+        <main><SetupResumeCard projectId="p1" /></main>
+      </>
     )
-    const selector = [...screen.getByTestId('setup-resume-card').classList]
-      .map((name) => RAIL_SAYS_IT.exec(name)?.[1]?.replaceAll('_', ' '))
-      .find(Boolean)
-    const yields = selector !== undefined && container.querySelector(selector) !== null
+    const card = screen.getByTestId('setup-resume-card')
+    const yields = [...card.classList].some((name) => {
+      const where = HIDDEN_WHERE.exec(name)?.[1]?.replaceAll('_', ' ')
+      return where !== undefined && document.querySelector(where) !== null
+    })
     unmount()
     return yields
   }

@@ -14,7 +14,7 @@ export const organizationInvitationOperations = [
     load: () => import('@/app/api/organization/invitations/route'),
   },
   {
-    name: 'organization-invitation-send',
+    name: 'organization-colleague-invite',
     domain: 'organization',
     summary: 'Invite a colleague to the office by mail, as a member of the organization',
     description:
