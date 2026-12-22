@@ -125,7 +125,7 @@ async def send_message_write(write: MessageWrite, *, delays: tuple[float, ...] |
     else:
         status = "no response" if response is None else f"HTTP {response.status_code}"
         logger.warning(
-            "Server-side persist of a %s message for conversation %s failed: %s", role, conversation_id, status
+            "Server-side persist of the %s message for conversation %s failed: %s", role, conversation_id, status
         )
     return outcome
 
