@@ -12,16 +12,15 @@ namespace PanelSetup
     {
         private const string DownloadPage = "/app/profile#cad-connection";
         private readonly SetupWindow window;
-        private readonly Texts texts;
+        private Texts texts = Texts.For(null);
         private readonly Options options;
         private IReadOnlyList<Archicad> archicads = Array.Empty<Archicad>();
         private Func<Task> next = () => Task.CompletedTask;
         private bool closed;
 
-        public Conversation(SetupWindow window, Texts texts, Options options)
+        public Conversation(SetupWindow window, Options options)
         {
             this.window = window;
-            this.texts = texts;
             this.options = options;
             window.Closed += (_, _) => closed = true;
             window.Chosen += async () =>
@@ -36,13 +35,23 @@ namespace PanelSetup
 
         public async Task Begin()
         {
+            Task<ArchicadSearch> search = Search();
+            if (await Task.WhenAny(search, Task.Delay(700)) != search) window.Show(Screen.Looking(texts));
             if (options.Remove)
             {
+                SpeakAs(await search);
                 Offer(Screen.AskRemove(texts), Work);
                 return;
             }
-            window.Show(Screen.Looking(texts));
-            await Look();
+            await Meet(await search);
+        }
+
+        private static Task<ArchicadSearch> Search() => Task.Run(() => ArchicadSearch.Run());
+
+        private void SpeakAs(ArchicadSearch search)
+        {
+            texts = Texts.For(search.Edition);
+            window.Speak(texts);
         }
 
         private void Offer(Screen screen, Func<Task> chosen)
@@ -57,9 +66,9 @@ namespace PanelSetup
             return Task.CompletedTask;
         }
 
-        private async Task Look()
+        private async Task Meet(ArchicadSearch search)
         {
-            ArchicadSearch search = await Task.Run(() => ArchicadSearch.Run());
+            SpeakAs(search);
             archicads = search.Supported;
             if (archicads.Count > 0)
             {
@@ -77,7 +86,7 @@ namespace PanelSetup
         {
             window.Show(Screen.Looking(texts));
             await Task.Delay(400);
-            await Look();
+            await Meet(await Search());
         }
 
         /// <summary>Notices an Archicad that is opened or installed while the window waits.</summary>
@@ -87,10 +96,9 @@ namespace PanelSetup
             while (!closed && next == waitingFor)
             {
                 await Task.Delay(1500);
-                ArchicadSearch search = await Task.Run(() => ArchicadSearch.Run());
+                ArchicadSearch search = await Search();
                 if (closed || next != waitingFor || search.Supported.Count == 0) continue;
-                archicads = search.Supported;
-                await Greet();
+                await Meet(search);
                 return;
             }
         }

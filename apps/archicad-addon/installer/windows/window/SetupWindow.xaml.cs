@@ -27,9 +27,7 @@ namespace PanelSetup
             look.Dress(this);
             Title = Facts.Title;
             Wordmark.Data = ReadWordmark();
-            Named(Leave, texts.Close);
-            Named(ToTaskbar, texts.Minimize);
-            Line.SetValue(AutomationProperties.NameProperty, texts.Progress);
+            Speak(texts);
             MouseLeftButtonDown += (_, press) =>
             {
                 if (press.ButtonState == MouseButtonState.Pressed) DragMove();
@@ -45,9 +43,8 @@ namespace PanelSetup
         {
             var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             var look = new Look();
-            Texts texts = Texts.ForThisComputer();
-            var window = new SetupWindow(texts, look);
-            var conversation = new Conversation(window, texts, options);
+            var window = new SetupWindow(Texts.For(null), look);
+            var conversation = new Conversation(window, options);
             look.FollowSystem(window);
             RegisteredWaitHandle waiting = ThreadPool.RegisterWaitForSingleObject(calledForward,
                 (_, _) => window.Dispatcher.BeginInvoke(new Action(window.ComeForward)), null, Timeout.Infinite, false);
@@ -55,6 +52,13 @@ namespace PanelSetup
             application.Run(window);
             waiting.Unregister(null);
             return conversation.ExitCode;
+        }
+
+        public void Speak(Texts texts)
+        {
+            Named(Leave, texts.Close);
+            Named(ToTaskbar, texts.Minimize);
+            Line.SetValue(AutomationProperties.NameProperty, texts.Progress);
         }
 
         public static void LetOtherComeForward() => AllowSetForegroundWindow(-1);

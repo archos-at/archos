@@ -21,12 +21,17 @@ namespace PanelSetup
 
         private readonly List<Archicad> supported = new List<Archicad>();
         private readonly List<int> unsupported = new List<int>();
+        private readonly Editions editions = new Editions();
+        private readonly List<KeyValuePair<int, string>> found = new List<KeyValuePair<int, string>>();
         private readonly HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The newest first.</summary>
         public IReadOnlyList<Archicad> Supported => supported;
 
         public IReadOnlyList<int> Unsupported => unsupported;
+
+        /// <summary>Of the newest Archicad that says so, one that fits before one that does not.</summary>
+        public string? Edition { get; private set; }
 
         public static ArchicadSearch Run()
         {
@@ -39,6 +44,13 @@ namespace PanelSetup
                 search.Add(Path.GetFileName(Path.GetDirectoryName(program)), Path.GetDirectoryName(program));
             search.supported.Sort((a, b) => b.Version.CompareTo(a.Version));
             search.unsupported.Sort((a, b) => b.CompareTo(a));
+            search.editions.LearnFromPerson(VendorKeys);
+            search.Edition = search.found
+                .OrderByDescending(one => search.supported.Any(fitting => fitting.Folder == one.Value))
+                .ThenByDescending(one => one.Key)
+                .Select(one => search.editions.Of(one.Value, one.Key))
+                .FirstOrDefault(one => one != null);
+            Log.Write("Language of Archicad: " + (search.Edition ?? "not known"));
             return search;
         }
 
@@ -46,7 +58,7 @@ namespace PanelSetup
 
         private void Add(string name, string given)
         {
-            string folder = given.Trim().Trim('"').TrimEnd('\\');
+            string folder = Clean(given);
             string program;
             try
             {
@@ -58,6 +70,7 @@ namespace PanelSetup
                 return;
             }
             int version = VersionIn(name) ?? VersionIn(Path.GetFileName(folder)) ?? FileVersionInfo.GetVersionInfo(program).FileMajorPart;
+            if (version > 0) found.Add(new KeyValuePair<int, string>(version, folder));
             if (version < Facts.FirstArchicad || version > Facts.LastArchicad)
             {
                 Log.Write("Not supported, Archicad " + version + ": " + folder);
@@ -73,6 +86,8 @@ namespace PanelSetup
             Log.Write("Found Archicad " + version + ": " + addOns);
             supported.Add(new Archicad(version, folder, addOns));
         }
+
+        private static string Clean(string folder) => folder.Trim().Trim('"').Replace('/', '\\').TrimEnd('\\');
 
         private static int? VersionIn(string name)
         {
@@ -100,7 +115,11 @@ namespace PanelSetup
                     {
                         if (entry?.GetValue("DisplayName") is string title && entry.GetValue("InstallLocation") is string folder &&
                             title.IndexOf("archicad", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            editions.Learn(name, Clean(folder));
+                            editions.Learn(title, Clean(folder));
                             Add(title, folder);
+                        }
                     }
             }
         }
@@ -110,8 +129,13 @@ namespace PanelSetup
             using (RegistryKey? key = Machine().OpenSubKey(path))
             {
                 if (key == null) return;
+                editions.Learn(path);
                 foreach (string name in key.GetValueNames())
-                    if (key.GetValue(name) is string value && value.Contains(@":\")) Add(Path.GetFileName(value.Trim('"', ' ', '\\')), value);
+                    if (key.GetValue(name) is string value && value.Contains(@":\"))
+                    {
+                        editions.Learn(path, Clean(value));
+                        Add(Path.GetFileName(value.Trim('"', ' ', '\\')), value);
+                    }
                 if (depth > 0)
                     foreach (string name in key.GetSubKeyNames()) LookInKey(path + "\\" + name, depth - 1);
             }

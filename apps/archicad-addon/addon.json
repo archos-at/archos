@@ -1,6 +1,7 @@
 {
   "version": "0.1.0",
   "defaultWorkspaceUrl": "https://app.archos.tech",
+  "germanEditions": ["GER", "AUT", "CHE"],
   "devkits": {
     "25": {
       "release": "25.3002",

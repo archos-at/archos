@@ -60,7 +60,9 @@ address it finds and a first installation uses the default in `addon.json`.
 | 9 | The disk is full. Nothing was changed |
 | 20 | Installed, but a Tapir that is not version 3 was already there. It was left alone and must be updated before the connection works |
 
-`remove.exe` in the installation folder takes the same switches, and ends with 1
+The window speaks the language of the newest Archicad it finds, German for the
+`germanEditions` in `addon.json` as the palette does, and that of Windows when
+none is known. `remove.exe` in the installation folder takes the same switches, and ends with 1
 while Archicad runs. An interrupted run is repaired by the next one.
 
 A Tapir of version 3 that is already installed, for everyone or for one person,
