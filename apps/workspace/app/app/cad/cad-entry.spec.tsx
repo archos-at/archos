@@ -13,7 +13,7 @@ vi.mock('@/features/cad', () => ({
   ),
   CadSwitchedOff: () => <p>switched off</p>,
 }))
-const OFFICE = { name: 'Berger', organizations: [], canCreateProjects: false }
+const OFFICE = { name: 'Berger', organizations: [], canCreateProjects: false, managesOffice: false }
 
 const enter = (spoken: 'de' | null, office: typeof OFFICE | null = OFFICE) =>
   render(

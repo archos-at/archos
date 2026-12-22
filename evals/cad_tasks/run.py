@@ -63,8 +63,11 @@ class OpenModel:
         walk = task.get("walk", {})
         found = self.matching(task["select"], {*fields_of(task), *extra, walk.get("along")} - {None})
         beside = self.matching(walk["from"], {walk["along"]}) if walk else []
-        known = {one["guid"] for one in found}
-        return found + [one for one in beside if one["guid"] not in known]
+        rows: dict[str, dict[str, Any]] = {}
+        for one in [*found, *beside]:
+            known = rows.setdefault(one["guid"], one)
+            known["values"] = {**known["values"], **one["values"]}
+        return list(rows.values())
 
     def matching(self, wanted: dict[str, Any], columns: set[str]) -> list[dict[str, Any]]:
         columns = sorted(columns | {*wanted.get("where", {})})

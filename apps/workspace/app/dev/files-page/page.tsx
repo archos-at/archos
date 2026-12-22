@@ -10,7 +10,7 @@ import { primeInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { I18nProvider } from '@/i18n'
 import { DevRailShell } from '../_fixtures/rail-shell'
 import { HiddenDevChrome } from '../inbound-mail/dev-chrome'
-import { FILES as BROWSER_FILES, FOLDERS as BROWSER_FOLDERS } from '../file-browser/fixtures'
+import { makeFile, FILES as BROWSER_FILES, FOLDERS as BROWSER_FOLDERS } from '../file-browser/fixtures'
 import { PROJECT_NAME } from '../inbound-mail/fixture-base'
 import { MANY_FOLDERS, REAL_FILES, REAL_FINDINGS, REAL_FOLDERS } from './fixtures'
 import { serveProject, type PreviewProject } from './project-api'
@@ -29,7 +29,8 @@ primeInboundMailWaiting(PROJECT_ID, { count: 3, more: false })
 
 function previewProject(params: URLSearchParams): PreviewProject {
   const real = params.get('project') === 'real'
-  const files = real ? REAL_FILES : BROWSER_FILES
+  const shelf = real ? REAL_FILES : BROWSER_FILES
+  const files = params.has('offer') ? [makeFile('model', 'Lindengasse_12_Einreichung.ifc', 'IFC4-Modell, vier Geschoße.', { contentType: 'application/octet-stream' }), ...shelf] : shelf
   return {
     id: PROJECT_ID,
     files: params.get('unread') === '1' ? files.map((file, index) => (index < 2 ? { ...file, status: 'failed' } : file)) : files,

@@ -81,7 +81,7 @@ export interface FileWorkspaceProps {
   initialNextCursor?: string | null
   initialFolderId?: string | null
   initialPhone?: boolean
-  renderLevelNotice?: (level: { folderId: string | null; revision: string; reload: () => void }) => ReactNode
+  renderLevelNotice?: (level: { folderId: string | null; files: readonly FileItem[]; revision: string; reload: () => void }) => ReactNode
 }
 
 const renderDocumentActions = (): ReactNode => <DocumentActionsTrigger />
@@ -223,7 +223,7 @@ function ShelfListing({
   const { pickable, mayChange } = picking
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const reloadLevel = useCallback(() => void reloadAll(), [reloadAll])
-  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: reloadLevel })
+  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, files: levelFiles, revision: levelRevision, reload: reloadLevel })
 
   const pickFilesRef = useRef<((folderId?: string | null) => void) | null>(null)
   const uploadInto = useCallback((folderId: string) => pickFilesRef.current?.(folderId), [])

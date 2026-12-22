@@ -122,7 +122,7 @@ person's review, with a release note.
 
 1. Add or extend the row; run `.venv/bin/python ci/checks/check_data_flow_register.py`
    until it is clean.
-2. Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the
+2. Run `.venv/bin/python scripts/generate/subprocessor_pages.py` and commit the
    two generated files.
 3. If the privacy policy's own paragraphs (section 4, recipients) no longer
    describe the flow, change them in `de.ts` and `en.ts` too; the spec

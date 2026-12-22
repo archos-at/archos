@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2026-12-22
+operators:
+  - >
+    Archicad now has a page of its own at /app/cad, with the file for the computer at hand, three
+    steps and a line that follows along until the project opens. It is offered once, quietly, in the
+    model viewer, beside an IFC, at the start of a project chat and under "What's new".
+  - >
+    An office's administrator finds the file and the silent installation command on the same page.
+    Without CAD_INSTALLER_WINDOWS_URL or CAD_INSTALLER_MACOS_URL nothing is offered anywhere.

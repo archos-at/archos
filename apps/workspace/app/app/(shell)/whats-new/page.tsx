@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { BackLink, ShellContent } from '@/components/shell'
 import { PageHeader } from '@/components/ui/page-header'
+import { CadOffer } from '@/features/cad'
 import { WhatsNewList } from '@/features/whats-new/components'
 import { getLocale, getTranslations } from '@/i18n/server'
 import { whatsNewCopy } from '@/i18n/namespaces/whats-new'
@@ -23,6 +24,7 @@ export default async function WhatsNewPage({ searchParams }: WhatsNewPageProps):
       <ShellContent>
         <BackLink className="touch-target mb-6" fallbackHref="/app" fallbackLabel={t('backToApp')} />
         <PageHeader className="mb-8" title={t('title')} subtitle={t('subtitle')} />
+        <CadOffer place="news" className="mb-8" />
         <WhatsNewList list={list} />
       </ShellContent>
     )

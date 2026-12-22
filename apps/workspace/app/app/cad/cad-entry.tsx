@@ -10,10 +10,14 @@ export function CadEntry({
   spoken,
   office,
   relink = false,
+  install = false,
+  fromProgram = false,
 }: {
   spoken: Locale | null
   office: CadOffice | null
   relink?: boolean
+  install?: boolean
+  fromProgram?: boolean
 }): JSX.Element {
   const router = useRouter()
   const { setLocale } = useLocale()
@@ -24,5 +28,5 @@ export function CadEntry({
     (projectId: string) => router.replace(`/app/projects/${encodeURIComponent(projectId)}/chat?new=1`),
     [router]
   )
-  return office ? <CadDoorway onProject={enter} office={office} relink={relink} /> : <CadSwitchedOff />
+  return office ? <CadDoorway onProject={enter} office={office} relink={relink} install={install} fromProgram={fromProgram} /> : <CadSwitchedOff />
 }

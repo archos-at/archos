@@ -141,7 +141,7 @@ def _preflight(out: Path, ingest: bool, corpus: Path | None = None, needs_corpus
     if not _corpus_ready():
         print(
             "The OIB corpus is not in the Qdrant at QDRANT_URL. Upload the PDFs "
-            "(scripts/upload_oib_corpus.py) and run with --ingest, with the file service at FILES_URL.",
+            "(scripts/reference-data/upload_oib_corpus.py) and run with --ingest, with the file service at FILES_URL.",
             file=sys.stderr,
         )
         return 2

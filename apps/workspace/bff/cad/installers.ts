@@ -1,6 +1,6 @@
 import 'server-only'
 import { NotFoundError } from '@/lib/api/errors'
-import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './wire'
+import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
 
 const VARIABLES: Readonly<Record<CadSystem, string>> = {
   windows: 'CAD_INSTALLER_WINDOWS_URL',
@@ -12,11 +12,13 @@ function addressOf(system: CadSystem, env: NodeJS.ProcessEnv): string | null {
   return URL.canParse(address) && new URL(address).protocol === 'https:' ? address : null
 }
 
+const fileNameOf = (address: string): string => new URL(address).pathname.split('/').pop() ?? ''
+
 /** The build names a file without a certificate `unsigned`. */
 export function listInstallers(env: NodeJS.ProcessEnv = process.env): CadInstaller[] {
   return CAD_SYSTEMS.flatMap((system) => {
     const address = addressOf(system, env)
-    return address ? [{ system, signed: !address.includes('unsigned') }] : []
+    return address ? [{ system, signed: !address.includes('unsigned'), fileName: fileNameOf(address) }] : []
   })
 }
 

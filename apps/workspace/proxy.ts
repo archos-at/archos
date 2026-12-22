@@ -39,8 +39,9 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   if (!response) return response
   warnIfSessionIsDiscarded(request, response)
   if (isScriptFetch(request) && isAuthorizeRedirect(response.headers.get('location'))) return signedOutAnswer()
+  if (declaresAScriptFetch(request) && leadsWhereAScriptCannotFollow(request, response)) return signedOutAnswer()
   const signedInCookie = signedInCookieFor(request, response)
-  const answer = lapsedSessionAtTheRoot(request, response) ?? rerouteIncompleteSignIn(request, response)
+  const answer = signedOutAtTheRoot(request, response) ?? rerouteIncompleteSignIn(request, response)
   if (signedInCookie) answer.headers.append('set-cookie', signedInCookie)
   return answer
 }
@@ -98,6 +99,14 @@ function isScriptFetch(request: NextRequest): boolean {
   const destination = request.headers.get('sec-fetch-dest')
   if (destination) return destination === 'empty'
   return request.headers.has('next-action') || request.headers.get('accept')?.includes('text/html') === false
+}
+
+function declaresAScriptFetch(request: NextRequest): boolean {
+  return request.headers.get('sec-fetch-dest') === 'empty'
+}
+
+function leadsWhereAScriptCannotFollow(request: NextRequest, response: Response): boolean {
+  return request.nextUrl.pathname === SIGN_IN_PATH || isSignedOutAtTheRoot(request, response)
 }
 
 const AUTHKIT_RELOADS_ON = 'Failed to fetch'
@@ -161,9 +170,13 @@ function rerouteIncompleteSignIn(request: NextRequest, response: Response): Resp
 }
 
 function toSignIn(request: NextRequest, response: Response, query = ''): Response {
+  return redirectFrom(request, response, `${publicOrigin(request)}${SIGN_IN_PATH}${query}`)
+}
+
+function redirectFrom(request: NextRequest, response: Response, location: string): Response {
   const rerouted = new NextResponse(null, {
     status: request.method === 'GET' || request.method === 'HEAD' ? 307 : 303,
-    headers: { location: `${publicOrigin(request)}${SIGN_IN_PATH}${query}` },
+    headers: { location },
   })
   for (const cookie of response.headers.getSetCookie()) rerouted.headers.append('set-cookie', cookie)
   rerouted.headers.set('cache-control', 'no-store')
@@ -182,11 +195,20 @@ function clearsSession(response: Response): boolean {
   return cleared
 }
 
-/** An app installed before its start address was /app opens `/`, which shows a signed-out visitor the website. */
-function lapsedSessionAtTheRoot(request: NextRequest, response: Response): Response | null {
-  if (request.nextUrl.pathname !== '/' || isPrefetch(request)) return null
-  if (sessionCookies(request).length === 0 || !clearsSession(response)) return null
-  return toSignIn(request, response)
+function keepsSession(request: NextRequest, response: Response): boolean {
+  return sessionCookies(request).length > 0 && !clearsSession(response)
+}
+
+function isSignedOutAtTheRoot(request: NextRequest, response: Response): boolean {
+  return isAuthRequired() && request.nextUrl.pathname === '/' && !isPrefetch(request) && !keepsSession(request, response)
+}
+
+/** An app installed before its start address was /app opens `/`, so a session that ran out leads to the sign-in, not the website. */
+function signedOutAtTheRoot(request: NextRequest, response: Response): Response | null {
+  if (!isSignedOutAtTheRoot(request, response)) return null
+  const landingUrl = process.env.LANDING_URL
+  const wantsSignIn = request.nextUrl.searchParams.has('sign-in') || sessionCookies(request).length > 0
+  return wantsSignIn || !landingUrl ? toSignIn(request, response) : redirectFrom(request, response, landingUrl)
 }
 
 function signedInCookieFor(request: NextRequest, response: Response): string | null {
@@ -195,9 +217,7 @@ function signedInCookieFor(request: NextRequest, response: Response): string | n
   if (!scope) return null
 
   const signedIn =
-    sessionCookies(request).length > 0 &&
-    !isAuthorizeRedirect(response.headers.get('location')) &&
-    !clearsSession(response)
+    keepsSession(request, response) && !isAuthorizeRedirect(response.headers.get('location'))
   const marked = request.cookies.get(SIGNED_IN_COOKIE_NAME)?.value === '1'
   return signedIn === marked ? null : serializeSignedInCookie(scope, signedIn)
 }

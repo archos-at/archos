@@ -3,7 +3,9 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { FEATURE_FLAGS, isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { ForbiddenError } from '@/lib/api/errors'
+import { bestEffort } from '@/lib/best-effort'
 import { projectsHolding } from '@/lib/projects/service'
+import { mergeUserPreferences } from '@/lib/user-preferences/service'
 import { ask, personOf } from './ask'
 import { changeFact } from './change-facts'
 import { findLatestCheck, latestReverts, listConversationChanges, listRecentChanges } from './change-repository'
@@ -13,6 +15,7 @@ import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject, ty
 import { installerAddress, listInstallers } from './installers'
 import { tellPerson, type CadOwner } from './live'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
+import { OFFER_ENDED_KEY } from './setup-wire'
 import { cadOverviewSchema, type CadCode, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
 
 export function requireCadConnector(session: AuthorizedSession): void {
@@ -57,8 +60,11 @@ export async function createCode(session: AuthorizedSession, now = new Date()): 
   return { code: minted.token, expiresAt: expiresAt.toISOString() }
 }
 
-/** Without the feature check: a person can always cut a machine off. */
-export const disconnectDevice = (session: AuthorizedSession, deviceId: string): Promise<void> => removeDevice(personOf(session), deviceId)
+/** Without the feature check: a person can always cut a machine off. Whoever was connected once knows the way and is not offered it again. */
+export async function disconnectDevice(session: AuthorizedSession, deviceId: string): Promise<void> {
+  await removeDevice(personOf(session), deviceId)
+  await bestEffort('ending the offer to set the CAD program up', () => mergeUserPreferences(session, { [OFFER_ENDED_KEY]: new Date().toISOString() }))
+}
 
 async function projectView(session: AuthorizedSession, projectId: string): Promise<CadProjectView> {
   const owner = personOf(session)

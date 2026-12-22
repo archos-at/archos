@@ -79,7 +79,6 @@ describe('every state of the window beside the program', () => {
     ['blocked', 'blocked', 'Ohne Modell weiter'],
     ['trouble', 'trouble', 'Ohne Modell weiter'],
     ['no-model', 'no-model', 'Ohne Modell weiter'],
-    ['away', 'away', 'Ohne Modell weiter'],
     ['switched-off', 'switched-off', 'Ohne Modell weiter'],
   ]
 
@@ -143,7 +142,7 @@ describe('every state of the window beside the program', () => {
 
   it('stays with the question when a linked model is to get another project', async () => {
     doorway('relink')
-    expect(await screen.findByText('Zu welchem Projekt gehört dieses Modell?')).toBeTruthy()
+    expect(await screen.findByText(/^Zu welchem Projekt gehört „/)).toBeTruthy()
     expect(onProject).not.toHaveBeenCalled()
   })
 })

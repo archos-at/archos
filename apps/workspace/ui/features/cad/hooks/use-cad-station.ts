@@ -10,6 +10,7 @@ import { stationOf, type Patience, type Station } from '../lib/station'
 import { useCadClient } from './client-context'
 import { useShownStore } from './shown-element'
 import { useCadEvents } from './use-cad-events'
+import { useOfferStore } from './cad-offer'
 import { useCadHost, type CadHostState } from './use-cad-host'
 import { useLiveResource, type LiveResource } from './use-live-resource'
 
@@ -29,7 +30,11 @@ export interface CadStation {
 export function useCadConnection(): LiveResource<CadConnectionView> {
   const client = useCadClient()
   const connection = useLiveResource('me', (signal) => client.connection(signal))
-  const { reload } = connection
+  const { data, reload } = connection
+  const isConnected = (data?.devices.length ?? 0) > 0
+  useEffect(() => {
+    if (isConnected) useOfferStore.setState({ ended: true })
+  }, [isConnected])
   const pause = connection.problem ? RECOVERY_POLL_MS : PRESENCE_POLL_MS
   useCadEvents(
     (event: CadEvent) => {

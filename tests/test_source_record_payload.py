@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "source_record_payload.py"
+_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "reference-data" / "source_record_payload.py"
 
 
 def _module():
