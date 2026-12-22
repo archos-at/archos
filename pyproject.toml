@@ -108,6 +108,15 @@ allow_indirect_imports = true
 ignore_imports = ["knowledge_layer.vector_store.** -> qdrant_client"]
 
 [[tool.importlinter.contracts]]
+id = "pdfium-confined"
+name = "Only agent.common.pdfium imports pypdfium2: PDFium is not thread-safe, so a PDF is opened through its open_pdf"
+type = "forbidden"
+source_modules = ["agent", "agent_host", "knowledge_layer"]
+forbidden_modules = ["pypdfium2"]
+allow_indirect_imports = true
+ignore_imports = ["agent.common.pdfium -> pypdfium2"]
+
+[[tool.importlinter.contracts]]
 id = "agent-api-seam"
 name = "agent never imports agent_host: the API tier hosts the agent, not the reverse"
 type = "forbidden"
