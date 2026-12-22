@@ -90,7 +90,8 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Mark inbox items read',
     description:
-      'Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or the news on one document ' +
+      'Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or all the news and nothing that waits ' +
+      'with `{ news: true, upTo }` (the `updatedAt` of the newest entry of inbox-get `filter: news`), or the news on one document ' +
       'annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), ' +
       'or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). ' +
       'Returns the recomputed badge count.',

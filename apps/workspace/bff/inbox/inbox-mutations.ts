@@ -11,6 +11,7 @@ import {
   markAnchorItemsRead,
   markInboxItemsRead,
   markInboxItemsUnread,
+  markInboxNewsRead,
   markResourceItemsRead,
   unarchiveInboxItem,
   unarchiveInboxItemsArchivedAt,
@@ -44,6 +45,12 @@ export async function markAllRead(session: AuthorizedSession): Promise<InboxMuta
   const affected = await mutateAcross(session, lanes, (lane) =>
     markAllInboxItemsRead(lane.organizationId, session.userId, lane.types),
   )
+  return publishPending(session, lanes, affected)
+}
+
+export async function markNewsRead(session: AuthorizedSession, upTo: string): Promise<InboxMutationResult> {
+  const lanes = await lanesFor(session)
+  const affected = await mutateAcross(session, lanes, (lane) => markInboxNewsRead(lane.organizationId, session.userId, new Date(upTo), lane.types))
   return publishPending(session, lanes, affected)
 }
 

@@ -65,6 +65,7 @@ export interface UseInboxListResult {
   loadMoreFailed: boolean
   loadMore: () => void
   markRead: (itemIds: string[]) => Promise<void>
+  markNewsRead: () => Promise<void>
   markUnread: (itemIds: string[]) => Promise<void>
   archiveAll: () => Promise<string | null>
   unarchiveAll: (archivedAt: string) => Promise<boolean>
@@ -229,6 +230,14 @@ export function useInboxList(
     [optimistic, client],
   )
 
+  const markNewsRead = useCallback(async () => {
+    const shown = itemsRef.current
+    const upTo = shown.map((item) => item.updatedAt).sort().at(-1)
+    if (!upTo) return
+    const itemIds = shown.filter((item) => !item.read).map((item) => item.id)
+    await optimistic((item) => ({ ...item, read: true, state: item.state === 'unread' ? 'read' : item.state }), itemIds, () => client.markNewsRead(upTo), { itemIds })
+  }, [optimistic, client])
+
   const markUnread = useCallback(
     async (itemIds: string[]) => {
       if (itemIds.length === 0) return
@@ -288,6 +297,7 @@ export function useInboxList(
     loadMoreFailed,
     loadMore: () => void loadMore(),
     markRead,
+    markNewsRead,
     markUnread,
     archiveAll,
     unarchiveAll,

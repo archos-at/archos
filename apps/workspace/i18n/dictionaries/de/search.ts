@@ -87,6 +87,11 @@ export const search: typeof en.search = {
     ask: 'Meinten Sie „{text}“?',
     search: 'Nach „{text}“ suchen',
   },
+  near: {
+    named: 'Bei gleich guten Treffern steht „{project}“ zuerst.',
+    unnamed: 'Bei gleich guten Treffern steht das Projekt zuerst, aus dem Sie kommen.',
+    off: 'Nicht bevorzugen',
+  },
   older: {
     hidden: 'Ältere Fassungen passen auch und sind ausgeblendet.',
     onlyOlder: 'Nur eine ältere, bereits ersetzte Fassung passt.',

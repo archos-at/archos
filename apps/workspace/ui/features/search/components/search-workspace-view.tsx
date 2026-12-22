@@ -4,7 +4,7 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
+import { ArrowUpNarrowWide, BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -24,7 +24,7 @@ import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, withOlderRevisions, type SearchUrlState, type SearchView } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, withOlderRevisions, type SearchUrlState, type SearchView } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
@@ -192,6 +192,8 @@ export function SearchWorkspaceView({
   const lowerBound = visibleSections.some((section) => section.totalIsLowerBound)
   const olderHidden = Boolean(state.filters.currentOnly) && visibleSections.some((section) => section.olderHidden)
   const showOlder = (): void => onStateChange(withOlderRevisions(state, true))
+  const near = officeWide ? preferredProject(state) : null
+  const nearName = near ? (response?.facets?.project?.find((facet) => facet.value === near)?.label ?? null) : null
   const documents = sections.document as SectionView<DocumentHit> | undefined
   const placeholder = phone ? t('field.placeholderShort') : t(`field.placeholder.${surface.kind}`)
   const building = response?.building.length ?? 0
@@ -457,6 +459,19 @@ export function SearchWorkspaceView({
       {response?.contentPartial && !contentFailed ? (
         <SearchNote icon={BookOpenCheck} testId="search-note-partial">
           {t('notes.contentPartial')}
+        </SearchNote>
+      ) : null}
+      {near && anyHits && !failed ? (
+        <SearchNote
+          icon={ArrowUpNarrowWide}
+          testId="search-note-near"
+          action={
+            <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...state, nearProjectId: null })} data-testid="search-near-off">
+              {t('near.off')}
+            </Button>
+          }
+        >
+          {nearName ? t('near.named', { project: nearName }) : t('near.unnamed')}
         </SearchNote>
       ) : null}
       {olderHidden && anyHits && !failed ? (
