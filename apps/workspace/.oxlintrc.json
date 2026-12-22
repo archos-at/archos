@@ -182,8 +182,8 @@
         // The other half of the tenant boundary, and the half row-level
         // security cannot backstop: `getCached` answers from the store BEFORE
         // the loader runs, so an unpartitioned key never reaches a tenant scope
-        // at all. It has already happened once (gotchas.md, "Cached project
-        // context comes back belonging to another tenant") and the keys were
+        // at all. One office was once served another's cached project context,
+        // and the keys were
         // ad-hoc template strings at 28 call sites when the caching audit
         // counted them. ERROR, with a reasoned allowlist in
         // eslint-rules/global-cache-keys.mjs for the keys that really are one
@@ -330,6 +330,7 @@
         "shared/**/*.spec.{ts,tsx}",
         "types/**/*.spec.{ts,tsx}",
         "utils/**/*.spec.{ts,tsx}",
+        "{purger,workers,scripts,observability,config}/**/*.spec.{ts,mjs}",
         "tests/*.spec.ts",
         "proxy.spec.ts",
         "instrumentation.spec.ts"
@@ -337,7 +338,13 @@
       "rules": {
         "grid/require-tenant-scope": "off",
         "grid/require-tenant-cache-key": "off",
-        "grid/no-restricted-syntax": "off",
+        "grid/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.name=/^before(Each|All)$/] > ArrowFunctionExpression > CallExpression.body[callee.property.name=/^(mock|spyOn$)/]",
+            "message": "A function returned from a hook is its teardown, so this mock is called once more after the test. Give the hook a block body: beforeEach(() => { mock.mockReset() })."
+          }
+        ],
         "typescript/no-restricted-imports": "off"
       }
     },
