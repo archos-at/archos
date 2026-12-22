@@ -47,6 +47,16 @@ Soll ich das als Aufgabe anlegen, damit der Abgleich bei jeder neuen Fassung wie
   },
 ]
 
+const EARLIER = {
+  id: 'ws-earlier',
+  userId: NO_SIGN_IN_USER_ID,
+  projectId: PROJECT_ID,
+  title: 'Außenwände im 2. OG',
+  messages: MESSAGES,
+  createdAt: new Date('2026-12-07T15:00:00+01:00'),
+  updatedAt: new Date('2026-12-07T15:20:00+01:00'),
+}
+
 const SETTLES_AFTER_MS = 6_000
 
 const CHANGES = [CHAT_CHANGE.change]
@@ -73,7 +83,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
-    useChatStore.setState({ projectId, conversations: [conversation], currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
+    useChatStore.setState({ projectId, conversations: fresh ? [conversation, EARLIER] : [conversation], currentUserId: NO_SIGN_IN_USER_ID, currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
     setReady(true)
     if (turn !== 'settle') return
     const timer = setTimeout(

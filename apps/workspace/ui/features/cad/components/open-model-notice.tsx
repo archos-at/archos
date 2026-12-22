@@ -26,7 +26,10 @@ export function OpenModelNotice(): JSX.Element {
   const open = useOpenModel()
   const notice = open?.notice ?? null
   return (
-    <div role="status" className="empty:hidden">
+    <div
+      role="status"
+      className="before:bg-background relative before:pointer-events-none before:absolute before:inset-x-0 before:top-4 before:-bottom-8 before:-z-10 empty:hidden"
+    >
       <AnimatePresence initial={false}>
         {open && notice && (
           <HeightArrival key={notice.kind} className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-2')}>

@@ -18,7 +18,7 @@ import type { CadCallKind, CadResult, CadSyncRequest } from './wire'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({ role: 'project-editor' })) }))
 const projectsHolding = vi.fn(async (_session: unknown, projects: readonly { id: string }[]) => projects)
-vi.mock('@/lib/projects/service', () => ({ projectsHolding }))
+vi.mock('@/lib/projects/service', async (importOriginal) => ({ ...(await importOriginal<object>()), projectsHolding }))
 vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 'Anna Berger', email: null, organizationName: 'Berger Architekten' })) }))
 const forgetBlobs = vi.fn(async (_organizationId: string, _fileIds: readonly string[]): Promise<string[]> => [])
 vi.mock('@/lib/files/blobs', () => ({ forgetBlobs, readBlob: vi.fn(async () => null) }))
@@ -176,6 +176,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect((await connection.getConnection(ANNA)).models[0].linkedProjectId).toBe(projectId)
     projectsHolding.mockResolvedValueOnce([])
     expect((await connection.getConnection(ANNA)).models[0]).toMatchObject({ linkedProjectId: null, linkedProjectName: null })
+    await connection.unlinkModel(ANNA, projectId, KEY)
   })
 
   it('cuts a machine off at once', async () => {

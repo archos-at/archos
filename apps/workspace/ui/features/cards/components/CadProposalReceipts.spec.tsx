@@ -260,6 +260,7 @@ describe('a model filed as IFC', () => {
     show(filingProposal('filing', { status: 'failed', reason: 'unlicensed', message: 'x' }))
     expect(await screen.findByText(/Demo/)).toBeTruthy()
     expect(ticked()).toBeNull()
+    expect(screen.getByTestId('proposal-decided-by').textContent).toMatch(/^Versucht von/)
   })
 
   it('claims no file while it is still being written', async () => {
