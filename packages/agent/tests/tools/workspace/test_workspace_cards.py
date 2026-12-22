@@ -202,6 +202,13 @@ async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is
     assert "inbox" in text
 
 
+def test_a_prepared_write_is_shown_with_its_own_input() -> None:
+    asked = {"params": {"id": "p", "changeId": "c"}, "query": None, "body": None}
+    stated = {"id": PROPOSAL_ID, "operation": "cad-change", "summary": "Apply", "input": asked}
+    shown = cards.proposal_from({"proposal": stated}, None)
+    assert shown is not None and shown.input == {"params": {"id": "p", "changeId": "c"}}
+
+
 def test_proposal_from_reads_only_the_documented_shape() -> None:
     stated = {"id": PROPOSAL_ID, "operation": "folder-rename", "summary": "Rename (folder-rename)"}
     shown = cards.OperationProposal(

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { cadChangeRequestSchema, cadCheckInputSchema, cadLinkSchema, cadPublishInputSchema, cadReadInputSchema, cadShowRequestSchema } from '@/lib/cad/wire'
 import type { AgentOperation } from '../operation'
+import { isRecord } from '../json-record'
 import { mergeOperations } from '../variants'
 import { routeNamed } from './route-named'
 
@@ -37,12 +38,17 @@ export const cadOperations = [
     description:
       'Works out what a change would do and writes nothing: Archicad runs it and rolls it back. `properties` sets values by ' +
       'element and property; `steps` runs commands `view: commands` marks `change`. Answers the change with its `id` and every ' +
-      'value before and after. Tell the person what it does, then propose `act: apply` with that id.',
+      'value before and after. When the answer says it waits for the person, they see it already, with a button to apply it: say in a ' +
+      'sentence what it does and leave `act: apply` to them. No values in the answer means there was nothing to change.',
     method: 'POST',
     path: '/api/projects/[id]/cad/changes',
     params,
     body: cadChangeRequestSchema,
     readOnly: true,
+    preparesWrite: (answer, input) =>
+      isRecord(answer) && typeof answer.id === 'string' && Array.isArray(answer.changes) && answer.changes.length > 0
+        ? { operation: 'cad-change-apply', input: { params: { id: input.params?.id ?? '', changeId: answer.id } }, summary: typeof answer.title === 'string' ? answer.title : undefined }
+        : null,
     load: () => import('@/app/api/projects/[id]/cad/changes/route'),
   },
   {
@@ -58,6 +64,7 @@ export const cadOperations = [
     params: changeParams,
     idempotent: true,
     personDecides: true,
+    proposedOnceAs: (input) => input.params?.changeId,
     load: () => import('@/app/api/projects/[id]/cad/changes/[changeId]/apply/route'),
   },
   {
