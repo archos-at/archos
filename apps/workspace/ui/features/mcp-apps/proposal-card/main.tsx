@@ -1,12 +1,4 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { ProposalCardApp } from './ProposalCardApp'
+import { mountView } from '../host/host-app'
+import { ProposalCardView } from './ProposalCardApp'
 
-const root = document.getElementById('root')
-if (root) {
-  createRoot(root).render(
-    <StrictMode>
-      <ProposalCardApp />
-    </StrictMode>
-  )
-}
+mountView({ name: 'proposal-card', View: ProposalCardView })

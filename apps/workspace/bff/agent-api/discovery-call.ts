@@ -226,12 +226,28 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status: 400, startedAt, problemCode: CODE_MODE_ONLY })
     return problemFailure(codeModeRefusal(found.name, routed.variant), 400, CODE_MODE_ONLY)
   }
+  return runRoute(ctx, op, input, { calledAs: found.name, requested: name, page, startedAt })
+}
+
+interface RouteCall {
+  readonly calledAs?: string
+  readonly requested?: string
+  readonly page?: number
+  readonly startedAt?: number
+}
+
+export async function runRoute(
+  ctx: McpCallContext,
+  op: AgentOperation,
+  input: OperationInput,
+  { calledAs = op.name, requested = calledAs, page, startedAt = Date.now() }: RouteCall = {},
+): Promise<CallToolResult> {
   const decision = callDecision(ctx.principal, op)
   const record = (status: number) =>
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision, status, startedAt })
 
-  if (decision === 'propose') return proposeCall(ctx, op, input, record, found.name)
-  if ((page ?? 1) > 1 && !annotationsOf(op).readOnlyHint && routed.input.idempotencyKey === undefined) {
+  if (decision === 'propose') return proposeCall(ctx, op, input, record, calledAs)
+  if ((page ?? 1) > 1 && !annotationsOf(op).readOnlyHint && input.idempotencyKey === undefined) {
     record(400)
     return problemFailure(PAGED_WRITE, 400, 'VALIDATION_ERROR')
   }
@@ -244,7 +260,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
       op,
       input,
       (status) => recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'propose', status, startedAt }),
-      found.name,
+      calledAs,
     )
   }
   if (!outcome.result.ok) {
@@ -255,7 +271,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   if (task) return task
   return withRenamedNotice(
     fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) }),
-    name
+    requested
   )
 }
 

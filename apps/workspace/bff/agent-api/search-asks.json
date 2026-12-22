@@ -218,6 +218,14 @@
         "Zusammenfassung eines Modells lesen"
       ]
     },
+    "bim-model-get#shape": {
+      "en": [
+        "triangles of a building model to draw it"
+      ],
+      "de": [
+        "Geometrie eines Modells zum Zeichnen"
+      ]
+    },
     "bim-model-get#source": {
       "en": [
         "link to a model’s IFC file"
@@ -565,6 +573,14 @@
         "welche Dateinamen hat die Ablage schon"
       ]
     },
+    "document-find#quotes": {
+      "en": [
+        "check a quote against its document"
+      ],
+      "de": [
+        "Zitat im Dokument prüfen"
+      ]
+    },
     "document-find#revision-candidates": {
       "en": [
         "which document does a new file replace"
@@ -603,6 +619,14 @@
       ],
       "de": [
         "Datei einer älteren Version holen"
+      ]
+    },
+    "document-get#page-picture": {
+      "en": [
+        "picture of one page of a plan"
+      ],
+      "de": [
+        "Seite eines Plans als Bild"
       ]
     },
     "document-get#preview": {
@@ -1874,14 +1898,6 @@
         "welche Fassung der Bauordnung galt bei der Einreichung"
       ]
     },
-    "knowledge-get#works": {
-      "en": [
-        "list work ids for edition as of"
-      ],
-      "de": [
-        "Werke mit ihren IDs auflisten"
-      ]
-    },
     "knowledge-get#norm-register": {
       "en": [
         "list of norms"
@@ -1896,6 +1912,14 @@
       ],
       "de": [
         "Adresse eines Grundstücks auflösen"
+      ]
+    },
+    "knowledge-get#works": {
+      "en": [
+        "list work ids for edition as of"
+      ],
+      "de": [
+        "Werke mit ihren IDs auflisten"
       ]
     },
     "knowledge-search": {
@@ -2529,20 +2553,20 @@
         "Vorschläge der Aufnahme bestätigen"
       ]
     },
-    "project-intake-change#reading-record": {
-      "en": [
-        "record intake reading values"
-      ],
-      "de": [
-        "Werte aus den Unterlagen in die Projektaufnahme eintragen"
-      ]
-    },
     "project-intake-change#reading-propose": {
       "en": [
         "propose a building found in the documents"
       ],
       "de": [
         "ein in den Unterlagen gefundenes Bauwerk vorschlagen"
+      ]
+    },
+    "project-intake-change#reading-record": {
+      "en": [
+        "record intake reading values"
+      ],
+      "de": [
+        "Werte aus den Unterlagen in die Projektaufnahme eintragen"
       ]
     },
     "project-intake-change#reading-withdraw": {
@@ -3006,6 +3030,30 @@
         "Bericht jetzt schreiben"
       ]
     },
+    "task-change#template-delete": {
+      "en": [
+        "delete a task template"
+      ],
+      "de": [
+        "Aufgabenvorlage löschen"
+      ]
+    },
+    "task-change#template-save": {
+      "en": [
+        "save a task as a template"
+      ],
+      "de": [
+        "Aufgabe als Vorlage speichern"
+      ]
+    },
+    "task-change#template-update": {
+      "en": [
+        "change a task template"
+      ],
+      "de": [
+        "Aufgabenvorlage ändern"
+      ]
+    },
     "task-change#update": {
       "en": [
         "pause a task"
@@ -3046,14 +3094,6 @@
         "Läufe einer Aufgabe anzeigen"
       ]
     },
-    "workspace-search": {
-      "en": [
-        "search all documents for the fire protection report"
-      ],
-      "de": [
-        "in allen Unterlagen nach dem Brandschutzkonzept suchen"
-      ]
-    },
     "task-get#templates": {
       "en": [
         "task templates"
@@ -3062,28 +3102,12 @@
         "Aufgabenvorlagen lesen"
       ]
     },
-    "task-change#template-save": {
+    "workspace-search": {
       "en": [
-        "save a task as a template"
+        "search all documents for the fire protection report"
       ],
       "de": [
-        "Aufgabe als Vorlage speichern"
-      ]
-    },
-    "task-change#template-update": {
-      "en": [
-        "change a task template"
-      ],
-      "de": [
-        "Aufgabenvorlage ändern"
-      ]
-    },
-    "task-change#template-delete": {
-      "en": [
-        "delete a task template"
-      ],
-      "de": [
-        "Aufgabenvorlage löschen"
+        "in allen Unterlagen nach dem Brandschutzkonzept suchen"
       ]
     }
   },

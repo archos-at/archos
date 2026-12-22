@@ -96,6 +96,7 @@ function call(name: string, input: OperationInput, reader: 'agent' | 'person' = 
 const DOC = { params: { id: 'doc1' } }
 const WHOLE: Array<[string, OperationInput]> = [
   ['document-file-get', DOC],
+  ['document-page-picture-get', { params: { id: 'doc1', page: '1' } }],
   ['document-download', DOC],
   ['document-preview-get', DOC],
   ['document-thumbnail-get', DOC],

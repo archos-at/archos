@@ -9,6 +9,7 @@ import {
   filesLinkSchema,
   filesPageTextSchema,
   filesPagesSchema,
+  filesPageWordsSchema,
   filesRefusedSchema,
   filesUsageSchema,
 } from '../files-contract/zod.generated'
@@ -21,6 +22,7 @@ import type {
   FilesLink,
   FilesLinkWanted,
   FilesPageText,
+  FilesPageWords,
   FilesRefused,
   FilesUsage,
   FilesZipWanted,
@@ -215,6 +217,10 @@ export const files = {
 
   page(organizationId: string, id: string, number: number): Promise<FilesPageText | null> {
     return orNone(read(filesPageTextSchema, ask(organizationId, 'page', { params: { id, number } })), 'no_such_file')
+  },
+
+  pageWords(organizationId: string, id: string, number: number): Promise<FilesPageWords | null> {
+    return orNone(read(filesPageWordsSchema, ask(organizationId, 'page_words', { params: { id, number } })), 'no_such_file')
   },
 
   picture(organizationId: string, id: string, number: number, longSide?: number): Promise<Response> {
