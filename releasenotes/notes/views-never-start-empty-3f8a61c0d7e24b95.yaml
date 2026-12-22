@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-22
+fixes:
+  - >
+    A view in your own assistant now says that it is loading until its content
+    is there. Before, it started without any height, and an assistant could
+    leave it hidden.
