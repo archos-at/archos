@@ -43,10 +43,10 @@ describe.skipIf(!url)('the chat of a run against live Postgres', () => {
     ])
     await db.execute(sql`
       insert into task_runs (id, organization_id, project_id, definition_id, kind, title, plan, requester_user_id, trigger,
-                             status, review, skill_snapshot, conversation_id, run_message_id, created_at)
+                             status, review, reviewed_by, reviewed_at, skill_snapshot, conversation_id, run_message_id, created_at)
       values (${runId}::uuid, ${ORG}, ${project}::uuid, ${definition}::uuid, 'document', 'Wochencheck',
               '{"prompt":"Was ist neu?","skill":{},"dataSources":null}'::jsonb, ${ME}, 'schedule', 'succeeded', ${review},
-              '{}'::jsonb, ${conversationId}, ${runMessageId(runId)}, now() - make_interval(days => ${daysAgo}))`)
+              ${review && ME}, ${review && new Date().toISOString()}::timestamptz, '{}'::jsonb, ${conversationId}, ${runMessageId(runId)}, now() - make_interval(days => ${daysAgo}))`)
     return runId
   }
 
