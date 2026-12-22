@@ -36,6 +36,14 @@ vi.mock('@workos-inc/authkit-nextjs/components', () => ({
   })),
 }))
 
+vi.mock('next/font/local', () => ({
+  default: ({ variable }: { variable?: string }) => ({
+    className: '',
+    variable: variable ?? '',
+    style: { fontFamily: 'local' },
+  }),
+}))
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),

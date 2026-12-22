@@ -91,12 +91,14 @@ export function useComposerAttachments({
 
   const filesToAttach = useChatStore((state) => state.filesToAttach)
   const attachFiles = useChatStore((state) => state.attachFiles)
+  const setFilesOnTheirWay = useChatStore((state) => state.setFilesOnTheirWay)
   const canAttach = isAuthenticated && !cannotContribute && !isUploading && !refusesFiles
   useEffect(() => {
     if (filesToAttach.length === 0 || !canAttach) return
     attachFiles([])
-    void handleFilesSelected([...filesToAttach])
-  }, [filesToAttach, canAttach, attachFiles, handleFilesSelected])
+    setFilesOnTheirWay(true)
+    void handleFilesSelected([...filesToAttach]).finally(() => setFilesOnTheirWay(false))
+  }, [filesToAttach, canAttach, attachFiles, setFilesOnTheirWay, handleFilesSelected])
 
   const attachDropped = useCallback(
     (files: File[]) => void handleFilesSelected(files),

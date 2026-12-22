@@ -40,8 +40,10 @@ import {
   updateDesignSystem,
   type DesignSystemWrite,
 } from './repository'
+import { ownLook } from './own-look'
 import { organizationLocale, platformDesignSystem } from './resolve'
 import { folderOfSource, isStoredId, storedSystem } from './stored'
+import { withBundledTypefaces } from './typefaces'
 
 export interface DesignSystemListEntry {
   readonly id: string
@@ -118,13 +120,15 @@ async function takenBy(session: AuthorizedSession, taken: readonly TakenFile[] |
 
 async function draftSource(session: AuthorizedSession, input: Omit<DesignSystemCreateInput, 'projectId'>): Promise<DesignSource> {
   const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const design = { ...followed(base.design, input.design), ...(input.name ? { name: input.name } : {}) }
+  const design = { ...changedDesign(base.design, input.design), ...(input.name ? { name: input.name } : {}) }
   const files = new Map([...base.files, ...(await takenBy(session, input.fromDocuments))])
-  return { design, readme: input.readme ?? base.readme, files }
+  return withBundledTypefaces(await ownLook({ design, readme: input.readme ?? base.readme, files }))
 }
 
-function followed(before: DesignJson, design: DesignJson | undefined): DesignJson {
-  return design ? (followAccent(before, design) as DesignJson) : before
+/** The design sent, with what follows from it; one that leaves the design language out keeps the one there is. */
+function changedDesign(before: DesignJson, design: DesignJson | undefined): DesignJson {
+  if (!design) return before
+  return { ...(before.language ? { language: before.language } : {}), ...(followAccent(before, design) as DesignJson) }
 }
 
 function unusedFiles(source: DesignSource): string[] {
@@ -236,12 +240,14 @@ export async function updateDesignSystemById(
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const { row, source } = await storedSystem(await managedRow(session, id))
   const taken = await takenBy(session, input.fromDocuments)
-  const next = {
-    design: followed(row.design as DesignJson, input.design),
+  const changed = await ownLook({
+    design: changedDesign(row.design as DesignJson, input.design),
     readme: input.readme ?? row.readme,
     files: new Map([...source, ...taken]),
-  }
-  return recompile(session, row, next, (outcome) => ({ source: taken, compiled: outcome.compiled.files }))
+  })
+  const next = await withBundledTypefaces(changed)
+  const added = new Map([...next.files].filter(([path, bytes]) => source.get(path) !== bytes))
+  return recompile(session, row, next, (outcome) => ({ source: added, compiled: outcome.compiled.files }))
 }
 
 function sourcePathOf(path: string): string {

@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { ROUND_CORNER, toneOf } from './language.mjs'
 
 const FORMATS = { ttf: ['font/ttf', 'truetype'], otf: ['font/otf', 'opentype'] }
 const VARIABLES = ['paper', 'ink', 'text', 'muted', 'faint', 'line', 'lineStrong', 'band', 'accent', 'accentSoft']
@@ -16,10 +17,13 @@ function fontFace(font) {
 }
 
 function root(look) {
-  const { color, face } = look
+  const { color, face, language } = look
   const pairs = [
     ...VARIABLES.map((slot) => [kebab(slot), color[slot]]),
     ...color.series.map((hex, index) => [`series-${index + 1}`, hex]),
+    ['title', color[toneOf(language, 'titles')]],
+    ['figure', color[toneOf(language, 'figures')]],
+    ['corner', language.corners === 'round' ? `${ROUND_CORNER}mm` : '0'],
     ['font-heading', face.heading.pdf.stack],
     ['font-body', face.body.pdf.stack],
     ['font-mono', face.mono.pdf.stack],
@@ -29,13 +33,26 @@ function root(look) {
 
 const type = (style) => `font-size: ${style.size}pt; line-height: ${style.leading};`
 
+const TABLES = {
+  lines: '',
+  bands: `
+td { border-bottom: none; }
+th, td, th:last-child, td:last-child { padding-left: 2mm; padding-right: 2mm; }
+tbody tr:nth-child(odd) td { background: var(--band); }`,
+  grid: `
+th, td, th:last-child, td:last-child, tfoot td { border: 0.5pt solid var(--line); padding-left: 2mm; padding-right: 2mm; }
+th { padding-top: 1.5mm; border-bottom: 0.75pt solid var(--line-strong); }
+tfoot td { border-top: 0.75pt solid var(--ink); }`,
+}
+
 function base(look) {
-  const { print, page, face } = look
+  const { print, page, face, language } = look
+  const titleWeight = language.titles === 'strong' ? face.heading.pdf.strong : face.heading.pdf.weight
   return `@page { size: ${page.size}; margin: ${page.top}mm ${page.side}mm ${page.bottom}mm; }
 * { box-sizing: border-box; }
 html { font-family: var(--font-body); font-weight: ${face.body.pdf.weight}; ${type(print.body)} color: var(--text); background: var(--paper); }
 body { margin: 0; }
-h1, h2, h3 { font-family: var(--font-heading); font-weight: ${face.heading.pdf.weight}; color: var(--ink); margin: 0; text-wrap: balance; break-after: avoid; }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: ${titleWeight}; color: var(--title); margin: 0; text-wrap: balance; break-after: avoid; }
 h1 { ${type(print.title)} margin-bottom: 4mm; }
 h2 { ${type(print.heading)} margin: 9mm 0 3mm; }
 h3 { ${type(print.subheading)} margin: 6mm 0 2mm; }
@@ -52,7 +69,7 @@ th:last-child, td:last-child { padding-right: 0; }
 tr { break-inside: avoid; }
 tfoot td { font-weight: ${face.heading.pdf.strong}; color: var(--ink); border-top: 0.75pt solid var(--ink); border-bottom: none; }
 figure { margin: 4mm 0 6mm; break-inside: avoid; }
-img, svg { max-width: 100%; }`
+img, svg { max-width: 100%; }${TABLES[language.tables]}`
 }
 
 export function printCss(look) {

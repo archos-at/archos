@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
 import { startBrowserRenderer } from "./browser-harness.mjs";
+import { compile } from "../../workspace/shared/document-design/compiler/index.mjs";
 import { startRunner } from "./harness.mjs";
 
 const MOUNT = "/workspace/skills/";
@@ -159,6 +160,24 @@ test("each format skill's own file carries the design system (a file made from a
   assert.deepEqual(values.get("pptx:/workspace/Client-meeting.pptx"), { path: "/workspace/Client-meeting.pptx", theme: true, overlaps: [], leftovers: [], orphans: [] }, "the example deck's save() measures it and finds nothing to fix");
   assert.equal(looks["pdf:/workspace/File-note.pdf"]?.designFace, true, `the Typst memo is set in the design system's face (${JSON.stringify(looks)})`);
   assert.equal(looks["docx:/workspace/Letter.docx"]?.designTheme, false, "a letter written into the person's letterhead keeps its theme");
+});
+
+test("an office's design language reaches its Word, PowerPoint and Excel files, not only its rules", { skip: ["docx", "xlsx", "pptx"].every((name) => folders.has(name)) ? false : "SKILLS_DIR holds no format skills" }, async () => {
+  const spoken = { ...JSON.parse(design.get("design.json")), language: { titles: "strong", accent: "titles", tables: "grid", corners: "round" } };
+  const { files } = compile({ design: spoken, readme: "", files: new Map([...design].filter(([path]) => path.startsWith("fonts/"))), scope: "organization" });
+  const own = new Map([...design, ["design.json", JSON.stringify(spoken)], ...files]);
+  own.set("manifest.json", JSON.stringify({ ...JSON.parse(files.get("manifest.json")), locale: "de" }));
+  const mount = [...own].map(([path, content]) => ({ path: `/workspace/design/${path}`, base64: Buffer.from(content).toString("base64") }));
+  const part = async (skill, script, name, path) => {
+    const body = await run(name, `export { default } from "${MOUNT}${skill}/scripts/${script}.js";`, [...mount, ...mountOf(skill)]);
+    assert.equal(body.status, "ok", body.stderr);
+    return (await JSZip.loadAsync(Buffer.from(body.files.find((file) => file.path === `/workspace/${name}`).base64, "base64"))).file(path).async("string");
+  };
+  const accent = spoken.color.accent.value.slice(1).toUpperCase();
+  assert.match(await part("docx", "report", "Building-description.docx", "word/document.xml"), /<w:left w:val="single"/);
+  assert.match(await part("pptx", "example-deck", "Client-meeting.pptx", "ppt/slides/slide6.xml"), /prst="roundRect"/);
+  assert.match(await part("pptx", "example-deck", "Client-meeting.pptx", "ppt/slides/slide2.xml"), new RegExp(`srgbClr val="${accent}"/></a:solidFill><a:latin typeface="[^"]*Semibold"`));
+  assert.match(await part("xlsx", "room-schedule", "Room-schedule.xlsx", "xl/styles.xml"), /<left style="hair">/);
 });
 
 test("a deck's slip stops the run and names the fix, where pptxgenjs would write a wrong or broken file", { skip: folders.has("pptx") ? false : "SKILLS_DIR holds no pptx skill" }, async () => {

@@ -1,102 +1,82 @@
 'use client'
 
-import type { CSSProperties, JSX } from 'react'
-import type { ColorSlot, DesignJson, FaceSlot } from '@/adapters/api/design-systems-client'
-import { useTranslations } from '@/i18n'
+import type { JSX } from 'react'
+import type { DesignJson } from '@/adapters/api/design-systems-client'
+import { useLocale, useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { isHex } from './design-system-sections'
+import { cn } from '@/lib/utils'
+import { lookDrawing, pt, sheetScale } from '../lib/look-drawing'
+import { SampleFloorPlan } from './sample-floor-plan'
 
-const ROWS = ['living', 'kitchen', 'bedroom'] as const
+const FIGURES = [
+  ['area', 148],
+  ['rooms', 4],
+  ['floors', 2],
+] as const
 
-/** A page drawn from the draft as it stands, so every pick shows before anything is saved. */
-export function DesignSystemSamplePage({ design }: { design: DesignJson }): JSX.Element {
+export const SAMPLE_SHEET = 'block w-full overflow-hidden rounded-[2px] shadow-sm [container-type:inline-size]'
+
+/** A page of a preliminary design in this look, at the sizes and margins a file gets. */
+export function DesignSystemSamplePage({ design, className }: { design: DesignJson; className?: string }): JSX.Element {
   const t = useTranslations(designSystemsCopy)
-  const color = (slot: string): string | undefined => {
-    const value = (design.color[slot] as ColorSlot | undefined)?.value ?? ''
-    return isHex(value) ? value : undefined
-  }
-  const face = (slot: string): CSSProperties => {
-    const entry = (design.type as Record<string, FaceSlot>)[slot]
-    return {
-      fontFamily: `"${entry.family}", ${entry.officeFallback}, sans-serif`,
-      fontWeight: entry.weight,
-    }
-  }
-  const series = ((design.color.series ?? []) as ColorSlot[]).map((entry) =>
-    isHex(entry.value) ? entry.value : undefined
-  )
-  const bars = [0.9, 0.55, 0.75].slice(0, Math.max(series.length, 1))
+  const { locale } = useLocale()
+  const look = lookDrawing(design)
+  const { color, face, print, page, title, figure: figureStyle, corner } = look
+  const metres = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 })
   return (
     <div
       aria-hidden
       data-testid="design-system-sample-page"
-      className="aspect-[210/297] w-full overflow-hidden rounded-md p-[8%] text-[9px] leading-snug shadow-md"
-      style={{ backgroundColor: color('paper'), color: color('text'), ...face('body') }}
+      className={cn(SAMPLE_SHEET, className)}
+      style={{ ...sheetScale(page.width), aspectRatio: `${page.width} / ${page.height}`, backgroundColor: color('paper') }}
     >
       <div
-        className="flex items-baseline justify-between border-b pb-2"
-        style={{ borderColor: color('line') }}
+        className="flex h-full flex-col transition-colors duration-quick motion-reduce:transition-none"
+        style={{ ...page.margin, ...face('body'), ...print('body'), color: color('text') }}
       >
-        <span className="text-[10px]" style={{ ...face('heading'), color: color('ink') }}>
-          {design.name}
-        </span>
-        <span style={{ color: color('faint') }}>{t('sample.date')}</span>
-      </div>
-      <h3
-        className="mt-4 text-[17px] leading-tight"
-        style={{ ...face('heading'), color: color('ink') }}
-      >
-        {t('sample.heading')}
-      </h3>
-      <p className="mt-1 text-[11px]" style={{ ...face('heading'), color: color('muted') }}>
-        {t('sample.subheading')}
-      </p>
-      <p className="mt-3">{t('sample.body')}</p>
-      <p
-        className="mt-3 border-l-2 py-1 pl-2"
-        style={{ borderColor: color('accent'), backgroundColor: color('accentSoft') }}
-      >
-        <span style={{ color: color('accent') }}>■ </span>
-        {t('sample.finding')}
-      </p>
-      <table className="mt-4 w-full border-collapse">
-        <thead>
-          <tr style={{ backgroundColor: color('band'), color: color('ink') }}>
-            <th
-              className="border-b py-1 pl-1 text-left font-medium"
-              style={{ borderColor: color('lineStrong') }}
-            >
-              {t('sample.room')}
-            </th>
-            <th
-              className="border-b py-1 pr-1 text-right font-medium"
-              style={{ borderColor: color('lineStrong') }}
-            >
-              {t('sample.area')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {ROWS.map((room) => (
-            <tr key={room} className="border-b" style={{ borderColor: color('line') }}>
-              <td className="py-1 pl-1">{t(`sample.rows.${room}`)}</td>
-              <td className="py-1 pr-1 text-right tabular-nums">{t(`sample.areas.${room}`)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="mt-4 flex h-12 items-end gap-2">
-        {bars.map((height, index) => (
-          <div
-            key={index}
-            className="flex-1 rounded-t-[1px]"
-            style={{ height: `${height * 100}%`, backgroundColor: series[index % series.length] }}
+        <div className="flex items-baseline justify-between" style={print('small')}>
+          <span style={{ ...face('heading'), ...print('heading'), color: color('ink') }}>{look.name}</span>
+          <span style={{ color: color('faint') }}>{t('sample.date')}</span>
+        </div>
+        <p
+          className="text-balance"
+          style={{ ...title, ...print('title'), marginTop: pt(44), maxWidth: '78%' }}
+        >
+          {t('sample.heading')}
+        </p>
+        <p style={{ ...print('subheading'), color: color('muted'), marginTop: pt(7) }}>{t('sample.subheading')}</p>
+        <div style={{ marginTop: pt(26) }}>
+          <SampleFloorPlan
+            look={look}
+            metres={(value) => metres.format(value)}
+            rooms={{
+              living: t('sample.rooms.living'),
+              kitchen: t('sample.rooms.kitchen'),
+              bedroom: t('sample.rooms.bedroom'),
+              terrace: t('sample.rooms.terrace'),
+            }}
           />
-        ))}
+        </div>
+        <div className="grid grid-cols-3" style={{ marginTop: pt(26), borderTop: `${pt(0.75)} solid ${color('line')}`, paddingTop: pt(10) }}>
+          {FIGURES.map(([figure, value]) => (
+            <div key={figure}>
+              <p className="tabular-nums" style={{ ...figureStyle, ...print('figure') }}>
+                {value}
+                {figure === 'area' ? ' m²' : ''}
+              </p>
+              <p style={{ ...print('small'), color: color('muted'), marginTop: pt(3) }}>{t(`sample.figures.${figure}`)}</p>
+            </div>
+          ))}
+        </div>
+        <p style={{ marginTop: pt(24) }}>{t('sample.body')}</p>
+        <p style={{ marginTop: pt(16), padding: `${pt(8)} ${pt(10)}`, backgroundColor: color('accentSoft'), borderRadius: corner }}>
+          <span style={{ color: color('accent') }}>■</span> {t('sample.finding')}
+        </p>
+        <div className="mt-auto flex justify-between" style={{ ...print('footer'), color: color('faint') }}>
+          <span>{t('sample.source')}</span>
+          <span className="tabular-nums">1 / 12</span>
+        </div>
       </div>
-      <p className="mt-4 text-[8px]" style={{ color: color('faint') }}>
-        {t('sample.footer')}
-      </p>
     </div>
   )
 }

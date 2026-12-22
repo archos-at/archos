@@ -1,5 +1,6 @@
 import { accentGround } from '@/shared/document-design/compiler/accent-ground.mjs'
 import { contrast, lift, TEXT_CONTRAST, GRAPHIC_CONTRAST } from '@/shared/document-design/compiler/color.mjs'
+import { HOUSE_LANGUAGE, LANGUAGE_AXES } from '@/shared/document-design/compiler/language.mjs'
 import { COLOR_SLOTS, FACE_SLOTS, PRINT_SIZES, SLIDE_SIZES } from '@/shared/document-design/compiler/slots.mjs'
 import type { DesignJson } from '../compile'
 import type { FoundFile, NamedFace, Reading, Said } from './reading'
@@ -31,11 +32,11 @@ export interface Proposal {
 }
 
 type Color = { value: string; usage: string }
+type DesignLanguage = Record<string, string>
 type Colors = Record<string, Color> & { series: Color[] }
 
 const TEXT_SLOTS = ['ink', 'text', 'muted', 'faint'] as const
 const GROUNDS = ['paper', 'band'] as const
-const GRAPHIC_SLOTS = ['accent'] as const
 const BLACK = '#000000'
 const WHITE = '#ffffff'
 
@@ -68,7 +69,7 @@ function lifted(color: string, toward: string, grounds: readonly string[], minim
   return reaches(value, grounds, minimum) ? value : toward
 }
 
-function liftColors(colors: Colors, record: (slot: string, from: string, to: string) => void): void {
+function liftColors({ color: colors, language }: { color: Colors; language: DesignLanguage }, record: (slot: string, from: string, to: string) => void): void {
   const grounds = GROUNDS.map((ground) => colors[ground].value)
   const paper = colors.paper.value
   const extreme = contrast(BLACK, paper) >= contrast(WHITE, paper) ? BLACK : WHITE
@@ -78,7 +79,8 @@ function liftColors(colors: Colors, record: (slot: string, from: string, to: str
   }
   set('ink', colors.ink, lifted(colors.ink.value, extreme, grounds, TEXT_CONTRAST))
   for (const slot of TEXT_SLOTS.slice(1)) set(slot, colors[slot], lifted(colors[slot].value, colors.ink.value, grounds, TEXT_CONTRAST))
-  for (const slot of GRAPHIC_SLOTS) set(slot, colors[slot], lifted(colors[slot].value, colors.ink.value, [paper], GRAPHIC_CONTRAST))
+  const [on, needed] = language.accent === 'findings' ? [[paper], GRAPHIC_CONTRAST] : [grounds, TEXT_CONTRAST]
+  set('accent', colors.accent, lifted(colors.accent.value, colors.ink.value, on, needed))
   colors.series.forEach((color, index) => set(`series.${index}`, color, lifted(color.value, colors.ink.value, [paper], GRAPHIC_CONTRAST)))
 }
 
@@ -90,6 +92,7 @@ function leaves(design: DesignJson): string[] {
     ...FACE_SLOTS.map((slot: string) => `type.${slot}`),
     ...PRINT_SIZES.flatMap((size: string) => [`type.print.${size}.size`, `type.print.${size}.leading`]),
     ...SLIDE_SIZES.map((size: string) => `type.slide.${size}`),
+    ...LANGUAGE_AXES.map((axis) => `language.${axis}`),
     'page.size',
     'page.margin.top',
     'page.margin.side',
@@ -136,26 +139,19 @@ function proposedFaces(readings: readonly Reading[], files: readonly FoundFile[]
   return faces
 }
 
-function readmeOf(base: string, readings: readonly Reading[], faces: readonly ProposedFace[], design: DesignJson): string {
-  const names = readings.map((reading) => reading.file).join(', ')
+function standInWords(faces: readonly ProposedFace[], design: DesignJson): string {
   const stand = (design.type as Record<string, { family: string }>).heading.family
-  const lines = [
-    '## Where this look comes from',
-    '',
-    `Read from the office's own files: ${names}. What they do not set is the brand default's.`,
-    ...faces.map(
+  return faces
+    .map(
       (face) =>
         `The office sets its ${face.slot === 'heading' ? 'titles and headings' : 'running text'} in ${face.family}; until its files are under \`fonts/\` and \`type.${face.slot}\` names them, ${stand} stands in.`,
-    ),
-    '',
-  ]
-  const at = base.indexOf('\n## ')
-  return at === -1 ? `${base.trimEnd()}\n\n${lines.join('\n')}` : `${base.slice(0, at + 1)}${lines.join('\n')}\n${base.slice(at + 1)}`
+    )
+    .join('\n')
 }
 
 /** The brand default's design with what the office's files say, every colour lifted to the contrast its slot needs. */
-export function propose(base: { design: DesignJson; readme: string }, readings: readonly Reading[]): Proposal {
-  const design = structuredClone(base.design) as DesignJson & { color: Colors }
+export function propose(base: { design: DesignJson }, readings: readonly Reading[]): Proposal {
+  const design = { ...structuredClone(base.design), language: { ...HOUSE_LANGUAGE } } as DesignJson & { color: Colors; language: DesignLanguage }
   const said = merged(readings)
   for (const [slot, { value }] of said) {
     if (slot === 'color.series') {
@@ -167,7 +163,7 @@ export function propose(base: { design: DesignJson; readme: string }, readings: 
     }
   }
   const lifts: Proposal['lifted'] = []
-  liftColors(design.color, (slot, from, to) => lifts.push({ slot: `color.${slot}`, from, to }))
+  liftColors(design, (slot, from, to) => lifts.push({ slot: `color.${slot}`, from, to }))
   const accent = said.get('color.accent')
   if (accent && !said.has('color.accentSoft')) {
     const color = design.color
@@ -182,7 +178,7 @@ export function propose(base: { design: DesignJson; readme: string }, readings: 
   const faces = proposedFaces(readings, files)
   return {
     design,
-    readme: readmeOf(base.readme, readings, faces, design),
+    readme: standInWords(faces, design),
     sources,
     lifted: lifts,
     faces,

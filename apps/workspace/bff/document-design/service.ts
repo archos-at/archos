@@ -1,4 +1,5 @@
 import 'server-only'
+import { ownWords } from './own-look'
 import { createHash } from 'node:crypto'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -54,6 +55,8 @@ export interface ResolvedDesignSystem extends DesignSystemSummary, DesignSystemL
 export interface DesignSystemDetail extends DesignSystemSummary, DesignSystemLook {
   readonly manifest: LocalisedDesignSystem['manifest']
   readonly files: DesignSystemFileEntry[]
+  /** What a file is made by: the design language's choices, the office's words in `readme`, and what always holds. */
+  readonly rules: string | null
 }
 
 function mediaTypeOf(path: string): string {
@@ -79,15 +82,18 @@ function lookOf(system: LocalisedDesignSystem): DesignSystemLook {
   return { design: design === null ? null : (JSON.parse(design) as unknown), readme: utf8(system.files.get(README_FILE)) }
 }
 
-function detailOf(system: LocalisedDesignSystem): DesignSystemDetail {
+async function detailOf(system: LocalisedDesignSystem): Promise<DesignSystemDetail> {
   const files = [...system.files].map(([path, bytes]): DesignSystemFileEntry => {
     const mediaType = mediaTypeOf(path)
     const entry = { path, bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), mediaType }
     return isInlineText(path, bytes, mediaType) ? { ...entry, text: Buffer.from(bytes).toString('utf8') } : entry
   })
+  const { design, readme: rules } = lookOf(system)
   return {
     ...summaryOf(system),
-    ...lookOf(system),
+    design,
+    readme: system.words === undefined ? rules : await ownWords(system.words),
+    rules,
     manifest: system.manifest,
     files,
   }
@@ -111,7 +117,7 @@ export async function readableDesignSystem(session: AuthorizedSession, id: strin
 }
 
 export async function getDesignSystem(session: AuthorizedSession, id: string): Promise<{ designSystem: DesignSystemDetail }> {
-  return { designSystem: detailOf(await readableDesignSystem(session, id)) }
+  return { designSystem: await detailOf(await readableDesignSystem(session, id)) }
 }
 
 export async function designSystemFile(session: AuthorizedSession, id: string, path: string): Promise<Response> {

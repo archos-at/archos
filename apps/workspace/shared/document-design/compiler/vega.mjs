@@ -1,7 +1,9 @@
+import { ROUND_CORNER, toneOf } from './language.mjs'
+
 const px = (pt) => Math.round((pt * 96) / 72)
 
 export function vegaConfig(look) {
-  const { color, face, print } = look
+  const { color, face, print, language } = look
   const label = { labelColor: color.muted, labelFont: face.body.pdf.stack, labelFontSize: px(print.small.size) }
   return {
     background: color.paper,
@@ -9,7 +11,7 @@ export function vegaConfig(look) {
     padding: 8,
     view: { stroke: null },
     mark: { color: color.series[0] },
-    bar: { color: color.series[0], cornerRadius: 0 },
+    bar: { color: color.series[0], ...(language.corners === 'round' ? { cornerRadiusEnd: px(ROUND_CORNER) } : { cornerRadius: 0 }) },
     line: { color: color.series[0], strokeWidth: 1.5 },
     point: { color: color.series[0], filled: true, size: 30 },
     range: { category: color.series, ordinal: color.series, ramp: [color.band, color.ink] },
@@ -26,7 +28,7 @@ export function vegaConfig(look) {
     axisX: { grid: false },
     axisY: { domain: false, ticks: false, labelPadding: 6 },
     legend: { ...label, titleColor: color.muted, titleFont: face.body.pdf.stack, orient: 'bottom', symbolType: 'square' },
-    title: { color: color.ink, font: face.heading.pdf.stack, fontSize: px(print.heading.size), fontWeight: face.heading.pdf.weight, anchor: 'start', offset: 12 },
+    title: { color: color[toneOf(language, 'titles')], font: face.heading.pdf.stack, fontSize: px(print.heading.size), fontWeight: language.titles === 'strong' ? face.heading.pdf.strong : face.heading.pdf.weight, anchor: 'start', offset: 12 },
     text: { color: color.text, font: face.body.pdf.stack, fontSize: px(print.body.size) },
   }
 }

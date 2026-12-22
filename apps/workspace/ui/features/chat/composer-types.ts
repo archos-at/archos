@@ -32,4 +32,6 @@ export interface ComposerPrefill {
   replace?: boolean
   /** Submitted by the composer itself, under its own rules; a text it may not send stays in it. */
   send?: boolean
+  /** It speaks of files that arrive with it, so it is not sent once one of them failed. */
+  aboutFiles?: boolean
 }

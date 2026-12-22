@@ -1,4 +1,12 @@
 export { DesignSystemEditor } from './components/design-system-editor'
-export { DesignSystemSamplePage } from './components/design-system-sample-page'
-export { DesignSystemSampleSlide } from './components/design-system-sample-slide'
-export { changesBetween, followedByNewerDraft, isDrawnDesign, proposedDesignOf, type DesignChange } from './lib/design-proposal'
+export { LookStage } from './components/look-stage'
+export { FontsShownElsewhere, familiesNotDrawn } from './components/office-fonts'
+export {
+  changesBetween,
+  followedByNewerDraft,
+  holdsDrawnDesign,
+  isDrawnDesign,
+  newestFileTitle,
+  proposedDesignOf,
+  type DesignChange,
+} from './lib/design-proposal'

@@ -3,7 +3,6 @@
 import { useId, useRef, type ChangeEvent, type JSX } from 'react'
 import type { ColorSlot, FaceSlot } from '@/adapters/api/design-systems-client'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 import {
@@ -51,8 +49,6 @@ type TypeSizes = {
 }
 
 interface MoreProps extends DesignProps {
-  readme: string
-  onReadme: (readme: string) => void
   busy: boolean
   onUpload: (slot: string, file: File) => void
   onAddFont: (slot: string, key: string, file: File) => void
@@ -62,28 +58,20 @@ interface MoreProps extends DesignProps {
 
 export function DesignSystemMore(props: MoreProps): JSX.Element {
   const t = useTranslations(designSystemsCopy)
-  const { design, editable, refusals, onChange, readme, onReadme, busy, onUpload, fontsOpen } =
+  const { design, editable, refusals, onChange, busy, onUpload, fontsOpen } =
     props
   const refused = (...anchors: string[]) => anchors.some((anchor) => refusals.has(anchor))
   const nameId = useId()
-  const rulesId = useId()
   const series = (design.color.series ?? []) as ColorSlot[]
   const type = design.type as unknown as TypeSizes
   const page = design.page as { size: string; margin: Record<string, number> }
   return (
-    <Card data-testid="design-system-more">
-      <CardHeader>
-        <CardTitle>{t('more.title')}</CardTitle>
-        <CardDescription>{t('more.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="divide-border divide-y">
+    <div className="divide-border divide-y pl-4" data-testid="design-system-more">
         <Disclosure
           id="colors"
           title={t('more.colors')}
-          hint={t('more.colorsHint')}
           open={refused(...MORE_COLOR_SLOTS.map((slot) => `color.${slot}`), 'color.series')}
         >
-          <p className="text-meta text-muted-foreground">{t('colors.description')}</p>
           <ul className="divide-border divide-y">
             {MORE_COLOR_SLOTS.map((slot) => (
               <ColorRow
@@ -119,10 +107,8 @@ export function DesignSystemMore(props: MoreProps): JSX.Element {
         <Disclosure
           id="fonts"
           title={t('more.fonts')}
-          hint={t('more.fontsHint')}
           open={fontsOpen || refused(...FACE_SLOTS.map((slot) => `type.${slot}`))}
         >
-          <p className="text-meta text-muted-foreground">{t('type.description')}</p>
           <div className="divide-border divide-y">
             {FACE_SLOTS.map((slot) => (
               <FaceBlock key={slot} slot={slot} {...props} />
@@ -133,7 +119,6 @@ export function DesignSystemMore(props: MoreProps): JSX.Element {
         <Disclosure
           id="sizes"
           title={t('more.sizes')}
-          hint={t('more.sizesHint')}
           open={refused('type.print', 'type.slide')}
         >
           <SectionLabel as="h4">{t('type.print')}</SectionLabel>
@@ -246,7 +231,6 @@ export function DesignSystemMore(props: MoreProps): JSX.Element {
         <Disclosure
           id="templates"
           title={t('more.templates')}
-          hint={t('more.templatesHint')}
           open={refused('files', ...TEMPLATE_ROWS.map(([slot, group]) => `${group}.${slot}`))}
         >
           <RefusalNote problems={refusals.get('files')} />
@@ -269,13 +253,12 @@ export function DesignSystemMore(props: MoreProps): JSX.Element {
         </Disclosure>
 
         <Disclosure
-          id="rules"
-          title={t('more.rules')}
-          hint={t('more.rulesHint')}
-          open={refused('readme', 'name')}
+          id="name"
+          title={t('more.name')}
+          open={refused('name')}
         >
           <div className="flex max-w-md flex-col gap-1.5">
-            <Label htmlFor={nameId}>{t('more.name')}</Label>
+            <Label htmlFor={nameId} className="sr-only">{t('more.name')}</Label>
             <Input
               id={nameId}
               value={design.name}
@@ -285,21 +268,8 @@ export function DesignSystemMore(props: MoreProps): JSX.Element {
             />
             <RefusalNote problems={refusals.get('name')} />
           </div>
-          <Label htmlFor={rulesId} className="sr-only">
-            {t('rules.label')}
-          </Label>
-          <Textarea
-            id={rulesId}
-            className="min-h-48 text-sm"
-            value={readme}
-            readOnly={!editable}
-            aria-invalid={refusals.get('readme') ? true : undefined}
-            onChange={(event) => onReadme(event.target.value)}
-          />
-          <RefusalNote problems={refusals.get('readme')} />
         </Disclosure>
-      </CardContent>
-    </Card>
+    </div>
   )
 }
 

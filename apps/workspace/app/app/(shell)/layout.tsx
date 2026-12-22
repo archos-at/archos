@@ -14,6 +14,7 @@ import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
+import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { ShellNormDialog } from './shell-norm-dialog'
 import { PhoneMenuMark } from './phone-menu-mark'
 import { PersonInks } from '@/components/ui/person-inks'
@@ -31,6 +32,7 @@ export default async function AppShellLayout({
 
   return (
     <RailChatsProvider projectIds={projectIds}>
+    <OfficeLookProvider officeName={chrome.organizationName} rights={chrome.officeLook}>
     <ShellNormDialog>
     <AppShellChrome
       projects={chrome.projects}
@@ -79,6 +81,7 @@ export default async function AppShellLayout({
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </ShellNormDialog>
+    </OfficeLookProvider>
     </RailChatsProvider>
   )
 }

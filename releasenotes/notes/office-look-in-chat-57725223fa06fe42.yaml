@@ -3,16 +3,23 @@
 # date: 2026-12-22
 features:
   - >
-    Design your office's or a project's look in the chat: ARCHOS studies your letterhead, templates
-    and past reports, drafts a look, checks it on real sample pages and shows you the draft. Say what
-    to change and it drafts again; nothing is saved until you accept.
+    Give your office or a project its own look in the chat: upload your letterhead and ARCHOS takes
+    colours, type and page from it, then shows you the result as a page, a slide and a table. Say
+    what to change, or take it with one press; nothing is saved before that.
   - >
-    Start your look from a file of your own: pick a Word, PowerPoint or PDF file on the Appearance
-    page, and ARCHOS takes colours, type, page and logo from it in the chat.
+    ARCHOS offers your office its own look where you miss it: beside the first Word, PDF, PowerPoint
+    or Excel file it makes for you, and on an empty chat. Dismiss it once and it stays away.
+  - >
+    Set your files in one of four new typefaces: Archivo, IBM Plex Sans, Source Serif 4 or EB
+    Garamond. Pick one under Appearance; your own font files still work.
+  - >
+    Choose how your office designs under Appearance: how titles stand out, what your highlight
+    colour is for, how tables and corners look, and anything else in your own words. Your choices
+    come before ARCHOS's own style in every Word, Excel, PowerPoint and PDF file.
 improvements:
   - >
     When ARCHOS needs to know something before it starts, it now asks up to four questions one by one,
     right above the message field. Pick one or several answers, write your own, upload a file or skip.
   - >
-    A look proposed in the chat now shows a sample slide beside the sample page and says when it
-    takes the logo, fonts or templates out of your files.
+    The Appearance page now shows real pages of your office at true proportions, with the settings
+    beside them. A drafted look names everything it changes, down to margins and font licences.

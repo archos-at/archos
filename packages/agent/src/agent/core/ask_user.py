@@ -94,7 +94,8 @@ Each of `questions`: `question`, one short sentence in the person's language, wi
 far, which belongs in your text before the call; `header`, a word or two naming its subject; `options`, 2 \
 to 6, each a `label` of a few words ("Ifc2x3_SampleCastle.ifc", not "Das Schloss-Modell, das letzte Woche \
 hochgeladen wurde"), a `description` of what it leads to where the label does not say it, and `colors`, \
-hex values shown as swatches, on every option that stands for a look or a colour. `multi_select` when \
+hex values, on every option that stands for a colour. An option that stands for a whole look gives paper, ink \
+and accent in that order and its typeface in `face`: it is drawn as a page. `multi_select` when \
 several may hold. `takes_file` when a file answers it best, such as their own Word letterhead: they can \
 upload it right there, and the question may then have no options. Never offer "other" or "you decide" as \
 an option: both are always there."""

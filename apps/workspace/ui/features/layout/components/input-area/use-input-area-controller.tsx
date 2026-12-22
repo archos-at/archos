@@ -499,6 +499,7 @@ export function useInputAreaController({
     questions,
     showStop,
     pendingCount,
+    uploadFailed: sessionFiles.some((file) => file.status === 'failed'),
     heldForUpload,
     screeningHold,
     setScreeningHold,

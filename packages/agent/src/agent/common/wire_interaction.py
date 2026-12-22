@@ -19,6 +19,7 @@ class QuestionOption(_Model):
     label: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=300)
     colors: list[Annotated[str, Field(pattern=HEX_COLOR)]] = Field(default_factory=list, max_length=6)
+    face: str | None = Field(default=None, max_length=64, description="The typeface family a look is set in.")
 
 
 class Question(_Model):

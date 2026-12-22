@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
+import { LANGUAGE_AXES } from '@/shared/document-design/compiler/language.mjs'
 import {
   ASSET_SLOTS,
   COLOR_SLOTS,
@@ -43,9 +44,12 @@ export const SLOT_ANCHORS: readonly string[] = [
   'type.print',
   'type.slide',
   'page',
+  ...LANGUAGE_AXES.map((axis) => `language.${axis}`),
   ...ASSET_SLOTS.map((slot) => `assets.${slot}`),
   ...Object.keys(TEMPLATE_SLOTS).map((slot) => `templates.${slot}`),
 ]
+
+export const SETTING_ROW = 'flex min-h-14 flex-col justify-center gap-2 py-2.5'
 
 export const isHex = (value: string): boolean => /^#[0-9a-fA-F]{6}$/.test(value)
 
@@ -90,9 +94,9 @@ export function Disclosure({
 }): JSX.Element {
   return (
     <details className="group" open={open || undefined} data-testid={`design-system-more-${id}`}>
-      <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
-          <span className="text-name block">{title}</span>
+          <span className="block text-sm font-medium">{title}</span>
           {hint ? <span className="text-meta text-muted-foreground block">{hint}</span> : null}
         </span>
         <ChevronDown
@@ -129,13 +133,13 @@ export function ColorRow({
   const id = useId()
   const current = slot.value.toLowerCase()
   return (
-    <li className="flex flex-col gap-2 py-3">
+    <li className={SETTING_ROW}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <Label htmlFor={id} className="text-name">
+          <Label htmlFor={id} className="text-sm font-medium">
             {label}
           </Label>
-          <p className="text-meta text-muted-foreground">{hint ?? slot.usage}</p>
+          {hint ? <p className="text-meta text-muted-foreground">{hint}</p> : null}
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -236,13 +240,12 @@ export function FileSlotRow({
   const t = useTranslations(designSystemsCopy)
   const input = useRef<HTMLInputElement>(null)
   return (
-    <li className="flex flex-col gap-1 py-3" data-testid={`design-system-file-${slot}`}>
+    <li className={SETTING_ROW} data-testid={`design-system-file-${slot}`}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <span className="text-name block">{label}</span>
-          {hint ? <span className="text-meta text-muted-foreground block">{hint}</span> : null}
+          <span className="block text-sm font-medium">{label}</span>
         </div>
-        <span className="text-meta text-muted-foreground">{path ? null : t('files.none')}</span>
+        {hint ? <span className="text-muted-foreground text-sm">{hint}</span> : null}
         {editable ? (
           <>
             <Button

@@ -21,7 +21,7 @@ ASK = {
             "multi_select": True,
             "options": [
                 {"label": "Marine vom Briefkopf", "description": "Ruhig, für Titel", "colors": ["#1d2b3a"]},
-                {"label": "Grün der Bautafel", "colors": ["#1f6b52"]},
+                {"label": "Grün der Bautafel", "colors": ["#1f6b52"], "face": "Source Serif 4"},
             ],
         },
         {"question": "Haben Sie eine Word-Datei, die so aussieht?", "takes_file": True},
@@ -51,6 +51,7 @@ async def test_the_person_sees_every_question_and_the_turn_goes_on_with_the_answ
     assert [asked.question for asked in prompt.questions] == [q["question"] for q in ASK["questions"]]
     assert prompt.questions[0].multi_select
     assert prompt.questions[0].options[1].colors == ["#1f6b52"]
+    assert prompt.questions[0].options[1].face == "Source Serif 4"
     assert prompt.questions[1].takes_file
     assert "Grün der Bautafel" in _replies(values)[0]
     assert values["messages"][-1].content == ANSWER.content

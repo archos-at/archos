@@ -35,7 +35,7 @@ describe('sanitizeQuestions', () => {
         header: 'Colour',
         multi_select: true,
         takes_file: true,
-        options: [{ label: 'Navy', description: 'Calm', colors: ['#1d2b3a', 'url(https://x)'] }, 'bare'],
+        options: [{ label: 'Navy', description: 'Calm', colors: ['#1d2b3a', 'url(https://x)'], face: 'EB Garamond' }, { label: 'Red', face: 'x;} body{' }, 'bare'],
       },
       { options: [] },
     ])
@@ -45,7 +45,7 @@ describe('sanitizeQuestions', () => {
         header: 'Colour',
         multiSelect: true,
         takesFile: true,
-        options: [{ label: 'Navy', description: 'Calm', colors: ['#1d2b3a'] }],
+        options: [{ label: 'Navy', description: 'Calm', colors: ['#1d2b3a'], face: 'EB Garamond' }, { label: 'Red' }],
       },
     ])
     expect(sanitizeQuestions(stored)).toEqual(stored)

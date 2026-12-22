@@ -50,6 +50,7 @@ import { ViewerActionRow } from '../ViewerActionRow'
 import { turnMemoryItems } from '../../lib/turn-memory'
 import { usePersonalTurnNotes } from '../../stores/turn-notes-store'
 import { answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
+import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { AnswerActions } from '../AnswerActions'
@@ -271,13 +272,14 @@ export function useAgentResponseController({
   const [unplacedDrawnLive, setUnplacedDrawnLive] = useState(false)
   if (live && unplacedIsFinal && !unplacedDrawnLive) setUnplacedDrawnLive(true)
   const drawUnplaced = unplacedIsFinal && (!cutShort || unplacedDrawnLive)
+  const drawnDesign = holdsDrawnDesign(cards)
   const anatomyBelow = useMemo(() => {
-    if (!anatomy) return []
+    if (!anatomy || drawnDesign) return []
     if (anatomy.callout && hasPlacedCalloutMarker(body)) {
       return anatomy.below.filter((card) => card.type !== 'callout')
     }
     return anatomy.below
-  }, [anatomy, body])
+  }, [anatomy, body, drawnDesign])
   const arrivalPrefix = messageId ?? fallbackId
   const renderCardSlot = useCallback(
     (index: number) => {

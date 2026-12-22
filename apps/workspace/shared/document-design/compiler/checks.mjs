@@ -1,14 +1,16 @@
 import { contrast, ratio, TEXT_CONTRAST } from './color.mjs'
 import { readFont } from './font.mjs'
+import { languageOf } from './language.mjs'
 import { FACE_SLOTS, FONT_KEY, TEMPLATE_SLOTS, isFolderPath } from './slots.mjs'
 
 const TEXT_SLOTS = ['text', 'ink', 'muted', 'faint']
 const GROUNDS = ['paper', 'band']
 const ZIP = [0x50, 0x4b]
 
-export function contrastProblems(color) {
+export function contrastProblems({ color, language }) {
   const problems = []
-  for (const slot of TEXT_SLOTS) {
+  const slots = languageOf({ language }).accent === 'findings' ? TEXT_SLOTS : [...TEXT_SLOTS, 'accent']
+  for (const slot of slots) {
     for (const ground of GROUNDS) {
       const [fore, back] = [color[slot].value, color[ground].value]
       if (contrast(fore, back) < TEXT_CONTRAST) {
@@ -67,7 +69,7 @@ export function fontProblems(type, files) {
 
 export function fileSlotProblems(design, files, readme) {
   const problems = []
-  if (typeof readme !== 'string' || readme.trim() === '') problems.push('README.md is empty: it holds the rules')
+  if (typeof readme !== 'string' || (!design.language && readme.trim() === '')) problems.push('README.md is empty: it holds the rules')
   for (const [slot, path] of Object.entries(design.assets)) {
     if (path === null) continue
     const bytes = files.get(path)

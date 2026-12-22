@@ -44,7 +44,7 @@ export const designSystemOperations = [
     summary: 'Read a design system: slots, rules, fonts and compiled files',
     description:
       'The look as data, to set your own files in it; `id` from design-system-get `view: resolved`. Returns `designSystem`: `design` ' +
-      '(slots, each with `usage`), `readme` (the rules), `manifest` (fonts with licence and `embed`, `lifted`, ' +
+      '(slots, each with `usage`, and `language`, its choices), `readme` (the office’s own words), `rules` (both as the rules a file is made by), `manifest` (fonts with licence and `embed`, `lifted`, ' +
       '`revision`) and `files` (`path`, `bytes`, `sha256`; small `build/` files as `text`). `path` answers one file’s ' +
       'bytes, such as `build/print.css` or an embeddable font.',
     method: 'GET',
@@ -85,7 +85,7 @@ export const designSystemOperations = [
     summary: 'Propose a design system from the office’s own files',
     description:
       'Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves ' +
-      'nothing. Returns `design` and `readme` over the brand default’s, `sources` (each slot’s origin; null: the default), ' +
+      'nothing. Returns `design` over the brand default’s, `readme` (what a file still needs in words), `sources` (each slot’s origin; null: the default), ' +
       '`lifted` colours, `faces` and `files` found. A file of a stored document has its `documentId`: name both in `fromDocuments` and its `path` in the ' +
       '`slot`; one sent comes back as `contentBase64` for design-system-change `act: file-put`. Then design-system-get `view: check`, then `view: draft-preview`.',
     method: 'POST',
@@ -110,7 +110,7 @@ export const designSystemOperations = [
   {
     name: 'design-system-update',
     domain: 'organization',
-    summary: 'Change a design system’s slots or rules',
+    summary: 'Change a design system’s slots, design language or words',
     description:
       'Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new ' +
       '`color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. A new face comes `fromDocuments`, or with ' +

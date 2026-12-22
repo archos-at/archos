@@ -16,41 +16,36 @@ they already have, draft, look at your own draft as a page, correct it, and only
 then show it. The error to prevent is the generic look: default grey, a safe blue,
 rules that would fit any office.
 
-## Study first
+## Start from a file of theirs
 
-1. **What is in use.** `design-system-get` `view: resolved` (with `projectId` for a
-   project's look). `scope: platform` means the office has none of its own yet.
-   `view: one` with its `id` shows the slots and files a change starts from.
-2. **What the office already sends out.** Take the files the person attached or
-   named. Without any, search yourself with `files-browse` and `document-list`: a
-   letterhead, a report or slide template, a recent report or competition entry,
-   on the office shelf first, then in projects. Two to four files are enough.
-3. **Look at them.** `document-look` on the first page of each. An import reads
-   values; only a look shows the character: where the logo stands, how much stays
-   white, whether hierarchy comes from size, weight or colour, how lines are used.
+A person shows you their look faster than they can describe it. So the file comes first,
+before any search and before any question about taste.
 
-When the person attached one file and asks for its look, that file is the source:
-import it, and skip the search.
+- **They attached one.** That is the source. Ask nothing and search nothing: look at
+  it, import it, draft. If it cannot be opened or holds nothing to take over, say so at
+  once in one sentence and ask for another.
+- **They attached none.** One `ask_user` with one question, before you search: "Do you
+  have a file that looks the way you want?", in their language, with `takes_file` and
+  one option, "Start without one".
+- **They start without one.** Look for yourself with `files-browse` and
+  `document-list`: a letterhead, a template, a recent report, on the office shelf
+  first. Found something good: use it and say which file it was. Found nothing: one
+  last `ask_user` with one question, "Which one feels like you?", and three directions
+  an office like theirs would really choose. Each option: a `label` of two or three
+  words, `colors` with paper, ink and accent in this order, and `face`. Make the three
+  far apart, in typeface, paper and accent, and give each its own `language` when you
+  draft it.
 
-## Interview them
+Never ask what the look is for, what must not change, or for the values of a slot. A
+change to a look they have ("calmer", "our new blue") needs no question at all.
 
-For a first look, put one `ask_user` to them after you studied and before you draft,
-with two to four `questions`. A change of a few slots needs none. Ask what decides
-the draft and what no file settles, with options from what you saw:
+Say no plan and write no list of steps: one short sentence on what you are looking at
+is enough until the draft stands.
 
-- **The direction**, when their files disagree or none sets it: two or three real
-  directions, each a page in its `description` ("black on white, one large title, a
-  thin red rule"), with its actual hex values in `colors`.
-- **What it is for**, `multi_select`: reports, competition entries, slides, letters.
-- **What must not change**, or what bothers them about how their files look today.
-- **A file of their own**, `takes_file`, when the search found none that looks right:
-  "Do you have a Word file that looks the way you want?" Import what they upload.
-
-One round is enough, then draft. Without any usable file, design from their answers
-and the direction they picked, and name what a letterhead would still settle. A
-question the files already answer is not asked. Say in one sentence before the
-call what you found. When nobody answers or they leave it to you, choose and say
-what you chose.
+`design-system-get` `view: resolved` (with `projectId` for a project's look) says what
+is in use: `scope: platform` means the office has none of its own. `document-look` on
+the first page of the source shows what an import cannot read: where the logo stands,
+how much stays white, whether hierarchy comes from size, weight or colour.
 
 ## Draft
 
@@ -70,11 +65,22 @@ what you saw. Never pass a default off as something you found.
 - **Fonts and licences.** Use a face only when its file is whole (`subset` is not
   true) and `embedding` is `installable` or `editable`; say in the `licence` what
   you know. Whether the office's licence allows embedding is the person's to
-  confirm: leave `embed` false until they do. Without a usable file, take the closest
-  face there is and name the one that is missing.
-- **Rules.** The `readme` tells every later file how to use the slots. Rewrite it
-  for this office: where the logo stands, what the accent marks, how a title looks,
-  what this office never does. Each rule names its slot.
+  confirm: leave `embed` false until they do. Without a usable file, name one of the
+  families that come with the product in `family`, and its files and licence are put
+  in: Archivo (clear, technical), IBM Plex Sans (open, exact), Source Serif 4 (calm,
+  bookish), EB Garamond (classic). Take the one closest to theirs. A look of its own in
+  the standard face is only the standard look in another colour.
+- **Name.** `name` is the office's own name, or the project's: it is printed on the pages.
+- **Design language.** `language` in `design` says how this office designs, in four
+  choices, all set: `titles` (`quiet`, `strong`), `accent` (`findings`, `figures`,
+  `titles`: what the colour is for beside findings), `tables` (`lines`, `bands`,
+  `grid`) and `corners` (`square`, `round`). Read them off what you saw in their file, not off what you would
+  choose. An `accent` for `figures` or `titles` has to be readable as text.
+- **Their own words.** What no choice covers goes into `readme`, in a few plain
+  sentences in their language: where the logo stands, titles in lower case, what this
+  office never does. These words win over every style rule of the format skills, so
+  write only what the file shows or the person said, never your own taste. Nothing
+  to say: leave it empty.
 
 Start each draft from the one before it, with the same `from` and `fromDocuments`,
 because nothing is stored until a draft is accepted.
@@ -100,9 +106,10 @@ with the `id` for a change. The person gets it as a card with a page, a slide an
 everything that changes. Nothing is saved before they apply it. One draft at a time:
 never several proposals for them to sort out.
 
-Write beside it, in a few sentences: what you took from which file, what you decided
-yourself and why, and the one thing that is theirs to settle, such as a font
-licence.
+Write at most three sentences beside it, because the pages speak for themselves: which
+file it came from, what you decided yourself, and the one thing that is theirs to
+settle, such as a font licence. Do not list the colours, what changes or what happens
+next: the card shows all of it.
 
 ## The next round
 
@@ -112,7 +119,7 @@ propose the new draft; it takes the place of the earlier one. Say what you chang
 in their words. After a `create` was applied, later changes are `update`s of that
 system.$b$,
   $m${"agents":"researcher","title":"Designing the office's look"}$m$::jsonb,
-  true, 'always', 'cc5907143be3904388c9a578d0a29a3a39801d0c32248376c38179c48fb8e33e', 'migration'
+  true, 'always', '6a87b2af1223ad86691621900bed8c93e83f4c0cf7202ba293a5aa4c273c1e63', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -142,41 +149,36 @@ they already have, draft, look at your own draft as a page, correct it, and only
 then show it. The error to prevent is the generic look: default grey, a safe blue,
 rules that would fit any office.
 
-## Study first
+## Start from a file of theirs
 
-1. **What is in use.** `design-system-get` `view: resolved` (with `projectId` for a
-   project's look). `scope: platform` means the office has none of its own yet.
-   `view: one` with its `id` shows the slots and files a change starts from.
-2. **What the office already sends out.** Take the files the person attached or
-   named. Without any, search yourself with `files-browse` and `document-list`: a
-   letterhead, a report or slide template, a recent report or competition entry,
-   on the office shelf first, then in projects. Two to four files are enough.
-3. **Look at them.** `document-look` on the first page of each. An import reads
-   values; only a look shows the character: where the logo stands, how much stays
-   white, whether hierarchy comes from size, weight or colour, how lines are used.
+A person shows you their look faster than they can describe it. So the file comes first,
+before any search and before any question about taste.
 
-When the person attached one file and asks for its look, that file is the source:
-import it, and skip the search.
+- **They attached one.** That is the source. Ask nothing and search nothing: look at
+  it, import it, draft. If it cannot be opened or holds nothing to take over, say so at
+  once in one sentence and ask for another.
+- **They attached none.** One `ask_user` with one question, before you search: "Do you
+  have a file that looks the way you want?", in their language, with `takes_file` and
+  one option, "Start without one".
+- **They start without one.** Look for yourself with `files-browse` and
+  `document-list`: a letterhead, a template, a recent report, on the office shelf
+  first. Found something good: use it and say which file it was. Found nothing: one
+  last `ask_user` with one question, "Which one feels like you?", and three directions
+  an office like theirs would really choose. Each option: a `label` of two or three
+  words, `colors` with paper, ink and accent in this order, and `face`. Make the three
+  far apart, in typeface, paper and accent, and give each its own `language` when you
+  draft it.
 
-## Interview them
+Never ask what the look is for, what must not change, or for the values of a slot. A
+change to a look they have ("calmer", "our new blue") needs no question at all.
 
-For a first look, put one `ask_user` to them after you studied and before you draft,
-with two to four `questions`. A change of a few slots needs none. Ask what decides
-the draft and what no file settles, with options from what you saw:
+Say no plan and write no list of steps: one short sentence on what you are looking at
+is enough until the draft stands.
 
-- **The direction**, when their files disagree or none sets it: two or three real
-  directions, each a page in its `description` ("black on white, one large title, a
-  thin red rule"), with its actual hex values in `colors`.
-- **What it is for**, `multi_select`: reports, competition entries, slides, letters.
-- **What must not change**, or what bothers them about how their files look today.
-- **A file of their own**, `takes_file`, when the search found none that looks right:
-  "Do you have a Word file that looks the way you want?" Import what they upload.
-
-One round is enough, then draft. Without any usable file, design from their answers
-and the direction they picked, and name what a letterhead would still settle. A
-question the files already answer is not asked. Say in one sentence before the
-call what you found. When nobody answers or they leave it to you, choose and say
-what you chose.
+`design-system-get` `view: resolved` (with `projectId` for a project's look) says what
+is in use: `scope: platform` means the office has none of its own. `document-look` on
+the first page of the source shows what an import cannot read: where the logo stands,
+how much stays white, whether hierarchy comes from size, weight or colour.
 
 ## Draft
 
@@ -196,11 +198,22 @@ what you saw. Never pass a default off as something you found.
 - **Fonts and licences.** Use a face only when its file is whole (`subset` is not
   true) and `embedding` is `installable` or `editable`; say in the `licence` what
   you know. Whether the office's licence allows embedding is the person's to
-  confirm: leave `embed` false until they do. Without a usable file, take the closest
-  face there is and name the one that is missing.
-- **Rules.** The `readme` tells every later file how to use the slots. Rewrite it
-  for this office: where the logo stands, what the accent marks, how a title looks,
-  what this office never does. Each rule names its slot.
+  confirm: leave `embed` false until they do. Without a usable file, name one of the
+  families that come with the product in `family`, and its files and licence are put
+  in: Archivo (clear, technical), IBM Plex Sans (open, exact), Source Serif 4 (calm,
+  bookish), EB Garamond (classic). Take the one closest to theirs. A look of its own in
+  the standard face is only the standard look in another colour.
+- **Name.** `name` is the office's own name, or the project's: it is printed on the pages.
+- **Design language.** `language` in `design` says how this office designs, in four
+  choices, all set: `titles` (`quiet`, `strong`), `accent` (`findings`, `figures`,
+  `titles`: what the colour is for beside findings), `tables` (`lines`, `bands`,
+  `grid`) and `corners` (`square`, `round`). Read them off what you saw in their file, not off what you would
+  choose. An `accent` for `figures` or `titles` has to be readable as text.
+- **Their own words.** What no choice covers goes into `readme`, in a few plain
+  sentences in their language: where the logo stands, titles in lower case, what this
+  office never does. These words win over every style rule of the format skills, so
+  write only what the file shows or the person said, never your own taste. Nothing
+  to say: leave it empty.
 
 Start each draft from the one before it, with the same `from` and `fromDocuments`,
 because nothing is stored until a draft is accepted.
@@ -226,9 +239,10 @@ with the `id` for a change. The person gets it as a card with a page, a slide an
 everything that changes. Nothing is saved before they apply it. One draft at a time:
 never several proposals for them to sort out.
 
-Write beside it, in a few sentences: what you took from which file, what you decided
-yourself and why, and the one thing that is theirs to settle, such as a font
-licence.
+Write at most three sentences beside it, because the pages speak for themselves: which
+file it came from, what you decided yourself, and the one thing that is theirs to
+settle, such as a font licence. Do not list the colours, what changes or what happens
+next: the card shows all of it.
 
 ## The next round
 
@@ -237,7 +251,7 @@ slots, change those and leave the rest exactly as it was. Then check, look and
 propose the new draft; it takes the place of the earlier one. Say what you changed,
 in their words. After a `create` was applied, later changes are `update`s of that
 system.
-$f$, 'UTF8'), 5969, '43bf5ab5c5dde7f2a649eabd43090c140321e3766e7f0e4011946e6058232058', true
+$f$, 'UTF8'), 6739, '8f35e14d00d635da609fc834a9be7a2858d70ab3d0f339769afce670896a2166', true
 FROM "platform_skills"
 WHERE "name" = 'office-look';
 --> statement-breakpoint

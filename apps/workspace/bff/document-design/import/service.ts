@@ -101,7 +101,7 @@ export async function importDesignSystem(session: AuthorizedSession, input: Desi
   const readings = await readMaterial(material)
   const brand = await platformDesignSystem()
   const text = (path: string) => Buffer.from(brand.files.get(path) ?? new Uint8Array()).toString('utf8')
-  const proposal = propose({ design: JSON.parse(text(DESIGN_FILE)) as DesignJson, readme: text(README_FILE) }, readings)
+  const proposal = propose({ design: JSON.parse(text(DESIGN_FILE)) as DesignJson }, readings)
   await Promise.all(material.map((file) => file.handedOver()))
   return {
     from: PLATFORM_DEFAULT_ID,

@@ -1,5 +1,6 @@
 import { lift, lower } from './color.mjs'
 import { readFont } from './font.mjs'
+import { languageOf } from './language.mjs'
 import { COLOR_SLOTS, FACE_SLOTS, FONT_KEY, PAGE_SIZES } from './slots.mjs'
 
 const GENERIC = { heading: 'sans-serif', body: 'sans-serif', mono: 'monospace' }
@@ -66,6 +67,7 @@ export function lookOf(design, files, fallback) {
   const faces = Object.values(face)
   return {
     name: design.name,
+    language: languageOf(design),
     color,
     lifted,
     face,

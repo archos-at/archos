@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import Link from 'next/link'
+import { CircleAlert, MessageSquare } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   DesignSystemRefusedError,
@@ -18,18 +19,21 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LoadError } from '@/components/ui/load-error'
-import { Skeleton } from '@/components/ui/skeleton'
+import { PageHeader } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { GENERAL_ANCHOR, refusalsByAnchor } from '../lib/refusal-anchors'
-import { FILE_SLOT_PATHS, RefusalNote, SLOT_ANCHORS } from './design-system-sections'
-import { DesignSystemBasics } from './design-system-basics'
+import { LANGUAGE_AXES } from '@/shared/document-design/compiler/language.mjs'
+import { GENERAL_ANCHOR, README_ANCHOR, refusalsByAnchor } from '../lib/refusal-anchors'
+import { Disclosure, FILE_SLOT_PATHS, RefusalNote, SLOT_ANCHORS } from './design-system-sections'
+import { BASIC_COLOR_SLOTS, DesignSystemBasics } from './design-system-basics'
+import { DesignLanguageRows } from './design-language-rows'
 import { DesignSystemMore } from './design-system-more'
-import { DesignSystemSamplePage } from './design-system-sample-page'
 import { DesignSystemPreview } from './design-system-preview'
-import { DesignInChat } from './design-in-chat'
+import { FontsShownElsewhere, useOfficeFonts } from './office-fonts'
+import { LookInvitation, chatFor } from './look-invitation'
+import { LookStage } from './look-stage'
+import { useOfficeLook } from '../office-look/office-look-provider'
 
 export interface DesignSystemEditorProps {
   /** Omit for the office's own; a project's own otherwise. */
@@ -47,6 +51,16 @@ interface Draft {
 
 type Busy = 'save' | 'create' | 'upload' | null
 
+const SHOWN_ANCHORS: ReadonlySet<string> = new Set([
+  GENERAL_ANCHOR,
+  README_ANCHOR,
+  ...LANGUAGE_AXES.map((axis) => `language.${axis}`),
+  'assets.logo',
+  'type.heading',
+  'type.body',
+  ...BASIC_COLOR_SLOTS.map((slot) => `color.${slot}`),
+])
+
 const fontPath = (file: File): string => `fonts/${file.name.replace(/[^A-Za-z0-9._-]/g, '-')}`
 
 function draftOf(detail: DesignSystemDetail): Draft {
@@ -62,7 +76,10 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
   const [problems, setProblems] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<Busy>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [fontsOpen, setFontsOpen] = useState(false)
+  const { officeName, lookSaved } = useOfficeLook()
+  const kind = projectId ? 'project' : 'office'
 
   const load = useCallback(async (): Promise<void> => {
     setFailed(false)
@@ -126,11 +143,14 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
     if (!resolved) return
     setBusy('create')
     try {
-      await createDesignSystem({ ...(projectId ? { projectId } : {}), from: resolved.id })
+      await createDesignSystem({
+        ...(projectId ? { projectId } : officeName ? { name: officeName } : {}),
+        from: resolved.id,
+      })
       await load()
-      toast.success(t('inUse.created'))
+      lookSaved()
     } catch (error) {
-      refused(error, t('inUse.createError'))
+      refused(error, t('invite.createError'))
     } finally {
       setBusy(null)
     }
@@ -169,37 +189,58 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
     )
   }
 
-  if (failed) return <LoadError title={t('loadError')} onRetry={load} />
-  if (!resolved || !detail || !draft) return <Skeleton className="h-96 w-full" />
+  const missingFonts = useOfficeFonts(detail, draft?.design ?? null)
+  const header = (action?: ReactNode) => <PageHeader title={t('title')} action={action} />
 
-  const general = refusals.get(GENERAL_ANCHOR)
+  if (failed || !resolved || !detail || !draft) {
+    return (
+      <div className="flex flex-col gap-6">
+        {header()}
+        {failed ? (
+          <LoadError title={t('loadError')} onRetry={load} />
+        ) : (
+          <LookStage design={null} className="max-w-[44rem] sm:p-8" />
+        )}
+      </div>
+    )
+  }
+
+  if (!own) {
+    const shown = resolved.scope === 'platform' && officeName ? { ...draft.design, name: officeName } : draft.design
+    return (
+      <div className="flex flex-col gap-6" data-testid="design-system-editor">
+        {header()}
+        <LookInvitation
+          design={shown}
+          projectId={projectId}
+          officeName={officeName}
+          canManage={canManage}
+          designsInChat={designsInChat}
+          creating={busy === 'create'}
+          onCreate={() => void create()}
+        />
+      </div>
+    )
+  }
+
+  const inner = [...refusals.keys()].some((anchor) => !SHOWN_ANCHORS.has(anchor))
 
   return (
     <div className="flex flex-col gap-6" data-testid="design-system-editor">
-      {canManage && designsInChat ? <DesignInChat projectId={projectId} own={own} /> : null}
+      {header(
+        canManage && designsInChat ? (
+          <Button asChild variant={dirty ? 'secondary' : 'default'} data-attr="appearance-chat-open">
+            <Link href={`${chatFor(projectId)}&ask=${encodeURIComponent(t(`ask.change.${kind}`))}`}>
+              <MessageSquare aria-hidden />
+              {t('changeInChat')}
+            </Link>
+          </Button>
+        ) : null
+      )}
 
-      {!own ? (
-        <Card>
-          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="max-w-prose text-sm">
-              {t(resolved.scope === 'platform' ? 'inUse.platform' : 'inUse.office')}
-            </p>
-            {canManage ? (
-              <BusyButton
-                data-attr="appearance-system-create"
-                variant="secondary"
-                busy={busy === 'create'}
-                busyLabel={t('inUse.creating')}
-                onClick={() => void create()}
-              >
-                {t(projectId ? 'inUse.create.project' : 'inUse.create.office')}
-              </BusyButton>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : !canManage ? (
+      {!canManage ? (
         <p className="text-muted-foreground text-sm" data-testid="design-system-read-only">
-          {t(projectId ? 'readOnly.project' : 'readOnly.office')}
+          {t(`readOnly.${kind}`)}
         </p>
       ) : null}
 
@@ -209,13 +250,18 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
           <AlertTitle>{t('refused.title')}</AlertTitle>
           <AlertDescription>
             {t('refused.summary', { count: problems.length })}
-            <RefusalNote problems={general} />
+            <RefusalNote problems={refusals.get(GENERAL_ANCHOR)} />
           </AlertDescription>
         </Alert>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_336px]">
+        <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-4 lg:order-last">
+          <LookStage design={draft.design} stacked />
+          <FontsShownElsewhere families={missingFonts} />
+          <DesignSystemPreview id={detail.id} dirty={dirty} />
+        </aside>
+        <div className="border-border min-w-0 border-y">
           <DesignSystemBasics
             design={draft.design}
             editable={editable}
@@ -223,42 +269,39 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
             onChange={change}
             busy={busy !== null}
             onUploadLogo={(file) => uploadSlot('logo', file)}
-            onChangeFont={() => {
+            onOwnFont={() => {
+              setMoreOpen(true)
               setFontsOpen(true)
               requestAnimationFrame(() =>
                 document
                   .querySelector('[data-testid="design-system-more-fonts"]')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  ?.scrollIntoView({ block: 'start' })
               )
             }}
           />
-          <DesignSystemMore
+          <DesignLanguageRows
             design={draft.design}
             editable={editable}
             refusals={refusals}
             onChange={change}
-            readme={draft.readme}
-            onReadme={(readme) =>
-              setDraft((current) => (current ? { ...current, readme } : current))
-            }
-            busy={busy !== null}
-            onUpload={uploadSlot}
-            onAddFont={uploadFont}
-            fontsOpen={fontsOpen}
+            words={draft.readme}
+            onWords={(readme) => setDraft((current) => (current ? { ...current, readme } : current))}
           />
+          <div className="border-border border-t">
+            <Disclosure id="settings" title={t('more.title')} open={moreOpen || inner}>
+              <DesignSystemMore
+                design={draft.design}
+                editable={editable}
+                refusals={refusals}
+                onChange={change}
+                busy={busy !== null}
+                onUpload={uploadSlot}
+                onAddFont={uploadFont}
+                fontsOpen={fontsOpen}
+              />
+            </Disclosure>
+          </div>
         </div>
-        <aside className="flex flex-col gap-6 lg:sticky lg:top-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('sample.title')}</CardTitle>
-              <CardDescription>{t('sample.description')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DesignSystemSamplePage design={draft.design} />
-            </CardContent>
-          </Card>
-          <DesignSystemPreview id={detail.id} revision={detail.revision} dirty={dirty} />
-        </aside>
       </div>
 
       {editable && dirty ? (

@@ -98,6 +98,9 @@ const systemUrl = (id: string): string => `${ENDPOINT}/${encodeURIComponent(id)}
 const fileUrl = (id: string, path: string): string =>
   `${systemUrl(id)}/files/${path.split('/').map(encodeURIComponent).join('/')}`
 
+export const designSystemFileUrl = (id: string, path: string): string =>
+  `${systemUrl(id)}?path=${encodeURIComponent(path)}`
+
 export interface ResolvedDesignSystem {
   readonly id: string
   readonly name: string
@@ -126,6 +129,7 @@ export async function getDesignSystem(id: string): Promise<DesignSystemDetail> {
 
 export async function createDesignSystem(input: {
   projectId?: string
+  name?: string
   from?: string
 }): Promise<SavedDesignSystem> {
   const response = await fetch(ENDPOINT, {

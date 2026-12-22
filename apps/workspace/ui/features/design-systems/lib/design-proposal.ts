@@ -1,5 +1,6 @@
 import type { ColorSlot, DesignJson, FaceSlot } from '@/adapters/api/design-systems-client'
 import type { AnswerCard } from '@/shared/cards/schemas'
+import { LANGUAGE_AXES, languageOf } from '@/shared/document-design/compiler/language.mjs'
 import { COLOR_SLOTS, FACE_SLOTS } from '@/shared/document-design/compiler/slots.mjs'
 
 type DrawnWrite = 'create' | 'update'
@@ -19,7 +20,6 @@ export interface ProposedDesign {
   readonly from: string
   readonly design: DesignJson | null
   readonly readme: string | null
-  /** Where in the design system the files it takes out of stored documents go. */
   readonly takenPaths: readonly string[]
 }
 
@@ -81,53 +81,112 @@ export function followedByNewerDraft(
     )
 }
 
+const NAMED_COLORS: ReadonlySet<string> = new Set(['accent', 'ink', 'text', 'paper'])
+const QUIET_TEXT: ReadonlySet<string> = new Set(['muted', 'faint'])
+
+export type DesignPart =
+  | 'quietText'
+  | 'tints'
+  | 'mono'
+  | 'weights'
+  | 'sizes'
+  | 'page'
+  | 'slideMargins'
+  | 'logo'
+  | 'letterhead'
+  | 'templates'
+  | 'fontFiles'
+  | 'licences'
+  | 'usage'
+  | 'details'
+
 export type DesignChange =
   | { kind: 'color'; slot: string; before: string; after: string }
   | { kind: 'series'; before: readonly string[]; after: readonly string[] }
-  | { kind: 'face'; slot: string; before: string; after: string }
-  | { kind: 'name'; after: string }
-  | { kind: 'other' }
+  | { kind: 'typeface'; before: string; after: string }
+  | { kind: 'language'; axis: string; after: string }
+
+export interface DesignChanges {
+  readonly shown: readonly DesignChange[]
+  readonly also: readonly DesignPart[]
+}
 
 const valueOf = (design: DesignJson, slot: string): string =>
   ((design.color[slot] as ColorSlot | undefined)?.value ?? '').toLowerCase()
 const seriesOf = (design: DesignJson): string[] =>
   ((design.color.series ?? []) as ColorSlot[]).map((entry) => entry.value.toLowerCase())
-const familyOf = (design: DesignJson, slot: string): string =>
-  (design.type as Record<string, FaceSlot>)[slot]?.family ?? ''
+const faceOf = (design: DesignJson, slot: string): Partial<FaceSlot> =>
+  (design.type as Record<string, FaceSlot | undefined>)[slot] ?? {}
+const typefaceNamed = (design: DesignJson): string => [
+  ...new Set(['heading', 'body'].map((slot) => faceOf(design, slot).family ?? '')),
+].join(' / ')
 
-/** What the person sees change: every colour, chart series, face and the name, and whether anything else moves. */
-export function changesBetween(before: DesignJson, after: DesignJson): DesignChange[] {
-  const changes: DesignChange[] = []
-  if (before.name !== after.name) changes.push({ kind: 'name', after: after.name })
-  for (const slot of COLOR_SLOTS) {
-    if (valueOf(before, slot) !== valueOf(after, slot))
-      changes.push({
-        kind: 'color',
-        slot,
-        before: valueOf(before, slot),
-        after: valueOf(after, slot),
-      })
-  }
-  if (seriesOf(before).join() !== seriesOf(after).join())
-    changes.push({ kind: 'series', before: seriesOf(before), after: seriesOf(after) })
-  for (const slot of FACE_SLOTS) {
-    if (familyOf(before, slot) !== familyOf(after, slot))
-      changes.push({
-        kind: 'face',
-        slot,
-        before: familyOf(before, slot),
-        after: familyOf(after, slot),
-      })
-  }
-  const shown = (design: DesignJson) => {
-    const copy = structuredClone(design) as unknown as Record<string, unknown>
-    delete copy.name
-    for (const slot of COLOR_SLOTS) delete (copy.color as Record<string, unknown>)[slot]
-    delete (copy.color as Record<string, unknown>).series
-    for (const slot of FACE_SLOTS)
-      delete (copy.type as Record<string, Record<string, unknown> | undefined>)[slot]?.family
-    return JSON.stringify(copy)
-  }
-  if (shown(before) !== shown(after)) changes.push({ kind: 'other' })
-  return changes
+const usagesOf = (value: unknown): unknown[] =>
+  Array.isArray(value)
+    ? value.flatMap(usagesOf)
+    : value && typeof value === 'object'
+      ? Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).flatMap(([key, inner]) => (key === 'usage' ? [inner] : usagesOf(inner)))
+      : []
+
+const sorted = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sorted)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, inner]) => [key, sorted(inner)]))
+      : value
+
+const KNOWN_KEYS: ReadonlySet<string> = new Set(['name', 'color', 'type', 'page', 'slide', 'assets', 'templates', 'language'])
+
+const PARTS: Readonly<Record<DesignPart, (design: DesignJson) => unknown>> = {
+  quietText: (design) => [...QUIET_TEXT].map((slot) => valueOf(design, slot)),
+  tints: (design) =>
+    COLOR_SLOTS.filter((slot) => !NAMED_COLORS.has(slot) && !QUIET_TEXT.has(slot)).map((slot) => valueOf(design, slot)),
+  mono: (design) => faceOf(design, 'mono').family,
+  weights: (design) => FACE_SLOTS.map((slot) => faceOf(design, slot).weight),
+  sizes: (design) => [design.type.print, design.type.slide],
+  page: (design) => design.page,
+  slideMargins: (design) => design.slide,
+  logo: (design) => design.assets.logo,
+  letterhead: (design) => design.assets.letterhead,
+  templates: (design) => design.templates,
+  fontFiles: (design) => FACE_SLOTS.map((slot) => [faceOf(design, slot).files, faceOf(design, slot).officeFallback]),
+  licences: (design) => FACE_SLOTS.map((slot) => faceOf(design, slot).licence),
+  usage: (design) => usagesOf(design),
+  details: (design) => Object.fromEntries(Object.entries(design).filter(([key]) => !KNOWN_KEYS.has(key))),
 }
+
+const differs = (before: unknown, after: unknown): boolean =>
+  JSON.stringify(sorted(before)) !== JSON.stringify(sorted(after))
+
+/** Everything a draft changes, so nobody applies something they were not told of. */
+export function changesBetween(before: DesignJson, after: DesignJson): DesignChanges {
+  const shown: DesignChange[] = COLOR_SLOTS.filter(
+    (slot) => NAMED_COLORS.has(slot) && valueOf(before, slot) !== valueOf(after, slot)
+  ).map((slot) => ({ kind: 'color', slot, before: valueOf(before, slot), after: valueOf(after, slot) }))
+  if (differs(seriesOf(before), seriesOf(after)))
+    shown.push({ kind: 'series', before: seriesOf(before), after: seriesOf(after) })
+  const [typeface, next] = [typefaceNamed(before), typefaceNamed(after)]
+  if (typeface !== next) shown.push({ kind: 'typeface', before: typeface, after: next })
+  const [spoken, spokenNext] = [languageOf(before), languageOf(after)]
+  for (const axis of LANGUAGE_AXES) if (spoken[axis] !== spokenNext[axis]) shown.push({ kind: 'language', axis, after: spokenNext[axis] })
+  const comesWithTypeface: ReadonlySet<DesignPart> = new Set(typeface === next ? [] : ['weights', 'fontFiles'])
+  const also = (Object.keys(PARTS) as DesignPart[]).filter(
+    (part) => !comesWithTypeface.has(part) && differs(PARTS[part](before), PARTS[part](after))
+  )
+  return { shown, also }
+}
+
+const LOOK_BEARING = /\.(docx|pdf|pptx|xlsx)$/i
+
+export function newestFileTitle(messages: readonly AnswerWithCards[]): string | null {
+  return (
+    messages
+      .flatMap((message) => message.cards ?? [])
+      .flatMap((card) => (card?.type === 'document_draft' && LOOK_BEARING.test(card.path) ? [card.title] : []))
+      .at(-1) ?? null
+  )
+}
+
+/** Whether an answer shows a drafted look, which then speaks for itself. */
+export const holdsDrawnDesign = (cards: readonly (AnswerCard | undefined)[] | undefined): boolean =>
+  (cards ?? []).some((card) => card?.type === 'operation_proposal' && isDrawnDesign(card.operation, card.input ?? {}))

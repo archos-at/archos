@@ -445,7 +445,7 @@ features:
     visits:
       - /app/organization/design
       - '/app/projects/[id]/settings/design'
-    clicks: [appearance-system-create, appearance-draft-save, appearance-draft-discard, appearance-accent-pick, appearance-font-change, appearance-font-file-add, appearance-font-file-replace, appearance-file-upload, appearance-file-remove, appearance-samples-make, appearance-proposal-details, appearance-proposal-earlier, appearance-proposal-revise, appearance-chat-open, appearance-chat-file]
+    clicks: [appearance-system-create, appearance-draft-save, appearance-draft-discard, appearance-accent-pick, appearance-typeface-pick, appearance-font-change, appearance-language-pick, appearance-font-file-add, appearance-font-file-replace, appearance-file-upload, appearance-file-remove, appearance-samples-make, appearance-letterhead-upload, appearance-offer-ask, appearance-offer-open, appearance-offer-dismiss, appearance-proposal-details, appearance-proposal-earlier, appearance-proposal-revise, appearance-applied-try, appearance-applied-open, appearance-chat-open]
 
   - id: person.profile
     capability: The person

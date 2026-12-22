@@ -7,7 +7,6 @@ import { emptyReading, fontFile, namedPageSize, roundTo, say, type Reading } fro
 
 export const OFFICE_EXTENSIONS = ['.docx', '.dotx', '.pptx', '.potx', '.xlsx', '.xltx'] as const
 
-/** Office's own colour and font schemes: a file that keeps them says nothing about the office. */
 const STOCK_SCHEMES = new Set(['Office', 'Office 2007 - 2010', 'Office 2013 - 2022'])
 
 const THEME_COLORS = [
@@ -169,6 +168,29 @@ interface WordStyle {
   readonly basedOn: string | undefined
   readonly size: number | null
   readonly line: { readonly line: number; readonly rule: string } | null
+  readonly bold: boolean | null
+  readonly color: string | null
+}
+
+const OFF = new Set(['0', 'false', 'off'])
+
+function boldOf(run: string | undefined): boolean | null {
+  const bold = first(run, 'b')
+  return bold ? !OFF.has(attribute(bold.attributes, 'val') ?? '') : null
+}
+
+function colorOf(run: string | undefined): string | null {
+  const color = first(run, 'color')?.attributes
+  const value = attribute(color, 'val')
+  return attribute(color, 'themeColor') ?? (value && /^[0-9a-f]{6}$/i.test(value) ? `#${value.toLowerCase()}` : null)
+}
+
+/** How the office's headings stand out. Office's own scheme colours headings by itself, so there colour says nothing. */
+function sayTitles(reading: Reading, bold: boolean | null, color: string | null): void {
+  const where = 'word/styles.xml › heading 1'
+  if (bold !== null) say(reading, 'language.titles', bold ? 'strong' : 'quiet', where)
+  const accent = reading.slots.get('color.accent')?.value
+  if (accent && (color === 'accent1' || color === accent)) say(reading, 'language.accent', 'titles', where)
 }
 
 function spacingOf(xml: string | undefined): WordStyle['line'] {
@@ -188,10 +210,13 @@ function readWordStyles(reading: Reading, entries: OoxmlEntries): void {
     if (attribute(style.attributes, 'type') !== 'paragraph') continue
     const id = attribute(style.attributes, 'styleId')
     if (!id) continue
+    const run = first(style.body, 'rPr')?.body
     styles.set(id, {
+      bold: boldOf(run),
+      color: colorOf(run),
       name: (attribute(first(style.body, 'name')?.attributes, 'val') ?? id).toLowerCase(),
       basedOn: attribute(first(style.body, 'basedOn')?.attributes, 'val'),
-      size: numberOf(attribute(first(first(style.body, 'rPr')?.body, 'sz')?.attributes, 'val')),
+      size: numberOf(attribute(first(run, 'sz')?.attributes, 'val')),
       line: spacingOf(first(style.body, 'pPr')?.body),
     })
   }
@@ -208,6 +233,7 @@ function readWordStyles(reading: Reading, entries: OoxmlEntries): void {
   for (const [wordName, size] of WORD_STYLES) {
     const id = [...styles].find(([, style]) => style.name === wordName)?.[0]
     if (!id) continue
+    if (wordName === 'heading 1') sayTitles(reading, inherited(id, (style) => style.bold, null), inherited(id, (style) => style.color, null))
     const halfPoints = inherited(id, (style) => style.size, defaultSize)
     if (halfPoints === null || halfPoints <= 0) continue
     const points = roundTo(halfPoints / 2, 0.5)

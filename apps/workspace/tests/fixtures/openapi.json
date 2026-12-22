@@ -37816,13 +37816,12 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, all four of `titles` (quiet, strong), `accent` (findings, figures, titles), `tables` (lines, bands, grid), `corners` (square, round): how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look."
                   },
                   "readme": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 65536,
-                    "description": "README.md: the rules, as prose that names slots."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
                   },
                   "from": {
                     "type": "string",
@@ -37938,9 +37937,8 @@
                   },
                   "readme": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 65536,
-                    "description": "README.md: the rules, as prose that names slots."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
                   },
                   "fromDocuments": {
                     "minItems": 1,
@@ -38128,7 +38126,7 @@
       "get": {
         "operationId": "design-system-get",
         "summary": "Read a design system: slots, rules, fonts and compiled files",
-        "description": "The look as data, to set your own files in it; `id` from design-system-get `view: resolved`. Returns `designSystem`: `design` (slots, each with `usage`), `readme` (the rules), `manifest` (fonts with licence and `embed`, `lifted`, `revision`) and `files` (`path`, `bytes`, `sha256`; small `build/` files as `text`). `path` answers one file’s bytes, such as `build/print.css` or an embeddable font.",
+        "description": "The look as data, to set your own files in it; `id` from design-system-get `view: resolved`. Returns `designSystem`: `design` (slots, each with `usage`, and `language`, its choices), `readme` (the office’s own words), `rules` (both as the rules a file is made by), `manifest` (fonts with licence and `embed`, `lifted`, `revision`) and `files` (`path`, `bytes`, `sha256`; small `build/` files as `text`). `path` answers one file’s bytes, such as `build/print.css` or an embeddable font.",
         "tags": [
           "organization"
         ],
@@ -38202,7 +38200,7 @@
       },
       "patch": {
         "operationId": "design-system-update",
-        "summary": "Change a design system’s slots or rules",
+        "summary": "Change a design system’s slots, design language or words",
         "description": "Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new `color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. A new face comes `fromDocuments`, or with design-system-change `act: file-put` first. Returns `designSystem` (`id`, `revision`, `lifted`, `unusedFiles`: faces no slot names). A refused system is a 422 with `details.problems`; nothing is saved.",
         "tags": [
           "organization"
@@ -38230,13 +38228,12 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, all four of `titles` (quiet, strong), `accent` (findings, figures, titles), `tables` (lines, bands, grid), `corners` (square, round): how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look."
                   },
                   "readme": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 65536,
-                    "description": "README.md: the rules, as prose that names slots."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
                   },
                   "fromDocuments": {
                     "minItems": 1,
@@ -38296,7 +38293,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Change a design system’s slots or rules",
+          "title": "Change a design system’s slots, design language or words",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -38332,13 +38329,12 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, all four of `titles` (quiet, strong), `accent` (findings, figures, titles), `tables` (lines, bands, grid), `corners` (square, round): how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look."
                   },
                   "readme": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 65536,
-                    "description": "README.md: the rules, as prose that names slots."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
                   },
                   "from": {
                     "type": "string",
@@ -38564,7 +38560,7 @@
       "post": {
         "operationId": "design-system-import",
         "summary": "Propose a design system from the office’s own files",
-        "description": "Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves nothing. Returns `design` and `readme` over the brand default’s, `sources` (each slot’s origin; null: the default), `lifted` colours, `faces` and `files` found. A file of a stored document has its `documentId`: name both in `fromDocuments` and its `path` in the `slot`; one sent comes back as `contentBase64` for design-system-change `act: file-put`. Then design-system-get `view: check`, then `view: draft-preview`.",
+        "description": "Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves nothing. Returns `design` over the brand default’s, `readme` (what a file still needs in words), `sources` (each slot’s origin; null: the default), `lifted` colours, `faces` and `files` found. A file of a stored document has its `documentId`: name both in `fromDocuments` and its `path` in the `slot`; one sent comes back as `contentBase64` for design-system-change `act: file-put`. Then design-system-get `view: check`, then `view: draft-preview`.",
         "tags": [
           "organization"
         ],

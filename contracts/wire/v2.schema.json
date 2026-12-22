@@ -1989,6 +1989,20 @@
           "default": null,
           "title": "Description"
         },
+        "face": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The typeface family a look is set in.",
+          "title": "Face"
+        },
         "label": {
           "maxLength": 200,
           "minLength": 1,

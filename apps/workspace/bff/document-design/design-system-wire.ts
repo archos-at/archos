@@ -1,4 +1,6 @@
 import { DESIGN_PREVIEW_FORMATS } from '@/shared/design-systems/preview'
+import { LANGUAGE, LANGUAGE_AXES } from '@/shared/document-design/compiler/language.mjs'
+import { TYPEFACES } from '@/shared/typefaces'
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
 
@@ -46,9 +48,11 @@ const storedId = (from: string) => z.string().trim().guid('A stored design syste
 
 const designField = z
   .record(z.string(), z.unknown())
-  .describe('The whole design.json, as design-system-get answers `design`.')
+  .describe(
+    `The whole design.json, as design-system-get answers \`design\`. Naming ${TYPEFACES.map(({ family }) => family).join(', ')} as a \`family\` in \`type.heading\` or \`type.body\` is enough: the files and the licence are added. \`language\` holds the design language, all four of ${LANGUAGE_AXES.map((axis) => `\`${axis}\` (${LANGUAGE[axis].join(', ')})`).join(', ')}: how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look.`,
+  )
 
-const readmeField = z.string().min(1).max(README_MAX_CHARS).describe('README.md: the rules, as prose that names slots.')
+const readmeField = z.string().max(README_MAX_CHARS).describe('The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine.')
 
 const fromField = z
   .string()

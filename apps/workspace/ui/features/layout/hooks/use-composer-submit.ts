@@ -38,6 +38,7 @@ interface ComposerSubmitInput {
   questions: OpenQuestions | null
   showStop: boolean
   pendingCount: number
+  uploadFailed: boolean
   heldForUpload: HeldForUpload
   screeningHold: ScreeningHold | null
   setScreeningHold: (value: ScreeningHold | null) => void
@@ -82,6 +83,7 @@ export function useComposerSubmit({
   questions,
   showStop,
   pendingCount,
+  uploadFailed,
   heldForUpload,
   screeningHold,
   setScreeningHold,
@@ -242,12 +244,14 @@ export function useComposerSubmit({
   }, [held, readyToSend, disabled, release, handleSubmit])
 
   const asked = useChatStore((state) => (state.composerPrefill?.send ? state.composerPrefill : null))
+  const filesComing = useChatStore((state) => state.filesOnTheirWay || state.filesToAttach.length > 0)
   const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
   useEffect(() => {
-    if (asked === null || arriving || consumeComposerPrefill() === null) return
-    if (disabled || isResponseMode || pendingCount > 0) return restoreUnsent(asked.text, currentConversationId, () => true)
+    if (asked === null || arriving || filesComing || consumeComposerPrefill() === null) return
+    if (disabled || isResponseMode || (asked.aboutFiles && uploadFailed)) return restoreUnsent(asked.text, currentConversationId, () => true)
+    if (pendingCount > 0) return holdForUpload({ text: asked.text, mentions: [] })
     void handleSubmit({ text: asked.text, mentions: [] })
-  }, [asked, arriving, consumeComposerPrefill, disabled, isResponseMode, pendingCount, restoreUnsent, currentConversationId, handleSubmit])
+  }, [asked, arriving, filesComing, consumeComposerPrefill, disabled, isResponseMode, uploadFailed, pendingCount, holdForUpload, restoreUnsent, currentConversationId, handleSubmit])
 
   const sendScreenedMasked = useCallback(() => {
     if (screeningHold === null) return

@@ -4,7 +4,6 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import brandDesign from '@/shared/document-design/default/design.json'
 import { server } from '@/mocks/server'
-import { PRODUCT_NAME } from '@/lib/brand'
 import type { DesignJson } from '@/adapters/api/design-systems-client'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'
@@ -21,6 +20,7 @@ import {
 const chat = vi.hoisted(() => ({
   currentConversation: null as null | { messages: { cards: unknown[] }[] },
   setComposerPrefill: vi.fn(),
+  askThroughComposer: vi.fn(),
 }))
 vi.mock('@/features/chat/store', () => {
   const state = {
@@ -29,6 +29,7 @@ vi.mock('@/features/chat/store', () => {
       return chat.currentConversation
     },
     setComposerPrefill: chat.setComposerPrefill,
+    askThroughComposer: chat.askThroughComposer,
     conversations: [],
     setCardDecision: vi.fn(),
   }
@@ -122,7 +123,7 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
       />
     )
     expect(await screen.findByTestId('design-system-proposal')).toBeInTheDocument()
-    expect(screen.getByText(act === 'update' ? 'Changed look: Büro Berger' : 'New look: Büro Berger')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'A look for Büro Berger' })).toBeInTheDocument()
     expect((await screen.findByTestId('design-system-sample-page')).innerHTML).toContain('#1d4ed8')
     expect(hasOwnReceipt('design-system-change', input)).toBe(true)
     expect(hasOwnReceipt('design-system-change', { act: 'file-put', path: 'logo.svg' })).toBe(false)
@@ -148,17 +149,16 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     const { container } = renderCard(input)
 
     const changes = await screen.findByTestId('design-system-proposal')
-    await waitFor(() => expect(within(changes).getByText('Accent')).toBeInTheDocument())
+    await waitFor(() => expect(within(changes).getByText('Highlight')).toBeInTheDocument())
     expect(within(changes).getByText('from #c42b1c to #1d4ed8')).toBeInTheDocument()
-    expect(within(changes).getByText('Accent ground')).toBeInTheDocument()
-    expect(within(changes).getByText('from #fbe9e6 to #e8edfb')).toBeInTheDocument()
+    expect(within(changes).getByTestId('design-system-proposal-also')).toHaveTextContent('Also changes: lines and surfaces')
     const page = screen.getByTestId('design-system-sample-page').innerHTML
     expect(page).toContain('#1d4ed8')
     expect(page).toContain('background-color: #e8edfb')
     expect(container).not.toHaveTextContent('"color"')
     expect(container).not.toHaveTextContent('design-system-update')
 
-    const apply = screen.getByRole('button', { name: 'Apply' })
+    const apply = screen.getByRole('button', { name: 'Use this look' })
     expect(apply).not.toHaveAttribute('aria-disabled')
     await user.click(apply)
     await waitFor(() => expect(applied).toBe(1))
@@ -176,28 +176,53 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     renderCard(input)
 
     const changes = await screen.findByTestId('design-system-proposal')
-    await waitFor(() => expect(within(changes).getByText('Accent ground')).toBeInTheDocument())
-    expect(within(changes).getByText('from #fbe9e6 to #f0f4ff')).toBeInTheDocument()
+    await waitFor(() => expect(within(changes).getByText('Highlight')).toBeInTheDocument())
     expect(screen.getByTestId('design-system-sample-page').innerHTML).toContain(
       'background-color: #f0f4ff'
     )
   })
 
-  it('keeps „Apply“ waiting until the person has opened what the picture cannot show: new guidance', async () => {
-    const input = { params: { id: SYSTEM_ID }, body: { readme: '# Regeln\n\nNie Rot auf Blau.\n' } }
+  it('shows new instructions as sentences, and needs no second press to be used', async () => {
+    const readme = '# Regeln\n\n- Nie `accent` auf Blau.\n- Zwei.\n- Drei.\n- **Vier.**\n'
+    const input = { params: { id: SYSTEM_ID }, body: { readme } }
     serve(proposal(input))
     serveSaved()
     const user = userEvent.setup()
     renderCard(input)
 
-    expect(await screen.findByText(`The guidance for ${PRODUCT_NAME} changes.`)).toBeInTheDocument()
-    expect(screen.getByText('Colours, fonts and the name stay as they are.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Apply' })).toHaveAttribute('aria-disabled', 'true')
-    await user.click(screen.getByRole('button', { name: 'Show every detail' }))
-    expect(screen.getByTestId('design-system-proposal-details')).toHaveTextContent(
-      'Nie Rot auf Blau.'
-    )
-    expect(screen.getByRole('button', { name: 'Apply' })).not.toHaveAttribute('aria-disabled')
+    const instructions = await screen.findByTestId('design-system-proposal-instructions')
+    expect(instructions).toHaveTextContent('In words')
+    expect(within(instructions).getByText('Nie accent auf Blau.')).toBeInTheDocument()
+    expect(within(instructions).queryByText('Vier.')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Use this look' })).not.toHaveAttribute('aria-disabled')
+    await user.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(within(instructions).getByText('Vier.')).toBeInTheDocument()
+  })
+
+  it('waits when the look in use cannot be read, because then nobody sees what changes', async () => {
+    const input = { params: { id: SYSTEM_ID }, body: { design: saved() } }
+    serve(proposal(input))
+    server.use(http.get(`/api/design-systems/${SYSTEM_ID}`, () => new HttpResponse(null, { status: 500 })))
+    renderCard(input)
+    expect(await screen.findByTestId('proposal-accept-blocked')).toHaveTextContent('could not be read')
+    expect(screen.getByRole('button', { name: 'Use this look' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it.each([
+    ['the file the office missed it in', [{ type: 'document_draft', title: 'Report', path: '/drafts/r.docx' }], 'Make “Report” again', 'Make “Report” again in our new look.'],
+    ['a sample letter without one', [], 'Write a sample letter', 'Write a sample letter in our new look, as a Word file.'],
+  ])('once used, keeps the pages and offers %s', async (_, cards, name, message) => {
+    const input = { params: { id: SYSTEM_ID }, body: { design: saved() } }
+    serve({ ...proposal(input), status: 'applied', results: [] })
+    serveSaved()
+    chat.currentConversation = { messages: [{ cards }] }
+    const user = userEvent.setup()
+    renderCard(input)
+    expect(await screen.findByText('Büro Berger now has its own look.')).toBeInTheDocument()
+    expect(await screen.findByTestId('design-system-sample-page')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name }))
+    expect(chat.askThroughComposer).toHaveBeenCalledWith(message)
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   })
 
   it('says which files it takes out of the office’s documents', async () => {
@@ -216,7 +241,7 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     serveSaved()
     renderCard(input, 'design-system-create')
     expect(await screen.findByTestId('design-system-proposal-files')).toHaveTextContent(
-      'Taken from your files: logo, fonts.'
+      'Taken from your files: logo and fonts'
     )
   })
 
@@ -236,28 +261,15 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     }
     const user = userEvent.setup()
     const first = renderCard(input)
-    await user.click(await screen.findByRole('button', { name: 'Ask for a change' }))
+    await user.click(await screen.findByRole('button', { name: 'Change something' }))
     expect(chat.setComposerPrefill).toHaveBeenCalledWith('Change the draft: ')
     first.unmount()
 
     chat.currentConversation.messages.push({ cards: [card('newer')] })
     renderCard(input)
     expect(screen.getByTestId('design-system-earlier-draft')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Show it anyway' }))
-    expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
-  })
-
-  it('compares a new system with the one it starts from', async () => {
-    const design = proposedDesign((next) => {
-      next.name = 'Atelier Nord'
-    })
-    const input = { body: { from: SYSTEM_ID, design } }
-    serve(proposal(input, 'design-system-create'))
-    serveSaved()
-    renderCard(input, 'design-system-create')
-
-    expect(await screen.findByText('Compared with the look in use now')).toBeInTheDocument()
-    expect(await screen.findByText('Name: Atelier Nord')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Use this look' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show it' }))
+    expect(await screen.findByRole('button', { name: 'Use this look' })).toBeInTheDocument()
   })
 })

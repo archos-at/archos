@@ -298,6 +298,7 @@ COPY --link --from=builder --chown=1001:1001 /app/public ./public
 COPY --link --from=builder --chown=1001:1001 /app/mcp-app-views ./mcp-app-views
 # The brand default design system GET /api/internal/design-system serves to every run (file-design-system.md).
 COPY --link --from=builder --chown=1001:1001 /app/shared/document-design/default ./shared/document-design/default
+COPY --link --from=builder --chown=1001:1001 /app/shared/typefaces ./shared/typefaces
 COPY --link --from=builder --chown=1001:1001 /app/.next ./.next
 COPY --link --from=builder --chown=1001:1001 /app/package.json ./package.json
 COPY --link --from=builder --chown=1001:1001 /app/next.config.ts ./next.config.ts

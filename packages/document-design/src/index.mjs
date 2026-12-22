@@ -12,6 +12,7 @@ import { xlsxStyles } from './xlsx-styles.mjs'
 export { shapeProblems } from './slots.mjs'
 export { contrast, lift } from './color.mjs'
 export { readFont } from './font.mjs'
+export { HOUSE_LANGUAGE, LANGUAGE, LANGUAGE_AXES, languageOf, rulesFor } from './language.mjs'
 
 export const SCOPES = ['platform', 'organization', 'project']
 export const MANIFEST = 'manifest.json'
@@ -71,7 +72,7 @@ function check(design, readme, files, scope, fallback) {
   if (!SCOPES.includes(scope)) problems.push(`scope ${JSON.stringify(scope)} is not one of ${SCOPES.join(', ')}`)
   refuseIf(problems)
   refuseIf([
-    ...contrastProblems(design.color),
+    ...contrastProblems(design),
     ...fontProblems(design.type, files),
     ...fileSlotProblems(design, files, readme),
     ...fallbackProblems(design.type, fallback),

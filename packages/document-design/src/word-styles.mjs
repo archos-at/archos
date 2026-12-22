@@ -1,4 +1,5 @@
 import { bare } from './color.mjs'
+import { toneOf } from './language.mjs'
 
 const halfPoints = (pt) => Math.round(pt * 2)
 const twips = (pt) => Math.round(pt * 20)
@@ -8,10 +9,15 @@ function run(font, size, hex) {
   return { font, size: halfPoints(size), color: bare(hex) }
 }
 
+function titleRun(look, size) {
+  const { office, officeStrong } = look.face.heading
+  return run(look.language.titles === 'strong' ? officeStrong : office, size, look.color[toneOf(look.language, 'titles')])
+}
+
 function heading(look, step) {
   const { size, leading } = look.print[step]
   return {
-    run: { ...run(look.face.heading.office, size, look.color.ink), bold: false },
+    run: { ...titleRun(look, size), bold: false },
     paragraph: { spacing: { before: twips(size * 1.6), after: twips(size * 0.6), ...line(size, leading) }, keepNext: true, keepLines: true },
   }
 }
@@ -36,7 +42,7 @@ export function wordStyles(look) {
   return {
     default: {
       document: normal,
-      title: { run: run(face.heading.office, print.title.size, color.ink), paragraph: { spacing: { after: twips(print.title.size * 0.5), ...line(print.title.size, print.title.leading) } } },
+      title: { run: titleRun(look, print.title.size), paragraph: { spacing: { after: twips(print.title.size * 0.5), ...line(print.title.size, print.title.leading) } } },
       heading1: heading(look, 'heading'),
       heading2: heading(look, 'subheading'),
       heading3: heading(look, 'body'),

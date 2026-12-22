@@ -7,6 +7,8 @@ export interface StoredQuestionOption {
   label: string
   description?: string
   colors?: string[]
+  /** The typeface a look is set in, by family. */
+  face?: string
 }
 
 export interface StoredQuestion {
@@ -39,6 +41,8 @@ const MAX_RESPONSE_CHARS = 4_000
 const MAX_ID_CHARS = 128
 const MAX_QUESTIONS = 4
 const MAX_QUESTION_OPTIONS = 6
+const MAX_FACE_CHARS = 64
+const FAMILY_NAME = /^[\p{L}\p{N} .-]+$/u
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -66,7 +70,15 @@ const questionOption = (input: unknown): StoredQuestionOption[] => {
   const colors = (Array.isArray(input.colors) ? input.colors : [])
     .filter((color): color is string => typeof color === 'string' && HEX_COLOR.test(color))
     .slice(0, MAX_QUESTION_OPTIONS)
-  return [{ label, ...(description ? { description } : {}), ...(colors.length > 0 ? { colors } : {}) }]
+  const face = cap(input.face, MAX_FACE_CHARS)
+  return [
+    {
+      label,
+      ...(description ? { description } : {}),
+      ...(colors.length > 0 ? { colors } : {}),
+      ...(face && FAMILY_NAME.test(face) ? { face } : {}),
+    },
+  ]
 }
 
 /** The questions put to the person, from the wire (`multi_select`, `takes_file`) or as stored (`multiSelect`, `takesFile`). */

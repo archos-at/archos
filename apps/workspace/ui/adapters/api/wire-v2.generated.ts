@@ -70,7 +70,7 @@ export const helloSchema = z.object({ "name": z.literal("hello").default("hello"
 
 export const interactionOptionSchema = z.object({ "id": z.string().min(1), "label": z.string().min(1) })
 
-export const questionOptionSchema = z.object({ "colors": z.array(z.string().regex(new RegExp("^#[0-9a-fA-F]{6}$"))).max(6).optional(), "description": z.union([z.string().max(300), z.null()]).default(null), "label": z.string().min(1).max(200) })
+export const questionOptionSchema = z.object({ "colors": z.array(z.string().regex(new RegExp("^#[0-9a-fA-F]{6}$"))).max(6).optional(), "description": z.union([z.string().max(300), z.null()]).default(null), "face": z.union([z.string().max(64), z.null()]).describe("The typeface family a look is set in.").default(null), "label": z.string().min(1).max(200) })
 
 export const questionSchema = z.object({ "header": z.union([z.string().max(24), z.null()]).default(null), "multi_select": z.boolean().default(false), "options": z.array(questionOptionSchema).max(6).optional(), "question": z.string().min(1), "takes_file": z.boolean().default(false) })
 

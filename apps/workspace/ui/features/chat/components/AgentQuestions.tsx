@@ -8,9 +8,11 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { StoredQuestion, StoredQuestionOption } from '@/lib/conversations/message-prompt'
 import type { OpenQuestions } from '../hooks/use-agent-questions'
+import { faceFamily, useOfficeLook } from '@/features/design-systems/drawing'
 import { answersFromReply } from '../lib/question-reply'
 
 const LOOK_FILES = '.docx,.pptx,.pdf'
+const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
 const ANSWERS = '[data-answer]'
 
 interface QuestionPanelProps {
@@ -29,6 +31,7 @@ const typesElsewhere = (target: EventTarget | null): boolean =>
 export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }: QuestionPanelProps): JSX.Element {
   const t = useTranslations(chatCopy)
   const { asked, at, total, draft, files } = questions
+  const looks = asked.options.length > 0 && asked.options.every((option) => (option.colors?.length ?? 0) >= 3)
   const answers = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -54,9 +57,10 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }
   }, [])
 
   const walk = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const step = STEPS[event.key]
+    if (step === undefined) return
     const rows = Array.from(answers.current?.querySelectorAll<HTMLElement>(ANSWERS) ?? [])
-    const row = rows[rows.indexOf(document.activeElement as HTMLElement) + (event.key === 'ArrowDown' ? 1 : -1)]
+    const row = rows[rows.indexOf(document.activeElement as HTMLElement) + step]
     if (!row) return
     event.preventDefault()
     row.focus()
@@ -118,10 +122,15 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }
         role="group"
         aria-label={asked.question}
         onKeyDown={walk}
-        className="max-h-[45dvh] overflow-y-auto overscroll-contain"
+        className={cn(
+          'max-h-[45dvh] overflow-y-auto overscroll-contain',
+          looks && 'sm:grid sm:grid-cols-3 sm:gap-3 sm:p-2'
+        )}
       >
-        {asked.options.map((option, index) => (
-          <AnswerRow
+        {asked.options.map((option, index) => {
+          const Answer = looks ? LookAnswer : AnswerRow
+          return (
+          <Answer
             key={option.label}
             place={index + 1}
             several={asked.multiSelect}
@@ -129,7 +138,8 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }
             option={option}
             onChoose={() => onPick(option.label)}
           />
-        ))}
+          )
+        })}
         {asked.takesFile ? (
           <>
             <AnswerRow
@@ -162,6 +172,15 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }
   )
 }
 
+interface AnswerProps {
+  place: number
+  several?: boolean
+  picked: boolean
+  option: StoredQuestionOption
+  icon?: JSX.Element
+  onChoose: () => void
+}
+
 function AnswerRow({
   place,
   several = false,
@@ -169,14 +188,7 @@ function AnswerRow({
   option,
   icon,
   onChoose,
-}: {
-  place: number
-  several?: boolean
-  picked: boolean
-  option: StoredQuestionOption
-  icon?: JSX.Element
-  onChoose: () => void
-}): JSX.Element {
+}: AnswerProps): JSX.Element {
   return (
     <button
       type="button"
@@ -217,6 +229,45 @@ function AnswerRow({
           ))}
         </span>
       ) : null}
+    </button>
+  )
+}
+
+/** An answer that stands for a look, drawn as its cover: paper, ink and accent, in its typeface. */
+function LookAnswer({ place, picked, option, onChoose }: AnswerProps): JSX.Element {
+  const { officeName } = useOfficeLook()
+  const [paper, ink, accent] = option.colors ?? []
+  return (
+    <button
+      type="button"
+      data-answer
+      data-attr="chat-question-choose"
+      aria-pressed={picked}
+      aria-keyshortcuts={place < 10 ? String(place) : undefined}
+      onClick={onChoose}
+      className="group/look flex w-full items-center gap-3 p-1 text-left outline-none! max-sm:min-h-15 sm:flex-col sm:items-stretch sm:gap-2 sm:p-0"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'rounded-inline relative flex h-[52px] w-[72px] shrink-0 flex-col justify-end gap-1 overflow-hidden p-1.5 shadow-sm ring-inset group-focus-visible/look:ring-ring/50 group-focus-visible/look:ring-2 sm:h-[132px] sm:w-full sm:gap-2 sm:p-4',
+          picked && 'ring-foreground! ring-2'
+        )}
+        style={{ backgroundColor: paper, color: ink }}
+      >
+        <span
+          className="line-clamp-2 text-[11px] leading-tight sm:text-xl"
+          style={{ fontFamily: option.face ? faceFamily(option.face) : undefined }}
+        >
+          {officeName ?? option.label}
+        </span>
+        <span className="block h-0.5 w-4 shrink-0 sm:h-1 sm:w-8" style={{ backgroundColor: accent }} />
+        {picked ? <Check className="absolute top-1.5 right-1.5 size-4 sm:top-3 sm:right-3" /> : null}
+      </span>
+      <span className="min-w-0 text-sm">
+        {option.label}
+        {option.description ? <span className="sr-only">, {option.description}</span> : null}
+      </span>
     </button>
   )
 }
