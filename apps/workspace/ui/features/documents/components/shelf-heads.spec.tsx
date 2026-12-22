@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { render, screen, within } from '@/test-utils'
+import { cleanup, render, screen, within } from '@/test-utils'
 import { ProjectSectionActions, ProjectSectionFrame, ProjectSectionPlace } from '@/components/shell/project-section-frame'
 import { SectionPlaceScope } from '@/components/shell/section-place'
 import { SectionToolRowScope } from '@/components/shell/section-tool-row'
@@ -53,6 +53,18 @@ function show(shelf: Shelf, inFolder: boolean): HTMLElement {
 }
 
 describe('the three shelves share one head (ShelfHead)', () => {
+  for (const shelf of ['project', 'office', 'personal'] as const) {
+    it(`holds the phone's tool row in the ${shelf} head until the page knows it is on a phone, and not after`, () => {
+      expect(within(show(shelf, false)).getByTestId('shelf-head-tools-held')).toHaveClass('hidden', 'h-11', 'phone:block')
+      cleanup()
+
+      media.phone = true
+      const known = show(shelf, false)
+      expect(within(known).queryByTestId('shelf-head-tools-held')).toBeNull()
+      expect(within(known).getByRole('button', { name: 'Upload' })).toBeInTheDocument()
+    })
+  }
+
   it('Meine Ablage stands still in a folder: its crumb, its title and count, its tool row, the folder on the path line under the head', () => {
     const band = show('personal', true)
     expect(within(band).getByTestId('page-header-crumb')).toHaveTextContent(/^Personal · Only you$/)

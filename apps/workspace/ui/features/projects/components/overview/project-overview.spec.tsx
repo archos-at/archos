@@ -128,7 +128,7 @@ describe('ProjectOverview', () => {
         activity={ACTIVITY}
         usage={null}
         access={ADMIN}
-        setupProgress={{ status: 'completed', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 3 } }}
+        setupProgress={{ status: 'completed', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 2 }, openQuestions: 3 }}
       />
     )
 
@@ -144,7 +144,7 @@ describe('ProjectOverview', () => {
         activity={ACTIVITY}
         usage={null}
         access={ADMIN}
-        setupProgress={{ status: 'reading', counts: null }}
+        setupProgress={{ status: 'reading', counts: null, openQuestions: 0 }}
       />
     )
     expect(within(hero).getByRole('link', { name: /Continue setup/ })).toHaveTextContent(`${PRODUCT_NAME} is still reading`)

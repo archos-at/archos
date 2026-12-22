@@ -389,7 +389,7 @@ describe('InputArea', () => {
   })
 
   describe('the composer states where an attached file goes', () => {
-    const DESTINATION = 'Files uploaded here go to private session unless removed.'
+    const DESTINATION = 'Files from here belong to this chat only.'
 
     test('names the destination alongside the attached-file chips', () => {
       vi.mocked(useFileUpload).mockReturnValue({

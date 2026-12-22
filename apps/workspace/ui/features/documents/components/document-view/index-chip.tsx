@@ -4,6 +4,7 @@ import { useRef, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
+import { printedRevisionCode } from '@/lib/documents/revision-facts'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
@@ -43,7 +44,7 @@ export function IndexChip({
   const newerIndex = useNewerIndex(replacedBy?.id ?? null)
 
   const shownIndex = revisions.isCurrent
-    ? (indexOf(revisions.shown) ?? facts?.revision ?? changes.summary.declared.after)
+    ? (indexOf(revisions.shown) ?? printedRevisionCode(facts?.revision) ?? changes.summary.declared.after)
     : indexOf(revisions.shown)
   const shown = revisions.isCurrent ? compared.newer : nameOf(revisionName(shownIndex, revisions.shown?.number))
   const sheet = facts?.title ?? facts?.documentNumber ?? null

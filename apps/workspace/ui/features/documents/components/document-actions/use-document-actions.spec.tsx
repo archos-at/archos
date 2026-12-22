@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, renderHook } from '@/test-utils'
+import { act, renderHook, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { toast } from 'sonner'
 import { server } from '@/mocks/server'
@@ -102,6 +102,51 @@ describe('useDocumentActions — move refusals', () => {
     expect(moved).toBe(false)
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/not everyone may read yet|den nicht alle lesen dürfen/))
     expect(onMoved).not.toHaveBeenCalled()
+  })
+})
+
+describe('useDocumentActions: undoing a move from the menu', () => {
+  it('puts the document back in the folder it came from', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.patch('/api/documents/doc-1/folder', async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ ok: true })
+      })
+    )
+    const success = vi.spyOn(toast, 'success')
+    const onMoved = vi.fn()
+    const hook = renderHook(() => useDocumentActions({ document: { ...DOCUMENT, folderId: 'f-from' }, scope: 'files', onMoved }))
+
+    await act(async () => {
+      await hook.result.current.move('f-to', 'Korrespondenz')
+    })
+    const said = success.mock.calls.at(-1)?.[1] as unknown as { action: { onClick: () => void } }
+    await act(async () => said.action.onClick())
+
+    await waitFor(() => expect(onMoved).toHaveBeenLastCalledWith('doc-1', 'f-from'))
+    expect(sent).toEqual([{ folderId: 'f-to' }, { folderId: 'f-from', expectedFolderId: 'f-to' }])
+  })
+
+  it('leaves the document where a colleague has moved it since, and says so', async () => {
+    let calls = 0
+    server.use(
+      http.patch('/api/documents/doc-1/folder', () =>
+        ++calls === 1 ? HttpResponse.json({ ok: true }) : HttpResponse.json({ details: { reason: 'moved_since' } }, { status: 409 })
+      )
+    )
+    const success = vi.spyOn(toast, 'success')
+    const error = vi.spyOn(toast, 'error')
+    const onMoved = vi.fn()
+    const hook = renderHook(() => useDocumentActions({ document: { ...DOCUMENT, folderId: 'f-from' }, scope: 'files', onMoved }))
+    await act(async () => {
+      await hook.result.current.move('f-to', 'Korrespondenz')
+    })
+    const said = success.mock.calls.at(-1)?.[1] as unknown as { action: { onClick: () => void } }
+    await act(async () => said.action.onClick())
+
+    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringMatching(/moved to another folder in the meantime/)))
+    expect(onMoved).toHaveBeenCalledTimes(1)
   })
 })
 

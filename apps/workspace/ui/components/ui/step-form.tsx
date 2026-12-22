@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -8,10 +8,18 @@ import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { cn } from '@/lib/utils'
 
-export function StepHeading({ title, hint }: { title: string; hint: string }): JSX.Element {
+export function StepHeading({
+  title,
+  hint,
+  ref,
+}: {
+  title: string
+  hint: string
+  ref?: Ref<HTMLHeadingElement>
+}): JSX.Element {
   return (
     <div className="mb-4">
-      <h2 className="text-foreground text-lg font-medium">{title}</h2>
+      <h2 ref={ref} tabIndex={ref ? -1 : undefined} className="text-foreground text-lg font-medium outline-none">{title}</h2>
       <p className="text-muted-foreground mt-1 text-sm leading-relaxed">{hint}</p>
     </div>
   )

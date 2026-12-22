@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.room_reading_eval import labels
-from scripts.room_reading_eval.labels import Outline
-from scripts.room_reading_eval.labels import Page
-from scripts.room_reading_eval.labels import TrueRoom
-from scripts.room_reading_eval.scoring import Found
-from scripts.room_reading_eval.scoring import found_scale
-from scripts.room_reading_eval.scoring import score
-from scripts.room_reading_eval.scoring import totals
+from evals.room_reading import labels
+from evals.room_reading.labels import Outline
+from evals.room_reading.labels import Page
+from evals.room_reading.labels import TrueRoom
+from evals.room_reading.scoring import Found
+from evals.room_reading.scoring import found_scale
+from evals.room_reading.scoring import score
+from evals.room_reading.scoring import totals
 
 SQUARE = ((0.1, 0.1), (0.3, 0.1), (0.3, 0.3), (0.1, 0.3))
 NEXT_DOOR = ((0.3, 0.1), (0.5, 0.1), (0.5, 0.3), (0.3, 0.3))

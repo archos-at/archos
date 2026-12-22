@@ -26,6 +26,25 @@ describe('ProjectSectionFrame', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Project settings' })).toBeInTheDocument()
   })
 
+  test('a section with places of its own holds their height before they arrive, and one without holds none', () => {
+    const slot = () => {
+      const { unmount } = render(
+        <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
+          <p>body</p>
+        </ProjectSectionFrame>,
+      )
+      const className = screen.getByTestId('section-tabs-slot').className
+      unmount()
+      return className
+    }
+    for (const section of ['settings', 'automation']) {
+      pathname = `/app/projects/p1/${section}`
+      expect(slot()).toContain('min-h-10')
+    }
+    pathname = '/app/projects/p1/model'
+    expect(slot()).toContain('empty:hidden')
+  })
+
   test('renders children only on the chat route — no page heading', () => {
     pathname = '/app/projects/p1/chat'
     render(

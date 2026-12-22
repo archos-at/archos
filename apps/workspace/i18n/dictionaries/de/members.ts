@@ -59,7 +59,7 @@ export const members: typeof en.members = {
   },
   roster: {
     title: 'Mitglieder',
-    counts: '{active} mit Zugriff · {total} in der Organisation',
+    counts: '{active} mit einer Rolle in diesem Projekt · {total} in der Organisation. Wer das Büro verwaltet, hat immer Zugriff.',
     searchPlaceholder: 'Nach Name oder E-Mail suchen',
     searchAria: 'Projektmitglieder durchsuchen',
     saving: 'wird gespeichert',

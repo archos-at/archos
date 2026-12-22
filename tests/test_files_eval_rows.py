@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import files_eval  # noqa: E402
 import fixture_files  # noqa: E402
@@ -53,7 +53,7 @@ class TestTheFixture:
         assert len([f for f in PROJECT.files if f.folder.startswith("Einreichung")]) == 6
 
     def test_the_base_project_is_left_untouched(self):
-        from scripts.intake_eval.fixture import load_fixture
+        from evals.intake.fixture import load_fixture
 
         assert {f.folder for f in load_fixture().files} >= {"Einreichung"}
         assert "Einreichung/Pläne" not in {f.folder for f in load_fixture().files}

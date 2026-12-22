@@ -144,7 +144,7 @@ describe('row-level security coverage', () => {
     expect(
       unsecured,
       `These tables are outside the tenant boundary. Add a secure_table() ` +
-        `line for each one to a migration — see docs/database/row-level-security.md.`
+        `line for each one to a migration.`,
     ).toEqual([])
   })
 

@@ -31,18 +31,11 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
     </Link>
   )
 
-  if (iconRail) {
-    return (
-      <div className={cn(BRAND_ROW, 'justify-center')}>
-        <RailFoldButton />
-      </div>
-    )
-  }
   return (
-    <div className={cn(BRAND_ROW, BRAND_INSET_RAIL)}>
-      {home}
-      <div className="ml-auto flex items-center gap-0.5">
-        <ShellSearchButton className="size-7" />
+    <div className={cn(BRAND_ROW, iconRail ? 'justify-center' : BRAND_INSET_RAIL)}>
+      {!iconRail && home}
+      <div className={cn('flex items-center gap-0.5', !iconRail && 'ml-auto')}>
+        {!iconRail && <ShellSearchButton className="size-7" />}
         {!isMobile && <RailFoldButton />}
       </div>
     </div>

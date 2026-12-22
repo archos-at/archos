@@ -13,7 +13,9 @@ MARKER = "drop after release"
 
 @pytest.fixture(scope="module")
 def checker():
-    spec = importlib.util.spec_from_file_location("check_legacy_expiry", ROOT / "scripts" / "check_legacy_expiry.py")
+    spec = importlib.util.spec_from_file_location(
+        "check_legacy_expiry", ROOT / "ci" / "checks" / "check_legacy_expiry.py"
+    )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[spec.name] = module

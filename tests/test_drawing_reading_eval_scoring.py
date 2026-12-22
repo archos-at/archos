@@ -6,22 +6,22 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.drawing_reading_eval import ask
-from scripts.drawing_reading_eval import gate
-from scripts.drawing_reading_eval import labels
-from scripts.drawing_reading_eval import source
-from scripts.drawing_reading_eval import stored
-from scripts.drawing_reading_eval.labels import Fact
-from scripts.drawing_reading_eval.labels import Page
-from scripts.drawing_reading_eval.report import Replay
-from scripts.drawing_reading_eval.report import render
-from scripts.drawing_reading_eval.scoring import PROD
-from scripts.drawing_reading_eval.scoring import PageReads
-from scripts.drawing_reading_eval.scoring import behind_gate
-from scripts.drawing_reading_eval.scoring import fold
-from scripts.drawing_reading_eval.scoring import holds
-from scripts.drawing_reading_eval.scoring import label_doubts
-from scripts.drawing_reading_eval.scoring import summarise
+from evals.drawing_reading import ask
+from evals.drawing_reading import gate
+from evals.drawing_reading import labels
+from evals.drawing_reading import source
+from evals.drawing_reading import stored
+from evals.drawing_reading.labels import Fact
+from evals.drawing_reading.labels import Page
+from evals.drawing_reading.report import Replay
+from evals.drawing_reading.report import render
+from evals.drawing_reading.scoring import PROD
+from evals.drawing_reading.scoring import PageReads
+from evals.drawing_reading.scoring import behind_gate
+from evals.drawing_reading.scoring import fold
+from evals.drawing_reading.scoring import holds
+from evals.drawing_reading.scoring import label_doubts
+from evals.drawing_reading.scoring import summarise
 
 PAGES = labels.load()
 WOHNEN = Fact("wohnen", "Wohnen has 30,69 m2", "layer", (("Wohnen", "30.69"),))

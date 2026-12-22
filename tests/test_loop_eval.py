@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from scripts import loop_eval_flags
-from scripts import loop_eval_report
-from scripts import loop_eval_rows
-from scripts import loop_eval_socket
+from evals.answer_loop import loop_eval_flags
+from evals.answer_loop import loop_eval_report
+from evals.answer_loop import loop_eval_rows
+from evals.answer_loop import loop_eval_socket
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,7 +17,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def _load_loop_eval():
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    spec = importlib.util.spec_from_file_location("scripts.loop_eval", REPO_ROOT / "scripts" / "loop_eval.py")
+    spec = importlib.util.spec_from_file_location(
+        "evals.answer_loop.loop_eval", REPO_ROOT / "evals" / "answer_loop" / "loop_eval.py"
+    )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)

@@ -56,7 +56,7 @@ function mount(setupOpen = true) {
 beforeEach(() => {
   vi.clearAllMocks()
   address.search = ''
-  useSetupProgressStore.setState({ shown: null })
+  useSetupProgressStore.setState({ published: {} })
   client.get.mockResolvedValue(INTAKE_READY)
   client.saveStep.mockImplementation(async (_project, step) => step)
 })
@@ -64,14 +64,14 @@ beforeEach(() => {
 describe('ProjectSetupSheet', () => {
   it('stays closed without `?setup`, and publishes where an open setup stands for the sidebar and the chat', async () => {
     mount()
-    await waitFor(() => expect(useSetupProgressStore.getState().shown?.progress.step).toBe('questions'))
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1?.step).toBe('questions'))
     expect(screen.queryByTestId('setup-session')).toBeNull()
   })
 
   it('resumes on the step the project was left on', async () => {
     client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'filing' } satisfies IntakeView)
     mount()
-    await waitFor(() => expect(useSetupProgressStore.getState().shown?.progress.step).toBe('filing'))
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1?.step).toBe('filing'))
   })
 
   it('opens over the page on `?setup`, keeps each step it shows, and closes back to the page', async () => {
@@ -81,7 +81,7 @@ describe('ProjectSetupSheet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'show profile' }))
     expect(client.saveStep).toHaveBeenCalledWith('p1', 'profile')
-    expect(useSetupProgressStore.getState().shown?.progress.step).toBe('profile')
+    expect(useSetupProgressStore.getState().published.p1?.step).toBe('profile')
 
     await userEvent.click(screen.getByRole('button', { name: 'leave' }))
     expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files?folder=f1', { scroll: false })
@@ -109,13 +109,14 @@ describe('ProjectSetupSheet', () => {
     const { unmount } = mount()
     await waitFor(() => expect(client.get).toHaveBeenCalled())
     await act(async () => undefined)
-    expect(useSetupProgressStore.getState().shown).toBeNull()
+    expect(useSetupProgressStore.getState().published.p1).toBeNull()
     unmount()
 
     client.get.mockClear()
     mount(false)
     await act(async () => undefined)
     expect(client.get).not.toHaveBeenCalled()
+    expect(useSetupProgressStore.getState().published.p1).toBeNull()
   })
 
   it('offers another try after a failed load, and shows the setup once it loads', async () => {
@@ -132,7 +133,7 @@ describe('ProjectSetupSheet', () => {
     const { rerender } = mount()
     await waitFor(() => expect(client.get).toHaveBeenCalledTimes(1))
     await act(async () => undefined)
-    expect(useSetupProgressStore.getState().shown).toBeNull()
+    expect(useSetupProgressStore.getState().published.p1).toBeUndefined()
 
     address.search = 'setup=resume'
     rerender(sheet())

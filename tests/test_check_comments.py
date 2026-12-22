@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def checker():
-    spec = importlib.util.spec_from_file_location("check_comments", ROOT / "scripts" / "check_comments.py")
+    spec = importlib.util.spec_from_file_location("check_comments", ROOT / "ci" / "checks" / "check_comments.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)

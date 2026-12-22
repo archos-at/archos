@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { I18nProvider } from '@/i18n'
+import { useProjectOverview } from './project-overview-entry'
 import { ProjectSwitcher } from './project-switcher'
 import { RECENT_PROJECTS_STORAGE_KEY } from './recent-projects'
 
@@ -30,6 +31,31 @@ beforeEach(() => window.history.replaceState(null, '', '/'))
 const selector = (): HTMLElement => document.querySelector<HTMLElement>('[data-project-selector]')!
 
 describe('the project selector is one press', () => {
+  test('ends under a rule in two equal buttons: the overview of every project, and a new one', async () => {
+    const user = userEvent.setup()
+    show()
+    await user.click(selector())
+    const overview = await screen.findByRole('button', { name: 'Overview' })
+    const create = screen.getByRole('button', { name: 'New project' })
+    expect(overview.parentElement).toBe(create.parentElement)
+    expect(overview.parentElement).toHaveClass('grid-cols-2')
+    await user.click(overview)
+    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: false })
+    expect(useProjectOverview.getState().returnFocus).toBe(selector())
+    await user.click(selector())
+    await user.click(await screen.findByRole('button', { name: 'New project' }))
+    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: true })
+    expect(push).not.toHaveBeenCalled()
+    useProjectOverview.getState().setOpen(false)
+  })
+
+  test('the menu names itself, so a screen reader says what opened', async () => {
+    const user = userEvent.setup()
+    show()
+    await user.click(selector())
+    expect(await screen.findByRole('dialog', { name: 'Switch project' })).toBeInTheDocument()
+  })
+
   test('choosing the current project only closes the menu; its gear alone opens the project settings', async () => {
     const user = userEvent.setup()
     show()

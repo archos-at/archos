@@ -1,11 +1,13 @@
+import { vi } from 'vitest'
+
 export const NETWORK_REFUSED_HEADER = 'x-vitest-network'
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0'])
 
-const guards = new WeakSet<typeof fetch>()
+const isRuntimeFetch = (): boolean => Function.prototype.toString.call(globalThis.fetch).includes('[native code]') && !vi.isMockFunction(globalThis.fetch)
 
 function refuseNodeNetwork(refused: ResponseInit): void {
-  if (guards.has(globalThis.fetch)) return
+  if (!isRuntimeFetch()) return
   const reach = globalThis.fetch
   const guarded = async (...[input, init]: Parameters<typeof fetch>): Promise<Response> => {
     const { protocol, hostname } = new URL(input instanceof Request ? input.url : input)
@@ -13,7 +15,6 @@ function refuseNodeNetwork(refused: ResponseInit): void {
     return local ? reach(input, init) : new Response(null, refused)
   }
   globalThis.fetch = Object.assign(guarded, reach)
-  guards.add(globalThis.fetch)
 }
 
 export function refuseNetwork(): void {

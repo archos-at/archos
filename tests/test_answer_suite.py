@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import answer_checks  # noqa: E402
 import run_record  # noqa: E402
@@ -176,7 +176,7 @@ def _streamed(tmp_path: Path, events: list[dict]) -> dict:
     script = textwrap.dedent(
         f"""
         import asyncio, sys
-        sys.path.insert(0, {str(REPO_ROOT / "scripts" / "turn_census")!r})
+        sys.path.insert(0, {str(REPO_ROOT / "evals" / "turn_census")!r})
         import sitecustomize as rec
 
         class Inner:
@@ -222,7 +222,7 @@ def test_a_model_call_that_raises_is_recorded_with_its_seconds(tmp_path):
         f"""
         import asyncio, sys
         import httpx
-        sys.path.insert(0, {str(REPO_ROOT / "scripts" / "turn_census")!r})
+        sys.path.insert(0, {str(REPO_ROOT / "evals" / "turn_census")!r})
         import sitecustomize as rec
 
         def timeout(request):

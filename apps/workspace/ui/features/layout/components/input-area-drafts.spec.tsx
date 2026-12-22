@@ -15,6 +15,7 @@ const mockNoteSendIntent = vi.fn()
 let mockConversationMessages: unknown[] | undefined = []
 let mockCurrentSessionId: string | null = 'session-1'
 let mockComposerPrefill: ComposerPrefill | null = null
+let mockDraftsStarted = 0
 let mockComposerSubject: ComposerSubject | null = null
 const mockSetComposerSubject = vi.fn((next: ComposerSubject | null) => {
   mockComposerSubject = next
@@ -48,9 +49,11 @@ function mockChatState() {
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
     composerPrefill: mockComposerPrefill,
+    draftsStarted: mockDraftsStarted,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
       mockComposerPrefill = null
+    mockDraftsStarted = 0
       return value
     }),
     composerSubject: mockComposerSubject,
@@ -254,6 +257,28 @@ describe('InputArea', () => {
       noteSendIntent: mockNoteSendIntent,
       pendingInteraction: null,
     } as unknown as ReturnType<typeof useWebSocketChat>)
+  })
+
+  describe('a new chat', () => {
+    const pointer = (fine: boolean) =>
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: fine && query === '(pointer: fine)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+
+    test.each([
+      ['takes the cursor with a mouse', true],
+      ['leaves the phone keyboard down', false],
+    ])('%s', (_name, fine) => {
+      const media = pointer(fine)
+      const { rerender } = render(<InputArea isAuthenticated={true} connectionMode="websocket" />)
+      const input = screen.getByRole('textbox')
+      expect(input).not.toHaveFocus()
+
+      mockDraftsStarted += 1
+      rerender(<InputArea isAuthenticated={true} connectionMode="websocket" placeholder="Neu" />)
+
+      if (fine) expect(input).toHaveFocus()
+      else expect(input).not.toHaveFocus()
+      media.mockRestore()
+    })
   })
 
   describe('per-session composer drafts', () => {

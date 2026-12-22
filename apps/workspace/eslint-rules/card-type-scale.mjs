@@ -2,8 +2,8 @@
  * The card type ramp is six steps and one figure. This rule is what keeps it
  * six.
  *
- * `docs/design/answer-card-charter.md` §A2 fixes the scale for
- * `ui/features/cards/**`: Eyebrow 10.5, Meta 11, Caption 12, Body 16,
+ * The scale for
+ * `ui/features/cards/**` is fixed: Eyebrow 10.5, Meta 11, Caption 12, Body 16,
  * Title 16 (weight 500), Figure 16/20/24/30 — expressed as the `card-*`
  * classes in `app/globals.css`. Body and Title are the answer's one text size
  * (`--text-answer`, Notion #38): a card row reads at the size of the prose

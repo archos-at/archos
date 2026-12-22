@@ -31,6 +31,31 @@ describe('RailChatList — the menu at each chat', () => {
     expect(onRename).toHaveBeenCalledTimes(1)
   })
 
+  test('renaming by keyboard ends on the chat, and leaving the field by pointer keeps the new place', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <RailChatList chats={chats({ onRename: vi.fn() })} />
+        <button type="button">elsewhere</button>
+      </>,
+    )
+    const rename = async () => {
+      await user.click(screen.getByTestId('rail-chat-menu'))
+      await user.click(await screen.findByTestId('rail-chat-rename'))
+      return screen.findByTestId('rail-chat-rename-input')
+    }
+    const row = () => document.querySelector('[data-chat-id="c1"] a')
+
+    for (const key of ['{Enter}', '{Escape}']) {
+      await user.type(await rename(), key)
+      expect(row()).toHaveFocus()
+    }
+
+    await rename()
+    await user.click(screen.getByRole('button', { name: 'elsewhere' }))
+    expect(screen.getByRole('button', { name: 'elsewhere' })).toHaveFocus()
+  })
+
   test('a chat that is still answering can be neither renamed nor deleted', async () => {
     const onRename = vi.fn()
     const onDelete = vi.fn()

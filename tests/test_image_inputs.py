@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -50,9 +51,17 @@ def test_the_backend_image_watches_what_its_dockerfile_copies(mod):
     backend = next(image for image in mod.IMAGES if image.name == "backend")
     inputs = mod.inputs(backend)
 
-    assert "packages/ifc-spatial-py" in inputs
-    assert {"apps/agent-host/Dockerfile", "apps/agent-host", "packages/agent", "uv.lock"} <= set(inputs)
+    assert "packages/ifc-spatial-py/src" in inputs
+    assert {"apps/agent-host/Dockerfile", "apps/agent-host/src", "packages/agent/src", "uv.lock"} <= set(inputs)
     assert "tests" not in inputs and "docs" not in inputs
+
+
+def test_a_test_or_a_readme_of_a_package_does_not_rebuild_the_backend_image(mod):
+    backend = next(image for image in mod.IMAGES if image.name == "backend")
+    listed = mod._git("ls-files", "--", *mod.inputs(backend)).splitlines()
+    unused = [path for path in listed if "/tests/" in path or re.fullmatch(r"(packages|apps)/[^/]+/README\.md", path)]
+
+    assert unused == [], "apps/agent-host/Dockerfile copies these: COPY the package's src/, not the package"
 
 
 def test_every_image_names_only_inputs_this_commit_tracks(mod):

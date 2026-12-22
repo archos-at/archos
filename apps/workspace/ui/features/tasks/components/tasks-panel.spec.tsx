@@ -193,6 +193,21 @@ describe('loading the lists', () => {
   })
 })
 
+describe('by keyboard', () => {
+  test('opening a task from the list goes on inside the task, not at the top of the page', async () => {
+    jobs = [jobFixture({ id: 'job-1', name: 'Wochenbericht' })]
+    renderPanel()
+    await settle()
+    const row = screen.getByText('Wochenbericht').closest<HTMLElement>('button, [role="button"]')!
+    row.focus()
+    await act(async () => {
+      fireEvent.click(row)
+    })
+    expect(screen.getByTestId('task-page')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Wochenbericht' })).toHaveFocus()
+  })
+})
+
 describe('the views', () => {
   test('the list is the default view, at full width: no task is open beside it and no feed', async () => {
     jobs = [

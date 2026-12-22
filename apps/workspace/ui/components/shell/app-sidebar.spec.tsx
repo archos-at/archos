@@ -350,3 +350,20 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     expect(document.querySelector('[data-sidebar="sidebar"] [aria-current="page"]')).toBeNull()
   })
 })
+
+describe('folding the rail by keyboard', () => {
+  test('keeps the focus on the control that folds and unfolds it', async () => {
+    const user = userEvent.setup()
+    render(<AppSidebar {...baseProps} />)
+    screen.getByRole('button', { name: 'Collapse sidebar' }).focus()
+
+    await user.keyboard('{Enter}')
+
+    const fold = document.querySelector<HTMLElement>('[data-slot="rail-fold"]')
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(fold).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveFocus()
+  })
+})

@@ -10,6 +10,7 @@ import { useLayoutStore } from '../store'
 import { RailChatsProvider } from './rail-chats-provider'
 
 const replace = vi.fn()
+vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
 vi.mock('next/navigation', () => ({ usePathname: () => '', useRouter: () => ({ replace }) }))
 
 const day = (n: number): Date => new Date(2026, 10, n)
@@ -45,6 +46,18 @@ const show = (pathname: string, { confirmed = true }: { confirmed?: boolean } = 
     </RailChatsProvider>
   )
 }
+
+describe('RailChatsProvider in a fresh browser', () => {
+  beforeEach(() => {
+    captured = null
+    useChatStore.setState({ currentUserId: null, projectId: null, conversations: [conversation('c1', day(1))], loadServerConversations: vi.fn(async () => {}) })
+  })
+
+  test('lists the chats on a page that has no chat on it', () => {
+    show('/app/projects/p1/files')
+    expect(captured?.items.map((chat) => chat.id)).toEqual(['c1'])
+  })
+})
 
 describe('RailChatsProvider', () => {
   const selectConversation = vi.fn()

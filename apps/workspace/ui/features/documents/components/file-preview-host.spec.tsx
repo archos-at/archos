@@ -34,6 +34,21 @@ vi.mock('./document-view/document-view', async () => {
         React.createElement('button', { key: 'a', type: 'button' }, 'view first'),
         press('Open as a page', props.onExpand, 'expand'),
         press('Close preview', props.onClose, 'close'),
+        ...(['previous', 'next'] as const).map((direction) =>
+          React.createElement(
+            'button',
+            {
+              key: direction,
+              type: 'button',
+              'data-step': direction,
+              disabled: !(props.steps as Record<string, unknown> | undefined)?.[direction],
+              onClick: () => (props.onStep as (to: string) => void)(direction),
+            },
+            `step ${direction}`,
+          ),
+        ),
+        React.createElement('input', { key: 'field', 'aria-label': 'a field' }),
+        React.createElement('div', { key: 'pages', 'data-page-keys': '', 'data-testid': 'pages', tabIndex: 0 }),
         React.createElement('button', { key: 'b', type: 'button' }, 'view last'),
       ])
     },
@@ -379,17 +394,19 @@ describe('FilePreviewHost', () => {
       expect(useFilePreviewStore.getState().file).toBeNull()
     })
 
-    it('keeps the page open on Escape, which belongs to what is inside it', () => {
+    it('closes the page on Escape once nothing inside it took the key', () => {
       useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
       render(<FilePreviewHost />)
       const inside = screen.getByRole('button', { name: 'view first' })
       inside.focus()
 
+      inside.addEventListener('keydown', (event) => event.preventDefault(), { once: true })
       fireEvent.keyDown(inside, { key: 'Escape' })
       fireEvent.keyDown(document, { key: 'Escape' })
-
-      expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
       expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      fireEvent.keyDown(inside, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 
@@ -447,7 +464,8 @@ describe('FilePreviewHost', () => {
   })
 
   describe('the page keeps the promise `aria-modal` makes', () => {
-    const renderExpanded = () => {
+    const renderExpanded = ({ phone = true }: { phone?: boolean } = {}) => {
+      mobile.is = phone
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open(FILE, 'expanded', { projectId: 'p1' })
       render(
@@ -456,6 +474,42 @@ describe('FilePreviewHost', () => {
         </FilePreviewBridge>,
       )
     }
+
+    it('is modal only on a phone, where it covers the whole screen', () => {
+      renderExpanded()
+      expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+    })
+
+    it('claims nothing on a wider screen, where the rail beside it works, and lets Tab out to it', () => {
+      renderExpanded({ phone: false })
+      expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-modal')
+
+      const last = screen.getByRole('button', { name: 'view last' })
+      last.focus()
+      fireEvent.keyDown(document, { key: 'Tab' })
+      expect(document.activeElement).toBe(last)
+    })
+
+    it('takes the page it covers away from Tab and the screen reader, and nothing beside it, until it closes', () => {
+      nav.pathname = '/app/projects/p1/files'
+      useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
+      render(
+        <>
+          <nav data-testid="rail" />
+          <main id="main-content">
+            <FilePreviewBridge side={null}>
+              <button type="button">covered</button>
+            </FilePreviewBridge>
+          </main>
+        </>,
+      )
+      expect(screen.getByText('covered').closest('[inert]')).not.toBeNull()
+      expect(screen.getByTestId('rail').closest('[inert]')).toBeNull()
+      expect(screen.getByTestId('file-preview-host').closest('[inert]')).toBeNull()
+
+      act(() => useFilePreviewStore.getState().close())
+      expect(screen.getByText('covered').closest('[inert]')).toBeNull()
+    })
 
     it('wraps Tab at the end back to the beginning', () => {
       renderExpanded()
@@ -491,6 +545,73 @@ describe('FilePreviewHost', () => {
       fireEvent.keyDown(document, { key: 'Tab' })
 
       expect(document.activeElement).toBe(outside)
+    })
+  })
+
+  describe('← and → step through the files of the list it was opened from', () => {
+    const [FIRST, SECOND, THIRD] = ['a', 'b', 'c'].map((id) => ({ ...FILE, id, filename: `${id}.pdf` }))
+    const openIn = (file: FileItem) => {
+      const files = [FIRST, SECOND, THIRD]
+      const reveal = (id: string) => useFilePreviewStore.getState().reveal(files.find((one) => one.id === id)!, {})
+      useFilePreviewStore.setState({ walk: { files, complete: true, open: reveal } })
+      reveal(file.id)
+      render(<FilePreviewHost />)
+    }
+    const shown = () => useFilePreviewStore.getState().file?.id
+    const panel = () => screen.getByTestId('file-preview-host')
+
+    afterEach(() => useFilePreviewStore.setState({ walk: null, steppedTo: null }))
+
+    it('goes one file on and one back, and stays at the end', () => {
+      openIn(SECOND)
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(shown()).toBe('c')
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(shown()).toBe('c')
+      fireEvent.keyDown(panel(), { key: 'ArrowLeft' })
+      expect(shown()).toBe('b')
+    })
+
+    it('says which file is open now', () => {
+      openIn(FIRST)
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(screen.getByTestId('file-preview-position')).toHaveTextContent('b.pdf. File 2 of 3')
+    })
+
+    it('lets the pages of the document turn first', () => {
+      openIn(FIRST)
+      const pages = screen.getByTestId('pages')
+      const turns = vi.fn((event: Event) => event.preventDefault())
+      pages.addEventListener('keydown', turns, { once: true })
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(turns).toHaveBeenCalledTimes(1)
+      expect(shown()).toBe('a')
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(shown()).toBe('b')
+    })
+
+    it('leaves the arrows to a field, a held key and a chord', () => {
+      openIn(FIRST)
+      fireEvent.keyDown(screen.getByLabelText('a field'), { key: 'ArrowRight' })
+      fireEvent.keyDown(panel(), { key: 'ArrowRight', repeat: true })
+      fireEvent.keyDown(panel(), { key: 'ArrowRight', altKey: true })
+      expect(shown()).toBe('a')
+    })
+
+    it('leaves them to a drawing zoomed wider than its frame', () => {
+      openIn(FIRST)
+      const pages = screen.getByTestId('pages')
+      pages.style.overflowX = 'auto'
+      Object.defineProperty(pages, 'scrollWidth', { value: 900 })
+      Object.defineProperty(pages, 'clientWidth', { value: 300 })
+      fireEvent.keyDown(pages, { key: 'ArrowRight' })
+      expect(shown()).toBe('a')
+    })
+
+    it('offers no steps to a file opened from no list', () => {
+      useFilePreviewStore.getState().reveal(FILE, {})
+      render(<FilePreviewHost />)
+      expect(view.props.steps).toBeUndefined()
     })
   })
 

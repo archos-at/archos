@@ -16,6 +16,7 @@ import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { runJob, JobApiError, type RunJobOptions } from '@/adapters/api/jobs-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
+import { runProblem } from '../lib/run-problem'
 import { isActiveTask } from '../lib/task-view'
 import { RunLedger } from './run-ledger'
 import { RunResult } from './run-result'
@@ -85,9 +86,9 @@ export function TaskPage({
     try {
       const result = await runJob(projectId, task.id, options)
       if (result.status === 'skipped') {
-        toast.warning(tj('run.skipped'), { description: result.error ?? undefined })
+        toast.warning(tj('run.skipped'), { description: t(runProblem(result).copyKey) })
       } else if (result.status === 'error' || result.status === 'failed') {
-        toast.error(t('rerun.failed'), { description: result.error ?? undefined })
+        toast.error(t('rerun.failed'), { description: t(runProblem(result).copyKey) })
       } else {
         capturePosthog('job_run_submitted', { output: task.output, rerun_mode: options.mode ?? 'latest' })
         toast.success(exactWhen ? t('rerun.startedExact', { when: exactWhen }) : t('rerun.started'))

@@ -36,7 +36,7 @@ paths = [
   # rule, because the scan walks full history and the fixture's first version
   # stays in it.
   '''(^|/)test-utils/''',
-  # The chat wire v2 contract fixtures (docs/design/chat-wire-v2.md): recorded
+  # The chat wire v2 contract fixtures: recorded
   # frames validated by both the pydantic and the zod side. Every card carries
   # its `key`, a hash of the card's canonical JSON, which `generic-api-key`
   # reads as a credential. A path rule because the scan walks full history and

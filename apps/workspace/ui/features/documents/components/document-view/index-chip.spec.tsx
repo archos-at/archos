@@ -37,6 +37,14 @@ describe('the index chip on a Fassung that is not the newest', () => {
     expect(backToCurrent).toHaveBeenCalledTimes(1)
   })
 
+  it('says „Index“ once when the title block prints the word itself', () => {
+    const revisions = { shown: sheet(1, null), current: sheet(1, null), isCurrent: true, backToCurrent: vi.fn() }
+    const facts = { ...FACTS, revision: 'Index C' }
+    render(<IndexChip file={{ id: 'doc-1', revisionFacts: facts, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)
+
+    expect(screen.getByTestId('document-index-chip-index')).toHaveTextContent(/^Index C$/)
+  })
+
   it('names a Fassung without a read Index by its number', () => {
     const revisions = { shown: sheet(1, null), current: sheet(2, null), isCurrent: false, backToCurrent: vi.fn() }
     render(<IndexChip file={{ id: 'doc-1', revisionFacts: null, revision: null }} review={{ revisions, revisionChanges: { changes: null } } as never} changes={NO_CHANGES} />)

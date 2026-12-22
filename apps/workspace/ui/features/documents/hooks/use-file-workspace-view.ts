@@ -28,11 +28,13 @@ export function useFileWorkspaceView({
   state,
   writableHere,
   handlers,
+  phone,
 }: {
   shelf: FileShelf
   state: FileWorkspaceListing
   writableHere: boolean
   handlers: PreviewHandlers
+  phone: boolean
 }) {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -78,7 +80,7 @@ export function useFileWorkspaceView({
         : listedFiles.filter((file) => (file.folderId ?? null) === selectedFolderId),
     [listedFiles, selectedFolderId, tree.error]
   )
-  const view = fileViewFor(chosenView, levelFiles.length) // the reader's choice, else the list above fifty documents
+  const view = fileViewFor(chosenView, levelFiles, phone)
   const tagOptions = useMemo(
     () => tagOptionsOf(paneFiles, locale, (tag) => tagLabel(tag, t)),
     [paneFiles, locale, t]

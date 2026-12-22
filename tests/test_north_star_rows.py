@@ -11,7 +11,7 @@ import pytest
 from agent.common.door_operations import HANDLES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import answer_checks  # noqa: E402
 import files_eval  # noqa: E402

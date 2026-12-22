@@ -3,6 +3,7 @@
  */
 
 import { describe, expect, test } from 'vitest'
+import { jobsCopy } from '@/i18n/namespaces/jobs'
 import {
   cadenceOf,
   whenSummary,
@@ -145,6 +146,29 @@ describe('scheduleSummary', () => {
     expect(scheduleSummary(t, '0 6 * * *', 'Europe/Vienna', 'de-AT')).toContain(
       'schedule.inTimezone',
     )
+  })
+})
+
+describe('the schedule in each language', () => {
+  const say = (locale: 'de' | 'en', cron: string) => {
+    const words = jobsCopy.messages[locale]
+    const t = (key: string, values: Record<string, string | number> = {}) =>
+      Object.entries(values).reduce(
+        (text, [name, value]) => text.replace(`{${name}}`, String(value)),
+        words.schedule[key.replace('schedule.', '') as 'summaryWeekly'],
+      )
+    return scheduleSummary(t, cron, 'Europe/Vienna', locale, { withTimezone: false })
+  }
+
+  test.each([
+    ['0 6 * * 1', 'Jeden Montag um 06:00 Uhr', 'Every Monday at 06:00 AM'],
+    ['0 6 * * 0,1,3', 'Jeden Montag, Mittwoch und Sonntag um 06:00 Uhr', 'Every Monday, Wednesday, and Sunday at 06:00 AM'],
+    ['0 6 * * 1,2,3,4,5', 'Montag bis Freitag um 06:00 Uhr', 'Monday to Friday at 06:00 AM'],
+    ['15 * * * *', 'Stündlich zur Minute 15', 'Every hour at :15'],
+    ['0 6 14 * *', 'Monatlich am 14. um 06:00 Uhr', 'Monthly on day 14 at 06:00 AM'],
+  ])('%s', (cron, german, english) => {
+    expect(say('de', cron)).toBe(german)
+    expect(say('en', cron)).toBe(english)
   })
 })
 

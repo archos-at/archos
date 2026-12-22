@@ -164,7 +164,7 @@ describe('moveDocumentToFolder', () => {
       SESSION,
     )
 
-    expect(result).toEqual({ ok: false, error: MOVED_SINCE_MESSAGE })
+    expect(result).toEqual({ ok: false, error: MOVED_SINCE_MESSAGE, movedSince: true })
     expect(db.updates).toHaveLength(0)
   })
 
