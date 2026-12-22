@@ -56,7 +56,7 @@ export const noteChangesRequestSchema = z
   .object({
     annotationIds: z.array(z.guid()).min(1).max(500),
     bulk: z.boolean().default(false),
-    /** Noting a whole area or kind at once is kept as one record: "noted 10 in Unit 4 · 13 Jan" (ADR-0215). */
+    /** Noting a whole area or kind at once is kept as one record: "noted 10 in Unit 4 · 13 Jan" (ADR-0218). */
     group: bulkGroupSchema.optional(),
   })
   .strict()

@@ -231,7 +231,7 @@ describe('the folder validator', () => {
 })
 
 describe('the country check', () => {
-  it('matches the way scripts/check_country_in_code.py does', () => {
+  it('matches the way ci/checks/check_country_in_code.py does', () => {
     expect(countryHits('oibRichtlinie and Wiener Bauordnung').map(({ text }) => text)).toEqual(
       expect.arrayContaining(['oib', 'Wiener']),
     )

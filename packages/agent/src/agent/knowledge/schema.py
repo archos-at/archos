@@ -176,7 +176,7 @@ class FileInfo(BaseModel):
         None,
         description=(
             "What the ingest read the document to be: document_type, title, summary, parties, dates, place and "
-            "facts with page and quote (docs/architecture/document-dossier.md)."
+            "facts with page and quote."
         ),
     )
     doc_references: list[dict[str, Any]] | None = Field(

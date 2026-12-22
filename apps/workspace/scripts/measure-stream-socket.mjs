@@ -63,8 +63,7 @@
  *
  * The page is development only, so this measures `next dev`: several times
  * the production cost, and the React dev build. Compare runs on the same
- * server (before against after), never a dev number with a production one
- * (docs/contributing/gotchas.md).
+ * server (before against after), never a dev number with a production one.
  *
  * Chromium comes from PLAYWRIGHT_BROWSERS_PATH (default /opt/pw-browsers) or
  * CHROMIUM_PATH; nothing here downloads a browser.

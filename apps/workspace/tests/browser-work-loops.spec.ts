@@ -16,7 +16,7 @@ const POOL_WIDTH = /[A-Z_]*CONCURRENCY\b/
 const POOL_FUNCTION = /\b(pooled|workerPool|runPool|withConcurrency)\b/
 
 const GUIDANCE =
-  'A browser loop over many items. Make it a server run on bff_job_queue (docs/adr/0121-bulk-work-is-owned-by-the-server.md): ' +
+  'A browser loop over many items. Make it a server run on bff_job_queue: ' +
   'a row the person comes back to, worked in bounded slices. The browser starts it, reads it and asks for its next step. ' +
   'If the browser holds the bytes it sends (a local file), baseline it in ci/browser_work_loops.json with that reason.'
 

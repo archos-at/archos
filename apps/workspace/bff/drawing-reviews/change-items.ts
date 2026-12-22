@@ -153,7 +153,7 @@ export interface ChangeItemContext {
   comparisonId: string
 }
 
-/** One difference nobody asked for, as an item of kind change on the newer sheet (ADR-0215). */
+/** One difference nobody asked for, as an item of kind change on the newer sheet (ADR-0218). */
 export function changeItemOf(found: BackendChange, foundAt: number, context: ChangeItemContext): NewAnnotationValues {
   const { t } = context
   const basis = context.olderRevision
