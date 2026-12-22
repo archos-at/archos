@@ -48,7 +48,7 @@ def _scoped_targets(scoped: list, wanted: object) -> list[str]:
         collection = getattr(entry, "collection", None)
         if not collection or collection in seen or is_restricted_collection(collection):
             continue
-        if entry_shelf is Shelf.BASE:
+        if entry_shelf == Shelf.BASE:
             continue
         if wanted is not None and entry_shelf != wanted:
             continue
@@ -69,9 +69,9 @@ def _scope_targets(scope: list[str] | None, wanted: object) -> list[str]:
         source = _source_for_collection(collection)
         if source is None or is_restricted_collection(collection):
             continue
-        if wanted is Shelf.OFFICE_SHELF and source != "office":
+        if wanted == Shelf.OFFICE_SHELF and source != "office":
             continue
-        if wanted is Shelf.PROJECT and source != "project":
+        if wanted == Shelf.PROJECT and source != "project":
             continue
         if collection not in seen:
             seen.add(collection)
@@ -85,9 +85,9 @@ def _target_shelves(targets: list[str], scoped: list | None) -> set[str]:
     by_collection = {}
     for entry in scoped or []:
         entry_shelf = getattr(entry, "shelf", None)
-        if entry_shelf is Shelf.PROJECT:
+        if entry_shelf == Shelf.PROJECT:
             by_collection[getattr(entry, "collection", None)] = "project"
-        elif entry_shelf is Shelf.OFFICE_SHELF:
+        elif entry_shelf == Shelf.OFFICE_SHELF:
             by_collection[getattr(entry, "collection", None)] = "office"
     shelves: set[str] = set()
     for collection in targets:
