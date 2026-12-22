@@ -3508,6 +3508,10 @@
     "de": "Beim Schließen der Prüfansicht bleibt Ihre Position erhalten: Die Vorschau öffnet sich auf der zuletzt gelesenen Seite, und die Prüfung läuft auch mit vielen Kolleginnen und Kollegen und Hunderten von Anmerkungen reibungslos weiter."
   },
   {
+    "en": "Closing the annotation brings back the view you had before, unless you moved the plan yourself. The reply field has a line of its own on a phone.",
+    "de": "Beim Schließen der Anmerkung wird die vorherige Ansicht wiederhergestellt, es sei denn, Sie haben den Plan selbst verschoben. Das Antwortfeld hat auf dem Smartphone eine eigene Zeile."
+  },
+  {
     "en": "Closing the file preview beside the chat no longer makes the chat jump sideways: the preview glides out and the chat widens with it, just as it narrows when the preview opens.",
     "de": "Wenn Sie die Dateivorschau neben dem Chat schließen, verschiebt sich der Chat nicht mehr seitlich: Die Vorschau gleitet heraus und der Chat wird dabei breiter – genauso, wie er beim Öffnen der Vorschau schmaler wird."
   },
@@ -5430,6 +5434,10 @@
   {
     "en": "On a phone the places in Files fit on one line, and the email address and the export sit behind one menu next to the project name.",
     "de": "Auf dem Smartphone passen die Orte in Files in eine Zeile, und E-Mail-Adresse und Export befinden sich in einem Menü neben dem Projektnamen."
+  },
+  {
+    "en": "On a phone the plan keeps its size while you read or answer an annotation, and the pin stays in view above the card. Before, the keyboard could shrink the plan to a few millimetres.",
+    "de": "Auf dem Smartphone behält der Plan seine Größe, während Sie eine Anmerkung lesen oder beantworten, und der Pin bleibt oberhalb der Karte im Blick. Bisher konnte die Tastatur den Plan auf wenige Millimeter verkleinern."
   },
   {
     "en": "On a phone the project list opens as a launcher with recent projects to swipe through, search also finds a project by its address, municipality or client, and the project wizard starts with its first question.",
