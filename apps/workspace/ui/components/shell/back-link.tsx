@@ -79,12 +79,14 @@ export function BackControl({
   onClick,
   className,
   testId,
+  'data-attr': dataAttr,
 }: {
   href?: string
   label: string
   onClick?: (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => void
   className?: string
   testId?: string
+  'data-attr'?: string
 }): JSX.Element {
   const shell = cn(
     'text-muted-foreground hover:bg-hover hover:text-foreground group inline-flex w-fit items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm pointer-coarse:py-2.5 pointer-coarse:pl-2.5 pointer-coarse:pr-4',
@@ -107,14 +109,14 @@ export function BackControl({
 
   if (href === undefined) {
     return (
-      <button type="button" onClick={onClick} data-testid={testId} className={shell}>
+      <button type="button" onClick={onClick} data-testid={testId} data-attr={dataAttr} className={shell}>
         {body}
       </button>
     )
   }
 
   return (
-    <Link href={href} onClick={onClick} data-testid={testId} className={shell}>
+    <Link href={href} onClick={onClick} data-testid={testId} data-attr={dataAttr} className={shell}>
       {body}
     </Link>
   )

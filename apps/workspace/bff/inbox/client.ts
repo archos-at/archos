@@ -41,7 +41,7 @@ const itemSchema = z.custom<InboxItemView>(
 const listSchema: z.ZodType<InboxListResponse> = z.object({
   items: z.array(itemSchema),
   pending: z.number(),
-  counts: z.object({ requests: z.number(), unread: z.number() }),
+  counts: z.object({ requests: z.number(), news: z.number(), unread: z.number() }),
   hasMore: z.boolean(),
   nextCursor: z.string().nullable(),
 })

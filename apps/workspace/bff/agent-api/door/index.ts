@@ -269,7 +269,7 @@ function registerInboxResource(server: McpServer, ctx: McpCallContext): void {
     INBOX_URI,
     {
       title: 'What waits for you',
-      description: 'The signed-in person’s inbox: unread news and open requests, newest first. Subscribe to it to hear when it changes.',
+      description: 'The open requests in the signed-in person’s inbox, the overdue first. Subscribe to it to hear when it changes.',
       mimeType: 'application/json',
       icons: RESOURCE_ICONS.inbox,
     },

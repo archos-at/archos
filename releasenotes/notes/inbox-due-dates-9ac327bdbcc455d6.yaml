@@ -1,0 +1,8 @@
+---
+# area: collaboration
+# date: 2026-12-22
+fixes:
+  - >
+    A due date that does not exist, such as 31 February, is no longer dropped
+    without a word: the field says so, and nothing is sent until it is right.
+    A day typed without a year, such as "24.12.", becomes the next such day.

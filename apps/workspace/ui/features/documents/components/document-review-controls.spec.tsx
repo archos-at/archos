@@ -113,6 +113,17 @@ describe('DocumentReviewControls — submitting names its reviewer and its order
     await userEvent.click(submit)
 
     expect(onAct).toHaveBeenCalledWith('submit', { orderMessage: 'Bitte prüfen.' })
+
+    onAct.mockClear()
+    await userEvent.type(screen.getByTestId('document-review-due'), '02/31/2027')
+    await userEvent.click(submit)
+    expect(onAct).not.toHaveBeenCalled()
+    expect(screen.getByTestId('document-review-due-error')).toHaveTextContent('There is no 02/31/2027.')
+
+    await userEvent.clear(screen.getByTestId('document-review-due'))
+    await userEvent.type(screen.getByTestId('document-review-due'), '03/01/2027')
+    await userEvent.click(submit)
+    expect(onAct).toHaveBeenCalledWith('submit', { orderMessage: 'Bitte prüfen.', dueAt: '2027-03-01' })
   })
 })
 

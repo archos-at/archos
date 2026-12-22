@@ -1,11 +1,12 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DateInput, everyFieldReads } from '@/components/ui/date-input'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -108,6 +109,7 @@ export function DocumentReviewControls({
   const [reviewer, setReviewer] = useState<string>('')
   const [order, setOrder] = useState('')
   const [due, setDue] = useState('')
+  const submission = useRef<HTMLDivElement>(null)
   const [approving, setApproving] = useState(false)
   const [approvedChecked, setApprovedChecked] = useState(false)
 
@@ -201,7 +203,7 @@ export function DocumentReviewControls({
   const submitReady = reviewerSet && orderSet
 
   const submitNow = () => {
-    if (!submitReady || pending !== null) return
+    if (!submitReady || pending !== null || !everyFieldReads(submission.current)) return
     const orderMessage = order.trim()
     const dueAt = due.trim() !== '' ? due.trim() : undefined
     if (reviewer === '') {
@@ -221,7 +223,7 @@ export function DocumentReviewControls({
   return (
     <div className={cn('space-y-2', className)} data-testid="document-review-controls">
       {offersSubmit && (
-        <div className="space-y-2 rounded-surface border p-2.5" data-testid="document-review-submit">
+        <div ref={submission} className="space-y-2 rounded-surface border p-2.5" data-testid="document-review-submit">
           {needsReviewerChoice ? (
             <div className="space-y-1">
               <label
@@ -278,11 +280,11 @@ export function DocumentReviewControls({
             >
               {t('lifecycle.submit.dueLabel')}
             </label>
-            <Input
+            <DateInput
               id="document-review-due-input"
-              type="date"
               value={due}
-              onChange={(event) => setDue(event.target.value)}
+              year="next"
+              onChange={setDue}
               className="h-8"
               data-testid="document-review-due"
             />

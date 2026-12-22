@@ -184,7 +184,7 @@ describe('parseTaskDue', () => {
     expect(parseTaskDue('2026-10-25', 'Europe/Vienna')?.toISOString()).toBe('2026-10-25T22:59:59.999Z')
   })
 
-  it('keeps a full instant as it is, and drops what is not a date at all', () => {
+  it('keeps a full instant as it is, and reads nothing from what is no date', () => {
     expect(parseTaskDue('2026-09-18T09:00:00.000Z', 'Europe/Vienna')?.toISOString()).toBe('2026-09-18T09:00:00.000Z')
     expect(parseTaskDue('bis Freitag', 'Europe/Vienna')).toBeNull()
     expect(parseTaskDue(undefined, 'Europe/Vienna')).toBeNull()
