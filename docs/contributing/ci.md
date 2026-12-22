@@ -68,34 +68,31 @@ reaches production without anyone asking.
 It also lists the third-party image pins the change adds or moves
 ([`ci/pinned_images.py`](../../ci/pinned_images.py)), for trivy.
 
-**4. How much does this run owe?** A pull request gets the light check: Plan, the
-three Repo checks, Semgrep, the Workspace job, Website, Infra, Packages, CMS, the
-code runner end to end and trivy when touched, and the affected backend tests
-when testmon can select them.
-Those fail most and cost least. Backend core and suites, the Workspace tests and
-the image builds run on the push to `develop` after the
-merge, the run the deploy to staging waits for, and production only ever gets a
-commit staging ran ([cd.md](../deployment/cd.md)). So staging and production are
-always proven in full, and a pull request in a few minutes
-([`ci/ci_depth.py`](../../ci/ci_depth.py)).
+**4. How much does this run owe?** A pull request gets the light check: every
+check of every tier it touches, with the Python tests and the UI specs its change
+reaches, or all of them when no selection can be made
+([`ci/pr_selection.py`](../../ci/pr_selection.py)). It leaves out two things: the
+image builds and the agent-to-engine tests, which run on the push to `develop`
+after the merge. The deploy to staging waits for that run, and production only
+ever gets a commit staging ran ([cd.md](../deployment/cd.md),
+[`ci/ci_depth.py`](../../ci/ci_depth.py)). The selected UI shards take 60 to 100 s
+each and the affected backend suites 75 to 110 s (measured 2026-12-21), less than
+the lint and tenant-isolation jobs beside them, so leaving them out saved no time.
 
 Always full: every push, a pull request into `release/**`, a Dependabot pull
 request (it merges itself once `CI OK` passes), and a pull request labelled
 **`ci:full`**. The label is read when the run starts, so add it, then
 push or use **Re-run all jobs** (re-running only failed jobs keeps the light
-Plan). Use it for a change the light check cannot see: CI itself, a
-migration, a large refactor, or a Python change testmon cannot select tests for
-(the Plan summary says so), which otherwise gets no Python tests before the merge.
+Plan). Use it for a change to a Dockerfile or a lockfile, or to the engine's client.
 Setting the repository variable `CI_LIGHT_RUNS` to `false` makes every pull
 request full again, without a revert.
 
-What a light run gives up: a break in the suites it skips shows on `develop`,
+What a light run gives up: a break in the image builds or the engine tests shows on `develop`,
 not on the pull request. The deploy waits for a green push run, so it never
 reaches staging, but it holds staging for everyone until the next commit fixes
 it. Two things keep the shortcut sound. Every run, light or full, chooses its
 tests since the last *full* green run or against the base, never since a light
-one: a light run skipped tests, so its green proves nothing about them, and a
-change testmon cannot select for keeps its warning on every light push
+one, because a light run leaves jobs out
 (`previous_green` in [`ci/pr_selection.py`](../../ci/pr_selection.py)). And only a
 full run leaves the `ci-green-<tree>` marker a push reuses, so a push after a
 light run always runs in full.
@@ -108,12 +105,12 @@ light run always runs in full.
 | Repo checks, three legs side by side | unless reused | **lint, secrets** (`repo`): pre-commit on all files, ruff, gitleaks over the commits a PR adds (a push: its full history). **CI machinery tests** (`repo-tests`): `task be:test:harness`, the tests of `ci/`, the workflows and the release-note pipeline. **Release notes, skills, migrations** (`release-notes`): release-note lint and (PRs) the requirement, the agent-skill lockfile when the `skills` tier changed, and (PRs) the expand/contract check on added migrations (`ci/migration_contract.py`, label `migration:contract`). As one job they ran in series and finished last in 21 of 45 PR runs (2026-11-03) |
 | SAST (`semgrep`) | PRs touching code | Semgrep, diff-aware: blocks findings the PR introduces |
 | Backend affected tests (`backend-affected`) | PRs, backend tier, selection possible | per suite (core, agent_host, `sources`, the Python packages), only the tests the change reaches (`task be:test:affected`), plus the claim queues on Postgres |
-| Backend core (`backend`) | backend tier: pushes, and `ci:full` PRs testmon cannot select for | the core suite in 4 shards (`task be:test:shard`), each writing coverage data |
+| Backend core (`backend`) | backend tier: pushes, and PRs testmon cannot select for | the core suite in 4 shards (`task be:test:shard`), each writing coverage data |
 | Backend coverage gate (`backend-coverage`) | backend tier | combines the shards' data and applies the 65% gate; the total is in the job log and summary (a sticky PR comment listed only changed files, read "no changed files" on most PRs and re-notified every push, so it was removed) |
-| Backend suites (`backend-suites`) | backend tier: pushes, and `ci:full` PRs testmon cannot select for | three jobs side by side: the agent_host suite, the Python packages' suites (`sources`), and the claim-queue suites on a real Postgres (`task be:test:postgres`) |
+| Backend suites (`backend-suites`) | backend tier: pushes, and PRs testmon cannot select for | three jobs side by side: the agent_host suite, the Python packages' suites (`sources`), and the claim-queue suites on a real Postgres (`task be:test:postgres`) |
 | Workspace (`workspace`) | workspace tier | card schema check, lint, types |
 | Tenant isolation (`workspace-rls`) | workspace tier | the tenant-isolation suite against a real Postgres; its own job since 2026-11-30, when its 115 s sat behind lint and types on every workspace PR's critical path |
-| Workspace tests (`workspace-test`) | workspace tier: pushes, and `ci:full` PRs unless nothing a UI spec reads changed | the `bun test` suite in 4 shards, split by recorded time (`tests/test-timings.json`, `bun test --timings`, refreshed with `task workspace:test:durations`), and the `eslint-rules/` specs on `node --test` in the first; on a PR whose change a selection can see, only the specs it reaches (`task workspace:test:related`) |
+| Workspace tests (`workspace-test`) | workspace tier: pushes, and PRs unless nothing a UI spec reads changed | the `bun test` suite in 4 shards, split by recorded time (`tests/test-timings.json`, `bun test --timings`, refreshed with `task workspace:test:durations`), and the `eslint-rules/` specs on `node --test` in the first; on a PR whose change a selection can see, only the specs it reaches (`task workspace:test:related`) |
 | Workspace accessibility (`task workspace:a11y`) | not in CI yet: run it locally, a shard at a time | axe-core, WCAG 2.2 AA, over every `/dev` preview route except those still listed in `apps/workspace/scripts/a11y-pending-routes.json` (not yet audited; the list only shrinks), light and dark, 1440 and 390 (`task workspace:a11y -- --shard i/4`). The script starts `next dev` itself with placeholder WorkOS settings; fails on a violation not in `apps/workspace/scripts/a11y-baseline.json` and on an entry that is gone. The CI job follows in a separate PR: its first run (4 shards) failed shards 1, 3 and 4 while the same shards pass locally, so the baseline does not yet hold on the runner. On GitHub Actions the script writes each difference as an `::error` annotation, which the check-run API returns where job logs cannot be fetched |
 | Agent to engine tests (`agent-engine`) | backend or packages tier, except on a light pull request run | the root environment plus the IFC engine as `apps/agent-host/Dockerfile` installs it, and every suite that otherwise skips without the engine (`importorskip("ifc_spatial…")`): `test_question_battery.py` and three more. Fails when its one report holds no test or a skipped one; an expected failure counts as run, here and in `hatchet-engine.yml`, which shares the check (`ci/hatchet_engine.sh require-ran`). `tests/test_ci_workflows.py` fails when a gated suite is not named here. The install floats on purpose, like the image's: a new release of a dependency can turn this red with no commit, on every full run in these tiers and on `publish`. The image built next would carry that release, which is how ifcopenshell 0.9 got there unnoticed. Green proves only what these suites call, not that the engine works on that release |
 | Chat path (`chat-path`) | backend or workspace tier, light runs too | the whole app on the runner (`task local:up`: Postgres, Redis, the WorkOS test double, the backend's api and chat roles with `REQUIRE_AUTH=true`, the UI), the model a stub (`LOCAL_STACK_LLM=fake`), then `task local:smoke:ask`: an ask through `/api/agent-asks` as the office MCP's `agent-ask-create` sends it must reach `completed` with an answer within 60 s. Fails on a broken handshake between the BFF and the agent host (an internal-token header name, the signed request context, the outcome callback), which unit tests on either side cannot see. On `ubuntu-latest`: it installs Redis with `apt`. Prints the stack's logs when it fails ([local-stack.md](local-stack.md#the-chat-path-without-a-provider)) |
@@ -371,11 +368,12 @@ and the push that lands it reuses the result (`ci/reuse_green_run.py`) and the
 images the queue run pushed (`image-push`), so a landed PR costs the push only
 `Plan` and `publish`. An image the queue built reports the queue commit as its
 `GIT_SHA`, as an adopted image reports the older commit that built it. The
-queue is on: **Require merge queue** in the `protect-develop` ruleset
-(Settings → Rules → Rulesets) merges by squash, groups 1 to 5 PRs and fails a
-check that reports nothing within 20 minutes; `CI OK` is the required check
-(`require-ci-ok`). Merge with **Merge when ready**; an admin's direct merge
-skips the queue. The release-notes push uses `RELEASE_PAT`, an admin's token,
+queue is **Require merge queue** in the `protect-develop` ruleset (Settings →
+Rules → Rulesets) and holds only while that ruleset is enforced:
+`gh api repos/{owner}/{repo}/rulesets` says whether it is. It merges by squash,
+groups 1 to 5 PRs and fails a check that reports nothing within 20 minutes;
+`CI OK` is the required check (`require-ci-ok`). Merge with **Merge when
+ready**; an admin's direct merge skips the queue. The release-notes push uses `RELEASE_PAT`, an admin's token,
 and admins bypass the queue.
 
 ## Runner slots are the budget
@@ -615,7 +613,7 @@ Checked against GitHub's feature set on 2026-10-09.
 | Actions pinned by commit SHA | Used | A tag can be moved after review (tj-actions/changed-files, March 2025). Dependabot bumps the SHA and its version comment, workflows and composite actions both. A test and Semgrep's `github-actions-mutable-action-tag` rule refuse a tag |
 | Job-scoped `GITHUB_TOKEN` permissions | Used | Read-only by default; only `image-push` and `publish` can write packages |
 | Caching | Used where measured | pre-commit envs, the venv, the workspace's `node_modules`, npm, Astro assets, trivy layers. `node_modules` was left out while `bun install` took 8 s on hosted runners; on the cluster's it takes 204 s |
-| Merge queue | **On since 2026-12-01** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset (squash, group of 1 to 5, 20 min check timeout) |
+| Merge queue | **Your setting** (the `protect-develop` ruleset) | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset (squash, group of 1 to 5, 20 min check timeout) |
 | Artifact attestations | **Not used: plan** | Signed provenance for the images. Private repositories need GitHub Enterprise Cloud |
 | OIDC to Pulumi Cloud | **Not used: your setting** | Would replace the stored `PULUMI_ACCESS_TOKEN` with a short-lived token per job. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) has the steps |
 | Environment branch policies | **Your setting** | `staging` deploys only from `develop`, `production` only from `prod`, and the token is an environment secret, not a repository one. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) |

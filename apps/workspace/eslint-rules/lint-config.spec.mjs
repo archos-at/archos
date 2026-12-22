@@ -80,6 +80,15 @@ const FIXTURES = {
     '}',
   ].join('\n'),
   'tests/canary.test.ts': 'export const fixture: any = {}',
+  'ui/canary-clock.spec.ts': [
+    "import { expect } from 'vitest'",
+    'const started = performance.now()',
+    'expect(performance.now() - started).toBeLessThan(40)',
+    'const elapsed = Date.now() - started',
+    'expect(elapsed).toBeLessThan(40)',
+    'expect(Date.now() - started).toBeGreaterThanOrEqual(40)',
+    'expect(Math.abs(started)).toBeLessThan(40)',
+  ].join('\n'),
   'bff/canary-repository.ts': "import { projects } from '@/lib/db/schema'\nexport const table = projects",
   'bff/canary-table.ts': "import { projects } from '@/lib/db/schema/projects'\nexport const table = projects",
 }
@@ -148,6 +157,11 @@ describe('.oxlintrc.json', () => {
   it('reports holding the open conversation and a document changed behind its caches, and neither reads', () => {
     const restricted = findings.filter(([f, r]) => f === 'ui/canary-store.ts' && r === 'grid(no-restricted-syntax)')
     assert.equal(restricted.length, 3)
+  })
+
+  it('reports a time limit and a measured duration in a spec, never a lower bound', () => {
+    const limits = findings.filter(([f, r]) => f === 'ui/canary-clock.spec.ts' && r === 'grid(no-restricted-syntax)')
+    assert.equal(limits.length, 2)
   })
 
   it('reports only the value import from the db in a route, and the schema barrel outside one', () => {

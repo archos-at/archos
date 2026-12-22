@@ -115,7 +115,7 @@ describe("G9: the aligned DKIM share", () => {
   });
 });
 
-describe("the command line", { timeout: 30_000 }, () => {
+describe("the command line", () => {
   const run = (...args: string[]) =>
     spawnSync("bun", [SCRIPT, ...args], { encoding: "utf8", env: { PATH: process.env.PATH ?? "" } });
 

@@ -155,7 +155,8 @@ Rust (ADR-0209).** It checks the whole UI in about four seconds with no cache, a
 TypeScript that is. `task workspace:lint` runs oxlint's type-aware rules on the same
 tsrs. Lint cannot replace this check: it skips `.next/`, so it misses the errors of
 Next's generated route validator (a wrong `generateStaticParams`). Your editor runs its own
-TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree. `next build` also runs TypeScript 7, through the
+TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree.
+`next build` also runs TypeScript 7, through the
 `typescript` package. Five structural specs parse source with the compiler API,
 which TypeScript 7.0 does not ship, so they import `typescript-api`, TypeScript 6
 under an alias (ADR-0103).
@@ -324,8 +325,8 @@ copy of the engine's names without installing the engine.
 
 The single required status check is **CI OK**
 ([`ci.yml`](../../.github/workflows/ci.yml)), which passes only when every
-needed job succeeded or was skipped. A pull request runs the light checks, the
-push to `develop` the full suite, and a pull request labelled `ci:full` both
+needed job succeeded or was skipped. A pull request runs every test its change
+reaches, the push to `develop` every test of the tiers it touched
 ([ci.md](ci.md#how-a-ci-run-decides-what-to-run)).
 
 ## The live turn-shape eval
@@ -1534,7 +1535,8 @@ CLS jump), and prints one JSON line per run from `window.__streamSocket`:
 - Movement: `cls`, split into `clsBeforeSettle` and `clsAfterSettle`;
   `shiftsMoved`, the largest moves of elements on screen before and after;
   `shiftsEdge`, sources that entered or left the viewport, whose dy/dh are
-  of the visible part only and say nothing about distance; `composerHeights`, each height the composer took
+  of the visible part only and say nothing about distance;
+  `composerHeights`, each height the composer took
   from the send on, one entry when it never grew or shrank under the thread.
   The scripted hello offers `steer`, as the product's does, so the „lenkt“
   chip comes and goes with the turn.

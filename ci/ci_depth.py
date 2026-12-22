@@ -29,7 +29,7 @@ def decide(event: str, light_runs: str, base: str, author: str, labels: Callable
         return "full", f"could not read the labels ({error})"
     if FULL_LABEL in found:
         return "full", f"labelled {FULL_LABEL}"
-    return "light", f"a pull request into {base}: the full suite runs on the push after the merge"
+    return "light", f"a pull request into {base}: the image builds and the engine tests run on the push after the merge"
 
 
 def main() -> int:

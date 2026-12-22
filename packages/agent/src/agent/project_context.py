@@ -79,11 +79,11 @@ logger = logging.getLogger(__name__)
 def _normalize_federal_state(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
-    token = normalize_profile_token("federal_state", value.strip().lower())
-    if token in _FEDERAL_STATE_TOKENS:
-        return token
-    if token:
-        logger.debug("RequestContext: unknown federal_state token %r — treating as absent", token)
+    state = normalize_profile_token("federal_state", value.strip().lower())
+    if state in _FEDERAL_STATE_TOKENS:
+        return state
+    if state:
+        logger.debug("RequestContext: unknown federal_state token %r — treating as absent", state)
     return None
 
 

@@ -63,10 +63,8 @@ def test_a_host_whose_retries_were_spent_fails_fast_until_its_window_passes(monk
         with pytest.raises(httpx.ConnectError):
             client.get(url)
         spent = len(connects)
-        started = time.monotonic()
         with pytest.raises(httpx.ConnectError, match="unreachable moments ago"):
             client.post(url, json={})
-        assert time.monotonic() - started < 0.5
         assert len(connects) == spent
 
         monkeypatch.setattr(connect_retry.time, "monotonic", lambda: time.time() + 10 * connect_retry.HOST_DOWN_SECONDS)

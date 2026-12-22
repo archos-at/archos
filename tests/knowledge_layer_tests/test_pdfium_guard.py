@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import io
 
-import pytest
+import pypdfium2 as pdfium
 from knowledge_layer import pdfium_guard as pdfium_lock_module
-
-pdfium = pytest.importorskip("pypdfium2")
 
 
 def test_the_lock_is_reentrant():

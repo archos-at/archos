@@ -180,14 +180,9 @@ describe('the ids markdownHeadings assigns exist in the rendered document', () =
 
 describe('heading extraction is linear in the length of the markdown', () => {
   test('an unterminated inline tag in a heading does not blow up the scan', () => {
-    const markdown = `## Kennwerte <a ${' '.repeat(40_000)}x\n`
+    const markdown = `## Kennwerte <a ${' '.repeat(500_000)}x\n`
 
-    const started = performance.now()
-    const headings = markdownHeadings(markdown)
-    const elapsed = performance.now() - started
-
-    expect(elapsed).toBeLessThan(400)
-    expect(headings).toHaveLength(1)
+    expect(markdownHeadings(markdown)).toHaveLength(1)
   })
 
   test('a heading still loses its inline tags', () => {

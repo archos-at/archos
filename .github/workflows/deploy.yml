@@ -1,4 +1,5 @@
 name: Deploy (staging)
+run-name: Deploy ${{ inputs.imageTag || format('sha-{0}', github.event.workflow_run.head_sha || github.sha) }}
 
 on:
   push:
