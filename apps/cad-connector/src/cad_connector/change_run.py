@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -7,13 +8,14 @@ from cad_connector.change_check import elements_in, forget, measure, take_baseli
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, answered_items, element_label, item_label, make_plan
 from cad_connector.change_rows import AnnouncedRow, announced_rows
-from cad_connector.instances import Instance
+from cad_connector.instances import Instance, as_the_preview_read_it
+from cad_connector.phases import phase
 from cad_connector.product import PRODUCT_NAME
 from cad_connector.seen_previews import SeenPreview, digest
-from cad_connector.story_plans import named_zones, still_as_before, unless_it_fails
+from cad_connector.story_plans import named_zones
 from cad_connector.visible_story import StoryView, show_changing_story, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, ChangeInput
-from cad_connector.zone_updates import bring_up_to_date
+from cad_connector.zone_updates import Zones
 
 EXECUTE = "app_execute_commands"
 SPARE_SECONDS = 2.0
@@ -48,17 +50,33 @@ def undo_name(title: str) -> str:
 
 
 async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining) -> Rehearsal:
-    plan = await make_plan(instance, wanted)
+    with phase("plan"):
+        plan = await make_plan(instance, wanted)
+    began, held_up, revision = remaining(), instance.archicad.seconds_held_up, instance.revision
     async with story_view(instance) as view:
         await show_changing_story(view, plan)
         view.may_stay = False
         rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
-    instance.previews.keep(rehearsal.seen)
-    return replace(rehearsal, pictures=await pictures_of(instance, rehearsal.plan, rehearsal.rows))
+    seconds = began - remaining() - (instance.archicad.seconds_held_up - held_up)
+    with phase("zones"):
+        zones = await zones_left_behind(instance, plan, rehearsal.rows)
+    instance.previews.keep(replace(rehearsal.seen, seconds=seconds, revision=revision, zones=zones))
+    with phase("picture"):
+        return replace(rehearsal, pictures=await pictures_of(instance, rehearsal.plan, rehearsal.rows, zones))
 
 
 async def _rehearsed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
-    results = await _dry_run(instance, plan, title, remaining) if plan.commands() else []
+    with phase("rehearsal"):
+        results = await _dry_run(instance, plan, title, remaining) if plan.commands() else []
+    return await _announced(instance, plan, results)
+
+
+async def _announced(instance: Instance, plan: Plan, results: list[dict]) -> Rehearsal:
+    with phase("rows"):
+        return await _told(instance, plan, results)
+
+
+async def _told(instance: Instance, plan: Plan, results: list[dict]) -> Rehearsal:
     rows, gone = await announced_rows(instance, plan, results)
     if len(rows) > CHANGE_ROWS:
         raise CallFailed("invalid", f"The change touches {len(rows)} items, more than {CHANGE_ROWS}. Split it.")
@@ -120,7 +138,8 @@ def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
 async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
     async with story_view(instance) as view:
         try:
-            return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining))
+            with as_the_preview_read_it() if instance.revision_known else nullcontext():
+                return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining))
         except CallFailed:
             view.may_stay = False
             raise
@@ -128,38 +147,31 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
 
 async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) -> dict:
     instance = view.instance
-    budget, held_up = remaining(), instance.archicad.seconds_held_up
     previewed = instance.previews.get(wanted.basis)
-    plan = await make_plan(instance, wanted)
-    _refuse_drift(previewed, _seen(instance, plan, {}))
-    await show_changing_story(view, plan)
-    rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
-    if rehearsal.seen.basis != wanted.basis:
-        _refuse_drift(previewed, rehearsal.seen)
-        if previewed is None or not previewed.covers(rehearsal.seen):
-            raise CallFailed("drift", OTHER_CHANGE if previewed else DRIFTED)
+    with phase("plan"):
+        plan = await make_plan(instance, wanted)
+    rehearsal, seconds = await _still_as_previewed(view, plan, wanted, previewed, remaining)
     name = undo_name(wanted.title)
     if not rehearsal.rows:
         return Applied(changes=[], verified=0, unverified=0, undo_name=name).model_dump(by_alias=True)
-    zones = await zones_left_behind(instance, plan, rehearsal.rows)
-    baseline = await take_baseline(instance, plan)
+    with phase("zones"):
+        zones = await _zones_beside(instance, rehearsal, previewed)
+    with phase("baseline"):
+        baseline = await take_baseline(instance, plan)
     await show_changing_story(view, plan)
-    rehearsing = budget - remaining() - (instance.archicad.seconds_held_up - held_up)
-    if remaining() < rehearsing + SPARE_SECONDS:
+    if remaining() < seconds + SPARE_SECONDS:
         await forget(instance, baseline)
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
     try:
-        with waiting_for_the_person(None):
+        with waiting_for_the_person(None), phase("run"):
             results = await _run_once(instance, plan, name, remaining)
     except CallFailed as error:
         if error.code in ANSWERED:
             await forget(instance, baseline)
         raise
     instance.changed()
-    measured = await measure(instance, plan, rehearsal.rows, results, baseline)
-    outdated = await unless_it_fails("the zones left behind", still_as_before(instance, zones)) if zones else zones
-    left = await bring_up_to_date(view, outdated, remaining) if outdated else outdated
-    updated = None if outdated is None else {guid: one for guid, one in outdated.items() if guid not in left}
+    with phase("read back"):
+        measured = await measure(instance, plan, rehearsal.rows, results, baseline)
     return Applied(
         changes=measured.rows,
         verified=measured.verified,
@@ -169,9 +181,34 @@ async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) ->
         elements=len(elements_in(rehearsal.rows)),
         confirmed_elements=measured.confirmed_elements,
         not_confirmed=measured.not_confirmed,
-        outdated_zones=None if left is None else named_zones(left),
-        updated_zones=None if updated is None else named_zones(updated),
+        outdated_zones=None if zones is None else named_zones(zones),
+        zones_follow=True if zones else None,
     ).model_dump(by_alias=True)
+
+
+async def _still_as_previewed(
+    view: StoryView, plan: Plan, wanted: ApplyInput, previewed: SeenPreview | None, remaining: Remaining
+) -> tuple[Rehearsal, float]:
+    """The change as it was previewed, and the seconds Archicad needs for it. Runs it dry again only for another one."""
+    instance, seen = view.instance, _seen(view.instance, plan, {})
+    _refuse_drift(previewed, seen)
+    if previewed and seen.basis == wanted.basis and not any(one.action == "delete" for one in plan.steps):
+        return await _announced(instance, plan, []), previewed.seconds
+    await show_changing_story(view, plan)
+    began, held_up = remaining(), instance.archicad.seconds_held_up
+    rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
+    if rehearsal.seen.basis != wanted.basis:
+        _refuse_drift(previewed, rehearsal.seen)
+        if previewed is None or not previewed.covers(rehearsal.seen):
+            raise CallFailed("drift", OTHER_CHANGE if previewed else DRIFTED)
+    return rehearsal, began - remaining() - (instance.archicad.seconds_held_up - held_up)
+
+
+async def _zones_beside(instance: Instance, now: Rehearsal, previewed: SeenPreview | None) -> Zones | None:
+    known = instance.revision_known and previewed is not None and previewed.basis == now.seen.basis
+    if known and previewed.zones is not None and previewed.revision == instance.revision:
+        return previewed.zones
+    return await zones_left_behind(instance, now.plan, now.rows)
 
 
 async def _run_once(instance: Instance, plan: Plan, name: str, remaining: Remaining) -> list[dict]:

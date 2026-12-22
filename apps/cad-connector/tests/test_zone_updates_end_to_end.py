@@ -1,11 +1,14 @@
+import time
+
 import pytest
 
+from cad_connector import zone_updates
 from cad_simulator import zones
 from cad_simulator.archicad import CommandError
 from cad_simulator.attributes import COMPOSITES
 from cad_simulator.commands import TAPIR
 from cad_simulator.zones import outline_between_walls
-from change_requests import change, rehearsed, setting
+from change_requests import NOWHERE, change, rehearsed, setting
 
 pytestmark = pytest.mark.e2e
 COMPOSITE = "Construction_CompositeName"
@@ -48,7 +51,26 @@ def outlines(office) -> dict[str, list[dict]]:
 
 
 def applied(office, wanted: dict) -> dict:
-    return office.workspace.result("apply", rehearsed(office, wanted))
+    return followed(office, office.workspace.result("apply", rehearsed(office, wanted)))
+
+
+def followed(office, found: dict) -> dict:
+    """The workspace asks for the rooms once the change itself was answered."""
+    if not found.get("zonesFollow"):
+        return found
+    return found | office.workspace.result("zones", {"zones": [one["guid"] for one in found["outdatedZones"]]})
+
+
+def timed(office, rooms) -> tuple[dict, float]:
+    started = time.monotonic()
+    return office.workspace.result("zones", {"zones": list(rooms)}), time.monotonic() - started
+
+
+def left_alone(office) -> str:
+    """A room Archicad never works out anew, whatever is asked."""
+    room = of_kind(office, "Zone", 2)[0]
+    office.archicad.put(room.with_details(isManual=True))
+    return room.guid
 
 
 def guids(listed: list[dict]) -> set[str]:
@@ -61,7 +83,10 @@ def test_the_rooms_beside_a_moved_wall_face_are_brought_up_to_date_with_the_chan
     selected = office.archicad.selection
     preview = office.workspace.result("rehearse", rebuilt(office))
     assert (guids(preview["outdatedZones"]), office.archicad.zone_updates) == (rooms, [])
-    found = office.workspace.result("apply", {**rebuilt(office), "basis": preview["basis"]})
+    answer = office.workspace.result("apply", {**rebuilt(office), "basis": preview["basis"]})
+    assert (answer["zonesFollow"], guids(answer["outdatedZones"])) == (True, rooms)
+    assert (office.archicad.zone_updates, office.archicad.window) == ([], "FloorPlan")
+    found = followed(office, answer)
     assert (guids(found["updatedZones"]), found["outdatedZones"]) == (rooms, [])
     assert (found["verified"], found["unverified"], found["alsoChanged"]) == (1, 0, [])
     assert [set(one) for one in office.archicad.zone_updates] == [rooms]
@@ -102,6 +127,33 @@ def test_rooms_that_were_not_updated_never_make_the_change_look_failed(office, m
     assert (guids(found["outdatedZones"]), found["updatedZones"]) == (rooms, [])
 
 
+def test_a_room_that_never_changes_does_not_hold_up_the_others(office):
+    office.workspace.result("apply", rehearsed(office, rebuilt(office)))
+    rooms, never = rooms_beside_it(office), left_alone(office)
+    found, seconds = timed(office, [*rooms, never])
+    assert (guids(found["updatedZones"]), guids(found["outdatedZones"])) == (rooms, {never})
+    assert seconds < zone_updates.UPDATE_SECONDS / 2
+
+
+def test_a_room_that_never_changes_alone_is_told_once_archicad_is_done(office):
+    never = left_alone(office)
+    found, seconds = timed(office, [never])
+    assert (found["updatedZones"], guids(found["outdatedZones"])) == ([], {never})
+    assert seconds < zone_updates.UPDATE_SECONDS / 2
+
+
+def test_the_person_is_back_in_the_3d_window_once_the_rooms_are_done(office):
+    office.archicad.window = "3DModel"
+    found = applied(office, rebuilt(office))
+    assert guids(found["updatedZones"]) == rooms_beside_it(office)
+    assert office.archicad.window == "3DModel"
+
+
+def test_rooms_deleted_meanwhile_are_not_asked_for(office):
+    found = office.workspace.result("zones", {"zones": [NOWHERE]})
+    assert (found, office.archicad.zone_updates) == ({"updatedZones": [], "outdatedZones": []}, [])
+
+
 def test_zones_are_never_updated_without_naming_them(office):
     office.archicad.commands_run.clear()
     applied(office, change(setting("EI2 90-C")))
@@ -109,7 +161,7 @@ def test_zones_are_never_updated_without_naming_them(office):
     for one in of_kind(office, "Zone", 2):
         office.archicad.put(one.with_details(isManual=True))
     found = applied(office, west_of_nothing)
-    assert (found["outdatedZones"], found["updatedZones"]) == ([], [])
+    assert (found["outdatedZones"], "zonesFollow" in found) == ([], False)
     assert "UpdateZones" not in office.archicad.commands_run
 
 

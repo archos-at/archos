@@ -48,6 +48,14 @@ def _window(archicad: Archicad, kind: str) -> None:
     archicad.window = kind
 
 
+def _refuse(archicad: Archicad, *windows: str) -> None:
+    archicad.refused_windows = windows
+
+
+def _slow(archicad: Archicad, milliseconds: str) -> None:
+    archicad.seconds_per_command = float(milliseconds) / 1000
+
+
 def _story(archicad: Archicad, index: str) -> None:
     archicad.window, archicad.active_story = "FloorPlan", int(index)
 
@@ -81,7 +89,9 @@ SWITCHES: dict[str, Callable[..., None]] = {
     "interrupt": _interrupt,
     "open": _open,
     "quit": lambda archicad: archicad.quit(),
+    "refuse": _refuse,
     "select": _select,
+    "slow": _slow,
     "story": _story,
     "tapir": _tapir,
     "undo": _undo,

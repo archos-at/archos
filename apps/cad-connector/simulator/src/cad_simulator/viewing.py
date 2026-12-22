@@ -89,8 +89,10 @@ def current_window(archicad: Archicad, given: dict) -> dict:
 
 def change_window(archicad: Archicad, given: dict) -> dict:
     window, story = given.get("windowType"), given.get("storyIndex")
-    if archicad.keeps_its_window or window not in WINDOWS:
+    if archicad.keeps_its_window or window not in WINDOWS or window in archicad.refused_windows:
         return _failure("Failed to change the window!")
+    if window == "3DModel" and "databaseId" in given:
+        return _failure("Failed to change current database.")
     if given.get("databaseId", {"guid": WINDOWS[window]})["guid"].upper() != WINDOWS[window]:
         return _failure("databaseId does not belong to the requested windowType.")
     if story is not None and (window != "FloorPlan" or story not in [one.index for one in STORIES]):

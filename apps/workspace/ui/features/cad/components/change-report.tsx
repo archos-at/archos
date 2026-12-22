@@ -105,9 +105,14 @@ export function BeforeApplying({
 
 function AppliedZones({ change }: { change: ChangeOnCard }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { updated, left } = decisionOf(change).zones
+  const { following, updated, left } = decisionOf(change).zones
   return (
     <>
+      {following > 0 && (
+        <FactLine icon={SquareDashed} testId="cad-zones-following">
+          {t('change.zonesPlanned', { count: following })}
+        </FactLine>
+      )}
       {updated > 0 && (
         <FactLine icon={SquareDashed} testId="cad-zones-updated">
           {t('change.zonesUpdated', { count: updated })}
@@ -144,7 +149,8 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const modifier = useModifierLabel()
   const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
-  const words = decisionOf(change).zones.updated > 0 ? 'change.undoWithZones' : 'change.undo'
+  const { following, updated } = decisionOf(change).zones
+  const words = following + updated > 0 ? 'change.undoWithZones' : 'change.undo'
   return change.outcome?.undoName ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
 }
 

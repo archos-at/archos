@@ -2,7 +2,9 @@ import asyncio
 import re
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from hashlib import sha256
 from uuid import uuid4
@@ -20,10 +22,21 @@ FIRST_VERSION, LAST_VERSION = 25, 30
 FIRST_TAPIR = 3
 CACHE_SECONDS = 60.0
 SWITCHED: dict = {}
+any_age: ContextVar[bool] = ContextVar("any_age", default=False)
 BLOCKED_REASON, VERSION_REASON, TAPIR_REASON = "not_answering", "unsupported_version", "outdated_tapir"
 UNRESPONSIVE = "unresponsive"
 SUPPORTED = f"Archicad {FIRST_VERSION} to {LAST_VERSION} are supported."
 PROJECT_CHANGED = "Another project was opened in this Archicad. Read the open projects again."
+
+
+@contextmanager
+def as_the_preview_read_it() -> Iterator[None]:
+    """What was read for the preview serves its apply too, however long the person thought about it."""
+    before = any_age.set(True)
+    try:
+        yield
+    finally:
+        any_age.reset(before)
 
 
 class ProjectSwitched(CallFailed):
@@ -62,7 +75,7 @@ class Cached[Value]:
     read_at: float = field(default_factory=time.monotonic)
 
     def is_fresh(self, revision: int) -> bool:
-        return self.revision == revision and time.monotonic() - self.read_at < CACHE_SECONDS
+        return self.revision == revision and (any_age.get() or time.monotonic() - self.read_at < CACHE_SECONDS)
 
 
 @dataclass
