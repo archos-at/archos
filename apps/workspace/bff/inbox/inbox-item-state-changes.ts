@@ -3,8 +3,8 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboxItems, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
-import { atInstant } from '@/lib/db/predicates'
-import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, typeFilter } from './inbox-item-predicates'
+import { atInstant, isNotTrue, notAfterInstant } from '@/lib/db/predicates'
+import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, typeFilter, waitingPredicate } from './inbox-item-predicates'
 import { storedInboxTypesOf } from './types'
 
 const markReadValues = () => ({ readAt: new Date(), count: 0 })
@@ -47,6 +47,30 @@ export async function markAllInboxItemsRead(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
         isNull(inboxItems.readAt),
+        typeFilter(types),
+      ),
+    )
+    .returning({ id: inboxItems.id })
+  return rows.length
+}
+
+export async function markInboxNewsRead(
+  organizationId: string,
+  recipientUserId: string,
+  upTo: Date,
+  types: InboxTypeScope,
+): Promise<number> {
+  const rows = await getDb()
+    .update(inboxItems)
+    .set(markReadValues())
+    .where(
+      and(
+        eq(inboxItems.organizationId, organizationId),
+        eq(inboxItems.recipientUserId, recipientUserId),
+        isNull(inboxItems.archivedAt),
+        isNull(inboxItems.readAt),
+        isNotTrue(waitingPredicate()),
+        notAfterInstant(inboxItems.updatedAt, upTo),
         typeFilter(types),
       ),
     )

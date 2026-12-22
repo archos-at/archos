@@ -15852,7 +15852,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -16621,7 +16622,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21005,7 +21007,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21188,7 +21191,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21699,7 +21703,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21877,7 +21882,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -22611,7 +22617,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -23979,7 +23986,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -27564,7 +27572,7 @@
       "post": {
         "operationId": "inbox-item-mark-read",
         "summary": "Mark inbox items read",
-        "description": "Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or the news on one document annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). Returns the recomputed badge count.",
+        "description": "Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or all the news and nothing that waits with `{ news: true, upTo }` (the `updatedAt` of the newest entry of inbox-get `filter: news`), or the news on one document annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). Returns the recomputed badge count.",
         "tags": [
           "collaboration"
         ],
@@ -27601,6 +27609,25 @@
                     },
                     "required": [
                       "all"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "news": {
+                        "const": true,
+                        "description": "All the news; what waits and what is archived stay as they are."
+                      },
+                      "upTo": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The `updatedAt` of the newest news read. What came later stays unread."
+                      }
+                    },
+                    "required": [
+                      "news",
+                      "upTo"
                     ],
                     "additionalProperties": false
                   },
@@ -27792,17 +27819,18 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "The slice; `all` (unarchived) is the default.",
+              "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits.",
               "type": "string",
               "enum": [
                 "pending",
                 "requests",
+                "news",
                 "unread",
                 "all",
                 "archived"
               ]
             },
-            "description": "The slice; `all` (unarchived) is the default."
+            "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits."
           },
           {
             "name": "type",
@@ -30900,7 +30928,6 @@
                   },
                   "due": {
                     "type": "string",
-                    "minLength": 4,
                     "maxLength": 40
                   },
                   "cadence": {

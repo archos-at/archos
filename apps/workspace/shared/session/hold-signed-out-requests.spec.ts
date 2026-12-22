@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { holdSignedOutRequests } from './hold-signed-out-requests'
 import { endSignInWait, signInWait } from './sign-in-wait'
 import { SIGNED_OUT_HEADER } from './signed-out-answer'
@@ -152,4 +152,25 @@ it.each([
   expect(isAsking()).toBe(asks)
   endSignInWait('postponed')
   await sending
+})
+
+describe('a page the router opens', () => {
+  const open = () => window.fetch('/app/projects', { headers: { rsc: '1' } })
+
+  it.each([502, 503, 504])('counts as unreachable when it is answered with %i, so Next holds the jump', async (status) => {
+    server.mockResolvedValueOnce(new Response('no healthy upstream', { status }))
+    await expect(open()).rejects.toThrow(TypeError)
+  })
+
+  it.each([401, 403, 404, 500])('gets the answer it was given when that is %i', async (status) => {
+    server.mockResolvedValueOnce(new Response(null, { status }))
+    expect((await open()).status).toBe(status)
+  })
+
+  it('leaves the same status alone on everything the router does not open', async () => {
+    server.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    expect((await window.fetch('/api/health')).status).toBe(503)
+    server.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    expect((await window.fetch('/app/projects', { method: 'POST', headers: { 'next-action': 'a1' } })).status).toBe(503)
+  })
 })

@@ -61,9 +61,9 @@ vi.mock('@/lib/mentions/repository', () => ({
 vi.mock('@/lib/inbox/repository', () => ({
   INBOX_LIST_LIMIT: 50,
   archiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -100,7 +100,7 @@ import type { NewInboxItem } from '@/lib/db/schema/inbox'
 import type { MentionRequest } from '@/lib/db/schema/mention-requests'
 import type { ResourceRole, ResourceVisibility } from '@/lib/db/schema/resource-shares'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { countPendingInboxItems, upsertInboxItems } from '@/lib/inbox/repository'
+import { countInboxBadge, upsertInboxItems } from '@/lib/inbox/repository'
 import {
   insertMentionRequests,
   listOpenRequestsForResource,
@@ -223,7 +223,7 @@ beforeEach(() => {
   )
   vi.mocked(consumeLimit).mockResolvedValue(allowedDecision(MENTION_LIMIT))
   vi.mocked(countGrantsForResource).mockResolvedValue(1)
-  vi.mocked(countPendingInboxItems).mockResolvedValue(0)
+  vi.mocked(countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
   vi.mocked(canUserAccessProject).mockResolvedValue(true)
   vi.mocked(isUserInOrganization).mockResolvedValue(true)
   vi.mocked(filterUsersWithProjectAccess).mockImplementation(

@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type JSX } from 'react'
 import { DateInput } from '@/components/ui/date-input'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { listIssueAssignees } from '@/lib/project-issues/client'
 import type { IssueAssignee } from '@/lib/project-issues/wire'
@@ -49,7 +49,6 @@ export function IssueFields({
   disabled?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const { locale } = useLocale()
   const id = useId()
   const unlisted = assignee && !people.some((person) => person.userId === assignee.userId)
   return (
@@ -86,12 +85,7 @@ export function IssueFields({
             id={`${id}-due`}
             value={dueOn ?? ''}
             onChange={(day) => onDueOn(day || null)}
-            locale={locale}
-            tokens={{
-              day: t('openPoints.issue.fields.date.day'),
-              month: t('openPoints.issue.fields.date.month'),
-              year: t('openPoints.issue.fields.date.year'),
-            }}
+            year="next"
             data-testid="issue-due"
           />
         </fieldset>

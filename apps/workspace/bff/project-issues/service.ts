@@ -237,7 +237,7 @@ export async function changeProjectIssue(
       organizationId: session.organizationId,
       properties: { project_id: projectId, status: row.status, by_agent: actingReaderIsAgent() },
     })
-    await onIssueClosed(row, session.userId)
+    await onIssueClosed(row, row.status, session.userId)
   } else if (row.status === 'open' && (moves || row.assigneeUserId !== existing.assigneeUserId || row.dueOn !== existing.dueOn)) {
     await onIssueHeld(row, {
       assigneeUserId: row.assigneeUserId,

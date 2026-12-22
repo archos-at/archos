@@ -831,11 +831,14 @@ const NEWEST_FIRST = [...withProjects(ITEMS)].sort((a, b) => Date.parse(b.update
 
 const isOpenRequest = (item: InboxItemView) => item.actionable && item.state !== 'resolved' && item.state !== 'inert'
 
-const PENDING = NEWEST_FIRST.filter((item) => isOpenRequest(item) || (!item.read && item.state !== 'inert'))
+const PENDING = NEWEST_FIRST.filter(isOpenRequest)
+const NEWS = NEWEST_FIRST.filter((item) => !isOpenRequest(item))
+const UNREAD_NEWS = NEWS.filter((item) => !item.read && item.state !== 'inert')
 
 const BY_FILTER: Record<string, InboxItemView[]> = {
   pending: PENDING,
-  requests: NEWEST_FIRST.filter(isOpenRequest),
+  requests: PENDING,
+  news: NEWS,
   unread: NEWEST_FIRST.filter((item) => !item.read && item.state !== 'inert'),
   all: NEWEST_FIRST,
   archived: [],
@@ -862,15 +865,16 @@ export function installInboxShim(): void {
       }
       const empty = isEmptyVariant() || w.__inboxCleared === true
       if (url.startsWith('/api/inbox/summary')) {
-        return Response.json({ pending: empty ? 0 : PENDING.length })
+        return Response.json({ pending: empty ? 0 : PENDING.length, unread: empty ? 0 : UNREAD_NEWS.length })
       }
       if (url.startsWith('/api/inbox') && (init?.method ?? 'GET') !== 'GET') {
         return Response.json({ affected: 1, pending: empty ? 0 : PENDING.length })
       }
       if (url.startsWith('/api/inbox')) {
         const counts = {
-          requests: empty ? 0 : BY_FILTER.requests.length,
-          unread: empty ? 0 : PENDING.filter((item) => !item.read && item.state !== 'inert').length,
+          requests: empty ? 0 : PENDING.length,
+          news: empty ? 0 : NEWS.length,
+          unread: empty ? 0 : UNREAD_NEWS.length,
         }
         if (empty) return Response.json({ items: [], pending: 0, counts, hasMore: false, nextCursor: null })
         const params = new URL(url, window.location.origin).searchParams

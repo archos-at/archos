@@ -495,6 +495,18 @@ describe('onAssigneeChanged', () => {
 })
 
 describe('onDueChanged', () => {
+  it('tells nobody of a date the holder moved themself, and keeps the entry they have on the new one', async () => {
+    await onDueChanged({ ...act, assigneeUserId: act.actorUserId, dueOn: '2027-01-15' })
+    expect(emitInboxItems).not.toHaveBeenCalled()
+    expect(rewriteInboxPayloadsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: act.organizationId,
+      types: ['annotation.assigned_to_you'],
+      anchorId: act.annotationId,
+      recipientUserId: act.actorUserId,
+      facts: { dueOn: '2027-01-15', reminder: null, variant: 'person' },
+    })
+  })
+
   const act = { ...ref, actorUserId: 'user_anna', byAgent: false, markText: 'Tür T30 fehlt', open: true }
 
   it('tells the Zuständige the new date, in the row they have for the mark, named by who moved it', async () => {

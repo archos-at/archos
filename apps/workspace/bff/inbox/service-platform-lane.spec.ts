@@ -22,11 +22,11 @@ vi.mock('@/lib/db/tenant-context', () => ({
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.mocked(hasPlatformPermission).mockResolvedValue(false)
   vi.mocked(getPlatformOrganizationId).mockResolvedValue('org_platform')
   vi.mocked(repository.listInboxItems).mockResolvedValue([])
-  vi.mocked(repository.countPendingInboxItems).mockResolvedValue(3)
+  vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
   vi.mocked(resolveResourceAccess).mockResolvedValue(reachable)
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-viewer' } as never)
   vi.mocked(unreadableRunIds).mockResolvedValue(new Set())
@@ -147,11 +147,11 @@ describe('the platform lane', () => {
 
   it('counts both lanes in the badge', async () => {
     vi.mocked(hasPlatformPermission).mockResolvedValue(true)
-    vi.mocked(repository.countPendingInboxItems).mockImplementation(async (organizationId) =>
-      organizationId === 'org_platform' ? 2 : 3,
+    vi.mocked(repository.countInboxBadge).mockImplementation(async (organizationId) =>
+      organizationId === 'org_platform' ? { pending: 2, unread: 1 } : { pending: 3, unread: 4 },
     )
 
-    expect(await getInboxSummary(session)).toEqual({ pending: 5 })
+    expect(await getInboxSummary(session)).toEqual({ pending: 5, unread: 5 })
   })
 
   it('archives a platform row through its own lane', async () => {
@@ -171,7 +171,7 @@ describe('the platform lane', () => {
 
     await getInboxSummary(session)
 
-    expect(vi.mocked(repository.countPendingInboxItems).mock.calls.map((call) => call[0])).toEqual([
+    expect(vi.mocked(repository.countInboxBadge).mock.calls.map((call) => call[0])).toEqual([
       'org_1',
     ])
   })

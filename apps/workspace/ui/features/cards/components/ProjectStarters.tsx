@@ -1,40 +1,47 @@
 'use client'
 
-import { useEffect, type JSX } from 'react'
+import { useCallback, useEffect, useMemo, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useChatStore } from '@/features/chat/store'
+import { useShelfLive } from '@/features/realtime/use-shelf-live'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import type { LiveShelf } from '@/lib/documents/shelf-live-events'
 import { READING_ENDS_WITHIN_MS, type Starter } from '@/lib/projects/project-starters-types'
 
-const REFRESH_WHILE_READING_MS = 8000
-const GIVE_UP_AFTER_MS = READING_ENDS_WITHIN_MS + 2 * REFRESH_WHILE_READING_MS
-let refreshedAt = 0
+const FALLBACK_POLL_MS = 30_000
+const GIVE_UP_AFTER_MS = READING_ENDS_WITHIN_MS + FALLBACK_POLL_MS
+const SAME_MOMENT_MS = 50
+let asking: ReturnType<typeof setTimeout> | undefined
 
-/** Mounted once per layout, desktop and phone; one of them asks. */
-function useRefreshWhile(waiting: boolean): void {
+/** Mounted once per layout, desktop and phone; what both hear at the same moment is asked for once. */
+function useRefreshOnNews(projectId: string, waiting: boolean): void {
   const router = useRouter()
+  const shelf = useMemo<LiveShelf>(() => ({ kind: 'project', projectId }), [projectId])
+  const ask = useCallback(() => {
+    clearTimeout(asking)
+    asking = setTimeout(() => router.refresh(), SAME_MOMENT_MS)
+  }, [router])
+  useShelfLive(shelf, ask, { enabled: waiting, jitterMs: 0 })
   useEffect(() => {
     if (!waiting) return
     const since = Date.now()
     const timer = setInterval(() => {
       if (Date.now() - since > GIVE_UP_AFTER_MS) return clearInterval(timer)
-      if (document.visibilityState !== 'visible' || Date.now() - refreshedAt < REFRESH_WHILE_READING_MS / 2) return
-      refreshedAt = Date.now()
-      router.refresh()
-    }, REFRESH_WHILE_READING_MS)
+      if (document.visibilityState === 'visible') ask()
+    }, FALLBACK_POLL_MS)
     return () => clearInterval(timer)
-  }, [waiting, router])
+  }, [waiting, ask])
 }
 
-export function ProjectStarters({ starters }: { starters: readonly Starter[] }): JSX.Element {
+export function ProjectStarters({ projectId, starters }: { projectId: string; starters: readonly Starter[] }): JSX.Element {
   const t = useTranslations(chatCopy, 'projectStarters')
   const setComposerPrefill = useChatStore((state) => state.setComposerPrefill)
-  useRefreshWhile(starters.length === 0)
+  useRefreshOnNews(projectId, starters.length === 0)
   if (starters.length === 0) {
     return (
-      <p role="status" className="text-muted-foreground text-center text-[13px]" data-testid="project-starters-reading">
+      <p role="status" className="text-muted-foreground text-balance text-center text-[13px]" data-testid="project-starters-reading">
         {t('reading')}
       </p>
     )

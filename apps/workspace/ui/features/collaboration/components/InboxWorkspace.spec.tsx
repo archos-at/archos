@@ -65,7 +65,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
   return {
     items,
     pending: items.length,
-    counts: { requests: 0, unread: 0 },
+    counts: { requests: 0, news: 0, unread: 0 },
     loading: false,
     error: false,
     mutationError: false,
@@ -78,6 +78,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     loadMoreFailed: false,
     loadMore: vi.fn(),
     markRead: vi.fn(async () => {}),
+    markNewsRead: vi.fn(async () => {}),
     markUnread: vi.fn(async () => {}),
     archiveAll: vi.fn(async () => '2026-11-24T10:00:00.000Z'),
     unarchiveAll: vi.fn(async () => true),
@@ -95,7 +96,7 @@ const seen = row('seen', { type: 'conversation.activity', resourceType: 'convers
 
 let lists: Partial<Record<InboxListFilter, UseInboxListResult>>
 const serve = (filter: InboxListFilter, items: InboxItemView[], overrides: Partial<UseInboxListResult> = {}): UseInboxListResult =>
-  (lists[filter] = hook(items, { counts: { requests: 3, unread: 1 }, ...overrides }))
+  (lists[filter] = hook(items, { counts: { requests: 3, news: 0, unread: 1 }, ...overrides }))
 const ids = (): (string | null)[] => screen.getAllByTestId('inbox-entry').map((entry) => entry.getAttribute('data-item-id'))
 const current = (): string | null | undefined =>
   screen.getAllByTestId('inbox-entry').find((entry) => entry.getAttribute('aria-current') === 'true')?.getAttribute('data-item-id')
@@ -159,7 +160,7 @@ describe('InboxWorkspace', () => {
 
   test('leaves an entry the reader has read as it is, and opens the one the URL names beside the list', async () => {
     page.search = 'tab=news&item=seen'
-    const list = serve('all', [seen])
+    const list = serve('news', [seen])
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-entry')).toHaveAttribute('aria-current', 'true')
     expect(within(screen.getByTestId('inbox-opened')).getByTestId('inbox-opened-go')).toHaveAttribute('href', seen.href)
@@ -167,11 +168,72 @@ describe('InboxWorkspace', () => {
     expect(list.markRead).not.toHaveBeenCalled()
   })
 
-  test('the news tab leaves out the open requests, which have a tab of their own', () => {
+  test('says how much waits and how much news is unread, and what is on its way out no longer counts', async () => {
     page.search = 'tab=news'
-    serve('all', [newer, news, seen])
+    serve('news', [{ ...news, updatedAt: '2026-10-30T08:00:00Z' }, seen], { counts: { requests: 6, news: 2, unread: 1 } })
     render(<InboxWorkspace />)
-    expect(ids()).toEqual(['seen', 'news'])
+    expect(ids()).toEqual(['news', 'seen'])
+    expect(screen.getByTestId('inbox-tab-count-news')).toHaveTextContent('1 unread')
+    expect(screen.getByTestId('inbox-tab-count-waiting')).toHaveTextContent('6')
+    await userEvent.click(screen.getByTestId('inbox-opened-archive'))
+    expect(ids()).toHaveLength(1)
+    expect(screen.queryByTestId('inbox-tab-count-news')).toBeNull()
+  })
+
+  test('reads all the news with one press, which is there only while some is unread', async () => {
+    page.search = 'tab=news'
+    const list = serve('news', [news, seen], { counts: { requests: 0, news: 90, unread: 70 } })
+    const view = render(<InboxWorkspace />)
+    await userEvent.click(screen.getByTestId('inbox-news-mark-read'))
+    expect(list.markNewsRead).toHaveBeenCalledTimes(1)
+    serve('news', [seen], { counts: { requests: 0, news: 90, unread: 0 } })
+    view.rerender(<InboxWorkspace />)
+    expect(screen.queryByTestId('inbox-news-mark-read')).toBeNull()
+  })
+
+  describe('where one pane fits', () => {
+    const matchMedia = window.matchMedia
+    beforeEach(() => {
+      window.matchMedia = ((query: string) => ({ matches: query === '(width < 64rem)', media: query, addEventListener: () => {}, removeEventListener: () => {} })) as never
+      router.push.mockImplementation((url: string) => {
+        page.search = url.split('?')[1] ?? ''
+      })
+    })
+    afterEach(() => {
+      window.matchMedia = matchMedia
+      router.push.mockReset()
+    })
+
+    test('shows the list alone, opens an entry as a page of its own, and goes back to the entry in the list', async () => {
+      serve('requests', [newer, older])
+      const view = render(<InboxWorkspace />)
+      expect(screen.queryByTestId('inbox-opened-entry')).toBeNull()
+      expect(current()).toBeUndefined()
+
+      await userEvent.click(screen.getAllByTestId('inbox-entry')[1]!)
+      expect(router.push).toHaveBeenCalledWith('/app/inbox?item=older', { scroll: false })
+      view.rerender(<InboxWorkspace />)
+      expect(screen.getByTestId('inbox-opened-entry')).toBeInTheDocument()
+      const back = screen.getByTestId('inbox-back-to-list')
+      expect(back).toHaveFocus()
+
+      await userEvent.click(back)
+      expect(router.back).toHaveBeenCalledTimes(1)
+      page.search = ''
+      view.rerender(<InboxWorkspace />)
+      expect(screen.queryByTestId('inbox-opened-entry')).toBeNull()
+      expect(screen.getAllByTestId('inbox-entry')[1]).toHaveFocus()
+    })
+
+    test('an entry opened by its address goes back to the list, and archiving it does not open the next', async () => {
+      page.search = 'item=newer'
+      const list = serve('requests', [newer, older])
+      render(<InboxWorkspace />)
+      await userEvent.click(screen.getByTestId('inbox-opened-archive'))
+      expect(router.back).not.toHaveBeenCalled()
+      expect(router.replace).toHaveBeenLastCalledWith('/app/inbox', { scroll: false })
+      expect(list.markRead).not.toHaveBeenCalled()
+    })
   })
 
   test('changing the tab goes to that tab and lets go of the opened entry', async () => {
@@ -183,13 +245,13 @@ describe('InboxWorkspace', () => {
   })
 
   test('empties the inbox even when every open request is already read, and never offers it in the archive', async () => {
-    const empty = serve('requests', [], { pending: 0, counts: { requests: 0, unread: 0 } })
+    const empty = serve('requests', [], { pending: 0, counts: { requests: 0, news: 0, unread: 0 } })
     const { unmount } = render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-archive-all')).toBeDisabled()
     expect(empty.archiveAll).not.toHaveBeenCalled()
     unmount()
 
-    const list = serve('requests', [{ ...newer, read: true }, { ...older, read: true }], { counts: { requests: 2, unread: 0 } })
+    const list = serve('requests', [{ ...newer, read: true }, { ...older, read: true }], { counts: { requests: 2, news: 0, unread: 0 } })
     const view = render(<InboxWorkspace />)
     await userEvent.click(screen.getByTestId('inbox-archive-all'))
     expect(list.archiveAll).toHaveBeenCalledTimes(1)
@@ -203,7 +265,7 @@ describe('InboxWorkspace', () => {
   })
 
   test('an empty tab says so across the whole width, with no opened pane beside it', () => {
-    serve('requests', [], { counts: { requests: 0, unread: 0 } })
+    serve('requests', [], { counts: { requests: 0, news: 0, unread: 0 } })
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-entries')).toHaveTextContent('All caught up')
     expect(screen.queryByTestId('inbox-opened')).not.toBeInTheDocument()
@@ -211,7 +273,7 @@ describe('InboxWorkspace', () => {
   })
 
   test('says that news is unread when only no request waits, instead of calling everything done', () => {
-    serve('requests', [], { counts: { requests: 0, unread: 2 } })
+    serve('requests', [], { counts: { requests: 0, news: 2, unread: 2 } })
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-entries')).toHaveTextContent('2 unread items are under News.')
     expect(screen.getByTestId('inbox-entries')).not.toHaveTextContent('All caught up')

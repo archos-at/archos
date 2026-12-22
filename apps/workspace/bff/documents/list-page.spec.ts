@@ -46,6 +46,7 @@ import {
   encodeDocumentListCursor,
   type DocumentLevelCursor,
 } from './list-cursor'
+import { withNearestSpelling } from './level-spelling'
 import type { DocumentLevelQuery } from './list-query'
 import { projectShelf } from './shelf'
 import { REVIEWER_READER } from './document-reader'
@@ -230,6 +231,20 @@ describe('listDocumentLevelPage', () => {
     const { sql, params } = onlyQuery()
     expect(sql).not.toMatch(/ like /i)
     expect(params).toEqual(expect.arrayContaining(['uebersicht plan gf 50%']))
+  })
+
+  it('looks for another spelling only on the first page of a search that found nothing, behind the same predicates', async () => {
+    const hidden = '00000000-0000-4000-8000-0000000000f2'
+    const nothing = { rows: [], nextCursor: null }
+    const filters = { reader, hiddenFolderIds: [hidden] }
+    expect(await withNearestSpelling(nothing, shelf, 'org-1', { ...filters, level: level({ q: 'Grundris' }) })).toEqual(nothing)
+    expect(onlyQuery().params).toEqual(expect.arrayContaining(['p1', 'org-1', 'project', 'active', hidden, 'g']))
+
+    captured.length = 0
+    const cursor: DocumentLevelCursor = { sort: 'added', dir: 'desc', value: '2026-01-01T00:00:00.000001', id: hidden }
+    await withNearestSpelling(nothing, shelf, 'org-1', { ...filters, level: level({ q: 'Grundris', cursor }) })
+    await withNearestSpelling(nothing, shelf, 'org-1', { ...filters, level: level() })
+    expect(captured).toHaveLength(0)
   })
 
   it('finds nothing for a search of separators alone, as the browser does', async () => {

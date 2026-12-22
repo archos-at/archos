@@ -6,7 +6,7 @@ export const inboxListQuerySchema = z.object({
   filter: z
     .enum(INBOX_LIST_FILTERS)
     .optional()
-    .describe('The slice; `all` (unarchived) is the default.'),
+    .describe('The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits.'),
   type: z
     .preprocess(
       (value) => (typeof value === 'string' ? canonicalInboxType(value) : value),
@@ -37,6 +37,12 @@ export const unreadAnchorsQuerySchema = z.object({
 export const markReadSchema = z.union([
   z.object({ itemIds: z.array(z.guid()).min(1).max(INBOX_LIST_LIMIT) }).strict(),
   z.object({ all: z.literal(true) }).strict(),
+  z
+    .object({
+      news: z.literal(true).describe('All the news; what waits and what is archived stay as they are.'),
+      upTo: z.iso.datetime().describe('The `updatedAt` of the newest news read. What came later stays unread.'),
+    })
+    .strict(),
   z
     .object({
       resourceType: z.literal('document'),

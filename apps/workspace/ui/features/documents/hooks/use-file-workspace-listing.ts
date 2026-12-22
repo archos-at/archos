@@ -44,8 +44,8 @@ export function useFileWorkspaceListing({
   const [filters, setFilters] = useState<FileFilters>(NO_FILE_FILTERS)
   const [sort, setSort] = useSortPreference()
   const within = useSearchWithin()
-  const search = useFileSearch(shelf.endpoints, within.folderId)
-  const serverQuery = useDebouncedValue(search.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
+  const typed = useFileSearch(shelf.endpoints, within.folderId)
+  const serverQuery = useDebouncedValue(typed.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
 
   const wholeShelf = readsWholeShelf(filters, sort, canCollaborate)
   const [detailsWanted, setDetailsWanted] = useState(false)
@@ -123,6 +123,9 @@ export function useFileWorkspaceListing({
     resetKey: searchingServer ? `search:${searchFolderId ?? 'shelf'}` : levelFolderId === undefined ? 'shelf' : `folder:${levelFolderId ?? 'root'}`,
     initialPage: levelSeed,
   })
+
+  const suggestion = pagedView && serverQuery === typed.query.trim() ? level.suggestion : null
+  const search = { ...typed, suggestion }
 
   const paneFiles = pagedView ? level.files : listing.files
   const collectionName = shelf.collectionName ?? level.collectionName ?? listing.collectionName

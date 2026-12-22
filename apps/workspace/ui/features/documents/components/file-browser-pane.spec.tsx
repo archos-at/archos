@@ -394,6 +394,27 @@ describe('FileBrowserPane — semantic search (explicit run)', () => {
     expect(screen.queryByText(/0 results/i)).not.toBeInTheDocument()
   })
 
+  it('says that the search inside documents is not answering, with the names it found, and never that nothing matched', async () => {
+    let answer: unknown = { ...searchAnswer, contentFailed: true }
+    fetchMock.mockImplementation((url: string | URL) =>
+      Promise.resolve(String(url).includes('/api/search?') ? { ok: true, json: () => Promise.resolve(answer) } : { ok: false, json: () => Promise.resolve({}) }),
+    )
+    const user = userEvent.setup()
+    renderPane({ projectId: 'proj-1' })
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'fire escape{Enter}')
+    expect(await screen.findByTestId('semantic-content-failed')).toHaveTextContent(/not answering right now/)
+    expect(screen.getByTestId('semantic-match')).toBeInTheDocument()
+
+    answer = { ...documentSearchAnswer([]), contentFailed: true }
+    await user.click(screen.getByRole('button', { name: /try again/i }))
+    expect(await screen.findByText('The search inside documents is not answering right now')).toBeInTheDocument()
+    expect(screen.queryByText(/no semantic matches/i)).not.toBeInTheDocument()
+
+    answer = documentSearchAnswer([])
+    await user.click(screen.getByRole('button', { name: /try again/i }))
+    expect(await screen.findByText(/no semantic matches/i)).toBeInTheDocument()
+  })
+
   it('retries the SAME query, instead of only offering to give up', async () => {
     let attempt = 0
     fetchMock.mockImplementation((url: string | URL) => {
@@ -476,6 +497,26 @@ describe('FileBrowserPane — semantic search (explicit run)', () => {
 })
 
 describe('FileBrowserPane — search zero-match', () => {
+  it('offers the spelling that finds a file or a folder, and searches for it', async () => {
+    const user = userEvent.setup()
+    const folder = { id: 'f-1', parentId: null, name: 'Tragwerk', path: 'Tragwerk' } as FolderItem
+    renderPane({ folderNav: { folders: [folder], currentFolderId: null, onNavigate: vi.fn(), readOnly: true } as unknown as PaneProps['folderNav'] })
+    const field = screen.getByRole('textbox', { name: /search files/i })
+
+    await user.type(field, 'permti')
+    await user.click(screen.getByRole('button', { name: 'Search for “permit”' }))
+    expect(field).toHaveValue('permit')
+    expect(screen.getByText('permit.pdf')).toBeInTheDocument()
+
+    await user.clear(field)
+    await user.type(field, 'Tragwrek')
+    expect(screen.getByText('Did you mean “Tragwerk”?')).toBeInTheDocument()
+
+    await user.clear(field)
+    await user.type(field, 'zzzz')
+    expect(screen.queryByTestId('files-search-suggestion')).not.toBeInTheDocument()
+  })
+
   it('restores the full list when Clear search is clicked', async () => {
     const user = userEvent.setup()
     renderPane()

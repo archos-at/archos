@@ -138,7 +138,7 @@ describe('changing a point', () => {
   it('closes it as the person and tells who handed it over', async () => {
     const { issue } = await changeProjectIssue(sessionOf('bert'), 'p1', 'i1', { status: 'resolved', expectedStatus: 'open' })
     expect(issue).toMatchObject({ status: 'resolved', closedByName: 'Bert' })
-    expect(onIssueClosed).toHaveBeenCalledWith(expect.objectContaining({ createdBy: 'anna' }), 'bert')
+    expect(onIssueClosed).toHaveBeenCalledWith(expect.objectContaining({ createdBy: 'anna' }), 'resolved', 'bert')
   })
 
   it('refuses a change on a status somebody moved meanwhile', async () => {

@@ -1,5 +1,5 @@
 import 'server-only'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentSearchFacets } from '@/lib/db/schema/document-search'
 import { documents } from '@/lib/db/schema/documents'
@@ -19,6 +19,18 @@ export async function countDocumentsStillReading(reach: SearchReach, includeArch
       .where(documentSearchWhere(reach, { filters: { states: ['reading'], includeArchived }, text: null, citedBy: null, citing: null }))
   )
   return Number(row?.reading ?? 0)
+}
+
+export async function reachesPlanNumbers(reach: SearchReach, includeArchived: boolean): Promise<boolean> {
+  const rows = await withTenant({ organizationId: reach.organizationId }, () =>
+    getDb()
+      .select({ id: documents.id })
+      .from(documents)
+      .innerJoin(f, eq(f.documentId, documents.id))
+      .where(and(documentSearchWhere(reach, { filters: { includeArchived }, text: null, citedBy: null, citing: null }), ne(f.planNumberKey, '')))
+      .limit(1)
+  )
+  return rows.length > 0
 }
 
 const NAME_WORDS_MAX = 5_000

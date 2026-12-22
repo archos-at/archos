@@ -22,6 +22,7 @@ import { FileTile } from './file-browser-tile'
 import { SemanticSearchResults } from './file-browser-semantic-results'
 import { NameSearchResults } from './file-browser-search-results'
 import { useSearchHits } from '../hooks/use-search-hits'
+import { useSearchSpelling } from '../hooks/use-search-spelling'
 import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
 import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
@@ -148,6 +149,7 @@ export function FileBrowserPane({
 
   const hits = useSearchHits({ query, files, searchFiles, folders: folderNav?.folders, searchFolderId, sort, showOlderRevisions })
   const searching = hits.searching
+  const suggestion = useSearchSpelling({ hits, query, files: searchFiles ?? files, folders: folderNav?.folders, searchFolderId, fromShelf: search.suggestion })
 
   const currentFolderId = folderNav?.currentFolderId ?? null
   const writableHere = mayWriteAt(folderNav, currentFolderId)
@@ -453,6 +455,8 @@ export function FileBrowserPane({
           view={view}
           namesOnly={searchMatchesNamesOnly}
           onClear={search.clear}
+          suggestion={suggestion}
+          onSuggestion={search.setQuery}
           pending={Boolean(paging?.hasMore || paging?.loading)}
           footer={pagingFooter}
           list={{ selectedFileId, onSelectFile, renderActions, wrapRow: wrapFileRow, sort, onSortChange, selection, place, draggable: liftableHit }}

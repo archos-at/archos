@@ -44,13 +44,29 @@ export interface InboxItemView {
 
 export type InboxAnswerPlace = 'row' | 'review'
 
-export const INBOX_LIST_FILTERS = ['pending', 'requests', 'unread', 'all', 'archived'] as const
+export const INBOX_LIST_FILTERS = ['pending', 'requests', 'news', 'unread', 'all', 'archived'] as const
 export type InboxListFilter = (typeof INBOX_LIST_FILTERS)[number]
+
+/** Both names a caller may send for what waits for the person: listed by due date, the undated after, newest first. */
+export const listsWaiting = (filter: InboxListFilter): boolean => filter === 'pending' || filter === 'requests'
+
+/** What the bell shows: how much waits, and how much of the news is unread. Nothing is in both. */
+export interface InboxBadgeCounts {
+  pending: number
+  unread: number
+}
+
+/** `requests` and `news` are the lengths of the lists their filters read; `unread` is how much of `news` is unread. */
+export interface InboxCounts {
+  requests: number
+  news: number
+  unread: number
+}
 
 export interface InboxListResponse {
   items: InboxItemView[]
   pending: number
-  counts: { requests: number; unread: number }
+  counts: InboxCounts
   hasMore: boolean
   nextCursor: string | null
 }
@@ -64,9 +80,7 @@ export interface InboxArchiveAllResult extends InboxMutationResult {
   archivedAt: string
 }
 
-export interface InboxSummaryResponse {
-  pending: number
-}
+export type InboxSummaryResponse = InboxBadgeCounts
 
 export interface InboxTypePresentation {
   readonly icon:
