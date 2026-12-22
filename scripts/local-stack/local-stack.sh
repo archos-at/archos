@@ -311,7 +311,7 @@ ui_preflight() {
     die "only ${free_mb} MB free under $LOCAL_STACK_UI_DIR, ${LOCAL_STACK_MIN_FREE_MB} MB needed: Turbopack's dev cache fails with ENOSPC and every page answers 500. Fix: free disk (rm -rf $LOCAL_STACK_UI_DIR/.next is yours to drop; other checkouts' .next and node_modules are the usual weight)"
   fi
   if ! grep -q "agentUpgrade: false" "$LOCAL_STACK_UI_DIR/next.config.ts"; then
-    die "next.config.ts lacks experimental.agentUpgrade: false. Under a coding agent next dev then exits 1 after printing an upgrade notice. Fix: restore it (docs/contributing/gotchas.md)"
+    die "next.config.ts lacks experimental.agentUpgrade: false. Under a coding agent next dev then exits 1 after printing an upgrade notice. Fix: restore it"
   fi
 }
 
