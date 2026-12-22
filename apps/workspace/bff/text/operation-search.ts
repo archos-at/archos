@@ -112,23 +112,48 @@ function wordsOf(text: string): string[] {
 
 export const WORD_PREFIX_MIN_LENGTH = 4
 
-function wordMatches(word: string, token: string): boolean {
-  if (token === word) return true
-  if (word.length >= WORD_PREFIX_MIN_LENGTH && token.startsWith(word)) return true
-  return stemSearchWord(token) === stemSearchWord(word)
+interface TextIndex {
+  readonly first: string | undefined
+  readonly tokens: readonly string[]
+  readonly stems: ReadonlySet<string>
+}
+
+function indexText(text: string): TextIndex {
+  const words = wordsOf(text)
+  return { first: words[0], tokens: [...new Set(words)], stems: new Set(words.map(stemSearchWord)) }
+}
+
+const KEPT_TEXTS = 5_000
+
+const keptTexts = new Map<string, TextIndex>()
+
+function indexOfOperationText(text: string): TextIndex {
+  const kept = keptTexts.get(text)
+  if (kept) return kept
+  if (keptTexts.size >= KEPT_TEXTS) keptTexts.clear()
+  const index = indexText(text)
+  keptTexts.set(text, index)
+  return index
 }
 
 interface IndexedOperation {
-  name: readonly string[]
-  summary: readonly string[]
-  description: readonly string[]
+  name: TextIndex
+  summary: TextIndex
+  description: TextIndex
 }
 
 function indexOperation(op: SearchableOperation): IndexedOperation {
-  return { name: wordsOf(op.name), summary: wordsOf(op.summary), description: wordsOf(op.description) }
+  return {
+    name: indexOfOperationText(op.name),
+    summary: indexOfOperationText(op.summary),
+    description: indexOfOperationText(op.description),
+  }
 }
 
-const contains = (words: readonly string[], word: string): boolean => words.some((token) => wordMatches(word, token))
+function contains({ tokens, stems }: TextIndex, word: string): boolean {
+  if (stems.has(stemSearchWord(word))) return true
+  return word.length >= WORD_PREFIX_MIN_LENGTH && tokens.some((token) => token.startsWith(word))
+}
 
 function rarityOf(corpus: readonly IndexedOperation[]): (word: string) => number {
   if (corpus.length === 0) return () => 1
@@ -153,8 +178,8 @@ export function queryLineMatcher(query: string): (line: string) => boolean {
   const words = rankedWordGroups(query).flat()
   if (words.length === 0) return () => false
   return (line) => {
-    const tokens = wordsOf(line)
-    return words.some((word) => contains(tokens, word))
+    const index = indexText(line)
+    return words.some((word) => contains(index, word))
   }
 }
 
@@ -173,12 +198,12 @@ export function operationScorer(
   return (op) => {
     if (groups.length === 0) return listsAll ? 1 : 0
     const indexed = indexOperation(op)
-    const lead = indexed.summary[0]
+    const lead = indexed.summary.first === undefined ? undefined : indexText(indexed.summary.first)
     const placeOf = (word: string): number =>
       (contains(indexed.name, word) ? 3 : 0) +
       (contains(indexed.summary, word) ? 2 : 0) +
       (contains(indexed.description, word) ? 1 : 0) +
-      (lead !== undefined && wordMatches(word, lead) ? 1 : 0)
+      (lead !== undefined && contains(lead, word) ? 1 : 0)
     let total = 0
     let matched = 0
     for (const group of groups) {
