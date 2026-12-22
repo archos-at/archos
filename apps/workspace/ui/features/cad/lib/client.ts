@@ -60,6 +60,7 @@ const PROBLEMS: Readonly<Record<CadProblem, true>> = {
   invalid: true,
   archicad: true,
   unavailable: true,
+  drawing: true,
   timeout: true,
   unlicensed: true,
   internal: true,

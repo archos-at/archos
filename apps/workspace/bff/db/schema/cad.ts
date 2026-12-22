@@ -12,6 +12,7 @@ import type {
   CadSelection,
   CadShowInput,
   CadStoredState,
+  CadWaiting,
   CadWorkDone,
 } from '@/lib/cad/wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
@@ -60,6 +61,7 @@ export const cadInstances = pgTable(
     warning: text('warning'),
     modelRevision: text('model_revision'),
     selection: jsonb('selection').$type<CadSelection>(),
+    waiting: text('waiting').$type<CadWaiting>(),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),
   },
   (table) => ({

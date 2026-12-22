@@ -15,6 +15,9 @@ export interface CadChangeState {
   reload: () => Promise<void>
 }
 
+const isWritten = (change: ChangeOnCard | null): boolean =>
+  change?.status === 'applying' || change?.status === 'applied'
+
 export function useCadChange(projectId: string | null, changeId: string | null): CadChangeState {
   const client = useCadClient()
   const key = projectId && changeId ? `${projectId}:${changeId}` : null
@@ -24,6 +27,7 @@ export function useCadChange(projectId: string | null, changeId: string | null):
   useCadEvents(
     (event) => {
       if (event.kind === 'cad.change' && event.changeId === changeId) void reload()
+      if (event.kind === 'cad.connection' && isWritten(data)) void reload()
     },
     () => void reload()
   )

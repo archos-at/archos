@@ -29,6 +29,7 @@ export function callFailure(error: CadCallError): ApiError {
     case 'drift':
       return new ConflictError(error.message, details)
     case 'unavailable':
+    case 'drawing':
     case 'timeout':
     case 'internal':
       return new ServiceUnavailableError(error.message, details)

@@ -8,7 +8,10 @@ from cad_connector.drawing_parts import (
     AUTOTEXT,
     ElementRef,
     Measured,
+    Place,
     Sent,
+    StoryCall,
+    calls_by_story,
     check_favorites,
     check_layers,
     given_params,
@@ -54,13 +57,15 @@ class NewLabels(Wire):
 
 @dataclass(frozen=True)
 class RewrittenLabels:
-    calls: list[dict]
+    calls: list[StoryCall]
+    places: list[Place]
     rows: list[ChangeRow]
     unchanged: int
     seen: dict[str, dict]
     command: str = "elements_modify_labels"
     undo_step: str = "ModifyLabels"
     creates: bool = False
+    needs_floor_plan: bool = False
 
     @classmethod
     async def plan(cls, instance: Instance, steps: Sequence[Step]) -> "RewrittenLabels":
@@ -75,17 +80,18 @@ class RewrittenLabels:
             label = _text_label(guid, seen)
             if text == raw_text(label["details"]):
                 continue
-            items.append({"elementId": {"guid": guid}, "runs": [_restyled(guid, label["details"], one)]})
+            item = {"elementId": {"guid": guid}, "runs": [_restyled(guid, label["details"], one)]}
+            items.append((int(label["floorIndex"]), item))
             rows.append(_label_row(guid, label, owners, LABEL_TEXT, label["details"]["text"], text))
-        calls = [{"labelsWithDetails": items}] if items else []
-        return cls(calls, rows, len(wanted) - len(rows), seen)
+        calls, places = calls_by_story(items, lambda some: {"labelsWithDetails": some})
+        return cls(calls, places, rows, len(wanted) - len(rows), seen)
 
     async def measure(self, instance: Instance, sent: Sequence[Sent]) -> Measured:
         now = await read_details(instance, [one.guid for one in self.rows])
         measured, back = Measured(), []
-        for at, row in enumerate(self.rows):
+        for row, place in zip(self.rows, self.places, strict=True):
             before, after = self.seen[row.guid], now.get(row.guid)
-            refused = sent[0].problem("executionResults", at)
+            refused = sent[place.call].problem("executionResults", place.item)
             if after is None:
                 measured.take(row, refused or "The label is no longer there.")
                 continue
@@ -103,13 +109,15 @@ class RewrittenLabels:
 
 @dataclass(frozen=True)
 class PlacedLabels:
-    calls: list[dict]
+    calls: list[StoryCall]
+    places: list[Place]
     rows: list[ChangeRow]
     seen: dict[str, dict]
     unchanged: int = 0
     command: str = "elements_create_labels"
     undo_step: str = "Create Label"
     creates: bool = True
+    needs_floor_plan: bool = False
 
     @classmethod
     async def plan(cls, instance: Instance, steps: Sequence[Step]) -> "PlacedLabels":
@@ -128,18 +136,18 @@ class PlacedLabels:
             text = normal_text(one.text) if one.text else None
             named = {"field": LABEL_TEXT, "after": text} if text else _from_favorite(one)
             rows.append(_new_label_row(parent, parent.guid, **named))
-            items.append(one.model_dump(by_alias=True, exclude_none=True))
-        call = {"labelsData": items, "databaseId": FLOOR_PLAN[0]["databaseId"]}
-        return cls([call], rows, await read_details(instance, guids))
+            items.append((parent.story, one.model_dump(by_alias=True, exclude_none=True)))
+        calls, places = calls_by_story(items, lambda some: {"labelsData": some, **FLOOR_PLAN[0]})
+        return cls(calls, places, rows, await read_details(instance, guids))
 
     async def measure(self, instance: Instance, sent: Sequence[Sent]) -> Measured:
-        created = [sent[0].created_guid(at) for at in range(len(self.rows))]
+        created = [sent[one.call].created_guid(one.item) for one in self.places]
         there = await read_details(instance, [guid for guid in created if guid])
         measured = Measured()
-        for at, (row, guid) in enumerate(zip(self.rows, created, strict=True)):
+        for row, place, guid in zip(self.rows, self.places, created, strict=True):
             label = there.get(guid)
             if label is None:
-                wrong = sent[0].problem("elements", at) or "The label is not there."
+                wrong = sent[place.call].problem("elements", place.item) or "The label is not there."
                 measured.take(row.model_copy(update={"guid": None}), wrong)
                 continue
             wrong = _misplaced(row, label)

@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { AlertTriangle, Link2, Undo2 } from 'lucide-react'
+import { AlertTriangle, Link2, SquareDashed, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -56,11 +56,11 @@ export function AppliedReport({
           {t('change.alsoChanged', { elements: words.kinds(unexpected) })}
         </FactLine>
       )}
-      <OutdatedZones change={change} />
+      <AppliedZones change={change} />
       {revertible && onChanged ? (
         <TakeBackButton change={change} onChanged={onChanged} />
       ) : (
-        <UndoStep known={Boolean(change.outcome?.undoName)} />
+        <UndoStep change={change} />
       )}
     </div>
   )
@@ -75,7 +75,7 @@ export function BeforeApplying({
   rows: readonly CadChangeRow[]
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { rehearsed } = decisionOf(change)
+  const { rehearsed, zones } = decisionOf(change)
   const formulas = rows.filter(replacesFormula).length
   return (
     <div className="flex flex-col gap-1.5 empty:hidden">
@@ -84,7 +84,11 @@ export function BeforeApplying({
           {t('change.replacesFormula', { count: formulas })}
         </FactLine>
       )}
-      <OutdatedZones change={change} />
+      {zones.planned > 0 && (
+        <FactLine icon={SquareDashed} testId="cad-zones-planned">
+          {t('change.zonesPlanned', { count: zones.planned })}
+        </FactLine>
+      )}
       {!rehearsed && (
         <p className="text-meta text-muted-foreground">{t('change.notRehearsed')}</p>
       )}
@@ -92,14 +96,23 @@ export function BeforeApplying({
   )
 }
 
-function OutdatedZones({ change }: { change: ChangeOnCard }): JSX.Element | null {
+function AppliedZones({ change }: { change: ChangeOnCard }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { outdatedZones } = decisionOf(change)
-  return outdatedZones > 0 ? (
-    <FactLine icon={AlertTriangle} tone="warning" testId="cad-outdated-zones">
-      {t('change.outdatedZones', { count: outdatedZones })}
-    </FactLine>
-  ) : null
+  const { updated, left } = decisionOf(change).zones
+  return (
+    <>
+      {updated > 0 && (
+        <FactLine icon={SquareDashed} testId="cad-zones-updated">
+          {t('change.zonesUpdated', { count: updated })}
+        </FactLine>
+      )}
+      {left > 0 && (
+        <FactLine icon={AlertTriangle} tone="warning" testId="cad-zones-left">
+          {t('change.zonesLeft', { count: left })}
+        </FactLine>
+      )}
+    </>
+  )
 }
 
 export function Measured({ change }: { change: ChangeOnCard }): JSX.Element {
@@ -120,11 +133,12 @@ export function Measured({ change }: { change: ChangeOnCard }): JSX.Element {
   )
 }
 
-function UndoStep({ known }: { known: boolean }): JSX.Element | null {
+function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const modifier = useModifierLabel()
   const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
-  return known ? <FactLine icon={Undo2}>{t('change.undo', { keys })}</FactLine> : null
+  const words = decisionOf(change).zones.updated > 0 ? 'change.undoWithZones' : 'change.undo'
+  return change.outcome?.undoName ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
 }
 
 function TakeBackButton({
@@ -167,7 +181,7 @@ function TakeBackButton({
           </p>
         )}
         {(refused || problem === 'drift' || problem === 'not_revertible') && (
-          <UndoStep known={Boolean(change.outcome?.undoName)} />
+          <UndoStep change={change} />
         )}
       </div>
     </>

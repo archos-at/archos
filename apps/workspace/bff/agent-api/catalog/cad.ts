@@ -56,7 +56,10 @@ export const cadOperations = [
     summary: 'Preview a change to the open Archicad model',
     description:
       'Works out what a change would do and writes nothing: Archicad runs it and rolls it back. One preview holds everything the person ' +
-      'asked for. `properties` sets values by element and property; `steps` runs commands `view: commands` marks `change`. `title` is ' +
+      'asked for. `properties` sets values by element and property; `steps` runs commands `view: commands` marks `change`. ' +
+      'A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or ' +
+      'it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. Rooms beside a wall that ' +
+      'changes are updated with it. `title` is ' +
       'the change in one sentence, `reason` why these elements, `leftOut` what the person might expect and does not get, with why. ' +
       'Answers the change with its `id` and every value before and after. When the answer says it waits for the person, they see it ' +
       'already, with a button to apply it: say in one short sentence what it would do, the number of elements first, never that it is ' +

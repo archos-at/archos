@@ -120,6 +120,7 @@ class Session:
 
     def _report(self, *, busy: bool, wait_seconds: int) -> SyncRequest:
         self.watch.news.clear()
+        reported = self.watch.standing()
         request = SyncRequest(
             connector_version=CONNECTOR_VERSION,
             busy=busy,
@@ -128,7 +129,7 @@ class Session:
             instances=self.watch.open_instances.reports(),
             problems=self.watch.open_instances.problems(),
         )
-        self.watch.reported_problems = request.problems
+        self.watch.reported = reported
         return request
 
     async def say_goodbye(self) -> None:
@@ -158,7 +159,7 @@ class Session:
             self.open_calls += 1
             self.calls.put_nowait((synced, credential))
         if self.busy:
-            await self._rest(HEARTBEAT_SECONDS)
+            await self._rest_until_news(HEARTBEAT_SECONDS)
 
     async def _work(self) -> None:
         async with asyncio.TaskGroup() as tasks:
@@ -231,6 +232,15 @@ class Session:
         except TimeoutError:
             return
         self.wake.clear()
+
+    async def _rest_until_news(self, seconds: float) -> None:
+        news, rest = asyncio.create_task(self.watch.news.wait()), asyncio.create_task(self._rest(seconds))
+        try:
+            await asyncio.wait({news, rest}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for one in (news, rest):
+                one.cancel()
+            await asyncio.wait({news, rest})
 
     def _status(
         self, state: State, credential: Credential, message: str | None = None, reason: str | None = None

@@ -22,6 +22,7 @@ from cad_connector import (
     model_show,
     wire,
 )
+from cad_connector.archicad_port import waiting_for_the_person
 from cad_connector.instances import Instance, OpenInstances
 from cad_connector.wire import RESULT_BYTES, CallFailed
 
@@ -46,12 +47,14 @@ Handler = Callable[[CallContext, Any], Awaitable[dict]]
 async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
     if drawing_run.is_drawing_change(wanted):
         return (await drawing_run.preview(context.instance, wanted)).as_result()
-    return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
+    with context.instance.archicad.changing(context.remaining):
+        return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
 
 
 async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
     run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
-    return await run.apply(context.instance, wanted, context.remaining)
+    with context.instance.archicad.changing(context.remaining):
+        return await run.apply(context.instance, wanted, context.remaining)
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
@@ -114,12 +117,14 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
         raise CallFailed("invalid", _explained(error)) from error
     context = CallContext(open_instances.find(call.instance_id), ends_at, send_file)
     if call.kind == "apply":
-        await context.instance.confirm_project()
-        return await handler(context, wanted)
+        with waiting_for_the_person(context.remaining):
+            await context.instance.confirm_project()
+            return await handler(context, wanted)
     try:
         async with asyncio.timeout_at(asyncio.get_running_loop().time() + context.remaining()):
-            await context.instance.confirm_project()
-            return _small_enough(await handler(context, wanted))
+            with waiting_for_the_person(context.remaining):
+                await context.instance.confirm_project()
+                return _small_enough(await handler(context, wanted))
     except TimeoutError as error:
         raise CallFailed("timeout", "The deadline passed before Archicad was done.") from error
 

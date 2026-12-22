@@ -11,6 +11,7 @@ const problems = {
   invalid: 'Archicad could not carry this out as it was asked.',
   archicad: 'Archicad reported an error. Close any open dialog there, then try again.',
   unavailable: 'Archicad is busy. Finish the open command or dialog there, then try again.',
+  drawing: 'You are drawing in Archicad right now. Try again once you have finished.',
   timeout: 'Archicad did not answer in time. Close any open dialog there, then try again.',
   unlicensed:
     'Archicad runs in demo mode and does not hand out the whole model. Start it with a licence.',
@@ -44,6 +45,19 @@ export const cad = {
     revealDepthFromSide: 'Reveal depth',
     layoutName: 'Layout name',
     layoutNumber: 'Layout number',
+    length: 'Length',
+    width: 'Width',
+    height: 'Height',
+    depth: 'Depth',
+    thickness: 'Thickness',
+    area: 'Area',
+    sillHeight: 'Sill height',
+    hostWall: 'Wall',
+    copyOf: 'Copy of',
+    structureType: 'Build-up',
+    libraryPartName: 'Library part',
+    layerIndex: 'Layer',
+    fromToolSettings: 'from the last setting of the tool',
   },
   types: {
     Label: 'Label',
@@ -118,8 +132,15 @@ export const cad = {
   change: {
     replacesFormula:
       '{count, plural, one {# value is calculated today and will be fixed.} other {# values are calculated today and will be fixed.}}',
-    outdatedZones:
-      '{count, plural, one {Update the area of # zone in Archicad afterwards.} other {Update the areas of # zones in Archicad afterwards.}}',
+    zonesPlanned:
+      '{count, plural, one {# zone will be updated with it} other {# zones will be updated with it}}',
+    zonesUpdated: '{count, plural, one {# zone updated} other {# zones updated}}',
+    zonesLeft:
+      '{count, plural, one {# zone could not be updated and still has its old area.} other {# zones could not be updated and still have their old areas.}}',
+    waiting: {
+      question: 'Archicad is probably asking something. Please confirm it there, then this continues.',
+      drawing: 'You are drawing in Archicad right now. This continues as soon as you have finished.',
+    },
     notRehearsed: 'Archicad could not rehearse this change.',
     times: '{count} ×',
     was: 'was',
@@ -138,6 +159,7 @@ export const cad = {
     details: 'Details',
     done: 'Done, {elements}',
     undo: 'Undo in Archicad with {keys}',
+    undoWithZones: 'Undo in Archicad with {keys} twice: first the zones, then the change',
     undoName: 'Step in the undo list: “{name}”',
     alsoChangedHead: 'Also changed',
     drift: 'The model has changed since this was proposed, so the change no longer fits.',

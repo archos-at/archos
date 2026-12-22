@@ -71,6 +71,23 @@ const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('
 
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 
+const WAITING: Record<string, string> = {
+  question: 'Archicad is probably asking the person something: it goes on once they answer there',
+  drawing: 'the person is drawing in Archicad: it goes on once they finish',
+}
+
+function zoneFacts(body: Row, outcome: Row): string[] {
+  const updated = recordsIn(outcome.updatedZones).length
+  const outdated = recordsIn(outcome.outdatedZones ?? body.outdatedZones).length
+  if (body.status === 'applied')
+    return [
+      ...(updated > 0 ? [`zones updated along with it: ${updated}`] : []),
+      ...(outdated > 0 ? [`zones that could NOT be updated, tell the person: ${outdated}`] : []),
+    ]
+  const beside = recordsIn(body.outdatedZones).length
+  return beside > 0 ? [`zones that applying it updates along with it: ${beside}. The person has nothing to do for them`] : []
+}
+
 export function cadChange(body: Row): Layout | null {
   if (!isChange(body)) return null
   const outcome = isRecord(body.outcome) ? body.outcome : {}
@@ -84,6 +101,8 @@ export function cadChange(body: Row): Layout | null {
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
+      ...zoneFacts(body, outcome),
+      ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
     ],
     sections: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out')] : [],

@@ -129,7 +129,7 @@ const reopened = (now: Date, outcome: CadChangeOutcome) => ({
 const NOT_REACHED: CadChangeOutcome = {
   error: { code: 'unavailable', message: 'The CAD program did not take the change. Nothing was changed.', changed: 'none' },
 }
-const TRY_AGAIN_ERRORS: readonly CadCallError['code'][] = ['unavailable', 'timeout', 'archicad']
+const TRY_AGAIN_ERRORS: readonly CadCallError['code'][] = ['unavailable', 'drawing', 'timeout', 'archicad']
 const mayTryAgain = (error: CadCallError): boolean => error.changed === 'none' && TRY_AGAIN_ERRORS.includes(error.code)
 
 async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string, result: CadResult, now: Date): Promise<void> {

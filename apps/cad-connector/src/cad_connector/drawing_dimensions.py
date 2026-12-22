@@ -8,8 +8,11 @@ from pydantic import Field
 from cad_connector.drawing_parts import (
     ElementRef,
     Measured,
+    Place,
     Point,
     Sent,
+    StoryCall,
+    calls_by_story,
     check_favorites,
     check_layers,
     given_params,
@@ -82,7 +85,8 @@ def shown_text(point: dict) -> str | float:
 
 @dataclass(frozen=True)
 class RewrittenDimensions:
-    calls: list[dict]
+    calls: list[StoryCall]
+    places: list[Place]
     rows: list[ChangeRow]
     points: list[WitnessText]
     unchanged: int
@@ -90,6 +94,7 @@ class RewrittenDimensions:
     command: str = "elements_modify_associative_dimensions"
     undo_step: str = "Modify Associative Dimensions"
     creates: bool = False
+    needs_floor_plan: bool = False
 
     @classmethod
     async def plan(cls, instance: Instance, steps: Sequence[Step]) -> "RewrittenDimensions":
@@ -108,16 +113,17 @@ class RewrittenDimensions:
                 points.append(text)
             if changing:
                 texts = [text.model_dump(by_alias=True, exclude_none=True) for text in changing]
-                items.append({"elementId": {"guid": guid}, "witnessPointTexts": texts})
-        calls = [{"dimensionsWithDetails": items}] if items else []
-        return cls(calls, rows, points, unchanged, seen)
+                items.append((known[guid].story, {"elementId": {"guid": guid}, "witnessPointTexts": texts}))
+        calls, places = calls_by_story(items, lambda some: {"dimensionsWithDetails": some})
+        return cls(calls, places, rows, points, unchanged, seen)
 
     async def measure(self, instance: Instance, sent: Sequence[Sent]) -> Measured:
         guids = list(dict.fromkeys(one.guid for one in self.rows))
-        now = await read_dimensions(instance, guids)
+        now, place_of = await read_dimensions(instance, guids), dict(zip(guids, self.places, strict=True))
         measured, back = Measured(), {}
         for row, text in zip(self.rows, self.points, strict=True):
-            refused = sent[0].problem("executionResults", guids.index(row.guid))
+            place = place_of[row.guid]
+            refused = sent[place.call].problem("executionResults", place.item)
             if row.guid not in now:
                 measured.take(row, refused or "The dimension is no longer there.")
                 continue
@@ -142,7 +148,8 @@ class RewrittenDimensions:
 
 @dataclass(frozen=True)
 class PlacedDimensions:
-    calls: list[dict]
+    calls: list[StoryCall]
+    places: list[Place]
     rows: list[ChangeRow]
     wanted: list[NewDimension]
     seen: list[dict]
@@ -150,13 +157,11 @@ class PlacedDimensions:
     command: str = "elements_create_associative_dimensions"
     undo_step: str = "Create Associative Dimensions"
     creates: bool = True
+    needs_floor_plan: bool = True
 
     @classmethod
     async def plan(cls, instance: Instance, steps: Sequence[Step]) -> "PlacedDimensions":
         wanted = [one for given in given_params(NewDimensions, steps) for one in given.dimensions_data]
-        window = await instance.archicad.call("app_get_current_window_type")
-        if window["currentWindowType"] != "FloorPlan":
-            raise CallFailed("invalid", "Archicad places dimensions in the open window. Open the floor plan first.")
         await check_favorites(instance, "Dimension", [one.favorite_name for one in wanted])
         await check_layers(instance, [one.layer_index for one in wanted])
         stories = {one.index for one in await instance.stories()}
@@ -167,18 +172,19 @@ class PlacedDimensions:
         if gone := set(attached) - {one.guid for one in there}:
             raise CallFailed("invalid", f"Element {min(gone)} is not in the model.")
         rows = [_new_dimension_row(one) for one in wanted]
-        call = {"dimensionsData": [one.model_dump(by_alias=True, exclude_none=True) for one in wanted]}
-        return cls([call], rows, wanted, [one.model_dump() for one in there])
+        items = [(one.floor_index, one.model_dump(by_alias=True, exclude_none=True)) for one in wanted]
+        calls, places = calls_by_story(items, lambda some: {"dimensionsData": some})
+        return cls(calls, places, rows, wanted, [one.model_dump() for one in there])
 
     async def measure(self, instance: Instance, sent: Sequence[Sent]) -> Measured:
-        created = [sent[0].created_guid(at) for at in range(len(self.rows))]
+        created = [sent[one.call].created_guid(one.item) for one in self.places]
         there = await read_dimensions(instance, [guid for guid in created if guid])
         story_of = {one.guid: one.story for one in await read_rows(instance, list(there))}
         measured = Measured()
-        for at, (row, guid, wanted) in enumerate(zip(self.rows, created, self.wanted, strict=True)):
+        for row, place, guid, wanted in zip(self.rows, self.places, created, self.wanted, strict=True):
             dimension = there.get(guid)
             if dimension is None:
-                measured.take(row, sent[0].problem("elements", at) or "The dimension is not there.")
+                measured.take(row, sent[place.call].problem("elements", place.item) or "The dimension is not there.")
                 continue
             shown = row.model_copy(update={"guid": guid, "after": chain(dimension)})
             elsewhere = None if story_of.get(guid) == row.story else "The new dimension is on another story."

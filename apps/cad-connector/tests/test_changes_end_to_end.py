@@ -4,7 +4,7 @@ import pytest
 
 from cad_connector.product import PRODUCT_NAME
 from cad_simulator.building import FIRST_DOOR, PROPERTY
-from change_requests import ANGLE, FIRE, MOVE, NOWHERE, RATED, change, fire_of, moving, rehearsed, setting
+from change_requests import ANGLE, BRICK_WALL, FIRE, MOVE, NOWHERE, RATED, change, fire_of, moving, rehearsed, setting
 
 pytestmark = pytest.mark.e2e
 
@@ -42,7 +42,8 @@ def test_an_apply_is_one_undo_step_and_is_read_back(open_office):
 
 
 def test_a_created_wall_is_named_after_the_apply(open_office):
-    wall = {"begCoordinate": {"x": 0, "y": 20}, "endCoordinate": {"x": 4, "y": 20}, "floorIndex": 0}
+    ends = {"begCoordinate": {"x": 0, "y": 20}, "endCoordinate": {"x": 4, "y": 20}, "floorIndex": 0}
+    wall = BRICK_WALL | ends
     step = {"command": "elements_create_walls", "params": {"wallsData": [wall]}}
     wanted = change(steps=(step,))
     preview = open_office.workspace.result("rehearse", wanted)

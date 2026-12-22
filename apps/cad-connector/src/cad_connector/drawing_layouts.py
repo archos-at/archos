@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from pydantic import Field
 
-from cad_connector.drawing_parts import ElementRef, Measured, Sent, given_params, refuse_repeated
+from cad_connector.drawing_parts import ElementRef, Measured, Sent, StoryCall, given_params, refuse_repeated
 from cad_connector.instances import Instance
 from cad_connector.wire import CallFailed, ChangeRow, Step, Wire
 
@@ -51,7 +51,7 @@ def _layouts_in(item: dict, folder: str) -> Iterator[Layout]:
 
 @dataclass(frozen=True)
 class RenamedLayouts:
-    calls: list[dict]
+    calls: list[StoryCall]
     rows: list[ChangeRow]
     call_of_row: list[int]
     unchanged: int
@@ -60,6 +60,7 @@ class RenamedLayouts:
     command: str = "navigator_rename_navigator_item"
     undo_step: None = None
     creates: bool = False
+    needs_floor_plan: bool = False
 
     @classmethod
     async def plan(cls, instance: Instance, steps: Sequence[Step]) -> "RenamedLayouts":
@@ -82,7 +83,7 @@ class RenamedLayouts:
             rows.extend(_row(layout, field, layout.shown(field), value) for field, value in changing.items())
             call_of_row.extend(len(calls) for _ in changing)
             if changing:
-                calls.append(_rename(layout.guid, changing))
+                calls.append(StoryCall(_rename(layout.guid, changing)))
         seen = {one.navigator_item_id.guid: layouts[one.navigator_item_id.guid] for one in wanted}
         return cls(calls, rows, call_of_row, unchanged, seen, layouts)
 

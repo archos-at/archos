@@ -63,6 +63,15 @@
     ]
    }
   },
+  "ChangeWindow": {
+   "since": 25,
+   "input": {
+    "$ref": "#/NavigatorItemIdOrDatabaseIdAndWindowType"
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "CreateAssociativeDimensions": {
    "since": 25,
    "input": {
@@ -1094,6 +1103,74 @@
     "required": [
      "success",
      "results"
+    ]
+   }
+  },
+  "FilterElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "filters": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementFilter"
+      },
+      "minItems": 1
+     },
+     "layerIndices": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 1
+     },
+     "floorIndices": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 1
+     },
+     "elementTypes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementType"
+      },
+      "minItems": 1
+     },
+     "fromHotlink": {
+      "type": "boolean"
+     },
+     "hotlinkIds": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementId"
+      },
+      "minItems": 1
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "cancelled": {
+      "$ref": "#/CancelledFlag"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
     ]
    }
   },
@@ -3217,6 +3294,31 @@
     "required": [
      "executionResults"
     ]
+   }
+  },
+  "UpdateZones": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "keepStampPosition": {
+      "type": "boolean"
+     },
+     "undoTopTrim": {
+      "type": "boolean"
+     },
+     "undoBottomTrim": {
+      "type": "boolean"
+     },
+     "zones": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
    }
   },
   "ZoomToElements": {
@@ -5932,6 +6034,33 @@
    "additionalProperties": false,
    "required": [
     "guid"
+   ]
+  },
+  "DatabaseIdAndWindowType": {
+   "type": "object",
+   "properties": {
+    "windowType": {
+     "$ref": "#/WindowType"
+    },
+    "databaseId": {
+     "$ref": "#/DatabaseId"
+    },
+    "storyIndex": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false,
+   "anyOf": [
+    {
+     "required": [
+      "windowType"
+     ]
+    },
+    {
+     "required": [
+      "databaseId"
+     ]
+    }
    ]
   },
   "DatabaseIdArrayItem": {
@@ -9819,6 +9948,34 @@
    "additionalProperties": false,
    "required": [
     "navigatorItemId"
+   ]
+  },
+  "NavigatorItemIdOrDatabaseIdAndWindowType": {
+   "anyOf": [
+    {
+     "type": "object",
+     "properties": {
+      "navigatorItemId": {
+       "$ref": "#/NavigatorItemId"
+      },
+      "windowType": {
+       "$ref": "#/WindowType"
+      },
+      "databaseId": {
+       "$ref": "#/DatabaseId"
+      },
+      "storyIndex": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false,
+     "required": [
+      "navigatorItemId"
+     ]
+    },
+    {
+     "$ref": "#/DatabaseIdAndWindowType"
+    }
    ]
   },
   "NavigatorItemIds": {
