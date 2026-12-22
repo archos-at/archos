@@ -87,6 +87,16 @@ describe('createDocumentVersion', () => {
     expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(runEffects).mock.invocationCallOrder[0])
     expect(vi.mocked(runEffects).mock.calls[0][0]).toMatchObject({ document, version: { fileId: UPLOADED_FILE }, previous: null })
   })
+
+  it('says what changed on a version nobody filed by hand, and announces only the one a person filed', async () => {
+    await createDocumentVersion(session, { document, op: 'upload', ...uploaded })
+    await createDocumentVersion(session, { document, op: 'upload', ...uploaded, automatic: { changeNote: 'Fire doors on level 2' } })
+
+    expect(vi.mocked(insertPublishedVersion).mock.calls.map(([values]) => values.changeNote)).toEqual([null, 'Fire doors on level 2'])
+    const [byHand, byItself] = vi.mocked(runEffects).mock.calls.map(([{ transition }]) => transition.effects)
+    expect(byHand).toContain('announceNewRevision')
+    expect(byItself).toEqual(byHand.filter((effect) => effect !== 'announceNewRevision'))
+  })
 })
 
 describe('recordUploadedVersionOrForget', () => {

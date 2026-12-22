@@ -222,6 +222,28 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ sharing: 'paused' }])
   })
 
+  it('goes to the same document after it was renamed and moved, and keeps two models of one name apart', async () => {
+    await send(ANNA, key, [wall])
+    const [{ documentId }] = await views.listSharedModels(ANNA, projectId)
+    const [folder] = await execute<{ id: string }>(sql`INSERT INTO project_folders (organization_id, project_id, name, path) VALUES (${ORG}, ${projectId}, 'Modelle', '/Modelle') RETURNING id`)
+    await execute(sql`UPDATE documents SET filename = 'Einreichung.ifc', folder_id = ${folder.id} WHERE id = ${documentId}`)
+    await send(ANNA, key, [wall, room])
+    expect(uploadDocument.mock.calls[1][1]).toMatchObject({ folderId: folder.id, onConflict: { replaces: documentId } })
+
+    const other = hashOf('C:/other/Haus.pln')
+    await link(ANNA, other)
+    await send(ANNA, other, [wall])
+    const listed = await withTenant(ANNA, () => views.listSharedModels(ANNA, projectId))
+    expect(new Set(listed.map((model) => model.documentId)).size).toBe(2)
+  })
+
+  it('takes a large model once, and one element of it after that', async () => {
+    const many = Array.from({ length: 2000 }, (_, at) => piece(`${at.toString(16).padStart(8, '0').toUpperCase()}-1111-4111-8111-111111111111`, { type: 'Wall', ifcType: 'IfcWall', story: 0, bodies: [box([at, 0, 0], [at + 1, 0.3, 3])] }))
+    expect(await send(ANNA, key, many, 'opened')).toMatchObject({ sent: 2000, answer: { status: 'kept' } })
+    expect(await send(ANNA, key, [{ ...many[0], bodies: [box([0, 1, 0], [1, 1.3, 3])] }, ...many.slice(1)])).toMatchObject({ sent: 1, answer: { status: 'kept' } })
+    expect((await ifcAt(1)).match(/IFCWALL\(/g)).toHaveLength(2000)
+  })
+
   it('compares two states by their lists, and reads only what differs', async () => {
     await send(ANNA, key, [wall, room])
     const moved = { ...wall, bodies: [box([0, 1, 0], [5, 1.3, 3])] }

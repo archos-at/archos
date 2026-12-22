@@ -6,6 +6,7 @@ import { resolveMemberSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { CadDevice, CadModel } from '@/lib/db/schema/cad'
+import { withTenant } from '@/lib/db/tenant-context'
 import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { requireCadProject } from '../connection-service'
 import { IFC_CONTENT_TYPE } from '../connector-service'
@@ -29,6 +30,11 @@ interface Sharing {
   model: CadModel
 }
 
+/** A machine has no session that would scope what is read and written here, so its person does. */
+const forPerson = <Input extends unknown[], Answer>(work: (device: CadDevice, ...input: Input) => Promise<Answer>) =>
+  (device: CadDevice, ...input: Input): Promise<Answer> =>
+    withTenant({ organizationId: device.organizationId, userId: device.userId }, () => work(device, ...input))
+
 /** Asked again at every request: a machine keeps sending long after the person lost the project or the office said no. */
 async function requireSharing(device: CadDevice, projectKey: string): Promise<Sharing> {
   const owner = { organizationId: device.organizationId, userId: device.userId }
@@ -42,10 +48,10 @@ async function requireSharing(device: CadDevice, projectKey: string): Promise<Sh
   return { session, model }
 }
 
-export async function piecesWanted(device: CadDevice, projectKey: string, hashes: readonly string[]): Promise<{ missing: string[] }> {
+export const piecesWanted = forPerson(async (device: CadDevice, projectKey: string, hashes: readonly string[]): Promise<{ missing: string[] }> => {
   const { model } = await requireSharing(device, projectKey)
   return { missing: await missingPieces(placeOf(model), hashes, new Date()) }
-}
+})
 
 function readAs<T>(schema: { parse(value: unknown): T }, text: string, what: string): T {
   try {
@@ -55,13 +61,13 @@ function readAs<T>(schema: { parse(value: unknown): T }, text: string, what: str
   }
 }
 
-export async function acceptPieces(device: CadDevice, projectKey: string, texts: readonly string[]): Promise<{ kept: number }> {
+export const acceptPieces = forPerson(async (device: CadDevice, projectKey: string, texts: readonly string[]): Promise<{ kept: number }> => {
   const { model } = await requireSharing(device, projectKey)
   for (const text of texts) readAs(cadPiece, text, 'element')
   const pieces = new Map(await Promise.all(texts.map(async (text) => [hashOf(text), await zip(text)] as const)))
   await insertPieces(placeOf(model), [...pieces].map(([hash, content]) => ({ hash, content })), new Date())
   return { kept: pieces.size }
-}
+})
 
 export async function loadPieces(place: ModelPlace, hashes: readonly string[]): Promise<Map<string, CadPiece>> {
   const stored = [...(await readPieces(place, [...new Set(hashes)]))]
@@ -84,7 +90,7 @@ export async function ifcOf(model: CadModel, state: { frame: CadStateFrame; elem
   return stateIfc({ key: model.id, frame: state.frame, pieces: inOrder, at }, { name: fileName, by: PRODUCT_NAME })
 }
 
-export async function acceptState(device: CadDevice, sent: CadStateSent, request: Request): Promise<CadStateAnswer> {
+export const acceptState = forPerson(async (device: CadDevice, sent: CadStateSent, request: Request): Promise<CadStateAnswer> => {
   const { session, model } = await requireSharing(device, sent.projectKey)
   const place = placeOf(model)
   const now = new Date()
@@ -116,4 +122,4 @@ export async function acceptState(device: CadDevice, sent: CadStateSent, request
   }
   await tellPerson({ organizationId: device.organizationId, userId: device.userId }, { kind: 'cad.model' })
   return { status: 'kept', contentHash }
-}
+})
