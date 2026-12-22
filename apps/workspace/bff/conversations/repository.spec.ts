@@ -34,6 +34,7 @@ import {
   lastProjectActivityByUser,
   listMessagesForConversation,
   listVisibleConversations,
+  updateConversationMetaInOrg,
   upsertConversationRead,
   visibleConversationsWhere,
 } from './repository'
@@ -229,6 +230,17 @@ describe('upsertConversationRead', () => {
     const { sql, params } = onlyQuery()
     expect(sql).not.toContain('"conversation_reads"."last_read_message_id"')
     expect(params).toContain('msg_9')
+  })
+})
+
+describe('updateConversationMetaInOrg', () => {
+  it.each([
+    ['the title it was generated over', 'Fluchtweg?', /"conversations"\."title" = \$\d/],
+    ['no title', null, /"conversations"\."title" is null/],
+  ])('writes a generated title only while the chat still carries %s', async (_case, replacing, condition) => {
+    await updateConversationMetaInOrg('conv_1', 'org_1', { title: 'Stiegenhaus', tags: [], replacing })
+
+    expect(onlyQuery().sql.split(' where ')[1]).toMatch(condition)
   })
 })
 

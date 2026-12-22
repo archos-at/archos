@@ -322,7 +322,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       for (const turnId of [...unacknowledged.keys()]) forget(turnId)
       socket.close()
     },
-    busy: () => unacknowledged.size > 0 || openTurns().length > 0,
+    busy: () => unacknowledged.size > 0 || waiting.length > 0 || openTurns().length > 0,
     ask: (message) => {
       asked.add(message.message_id)
       unacknowledged.set(message.message_id, message)

@@ -252,13 +252,19 @@ export async function updateConversationTitleInOrg(
 export async function updateConversationMetaInOrg(
   conversationId: string,
   organizationId: string,
-  meta: { title: string; tags: string[] },
+  meta: { title: string; tags: string[]; replacing: string | null },
 ): Promise<Conversation | null> {
   const db = getDb()
   const [row] = await db
     .update(conversations)
     .set({ title: meta.title, tags: meta.tags, updatedAt: new Date() })
-    .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
+    .where(
+      and(
+        eq(conversations.id, conversationId),
+        eq(conversations.organizationId, organizationId),
+        meta.replacing === null ? isNull(conversations.title) : eq(conversations.title, meta.replacing),
+      ),
+    )
     .returning()
   return row ?? null
 }

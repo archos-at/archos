@@ -101,6 +101,8 @@ describe('Letzte Chats takes a new chat the moment its first message is sent', (
 
     await waitFor(() => expect(rows()?.[1]).toEqual({ id: 'named', title: 'Stellplatznachweis', provisional: false, current: false }))
     expect(rows()?.[0]?.id).toBe('newer')
+    await act(async () => {})
+    expect(client.updateTitle).not.toHaveBeenCalled()
     expect(useChatStore.getState().conversations.find((c) => c.id === 'named')?.updatedAt).toEqual(day(10))
   })
 
@@ -214,6 +216,28 @@ describe('a provisional title always ends', () => {
     useChatStore.getState()._lockConversation('asking')
     expect(useChatStore.getState().conversations[0]).toMatchObject({ title: '', contentLocked: true })
     expect(useChatStore.getState().conversations[0]?.titleProvisional).toBeUndefined()
+  })
+
+  test('a chat renamed before its first answer keeps that name, also after a reload', async () => {
+    const answered = { messages: [said('q', 'user', 'Frage'), said('a', 'agent_response', 'Antwort')] }
+    useChatStore.setState({
+      conversations: [
+        chat('renamed', day(10), { title: 'Frage', titleProvisional: true, messages: [said('q', 'user', 'Frage')] }),
+        chat('reloaded', day(10), { title: 'Mein Name', ...answered }),
+        chat('unnamed-reloaded', day(10), { title: 'Frage', ...answered }),
+      ],
+      currentConversation: null,
+    })
+    client.generateTitle.mockResolvedValue({ title: 'Generiert' })
+    useChatStore.getState().updateConversationTitle('renamed', 'Mein Name')
+    useChatStore.setState((state) => ({ conversations: state.conversations.map((c) => ({ ...c, ...answered })) }))
+
+    await act(async () => {
+      for (const id of ['renamed', 'reloaded', 'unnamed-reloaded']) useChatStore.getState().maybeGenerateConversationName(id)
+    })
+
+    await waitFor(() => expect(useChatStore.getState().conversations.map((c) => c.title)).toEqual(['Mein Name', 'Mein Name', 'Generiert']))
+    expect(client.generateTitle).toHaveBeenCalledTimes(1)
   })
 
   test('a rename while the name is being generated wins over the generated name', async () => {

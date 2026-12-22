@@ -43,6 +43,7 @@ import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
+import { isBeingRead, useHeldMessage, usePerChat } from '../../hooks/use-held-message'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
 import { useComposerKeyboard } from '../../hooks/use-composer-keyboard'
 import { useComposerAttachments } from '../../hooks/use-composer-attachments'
@@ -160,12 +161,11 @@ export function useInputAreaController({
   })
   const { sessionFiles, deleteFile, retryFile, isUploading, error: uploadError, clearError } = upload
 
-  const pendingCount = sessionFiles.filter(
-    (f) => f.status === 'uploading' || f.status === 'ingesting'
-  ).length
+  const pendingCount = sessionFiles.filter(isBeingRead).length
 
-  const [heldForUpload, setHeldForUpload] = useState<string | null>(null)
-  const [screeningHold, setScreeningHold] = useState<ScreeningHold | null>(null)
+  const heldForUpload = useHeldMessage(currentConversationId, sessionFiles)
+  const heldText = heldForUpload.held?.text
+  const [screeningHold, setScreeningHold] = usePerChat<ScreeningHold>(currentConversationId)
   const screenChat = useChatScreening()
 
   const subject = useComposerSubject(sessionFiles)
@@ -263,8 +263,9 @@ export function useInputAreaController({
   useEffect(() => {
     if (loadedDraftSessionRef.current === currentSessionId) return
     loadedDraftSessionRef.current = currentSessionId
-    setMessage(currentSessionId ? getComposerDraft(currentSessionId) : '')
-  }, [currentSessionId, getComposerDraft])
+    const draft = currentSessionId ? getComposerDraft(currentSessionId) : ''
+    setMessage(draft.trim() === heldText ? '' : draft)
+  }, [currentSessionId, getComposerDraft, heldText])
 
   useEffect(() => {
     if (composerPrefill === null || isDisabledByAuth) return
@@ -331,6 +332,7 @@ export function useInputAreaController({
       currentConversationId,
       ensureSession,
       setComposerDraft,
+      setScreeningHold,
       syncMentionQuery,
       onTyping,
       onStoppedTyping,
@@ -488,7 +490,6 @@ export function useInputAreaController({
     showStop,
     pendingCount,
     heldForUpload,
-    setHeldForUpload,
     screeningHold,
     setScreeningHold,
     screenChat,

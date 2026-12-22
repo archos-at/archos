@@ -13,7 +13,7 @@ Conversations persist through two layers: a PostgreSQL database (server-side) an
 | `id` | `text PK` | Session ID (e.g. `s_<uuid>`) |
 | `organization_id` | `text NOT NULL` | WorkOS org scope |
 | `created_by` | `text NOT NULL` | WorkOS user ID |
-| `title` | `text` | Auto-generated from first user message |
+| `title` | `text` | The first message's first line until the opening exchange names the chat. The generated title is written only while the title is the one it was generated over, so a rename wins |
 | `project_id` | `uuid FK → projects.id` | Optional project scope (on delete set null) |
 | `created_at` | `timestamp with tz` | Default `now()` |
 | `updated_at` | `timestamp with tz` | Default `now()` |
@@ -133,7 +133,11 @@ server:
   `features/chat/lib/server-message-mapper.ts` (messageType from metadata,
   falling back to role for legacy rows), and merges them under whatever arrived
   locally while the fetch was in flight (`mergeRemoteMessages`, incremental):
-  neither side replaces the other. Only then is the awaiting mark cleared; an
+  neither side replaces the other. A message this browser already holds takes
+  from the server only what it lacks: card and prompt decisions, stages, the
+  source-deleted mark and a confidence still pending (`withServerFacts`). An
+  erased message is the exception and is taken whole, so its text leaves this
+  browser too. Only then is the awaiting mark cleared; an
   empty server list clears it only for a session that is still empty, which is
   the server confirming it has no messages.
 - It never asks for a chat this tab opened (`wasMintedHere`,
@@ -147,7 +151,8 @@ A conversation the server lists without its messages, or whose stored messages
 are missing or empty, is **awaiting**: its empty list means "not here", not
 "none". The upload-only cleanup (`maybeDiscardAbandonedUploadOnlySession`),
 which deletes an abandoned empty session on the server, skips an awaiting
-session and one whose fetch is in flight. The mark survives a reload: the index
+session, one whose fetch is in flight and one whose composer still holds a
+draft, such as a message waiting for its file. The mark survives a reload: the index
 names the awaiting ids, and an awaiting session's empty list is never written
 as `[]`.
 
@@ -175,9 +180,11 @@ refetched on demand.
 - A link to a chat (`?session=`) asks its side for it
   (`loadServerConversations(projectId, place, id)`), and the ask is recorded
   with its time (`linkAsks`). The page takes the chat as gone only when a
-  listing of that side that began after the ask does not name it (a listing
-  names at most `CONVERSATION_LIST_PAGE` chats), or when the side could not be
-  listed twice (`linkVerdict`, `features/chat/stores/server-sides.ts`): a
+  listing of that side that began after the ask does not name it, or when the
+  side could not be listed twice. A listing that is full (`partial`:
+  `CONVERSATION_LIST_PAGE` chats) proves nothing about an older chat, so the
+  chat is then fetched by its id and is gone only when that finds nothing on
+  this side (`linkVerdict`, `features/chat/stores/server-sides.ts`): a
   verdict for the page, not proof that the chat was deleted. A
   listing already in flight that began before the ask is waited for and, if it
   does not name the chat, followed by another: the chat may not have existed
@@ -186,7 +193,8 @@ refetched on demand.
   nothing else. A choice the person makes meanwhile („Neuer Chat“, or another
   chat) ends the wait (`updateSessionUrl` in `hooks/use-session-url.ts`), so
   the newest chat is never reopened over it.
-- `updateConversationTitle()` mirrors renames to the server row
+- `updateConversationTitle()` mirrors renames to the server row, and a renamed
+  chat asks for no generated title (`isRenamed`)
   (best-effort; the row may not exist until the first message append).
 
 ## Per-message persistence
