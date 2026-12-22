@@ -24,6 +24,7 @@ Kind = Literal[
     "command",
     "call",
     "image",
+    "drawing",
     "rehearse",
     "apply",
     "show",

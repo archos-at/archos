@@ -4,6 +4,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from cad_simulator.building import Element, apartment_building
+from cad_simulator.layouts import Layout, layout_book
 from cad_simulator.schema_check import TAPIR_VERSION
 
 FIRST_VERSION, LAST_VERSION = 25, 30
@@ -58,6 +59,7 @@ class Archicad:
     tapir_version: str | None = TAPIR_VERSION
     project: Project = field(default_factory=Project)
     elements: dict[str, Element] = field(default_factory=apartment_building)
+    layouts: dict[str, Layout] = field(default_factory=layout_book)
     selection: tuple[str, ...] = ()
     highlight: Highlight = field(default_factory=Highlight)
     window: str = "3DModel"
@@ -122,7 +124,7 @@ class Archicad:
     def person_opens(self, project: Project) -> None:
         with self.main_thread:
             self.project = project
-            self.elements = apartment_building()
+            self.elements, self.layouts = apartment_building(), layout_book()
             self.selection, self.captured, self.undo_steps = (), {}, []
 
     def open_dialog(self) -> None:
