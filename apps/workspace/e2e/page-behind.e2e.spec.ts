@@ -154,7 +154,7 @@ describe('the page behind an open menu', () => {
 
     it('counts one tap on the action of a toast while a menu is open', async () => {
       await tapOn('notify')
-      await phone.getByRole('button', { name: 'Undo' }).waitFor()
+      await phone.getByRole('button', { name: 'Undo', exact: true }).waitFor()
       await tapMiddleOf('Menu')
       await phone.locator('[role="menu"]').waitFor()
       await phone.locator('[data-sonner-toast] [data-action]').tap()
