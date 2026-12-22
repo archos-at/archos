@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { ChevronsLeftRight } from 'lucide-react'
-import { MARK_INK, NEWER_INK, OLDER_INK, rgbCss } from '@/features/documents/components/revision-compare/lib/tint'
+import { MARK_INK, NEWER_INK, OLDER_INK, rgbCss } from '@/features/documents/revision-inks'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useTranslations } from '@/i18n'

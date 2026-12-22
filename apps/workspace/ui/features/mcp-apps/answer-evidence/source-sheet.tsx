@@ -1,7 +1,7 @@
 'use client'
 
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
+import { SourceSignalLabel } from '@/features/layout/source-signal'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import { KIND_TO_SIGNAL } from '@/lib/source-kinds'
