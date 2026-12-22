@@ -293,7 +293,9 @@ class KnowledgeSearch:
         from knowledge_layer.browse import _files_by_collection
 
         folder_files = (
-            await _files_by_collection(self.config, file_name=None, folder=folder, doc_class=None, title_contains=None)
+            await _files_by_collection(
+                self.config, targets, file_name=None, folder=folder, doc_class=None, title_contains=None
+            )
             or {}
         )
         return [entry for entry in targets if folder_files.get(entry.collection)]

@@ -174,7 +174,7 @@ class TestKnowledgeSearchRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return [chunk.model_copy(deep=True)]
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {BASE: 30}
 
         store.find_text = _find_text
@@ -207,7 +207,7 @@ class TestKnowledgeSearchRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return [part_one.model_copy(deep=True), part_two.model_copy(deep=True)]
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {BASE: 30}
 
         store.find_text = _find_text
@@ -225,7 +225,7 @@ class TestKnowledgeSearchRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return []
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {BASE: 30}
 
         store.find_text = _find_text
@@ -373,7 +373,7 @@ class TestRestrictedFoldersStayUnnamedOnTheRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return [chunk.model_copy(deep=True)]
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {}
 
         store.find_text = _find_text
@@ -444,7 +444,7 @@ class TestExactSearchPartialFailure:
                 raise RuntimeError("store down")
             return []
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {}
 
         store.find_text = _find_text

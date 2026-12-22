@@ -42,12 +42,22 @@ from .search import entries_on_shelf
 from .text import fold
 from .tool import _turn_rows
 from .turn import _entry_shelf
+from .turn import personal_shelf_rows
 
 logger = logging.getLogger("knowledge_layer.browse.tool")
 
 
+async def _rows_of(search_config: Any, entries: Sequence[Any]) -> list[Any]:
+    from agent.knowledge.restricted_collections import is_personal_shelf_collection
+
+    if entries and all(is_personal_shelf_collection(entry.collection) for entry in entries):
+        return await personal_shelf_rows(search_config) or []
+    return await _turn_rows(search_config)
+
+
 async def _files_by_collection(
     search_config: Any,
+    entries: Sequence[Any],
     *,
     file_name: str | None,
     folder: str | None,
@@ -58,7 +68,7 @@ async def _files_by_collection(
         return None
     from knowledge_layer.search import _file_name_matches
 
-    rows = await _turn_rows(search_config)
+    rows = await _rows_of(search_config, entries)
     if folder:
         resolved = _folder_matches(rows, folder)
         rows = [row for row in rows if resolved is not None and _in_folder(row, resolved)]
@@ -80,10 +90,10 @@ async def _files_by_collection(
     return names
 
 
-async def _folder_scope(search_config: Any, folder: str) -> tuple[set[str], str | None]:
+async def _folder_scope(search_config: Any, entries: Sequence[Any], folder: str) -> tuple[set[str], str | None]:
     from knowledge_layer.vector_store import folder_key
 
-    rows = await _turn_rows(search_config)
+    rows = await _rows_of(search_config, entries)
     resolved = _folder_matches(rows, folder)
     if resolved is None:
         return set(), None
@@ -133,7 +143,7 @@ async def exact_search(
     from knowledge_layer.search import resolve_base_collection
 
     base = resolve_base_collection(search_config)
-    scopes = shelf_scopes(entries, await _searched_documents(search_config, narrowed, folder))
+    scopes = shelf_scopes(entries, await _searched_documents(search_config, entries, narrowed, folder))
     outcome = outcome if outcome is not None else ActionOutcome()
     _note_searched(outcome, scopes)
     filters_by_collection = _filters_by_collection(entries, base, filters, narrowed, folder_key)
@@ -208,11 +218,11 @@ async def _narrowed(
     title_contains: str | None,
 ) -> tuple[Sequence[Any], dict[str, list[str]] | None, str | None] | str:
     narrowed = await _files_by_collection(
-        search_config, file_name=file_name, folder=None, doc_class=doc_class, title_contains=title_contains
+        search_config, entries, file_name=file_name, folder=None, doc_class=doc_class, title_contains=title_contains
     )
     folder_key: str | None = None
     if folder:
-        in_folder, folder_key = await _folder_scope(search_config, folder)
+        in_folder, folder_key = await _folder_scope(search_config, entries, folder)
         entries = [entry for entry in entries if entry.collection in in_folder]
     if narrowed is not None:
         entries = [entry for entry in entries if entry.collection in narrowed]
@@ -224,8 +234,10 @@ async def _narrowed(
     return entries, narrowed, folder_key
 
 
-async def _searched_documents(search_config: Any, narrowed: Mapping[str, Sequence[str]] | None, folder: str | None):
-    rows = await _turn_rows(search_config)
+async def _searched_documents(
+    search_config: Any, entries: Sequence[Any], narrowed: Mapping[str, Sequence[str]] | None, folder: str | None
+) -> dict[str, int]:
+    rows = await _rows_of(search_config, entries)
     resolved = _folder_matches(rows, folder) if folder else None
     counts: dict[str, int] = {}
     for row in rows:
