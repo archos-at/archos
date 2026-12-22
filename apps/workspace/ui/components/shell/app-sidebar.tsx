@@ -45,7 +45,6 @@ import {
 } from './project-sections'
 import { phoneBackTarget } from './phone-back'
 import { useRecordRecentProject } from './recent-projects'
-import { framesProjectPage } from './project-section-frame'
 import { PhoneFloatingBar } from './phone-floating-bar'
 import { useShellOverlays } from './shell-overlays'
 import { RailActivePill } from './rail-active-pill'
@@ -64,7 +63,7 @@ const SIDE_SLIDE_PX = 10
 
 const SIDE_VARIANTS = {
   enter: (direction: number) => ({ opacity: 0, x: direction * SIDE_SLIDE_PX }),
-  shown: { opacity: 1, x: 0 },
+  shown: { pointerEvents: 'auto' as const, opacity: 1, x: 0 },
   leave: (direction: number) => ({ pointerEvents: 'none' as const, opacity: 0, x: -direction * SIDE_SLIDE_PX, transition: direction === 0 ? motionInstant : motionSnap }),
 }
 export function railActivePillId(iconRail: boolean, side: RailMode): string {
@@ -224,7 +223,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
       <PhoneFloatingBar
         onChat={onChat}
         newChatHref={sideProjectId === null ? NEW_PERSONAL_CHAT_HREF : `/app/projects/${sideProjectId}/chat?new=1`}
-        back={back && !framesProjectPage(pathname, projectId!) ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
+        back={back ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
         menuMark={phoneMenuMark}
       />
 

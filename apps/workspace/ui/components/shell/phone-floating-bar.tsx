@@ -3,16 +3,22 @@
 import type { JSX, ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { ChevronLeft, Menu, SquarePen } from 'lucide-react'
 
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { PRESSABLE } from '@/components/ui/press'
 import { useTranslations } from '@/i18n'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
+import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { TOUR_ANCHORS } from '@/lib/onboarding/product-tour'
 import { cn } from '@/lib/utils'
+import { BackLink } from './back-link'
 import { ConnectionBand } from './connection-band'
+import { PhoneBarActionsSlot } from './phone-bar-actions'
+import { phonePageTitle, returnsToLastPage } from './phone-page'
 import { useShellOverlays } from './shell-overlays'
 import { ShellSearchButton } from './shell-search-button'
 
@@ -37,6 +43,8 @@ export function PhoneFloatingBar({
   menuMark,
 }: PhoneFloatingBarProps): JSX.Element {
   const t = useTranslations(navCopy)
+  const tCommon = useTranslations(commonCopy)
+  const pathname = usePathname() ?? ''
   const menuOpen = useShellOverlays((s) => s.menuOpen)
   const setMenuOpen = useShellOverlays((s) => s.setMenuOpen)
 
@@ -79,13 +87,16 @@ export function PhoneFloatingBar({
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         )}
-        <div className="flex min-w-0 flex-1">
-          {!onChat && (
-            <div className="arrives flex min-w-0">
-              <PhonePlaceOfShell />
-            </div>
-          )}
-        </div>
+        {!back && returnsToLastPage(pathname) && (
+          <BackLink
+            appearance="float"
+            fallbackHref="/app"
+            fallbackLabel={tCommon('actions.back')}
+            className={cn(PHONE_FLOAT_BUTTON, 'pointer-events-auto')}
+          />
+        )}
+        <div className="flex min-w-0 flex-1">{!onChat && <PhonePageTitle pathname={pathname} />}</div>
+        {!onChat && <PhoneBarActionsSlot />}
         <div key={onChat ? 'chat' : 'page'} className="arrives flex items-center gap-2">
           {onChat ? (
             <Link
@@ -115,16 +126,33 @@ const PhonePlaceContext = createContext<string | null>(null)
 
 export const PhonePlaceProvider = PhonePlaceContext.Provider
 
+/** The project a page belongs to; the personal side has none to name. */
+const PhoneProjectContext = createContext<string | null>(null)
+
+export const PhoneProjectProvider = PhoneProjectContext.Provider
+
 export function PhonePlaceOfShell({ className }: { className?: string }): JSX.Element | null {
   const name = useContext(PhonePlaceContext)
-  return name ? <PhonePlacePill name={name} className={className} /> : null
+  return name ? <PhoneTitle title={name} className={className} /> : null
 }
 
-export function PhonePlacePill({
-  name,
+function PhonePageTitle({ pathname }: { pathname: string }): JSX.Element | null {
+  const place = useContext(PhonePlaceContext)
+  const project = useContext(PhoneProjectContext)
+  const tNav = useTranslations(navCopy)
+  const tCollaboration = useTranslations(collaborationCopy)
+  const label = phonePageTitle(pathname)
+  const title = label ? (label.namespace === 'nav' ? tNav(label.key) : tCollaboration(label.key)) : place
+  return title ? <PhoneTitle key={title} title={title} project={project} /> : null
+}
+
+function PhoneTitle({
+  title,
+  project = null,
   className,
 }: {
-  name: string
+  title: string
+  project?: string | null
   className?: string
 }): JSX.Element {
   const t = useTranslations(navCopy)
@@ -133,16 +161,17 @@ export function PhonePlacePill({
     <button
       type="button"
       onClick={() => setMenuOpen(true)}
-      aria-label={t('phoneMenu.place', { place: name })}
+      aria-label={t('phoneMenu.place', { place: project ? `${title} ${project}` : title })}
       data-testid="phone-place"
-      title={name}
       className={cn(
-        PHONE_FLOAT_BUTTON,
-        'pointer-events-auto h-11 w-auto max-w-[min(15rem,100%)] min-w-0 px-4 text-sm font-medium',
+        'arrives pointer-events-auto flex h-11 max-w-full min-w-0 flex-col justify-center rounded-control px-1.5 text-left',
+        PRESSABLE,
+        FOCUS_RING,
         className
       )}
     >
-      <MiddleTruncate text={name} tail={8} className="min-w-0" />
+      <span className="text-section w-full truncate leading-5 font-medium">{title}</span>
+      {project && <MiddleTruncate text={project} tail={8} className="text-muted-foreground w-full min-w-0 text-xs leading-4" />}
     </button>
   )
 }

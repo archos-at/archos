@@ -21,7 +21,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { useInboundMailWaitingShown } from '@/hooks/use-inbound-mail-waiting'
 import { PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
-import { phoneBackTarget } from './phone-back'
+import { PhoneBarActions } from './phone-bar-actions'
 import { SectionNav, type SectionNavItem } from './section-nav'
 import { SECTION_CONTENT_WIDTH, SECTION_HEADER_CLASS } from './section-layout'
 import { SectionToolRowScope } from './section-tool-row'
@@ -97,10 +97,6 @@ export {
 
 function isProjectChromeSection(segment: string): segment is ProjectChromeSection {
   return PROJECT_SECTION_KEY_SET.has(segment)
-}
-
-export function framesProjectPage(pathname: string, projectId: string): boolean {
-  return !isProjectChatPath(pathname, projectId) && !BARE_SECTIONS.has(projectSectionSegment(pathname))
 }
 
 function isProjectChatPath(pathname: string, projectId: string): boolean {
@@ -239,17 +235,15 @@ export function ProjectSectionFrame({
   const sectionSubtitle = known && SUBTITLE_SECTIONS.has(segment) ? t(`sectionSubtitles.${segment}`) : undefined
   const fill = known && FILL_SECTIONS.has(segment)
   const subpage = subpageOf(pathname)
-  const shellBack = phoneBackTarget(pathname, projectId)
-  const back = pageBack ?? (shellBack && { href: shellBack.href, to: t(`sections.${shellBack.sectionKey}`) })
   const allFiles = files && (subpage ?? 'files/all') === 'files/all'
   const opened = files && pathname.split('/').filter(Boolean).length > 5
   const projectStep = <span className="max-w-[16rem] shrink-0 truncate" title={projectName}>{projectName}</span>
-  const backLink = back && (
+  const backLink = pageBack && (
     <Link
-      href={back.href}
-      aria-label={t('backTo', { label: back.to })}
+      href={pageBack.href}
+      aria-label={t('backTo', { label: pageBack.to })}
       data-testid="page-header-back"
-      className={cn('text-foreground active:bg-desk -ml-3 -mr-2 flex size-11 items-center justify-center rounded-control', pageBack ? 'phone:flex hidden' : 'md:hidden')}
+      className={cn('text-foreground active:bg-desk -ml-3 -mr-2 flex size-11 items-center justify-center rounded-control phone:flex hidden')}
     >
       <ArrowLeft className="size-4" aria-hidden />
     </Link>
@@ -280,18 +274,19 @@ export function ProjectSectionFrame({
             titleStart={backLink}
           />
         ) : (
-        <div className={cn(SECTION_HEADER_CLASS, segment === 'automation' ? 'phone:pt-5' : 'phone:pt-3', SECTION_CONTENT_WIDTH)}>
+        <div data-titled-above="" className={cn(SECTION_HEADER_CLASS, SECTION_CONTENT_WIDTH)}>
           <PageHeader
             title={sectionLabel}
             crumb={known && !phone ? projectStep : undefined}
             crumbClassName={phone ? 'text-[13px] leading-5' : 'max-md:hidden'}
             subtitle={sectionSubtitle}
             titleStart={backLink}
-            action={actions}
-            actionInline={phone}
+            titleOnPhone={pageBack !== null}
+            action={phone ? undefined : actions}
           />
+          {phone && actions && <PhoneBarActions>{actions}</PhoneBarActions>}
           {/* Another section's own places (`ProjectSectionTabs`), where Dateien's stand; nothing where it has none. */}
-          <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 phone:mt-4', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
+          <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 max-md:mt-0', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
         </div>
         )}
         <div className={cn('page-slot min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>

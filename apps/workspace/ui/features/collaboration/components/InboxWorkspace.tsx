@@ -230,7 +230,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
   return (
     <div ref={root} className="relative flex h-full min-h-0 flex-col" data-testid="inbox-workspace">
       <div className={cn('border-base flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b pb-4', named && 'max-lg:invisible')}>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 max-md:sr-only">
           {back}
           {title && <h1 className={PAGE_TITLE_CLASS}>{title}</h1>}
         </div>

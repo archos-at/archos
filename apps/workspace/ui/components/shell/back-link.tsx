@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 import { useEffect, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -17,9 +17,11 @@ export interface BackLinkProps {
   fallbackHref: string
   fallbackLabel: string
   className?: string
+  /** `float` is the phone bar's round button; the page's own link gives way to it there. */
+  appearance?: 'link' | 'float'
 }
 
-export function BackLink({ fallbackHref, fallbackLabel, className }: BackLinkProps): JSX.Element {
+export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 'link' }: BackLinkProps): JSX.Element {
   const pathname = usePathname()
   const router = useRouter()
 
@@ -48,12 +50,20 @@ export function BackLink({ fallbackHref, fallbackLabel, className }: BackLinkPro
     router.back()
   }
 
+  if (appearance === 'float') {
+    return (
+      <Link href={previous?.path ?? fallbackHref} onClick={handleClick} aria-label={label} data-testid="phone-back" className={className}>
+        <ChevronLeft className="size-5" aria-hidden />
+      </Link>
+    )
+  }
+
   return (
     <BackControl
       href={previous?.path ?? fallbackHref}
       label={label}
       onClick={handleClick}
-      className={className}
+      className={cn(className, 'max-md:hidden')}
       testId="back-link"
     />
   )

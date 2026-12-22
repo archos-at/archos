@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SECTION_CONTENT_WIDTH, SECTION_HEADER_CLASS } from './section-layout'
+import { PhoneBarActions } from './phone-bar-actions'
 import { SectionPlaceLine, SectionPlaceUp, type SectionPlace } from './section-place'
 import { SectionToolRow } from './section-tool-row'
 
@@ -48,6 +49,8 @@ export function ShelfHead({
   const toolRowUnderPlaces = phone && tools != null && !toolsAtEnd
   const holdingRow = tools == null ? toolsPending : !phone && !toolsAtEnd
   const pathPlace = phone ? null : reached
+  const titledAbove = !place && !titleStart && !titleEnd && !action
+  const toolRowGap = places && placesOnPhone ? 'mt-3' : titledAbove ? 'mt-4 max-md:mt-0' : 'mt-4'
   const row = toolsAtEnd ? (
     <div className="ml-auto flex shrink-0 items-center">{tools}</div>
   ) : (
@@ -57,7 +60,7 @@ export function ShelfHead({
   )
   return (
     <>
-      <div className={cn(SECTION_HEADER_CLASS, 'phone:pt-3', SECTION_CONTENT_WIDTH)} data-testid={testId}>
+      <div data-titled-above={titledAbove ? '' : undefined} className={cn(SECTION_HEADER_CLASS, SECTION_CONTENT_WIDTH)} data-testid={testId}>
         <PageHeader
           title={
             place ? (
@@ -75,28 +78,23 @@ export function ShelfHead({
           crumb={phone ? place?.phoneTrail : crumb.length > 0 ? <CrumbSteps steps={crumb} /> : undefined}
           crumbClassName={phone ? 'text-[13px] leading-5' : 'max-md:hidden'}
           titleStart={place ? <SectionPlaceUp up={place.up} /> : titleStart}
-          titleEnd={
-            titleEnd || (phone && toolsAtEnd && tools) ? (
-              <>
-                {titleEnd}
-                {phone && toolsAtEnd ? tools : null}
-              </>
-            ) : undefined
-          }
+          titleEnd={titleEnd}
+          titleOnPhone={!titledAbove}
           action={action}
           actionInline
         />
+        {phone && toolsAtEnd && tools && <PhoneBarActions>{tools}</PhoneBarActions>}
         {!phone && <SectionToolRow className="mt-6 h-9 phone:hidden">{row}</SectionToolRow>}
         {places && (
           <div
-            className={cn('-mb-4 mt-4 min-w-0 phone:mt-4', !placesOnPhone && 'phone:hidden', (toolRowUnderPlaces || holdingRow) && 'phone:mb-0')}
+            className={cn('-mb-4 mt-4 min-w-0 phone:-mb-2', titledAbove && 'max-md:mt-0', !placesOnPhone && 'phone:hidden', (toolRowUnderPlaces || holdingRow) && 'phone:mb-0')}
             data-testid="shelf-head-places"
           >
             {places}
           </div>
         )}
-        {toolRowUnderPlaces && <SectionToolRow className={places && placesOnPhone ? 'mt-3' : 'mt-4'}>{row}</SectionToolRow>}
-        {holdingRow && <div aria-hidden data-testid="shelf-head-tools-held" className={cn('hidden h-11 phone:block', places && placesOnPhone ? 'mt-3' : 'mt-4')} />}
+        {toolRowUnderPlaces && <SectionToolRow className={toolRowGap}>{row}</SectionToolRow>}
+        {holdingRow && <div aria-hidden data-testid="shelf-head-tools-held" className={cn('hidden h-11 phone:block', toolRowGap)} />}
       </div>
       {pathPlace && (
         <div className={cn('shrink-0 px-4 md:px-8', SECTION_CONTENT_WIDTH)}>

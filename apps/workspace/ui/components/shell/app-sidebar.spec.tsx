@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, afterEach } from 'vitest'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useShellOverlays } from './shell-overlays'
-import { PhonePlaceProvider } from './phone-floating-bar'
+import { PhoneProjectProvider } from './phone-floating-bar'
 import { AppSidebar } from './app-sidebar'
 import { useRailSide } from './rail-side'
 import { recordRecentProject } from './recent-projects'
@@ -194,12 +194,13 @@ describe('AppSidebar - the phone’s floating buttons', () => {
   test('over a page: the menu, the place it is in and the search; no way back where the page has its own', () => {
     pathname = '/app/projects/p1/files'
     render(
-      <PhonePlaceProvider value="Project One">
+      <PhoneProjectProvider value="Project One">
         <AppSidebar {...baseProps} />
-      </PhonePlaceProvider>
+      </PhoneProjectProvider>
     )
     expect(within(bar()).getByTestId('phone-menu-button')).toHaveAttribute('aria-haspopup', 'dialog')
-    expect(within(bar()).getByTestId('phone-place')).toHaveTextContent('Project One')
+    expect(within(bar()).getByTestId('phone-place')).toHaveTextContent('DocumentsProject One')
+    expect(within(bar()).getByRole('button', { name: 'Documents Project One, open menu' })).toBeInTheDocument()
     expect(within(bar()).getByTestId('shell-search')).toBeInTheDocument()
     expect(within(bar()).queryByTestId('phone-back')).toBeNull()
   })
@@ -224,6 +225,13 @@ describe('AppSidebar - the phone’s floating buttons', () => {
     expect(within(bar()).getByRole('link', { name: 'Back to Project settings' })).toHaveAttribute('href', '/app/projects/p1/settings')
     await user.click(within(bar()).getByTestId('shell-search'))
     expect(useShellOverlays.getState().paletteOpen).toBe(true)
+  })
+
+  test('a page opened from anywhere has its own name and the way back in the bar', () => {
+    pathname = '/app/organization/budgets'
+    render(<AppSidebar {...baseProps} />)
+    expect(within(bar()).getByTestId('phone-place')).toHaveTextContent(/^Organization$/)
+    expect(within(bar()).getByTestId('phone-back')).toHaveAttribute('href', '/app')
   })
 
   test('a link followed in the drawer closes it', async () => {

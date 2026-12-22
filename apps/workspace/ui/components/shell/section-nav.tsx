@@ -191,7 +191,7 @@ function SectionNavLink({
       )}
       {/* Beside the rail in a narrow section (a tablet) the places keep their names and give up their glyphs: glyphs
           alone were four boxes to guess, and a strip that scrolled cut „Papierkorb“ off (review of 2026-11-10, finding 2). */}
-      <Icon className={cn('size-4 shrink-0', wordsOnPhone && 'phone:hidden', onTrack && 'md:@max-[44rem]/section:hidden')} aria-hidden />
+      <Icon className={cn('size-4 shrink-0', (wordsOnPhone || variant === 'strip') && 'phone:hidden', onTrack && 'md:@max-[44rem]/section:hidden')} aria-hidden />
       <span>{item.label}</span>
       {/* `null` is a count still on its way: its width is held (an invisible pill), so the tabs after it do not move
           when it lands. `undefined` is a tab without a count. */}
@@ -231,7 +231,7 @@ function SectionNavWord({
       replace
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'duration-quick focus-visible:ring-ring/60 relative inline-flex h-10 items-center justify-center gap-2 border-b-2 border-transparent text-sm transition-colors ease-out focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        'duration-quick focus-visible:ring-ring/60 relative inline-flex h-10 items-center justify-center gap-2 border-b-2 border-transparent text-sm transition-colors ease-out focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 before:absolute before:-inset-x-2 before:inset-y-0',
         active ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
       )}
     >

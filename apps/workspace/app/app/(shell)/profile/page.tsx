@@ -72,7 +72,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
       : t('account.noOrganization')
 
     return (
-      <ShellContent>
+      <ShellContent data-titled-above="">
         <BackLink
           className="touch-target mb-6"
           fallbackHref="/app"
@@ -154,7 +154,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
                 </CardTitle>
                 <CardDescription>{t('memory.description')}</CardDescription>
               </div>
-              <Button asChild variant="secondary" size="sm">
+              <Button asChild variant="secondary" size="sm" className="shrink-0">
                 <Link href="/app/memory" data-testid="profile-memory-link">
                   {t('memory.open')}
                 </Link>

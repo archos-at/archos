@@ -29,7 +29,7 @@ export default async function PlatformLayout({
     const tOrg = await getTranslations(organizationCopy)
 
     const shell = (body: React.ReactNode): JSX.Element => (
-      <ShellContent>
+      <ShellContent data-titled-above="">
         <BackLink className="mb-6" fallbackHref="/app" fallbackLabel={tOrg('backToApp')} />
         {body}
       </ShellContent>
@@ -53,7 +53,7 @@ export default async function PlatformLayout({
 
     return shell(
       <PlatformAccessProvider permissions={permissions}>
-        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+        <div className="flex flex-col gap-6 max-md:gap-3 lg:flex-row lg:gap-8">
           <div className="lg:w-52 lg:shrink-0">
             <PlatformNav />
           </div>

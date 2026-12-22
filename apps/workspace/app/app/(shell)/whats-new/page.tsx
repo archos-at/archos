@@ -20,7 +20,7 @@ export default async function WhatsNewPage({ searchParams }: WhatsNewPageProps):
     const list = localizeReleaseNotes(listReleaseNotes(parsed.success ? parsed.data : {}), locale)
 
     return (
-      <ShellContent>
+      <ShellContent data-titled-above="">
         <BackLink className="touch-target mb-6" fallbackHref="/app" fallbackLabel={t('backToApp')} />
         <PageHeader className="mb-8" title={t('title')} subtitle={t('subtitle')} />
         <WhatsNewList list={list} />
