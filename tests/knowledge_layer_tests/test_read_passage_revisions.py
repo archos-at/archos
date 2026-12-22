@@ -97,12 +97,6 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         assert "Statik_Index_A.pdf" in first and "Statik_Index_C.pdf" in first
         assert "Statik_Index_B.pdf" not in first
 
-    async def test_one_line_only_and_before_the_block(self, store):
-        out = await _read(document="Statik_Index_B.pdf", clause="2.1")
-
-        assert out.count(NOTICE) == 1
-        assert out.index(NOTICE) < out.index("\n[1] ")
-
     async def test_the_outline_of_an_older_revision_says_so_too(self, store):
         out = await _read(document="Statik_Index_B.pdf")
 
@@ -113,10 +107,28 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
 
         assert NOTICE not in out
 
-    async def test_a_file_nobody_replaced_reads_without_a_notice(self, store):
-        out = await _read(document="Brandschutz.pdf", clause="2.1")
 
-        assert NOTICE not in out
+class TestAnUnconfirmedNewerRevision:
+    @pytest.fixture
+    def listed(self, monkeypatch):
+        def listed(*docs):
+            async def documents(_collection):
+                return list(docs)
+
+            monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", documents)
+
+        return listed
+
+    async def test_the_older_sheet_says_that_a_newer_one_was_read(self, store, listed):
+        listed(_doc("Statik_Index_B.pdf"), _doc("Statik_Index_C.pdf"))
+        first = (await _read(document="Statik_Index_B.pdf", clause="2.1")).splitlines()[0]
+        assert first.startswith("A newer version was read:") and "Statik_Index_C.pdf" in first
+        assert "newer version" not in await _read(document="Statik_Index_C.pdf", clause="2.1")
+
+    async def test_weekly_minutes_say_nothing_of_each_other(self, store, listed):
+        listed(_doc("Protokoll_2026-01-10.pdf"), _doc("Protokoll_2026-01-17.pdf"))
+        out = await _read(document="Protokoll_2026-01-10.pdf", clause="2.1")
+        assert "Protokoll_2026-01-17.pdf" not in out and "version" not in out.splitlines()[0]
 
 
 class TestTheNoticeKeepsTheBlockReadable:

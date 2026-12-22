@@ -1,0 +1,10 @@
+---
+# area: collaboration
+# date: 2026-12-22
+fixes:
+  - >
+    The inbox no longer says everything is done while news is still unread.
+    It says how many items are unread and leads to them.
+  - >
+    An upload in which no file arrived no longer reports in the inbox that it
+    has been read.

@@ -2,9 +2,9 @@ import { buildProjectBriefView } from '@/lib/project-profile/brief-view'
 import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { cadChange, cadCheck, cadRead, cadShow } from './cad'
-import { type Row, day, isEmpty, oneLine, quotedWord } from './cell'
+import { type Row, day, isEmpty, oneLine, plain, quotedWord } from './cell'
 import type { Section } from './page'
-import { moreFollow, words } from './shape'
+import { moreFollow, sharedInLead, words } from './shape'
 import { type Column, recordsIn, table } from './table'
 
 export interface Layout {
@@ -72,6 +72,12 @@ const INBOX_COLUMNS = [
   dayColumn('when', 'updatedAt'),
 ]
 
+function unconfirmedNewer(newest: unknown): string | null {
+  const standing = at(newest, 'standing')
+  if (standing !== 'open' && standing !== 'unclear') return null
+  return [at(newest, 'id'), at(newest, 'index'), standing === 'unclear' ? 'unclear' : null].filter((part) => !isEmpty(part)).join(' ')
+}
+
 const DOCUMENT_COLUMNS = [
   column('id'),
   column('name', ['displayName', 'filename']),
@@ -81,6 +87,7 @@ const DOCUMENT_COLUMNS = [
   column('read', 'status'),
   column('version', 'versionState'),
   column('replaced by', 'revision', (row) => at(at(row.revision, 'supersededBy'), 'id')),
+  column('newer, unconfirmed', 'revision', (row) => unconfirmedNewer(at(row.revision, 'newest'))),
   dayColumn('added', 'createdAt'),
   column('about', 'summary'),
 ]
@@ -167,6 +174,38 @@ const MARK_COLUMNS = [
   column('replies', 'replies', (row) => recordsIn(row.replies).length || null),
 ]
 
+const projectIssues: Chosen = (body) =>
+  Array.isArray(body.marks)
+    ? {
+        noun: 'issues',
+        total: totalOf(body),
+        rows: [...recordsIn(body.issues).map((issue) => ({ ...issue, documentName: 'none, from an answer: issue-get view project-one' })), ...recordsIn(body.marks)],
+        columns: MARK_COLUMNS,
+        more: moreFollow(body),
+      }
+    : null
+
+const projectIssue: Chosen = (body) => {
+  if (!isRecord(body.issue)) return null
+  const answer = at(body.answer, 'content')
+  const replies = recordsIn(body.replies).map((reply) => `${reply.byAgent === true ? 'The agent for ' : ''}${String(reply.createdByName ?? 'someone')}, ${String(reply.createdAt)}: ${String(reply.body)}`)
+  const conversationId = at(body.chat, 'conversationId')
+  return {
+    noun: 'issue',
+    rows: [body.issue],
+    columns: MARK_COLUMNS,
+    facts: [
+      body.canChange === true ? 'The person may change it.' : 'The person may only read it.',
+      typeof conversationId === 'string' ? `The answer stands in conversation ${conversationId}.` : 'The person may not open the conversation the answer stands in.',
+    ],
+    notes: body.answerWithheld === true ? ['The answer cites a file the person may not open, so it is withheld.'] : [],
+    sections: [
+      ...(typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : []),
+      ...(replies.length > 0 ? [{ lead: 'Its replies, oldest first:', blocks: replies }] : []),
+    ],
+  }
+}
+
 const RELEASE_COLUMNS = [column('week'), column('area'), column('kind', 'section'), column('text')]
 
 const ENGLISH = 'en'
@@ -193,9 +232,13 @@ const SEARCH_COLUMNS = [
   column('projectId'),
   column('plan', ['planNumber', 'planIndex'], (row) => [row.planNumber, row.planIndex].filter((part) => !isEmpty(part)).join(' ')),
   column('replaced', 'superseded', (row) => (row.superseded === true ? 'yes' : null)),
+  column('newer, unconfirmed', 'newest', (row) => (row.superseded === true ? null : unconfirmedNewer(row.newest))),
   dayColumn('added', 'uploadedAt'),
   column('matching words', ['passage', 'excerpt'], (row) => at(row.passage, 'text') ?? row.passage ?? (row.name === undefined ? null : row.excerpt)),
 ]
+
+const nearestSpelling = (body: Row): string[] =>
+  typeof body.suggestion === 'string' ? [`Nothing matched; „${body.suggestion}“ is the nearest spelling that does.`] : []
 
 const search: Chosen = (body) => {
   if (!isRecord(body.sections)) return null
@@ -213,8 +256,16 @@ const search: Chosen = (body) => {
     more: next.length > 0,
     facts: [
       ...(totals.length > 1 ? [`By kind: ${totals.map(({ kind, total }) => `${kind} ${total}`).join(', ')}.`] : []),
-      ...(typeof body.unread === 'number' && body.unread > 0 ? [`${body.unread} documents were not read, so their text was not searched.`] : []),
-      ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
+      ...(typeof body.withoutDetails === 'number' && body.withoutDetails > 0
+        ? [`${body.withoutDetails} documents have no type, parties or references recorded yet: filters and counts on those leave them out.`]
+        : []),
+      ...(typeof body.stillReading === 'number' && body.stillReading > 0
+        ? [`${body.stillReading} documents are still being read: only their names were searched.`]
+        : []),
+      ...nearestSpelling(body),
+      ...(body.contentFailed === true
+        ? ['The search inside the documents is not answering right now: only names and recorded details were searched. Say that, never that nothing is there, and ask again later.']
+        : body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,
     ...(isEmpty(body.facets) ? {} : { aside: ['facets'] }),
@@ -265,6 +316,23 @@ const recentColumns = [
   column('type', 'contentType'),
 ]
 
+function titled(rows: readonly Row[], columns: readonly Column[], title: string): Section {
+  return sharedInLead(table(rows, columns, `${title} (${rows.length}):`))
+}
+
+function unconfirmedValues(profile: Row): string[] {
+  if (!isRecord(profile.assumptions)) return []
+  return Object.entries(profile.assumptions).flatMap(([key, held]) =>
+    isRecord(held) && !isEmpty(held.value) ? [`${words(key)} ${oneLine(plain(held.value))}`] : [],
+  )
+}
+
+function courseOf(lifecycle: unknown): string[] {
+  if (!isRecord(lifecycle)) return []
+  const { outcome, startedOn, endedOn } = lifecycle
+  return Object.entries({ outcome, started: startedOn, ended: endedOn }).flatMap(([name, value]) => (isEmpty(value) ? [] : [`${name} ${plain(value)}`]))
+}
+
 const overview: Chosen = (body) => {
   const profile = body.profile
   const display = body.profileDisplay
@@ -281,7 +349,9 @@ const overview: Chosen = (body) => {
         }))
       : stored.map((fact) => ({ label: fact.label, value: fact.value, source: '–' }))
   const facts: string[] = []
-  if (typeof body.status === 'string') facts.push(`Status: ${body.status}.`)
+  if (typeof body.status === 'string') facts.push(`Status: ${[body.status, ...courseOf(body.lifecycle)].join(', ')}.`)
+  const unconfirmed = unconfirmedValues(profile)
+  if (unconfirmed.length > 0) facts.push(`Waiting for confirmation: ${unconfirmed.join('; ')}.`)
   const count = typeof body.documentCount === 'number' ? body.documentCount : undefined
   if (count !== undefined) {
     const size = typeof body.totalFileSize === 'number' ? `, ${byteSize(body.totalFileSize)}` : ''
@@ -292,9 +362,9 @@ const overview: Chosen = (body) => {
   const missing = Array.isArray(display.missingInfo)
     ? display.missingInfo.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
     : []
-  if (missing.length > 0) facts.push(`Missing info: ${missing.join('; ')}.`)
+  if (missing.length > 0) facts.push(`Missing info: ${missing.map(oneLine).join('; ')}.`)
   const recent = recordsIn(body.recentDocuments)
-  const sections: Section[] = recent.length > 0 ? [table(recent, recentColumns, `Recent documents (${recent.length}):`).section] : []
+  const sections: Section[] = recent.length > 0 ? [titled(recent, recentColumns, 'Recent documents')] : []
   return {
     noun: 'key facts',
     rows,
@@ -308,9 +378,10 @@ const overview: Chosen = (body) => {
 function outcomeText(label: string, value: unknown): string | null {
   if (!isRecord(value)) return null
   const missing = Array.isArray(value.missing) ? value.missing.map(String) : []
+  const possible = Array.isArray(value.possible) ? value.possible.map(String) : []
   const grade = value.value === null || value.value === undefined ? 'undetermined' : `class ${String(value.value)}`
   const kind = value.highRise === true ? ' (high-rise)' : value.applicable === false ? ' (not applicable)' : ''
-  return `${label}: ${grade}${kind}${missing.length > 0 ? `; missing ${missing.join(', ')}` : ''}.`
+  return `${label}: ${grade}${kind}${missing.length > 0 ? `; missing ${missing.join(', ')}` : ''}${possible.length > 0 ? `; possible ${possible.join(', ')}` : ''}.`
 }
 
 const CONTESTED_COLUMNS = [
@@ -342,6 +413,7 @@ const classification: Chosen = (body) => {
   if (!('planned' in body) || !('requests' in body) || !('classification' in body)) return null
   const status = String(body.status ?? 'evaluated')
   const facts: string[] = []
+  if (isRecord(body.gate) && typeof body.gate.reason === 'string') facts.push(`Why: ${oneLine(body.gate.reason)}`)
   const planned = outcomeText('Planned', body.planned)
   if (planned) facts.push(planned)
   const existing = outcomeText('Existing', body.existing)
@@ -373,7 +445,7 @@ const classification: Chosen = (body) => {
   const sections: Section[] = []
   if (requests.length > 0) {
     sections.push(
-      table(
+      titled(
         requests.map((request) => ({
           missing: Array.isArray(request.factKeys) ? request.factKeys.join(', ') : '',
           document: request.document,
@@ -384,12 +456,12 @@ const classification: Chosen = (body) => {
             .join('; '),
         })),
         REQUEST_COLUMNS,
-        `Requests (${requests.length}):`
-      ).section
+        'Requests'
+      )
     )
   }
-  if (contestedRows.length > 0) sections.push(table(contestedRows, CONTESTED_COLUMNS, `Contested inputs (${contestedRows.length}):`).section)
-  if (variants.length > 0) sections.push(table(variants, VARIANT_COLUMNS, `Document variants (${variants.length}):`).section)
+  if (contestedRows.length > 0) sections.push(titled(contestedRows, CONTESTED_COLUMNS, 'Contested inputs'))
+  if (variants.length > 0) sections.push(titled(variants, VARIANT_COLUMNS, 'Document variants'))
   return {
     noun: 'classification inputs',
     rows: [],
@@ -398,6 +470,23 @@ const classification: Chosen = (body) => {
     facts,
     sections,
   }
+}
+
+const INVITATION_COLUMNS = [column('email'), column('role', 'roleSlug'), dayColumn('valid until', 'expiresAt')]
+
+const QUOTE_COLUMNS = [
+  column('cited as', 'numbers', (row) => (Array.isArray(row.numbers) ? row.numbers.join(', ') : undefined)),
+  column('verdict'),
+  column('page'),
+  column('quote'),
+  column('document', 'name'),
+  column('documentId'),
+  column('link', 'url'),
+]
+
+const checkedQuotes: Chosen = (body) => {
+  const rows = recordsIn(at(body.answer, 'sources'))
+  return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
 }
 
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
@@ -412,8 +501,9 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) =>
     factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]),
   ),
-  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS),
+  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: nearestSpelling(body) })),
   'workspace-search': search,
+  'passage-check': checkedQuotes,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
   'knowledge-base-get': list('files', 'files', CORPUS_COLUMNS, (body) => factLine('In the shared knowledge', counted(body.summary))),
   'norm-list': list('norms', 'norms', NORM_COLUMNS),
@@ -421,6 +511,10 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'base-knowledge-list': list('entries', 'base knowledge entries', BASE_KNOWLEDGE_COLUMNS),
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS),
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
-  'project-annotation-list': list('marks', 'issues', MARK_COLUMNS),
+  'project-annotation-list': projectIssues,
+  'project-issue-get': projectIssue,
+  'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
+  'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

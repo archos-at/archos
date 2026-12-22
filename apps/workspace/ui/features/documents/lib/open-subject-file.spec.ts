@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileItem } from '../file-types'
 import { useFilePreviewStore } from '../stores/file-preview-store'

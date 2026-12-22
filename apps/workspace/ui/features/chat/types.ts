@@ -49,6 +49,7 @@ export type ErrorCode =
   | 'connection.server_incompatible'
   | 'auth.session_expired'
   | 'auth.unauthorized'
+  | 'auth.access_lost'
   | 'agent.response_failed'
   | 'agent.response_interrupted'
   | 'agent.no_response'
@@ -111,6 +112,7 @@ export interface ChatMessage {
   enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   answerExcerpt?: AnswerExcerpt
+  replacesMessageId?: string
   cards?: (AnswerCard | undefined)[]
   cardInteractions?: CardInteractions
   authorUserId?: string | null
@@ -164,6 +166,7 @@ export interface Conversation {
   contentLocked?: boolean
   withheldFrom?: string
   temporary?: boolean
+  startedByAgent?: boolean
   shared?: boolean
   enabledDataSourceIds?: string[]
 }

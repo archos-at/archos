@@ -31,7 +31,7 @@ export interface SectionNavProps {
   pathname?: string
   track?: boolean
   words?: boolean
-  compactOnPhone?: boolean
+  wordsOnPhone?: boolean
   'data-testid'?: string
 }
 
@@ -51,7 +51,7 @@ export function SectionNav({
   pathname: pathnameOverride,
   track = false,
   words = false,
-  compactOnPhone = false,
+  wordsOnPhone = false,
   'data-testid': testId,
 }: SectionNavProps): JSX.Element {
   const currentPathname = usePathname()
@@ -68,7 +68,7 @@ export function SectionNav({
         className={cn(orientation === 'rail' && 'lg:hidden')}
         track={track}
         words={words}
-        compactOnPhone={compactOnPhone}
+        wordsOnPhone={wordsOnPhone}
       />
 
       {/* Desktop: a sticky rail beside the content. */}
@@ -98,7 +98,7 @@ export function SectionStrip({
   className,
   track = false,
   words = false,
-  compactOnPhone = false,
+  wordsOnPhone = false,
 }: {
   label: string
   items: readonly SectionNavItem[]
@@ -107,7 +107,7 @@ export function SectionStrip({
   className?: string
   track?: boolean
   words?: boolean
-  compactOnPhone?: boolean
+  wordsOnPhone?: boolean
 }): JSX.Element {
   const pathname = usePathname()
   const stripRef = useRef<HTMLDivElement>(null)
@@ -134,7 +134,7 @@ export function SectionStrip({
                 active={isActive(item.href)}
                 pillId={pillId}
                 variant={words ? 'words' : track ? 'track' : 'strip'}
-                compactOnPhone={compactOnPhone}
+                wordsOnPhone={wordsOnPhone}
               />
             </li>
           ))}
@@ -149,16 +149,16 @@ function SectionNavLink({
   active,
   pillId,
   variant,
-  compactOnPhone = false,
+  wordsOnPhone = false,
 }: {
   item: SectionNavItem
   active: boolean
   pillId: string
-  compactOnPhone?: boolean
+  wordsOnPhone?: boolean
   variant: 'strip' | 'track' | 'rail' | 'words'
 }): JSX.Element {
   const Icon = item.icon
-  if (variant === 'words') return <SectionNavWord item={item} active={active} pillId={pillId} compactOnPhone={compactOnPhone} />
+  if (variant === 'words') return <SectionNavWord item={item} active={active} pillId={pillId} wordsOnPhone={wordsOnPhone} />
   const onTrack = variant === 'track'
   return (
     <Link
@@ -166,9 +166,8 @@ function SectionNavLink({
       replace
       aria-current={active ? 'page' : undefined}
       data-focus-inset={onTrack ? '' : undefined}
-      title={compactOnPhone && !active ? item.label : undefined}
       className={cn(
-        'duration-quick focus-visible:ring-ring/60 relative isolate items-center rounded-control text-sm transition-colors ease-out focus-visible:outline-none focus-visible:ring-2',
+        'duration-quick focus-visible:ring-ring/60 relative isolate items-center rounded-control text-sm transition-colors ease-out focus-visible:ring-2',
         onTrack ? 'focus-visible:ring-inset' : 'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         variant === 'rail'
           ? 'flex gap-2 px-3 py-2 pointer-coarse:min-h-11'
@@ -192,9 +191,8 @@ function SectionNavLink({
       )}
       {/* Beside the rail in a narrow section (a tablet) the places keep their names and give up their glyphs: glyphs
           alone were four boxes to guess, and a strip that scrolled cut „Papierkorb“ off (review of 2026-11-10, finding 2). */}
-      <Icon className={cn('size-4 shrink-0', onTrack && 'md:@max-[44rem]/section:hidden')} aria-hidden />
-      {/* A phone names only the open place. */}
-      <span className={cn(compactOnPhone && !active && 'phone:sr-only')}>{item.label}</span>
+      <Icon className={cn('size-4 shrink-0', wordsOnPhone && 'phone:hidden', onTrack && 'md:@max-[44rem]/section:hidden')} aria-hidden />
+      <span>{item.label}</span>
       {/* `null` is a count still on its way: its width is held (an invisible pill), so the tabs after it do not move
           when it lands. `undefined` is a tab without a count. */}
       {item.count === null && (
@@ -219,12 +217,12 @@ function SectionNavWord({
   item,
   active,
   pillId,
-  compactOnPhone,
+  wordsOnPhone,
 }: {
   item: SectionNavItem
   active: boolean
   pillId: string
-  compactOnPhone: boolean
+  wordsOnPhone: boolean
 }): JSX.Element {
   const Icon = item.icon
   return (
@@ -232,9 +230,8 @@ function SectionNavWord({
       href={item.href}
       replace
       aria-current={active ? 'page' : undefined}
-      title={compactOnPhone && !active ? item.label : undefined}
       className={cn(
-        'duration-quick focus-visible:ring-ring/60 relative inline-flex h-10 items-center justify-center gap-2 border-b-2 border-transparent text-sm transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        'duration-quick focus-visible:ring-ring/60 relative inline-flex h-10 items-center justify-center gap-2 border-b-2 border-transparent text-sm transition-colors ease-out focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 pointer-coarse:min-w-11',
         active ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
       )}
     >
@@ -247,8 +244,8 @@ function SectionNavWord({
           transition={springGlide}
         />
       )}
-      <Icon className="size-4 shrink-0" aria-hidden />
-      <span className={cn(compactOnPhone && !active && 'phone:sr-only')}>{item.label}</span>
+      <Icon className={cn('size-4 shrink-0', wordsOnPhone && 'phone:hidden')} aria-hidden />
+      <span>{item.label}</span>
       {item.count === null && (
         <CountPill tone="muted" aria-hidden>
           <span className="invisible before:content-['8']" />

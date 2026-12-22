@@ -1,3 +1,4 @@
+import type { NewChat } from '../lib/unsaved-chats'
 import type { StateCreator } from 'zustand'
 import type { LinkAsk, ServerSideListing } from './server-sides'
 import type {
@@ -37,6 +38,7 @@ export type SessionsSlice = {
   linkAsks: Record<string, LinkAsk>
 
   pendingMessagesFor: string | null
+  draftsStarted: number
 
   setPendingMessagesFor: (conversationId: string | null) => void
 
@@ -64,6 +66,8 @@ export type SessionsSlice = {
   _awaitServerAnswer: (conversationId: string, afterUserMessageId: string) => Promise<RecoveryOutcome>
   hasAnyBusySession: () => boolean
   _ensureConversationExists: () => Promise<void>
+  _createUnsavedChat: (conversationId: string, chat: NewChat) => Promise<void>
+  _forgetGoneConversation: (conversationId: string, unsavedQuestion: string | null) => boolean
   _appendMessage: (message: ChatMessage, conversationId?: string) => Promise<void>
   _persistCardInteractions: (
     conversationId: string,
@@ -139,6 +143,7 @@ export const initialSessionsState = {
   serverSides: {} as Record<string, ServerSideListing>,
   linkAsks: {} as Record<string, LinkAsk>,
   pendingMessagesFor: null as string | null,
+  draftsStarted: 0,
 }
 
 export const createSessionsSlice: StateCreator<
@@ -153,6 +158,15 @@ export const createSessionsSlice: StateCreator<
   ...createConversationPersistenceSlice(set, get, store),
   ...createAnswerRecoverySlice(set, get, store),
   ...createConversationMetadataSlice(set, get, store),
+
+  _forgetGoneConversation: (conversationId: string, unsavedQuestion: string | null) => {
+    const wasOpen = get().currentConversation?.id === conversationId
+    const typedSince = get().getComposerDraft(conversationId).trim()
+    forgetErasedConversations(set, get, [conversationId], 'forgetGoneConversation')
+    const unsent = [unsavedQuestion, typedSince].filter(Boolean).join('\n\n')
+    if (wasOpen && unsent) get().replaceComposerText(unsent)
+    return wasOpen
+  },
 
   deleteConversation: async (conversationId: string) => {
     const conversationsClient = await getConversationsClient()

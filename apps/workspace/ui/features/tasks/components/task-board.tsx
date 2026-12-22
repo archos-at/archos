@@ -57,58 +57,60 @@ export function TaskBoard({ tasks, lastRunOf, loading, canManage, onSelect, onRe
     </section>
   )
 
-  return (
-    <div ref={frameRef}>
-      {loading ? (
-        <div className="listing-container px-4 pt-6 md:px-8" aria-hidden="true">
-          <div className={SHEET}>
-            {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="border-hairline border-b px-3 py-2.5 last:border-b-0">
-                <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="mt-1.5 h-3 w-1/4" />
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <nav className="listing-container flex flex-col gap-6 px-4 pb-8 pt-6 md:px-8" aria-label={t('places.tasks')} data-testid="task-board">
-          {tasks.length === 0 ? (
-            <div className="flex flex-col gap-1" data-testid="task-board-empty">
-              <p className="text-name">{t('board.empty')}</p>
-              <p className="text-meta text-muted-foreground">{t('board.emptyHint')}</p>
+  if (loading) {
+    return (
+      <div className="listing-container px-4 pt-6 md:px-8" aria-hidden="true" data-testid="task-board-loading">
+        <div className={SHEET}>
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="border-hairline border-b px-3 py-2.5 last:border-b-0">
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="mt-1.5 h-3 w-1/4" />
             </div>
-          ) : (
-            <>
-              <TaskBoardUpcoming tasks={tasks} onSelect={onSelect} />
-              {pinned.length > 0 &&
-                group(
-                  <>
-                    <Pin className="size-3" aria-hidden />
-                    {t('board.pinned')}
-                  </>,
-                  pinned,
-                  'task-board-pinned',
-                )}
-              {rest.length > 0 && group(t('board.all'), rest, 'task-board-all')}
-            </>
-          )}
-          {onSelectRuns && (
-            <button
-              type="button"
-              onClick={onSelectRuns}
-              className={cn(SHEET, 'hover:bg-sheet-hover flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left transition-colors duration-snap ease-out')}
-              data-testid="task-board-runs"
-            >
-              <History className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-name">{t('board.allRuns')}</span>
-                <span className="text-meta text-muted-foreground">{t('board.allRunsHint')}</span>
-              </span>
-              <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
-            </button>
-          )}
-        </nav>
-      )}
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div key="settled" ref={frameRef}>
+      <nav className="listing-container flex flex-col gap-6 px-4 pb-8 pt-6 md:px-8" aria-label={t('places.tasks')} data-testid="task-board">
+        {tasks.length === 0 ? (
+          <div className="flex flex-col gap-1" data-testid="task-board-empty">
+            <p className="text-name">{t('board.empty')}</p>
+            <p className="text-meta text-muted-foreground">{t('board.emptyHint')}</p>
+          </div>
+        ) : (
+          <>
+            <TaskBoardUpcoming tasks={tasks} onSelect={onSelect} />
+            {pinned.length > 0 &&
+              group(
+                <>
+                  <Pin className="size-3" aria-hidden />
+                  {t('board.pinned')}
+                </>,
+                pinned,
+                'task-board-pinned',
+              )}
+            {rest.length > 0 && group(t('board.all'), rest, 'task-board-all')}
+          </>
+        )}
+        {onSelectRuns && (
+          <button
+            type="button"
+            onClick={onSelectRuns}
+            className={cn(SHEET, 'hover:bg-sheet-hover flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left transition-colors duration-snap ease-out')}
+            data-testid="task-board-runs"
+          >
+            <History className="text-muted-foreground size-4 shrink-0" aria-hidden />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-name">{t('board.allRuns')}</span>
+              <span className="text-meta text-muted-foreground">{t('board.allRunsHint')}</span>
+            </span>
+            <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          </button>
+        )}
+      </nav>
     </div>
   )
 }
@@ -130,7 +132,7 @@ function TaskBoardRow({
   const tj = useTranslations(jobsCopy)
   const { locale } = useLocale()
   const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null).length
-  const documents = task.grounding?.documents.length ?? 0
+  const documents = (task.grounding?.documents.length ?? 0) + (task.grounding?.hiddenDocuments ?? 0)
   const guidelines = task.grounding?.guidelines.length ?? 0
   const basis = task.grounding
     ? [

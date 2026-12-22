@@ -134,4 +134,16 @@ export const drawingReviewOperations = [
     body: alignByPointsRequestSchema,
     load: () => import('@/app/api/documents/[id]/review/changes/align/route'),
   },
+  {
+    name: 'revision-compare-again',
+    domain: 'review',
+    summary: 'Compare a drawing with its earlier revision again',
+    description:
+      'When the comparison broke off, could not read a page, or never came: runs it again in the background. Refused with 409 ' +
+      'when it ended with an answer or the drawing has no earlier revision. `queued` is false when a run is waiting already.',
+    method: 'POST',
+    path: '/api/documents/[id]/review/changes/again',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/review/changes/again/route'),
+  },
 ] as const satisfies readonly AgentOperation[]

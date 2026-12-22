@@ -23,7 +23,6 @@ export interface ShelfHeadProps {
   placesOnPhone?: boolean
   action?: ReactNode
   titleStart?: ReactNode
-  titleStartClassName?: string
   titleEnd?: ReactNode
   'data-testid'?: string
 }
@@ -41,14 +40,13 @@ export function ShelfHead({
   placesOnPhone = true,
   action,
   titleStart,
-  titleStartClassName,
   titleEnd,
   'data-testid': testId = 'shelf-head',
 }: ShelfHeadProps): JSX.Element {
   const place = phone ? reached : null
   // On a phone the search row stands under the places: they keep their own height, or the tab's rule lands on the field.
   const toolRowUnderPlaces = phone && tools != null && !toolsAtEnd
-  const holdingRow = toolsPending && tools == null
+  const holdingRow = tools == null ? toolsPending : !phone && !toolsAtEnd
   const pathPlace = phone ? null : reached
   const row = toolsAtEnd ? (
     <div className="ml-auto flex shrink-0 items-center">{tools}</div>
@@ -76,7 +74,6 @@ export function ShelfHead({
           titleAside={place?.count && <span className="text-muted-foreground text-[13px] leading-5 tabular-nums phone:hidden" data-testid="page-header-count">{place.count}</span>}
           crumb={phone ? place?.phoneTrail : crumb.length > 0 ? <CrumbSteps steps={crumb} /> : undefined}
           crumbClassName={phone ? 'text-[13px] leading-5' : 'max-md:hidden'}
-          titleStartClassName={place ? undefined : titleStartClassName}
           titleStart={place ? <SectionPlaceUp up={place.up} /> : titleStart}
           titleEnd={
             titleEnd || (phone && toolsAtEnd && tools) ? (

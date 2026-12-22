@@ -136,7 +136,7 @@ async def list_data_sources() -> DataSourcesResponse:
     try:
         from knowledge_layer.vision_credentials import vlm_configured
 
-        vlm_available = vlm_configured()
+        vlm_available = await asyncio.to_thread(vlm_configured)
     except Exception:  # noqa: BLE001 — capability probe must never break the listing
         logger.warning("VLM capability probe failed; reporting vlm_available=False", exc_info=True)
         vlm_available = False

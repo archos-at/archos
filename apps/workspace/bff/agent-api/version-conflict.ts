@@ -74,7 +74,7 @@ function currentVersion(body: Held): Current | null {
 }
 
 function currentIssue(body: Held): Current | null {
-  const issue = recordIn(body.annotation)
+  const issue = recordIn(body.annotation ?? body.issue)
   if (typeof issue.status !== 'string') return null
   const closer = typeof issue.closedByName === 'string' ? `, by ${issue.closedByName}` : ''
   return { version: issue.status, changed: `status${closer}${at(issue.closedAt ?? issue.updatedAt)}, now ${issue.status}` }
@@ -112,6 +112,7 @@ export const VERSION_GUARDS: Readonly<Record<string, VersionGuard>> = {
   'document-version-reject': VERSION,
   'document-version-request-changes': VERSION,
   'annotation-update': { field: 'expectedStatus', noun: 'the issue', read: 'annotation-get', current: currentIssue },
+  'project-issue-update': { field: 'expectedStatus', noun: 'the issue', read: 'project-issue-get', current: currentIssue },
   'document-room-update': ROOM,
   'document-room-correction-revert': ROOM,
   'platform-skill-update': SKILL,

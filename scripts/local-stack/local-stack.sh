@@ -14,13 +14,12 @@
 #   local-stack.sh smoke            the browser check: anna adds a memory note, bert sees none
 #   local-stack.sh smoke-ask        the chat path: anna asks in a project as the office MCP does, and it must answer
 #   local-stack.sh explore <path>   Bombadil explores from <path> as anna and checks bombadil/spec.ts (explore.sh)
+#   local-stack.sh measure [path…]  layout shift, LCP, axe and overflow of the main pages, desktop and phone, against a budget
 #   local-stack.sh previews         only `next dev`, for the /dev/* previews and screenshots (no database, no backend)
 #
 # Postgres 16 (server binaries), Redis, the UI (`next dev` behind server.js) and
 # the backend in its two roles (`api`, `chat`), plus fake-workos.mjs, a test
-# double of the WorkOS API. Settings and ports: defaults.sh. What it is for,
-# what it leaves out and what to do when it breaks:
-# docs/contributing/local-stack.md.
+# double of the WorkOS API. Settings and ports: defaults.sh.
 set -euo pipefail
 
 # shellcheck source-path=SCRIPTDIR source=defaults.sh
@@ -265,6 +264,7 @@ ui_up() {
   echo dev >"$RUN_DIR/ui-mode"
   if ! running next; then
     next_lock_free
+    fresh_dev_build
     # What `bun run dev:next` does before it starts, without its fixed port.
     say "ui: staging pdf.js, Excalidraw, view libraries and MCP app assets"
     (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
@@ -296,22 +296,36 @@ ui_up_production() {
       die "the production build failed; its log is $LOG_DIR/build.log"
   fi
   echo production >"$RUN_DIR/ui-mode"
+  running gateway || echo "${LOCAL_STACK_FLAGS:-}" >"$RUN_DIR/flags"
   start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" NODE_ENV=production LOCAL_STACK_UI_MODE=production \
     PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
     node server.js
 }
 
+# Turbopack's dev cache written under another commit, or while files vanished,
+# keeps signalling changed modules: the page then reloads itself every second.
+fresh_dev_build() {
+  local build="$LOCAL_STACK_UI_DIR/.next/dev" stamp head
+  stamp="$build/checkout"
+  head="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo none)"
+  if [ -d "$build" ] && [ "$(cat "$stamp" 2>/dev/null)" != "$head" ]; then
+    say "next dev: dropping $build, built at another commit"
+    rm -rf "$build"
+  fi
+  mkdir -p "$build"
+  echo "$head" >"$stamp"
+}
+
 # Every prerequisite of `next dev`, each refused with its fix before anything starts.
 ui_preflight() {
-  [ -d "$LOCAL_STACK_UI_DIR/node_modules/next" ] ||
-    die "no node_modules in $LOCAL_STACK_UI_DIR (a fresh worktree has none). Fix: task workspace:install"
+  node "$LOCAL_STACK_UI_DIR/scripts/check-install.mjs" || exit 1
   local free_mb
   free_mb=$(df -Pm "$LOCAL_STACK_UI_DIR" | awk 'NR==2 {print $4}')
   if [ -n "$free_mb" ] && [ "$free_mb" -lt "$LOCAL_STACK_MIN_FREE_MB" ]; then
     die "only ${free_mb} MB free under $LOCAL_STACK_UI_DIR, ${LOCAL_STACK_MIN_FREE_MB} MB needed: Turbopack's dev cache fails with ENOSPC and every page answers 500. Fix: free disk (rm -rf $LOCAL_STACK_UI_DIR/.next is yours to drop; other checkouts' .next and node_modules are the usual weight)"
   fi
   if ! grep -q "agentUpgrade: false" "$LOCAL_STACK_UI_DIR/next.config.ts"; then
-    die "next.config.ts lacks experimental.agentUpgrade: false. Under a coding agent next dev then exits 1 after printing an upgrade notice. Fix: restore it (docs/contributing/gotchas.md)"
+    die "next.config.ts lacks experimental.agentUpgrade: false. Under a coding agent next dev then exits 1 after printing an upgrade notice. Fix: restore it"
   fi
 }
 
@@ -323,6 +337,7 @@ cmd_previews() {
   claim_port previews "$LOCAL_STACK_PREVIEW_PORT"
   if ! running previews; then
     next_lock_free
+    fresh_dev_build
     say "previews: staging pdf.js, Excalidraw, view libraries and MCP app assets"
     (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
       bun run build:mcp-apps) >>"$LOG_DIR/previews.log" 2>&1
@@ -471,6 +486,25 @@ cmd_explore() {
     LOCAL_STACK_EXPLORE_DIR="$LOCAL_STACK_DIR/explore" bash "$STACK_SCRIPTS/explore.sh" "$@"
 }
 
+cmd_measure() {
+  [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] ||
+    die "measure needs the production UI: next dev compiles while it is measured. Fix: task local:down, then LOCAL_STACK_FLAGS=$LOCAL_STACK_MEASURE_FLAGS LOCAL_STACK_UI_MODE=production task local:up"
+  local flag flags
+  flags="$(cat "$RUN_DIR/flags" 2>/dev/null || true)"
+  for flag in ${LOCAL_STACK_MEASURE_FLAGS//,/ }; do
+    case ",$flags," in *",$flag,"*) ;; *)
+      die "measure opens pages behind the flag $flag, and the stack runs without it. Fix: task local:down, then LOCAL_STACK_FLAGS=$LOCAL_STACK_MEASURE_FLAGS LOCAL_STACK_UI_MODE=production task local:up" ;;
+    esac
+  done
+  export LOCAL_STACK_FLAGS="$flags"
+  local db=("$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app -qAtX -v ON_ERROR_STOP=1)
+  "${db[@]}" -f "$STACK_SCRIPTS/seed-office.sql"
+  env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_COOKIE="$(cmd_session anna)" \
+    LOCAL_STACK_MEASURE_PROJECT="$("${db[@]}" -c "SELECT id FROM projects WHERE name = 'Messprojekt Lindengasse'")" \
+    LOCAL_STACK_MEASURE_EMPTY_PROJECT="$("${db[@]}" -c "SELECT id FROM projects WHERE name = 'Sanierung Amtshaus'")" \
+    LOCAL_STACK_MEASURE_DIR="$LOCAL_STACK_DIR/measure" node "$STACK_SCRIPTS/measure.cjs" "$@"
+}
+
 command=${1:-}
 shift || true
 case "$command" in
@@ -486,6 +520,7 @@ case "$command" in
   smoke) cmd_smoke ;;
   smoke-ask) cmd_smoke_ask "$@" ;;
   explore) cmd_explore "$@" ;;
+  measure) cmd_measure "$@" ;;
   previews) cmd_previews ;;
-  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

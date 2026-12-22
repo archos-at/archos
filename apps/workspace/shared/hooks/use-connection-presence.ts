@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useOffline } from 'next/offline'
 
 export type ConnectionPresence = 'connected' | 'reconnecting' | 'offline'
 
@@ -152,6 +153,14 @@ export function useConnectionPresence(
     window.addEventListener(CHECK_EVENT, check)
     return () => window.removeEventListener(CHECK_EVENT, check)
   }, [enablePing, runPing])
+
+  const jumpIsHeld = useOffline()
+  const seenHeldRef = useRef(jumpIsHeld)
+  useEffect(() => {
+    if (seenHeldRef.current === jumpIsHeld) return
+    seenHeldRef.current = jumpIsHeld
+    void runPing()
+  }, [jumpIsHeld, runPing])
 
   useEffect(() => clearDebounce, [clearDebounce])
 

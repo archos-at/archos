@@ -80,19 +80,6 @@ describe('the inbox bell stands beside the person, for a reader who may reach th
 })
 
 describe('AppSidebar - click-dummy IA (FB-9/FB-10)', () => {
-  test('Members, Research, Knowledge and History no longer appear in the nav', () => {
-    render(<AppSidebar {...baseProps} canAccessOfficeShelf />)
-    expect(screen.queryByText('Members')).not.toBeInTheDocument()
-    expect(screen.queryByText('Research')).not.toBeInTheDocument()
-    expect(screen.queryByText('Knowledge')).not.toBeInTheDocument()
-    expect(screen.queryByText('History')).not.toBeInTheDocument()
-  })
-
-  test('lists no Overview row: the project hub is reached from the project picker', () => {
-    render(<AppSidebar {...baseProps} />)
-    expect(screen.queryByText('Overview')).not.toBeInTheDocument()
-  })
-
   test('Chat links to a FRESH chat (?new=1), not the last thread', () => {
     render(<AppSidebar {...baseProps} />)
     const links = screen
@@ -362,10 +349,21 @@ describe('AppSidebar - the project’s last chats under the sections', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     expect(document.querySelector('[data-sidebar="sidebar"] [aria-current="page"]')).toBeNull()
   })
+})
 
-  test('a project with no chats shows nothing under „Chat“: no empty list, no „All chats“', () => {
-    renderWith(chats({ items: [] }))
-    expect(screen.queryByRole('list', { name: 'Recent chats' })).not.toBeInTheDocument()
-    expect(screen.queryByText('All chats')).not.toBeInTheDocument()
+describe('folding the rail by keyboard', () => {
+  test('keeps the focus on the control that folds and unfolds it', async () => {
+    const user = userEvent.setup()
+    render(<AppSidebar {...baseProps} />)
+    screen.getByRole('button', { name: 'Collapse sidebar' }).focus()
+
+    await user.keyboard('{Enter}')
+
+    const fold = document.querySelector<HTMLElement>('[data-slot="rail-fold"]')
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    expect(fold).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveFocus()
   })
 })

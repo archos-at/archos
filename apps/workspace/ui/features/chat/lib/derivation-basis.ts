@@ -26,12 +26,14 @@ import {
   breadcrumb,
   documentName,
   namePattern,
+  operationName,
   placeIn,
   placeLabel,
   quoteQuery,
   sentenceKind,
   workParts,
 } from './work-sentence'
+import { outcomeUnclear } from './workspace-operations'
 
 const SHELF_KEYS: Record<string, string> = {
   project: 'project',
@@ -288,6 +290,7 @@ const openPoint = (
     return null
   const card = row.action.target ? cardForTarget(row.action.target, cards) : undefined
   const action = card ? { ...row.action, title: cardName(card) } : row.action
+  if (outcomeUnclear(action)) return t('thinking.node.basis.openUnclear', { name: operationName(t, action) })
   if (action.status === 'error') return t('thinking.node.basis.openFailed', { call: callNoun(t, action) })
   if (interrupted) return t('thinking.node.basis.openInterrupted', { call: callNoun(t, action) })
   if (action.incomplete)
@@ -420,6 +423,8 @@ export interface DerivationOverview {
   single: WorkRow | null
 }
 
+const ASK_USER_TOOL = 'ask_user'
+
 export function derivationOverview(
   steps: readonly StoredThinkingStep[],
   cards: readonly CitedDocument[]
@@ -442,7 +447,7 @@ export function derivationOverview(
       cards.length > 0 ||
       rounds.length > 0 ||
       prefetch.size > 0 ||
-      steps.some((step) => step.kind === 'look' || step.kind === 'sources' || step.kind === 'tool'),
+      steps.some((step) => step.kind === 'look' || step.kind === 'sources' || (step.kind === 'tool' && step.tool !== ASK_USER_TOOL)),
     single:
       only &&
       !only.running &&

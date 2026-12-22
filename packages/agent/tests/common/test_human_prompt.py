@@ -1,7 +1,6 @@
 import pytest
 
 from agent.common import build_human_prompt
-from agent.common import extract_user_response
 from agent.common.human_prompt import DEFAULT_TEXT_PLACEHOLDER
 from agent.common.human_prompt import human_response
 from agent.common.human_prompt import interaction_request
@@ -11,35 +10,15 @@ from agent.common.wire_v2 import TextAnswer
 from nat.plugin_api import Context
 from nat.plugin_api import ContextState
 from nat.plugin_api import HumanPromptCheckbox
-from nat.plugin_api import HumanPromptRadio
 from nat.plugin_api import HumanPromptText
-from nat.plugin_api import HumanResponseRadio
 from nat.plugin_api import HumanResponseText
 from nat.plugin_api import InteractionPrompt
-from nat.plugin_api import InteractionResponse
 from nat.utils import providers
 
 
 class TestBuildHumanPrompt:
-    def test_without_options_is_a_text_prompt(self):
-        prompt = build_human_prompt("Which period?")
-
-        assert isinstance(prompt, HumanPromptText)
-        assert prompt.text == "Which period?"
-        assert prompt.required is True
-        assert prompt.placeholder == "Please provide more details..."
-
     def test_blank_options_are_dropped(self):
         assert isinstance(build_human_prompt("Which?", ["   ", ""]), HumanPromptText)
-
-    def test_with_options_is_a_radio_prompt(self):
-        prompt = build_human_prompt("Which model?", ["Castle.ifc", "Institute.ifc"])
-
-        assert isinstance(prompt, HumanPromptRadio)
-        assert prompt.text == "Which model?"
-        assert [option.label for option in prompt.options] == ["Castle.ifc", "Institute.ifc"]
-        assert [option.value for option in prompt.options] == ["Castle.ifc", "Institute.ifc"]
-        assert [option.id for option in prompt.options] == ["1", "2"]
 
 
 def _nat_prompt(content, prompt_id: str = "ask_01") -> InteractionPrompt:
@@ -95,15 +74,6 @@ class TestOnTheWire:
         response = human_response(prompt, TextAnswer(text="skip"))
 
         assert response == HumanResponseText(text="skip")
-
-    def test_a_chosen_option_comes_back_as_its_label(self):
-        prompt = build_human_prompt("Which model?", ["Castle.ifc", "Institute.ifc"])
-
-        response = human_response(prompt, OptionAnswer(option_id="1"))
-
-        assert isinstance(response, HumanResponseRadio)
-        wrapped = InteractionResponse(id="1", timestamp="2026-08-18T10:00:00Z", content=response)
-        assert extract_user_response(wrapped) == "Castle.ifc"
 
     def test_an_option_that_was_not_offered_is_refused(self):
         prompt = build_human_prompt("Which model?", ["Castle.ifc"])

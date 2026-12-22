@@ -94,7 +94,7 @@ export function InboxOpened({
   }
 
   return (
-    <article className="flex h-full min-h-0 flex-col" data-testid="inbox-opened-entry" data-type={item.type}>
+    <article className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="inbox-opened-entry" data-type={item.type}>
       <header className="flex flex-col gap-1.5 pb-4">
         <div className="flex items-start justify-between gap-3">
           <p className="text-muted-foreground min-w-0 truncate text-xs" data-testid="inbox-opened-place">
@@ -102,7 +102,7 @@ export function InboxOpened({
           </p>
           <InboxDueBadge item={item} />
         </div>
-        <h2 className="text-foreground whitespace-pre-line text-lg font-medium leading-snug" data-testid="inbox-opened-title">
+        <h2 className="text-foreground whitespace-pre-line wrap-anywhere text-lg font-medium leading-snug" data-testid="inbox-opened-title">
           {headline}
         </h2>
         <p className="text-muted-foreground text-sm">

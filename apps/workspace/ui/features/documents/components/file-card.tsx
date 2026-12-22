@@ -18,7 +18,7 @@ import { DocumentKindThumbnail } from './document-kind-thumbnail'
 import { AuthorshipLine } from './authorship-line'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { DocumentVersionStateBadge } from './document-version-badge'
-import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
+import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { DocumentStatusBadge, isCitableStatus, isSettlingStatus } from './document-status'
@@ -233,15 +233,6 @@ export const FileCard = memo(function FileCard({
       <div className={cn('absolute left-3.5 z-[1] max-w-[calc(100%-1.75rem)]', showStatus ? 'top-[78px]' : 'top-[102px]')}>
         <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" tabIndex={innerTab} />
       </div>
-      {actions && !selection && (
-        <div
-          className="absolute right-0.5 top-[133px] z-[1] pointer-coarse:opacity-100 md:opacity-0 md:group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {actions}
-        </div>
-      )}
       {/* `aria-current`, not `aria-pressed`: pressing this OPENS the file, it
           does not toggle anything. The card used to close the preview when you
           clicked the row you were already looking at — the one surface in the
@@ -258,7 +249,7 @@ export const FileCard = memo(function FileCard({
         aria-label={ariaLabel}
         aria-busy={isBusy}
         data-testid={testId}
-        className={cn("group relative flex w-full min-w-0 flex-col overflow-visible text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50", hideFooter && "flex-1")}
+        className={cn("group relative flex w-full min-w-0 flex-col overflow-visible text-left focus-visible:ring-2 focus-visible:ring-ring/50", hideFooter && "flex-1")}
       >
         {/* The tile is on the page, no white block: a row's leftover height goes
             BELOW the meta line (the footer grows), so every meta line of a row
@@ -329,6 +320,10 @@ export const FileCard = memo(function FileCard({
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
                 <OlderRevisionBadge file={file} />
               </div>
+            ) : hasUnconfirmedNewer(file) ? (
+              <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
+                <UnconfirmedNewerBadge file={file} />
+              </div>
             ) : (
               (documentBadgeState({ versionState: file.versionState, versionCount: file.versionCount, authoredBy: file.authoredBy }) !== null || revisionCount(file) > 1) && (
                 <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -368,6 +363,15 @@ export const FileCard = memo(function FileCard({
           </div>
         </FileTileBody>
       </button>
+      {actions && !selection && (
+        <div
+          className="absolute right-0.5 top-[133px] z-[1] pointer-coarse:opacity-100 md:opacity-0 md:group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {actions}
+        </div>
+      )}
       {/* The footer is the button's sibling, not its child: it carries
           the agent's filing chip, a button of its own, on the left, and a button
           cannot hold a button. A click on the rest of it opens the file as the

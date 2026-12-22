@@ -20,11 +20,11 @@ vi.mock('@/lib/db/tenant-context', () => ({
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
@@ -59,7 +59,7 @@ beforeEach(() => {
   vi.mocked(hasPlatformPermission).mockResolvedValue(false)
   vi.mocked(getPlatformOrganizationId).mockResolvedValue('org_platform')
   vi.mocked(repository.listInboxItems).mockResolvedValue([])
-  vi.mocked(repository.countPendingInboxItems).mockResolvedValue(3)
+  vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
   vi.mocked(resolveResourceAccess).mockResolvedValue(reachable)
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-viewer' } as never)
   vi.mocked(unreadableRunIds).mockResolvedValue(new Set())
@@ -160,6 +160,7 @@ describe('listInbox — projection', () => {
     vi.mocked(repository.listInboxItems).mockResolvedValue([
       row({ type: 'mention.requested', actionable: true, anchorId: 'msg_7', count: 1 }),
     ])
+    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 3, news: 2, unread: 4 })
 
     const { items, pending } = await listInbox(session)
 
@@ -473,10 +474,10 @@ describe('listInbox — project href threads the delegated task', () => {
 })
 
 describe('getInboxSummary', () => {
-  it('is one count and nothing else — it runs on every page render', async () => {
-    expect(await getInboxSummary(session)).toEqual({ pending: 3 })
+  it('is what the bell shows and nothing else — it runs on every page render', async () => {
+    expect(await getInboxSummary(session)).toEqual({ pending: 3, unread: 0 })
 
-    expect(repository.countPendingInboxItems).toHaveBeenCalledWith('org_1', 'user_1', [
+    expect(repository.countInboxBadge).toHaveBeenCalledWith('org_1', 'user_1', [
       ...ALL_TYPES,
     ])
     expect(repository.listInboxItems).not.toHaveBeenCalled()

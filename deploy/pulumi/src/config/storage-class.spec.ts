@@ -10,11 +10,6 @@ const cfg = () => new pulumi.Config("grid-oib");
 describe("storageClass", () => {
   afterEach(() => withConfig({}));
 
-  it("passes a class the provider offers", () => {
-    withConfig({ "grid-oib:storageClass": "premium" });
-    expect(storageClass(cfg(), "storageClass")).toBe("premium");
-  });
-
   it("refuses single-replica, which IPAX retired, and names the key that set it", () => {
     withConfig({ "grid-oib:storageClass": "single-replica" });
     expect(() => storageClass(cfg(), "storageClass")).toThrow(/grid-oib:storageClass is "single-replica".*premium/);

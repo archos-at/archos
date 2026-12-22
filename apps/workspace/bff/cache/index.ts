@@ -6,7 +6,14 @@ export interface CacheStore {
   delete(key: string): Promise<void>
   deletePrefix(prefix: string): Promise<void>
   increment?(key: string, by: number, ttlMs: number): Promise<number>
+  setIfAbsent?(key: string, value: string, ttlMs: number): Promise<boolean>
+  swap?(key: string, held: string, next: string | null, ttlMs: number): Promise<boolean>
 }
+
+const SWAP = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+if ARGV[3] then redis.call('SET', KEYS[1], ARGV[3], 'PX', ARGV[2]) else redis.call('DEL', KEYS[1]) end
+return 1`
 
 export interface CacheCounters {
   hits: number
@@ -33,10 +40,10 @@ interface LocalEntry {
   expiresAt: number
 }
 
-class InProcessStore implements CacheStore {
+export class InProcessStore implements CacheStore {
   private entries = new Map<string, LocalEntry>()
 
-  async get(key: string): Promise<string | null> {
+  private live(key: string): string | null {
     const entry = this.entries.get(key)
     if (!entry) return null
     if (Date.now() >= entry.expiresAt) {
@@ -44,6 +51,10 @@ class InProcessStore implements CacheStore {
       return null
     }
     return entry.value
+  }
+
+  async get(key: string): Promise<string | null> {
+    return this.live(key)
   }
 
   async set(key: string, value: string, ttlMs: number): Promise<void> {
@@ -69,6 +80,18 @@ class InProcessStore implements CacheStore {
     }
   }
 
+  async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean> {
+    if (this.live(key) !== null) return false
+    await this.set(key, value, ttlMs)
+    return true
+  }
+
+  async swap(key: string, held: string, next: string | null, ttlMs: number): Promise<boolean> {
+    if (this.live(key) !== held) return false
+    await (next === null ? this.delete(key) : this.set(key, next, ttlMs))
+    return true
+  }
+
   async increment(key: string, by: number, ttlMs: number): Promise<number> {
     const held = this.entries.get(key)
     const live = held && Date.now() < held.expiresAt ? held : null
@@ -92,6 +115,15 @@ export class RedisStore implements CacheStore {
 
   async set(key: string, value: string, ttlMs: number): Promise<void> {
     await this.client.set(key, value, 'PX', Math.max(1, Math.round(ttlMs)))
+  }
+
+  async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean> {
+    return (await this.client.set(key, value, 'PX', Math.max(1, Math.round(ttlMs)), 'NX')) === 'OK'
+  }
+
+  async swap(key: string, held: string, next: string | null, ttlMs: number): Promise<boolean> {
+    const ttl = Math.max(1, Math.round(ttlMs))
+    return (await this.client.eval(SWAP, 1, key, held, ttl, ...(next === null ? [] : [next]))) === 1
   }
 
   async delete(key: string): Promise<void> {
@@ -180,6 +212,15 @@ export async function setCached<T>(key: string, value: T, ttlMs: number): Promis
   }
 }
 
+export async function setCachedOrRefuse<T>(key: string, value: T, ttlMs: number): Promise<void> {
+  try {
+    await store.set(key, JSON.stringify(value ?? null), ttlMs)
+  } catch (error) {
+    counters.errors += 1
+    throw new CacheUnavailableError(key, error)
+  }
+}
+
 export async function incrementCounter(key: string, by: number, ttlMs: number): Promise<number | null> {
   try {
     if (!store.increment) return null
@@ -214,8 +255,53 @@ export async function invalidateCachedPrefix(prefix: string): Promise<boolean> {
 
 export class CacheUnavailableError extends Error {
   constructor(key: string, cause: unknown) {
-    super(`the shared cache could not be read for ${key}`, { cause })
+    super(`the shared cache could not be reached for ${key}`, { cause })
     this.name = 'CacheUnavailableError'
+  }
+}
+
+export async function claimOrRefuse(key: string, owner: string, ttlMs: number): Promise<boolean> {
+  try {
+    if (!store.setIfAbsent) throw new Error('the store cannot hold a claim')
+    return await store.setIfAbsent(key, owner, ttlMs)
+  } catch (error) {
+    counters.errors += 1
+    const holder = await store.get(key).catch(() => null)
+    if (holder === null) throw new CacheUnavailableError(key, error)
+    return holder === owner
+  }
+}
+
+const SWAP_ATTEMPTS = 5
+
+/** The value held afterwards. `change` answers null to leave it as it is; a value another caller changed meanwhile is read again. */
+export async function changeCachedOrRefuse<T>(key: string, ttlMs: number, change: (held: T | null) => T | null): Promise<T | null> {
+  try {
+    if (!store.swap || !store.setIfAbsent) throw new Error('the store cannot change a value it holds')
+    for (let attempt = 1; attempt <= SWAP_ATTEMPTS; attempt += 1) {
+      const raw = await store.get(key)
+      const held = raw === null ? null : (JSON.parse(raw) as T)
+      const next = change(held)
+      if (next === null) return held
+      const value = JSON.stringify(next)
+      if (await (raw === null ? store.setIfAbsent(key, value, ttlMs) : store.swap(key, raw, value, ttlMs))) return next
+    }
+    throw new Error('the value kept changing')
+  } catch (error) {
+    counters.errors += 1
+    throw new CacheUnavailableError(key, error)
+  }
+}
+
+export async function releaseClaim(key: string, owner: string): Promise<boolean> {
+  try {
+    if (!store.swap) throw new Error('the store cannot release a claim')
+    await store.swap(key, owner, null, 1)
+    return true
+  } catch (error) {
+    counters.errors += 1
+    console.warn(`[cache] a claim was not released for ${key}:`, error)
+    return false
   }
 }
 

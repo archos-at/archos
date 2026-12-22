@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { deleteSessionDocument } from '@/adapters/api/session-documents-client'
 
 const DELETE_ROUTE: Record<'project' | 'office_shelf' | 'personal', (id: string) => string> = {
@@ -11,7 +12,7 @@ export async function deleteShelfDocument(
   documentId: string
 ): Promise<void> {
   if (shelf === 'session') return deleteSessionDocument(documentId)
-  const response = await fetch(DELETE_ROUTE[shelf](documentId), { method: 'DELETE' })
+  const response = await changeDocuments(DELETE_ROUTE[shelf](documentId), { method: 'DELETE' })
   if (response.ok || response.status === 404) return
   const body: unknown = await response.json().catch(() => null)
   const message = (body as { error?: { message?: unknown } } | null)?.error?.message

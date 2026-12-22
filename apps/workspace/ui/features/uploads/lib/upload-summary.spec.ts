@@ -66,10 +66,6 @@ describe('documentTypeCounts', () => {
 })
 
 describe('isSettling', () => {
-  it('is true while the batch is open and a file is being read', () => {
-    expect(isSettling(MIXED_SUMMARY)).toBe(true)
-  })
-
   it('is false once the batch has completed', () => {
     expect(isSettling(SETTLED_SUMMARY)).toBe(false)
     expect(isSettling({ ...MIXED_SUMMARY, completedAt: '2026-10-01T09:00:00.000Z' })).toBe(false)

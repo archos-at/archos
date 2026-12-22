@@ -196,7 +196,7 @@ class RunLedgerFold:
 
         self._dirty = False
         self._flush_now = False
-        self._last_flush = 0.0
+        self._last_flush: float | None = None
         self._sent_steps: set[str] = set()
         self._sent_phases: dict[str, str | None] = {}
         self._sent_status: str | None = None
@@ -373,7 +373,7 @@ class RunLedgerFold:
             self._mark_sent(body)
 
     def _debounce_elapsed(self) -> bool:
-        return (time.monotonic() - self._last_flush) >= self.DEBOUNCE_SECONDS
+        return self._last_flush is None or time.monotonic() - self._last_flush >= self.DEBOUNCE_SECONDS
 
     async def close(self, *, status: RunStatus | None = None) -> None:
         with self._lock:

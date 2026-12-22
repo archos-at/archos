@@ -14,6 +14,8 @@ import { useAuth } from '@/adapters/auth'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { presenceCopy } from '@/i18n/namespaces/presence'
+import { SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
@@ -143,11 +145,12 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
 }) => {
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
-  const { user, isLoading } = useAuth()
+  const tPresence = useTranslations(presenceCopy)
+  const { user, isLoading, absence } = useAuth()
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const projectId = useChatStore((s) => s.projectId)
   const temporary = useTemporarySwitch(conversationId).pressed
-  const { greetingName } = useChatArrival()
+  const { greetingName, standing } = useChatArrival()
   const hour = useGreetingHour()
 
   if (!isAuthenticated && !isLoading) {
@@ -160,11 +163,25 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
           <div className="bg-muted text-brand flex size-12 items-center justify-center rounded-surface border">
             <Lock className="size-5" aria-hidden="true" />
           </div>
-          <h1 className="text-xl font-medium">{t('chatArea.loggedOutTitle')}</h1>
-          <p className="text-muted-foreground text-sm">{t('chatArea.loggedOutBody')}</p>
-          <Button onClick={onSignIn} aria-label={t('chatArea.signInSso')}>
-            {t('chatArea.signInSso')}
-          </Button>
+          {absence === 'without-organization' ? (
+            <>
+              <h1 className="text-xl font-medium">{t('chatArea.loggedOutTitle')}</h1>
+              <p className="text-muted-foreground text-sm">{t('chatArea.loggedOutBody')}</p>
+              <Button onClick={onSignIn} aria-label={t('chatArea.signInSso')}>
+                {t('chatArea.signInSso')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <h1 className="text-xl font-medium">{tPresence('signedOut.title')}</h1>
+              <p className="text-muted-foreground text-sm">{tPresence('signedOut.description')}</p>
+              <Button asChild data-attr="signed-out-sign-in-open">
+                <a href={SIGN_IN_BESIDE_THE_PAGE} target="_blank" rel="opener">
+                  {tPresence('signedOut.signIn')}
+                </a>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     )
@@ -201,6 +218,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
       </div>
 
       <SetupResumeCard projectId={projectId} />
+      {standing && <div className="mt-6 min-h-11 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
     </div>
   )
 }

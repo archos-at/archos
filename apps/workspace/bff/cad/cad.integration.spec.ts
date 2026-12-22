@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The connection to a person's CAD program against a REAL Postgres (migration 0353), through the
+ * The connection to a person's CAD program against a REAL Postgres (migration 0357), through the
  * restricted runtime role:
  *
  *   scripts/rls-test-db.sh --only bff/cad/cad.integration.spec.ts

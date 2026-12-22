@@ -18,12 +18,12 @@ export const members: typeof en.members = {
   },
   roleDescriptions: {
     'project-viewer':
-      'Kann Projektinhalte, Dateien und Chats lesen. Kann nichts ändern und {productName} nicht nutzen.',
+      'Kann {productName} nicht fragen und nichts ändern. Kann Projektinhalte, Dateien und Chats lesen.',
     'project-contributor':
-      'Kann außerdem {productName} in diesem Projekt nutzen, aber dessen Dokumente und Gedächtnis nicht ändern.',
+      'Kann lesen und {productName} in diesem Projekt fragen, aber Dokumente und Gedächtnis nicht ändern.',
     'project-editor':
-      'Kann außerdem Dokumente bearbeiten sowie Projektprofil und Gedächtnis aktualisieren.',
-    'project-admin': 'Kann außerdem Projekteinstellungen, Mitglieder und Rollen verwalten.',
+      'Kann lesen, {productName} fragen, Dokumente bearbeiten sowie Projektprofil und Gedächtnis aktualisieren. Kann keine Mitglieder verwalten.',
+    'project-admin': 'Kann alles im Projekt, auch Einstellungen, Mitglieder und Rollen verwalten.',
   },
   validation: {
     emailRequired: 'E-Mail ist erforderlich',
@@ -45,6 +45,14 @@ export const members: typeof en.members = {
     suggestionsAria: 'Passende Organisationsmitglieder',
     noSuggestions:
       'Keine Organisationsmitglieder gefunden. Neue Teammitglieder müssen zuerst der Organisation beitreten.',
+    noSuggestionsInvite: 'Noch nicht im Büro? Geben Sie die ganze E-Mail-Adresse ein, dann können Sie die Person einladen.',
+    office: {
+      offer: '{email} ist noch nicht in Ihrem Büro.',
+      send: 'Ins Büro einladen',
+      sending: 'Wird gesendet',
+      sent: 'Einladung an {email} gesendet. Sobald die Person beigetreten ist, geben Sie ihr hier eine Rolle im Projekt.',
+      alreadyInvited: '{email} ist schon eingeladen, aber noch nicht beigetreten.',
+    },
     roleLabel: 'Rolle',
     submit: 'Mitglied hinzufügen',
     notFound:
@@ -59,13 +67,15 @@ export const members: typeof en.members = {
   },
   roster: {
     title: 'Mitglieder',
-    counts: '{active} mit Zugriff · {total} in der Organisation',
+    counts: '{active} mit Zugriff auf dieses Projekt · {total} in der Organisation.',
     searchPlaceholder: 'Nach Name oder E-Mail suchen',
     searchAria: 'Projektmitglieder durchsuchen',
     saving: 'wird gespeichert',
     roleForMember: 'Projektrolle für {name}',
     noAccessOption: 'Kein Projektzugriff',
     noAccess: 'Kein Zugriff',
+    officeAccess: 'Immer Zugriff',
+    officeAccessNote: 'Verwaltet das Büro und öffnet deshalb jedes Projekt.',
     youBadge: 'Sie',
     emptyTitle: 'Noch keine Mitglieder',
     emptyDescription:

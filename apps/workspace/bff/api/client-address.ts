@@ -1,3 +1,4 @@
-/** The gateway appends the address it saw; whatever stands before it in X-Forwarded-For, the client wrote. */
+import { clientAddress } from '@/lib/limits/client-address'
+
 export const clientOf = (request: Request): string =>
-  request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || request.headers.get('x-real-ip')?.trim() || 'unknown'
+  clientAddress(request.headers.get('x-forwarded-for')) || request.headers.get('x-real-ip')?.trim() || 'unknown'

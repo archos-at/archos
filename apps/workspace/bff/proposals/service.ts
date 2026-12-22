@@ -15,7 +15,8 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { recordDecisionScore, type Decision } from '@/lib/langfuse/decision-score'
 import { onProposalCreated, onProposalDecided } from './attention'
 import { auditProposalCreated, auditProposalDecided } from './audit'
-import { resolveItemDocuments } from './executors'
+import { resolveItemDocuments, type ItemDocument } from './executors'
+import { filingSuggestionTarget, shelfFolderPaths, stillToFile } from './still-to-file'
 import {
   applyKind,
   DECIDE_PERMISSIONS,
@@ -163,7 +164,7 @@ async function documentsFor(
   session: AuthorizedSession,
   row: ProposedChangeRow,
   typed: KindPayload = parseKindPayload(row.kind, row.payload)
-): Promise<ListedProposal['documents'] | null> {
+): Promise<ItemDocument[] | null> {
   if (typed.kind !== 'file_operation') return []
   return resolveItemDocuments(session, row.projectId, typed.payload.operations)
 }
@@ -256,6 +257,8 @@ async function readsEveryTarget(session: AuthorizedSession, row: ProposedChangeR
   }
 }
 
+const askedFor = (session: AuthorizedSession, row: ProposedChangeRow) => row.onBehalfOf === session.userId
+
 const alreadyDecided = (row: ProposedChangeRow) =>
   new ConflictError('This proposal has already been decided', { reason: 'proposal-decided', status: row.status })
 
@@ -274,6 +277,8 @@ async function toView(
   const directory = await loadOrganizationDirectory(session.organizationId)
   const nameOf = (userId: string | null) => (userId ? (directory.get(userId)?.name ?? null) : null)
   const undecided = row.status === 'proposed' && !claimIsLive(row)
+  const decider = undecided && (await decides(row))
+  const canDecide = decider && (await readsEveryTarget(session, row))
   const base = {
     id: row.id,
     status: row.status,
@@ -287,7 +292,8 @@ async function toView(
     decidedByName: nameOf(row.decidedBy),
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
     results: row.results ?? null,
-    canDecide: undecided && (await decides(row)) && (await readsEveryTarget(session, row)),
+    canDecide,
+    ...(decider && !canDecide && askedFor(session, row) ? { canOnlyDismiss: true as const } : {}),
   }
   const projectId = row.scope === 'project' ? projectOf(row) : row.projectId
   const typed = parseKindPayload(row.kind, row.payload)
@@ -357,7 +363,7 @@ export async function dismissProposal(session: AuthorizedSession, id: string): P
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
   await requireDecider(session, row)
-  await requireTargetsOfOperationReadable(session, row)
+  if (!askedFor(session, row)) await requireTargetsOfOperationReadable(session, row)
   const dismissed = await dismissProposedChange(session.organizationId, id, session.userId, staleBefore())
   if (!dismissed) {
     const now = await findProposedChange(session.organizationId, id)
@@ -389,13 +395,18 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
     }
     return pending
   }
+  let folderPaths: ReturnType<typeof shelfFolderPaths> | undefined
   const listed = await Promise.all(
     page.map(async (row): Promise<ListedProposal | null> => {
       if (row.originConversationId && !(await readableBy(session, row))) return null
       if (hiddenFromOthers(session, row)) return null
-      const documents = await documentsFor(session, row)
-      if (documents === null) return null
-      return { proposal: await toView(session, row, decides), documents }
+      const typed = parseKindPayload(row.kind, row.payload)
+      const named = await documentsFor(session, row, typed)
+      if (named === null) return null
+      const target = filingSuggestionTarget(typed, row.originConversationId)
+      const open = target ? stillToFile(named, target, await (folderPaths ??= shelfFolderPaths(session, query.projectId ?? null))) : named
+      if (target && named.length > 0 && open.length === 0) return null
+      return { proposal: await toView(session, row, decides), documents: open.map(({ id, name }) => ({ id, name })) }
     })
   )
   return {

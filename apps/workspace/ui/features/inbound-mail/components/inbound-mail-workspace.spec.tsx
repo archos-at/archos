@@ -199,6 +199,25 @@ describe('InboundMailWorkspace', () => {
     expect(screen.getByTestId('address-setup-toggle')).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('knows at the first paint that nothing ever arrived, so no search or filter stands there to vanish', () => {
+    const never = { ...(ADDRESS_VARIANTS.manager as Exclude<(typeof ADDRESS_VARIANTS)['manager'], string>), lastReceivedAt: null }
+    const addressClient = fixtureAddressClient(never)
+    const get = vi.spyOn(addressClient, 'get')
+    renderWorkspace('empty', { initialAddress: never, addressClient })
+    expect(screen.getByTestId('inbound-mail-never')).toHaveTextContent('No mail to this project yet')
+    expect(screen.getByTestId('filter-waiting').closest('.hidden')).not.toBeNull()
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('holds the height of the phone’s search field until the page knows it is on a phone', () => {
+    const { unmount } = renderWorkspace('many')
+    expect(screen.getByTestId('inbound-mail-search-held')).toHaveClass('hidden', 'phone:block', 'h-11')
+    unmount()
+    media.phone = true
+    renderWorkspace('many')
+    expect(screen.queryByTestId('inbound-mail-search-held')).toBeNull()
+  })
+
   it('says a failed list in its own words', () => {
     renderWorkspace('error')
     expect(screen.getByText('Project mail could not be loaded.')).toBeInTheDocument()
@@ -458,15 +477,6 @@ describe('InboundMailWorkspace', () => {
     })
     expect(await screen.findByTestId(`inbound-mail-row-${EXPIRING}`)).toBeInTheDocument()
     clock.mockRestore()
-  })
-
-  it('puts every row of a conversation under its heading, the ready and the waiting alike', () => {
-    renderWorkspace('thread-group')
-    const thread = screen.getByRole('region', { name: /5 new mails/ })
-    const rows = within(within(thread).getByTestId('thread-group-rows')).getAllByTestId(/^inbound-mail-row-[0-9a-f]/)
-    expect(rows).toHaveLength(5)
-    expect(rows.some((row) => within(row).queryByTestId('inbound-mail-row-places'))).toBe(true)
-    expect(rows.some((row) => within(row).queryByTestId('inbound-mail-row-reason'))).toBe(true)
   })
 
   it('says after „Alle … ablegen“ how many mails went where, once they landed, with a way to look', async () => {

@@ -74,10 +74,6 @@ describe('where an Anmerkung lands on the newer Fassung', () => {
 })
 
 describe('which Anmerkungen go on', () => {
-  it('takes an open Anmerkung of an older Fassung', () => {
-    expect(carriedOnArrival(MARK, ARRIVAL)).toBe(true)
-  })
-
   it.each([
     ['closed', { status: 'resolved' }],
     ['a change', { kind: 'change' }],

@@ -9,7 +9,7 @@ import {
   useRef,
   useEffect,
 } from 'react'
-import { FlaskConical, MessageSquare, Plus, Search, Trash2 } from 'lucide-react'
+import { MessageSquare, Plus, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -19,9 +19,9 @@ import { PHONE_RECENT_CHATS, RecentChatsSection } from './sessions-panel/recent-
 import { SearchField } from '@/components/ui/search-field'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { PageSheet } from '@/components/ui/page-sheet'
 import { AnimatePresence } from '@/components/motion'
-import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useLocale, useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
@@ -30,8 +30,7 @@ import { useChatStore } from '@/features/chat/store'
 import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
 import { DeleteAllSessionsConfirmationModal } from './DeleteAllSessionsConfirmationModal'
 import { groupSessionsByDate } from '../lib/group-sessions-by-date'
-import { hasResearchMark } from '../lib/run-marks'
-import { HISTORY_SCOPES, SCOPE_LABEL_KEY, isHistoryScope, type HistoryScope } from '../lib/history-scope'
+import { SCOPE_LABEL_KEY, historyScopes, inHistoryScope, isHistoryScope, type HistoryScope } from '../lib/history-scope'
 import type { Session } from '../types'
 import { SessionItem } from './sessions-panel/session-item'
 
@@ -137,17 +136,16 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
     [railChats, handleClose]
   )
 
-  const researchCount = useMemo(() => sessions.filter(hasResearchMark).length, [sessions])
+  const scopes = useMemo(() => historyScopes(sessions), [sessions])
 
-  const scope: HistoryScope = researchCount > 0 ? scopeFilter : 'all'
+  const scope: HistoryScope = scopes.some((offered) => offered.scope === scopeFilter) ? scopeFilter : 'all'
 
   const filteredSessions = useMemo(() => {
     const query = trimmedQuery.toLowerCase()
     const shownAbove = new Set(recentChats.map((chat) => chat.id))
     return sessions.filter((s) => {
       if (shownAbove.has(s.id)) return false
-      if (scope === 'research' && !hasResearchMark(s)) return false
-      if (scope === 'chats' && hasResearchMark(s)) return false
+      if (!inHistoryScope(s, scope)) return false
       if (!query) return true
       const title = s.title.trim() || untitledLabel
       return title.toLowerCase().includes(query)
@@ -171,6 +169,8 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   const deleteAllLabel =
     side === 'personal' ? t('sessionsPanel.deleteAllPersonal') : t('sessionsPanel.deleteAllProject')
   const isEmptyState = filteredSessions.length === 0 && recentChats.length === 0
+
+  useBackCloses(isSessionsPanelOpen, handleClose)
 
   return (
     <PageSheet
@@ -239,27 +239,21 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
 
           {/* Scope filter (FB-10) — the inbox toolbar pattern. It composes with
               the search: the query still covers whichever list is showing. */}
-          {researchCount > 0 && (
+          {scopes.length > 0 && (
             <ToggleGroup
               type="single"
               variant="outline"
               size="sm"
-              value={scopeFilter}
+              value={scope}
               onValueChange={(value) => {
                 if (isHistoryScope(value)) setScopeFilter(value)
               }}
               aria-label={t('sessionsPanel.filterAria')}
             >
-              {HISTORY_SCOPES.map((scope) => (
-                <ToggleGroupItem key={scope} value={scope}>
-                  {t(SCOPE_LABEL_KEY[scope])}
-                  {scope === 'research' && (
-                    <CountPill
-                      className={cn(researchCount === 0 && 'invisible')}
-                      aria-hidden={researchCount === 0 || undefined}
-                      count={researchCount}
-                    />
-                  )}
+              {scopes.map((offered) => (
+                <ToggleGroupItem key={offered.scope} value={offered.scope}>
+                  {t(SCOPE_LABEL_KEY[offered.scope])}
+                  {offered.count !== null && <CountPill count={offered.count} />}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -322,13 +316,6 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
                       {t('sessionsPanel.clearSearch')}
                     </Button>
                   }
-                />
-              ) : scope === 'research' ? (
-                <EmptyState
-                  variant="bare"
-                  icon={FlaskConical}
-                  title={t('sessionsPanel.noRuns')}
-                  description={t('sessionsPanel.noRunsDescription')}
                 />
               ) : (
                 <EmptyState

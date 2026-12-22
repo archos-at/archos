@@ -3,6 +3,7 @@
 import { type FC, type MutableRefObject, type ReactNode, useEffect, useRef, useState } from 'react'
 import { PRESSABLE } from '@/components/ui/press'
 import { cn } from '@/lib/utils'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -72,7 +73,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
           MARKER_PILL,
           !inText && OUT_OF_TEXT,
           PRESSABLE,
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          'focus-visible:ring-2 focus-visible:ring-ring/50',
           'hover:brightness-95 dark:hover:brightness-125'
         )}
         style={markerTint(ref.document.tint)}
@@ -162,6 +163,7 @@ export const CitationSheet: FC<{
 }> = ({ open, onOpenChange, onInteractOutside, title, onReturnFocus, children }) => {
   const t = useTranslations(chatCopy)
   const tCommon = useTranslations(commonCopy)
+  useBackCloses(open, () => onOpenChange(false))
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent

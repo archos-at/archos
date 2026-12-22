@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/layout/store', () => ({
   useLayoutStore: {
@@ -30,6 +30,8 @@ const client = vi.hoisted(() => ({
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
 
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { forgetSideLoads } from './session-server-sync'
 import type { ChatMessage, Conversation } from '../types'
 import { chatMessagesKey, isAwaitingServerMessages } from './chat-storage'
@@ -84,6 +86,15 @@ const lockedRow = (id: string) =>
 
 const conversation = (id: string): Conversation | undefined =>
   useChatStore.getState().conversations.find((candidate) => candidate.id === id)
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   forgetSideLoads()

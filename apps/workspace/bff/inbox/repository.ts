@@ -13,7 +13,7 @@ export {
 
 export {
   countInboxFilters,
-  countPendingInboxItems,
+  countInboxBadge,
   findInboxItemForRecipient,
   findLiveInboxGroupKeys,
   listInboxItems,
@@ -25,7 +25,7 @@ export {
   recipientsHoldingGroup,
   UNREAD_ANCHORS_LIMIT,
 } from './inbox-item-queries'
-export type { InboxCursor, InboxFilterCounts, ListedInboxItem, ListInboxOptions } from './inbox-item-queries'
+export type { InboxCursor, ListedInboxItem, ListInboxOptions } from './inbox-item-queries'
 
 export { EVERY_INBOX_TYPE } from './inbox-item-predicates'
 export type { InboxTypeScope } from './inbox-item-predicates'
@@ -38,6 +38,7 @@ export {
   markAnchorItemsRead,
   markInboxItemsRead,
   markInboxItemsUnread,
+  markInboxNewsRead,
   markResourceItemsRead,
   unarchiveInboxItem,
   unarchiveInboxItemsArchivedAt,
@@ -49,6 +50,7 @@ export {
   markItemsInertForSubjectInProject,
   markItemsInertForSubjectRow,
   resolveInboxItemsForTargets,
+  reopenItemsAnchoredOn,
   resolveOpenItemsAnchoredOn,
   resolveOpenItemsOfType,
   retractOccurrenceAnchoredOn,

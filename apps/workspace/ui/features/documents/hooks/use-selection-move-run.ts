@@ -1,6 +1,6 @@
 'use client'
 
-import { undoAction } from '../lib/last-undo'
+import { undoToast } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
@@ -146,7 +146,7 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
       else {
         toast.success(t(mixed ? 'selection.mixed.moved' : 'selection.moved', { count, folder: folderName }), {
           id: toastId,
-          action: undoAction(t('folders.moveUndo'), () => undo(run)),
+          ...undoToast(t('folders.moveUndo'), () => undo(run)),
         })
       }
       for (const message of moveRefusalCopy(run.refused, mixed, t)) toast.error(message)

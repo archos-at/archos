@@ -193,6 +193,21 @@ describe('loading the lists', () => {
   })
 })
 
+describe('by keyboard', () => {
+  test('opening a task from the list goes on inside the task, not at the top of the page', async () => {
+    jobs = [jobFixture({ id: 'job-1', name: 'Wochenbericht' })]
+    renderPanel()
+    await settle()
+    const row = screen.getByText('Wochenbericht').closest<HTMLElement>('button, [role="button"]')!
+    row.focus()
+    await act(async () => {
+      fireEvent.click(row)
+    })
+    expect(screen.getByTestId('task-page')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Wochenbericht' })).toHaveFocus()
+  })
+})
+
 describe('the views', () => {
   test('the list is the default view, at full width: no task is open beside it and no feed', async () => {
     jobs = [
@@ -373,23 +388,13 @@ describe('the task board and the page of a task', () => {
     expect(screen.getByTestId('task-board')).toBeInTheDocument()
     expect(screen.queryByTestId('task-page')).not.toBeInTheDocument()
   })
-
-  test('the latest result of the task is on its page at once', async () => {
-    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'succeeded' })]
-    window.history.replaceState(null, '', '/?schedule=job-1')
-    renderPanel()
-    await settle()
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'run-9')
-  })
 })
 
 describe('setting up from a template', () => {
   test('`?template=` opens the builder filled from that template, which keeps its own URL and leads back to Recommended', async () => {
     window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel()
-    await settle()
-    await settle()
-    const wizard = screen.getByTestId('schedule-wizard')
+    const wizard = await screen.findByTestId('schedule-wizard')
     expect(wizard).toHaveAttribute('data-template-id', 'builtin:compare-files')
     expect(within(wizard).getByText('Dateien abgleichen')).toBeInTheDocument()
     expect(new URL(window.location.href).searchParams.get('template')).toBe('builtin:compare-files')
@@ -400,8 +405,7 @@ describe('setting up from a template', () => {
   test('saving selects the new task and leaves the template URL', async () => {
     window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel()
-    await settle()
-    await settle()
+    await screen.findByTestId('wizard-saved')
     jobs = [...jobs, jobFixture({ id: 'job-saved', name: 'Neu angelegt', scheduleCron: null })]
     fireEvent.click(screen.getByTestId('wizard-saved'))
     await settle()

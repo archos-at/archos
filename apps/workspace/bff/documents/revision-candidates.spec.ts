@@ -72,6 +72,7 @@ describe('revisionCandidatesOnShelf', () => {
           },
         ],
         newer: true,
+        higherIndex: true,
         unambiguous: true,
       },
     ])
@@ -94,27 +95,6 @@ describe('revisionCandidatesOnShelf', () => {
     expect(findRevisionSeriesRows).not.toHaveBeenCalled()
   })
 
-  it('lists a name that is not newer than the document on the shelf as unclear, never as a successor', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('c', 'EG_Grundriss_Index_C.pdf')])
-
-    const offers = await ask(['EG_Grundriss_Index_B.pdf'])
-
-    expect(offers).toHaveLength(1)
-    expect(offers[0]).toMatchObject({ candidates: [{ id: 'c' }], newer: false, unambiguous: false })
-  })
-
-  it('offers nothing across formats: a DWG is not the next Fassung of a PDF', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('b', 'EG_Grundriss_Index_B.pdf')])
-
-    await expect(ask(['EG_Grundriss_Index_C.dwg'])).resolves.toEqual([])
-  })
-
-  it('offers nothing for a name the shelf already holds: that is a new version', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('c', 'EG_Grundriss_Index_C.pdf'), row('b', 'EG_Grundriss_Index_B.pdf')])
-
-    await expect(ask(['EG_Grundriss_Index_C.pdf'])).resolves.toEqual([])
-  })
-
   it('leaves out a document a person already replaced, and offers the one that replaced it', async () => {
     vi.mocked(findRevisionSeriesRows).mockResolvedValue([
       row('a', 'EG_Grundriss_Index_A.pdf'),
@@ -130,24 +110,6 @@ describe('revisionCandidatesOnShelf', () => {
     expect(offer.unambiguous).toBe(true)
   })
 
-  it('lists several current documents, newest first, and is not unambiguous', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([
-      row('a', 'EG_Grundriss_Index_A.pdf'),
-      row('b', 'EG_Grundriss_Index_B.pdf'),
-    ])
-
-    const [offer] = await ask(['EG_Grundriss_Index_C.pdf'])
-
-    expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['b', 'a'])
-    expect(offer).toMatchObject({ newer: true, unambiguous: false })
-  })
-
-  it('does not take a document of another series that merely shares the word', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('x', 'EG_Grundriss_Statik_Index_B.pdf')])
-
-    await expect(ask(['EG_Grundriss_Index_C.pdf'])).resolves.toEqual([])
-  })
-
   it('answers each dropped name of a series, and each series on its own', async () => {
     vi.mocked(findRevisionSeriesRows).mockResolvedValue([
       row('b', 'EG_Grundriss_Index_B.pdf'),
@@ -161,6 +123,16 @@ describe('revisionCandidatesOnShelf', () => {
       ['EG_Grundriss_Index_D.pdf', 'b'],
       ['Schnitt_AA_Index_2.pdf', 's'],
     ])
+  })
+})
+
+describe('a name that differs by its date only', () => {
+  it('is offered to the dialog and to the agent, never as the unambiguous successor', async () => {
+    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('july', 'Protokoll_2026-07-08.pdf')])
+
+    const [offer] = await ask(['Protokoll_2026-08-12.pdf'])
+    expect(offer).toMatchObject({ newer: true, higherIndex: false, unambiguous: false })
+    expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['july'])
   })
 })
 

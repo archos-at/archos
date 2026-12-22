@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import replace
 from typing import Any
 
 from agent.common.source_kinds import canonical_shelf_value
@@ -15,8 +16,12 @@ from agent.knowledge.page_count import page_number
 from agent.knowledge.title_block import display_date
 from agent.knowledge.title_block import document_key
 from agent.knowledge.title_block import newest_first
+from knowledge_layer import revision_suggestions
+from knowledge_layer.revision_series import RevisionSeries
+from knowledge_layer.revision_series import RevisionSeriesMember
 from knowledge_layer.revision_series import find_revision_series
 from knowledge_layer.revision_series import revision_label
+from knowledge_layer.revision_suggestions import NewerRead
 
 from .text import _words
 from .text import fold
@@ -82,6 +87,7 @@ class FileRow:
     fact_changes: tuple[str, ...] = ()
     mail_thread: Mapping[str, Any] | None = field(default=None, compare=False)
     mail_origin: Mapping[str, Any] | None = field(default=None, compare=False)
+    newer_read: NewerRead | None = field(default=None, compare=False)
 
     @property
     def document_date(self) -> str | None:
@@ -194,17 +200,29 @@ def _reading_fields(row: Any) -> dict[str, Any]:
 def file_rows(rows: Iterable[Any]) -> list[FileRow]:
     seen: set[tuple[str, str]] = set()
     out: list[FileRow] = []
+    held: dict[str, list[Any]] = {}
     for raw in rows:
         row = file_row(raw)
         if row is None or row.key in seen:
             continue
         seen.add(row.key)
+        held.setdefault(row.collection, []).append(raw)
         out.append(row)
-    return out
+    newer = {
+        (collection, key): read
+        for collection, documents in held.items()
+        for key, read in revision_suggestions.newer_reads(documents).items()
+    }
+    return [_with_newer(row, newer.get((row.collection, row.document_id or row.file_name))) for row in out]
+
+
+def _with_newer(row: FileRow, newer: NewerRead | None) -> FileRow:
+    return replace(row, newer_read=newer) if newer is not None else row
 
 
 def _in_folder(row: FileRow, folder: str) -> bool:
-    return row.folder == folder or row.folder.startswith(f"{folder}/")
+    here, wanted = fold(row.folder), fold(folder)
+    return here == wanted or here.startswith(f"{wanted}/")
 
 
 def _folder_matches(rows: Sequence[FileRow], folder: str) -> str | None:
@@ -273,20 +291,26 @@ def _topic_profile(rows: Sequence[FileRow]) -> list[tuple[str, int]]:
 
 def _subfolders(rows: Sequence[FileRow], folder: str | None) -> tuple[list[tuple[str, int]], int]:
     counts: dict[str, int] = {}
+    spelling: dict[str, str] = {}
     here = 0
-    base = folder or ""
+    base = folder.split("/") if folder else []
     for row in rows:
-        rest = row.folder[len(base) :].lstrip("/") if base else row.folder
-        if not rest:
+        below = row.folder.split("/")[len(base) :] if row.folder else []
+        if not below:
             here += 1
             continue
-        child = rest.split("/", 1)[0]
-        path = f"{base}/{child}" if base else child
-        counts[path] = counts.get(path, 0) + 1
+        path = "/".join([*base, below[0]])
+        key = spelling.setdefault(fold(path), path)
+        counts[key] = counts.get(key, 0) + 1
     return sorted(counts.items(), key=lambda item: fold(item[0])), here
 
 
 _RowKey = tuple[str, str]
+
+
+def _older_by_name(series: RevisionSeries[FileRow]) -> list[RevisionSeriesMember[FileRow]]:
+    head = series.current.item
+    return [member for member in series.older if not revision_suggestions.dated_only(head, member.item)]
 
 
 def revision_marks(rows: Sequence[FileRow]) -> tuple[dict[_RowKey, str], dict[_RowKey, _RowKey]]:
@@ -295,21 +319,25 @@ def revision_marks(rows: Sequence[FileRow]) -> tuple[dict[_RowKey, str], dict[_R
         by_collection.setdefault(row.collection, []).append(row)
     marks: dict[tuple[str, str], str] = {}
     series_of: dict[_RowKey, _RowKey] = {}
-    for members in by_collection.values():
+    found = (
+        (series.current, _older_by_name(series))
+        for members in by_collection.values()
         for series in find_revision_series(
             members, filename=lambda row: row.file_name, created_at=lambda row: row.added_at
-        ):
-            head = series.current.item
-            label = revision_label(series.current.revision)
-            head_key = head.key
-            series_of[head_key] = head_key
-            marks[head_key] = f"current Fassung ({label}; {len(series.older)} older, by file name)"
-            for member in series.older:
-                older = member.item
-                series_of[older.key] = head_key
-                marks[older.key] = (
-                    f"older Fassung ({revision_label(member.revision)}), current by file name: {head.file_name}"
-                )
+        )
+    )
+    for current, older_ones in found:
+        if not older_ones:
+            continue
+        head = current.item
+        series_of[head.key] = head.key
+        marks[head.key] = f"current Fassung ({revision_label(current.revision)}; {len(older_ones)} older, by file name)"
+        for member in older_ones:
+            older = member.item
+            series_of[older.key] = head.key
+            marks[older.key] = (
+                f"older Fassung ({revision_label(member.revision)}), current by file name: {head.file_name}"
+            )
     return marks, series_of
 
 
@@ -329,7 +357,9 @@ def title_block_marks(rows: Sequence[FileRow]) -> tuple[dict[_RowKey, str], dict
             groups.setdefault((row.collection, key), []).append(row)
     marks: dict[_RowKey, str] = {}
     series_of: dict[_RowKey, _RowKey] = {}
-    for members in groups.values():
+    for grouped in groups.values():
+        members = [row for row in grouped if not (row.newer_read and row.newer_read.doubts)]
+        marks.update({row.key: row.newer_read.mark for row in grouped if row.newer_read and row.newer_read.doubts})
         states = {
             ((m.revision_facts or {}).get("revision"), (m.revision_facts or {}).get("revision_date")) for m in members
         }

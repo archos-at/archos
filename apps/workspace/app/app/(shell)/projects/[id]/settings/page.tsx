@@ -11,7 +11,7 @@ import { findProjectIntake } from '@/lib/project-intake/repository'
 import { getIntakeView } from '@/lib/project-intake/service'
 import { getProjectActivity } from '@/lib/projects/activity'
 import { getProjectOverviewData } from '@/lib/projects/overview-query'
-import { projectOverviewReader } from '@/lib/projects/service'
+import { projectOverviewReader } from '@/lib/projects/overview-reader'
 import { resolveProjectSettingsAccess } from '@/lib/projects/settings-access'
 import { getProjectRecord } from '@/lib/projects/project-record-service'
 import { getSimilarProjects } from '@/lib/references/service'
@@ -19,6 +19,8 @@ import { BentoCell } from '@/components/ui/bento'
 import { Skeleton } from '@/components/ui/skeleton'
 import { InboundMailAddressTile } from '@/features/inbound-mail/components/inbound-mail-address'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
+import { questionRound } from '@/features/project-intake/lib/question-round'
+import { startsWithAQuestion } from '@/features/project-intake/lib/start'
 import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
 import { settingsSectionHref } from '@/features/projects/lib/settings-sections'
 import { getTranslations } from '@/i18n/server'
@@ -52,7 +54,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
 
     const usage = access.manageBudget ? await getProjectUsage(session, id) : null
     const setupOpen = intake !== null && intake.status !== 'completed'
-    const setupView = setupOpen ? await getIntakeView(session, id).catch(() => null) : null
+    const setupView = intake ? await getIntakeView(session, id).catch(() => null) : null
 
     return (
       <ProjectOverview
@@ -61,7 +63,16 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
         usage={usage}
         projectRecord={projectRecord}
         setupOpen={setupOpen}
-        setupProgress={setupView ? { status: setupView.status, counts: setupView.counts } : undefined}
+        setupProgress={
+          setupView
+            ? {
+                status: setupView.status,
+                counts: setupView.counts,
+                openQuestions: startsWithAQuestion(setupView) ? 0 : questionRound(setupView).openIds.length,
+                profileStays: setupView.mode !== 'closing',
+              }
+            : undefined
+        }
         similar={
           <Suspense
             fallback={

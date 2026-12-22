@@ -13,6 +13,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { listJobs, listProjectRuns, listTaskTemplates, runJob, type Job } from '@/adapters/api/jobs-client'
 import { toast } from 'sonner'
 import { useSwapFade } from '@/hooks/use-swap-fade'
+import { cn } from '@/lib/utils'
 import { AutomationPlaces } from './automation-places'
 import { RunPage } from './run-page'
 import { TaskBoard } from './task-board'
@@ -30,6 +31,7 @@ import {
   type PanelPlace,
 } from '../lib/panel-url'
 import { TaskList } from './task-list'
+import { runProblem } from '../lib/run-problem'
 import { type TaskFilter, type TaskRunView } from '../lib/task-view'
 
 const RUN_LIST_PAGE = 200
@@ -263,7 +265,7 @@ export function TasksPanel({
       try {
         const run = await runJob(projectId, job.id, { mode: 'latest' })
         if (run.status === 'skipped' || run.status === 'error' || run.status === 'failed') {
-          toast.error(t('rerun.failed'), { description: run.error ?? undefined })
+          toast.error(t('rerun.failed'), { description: t(runProblem(run).copyKey) })
           return
         }
         toast.success(t('rerun.started'))
@@ -328,6 +330,12 @@ export function TasksPanel({
     pane.scrollTop = onBoard ? boardScrollRef.current : 0
   }, [onBoard, paneKey])
   useSwapFade(paneRef, paneKey)
+  const focusedPaneRef = useRef(paneKey)
+  useEffect(() => {
+    if (focusedPaneRef.current === paneKey) return
+    focusedPaneRef.current = paneKey
+    if (document.activeElement === document.body) paneRef.current?.focus({ preventScroll: true })
+  }, [paneKey])
   const noTasks = !loading && jobs.length === 0
 
   const feed = (
@@ -380,7 +388,10 @@ export function TasksPanel({
 
       <div
         ref={paneRef}
-        className={isList ? 'min-h-0 flex-1 overflow-y-auto' : 'min-h-0 flex-1 overflow-y-auto p-4 md:p-6'}
+        role="region"
+        aria-label={shownTask && isList ? shownTask.name : t('places.tasks')}
+        tabIndex={-1}
+        className={cn('min-h-0 flex-1 overflow-y-auto', !isList && 'p-4 md:p-6')}
         onScroll={onBoard ? (event) => { boardScrollRef.current = event.currentTarget.scrollTop } : undefined}
         data-testid={isList ? 'tasks-view' : undefined}
         data-view={isList ? view : undefined}

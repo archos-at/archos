@@ -1,6 +1,6 @@
 # The data-flow register
 
-Decision: [ADR-0161](../adr/0161-every-outbound-flow-is-a-row-in-one-data-flow-register.md).
+Decision: ADR-0161.
 
 Every place data leaves our cluster is one row in `configs/subprocessors/`: which
 processor, which data, for what purpose, where it is processed, on which transfer
@@ -23,7 +23,7 @@ is still open before the annex can be signed.
 
 ## The ratchet
 
-`scripts/check_data_flow_register.py` (the `data-flow-register` pre-commit hook,
+`ci/checks/check_data_flow_register.py` (the `data-flow-register` pre-commit hook,
 and `tests/test_data_flow_register.py` in the backend suite) reads every file that
 ships or deploys: the whole of `apps/`, `packages/`, `deploy/` and `configs/`
 (the website, the CMS, Helm and `ifc-spatial-py` included), plus Compose,
@@ -71,7 +71,7 @@ Serper, Jina, Weights & Biases, LangSmith, Anthropic and Gemini
 direct. Its `activation_env` names the variables that would switch it on, and
 `activation_files` the files they read.
 `agent.common.data_flow_register.assert_no_latent_vendor` runs when each Python
-process starts (both web roles, the job worker, the ingest worker) and refuses to
+process starts (both web roles, the job worker, the folder-cards worker) and refuses to
 start a deployment people sign in to (`REQUIRE_AUTH=true`) while one of them is
 set to anything but empty, `0`, `false`, `no` or `off`, or one of its files exists. To use such a vendor,
 set its row to `active` with the copy the page needs, which lists it publicly,
@@ -120,7 +120,7 @@ person's review, with a release note.
 
 ## Adding a flow
 
-1. Add or extend the row; run `.venv/bin/python scripts/check_data_flow_register.py`
+1. Add or extend the row; run `.venv/bin/python ci/checks/check_data_flow_register.py`
    until it is clean.
 2. Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the
    two generated files.
@@ -132,17 +132,18 @@ person's review, with a release note.
 ## Known gaps
 
 - No run deletes an organization as a whole. The annex's last section lists each
-  store that keeps an office's text after its contract ends (design §6.6).
+  store that keeps an office's text after its contract ends.
 - Error tracking (the PostHog SDKs) and the BFF's request spans are not redacted
   like the logs are: an exception message that names a document reaches PostHog
   and, as an issue title, the error-tracking alert in Slack (`slack.yaml`).
-- `contract` is `unknown` for every processor we have a contract with: the
+- `contract` is `unknown` for every processor we have a contract
+  with, except Google Workspace (`terms`): the
   register does not yet record which DPAs are signed. `agreement` says what
   each vendor offers and how to conclude it; setting `contract` to `dpa` or
   `terms` is a person's statement that it was done.
 - The scan reads files. A recipient that exists only as data is invisible to
   it: an office's own AI endpoint is a base URL in the database
   (`byok-endpoint.yaml`, listed by hand with `no_signal`), and a tool the
-  company uses outside the product (its mailbox, CRM, accounting) is in no
+  company uses outside the product (accounting, for example) is in no
   file at all. [`vendor-audit-2026-11.md`](vendor-audit-2026-11.md) lists
   those.

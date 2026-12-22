@@ -1,6 +1,6 @@
-import { SETUP_STEPS, type SetupStep } from '@/lib/project-intake/types'
+import { SETUP_PARAM, SETUP_STEPS, type SetupStep } from '@/lib/project-intake/types'
 
-export const SETUP_PARAM = 'setup'
+export { SETUP_PARAM }
 export const SETUP_RESUME = 'resume'
 export const SETUP_DROP_PARAM = 'drop'
 

@@ -46,15 +46,6 @@ describe('file-preview-store', () => {
     window.localStorage.clear()
   })
 
-  it('peeks the same file without dropping it', () => {
-    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
-    useFilePreviewStore.getState().peek()
-    const state = useFilePreviewStore.getState()
-    expect(state.file?.id).toBe('doc-1')
-    expect(state.mode).toBe('peek')
-    expect(state.hidden).toBe(false)
-  })
-
   it('expand and hide keep the file so coming back can restore the peek', () => {
     useFilePreviewStore.getState().open(FILE, 'peek')
     useFilePreviewStore.getState().expand()

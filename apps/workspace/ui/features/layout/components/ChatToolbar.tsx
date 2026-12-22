@@ -22,7 +22,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAuth } from '@/adapters/auth'
 import { useChatStore } from '@/features/chat/store'
-import { useConversationOnServer } from '@/features/chat/lib/conversation-on-server'
+import { useConversationOnServer } from '@/features/chat/conversation-on-server'
 import { ParticipantStrip } from '@/features/collaboration/components/ParticipantStrip'
 import { ShareDialog } from '@/features/collaboration/components/ShareDialog'
 import { useSharing } from '@/features/collaboration/hooks/use-sharing'
@@ -93,6 +93,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const canShare = Boolean(sharingState || (isSharingReachable && sharing.loadError))
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const { locale } = useLocale()
+  const sharedChat = useChatStore((s) => s.currentConversation?.shared === true)
   const updatedAt = useChatStore((s) => s.currentConversation?.updatedAt)
   const changedOn = updatedAt ? formatCalendarDate(new Date(updatedAt).toISOString(), locale) : null
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -117,7 +118,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   )
   const hasStatus = hasPeople
   const canDelete = isAuthenticated && !!currentSessionId && !!onDeleteSession
-  const onlyReader = !hasPeople && (sharingState ? sharingState.visibility === 'private' : !isCollaborationEnabled)
+  const onlyReader = !hasPeople && (sharingState ? sharingState.visibility === 'private' : !isCollaborationEnabled && !sharedChat)
 
   const startEditingTitle = useCallback(() => {
     if (!canRename) return
@@ -235,9 +236,9 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       type="button"
                       onClick={startEditingTitle}
                       disabled={!canRename}
-                      aria-label={tChat('breadcrumb.renameAria')}
+                      aria-label={canRename ? tChat('breadcrumb.renameTitled', { title: sessionTitle }) : undefined}
                       title={canRename ? tChat('breadcrumb.renameAria') : sessionTitle}
-                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground sm:text-xs sm:leading-4 transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
+                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground sm:text-xs sm:leading-4 transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
                     >
                       <ChatTitleText title={sessionTitle} conversationId={currentSessionId} />
                     </button>

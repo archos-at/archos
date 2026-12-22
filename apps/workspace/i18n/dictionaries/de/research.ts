@@ -169,8 +169,6 @@ export const research: typeof en.research = {
     uploadTo: 'Hochladen nach',
     targetProject: 'Projektwissen',
     targetSession: 'Private Sitzung',
-    targetProjectLower: 'das Projektwissen',
-    targetSessionLower: 'die private Sitzung',
     availableInProject: 'In diesem Projekt verfügbar.',
     projectFilesManagedInFiles: 'Projektdateien löschen Sie in den Projektdateien.',
     preparingCorpus: 'Projektwissen wird vorbereitet...',
@@ -179,7 +177,8 @@ export const research: typeof en.research = {
     checkingFiles: 'Dateien werden geprüft...',
     setupBackend: 'Dateien stehen erst zur Verfügung, wenn die Verbindung zu {productName} steht.',
     noAttachedFiles: 'Keine angehängten Dateien',
-    filesGoTo: 'Hier hochgeladene Dateien gelangen in {target}, sofern nicht entfernt.',
+    filesGoToProject: 'Dateien von hier liegen in der Projektablage, für alle im Projekt.',
+    filesGoToSession: 'Dateien von hier gehören nur zu diesem Chat.',
     filesCount: '{target} – Dateien ({count})',
     loadingFilesEllipsis: 'Dateien werden geladen...',
     addFiles: 'Dateien hinzufügen',
@@ -187,6 +186,13 @@ export const research: typeof en.research = {
     addFile: '+ Datei hinzufügen',
   },
 
+  waitingText: {
+    onItsWay: 'Ihr Text kommt in den Chat, sobald er offen ist.',
+    kept: 'Dieser Text ist noch in keinem Chat. Er kommt hinein, wenn Sie den Chat wieder öffnen, für den Sie ihn geschrieben haben.',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    discard: 'Verwerfen',
+  },
   inputArea: {
     subjectCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     subjectClearedUndo: 'Rückgängig',
@@ -289,8 +295,7 @@ export const research: typeof en.research = {
     filterAll: 'Alle',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'Noch keine Deep-Research-Durchläufe',
-    noRunsDescription: 'Deep-Research-Durchläufe aus diesem Projekt erscheinen hier.',
+    startedByAgent: 'Von {productName}',
   },
 
 

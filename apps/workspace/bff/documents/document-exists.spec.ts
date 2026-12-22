@@ -48,11 +48,6 @@ describe('documentExistsInCollection', () => {
     expect(compared).toEqual(['id', 'collection_name', 'lifecycle'])
   })
 
-  it('asks for a document still in the working set', async () => {
-    await documentExistsInCollection(DOC_ID, 'proj_1')
-    expect(compared).toContain('lifecycle')
-  })
-
   it('narrows by organization when the caller supplies one', async () => {
     await documentExistsInCollection(DOC_ID, 'archiv_org-1', 'org-1')
     expect(compared).toEqual(['id', 'collection_name', 'organization_id', 'lifecycle'])

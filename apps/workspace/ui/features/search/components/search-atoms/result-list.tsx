@@ -31,7 +31,7 @@ export function ResultSection({
         <SectionLabel as="h2">{title}</SectionLabel>
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
       </header>
-      <ul id={listId} role="listbox" aria-label={title} className="flex min-w-0 flex-col divide-y divide-border/70 border-y border-border/70">
+      <ul id={listId} role="grid" aria-label={title} className="flex min-w-0 flex-col divide-y divide-border/70 border-y border-border/70">
         {children}
       </ul>
       {footer}
@@ -104,12 +104,14 @@ export function ResultRow({
     )
   }
   return (
-    <li role="none" className="relative list-none">
-      <Item asChild className={cn(RESULT_ROW_LAYOUT, ACTIVE_ROW, actions && ROW_ACTIONS_ROOM)}>
-        <Link ref={ref} id={id} href={href} role="option" aria-selected={active} data-testid={testId}>
-          {content}
-        </Link>
-      </Item>
+    <li id={id} role="row" aria-selected={active} className={cn('relative list-none', ACTIVE_ROW)}>
+      <div role="gridcell" className="min-w-0">
+        <Item asChild className={cn(RESULT_ROW_LAYOUT, actions && ROW_ACTIONS_ROOM)}>
+          <Link ref={ref} href={href} data-testid={testId}>
+            {content}
+          </Link>
+        </Item>
+      </div>
       {actions ? <RowActions>{actions}</RowActions> : null}
     </li>
   )
@@ -118,5 +120,9 @@ export function ResultRow({
 export const ROW_ACTIONS_ROOM = 'pr-11'
 
 export function RowActions({ children }: { children: ReactNode }): JSX.Element {
-  return <span className="absolute right-1 top-1.5 flex items-center">{children}</span>
+  return (
+    <span role="gridcell" className="absolute right-1 top-1.5 flex items-center">
+      {children}
+    </span>
+  )
 }

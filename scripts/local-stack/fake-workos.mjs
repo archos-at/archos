@@ -68,7 +68,7 @@ const membership = (userId) => ({
   created_at: now(), updated_at: now(),
 })
 const organization = (org = ORG) => ({
-  object: 'organization', id: org.id, name: org.name, domains: [], metadata: {}, external_id: null,
+  object: 'organization', id: org.id, name: org.name, domains: [], metadata: { home_country: 'at' }, external_id: null,
   created_at: now(), updated_at: now(),
 })
 const permission = (slug) => ({
@@ -82,8 +82,20 @@ const written = () => ({
   organization_membership_id: 'om_local', created_at: now(), updated_at: now(),
 })
 
+const invitations = []
+function invite({ email, role_slug: role }) {
+  const invitation = {
+    object: 'invitation', id: `invitation_${invitations.length + 1}`, email, state: 'pending', role_slug: role ?? 'member',
+    organization_id: ORG.id, inviter_user_id: null, accepted_user_id: null, accepted_at: null, revoked_at: null,
+    expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(), token: 'local', accept_invitation_url: 'http://localhost/',
+    created_at: now(), updated_at: now(),
+  }
+  invitations.push(invitation)
+  return invitation
+}
+
 /** The answer to one request, or null for a 404. */
-function answer(method, url, publicKey, flags) {
+function answer(method, url, publicKey, flags, sent) {
   const p = url.pathname
   const userId = url.searchParams.get('user_id')
   if (p.startsWith('/sso/jwks/')) return { keys: [publicKey] }
@@ -92,7 +104,10 @@ function answer(method, url, publicKey, flags) {
     return list(userId ? [membership(userId)] : Object.values(USERS).map((u) => membership(u.id)))
   }
   if (p.startsWith('/user_management/organization_memberships/')) return membership(p.split('/').pop().slice(3))
-  if (p === '/user_management/users') return list(Object.values(USERS).map(userBody))
+  const email = url.searchParams.get('email')
+  const withEmail = (rows) => list(email ? rows.filter((row) => row.email === email) : rows)
+  if (p === '/user_management/invitations') return method === 'POST' ? invite(sent) : withEmail(invitations)
+  if (p === '/user_management/users') return withEmail(Object.values(USERS).map(userBody))
   if (p.startsWith('/user_management/users/')) {
     const user = Object.values(USERS).find((u) => u.id === p.split('/').pop())
     return user ? userBody(user) : null
@@ -105,6 +120,9 @@ function answer(method, url, publicKey, flags) {
   }
   if (/\/roles$/.test(p)) {
     return list([{
+      object: 'role', id: 'role_member', slug: 'member', name: 'Member', description: '', type: 'EnvironmentRole',
+      permissions: ['org:projects:create'], created_at: now(), updated_at: now(),
+    }, {
       object: 'role', id: 'role_admin', slug: 'admin', name: 'Admin', description: '', type: 'EnvironmentRole',
       permissions: ORG_PERMISSIONS, created_at: now(), updated_at: now(),
     }])
@@ -123,9 +141,12 @@ async function serve() {
   const publicKey = { kty: jwk.kty, n: jwk.n, e: jwk.e, kid: jwk.kid, alg: 'RS256', use: 'sig' }
   const flags = featureFlags()
   http
-    .createServer((req, res) => {
+    .createServer(async (req, res) => {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-      const body = answer(req.method ?? 'GET', url, publicKey, flags)
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const sent = req.headers['content-type']?.includes('json') && chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}
+      const body = answer(req.method ?? 'GET', url, publicKey, flags, sent)
       const status = body === null ? 404 : 200
       console.log(`${now()} ${req.method} ${req.url} -> ${status}`)
       res.writeHead(status, { 'content-type': 'application/json' })

@@ -31,7 +31,6 @@ runs:
       shell: bash
       env:
         PYTHON_VERSION: ${{ inputs.python-version }}
-        UV_LINK_MODE: copy
       run: |
         [ -x .venv/bin/python ] || uv venv --python "$PYTHON_VERSION" .venv
         uv sync --group dev

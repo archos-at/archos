@@ -2477,7 +2477,35 @@
       "idx": 353,
       "version": "7",
       "when": 1797575880000,
-      "tag": "0353_cad_connection",
+      "tag": "0353_project_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1797575940000,
+      "tag": "0354_bim_model_shape",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1797576000000,
+      "tag": "0355_conversation_started_by_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1797576060000,
+      "tag": "0356_project_issue_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1797576120000,
+      "tag": "0357_cad_connection",
       "breakpoints": true
     }
   ]

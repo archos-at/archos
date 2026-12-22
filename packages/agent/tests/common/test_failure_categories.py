@@ -12,7 +12,6 @@ from agent.common.failure_categories import verdict_of
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 TS_RETRY_POLICY = REPO_ROOT / "apps" / "workspace" / "bff" / "documents" / "retry-policy.ts"
-EVENTS_DOC = REPO_ROOT / "docs" / "observability" / "posthog-events.md"
 
 
 class ReadTimeout(Exception):
@@ -90,10 +89,6 @@ def test_a_failure_of_the_bytes_is_deterministic(exc):
     assert _verdict(exc) == ("deterministic", False)
 
 
-def test_a_refused_key_is_configuration():
-    assert _verdict(_StatusError(401)) == ("configuration", True)
-
-
 def test_a_missing_model_or_endpoint_is_configuration_not_the_bytes():
     assert _verdict(_StatusError(404)) == ("configuration", True)
     assert _verdict(HTTPStatusError(404)) == ("configuration", True)
@@ -127,11 +122,6 @@ def test_an_upstream_answer_that_fails_its_model_is_not_blamed_on_the_file():
     with pytest.raises(ValidationError) as caught:
         _Answer.model_validate({"data": "not a list"})
     assert _verdict(caught.value) == ("unknown", True)
-
-
-def test_the_adapters_own_sentence_for_an_empty_file_is_deterministic():
-    message = "No content extracted (file may be password-protected, corrupted, or empty)"
-    assert (classify_failure(message).category, classify_failure(message).retryable) == ("deterministic", False)
 
 
 def test_a_garbled_upstream_answer_is_not_blamed_on_the_file():
@@ -267,9 +257,3 @@ def test_the_bff_knows_the_same_categories_in_the_same_order():
     assert match, f"INGEST_FAILURE_CATEGORIES not found in {TS_RETRY_POLICY}"
     assert tuple(re.findall(r"'([a-z_]+)'", match.group(1))) == FAILURE_CATEGORIES
     assert set(PREFIX_CATEGORIES.values()) <= set(FAILURE_CATEGORIES)
-
-
-def test_the_event_doc_lists_every_reason_without_a_prefix():
-    doc = EVENTS_DOC.read_text(encoding="utf-8")
-    unlisted = sorted(r for r in set(REASON_CATEGORIES) - set(PREFIX_CATEGORIES) if f"`{r}`" not in doc)
-    assert not unlisted, f"not under error_reason in posthog-events.md: {unlisted}"

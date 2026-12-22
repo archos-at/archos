@@ -15,6 +15,7 @@ export function FolderCardFrame({
   editing,
   onOpen,
   openLabel,
+  title,
   pressed,
   children,
 }: {
@@ -23,22 +24,25 @@ export function FolderCardFrame({
   editing: boolean
   onOpen: () => void
   openLabel: string
+  title?: string
   pressed?: boolean
   children: ReactNode
 }): JSX.Element {
   const roving = useRovingItem(rovingKey('folder', folderId), name)
   if (editing) return <div className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left')}>{children}</div>
   return (
-    <button data-attr="files-open"
-      type="button"
-      {...roving}
-      onClick={onOpen}
-      onAuxClick={opensInNewTabOnMiddleClick({ folderId })}
-      aria-label={openLabel}
-      aria-pressed={pressed}
-      className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left transition-colors duration-quick ease-out group-hover:bg-sheet-hover motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50')}
-    >
+    <div className={cn(FOLDER_SHEET, 'relative flex h-full w-full flex-row items-center text-left transition-colors duration-quick ease-out group-hover:bg-sheet-hover motion-reduce:transition-none')}>
       {children}
-    </button>
+      <button data-attr="files-open"
+        type="button"
+        {...roving}
+        onClick={onOpen}
+        onAuxClick={opensInNewTabOnMiddleClick({ folderId })}
+        aria-label={openLabel}
+        title={title}
+        aria-pressed={pressed}
+        className="absolute inset-0 rounded-surface focus-visible:ring-2 focus-visible:ring-ring/50"
+      />
+    </div>
   )
 }

@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    A click on a link while the connection is gone no longer replaces the open
+    page with the browser's error page.

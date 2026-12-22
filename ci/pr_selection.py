@@ -42,6 +42,8 @@ PY_FULL = (
     ".github/actions/setup-bun/**",
     "ci/pr_selection.py",
     "scripts/rls-test-db.sh",
+    "configs/**",
+    "contracts/**",
 )
 
 PY_TRACKED = (
@@ -89,6 +91,7 @@ UI_INPUTS = (
     "scripts/**",
     "packages/agent/src/agent/cards/**",
     "tests/fixtures/**",
+    "ci/*.json",
 )
 
 _SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils", "config")
@@ -188,7 +191,7 @@ def _importers(helper: str, test_files: dict[str, str]) -> set[str] | None:
 
 
 SPAWNS_PYTHON = re.compile(r"\bsys\.executable\b")
-READS_THE_TREE = re.compile(r"""["']git["'],\s*["'](?:grep|ls-files)["']|\bgit (?:grep|ls-files)\b""")
+READS_THE_TREE = re.compile(r"""["']git["'],\s*["'](?:grep|ls-files)["']|\bgit (?:grep|ls-files)\b|\brepo_files\b""")
 
 
 def _tree_readers(test_files: dict[str, str]) -> set[str]:
@@ -281,7 +284,7 @@ def _python_test_files() -> dict[str, str]:
     for root in PY_TEST_ROOTS:
         for path in (ROOT / root).rglob("*.py"):
             relative = path.relative_to(ROOT).as_posix()
-            if root == "packages" and "/tests/" not in f"/{relative}" and "/testing/" not in f"/{relative}":
+            if root in ("packages", "evals") and "/tests/" not in f"/{relative}" and "/testing/" not in f"/{relative}":
                 continue
             if "/.venv/" in f"/{relative}":
                 continue

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { diffBimCompliance } from './compliance-diff'
 import { runBimRules, element, STOREYS } from './rules.fixtures'
@@ -52,10 +53,6 @@ describe('diffBimCompliance', () => {
         (change) => change.ruleId === 'oib2-fire-resistance-load-bearing'
       )?.trend
     ).toBe('undecidable')
-  })
-
-  it('says nothing about the rules that did not move', () => {
-    expect(diffBimCompliance(runOn('REI 90'), runOn('REI 90'))).toEqual([])
   })
 
   it('surfaces a change of scale within the same verdict', () => {

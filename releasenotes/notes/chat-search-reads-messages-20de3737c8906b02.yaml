@@ -1,0 +1,5 @@
+# area: search
+# date: 2026-12-22
+improvements:
+  - >
+    Search now also finds a chat by what was written in it and shows the line that matched. Renaming a chat no longer moves it to the top of the list.

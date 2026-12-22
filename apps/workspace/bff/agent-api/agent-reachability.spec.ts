@@ -98,6 +98,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'diagnoses the browser’s own connection to AuthKit; meaningless for an agent',
   },
+  'GET /api/user/session': {
+    category: 'other',
+    reason: 'tells a signed-out browser tab whether the same person is back; an agent has no browser session',
+  },
   '* /api/stream': {
     category: 'other',
     reason: 'the browser’s server-sent event stream; an agent reads state through operations instead',
@@ -221,6 +225,7 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
+  'POST /api/organization/invitations': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',
   'DELETE /api/organization/roles/[slug]': 'access',
@@ -358,8 +363,7 @@ describe('every person-facing route is agent-reachable (ADR-0122)', () => {
   it('every route has an operation or a stated exemption', () => {
     expect(
       UNCOVERED,
-      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY. ' +
-        'See docs/architecture/agent-surface.md.',
+      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY.',
     ).toEqual([])
   })
 

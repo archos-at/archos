@@ -3,7 +3,7 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { type SearchableOperation, nameCoverage, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
+import { type SearchableOperation, nameCoverageOf, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
@@ -80,9 +80,20 @@ export function searchableValues(principal: AgentPrincipal, scope: SearchScope =
   ]
 }
 
+const MERGED_TEXTS = new WeakMap<MergedOperation, Map<string, SearchableOperation>>()
+
 function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation, scope: SearchScope): SearchableOperation {
   if (!('variants' in op)) return op
   const values = rankedValues(principal, op, scope)
+  const texts = MERGED_TEXTS.get(op) ?? new Map<string, SearchableOperation>()
+  MERGED_TEXTS.set(op, texts)
+  const key = values.join(' ')
+  const text = texts.get(key) ?? mergedText(op, values)
+  texts.set(key, text)
+  return text
+}
+
+function mergedText(op: MergedOperation, values: readonly string[]): SearchableOperation {
   const variants = values.map((value) => op.variants[value] as VariantRoutes)
   return {
     name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
@@ -91,11 +102,33 @@ function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | Merge
   }
 }
 
+const VARIANT_TEXTS = new WeakMap<VariantRoutes, SearchableOperation>()
+
+function variantTextsOf(principal: AgentPrincipal, op: MergedOperation, scope: SearchScope): SearchableOperation[] {
+  return rankedValues(principal, op, scope).map((value) => {
+    const routes = op.variants[value] as VariantRoutes
+    const text = VARIANT_TEXTS.get(routes) ?? {
+      name: [op.name, value, ...routesOf(routes).map((route) => route.name)].join(' '),
+      summary: routes.summary,
+      description: routeDescription(routes),
+    }
+    VARIANT_TEXTS.set(routes, text)
+    return text
+  })
+}
+
+const BEST_VARIANT_WEIGHT = 0.25
+
 function scorerFor(ctx: McpCallContext, query: string, scope: SearchScope = NO_CODE): (op: SearchableOperation | MergedOperation) => number {
   const { catalog, backend } = searchable(ctx.principal)
   const textOf = (op: SearchableOperation | MergedOperation) => searchTextOf(ctx.principal, op, scope)
   const score = operationScorer(query, [...catalog.map(textOf), ...backend])
-  return (op) => score(textOf(op))
+  return (op) => {
+    const whole = score(textOf(op))
+    if (whole === 0) return 0
+    const best = 'variants' in op ? Math.max(0, ...variantTextsOf(ctx.principal, op, scope).map(score)) : whole
+    return whole + BEST_VARIANT_WEIGHT * best
+  }
 }
 
 function inDomain(principal: AgentPrincipal, op: DoorOperation, domain: string, scope: SearchScope): boolean {
@@ -118,8 +151,9 @@ function ranksBy(principal: AgentPrincipal, op: DoorOperation, scope: SearchScop
 }
 
 function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number, scope: SearchScope): Hit {
-  const annotations = annotationsOf(op)
-  const when = isMerged(op) ? destructiveWhen(op, visibleVariants(principal, op)) : undefined
+  const values = isMerged(op) ? visibleVariants(principal, op) : undefined
+  const annotations = annotationsOf(op, values)
+  const when = isMerged(op) && values ? destructiveWhen(op, values) : undefined
   return {
     name: op.name,
     summary: op.summary,
@@ -135,6 +169,7 @@ function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number,
 export function rank(ctx: McpCallContext, query: string, domain: string | undefined, code = false): Hit[] {
   const scope: SearchScope = { code, query }
   const score = scorerFor(ctx, query, scope)
+  const coverage = nameCoverageOf(query)
   const offered = searchable(ctx.principal)
   const catalog: Hit[] = offered.catalog
     .filter((op) => ranksBy(ctx.principal, op, scope))
@@ -152,7 +187,7 @@ export function rank(ctx: McpCallContext, query: string, domain: string | undefi
     }))
   return [...catalog, ...backend]
     .filter((hit) => hit.score > 0)
-    .sort((a, b) => b.score - a.score || nameCoverage(query, b.name) - nameCoverage(query, a.name))
+    .sort((a, b) => b.score - a.score || coverage(b.name) - coverage(a.name))
 }
 
 function searchInput(principal: AgentPrincipal) {
@@ -207,7 +242,8 @@ export function clearMatch(hits: readonly Hit[], query: string): Hit | null {
   if (named) return named
   if (!second) return first
   if (first.score >= 2 * second.score) return first
-  if (first.score >= second.score && nameCoverage(query, first.name) > nameCoverage(query, second.name)) return first
+  const coverage = nameCoverageOf(query)
+  if (first.score >= second.score && coverage(first.name) > coverage(second.name)) return first
   return null
 }
 
@@ -248,8 +284,12 @@ const GEOMETRY_WORDS: ReadonlySet<string> = new Set(['wall', 'door', 'window', '
 
 const DRAWING_WORDS: ReadonlySet<string> = new Set(['drawing', 'floor', 'section', 'cad', 'dxf', 'dwg'])
 
+const KEPT_BESIDE_A_DRAWING: ReadonlySet<string> = new Set(['annotation', 'comment', 'issue', 'review', 'note', 'folder', 'document', 'file', 'schedule'])
+
 export function asksToEditADrawing(query: string): boolean {
-  const words = searchWordGroups(query).flat()
+  const groups = searchWordGroups(query)
+  if (groups.some(([said = '']) => KEPT_BESIDE_A_DRAWING.has(stemSearchWord(said)))) return false
+  const words = groups.flat()
   const names = (set: ReadonlySet<string>) => words.some((word) => set.has(word) || set.has(stemSearchWord(word)))
   return names(EDIT_WORDS) && names(GEOMETRY_WORDS) && names(DRAWING_WORDS)
 }

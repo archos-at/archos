@@ -5,6 +5,15 @@ import type { FileSort } from './file-sort'
 
 export const LEVEL_SEARCH_DEBOUNCE_MS = 250
 
+export interface LevelOrder {
+  sort: string
+  dir: FileSort['direction']
+}
+
+export function fileSortOf({ sort, dir }: LevelOrder): FileSort {
+  return { key: sort === 'name' || sort === 'size' ? sort : 'added', direction: dir }
+}
+
 export function levelSortOf(sort: FileSort): DocumentLevelSort | null {
   switch (sort.key) {
     case 'added':

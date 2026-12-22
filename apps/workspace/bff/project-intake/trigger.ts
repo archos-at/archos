@@ -5,7 +5,7 @@ import type { UploadBatch } from '@/lib/db/schema/upload-batches'
 import { withTenant } from '@/lib/db/tenant-context'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type ProjectIntakeReadPayload } from '@/lib/jobs-queue/types'
-import { listOpenIntakeProjectIds } from './repository'
+import { listProjectIdsTakingFiles } from './repository'
 
 const PROFILE_WRITE = ['project:memory:write', 'project:edit'] as const
 
@@ -42,9 +42,9 @@ export async function queueIntakeReadsAfterUpload(
     uploaderOf.set(batch.projectId, batch.createdBy)
   }
   if (uploaderOf.size === 0) return []
-  const open = await listOpenIntakeProjectIds(organizationId, [...uploaderOf.keys()])
+  const reading = await listProjectIdsTakingFiles(organizationId, [...uploaderOf.keys()])
   const queued = await Promise.all(
-    open.map(async (projectId) =>
+    reading.map(async (projectId) =>
       (await enqueueIntakeRead(organizationId, projectId, uploaderOf.get(projectId) ?? '')) ? projectId : null
     )
   )

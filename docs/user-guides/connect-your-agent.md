@@ -5,8 +5,8 @@ MCP) can work in ARCHOS for you, with your rights: in your office's projects,
 documents, reviews, tasks and conversations, with ARCHOS's building-law
 knowledge and BIM analysis, and by asking ARCHOS itself. It asks you before it changes or deletes anything, and ARCHOS never gives
 it more than you have. How the server works underneath:
-[the agent surface](../architecture/agent-surface.md) and
-[ADR-0122](../adr/0122-everything-a-person-can-do-an-agent-can-do.md).
+the agent surface and
+ADR-0122.
 
 You find the short version, with the address to copy, in **Profil → Agent
 verbinden**.
@@ -21,14 +21,14 @@ Two things must be true, and the profile section tells you which is missing:
    refused with „not enabled for your organization“.
 2. **This ARCHOS installation has the external sign-in set up.** That is a
    one-time step by whoever operates the installation
-   ([WorkOS dashboard setup](../architecture/agent-surface.md#workos-dashboard-setup)).
+   (WorkOS dashboard setup).
    If it is missing, no assistant can connect, whatever your organization chose.
 
 ## The address
 
 Every client needs the same address of ARCHOS's MCP server:
 `https://<your ARCHOS address>/api/mcp`, for example
-`https://app.piloti.at/api/mcp`. The profile section shows yours with a copy
+`https://app.archos.tech/api/mcp`. The profile section shows yours with a copy
 button.
 
 ## Connect a client
@@ -50,17 +50,17 @@ the client whenever you like.
 ### Claude Code
 
 ```bash
-claude mcp add --transport http archos https://<your ARCHOS address>/api/mcp
+claude mcp add --transport http workspace https://<your ARCHOS address>/api/mcp
 ```
 
-Start Claude Code, type `/mcp`, pick `archos` and sign in in the browser.
+Start Claude Code, type `/mcp`, pick `workspace` and sign in in the browser.
 
 ### Cursor
 
 Add the server to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project:
 
 ```json
-{ "mcpServers": { "archos": { "url": "https://<your ARCHOS address>/api/mcp" } } }
+{ "mcpServers": { "workspace": { "url": "https://<your ARCHOS address>/api/mcp" } } }
 ```
 
 Cursor starts the sign-in the first time it uses the server.
@@ -88,7 +88,7 @@ yet.
 ## What your agent can do
 
 Whatever you can do in ARCHOS, within your rights: open and search your projects,
-read, upload, file and share documents, handle Freigaben, read and
+read, upload and file documents, handle Freigaben, read and
 write Anmerkungen, create and update Aufgaben, and work through your inbox. It
 sees only what you can see: a project you are not a member of, or a folder
 restricted to other people, does not exist for it.
@@ -110,21 +110,42 @@ what ARCHOS proposes for the Lindengasse project“.
   apply or discard a proposal on its own, ARCHOS asks you first in the
   assistant's chat, where the assistant supports such questions (MCP's
   elicitation, in clients on the 2026 protocol). Older clients cannot carry the
-  question; there the assistant applies a proposal only through its own
-  confirmation of a change, so read what it shows you before you agree.
+  question; there the assistant cannot decide a proposal, so use the card's
+  buttons or decide it in ARCHOS.
 - **The card looks like your assistant.** It takes your assistant's colours,
   font, light or dark mode and language, and keeps ARCHOS's layout and words.
 - **Which assistants show it.** Claude (claude.ai and Claude Desktop), ChatGPT,
   VS Code and other clients that support MCP Apps. Cursor shows it from
   version 2.6, with occasional display problems in some versions. Everywhere
-  else the proposal arrives as text, and your assistant can still apply it for
-  you when you say so. An assistant that says it shows MCP Apps gets the card;
+  else the proposal arrives as text; decide it in ARCHOS, or tell your
+  assistant to if it can carry ARCHOS's question to you. An assistant that says it shows MCP Apps gets the card;
   one on the 2026 protocol that does not say so gets only the text.
 - **An old conversation.** When you reopen a conversation, the card reads the
   proposal again, so one decided in the meantime shows as decided.
 - **One kind is decided in ARCHOS.** A change to the project context (its
   facts) is compared with the current values, which only ARCHOS can show. The
   card says so; open the project in ARCHOS to decide it.
+- **More than proposals.** The same assistants show seven more views, when you ask
+  for what they draw. Two versions of a plan, laid over each other under
+  a slider, with each change numbered and shown before and after; a press keeps a
+  change as an open point on the new sheet. What an answer
+  from ARCHOS rests on: press a number in the text and the cited passage opens,
+  marked on its page. The building model, with the elements you asked about in
+  colour: which doors are too narrow, where the rooms of a storey lie. A PDF
+  drawing with what was measured outlined on it: a clear width, or every room
+  beside the area its stamp prints, with the ones that differ in red. A press
+  keeps the measurements on the drawing. A site from a DXF, such as a cadastral
+  extract: the parcel, its buildings, their distance to each boundary and what
+  stays inside the setbacks, which you can change to see what is left. The
+  open points of a project as pins on their plan, which you accept, settle or
+  dismiss with a note. And the project's folders, to drop files from your
+  computer onto: they go straight to ARCHOS, not through the assistant.
+- **Checking your assistant's own answer.** When your assistant answers from your
+  documents itself, ask it to check its quotes. The same view then shows which
+  ones stand word for word in the document, on which page, and which do not.
+  A right quote can still be read wrongly: the check compares words.
+- **Asking on.** "Ask about this" on a passage, a change, a point or a building
+  element puts it into the chat, in assistants that allow it.
 - **A colleague was faster.** If someone decided the proposal in the meantime,
   the card shows who decided and when instead of an error.
 
@@ -133,7 +154,7 @@ what ARCHOS proposes for the Lindengasse project“.
 Your agent can also ask ARCHOS itself, the way you would ask a colleague who
 knows the office's documents, the project's files and building law. ARCHOS
 answers as you, with your rights, and may file a document while it answers
-([ADR-0124](../adr/0124-agents-consult-piloti-over-mcp-and-a2a.md)).
+(ADR-0124).
 
 - **Your organization switches it on.** Asking ARCHOS is a second switch,
   `agent-requests`, beside agent access. Each question is an ARCHOS answer like one
@@ -180,14 +201,9 @@ ARCHOS filed. Agent access (`agent-mcp`) and `agent-requests` must both be on.
   call marked as a change or a deletion. ARCHOS marks every operation as a read,
   a change or a deletion, and a deletion that cannot be undone is marked as
   such. Read what the client shows before you confirm.
-- **Access changes work only once your organization switches them on, and your
-  agent always asks you first.** Sharing a document or a chat, setting who may
-  open a folder, defining a role, letting a held file through and lifting a
-  legal hold are hidden from agents until an administrator switches them on for
-  the organization. Your client must also have been granted the extra permission
-  for them when you signed in. Each such call is marked as one to confirm, so the
-  client asks you every time. ARCHOS itself, inside the product, never does any
-  of this for you.
+- **Access changes stay in ARCHOS.** Sharing a document or a chat, setting who
+  may open a folder, defining a role, letting a held file through and lifting a
+  legal hold are not available to connected agents yet.
 - **How ARCHOS itself works stays in ARCHOS.** An agent does not change your
   organization's settings, standing instructions, models, API keys, budgets,
   upload screening or retention policies, does not switch web search, and does
@@ -199,7 +215,7 @@ ARCHOS filed. Agent access (`agent-mcp`) and `agent-requests` must both be on.
 ## Revoke access
 
 - **Yourself:** remove or disconnect the ARCHOS connector in the client (in
-  Claude: Settings → Connectors; in Claude Code: `claude mcp remove archos`; in
+  Claude: Settings → Connectors; in Claude Code: `claude mcp remove workspace`; in
   Cursor: delete the entry from `mcp.json`), or sign out of the server in the
   client's MCP settings.
 - **Everyone in the organization:** an administrator has agent access switched

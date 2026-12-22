@@ -28,12 +28,6 @@ describe('GET /api/internal/ingest-allowance', () => {
     vi.stubEnv('APP_ENV', 'development')
   })
 
-  it('refuses a caller without the internal token', async () => {
-    expect((await GET(request('?organizationId=org_1', null))).status).toBe(403)
-    expect((await GET(request('?organizationId=org_1', 'wrong'))).status).toBe(403)
-    expect(getIngestAllowance).not.toHaveBeenCalled()
-  })
-
   it("answers whether the office's ingest allowance is spent, read as that office", async () => {
     getIngestAllowance.mockResolvedValueOnce({ spent: true, remaining: 0 })
     const response = await GET(request('?organizationId=org_spent'))

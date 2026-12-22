@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState, type FC } from 'react'
+import { Fragment, useId, useMemo, useState, type FC } from 'react'
 import {
   BookOpen,
   Boxes,
@@ -213,7 +213,7 @@ export const WorkRowView: FC<{
   )
   const interactive = cn(
     lineClass,
-    'cursor-pointer outline-none transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-fine:hover:bg-hover',
+    'cursor-pointer transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-fine:hover:bg-hover',
     FOCUS_RING
   )
   const group =
@@ -294,7 +294,7 @@ export const WorkRowView: FC<{
           <div
             aria-hidden
             data-testid="work-row-look-skeleton"
-            className="bg-muted max-w-full rounded-control"
+            className="border-border max-w-full animate-pulse rounded-control border motion-reduce:animate-none"
             style={{ width: STRIP_WIDTH, height: STRIP_MAX_HEIGHT }}
           />
         </div>
@@ -347,7 +347,7 @@ export const RoundCalls: FC<{
             aria-expanded={showMore}
             onClick={() => setShowMore((value) => !value)}
             className={cn(
-              'group text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-hover duration-snap -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2.5 rounded-control px-2 text-left text-[13px] outline-none transition-[color,background-color,scale] ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
+              'group text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-hover duration-snap -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2.5 rounded-control px-2 text-left text-[13px] transition-[color,background-color,scale] ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
               FOCUS_RING
             )}
           >
@@ -397,7 +397,7 @@ export const RoundCalls: FC<{
           setOpened(!open)
         }}
         className={cn(
-          'text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-hover duration-snap rounded-control -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2.5 px-2 text-left text-[13px] leading-[19px] transition-[color,background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
+          'text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-hover duration-snap rounded-control -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2.5 px-2 text-left text-[13px] leading-[19px] transition-[color,background-color,scale] ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
           FOCUS_RING
         )}
       >
@@ -409,14 +409,17 @@ export const RoundCalls: FC<{
         </span>
         <span className="min-w-0">
           {t('thinking.work.gist', { count: gist.calls })}
-          {gist.misses > 0 && (
-            <>
-              {'\u00A0· '}
-              <span className="text-foreground">
-                {t('thinking.work.gistMisses', { count: gist.misses })}
-              </span>
-            </>
-          )}
+          {[
+            gist.misses > 0 && t('thinking.work.gistMisses', { count: gist.misses }),
+            gist.failed > 0 && t('thinking.work.gistFailed', { count: gist.failed }),
+          ]
+            .filter((clause) => clause !== false)
+            .map((clause) => (
+              <Fragment key={clause}>
+                {'\u00A0· '}
+                <span className="text-foreground">{clause}</span>
+              </Fragment>
+            ))}
         </span>
         <ChevronDown
           aria-hidden

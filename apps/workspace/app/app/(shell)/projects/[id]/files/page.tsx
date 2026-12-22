@@ -1,6 +1,8 @@
 import type { JSX } from 'react'
 import { type Metadata } from 'next'
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
+import { asksFromPhone } from '@/lib/http/phone-request'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { can } from '@/lib/authz/decide'
@@ -14,6 +16,8 @@ import {
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listProjectFolders, projectRootAccess } from '@/lib/projects/folder-service'
+import { withNewestRevision } from '@/lib/documents/shown-revision-links'
+import { projectShelf } from '@/lib/documents/shelf'
 import { listDocumentsPage } from '@/lib/documents/document-listing'
 import { DOCUMENT_LEVEL_PAGE_SIZE } from '@/lib/documents/list-query'
 import { summarizeDocumentVersions } from '@/lib/documents/lifecycle'
@@ -52,7 +56,7 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
 
     const showModels = isIfcModelsEnabled(session)
 
-    const [initialFolders, { documents: initialDocuments, nextCursor }] = await Promise.all([
+    const [initialFolders, { documents: firstLevel, nextCursor }] = await Promise.all([
       listProjectFolders(id, session),
       seedLevel
         ? listDocumentsPage(session, id, {
@@ -63,6 +67,7 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
 
     const inboundMailEnabled =
       isInboundMailEnabled(session) && (await requireMailReviewer(session, id).then(() => true, () => false))
+    const initialDocuments = await withNewestRevision(session, projectShelf(id), firstLevel)
     const [versionSummaries, lifecyclePermissions, canManageFolderAccess, initialRootAccess] = await Promise.all([
       summarizeDocumentVersions(
         session.organizationId,
@@ -87,6 +92,7 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
         }
         initialNextCursor={nextCursor}
         initialFolderId={initialFolderId}
+        initialPhone={asksFromPhone(await headers())}
         projectName={project.name}
         collectionName={project.collectionName}
         showModels={showModels}

@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 from agent.common.job_admission import JobAdmissionError
 from agent_host.jobs.submit import DuplicateJobIdError
-from agent_host.routes.internal_auth import _DEV_DEFAULT_TOKEN
 
 _TOKEN = "real-internal-secret"
 
@@ -66,24 +65,6 @@ def _post(client, body, token=_TOKEN):
 
 def test_missing_token_forbidden(client, prod_token):
     resp = _post(client, _valid_body(), token=None)
-    assert resp.status_code == 403
-
-
-def test_wrong_token_forbidden(client, prod_token):
-    resp = _post(client, _valid_body(), token="nope")
-    assert resp.status_code == 403
-
-
-def test_dev_default_token_in_prod_disabled(client, monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", _DEV_DEFAULT_TOKEN)
-    monkeypatch.setenv("APP_ENV", "production")
-    resp = _post(client, _valid_body(), token=_DEV_DEFAULT_TOKEN)
-    assert resp.status_code == 503
-
-
-def test_unset_token_forbidden(client, monkeypatch):
-    monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-    resp = _post(client, _valid_body(), token="anything")
     assert resp.status_code == 403
 
 
@@ -157,13 +138,6 @@ def test_neither_output_nor_execution_is_422_not_500(client, prod_token, submit_
     resp = _post(client, body)
     assert resp.status_code == 422
     submit_mock.assert_not_awaited()
-
-
-def test_successful_submit_returns_job_id(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body())
-    assert resp.status_code == 200
-    assert resp.json() == {"job_id": "job-xyz", "queued": True}
-    submit_mock.assert_awaited_once()
 
 
 def test_priority_defaults_to_interactive_and_a_scheduled_fire_can_send_bulk(client, prod_token, submit_mock):

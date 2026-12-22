@@ -2,7 +2,7 @@ import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/messa
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
-import { operationWording } from './workspace-operations'
+import { operationWording, outcomeUnclear } from './workspace-operations'
 
 export const MAX_ROWS = 5
 export const KEPT_ROWS = 3
@@ -59,6 +59,9 @@ const severity = (row: WorkRow): number => {
 const cameBackEmpty = (row: WorkRow): boolean =>
   row.action.status === 'error' || row.action.status === 'empty' || isInterrupted(row)
 
+const plainlyFailed = (row: WorkRow): boolean =>
+  row.action.status === 'error' && !outcomeUnclear(row.action)
+
 const sum = (values: Array<number | undefined>): number | undefined =>
   values.some((value) => value !== undefined)
     ? values.reduce<number>((a, b) => a + (b ?? 0), 0)
@@ -75,7 +78,7 @@ const foldKey = (row: WorkRow): string | null =>
   Boolean(row.action.measure) ||
   opensFolder(row.action)
     ? null
-    : `${row.action.verb}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}`
+    : `${row.action.verb}:${row.action.proposed ? 'proposed' : ''}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}`
 
 export function foldRows(rows: readonly WorkRow[]): WorkRow[] {
   const groups = new Map<string, WorkRow[]>()
@@ -225,6 +228,7 @@ export const allRows = (round: WorkRound): WorkRow[] => [...round.rows, ...round
 export interface RoundGist {
   calls: number
   misses: number
+  failed: number
   verbs: WorkRow['action']['verb'][]
 }
 
@@ -234,7 +238,8 @@ export function roundGist(round: WorkRound): RoundGist {
   for (const row of rows) if (!verbs.includes(row.action.verb)) verbs.push(row.action.verb)
   return {
     calls: rows.reduce((total, row) => total + (row.fold?.count ?? 1), 0),
-    misses: rows.filter(cameBackEmpty).length,
+    misses: rows.filter((row) => cameBackEmpty(row) && !plainlyFailed(row)).length,
+    failed: rows.filter(plainlyFailed).length,
     verbs,
   }
 }
@@ -247,6 +252,11 @@ export const placedLookIds = (rounds: readonly WorkRound[]): Set<string> =>
     ])
   )
 
+const actionReason = (steps: readonly StoredThinkingStep[], round: number): string | undefined => {
+  const reason = steps.findLast((step) => step.kind === 'status' && step.slot === `action:${round}`)?.detail?.reason
+  return typeof reason === 'string' ? reason : undefined
+}
+
 export function withActionRounds(
   rounds: readonly RetrievalRound[],
   steps: readonly StoredThinkingStep[]
@@ -255,7 +265,8 @@ export function withActionRounds(
   const extra = new Map<number, RetrievalRound>()
   for (const round of workRounds(steps)) {
     if (known.has(round.round)) continue
-    extra.set(round.round, { index: round.round, key: 'action', tools: [], sourceNames: [] })
+    const reason = actionReason(steps, round.round)
+    extra.set(round.round, { index: round.round, key: 'action', ...(reason ? { reason } : {}), tools: [], sourceNames: [] })
   }
   return extra.size === 0
     ? [...rounds]
@@ -326,14 +337,18 @@ export function operationStep(round: WorkRound): string | null {
   return steps.size === 1 && step ? step : null
 }
 
-const callSubject = (action: StoredAction): string =>
-  `${action.verb}:${action.documentId ?? action.target ?? action.shelf ?? action.mount ?? action.query ?? ''}`
+const callSubject = ({ verb, documentId, target, shelf, mount, query, pages }: StoredAction): string =>
+  JSON.stringify([verb, documentId ?? target ?? shelf ?? mount ?? null, query ?? null, pages ?? null])
 
-/** Failed calls the turn made good: a call of the same kind on the same thing came back. */
+/** Failed calls the turn made good: a later call of the same kind on the same thing came back. */
 export function recoveredFailures(steps: readonly StoredThinkingStep[]): ReadonlySet<string> {
-  const calls = steps.filter((step) => step.scope !== 'deep' && step.action)
-  const done = new Set(calls.filter((step) => step.action?.status === 'ok').map((step) => callSubject(step.action!)))
-  return new Set(
-    calls.filter((step) => step.action?.status === 'error' && done.has(callSubject(step.action))).map((step) => step.id)
-  )
+  const recovered = new Set<string>()
+  const madeGood = new Set<string>()
+  for (const { id, scope, action } of steps.toReversed()) {
+    if (scope === 'deep' || !action) continue
+    const subject = callSubject(action)
+    if (action.status === 'ok' && !action.proposed) madeGood.add(subject)
+    else if (action.status === 'error' && !outcomeUnclear(action) && madeGood.has(subject)) recovered.add(id)
+  }
+  return recovered
 }

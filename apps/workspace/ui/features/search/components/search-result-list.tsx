@@ -38,7 +38,7 @@ import {
   ResultRow,
   ResultSection,
   ShelfMark,
-  SupersededMark,
+  RevisionMark,
   WherePart,
   useCompactRow,
 } from './search-atoms'
@@ -155,10 +155,12 @@ export function isSimilarOnly(hit: SearchHit): boolean {
 
 function SimilarDivider({ heading, hint }: { heading: string; hint: string }): JSX.Element {
   return (
-    <div role="separator" aria-label={heading} className="flex flex-col gap-0.5 px-2 pt-4 pb-1.5" data-testid="search-similar-divider">
-      <span className="text-xs font-medium text-muted-foreground">{heading}</span>
-      <span className="text-xs text-muted-foreground/80">{hint}</span>
-    </div>
+    <li role="row" className="list-none px-2 pt-4 pb-1.5" data-testid="search-similar-divider">
+      <div role="gridcell" className="flex flex-col gap-0.5">
+        <span className="text-xs font-medium text-muted-foreground">{heading}</span>
+        <span className="text-xs text-muted-foreground/80">{hint}</span>
+      </div>
+    </li>
   )
 }
 
@@ -222,7 +224,7 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
           ]}
         />
       }
-      aside={hit.superseded ? <SupersededMark quiet={compact} /> : null}
+      aside={hit.superseded || hit.newest ? <RevisionMark hit={hit} quiet={compact} /> : null}
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}
     >
       {/* The palette shows a passage only where the name did not match: there it is why the row is here; under a name that matched it was a third line saying it twice. */}
@@ -326,6 +328,8 @@ function ConversationRow({ hit, active, id }: { hit: ConversationHit; active: bo
         />
       }
       testId={`search-hit-conversation-${hit.id}`}
-    />
+    >
+      {hit.excerpt ? <Excerpt>{hit.excerpt}</Excerpt> : null}
+    </ResultRow>
   )
 }

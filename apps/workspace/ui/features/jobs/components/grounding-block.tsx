@@ -17,6 +17,7 @@ import { formatDate } from '@/lib/format'
 import type { GroundingDocument, GroundingGuideline, TaskGrounding } from '@/lib/tasks/grounding'
 import type { TemplateGuidelineNeed } from '@/lib/task-templates/wire'
 import { FilterChip } from '@/components/ui/filter-chip'
+import { basisScope } from '../lib/basis-scope'
 import {
   searchDocuments,
   searchNorms,
@@ -35,6 +36,7 @@ interface GroundingBlockProps {
   minDocuments?: number
   guidelineNeed?: TemplateGuidelineNeed
   details?: Readonly<Record<string, DocumentDetail>>
+  hiddenDocuments?: number
 }
 
 const detailLine = (detail: DocumentDetail | undefined): string =>
@@ -50,6 +52,7 @@ export function GroundingBlock({
   minDocuments = 0,
   guidelineNeed = 'optional',
   details: knownDetails = {},
+  hiddenDocuments = 0,
 }: GroundingBlockProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [picked, setPicked] = useState<Record<string, DocumentDetail>>({})
@@ -68,6 +71,9 @@ export function GroundingBlock({
       return true
     })
   }, [suggestedGuidelines, value.guidelines])
+
+  const incomplete =
+    value.documents.length < minDocuments || (guidelineNeed === 'required' && value.guidelines.length === 0)
 
   const removeDocument = (documentId: string) =>
     onChange({ ...value, documents: value.documents.filter((doc) => doc.documentId !== documentId) })
@@ -88,14 +94,24 @@ export function GroundingBlock({
         <span className="bg-sheet text-meta rounded-full px-2 py-0.5 font-medium shadow-press">
           {t('grounding.badge')}
         </span>
-        <span className="text-meta text-muted-foreground ml-auto">{t('grounding.onlyThis')}</span>
       </legend>
+
+      {!incomplete && (
+        <p role="status" className="text-meta text-muted-foreground clear-both" data-testid="grounding-scope">
+          {t(`grounding.scope.${basisScope({ ...value, hiddenDocuments })}`)}
+        </p>
+      )}
 
       <div className="clear-both flex flex-col gap-1.5">
         <span className="text-meta text-foreground font-medium">{t('grounding.documents')}</span>
         <div className="bg-sheet rounded-lg shadow-press">
           <div ref={docsRef}>
-            {value.documents.length === 0 ? (
+            {hiddenDocuments > 0 && (
+              <p className="text-meta text-muted-foreground px-3 py-2.5" data-testid="grounding-hidden">
+                {t('grounding.hiddenKept', { count: hiddenDocuments })}
+              </p>
+            )}
+            {value.documents.length + hiddenDocuments === 0 ? (
               <p className="text-meta text-muted-foreground px-3 py-2.5" data-testid="grounding-empty">
                 {minDocuments > 0 ? t('grounding.needsDocuments', { count: minDocuments }) : t('grounding.noDocuments')}
               </p>

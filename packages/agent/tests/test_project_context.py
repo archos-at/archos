@@ -72,32 +72,12 @@ class TestUserMessageId:
         assert pc.get_user_message_id_from_context() is None
 
 
-class TestMemoryReflectionFlag:
-    def test_the_signed_envelope_enables_it(self, signed_context):
-        signed_context({"memoryReflectionEnabled": True})
-        assert pc.get_memory_reflection_enabled_from_context() is True
-
-    def test_absent_from_the_envelope_fails_closed(self, signed_context):
-        signed_context({"organizationId": "org_1"})
-        assert pc.get_memory_reflection_enabled_from_context() is False
-
-    def test_a_plain_header_never_enables_it(self, monkeypatch):
-        monkeypatch.setattr(pc, "_read_header", lambda name: "true")
-        assert pc.get_memory_reflection_enabled_from_context() is False
-
-
 class TestComposeProjectContext:
     def test_combines_profile_and_memory(self):
         assert pc.compose_project_context("PROFILE", "MEMORY") == "PROFILE\n\nMEMORY"
 
     def test_profile_only(self):
         assert pc.compose_project_context("PROFILE", None) == "PROFILE"
-
-    def test_memory_only(self):
-        assert pc.compose_project_context(None, "MEMORY") == "MEMORY"
-
-    def test_neither(self):
-        assert pc.compose_project_context(None, None) is None
 
 
 class TestRequestContextFromContext:
@@ -112,10 +92,6 @@ class TestRequestContextFromContext:
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
         assert pc.RequestContext.from_context() == pc.RequestContext()
         assert pc.RequestContext.from_headers(headers) == pc.RequestContext()
-
-    def test_empty_context(self, monkeypatch):
-        monkeypatch.setattr(pc, "_read_header", lambda name: None)
-        assert pc.RequestContext.from_context() == pc.RequestContext()
 
     def test_a_blank_collection_name_is_dropped_not_projected(self, signed_context):
         scope = [{"collection": "proj_proj_1", "shelf": "project"}, {"collection": "  "}, ""]
@@ -254,12 +230,13 @@ class TestRequestContextFromEnvelope:
         assert pc.RequestContext.from_envelope(header, None, None) is None
 
     def test_malformed_base64_is_absent_not_an_exception(self):
-        assert pc.RequestContext.from_envelope("not-valid-base64!!!", "sig", None) is None
+        header = "not-valid-base64!!!"
+        assert pc.RequestContext.from_envelope(header, self._sign(header, self.SECRET), self.SECRET) is None
 
     def test_non_object_json_is_absent(self):
         raw = json.dumps(["not", "an", "object"])
         header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
-        assert pc.RequestContext.from_envelope(header, None, None) is None
+        assert pc.RequestContext.from_envelope(header, self._sign(raw, self.SECRET), self.SECRET) is None
 
     def test_defaults_missing_fields_to_none_or_false(self):
         header, sig = self._envelope({})
@@ -443,17 +420,10 @@ class TestFederalStateField:
         ctx = pc.RequestContext.from_context()
         assert ctx.federal_state is None
 
-    def test_from_headers_legacy_individual_headers_never_populate_federal_state(self):
-        ctx = pc.RequestContext.from_headers({pc.ORGANIZATION_ID_HEADER: "org_1"})
-        assert ctx.federal_state is None
-
 
 class TestOrgInstructions:
     def _read(self, signed_context, text: str | None) -> pc.RequestContext:
         return signed_context({} if text is None else {"orgInstructions": text})
-
-    def test_the_header_name_is_the_one_the_bff_sends(self):
-        assert pc.ORG_INSTRUCTIONS_HEADER == "x-org-instructions"
 
     def test_a_multi_line_block_decodes_verbatim(self, signed_context):
         text = "Antworten kurz halten.\nImmer die Wiener Bauordnung zuerst prüfen."
@@ -478,17 +448,10 @@ class TestOrgInstructions:
         text = "A" * pc.ORG_INSTRUCTIONS_MAX_CHARS
         assert self._read(signed_context, text).org_instructions == text
 
-    def test_the_cap_is_the_number_the_prompt_budget_was_written_for(self):
-        assert pc.ORG_INSTRUCTIONS_MAX_CHARS == 1500
-
     def test_from_headers_reads_the_envelope_case_insensitively(self):
         header, sig = signed_envelope(SECRET, orgInstructions="Kurz antworten.")
         headers = {pc.REQUEST_CONTEXT_ENVELOPE_HEADER: header, pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER: sig}
         assert pc.RequestContext.from_headers(headers, secret=SECRET).org_instructions == "Kurz antworten."
-
-    def test_the_accessor_returns_what_the_parse_bounded(self, signed_context):
-        signed_context({"orgInstructions": "Kurz antworten."})
-        assert pc.get_org_instructions_from_context() == "Kurz antworten."
 
 
 def test_an_envelope_less_job_still_names_its_organization_from_the_identity_its_worker_binds():

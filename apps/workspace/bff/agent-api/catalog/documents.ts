@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { pagePictureParamsSchema, pagePictureQuerySchema } from '@/lib/documents/page-picture-wire'
 import { archiveRequestSchema } from '@/lib/documents/lifecycle-types'
 import { byNameRequestSchema } from '@/lib/documents/by-name-types'
 import {
@@ -291,9 +292,10 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Undo a copy run',
     description:
-      'Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the ' +
+      'Deletes every copy the run made for good, not into the bin, also one changed since; a copy that replaced another document as its new version stays. Answers at once with the ' +
       'run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.',
     method: 'POST',
+    destructive: true,
     path: '/api/documents/copy-runs/[runId]/undo',
     params: fileRunParams('copy'),
     load: () => import('@/app/api/documents/copy-runs/[runId]/undo/route'),
@@ -503,6 +505,21 @@ export const documentsOperations = [
     query: documentFileQuerySchema,
     binaryResponse: ['application/pdf', 'application/octet-stream', 'image/*'],
     load: () => import('@/app/api/documents/[id]/file/route'),
+  },
+  {
+    name: 'document-page-picture-get',
+    domain: 'documents',
+    summary: 'Read one page of a document as a picture',
+    description:
+      'One page of the current file (`page`, from 1), drawn as a JPEG, as an attached resource (base64 `blob`): for a caller that ' +
+      'shows the page. `longSide` is its longer side in pixels. 404 for a page the file does not have or that cannot be drawn. ' +
+      'Records the access.',
+    method: 'GET',
+    path: '/api/documents/[id]/pages/[page]/picture',
+    params: pagePictureParamsSchema,
+    query: pagePictureQuerySchema,
+    binaryResponse: ['image/jpeg'],
+    load: () => import('@/app/api/documents/[id]/pages/[page]/picture/route'),
   },
   {
     name: 'run-file-rendition-get',

@@ -31,9 +31,9 @@ export const projects: typeof en.projects = {
       clear: 'Suche löschen',
     },
     empty: {
-      title: 'Starten Sie Ihr erstes Projekt',
+      title: 'Sie sind noch in keinem Projekt',
       description:
-        '{productName} ist der Arbeitsbereich, in dem ein Planungsbüro ein Bauprojekt führt. Legen Sie ein Projekt an, um Dateien, Mitglieder und Chat zusammenzubringen. {productName} arbeitet darin und zitiert jede Quelle.',
+        'Projekte stehen hier, sobald Kolleginnen oder Kollegen Sie hinzufügen oder Sie selbst eines anlegen.',
       action: 'Erstellen Sie Ihr erstes Projekt',
     },
     filter: {
@@ -487,7 +487,7 @@ export const projects: typeof en.projects = {
       full: 'Das bestehende Projekt-Briefing konnte nicht geladen werden. Ihre Eingaben ersetzen es beim Speichern.',
     },
     eyebrowEdit: 'Projekt-Briefing bearbeiten',
-    eyebrowCreate: 'Projekteinrichtung',
+    eyebrowCreate: 'Projekt-Briefing',
     titleFallback: 'Erzählen Sie {productName} von diesem Projekt',
     subtitle:
       'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',

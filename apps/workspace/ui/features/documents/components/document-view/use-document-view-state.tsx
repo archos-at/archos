@@ -10,7 +10,7 @@ import { isLive, type MarkTally } from '@/lib/annotations/types'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { inboxClient } from '@/lib/inbox/client'
 import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
-import type { RevisionQuestionOutcome } from '../../lib/revision-question-client'
+import type { RevisionQuestionOutcome, RevisionQuestionSaid } from '../../lib/revision-question-client'
 import { useCurrentProject } from '@/features/projects'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
@@ -353,6 +353,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     linkedMark: plan.linkedMark,
     linkedChanges: plan.linkedChanges,
     replaced: replacedBy !== null,
+    fileStatus: file.status,
     beforeOpen: makeRoomForChanges,
     rooms: rooms.pages,
   })
@@ -365,17 +366,25 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     if (!detailsOpen) dropRoomAim()
   }, [detailsOpen, dropRoomAim])
   const { awaitComparison } = review.revisionChanges
-  const answered = useCallback(
-    (answer: 'yes' | 'no', outcome: RevisionQuestionOutcome, stillShown: boolean) => {
-      for (const { id, revision } of outcome.revisions) onRevisionChanged?.(id, revision)
-      if (answer === 'yes' && stillShown) awaitComparison()
+  const told = useCallback(
+    (revisions: RevisionQuestionOutcome['revisions']) => {
+      for (const { id, revision } of revisions) onRevisionChanged?.(id, revision)
     },
-    [awaitComparison, onRevisionChanged]
+    [onRevisionChanged]
+  )
+  const answered = useCallback(
+    (answer: RevisionQuestionSaid, outcome: RevisionQuestionOutcome, stillShown: boolean) => {
+      told(outcome.revisions)
+      if (stillShown && answer !== 'no' && outcome.answered.some((pair) => pair.newerId === file.id)) awaitComparison()
+    },
+    [awaitComparison, file.id, told]
   )
   const linkQuestion = useRevisionQuestion({
     documentId: file.id,
     enabled: reviewEnabled && review.load === 'ready' && review.canAnnotate,
+    generation: `${file.revision?.newest?.id ?? ''}:${isSettlingStatus(file.status)}`,
     onAnswered: answered,
+    onUndone: told,
   })
   const { setDraft: placeDraft } = review
   const annotateChange = useCallback(

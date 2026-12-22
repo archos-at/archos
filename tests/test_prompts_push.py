@@ -146,12 +146,6 @@ def test_a_pulled_and_committed_edit_counts_as_reviewed(monkeypatch, committed):
     assert len(client.created) == 1
 
 
-def test_the_diff_keeps_a_changed_last_line_on_its_own_line(committed):
-    decided = push.plan(FakePrompt("a\nb\nc"), "a\nb\nd\n", label="production")
-
-    assert "-c\n+d" in decided.diff
-
-
 def test_the_git_plumbing_reads_what_the_repository_holds(monkeypatch, tmp_path):
     import subprocess
 

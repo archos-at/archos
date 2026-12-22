@@ -154,13 +154,6 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool():
     assert "old version" in output and "new version" not in output
 
 
-def test_no_switch_decides_the_offer_any_more():
-    from agent.knowledge.law_lookup import as_of
-
-    for retired in ("ENV_OVERRIDE", "as_of_offered", "as_of_allowed", "AS_OF_REFUSED"):
-        assert not hasattr(as_of, retired), retired
-
-
 @pytest.mark.asyncio
 async def test_today_reads_the_consolidated_law_and_dates_it_with_no_hits_version():
     portal = _versions()

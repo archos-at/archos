@@ -14,15 +14,21 @@ export function foldName(value: string): string {
   return folded.normalize('NFD').replace(/\p{M}/gu, '')
 }
 
+const NAME_BREAKS = /[\s_\-.]+/g
+
+export function nameWords(value: string): string {
+  return foldName(value).replace(NAME_BREAKS, ' ').trim()
+}
+
 export function foldersMatching<T extends Pick<FolderItem, 'id' | 'parentId' | 'name'>>(
   folders: readonly T[],
   query: string,
   withinFolderId: string | null
 ): T[] {
-  const needle = foldName(query.trim())
+  const needle = nameWords(query)
   if (needle === '') return []
   const inside = withinFolderId === null ? null : folderSubtreeIds(folders, withinFolderId)
   return folders.filter(
-    (folder) => folder.id !== withinFolderId && (inside === null || inside.has(folder.id)) && foldName(folder.name).includes(needle)
+    (folder) => folder.id !== withinFolderId && (inside === null || inside.has(folder.id)) && nameWords(folder.name).includes(needle)
   )
 }

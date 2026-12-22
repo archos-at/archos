@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0335: pptx and document-design back to the folders 0334
 -- seeded, on their rows. An edit made in Platform -> Skills after 0335 is
 -- overwritten.

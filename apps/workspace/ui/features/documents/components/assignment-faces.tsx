@@ -1,6 +1,6 @@
 'use client'
 
-import { AvatarStack } from '@/components/ui/avatar-stack'
+import { AvatarStack, type AvatarStackSize } from '@/components/ui/avatar-stack'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { FileAssignee } from './project-file-workspace'
@@ -10,10 +10,12 @@ import { UserRound } from 'lucide-react'
 export function AssignmentFaces({
   assignees,
   faceOnly = false,
+  size = 'sm',
   className,
 }: {
   assignees: readonly FileAssignee[] | undefined
   faceOnly?: boolean
+  size?: AvatarStackSize
   className?: string
 }) {
   const t = useTranslations(filesCopy)
@@ -49,9 +51,11 @@ export function AssignmentFaces({
     name: person.name || person.email || person.userId,
     profilePictureUrl: person.profilePictureUrl,
   }))
+  const names = people.map((person) => person.name).join(', ')
   return (
-    <span className={cn('flex min-w-0 items-center gap-1.5', className)} title={people.map((p) => p.name).join(', ')}>
-      <AvatarStack people={people} size="sm" max={3} tone="neutral" /* Dateien: a face is no verdict, so no hue */ />
+    <span className={cn('flex min-w-0 items-center gap-1.5', className)} title={names}>
+      <span className="sr-only">{names}</span>
+      <AvatarStack aria-hidden people={people} size={size} max={3} tone="neutral" /* Dateien: a face is no verdict, so no hue */ />
     </span>
   )
 }

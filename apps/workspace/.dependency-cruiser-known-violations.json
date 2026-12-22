@@ -1849,23 +1849,6 @@
   {
     "type": "dependency",
     "from": "ui/features/collaboration/hooks/use-shared-thread.ts",
-    "to": "ui/features/chat/lib/conversation-on-server.ts",
-    "unresolvedTo": "@/features/chat/lib/conversation-on-server",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/collaboration/hooks/use-shared-thread.ts",
     "to": "ui/features/chat/lib/server-message-mapper.ts",
     "unresolvedTo": "@/features/chat/lib/server-message-mapper",
     "dependencyTypes": [
@@ -2192,23 +2175,6 @@
     "from": "ui/features/documents/hooks/use-document-review.ts",
     "to": "ui/features/chat/lib/canvas-bridge.ts",
     "unresolvedTo": "@/features/chat/lib/canvas-bridge",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/documents/hooks/use-document-review.ts",
-    "to": "ui/features/collaboration/hooks/use-undoable-archive.ts",
-    "unresolvedTo": "@/features/collaboration/hooks/use-undoable-archive",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -2690,23 +2656,6 @@
     "from": "ui/features/layout/components/ChatArea.tsx",
     "to": "ui/features/collaboration/components/TypingPresence.tsx",
     "unresolvedTo": "@/features/collaboration/components/TypingPresence",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/layout/components/ChatToolbar.tsx",
-    "to": "ui/features/chat/lib/conversation-on-server.ts",
-    "unresolvedTo": "@/features/chat/lib/conversation-on-server",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -4848,23 +4797,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/search/hooks/use-saved-searches.ts",
-    "to": "ui/features/collaboration/hooks/use-undoable-archive.ts",
-    "unresolvedTo": "@/features/collaboration/hooks/use-undoable-archive",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/search/lib/search-hrefs.ts",
     "to": "ui/features/documents/lib/document-locus.ts",
     "unresolvedTo": "@/features/documents/lib/document-locus",
@@ -4967,9 +4899,9 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/tasks/components/task-card.tsx",
-    "to": "ui/features/runs/components/RunBlockLine.tsx",
-    "unresolvedTo": "@/features/runs/components/RunBlockLine",
+    "from": "ui/features/tasks/components/run-result.tsx",
+    "to": "ui/features/runs/components/RunBlock.tsx",
+    "unresolvedTo": "@/features/runs/components/RunBlock",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -4984,9 +4916,9 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/tasks/components/run-result.tsx",
-    "to": "ui/features/runs/components/RunBlock.tsx",
-    "unresolvedTo": "@/features/runs/components/RunBlock",
+    "from": "ui/features/tasks/components/task-card.tsx",
+    "to": "ui/features/runs/components/RunBlockLine.tsx",
+    "unresolvedTo": "@/features/runs/components/RunBlockLine",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

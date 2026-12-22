@@ -65,7 +65,7 @@ export const sameWords = (a: string | undefined, b: string): boolean =>
   !!a && a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
 
 export const PEEK_ACTION_CLASSES = cn(
-  'inline-flex items-center gap-1 rounded-control text-xs font-medium text-foreground outline-none hover:underline pointer-coarse:min-h-11',
+  'inline-flex items-center gap-1 rounded-control text-xs font-medium text-foreground hover:underline pointer-coarse:min-h-11',
   PRESSABLE,
   FOCUS_RING
 )
@@ -207,7 +207,7 @@ const SourceMeta: FC<{
   supersededBy: RevisionRef | null | undefined
 }> = ({ citation, standing, supersededBy }) => {
   const t = useTranslations(chatCopy)
-  const { cited, newerThanCited, draftCited, citedNumber } = standing
+  const { cited, newerThanCited, draftCited, citedNumber, unchecked } = standing
   const also = [
     cited &&
       citedNumber !== null &&
@@ -215,6 +215,7 @@ const SourceMeta: FC<{
       t('citationPeek.citedVersion', { number: citedNumber }),
     supersededBy && draftCited && t('citationPeek.draftVersion'),
     supersededBy && t('citationPeek.olderRevision'),
+    unchecked && !supersededBy && t('citationPeek.versionUnchecked'),
   ]
     .filter(Boolean)
     .join(' · ')

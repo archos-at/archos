@@ -46,6 +46,7 @@ import {
 } from '../lib/schedule'
 import type { ScheduleDraft } from '../lib/schedule-draft'
 import { suggestName } from '../lib/suggest-job-name'
+import { basisScope } from '../lib/basis-scope'
 import { SCHEDULE_STEP, STEP_KEYS, type StepKey, type WizardValues } from '../lib/wizard-state'
 import { ReviewStep } from './schedule-wizard/review-step'
 import { ScheduleStep } from './schedule-wizard/schedule-step'
@@ -87,6 +88,8 @@ export function ScheduleWizard({
         }
       : (draft?.grounding ?? EMPTY_GROUNDING),
   )
+
+  const hiddenDocuments = job?.grounding?.hiddenDocuments ?? 0
 
   const [stepIndex, setStepIndex] = useState(0)
   const [furthest, setFurthest] = useState(0)
@@ -145,8 +148,8 @@ export function ScheduleWizard({
     [job],
   )
   const minDocuments = template?.minDocuments ?? 0
-  const missingDocuments = Math.max(0, minDocuments - grounding.documents.length)
-  const missingGuideline = template?.guidelineNeed === 'required' && grounding.guidelines.length === 0
+  const missingDocuments = Math.max(0, minDocuments - grounding.documents.length - hiddenDocuments)
+  const missingGuideline = template?.guidelineNeed === 'required' && grounding.guidelines.length + hiddenDocuments === 0
   const groundingBlocked =
     missingDocuments > 0
       ? tTasks('grounding.needsMore', { count: missingDocuments })
@@ -261,6 +264,8 @@ export function ScheduleWizard({
   const steps = STEP_KEYS.map((key) => ({ key, label: t(`builder.steps.${key}`) }))
   const step: StepKey = STEP_KEYS[stepIndex]
   const stepFrameRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => headingRef.current?.focus(), [step])
   useSwapFade(stepFrameRef, step)
   useHeightGlide(stepFrameRef, step)
 
@@ -331,7 +336,7 @@ export function ScheduleWizard({
             reached from the form it belongs to. */}
         {step === 'task' && (
           <section data-testid="wizard-step-task">
-            <StepHeading title={t('builder.steps.taskTitle')} hint={t('builder.steps.taskHint')} />
+            <StepHeading ref={headingRef} title={t('builder.steps.taskTitle')} hint={t('builder.steps.taskHint')} />
             {/* The prompt is the only required answer in the whole wizard, so
                 it gets the page: eight rows, first, and nothing above it to
                 read past.
@@ -396,9 +401,11 @@ export function ScheduleWizard({
                 minDocuments={template?.minDocuments}
                 guidelineNeed={template?.guidelineNeed}
                 details={documentDetails}
+                hiddenDocuments={hiddenDocuments}
               />
             </div>
 
+            {basisScope({ ...grounding, hiddenDocuments }) === 'project' && !groundingBlocked && (
             <Advanced
               label={t('builder.advancedSources')}
               summary={
@@ -464,6 +471,7 @@ export function ScheduleWizard({
           )}
         </div>
             </Advanced>
+            )}
           </section>
         )}
 
@@ -502,6 +510,7 @@ export function ScheduleWizard({
             effectiveCron={effectiveCron}
             error={scheduleError}
             locale={locale}
+            headingRef={headingRef}
           />
         )}
 
@@ -511,6 +520,7 @@ export function ScheduleWizard({
               <ReviewStep
                 values={values}
                 grounding={grounding}
+                hiddenDocuments={hiddenDocuments}
                 skillName={template?.skillName ?? null}
                 sourceCount={selectedSources.size}
                 cadence={cadence}
@@ -520,6 +530,7 @@ export function ScheduleWizard({
                 enabled={enabled}
                 onEnabledChange={setEnabled}
                 locale={locale}
+                headingRef={headingRef}
               />
             )}
           </form.Subscribe>

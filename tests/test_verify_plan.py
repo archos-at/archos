@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -72,8 +73,8 @@ def test_a_change_testmon_cannot_see_runs_the_python_suites_whole(verify_plan, f
 
 
 def test_test_files_naming_a_changed_input_ride_along(verify_plan, filters) -> None:
-    tests = {"tests/test_config.py": "load('configs/config_oib_openrouter.yml')"}
-    decided = verify_plan.plan(["configs/config_oib_openrouter.yml"], filters, READERS, tests)
+    tests = {"tests/test_config.py": "read('apps/files/openapi.json')"}
+    decided = verify_plan.plan(["apps/files/openapi.json"], filters, READERS, tests)
     assert decided.py_extra == ("tests/test_config.py",)
     assert "EXTRA=tests/test_config.py" in verify_plan.command("task", decided)
 
@@ -93,7 +94,22 @@ def test_a_filter_line_is_read_as_ci_reads_it(verify_plan) -> None:
 
 
 def test_a_docs_change_still_runs_the_harness_tests(verify_plan, filters) -> None:
-    assert verify_plan.plan(["docs/glossary.md"], filters, READERS).tasks == ("be:test:harness",)
+    assert verify_plan.plan(["docs/user-guides/connect-your-agent.md"], filters, READERS).tasks == ("be:test:harness",)
+
+
+@pytest.mark.parametrize("path", ["packages/knowledge-layer/src/knowledge_layer/env.py", "apps/workspace/bff/brand.ts"])
+def test_a_product_change_without_a_release_note_says_so_before_the_push(verify_plan, filters, path) -> None:
+    note = "releasenotes/notes/x-1.yaml"
+    assert any("no release note" in line for line in verify_plan.plan([path], filters, READERS).notes)
+    assert not any("no release note" in line for line in verify_plan.plan([path, note], filters, READERS).notes)
+
+
+def test_every_product_path_the_release_note_check_names_exists(verify_plan) -> None:
+    listed = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+    for pattern in verify_plan.require_release_note.PRODUCT_PATTERNS:
+        assert any(pattern.search(path) for path in listed), pattern.pattern
 
 
 def test_the_root_taskfile_runs_every_tier_whole(verify_plan, filters) -> None:
@@ -102,8 +118,18 @@ def test_the_root_taskfile_runs_every_tier_whole(verify_plan, filters) -> None:
 
 
 def test_a_change_to_a_gate_outside_verify_names_that_gate(verify_plan, filters) -> None:
+    decided = verify_plan.plan(["packages/ifc-spatial-py/pyproject.toml"], filters, READERS)
+    assert any("task pkg:test" in note for note in decided.notes)
+
+
+def test_a_migration_runs_the_tenant_isolation_suite(verify_plan, filters) -> None:
     decided = verify_plan.plan(["apps/workspace/migrations/0001_init.sql"], filters, READERS)
-    assert any("task db:test:rls" in note for note in decided.notes)
+    assert "db:test:rls:if-postgres" in decided.tasks
+
+
+def test_the_whole_gate_runs_the_tenant_isolation_suite() -> None:
+    verify = (ROOT / "Taskfile.yml").read_text(encoding="utf-8").split("\n  verify:\n", 1)[1].split("\n\n", 1)[0]
+    assert "db:test:rls:if-postgres" in verify
 
 
 def test_no_base_runs_everything(verify_plan, monkeypatch) -> None:

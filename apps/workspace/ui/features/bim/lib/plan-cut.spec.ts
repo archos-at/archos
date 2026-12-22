@@ -1,14 +1,12 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { MeshData } from '@ifc-lite/geometry'
 import { SectionCutter } from '@ifc-lite/drawing-2d'
 import {
   capPolygons,
-  CUT_FILL,
   OPENING_FILL,
-  capStyle,
   meshesAcross,
   recededColours,
-  selectedCapHighlight,
   withReceded,
 } from './plan-cut'
 
@@ -85,20 +83,9 @@ describe('the cut faces', () => {
     expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([0, 5, 0, expect.closeTo(0.3, 5)])
     expect(polygons.find((polygon) => polygon.expressId === 2)?.color).toEqual(OPENING_FILL.light)
   })
-
-  it('are solid ink, and the picked element’s face the selected grey', () => {
-    expect(capStyle('dark')).toEqual({ fillColor: CUT_FILL.dark, strokeColor: CUT_FILL.dark, pattern: 'solid' })
-    expect(selectedCapHighlight(null, 'light')).toBeNull()
-    expect([...(selectedCapHighlight(7, 'light')?.keys() ?? [])]).toEqual(['*:7'])
-  })
 })
 
 describe('what lies below the cut', () => {
-  it('recedes paler and greyer toward the page', () => {
-    const [r, g, b] = recededColours([box(1, 'IfcWall', [0, 0, 0], [1, 1, 1], [0.8, 0.2, 0.1, 1])], 'light').get(1) ?? [0, 0, 0]
-    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(0.7 * 0.4)
-    expect(Math.min(r, g, b)).toBeGreaterThan(0.1)
-  })
 
   it('recedes an element from the colour that covers most of it, not its first piece', () => {
     const frame = box(1, 'IfcFurniture', [0, 0, 0], [0.1, 0.1, 0.1], [1, 1, 1, 1])

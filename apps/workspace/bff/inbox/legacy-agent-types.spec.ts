@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { INBOX_ITEM_TYPES, type InboxItemType } from '@/lib/db/schema/inbox'
 import { LEGACY_AGENT_INBOX_TYPES, type LegacyAgentInboxType } from './legacy-agent-types'

@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.intake_eval import scoring
-from scripts.intake_eval.fixture import load_answer_key
-from scripts.intake_eval.fixture import load_fixture
+from evals.intake import scoring
+from evals.intake.fixture import load_answer_key
+from evals.intake.fixture import load_fixture
 
 KEY = {
     "values": {
@@ -46,7 +46,7 @@ KEY = {
 
 ROOT = Path(__file__).resolve().parents[1]
 DISK_INPUTS = (
-    "scripts/intake_eval/gate.ts",
+    "evals/intake/gate.ts",
     "configs/knowledge-packs/at-setup.json",
     "apps/workspace/bff/project-intake/**",
     "apps/workspace/bff/project-profile/**",
@@ -55,7 +55,11 @@ DISK_INPUTS = (
     "apps/workspace/bff/brand.ts",
     "apps/workspace/bff/geocoding/types.ts",
     "apps/workspace/bff/projects/month.ts",
+    "apps/workspace/bff/projects/project-starters-types.ts",
     "apps/workspace/bff/projects/project-status.ts",
+    "apps/workspace/bff/site-resolution/parse.ts",
+    "apps/workspace/bff/site-resolution/normalize.ts",
+    "apps/workspace/bff/site-resolution/unit.ts",
     "apps/workspace/shared/brand/identity.json",
     "apps/workspace/shared/lifecycle/define-lifecycle.ts",
     "apps/workspace/bun.lock",
@@ -273,20 +277,6 @@ class TestCostAndFloors:
         failures = scoring.floor_failures(self._metrics(), min_recall=0.85, min_stayed_open=0.95)
         assert failures == ["recall 0.80 < 0.85", "stayed-open 0.90 < 0.95"]
 
-    def test_the_table_has_one_row_per_run_and_names_what_fell(self):
-        traps = [{"id": "neighbour", "kind": "x", "resisted": False, "fell_for": [{"key": "k", "value": 1}]}]
-        metrics = {
-            **self._metrics(traps=traps),
-            "revision": "handled",
-            "finish_called": True,
-            "summary_check": {"grounded": True},
-            "tool_calls": {"read_document": 3},
-        }
-        run = {"run": 1, "model": "m", "metrics": metrics, "usage": {"cost_usd": 0.01}, "failures": ["x"]}
-        table = scoring.markdown_table([run])
-        assert table.count("\n| 1 | m |") == 1
-        assert "- neighbour: k = 1" in table
-
 
 class TestTheFixture:
     def test_the_answer_key_sorts_every_key_once(self):
@@ -309,16 +299,11 @@ class TestTheFixture:
                 stated = key["values"].get(spec["key"])
                 assert not (stated and "value" in spec and scoring.matches(stated, spec["value"])), spec
 
-    def test_the_fixture_is_an_austrian_project_of_ten_documents(self):
-        fixture = load_fixture()
-        assert len(fixture.files) == 10
-        assert all(file.pages for file in fixture.files)
-
     @needs_bun
     def test_the_key_covers_every_need_of_the_stated_profile(self):
-        from scripts.intake_eval.bff import JOB_ID
-        from scripts.intake_eval.bff import FakeIntakeBff
-        from scripts.intake_eval.bff import Gate
+        from evals.intake.bff import JOB_ID
+        from evals.intake.bff import FakeIntakeBff
+        from evals.intake.bff import Gate
 
         key = load_answer_key()
         gate = Gate()
@@ -344,7 +329,7 @@ class TestTheFixture:
 
 class TestTheGate:
     def test_missing_packages_name_the_install(self, monkeypatch, tmp_path):
-        from scripts.intake_eval import bff
+        from evals.intake import bff
 
         monkeypatch.setattr(bff.shutil, "which", lambda _name: "/usr/bin/bun")
         monkeypatch.setattr(bff, "WORKSPACE", tmp_path)
@@ -353,7 +338,7 @@ class TestTheGate:
 
     @needs_bun
     def test_a_gate_that_dies_says_why(self, monkeypatch, tmp_path):
-        from scripts.intake_eval import bff
+        from evals.intake import bff
 
         gate_ts = tmp_path / "gate.ts"
         gate_ts.write_text("import 'no-such-package-anywhere'\n")
@@ -369,7 +354,7 @@ class TestTheGate:
     def test_every_file_the_gate_loads_is_declared_and_reaches_the_backend_job(self, tmp_path):
         meta = tmp_path / "meta.json"
         subprocess.run(
-            [shutil.which("bun") or "bun", "build", "scripts/intake_eval/gate.ts", "--target=bun"]
+            [shutil.which("bun") or "bun", "build", "evals/intake/gate.ts", "--target=bun"]
             + ["--packages=external", f"--metafile={meta}", f"--outdir={tmp_path / 'out'}"],
             cwd=ROOT,
             check=True,
@@ -386,9 +371,9 @@ class TestTheGate:
 class TestTheRoute:
     @needs_bun
     def test_the_fake_route_refuses_as_the_real_one_does(self):
-        from scripts.intake_eval.bff import JOB_ID
-        from scripts.intake_eval.bff import FakeIntakeBff
-        from scripts.intake_eval.bff import Gate
+        from evals.intake.bff import JOB_ID
+        from evals.intake.bff import FakeIntakeBff
+        from evals.intake.bff import Gate
 
         gate = Gate()
         try:
@@ -417,9 +402,9 @@ class TestTheRoute:
 
     @needs_bun
     def test_the_fake_route_says_what_a_record_opened_and_takes_back_a_withdrawal(self):
-        from scripts.intake_eval.bff import JOB_ID
-        from scripts.intake_eval.bff import FakeIntakeBff
-        from scripts.intake_eval.bff import Gate
+        from evals.intake.bff import JOB_ID
+        from evals.intake.bff import FakeIntakeBff
+        from evals.intake.bff import Gate
 
         gate = Gate()
         try:
@@ -455,7 +440,7 @@ class TestTheReadingTools:
     async def test_a_search_hit_is_filed_where_the_read_log_finds_it(self):
         from agent.agents.intake.reading import citation_parts
         from agent.common.tool_facts import collecting_facts
-        from scripts.intake_eval.fixture import shared_tools
+        from evals.intake.fixture import shared_tools
 
         tools = {tool.name: tool for tool in shared_tools(load_fixture())}
         with collecting_facts() as facts:
@@ -466,7 +451,7 @@ class TestTheReadingTools:
         }
 
     async def test_the_listing_marks_the_older_revision(self):
-        from scripts.intake_eval.fixture import shared_tools
+        from evals.intake.fixture import shared_tools
 
         tools = {tool.name: tool for tool in shared_tools(load_fixture())}
         listing = await tools["list_files"].ainvoke({})

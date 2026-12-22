@@ -25,8 +25,12 @@ _SHELF_WORDS = {
 }
 
 
+def place_words(shelves: Iterable[object]) -> list[str]:
+    return list(dict.fromkeys(words for shelf in shelves if (words := _SHELF_WORDS.get(str(shelf or "")))))
+
+
 def searched_places(shelves: Iterable[object]) -> str:
-    places = dict.fromkeys(words for shelf in shelves if (words := _SHELF_WORDS.get(str(shelf or ""))))
+    places = place_words(shelves)
     return f" Searched: {', '.join(places)}." if places else ""
 
 

@@ -22,8 +22,10 @@ import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
+import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
+import { useMarkAboveSheet } from './mark-above-sheet'
 import { useExtentsFit, usePlanStage, useStageFoot } from './stage-fit'
 import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
@@ -58,7 +60,7 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
       data-testid="file-preview-well"
       tabIndex={0}
       className={cn(
-        'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+        'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:ring-inset',
         fillsWell
           ? 'overflow-hidden'
           : 'overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&>*]:my-auto',
@@ -189,6 +191,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     [annotations, documentId, selectedId, focus, findingFilter, olderShown]
   )
   const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
+  const questionNamesTheSheet = asking && !measuring && hasUnconfirmedNewer(file)
   const revisionFacts = review.revisionChanges.changes?.revision ?? null
   const wide = state.layout.width === 'wide'
   const narrow = state.layout.width === 'narrow'
@@ -198,6 +201,13 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
   const cardSheet = interactive && !wide && Boolean(review.draft || review.selectedId) && !marks.covered
   const roomSheet = interactive && !wide && rooms.selected !== null
   const coveredFoot = useStageFoot(well, [wide, marks.covered, cardSheet, roomSheet].join('|'))
+  const cardOverPlan = cardSheet || (interactive && wide && state.layout.device !== 'pointer')
+  const opened = cardOverPlan ? (review.draft ?? annotations.find((annotation) => annotation.id === selectedId) ?? null) : null
+  useMarkAboveSheet({
+    well,
+    foot: wide ? 0 : coveredFoot,
+    mark: opened && { key: `${review.draft ? 'draft' : selectedId}:${opened.page}:${opened.x}:${opened.y}`, page: opened.page, x: opened.x, y: opened.y },
+  })
   const stage = usePlanStage(well)
   useExtentsFit({
     well,
@@ -254,7 +264,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             : undefined
         }
         stageCorner={
-          interactive && !(narrow && (measuring || asking)) ? (
+          interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
             <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
           ) : undefined
         }
@@ -273,7 +283,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           measuring ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
           ) : asking ? (
-            <LinkQuestionLine state={state.linkQuestion} />
+            <LinkQuestionLine state={state.linkQuestion} file={file} onOpenDocument={state.onOpenDocument} />
           ) : (
             <RoomsScaleLine
               rooms={rooms}
@@ -284,6 +294,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           )
         }
         coveredFootPx={wide ? 0 : coveredFoot}
+        sheetIsAboutFocus={!cardSheet}
         className="evidence-plan size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}

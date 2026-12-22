@@ -427,7 +427,7 @@ async def _gate(
     try:
         from knowledge_layer.vision_credentials import vlm_configured
 
-        if not vlm_configured():
+        if not await asyncio.to_thread(vlm_configured):
             return None, (
                 f"[{tool}] Image viewing is unavailable: no vision-model "
                 "API key is configured, so no model in this deployment can consume images."

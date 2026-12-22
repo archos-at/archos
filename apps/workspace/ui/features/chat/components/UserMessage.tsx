@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, useState } from 'react'
+import { type FC, type ReactNode, useState } from 'react'
 import { Copy, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
@@ -18,7 +18,7 @@ const COPY_BUTTON_CLASS = cn(
   'focus-visible:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none',
   'inline-flex items-center justify-center pointer-coarse:size-11 pointer-coarse:bg-transparent pointer-coarse:p-0',
   'hover:bg-selected hover:text-foreground',
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+  'focus-visible:ring-2 focus-visible:ring-ring/50',
 )
 
 export interface UserMessageAuthor {
@@ -37,6 +37,7 @@ export interface UserMessageProps {
   currentUserId?: string | null
   side?: 'end' | 'start'
   answerExcerpt?: string
+  files?: ReactNode
 }
 
 export const UserMessage: FC<UserMessageProps> = ({
@@ -48,6 +49,7 @@ export const UserMessage: FC<UserMessageProps> = ({
   currentUserId,
   side,
   answerExcerpt,
+  files,
 }) => {
   const t = useTranslations(chatCopy)
   const swap = useIconSwapTransition()
@@ -68,9 +70,9 @@ export const UserMessage: FC<UserMessageProps> = ({
     mentions && mentions.length > 0 ? (
       <MentionText content={content} mentions={mentions} currentUserId={currentUserId} />
     ) : (
-      <MarkdownRenderer content={content} compact />
+      <MarkdownRenderer content={content} compact keepLineBreaks />
     )
-  const body = answerExcerpt ? (
+  const quoted = answerExcerpt ? (
     <>
       <blockquote
         className="text-muted-foreground mb-2 border-l-2 pl-2.5 text-xs leading-snug"
@@ -83,6 +85,12 @@ export const UserMessage: FC<UserMessageProps> = ({
     </>
   ) : (
     text
+  )
+  const body = (
+    <>
+      {files}
+      {quoted}
+    </>
   )
 
   if (!author) {

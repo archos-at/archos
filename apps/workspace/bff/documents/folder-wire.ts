@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_ENSURE_PATHS } from '@/lib/projects/folders'
 import { MAX_PAGE_LIMIT, pageQueryShape } from '@/lib/api/offset-page'
 
 export const folderPageShape = {
@@ -18,7 +19,7 @@ export const folderListQuerySchema = z.object({
   counts: z
     .literal('true')
     .optional()
-    .describe('Adds `documentCount` (filed directly in it) per folder.'),
+    .describe('Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.'),
   ...folderPageShape,
 })
 
@@ -39,5 +40,5 @@ export const updateFolderSchema = z
 
 export const ensureFoldersSchema = z.object({
   parentId: z.guid().nullable().optional(),
-  paths: z.array(z.string().min(1).max(4096)).max(300),
+  paths: z.array(z.string().min(1).max(4096)).max(MAX_ENSURE_PATHS),
 })

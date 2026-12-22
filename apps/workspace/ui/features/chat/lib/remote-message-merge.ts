@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../types'
+import { isUnsavedMessage } from './unsaved-chats'
 
 const messageTime = (message: ChatMessage): number => {
   const value = message.timestamp
@@ -12,8 +13,30 @@ const compareThreadOrder = (a: ChatMessage, b: ChatMessage): number => {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
+const landedConfidenceOf = (message: ChatMessage): Partial<ChatMessage> => ({
+  answerConfidence: message.answerConfidence,
+  answerConfidenceCappedReason: message.answerConfidenceCappedReason,
+  answerConfidenceVersion: message.answerConfidenceVersion,
+  confidenceCheck: message.confidenceCheck,
+  confidencePending: undefined,
+})
+
+const withServerDecisions = (local: ChatMessage, remote: ChatMessage): Partial<ChatMessage> => {
+  const cards = { ...remote.cardInteractions, ...local.cardInteractions }
+  const stages = { ...remote.stages, ...local.stages }
+  return {
+    ...(Object.keys(cards).some((key) => !local.cardInteractions?.[key]) && { cardInteractions: cards }),
+    ...((Object.keys(stages) as (keyof typeof stages)[]).some((key) => !local.stages?.[key]) && { stages }),
+    ...(remote.isPromptResponded &&
+      !local.isPromptResponded && { isPromptResponded: true, promptResponse: remote.promptResponse }),
+    ...(remote.sourceDeletedAt && !local.sourceDeletedAt && { sourceDeletedAt: remote.sourceDeletedAt }),
+    ...(local.confidencePending && !remote.confidencePending && remote.confidenceCheck && landedConfidenceOf(remote)),
+  }
+}
+
 const withServerFacts = (local: ChatMessage, remote: ChatMessage): ChatMessage => {
-  const patch: Partial<ChatMessage> = {}
+  if (remote.erasedAt && !local.erasedAt) return remote
+  const patch: Partial<ChatMessage> = withServerDecisions(local, remote)
 
   if (messageTime(remote) !== messageTime(local)) patch.timestamp = remote.timestamp
   if (remote.authorUserId && remote.authorUserId !== local.authorUserId) {
@@ -71,7 +94,7 @@ export const mergeRemoteMessages = (
   const keptLocalOnly =
     replace && remote.length > 0
       ? localOnly.filter(
-          (message) => message.isStreaming || messageTime(message) >= newestRemoteTime
+          (message) => message.isStreaming || isUnsavedMessage(message.id) || messageTime(message) >= newestRemoteTime
         )
       : localOnly
   if (keptLocalOnly.length !== localOnly.length) changed = true

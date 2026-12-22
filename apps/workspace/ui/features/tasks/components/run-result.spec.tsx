@@ -119,7 +119,19 @@ describe('a run that has no result', () => {
     expect(screen.getByTestId('run-result-state')).toHaveTextContent('Failed')
     expect(screen.getByTestId('run-result-failed')).toBeInTheDocument()
     expect(screen.getByTestId('run-result-error')).toHaveTextContent('Raumbuch could not be read.')
+    expect(screen.getByTestId('run-result-error').closest('details')).toHaveProperty('open', false)
     expect(screen.queryByTestId('run-result-report')).not.toBeInTheDocument()
+  })
+
+  test.each([
+    ['skipped', 'Project is paused', 'The project was paused, so the task did not run.'],
+    ['skipped', 'Automation disabled for organization', 'Automation was switched off for your office, so the task did not run.'],
+    ['skipped', 'The requester is no longer a member of the organization', 'The person who created this task no longer belongs to the office. Create the task again so that it runs.'],
+    ['error', null, 'This run could not start. Run the task again.'],
+  ] as const)('a run that never started (%s: %s) says why', (status, error, words) => {
+    result({ run: run({ status, error }) })
+    expect(screen.getByTestId('run-result-failed')).toHaveTextContent(words)
+    expect(screen.queryByTestId('run-result-error')).not.toBeInTheDocument()
   })
 
   test('a run still going says the result comes here', () => {

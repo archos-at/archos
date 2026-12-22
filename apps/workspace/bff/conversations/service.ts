@@ -28,6 +28,7 @@ import { sanitizeProvenance } from './message-provenance'
 import { answerMessageId, cutStoppedRow } from './stopped-cut'
 import { sanitizeStages } from './message-stages'
 import { restrictingOtherProjects, type RestrictingOtherProject } from './cross-project-use'
+import { requireSavableConversation } from './savable-conversation'
 import { lockedConversationIds } from './restricted-use'
 import { readerCut } from './reader-cut'
 import { hidesShelfChatFromAgent } from './shelf-titles'
@@ -431,8 +432,7 @@ export async function persistInternalConversationMessages(
   conversationId: string,
   inputs: CreateMessageInput[]
 ): Promise<Message[]> {
-  const conversation = await findConversationInOrg(conversationId, organizationId)
-  if (!conversation) throw new NotFoundError()
+  const conversation = await requireSavableConversation(organizationId, conversationId)
   const screened = await screenedInputs(organizationId, inputs)
 
   const rows = await insertMessages(

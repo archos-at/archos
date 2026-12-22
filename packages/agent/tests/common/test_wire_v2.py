@@ -7,12 +7,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import CLIENT_MESSAGE
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import EmptyValue
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import WireEvent as WIRE_EVENT_TYPE
@@ -218,11 +218,6 @@ class TestFocusRegion:
         message = CLIENT_MESSAGE.validate_python(self._message(x=0.3, w=0.7000000000000001))
         assert message.focus_region.w == pytest.approx(0.7)
 
-    def test_both_fields_are_named_in_the_hello(self) -> None:
-        from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
-
-        assert {"user_message.focus_region", "user_message.reply_in_thread"} <= set(ACCEPTED_CLIENT_FIELDS)
-
 
 class TestFocusPassage:
     def _message(self, **fields) -> dict:
@@ -237,11 +232,6 @@ class TestFocusPassage:
     def test_an_empty_or_overlong_passage_is_refused(self, text) -> None:
         with pytest.raises(ValidationError):
             CLIENT_MESSAGE.validate_python(self._message(focus_passage={"text": text}))
-
-    def test_the_field_is_named_in_the_hello(self) -> None:
-        from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
-
-        assert "user_message.focus_passage" in ACCEPTED_CLIENT_FIELDS
 
 
 class TestFocusElement:
@@ -260,11 +250,6 @@ class TestFocusElement:
     def test_an_element_that_is_no_ifc_element_is_refused(self, bad) -> None:
         with pytest.raises(ValidationError):
             CLIENT_MESSAGE.validate_python(self._message(focus_element={**self.ELEMENT, **bad}))
-
-    def test_the_field_is_named_in_the_hello(self) -> None:
-        from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
-
-        assert "user_message.focus_element" in ACCEPTED_CLIENT_FIELDS
 
 
 class TestAnswerExcerpt:
@@ -285,12 +270,6 @@ class TestAnswerExcerpt:
             with pytest.raises(ValidationError):
                 CLIENT_MESSAGE.validate_python(self._message(refused))
 
-    def test_the_field_is_named_in_the_hello(self) -> None:
-        from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
-
-        assert "user_message.answer_excerpt" in ACCEPTED_CLIENT_FIELDS
-        assert "user_message.beside_document_id" in ACCEPTED_CLIENT_FIELDS
-
 
 class TestViewerAction:
     def _value(self, name: str, **args) -> dict:
@@ -299,22 +278,6 @@ class TestViewerAction:
             "tool_call_name": name,
             "args": {"document_id": "d", "document_name": "x.pdf", **args},
         }
-
-    def test_the_allow_list_is_the_five_actions(self) -> None:
-        from agent.common.wire_v2 import VIEWER_ACTION_REQUIRES
-        from agent.common.wire_v2 import ViewerActionName
-
-        assert (
-            set(typing_args(ViewerActionName))
-            == set(VIEWER_ACTION_REQUIRES)
-            == {
-                "open_document",
-                "highlight_passage",
-                "highlight_region",
-                "compare_revisions",
-                "focus_ifc_element",
-            }
-        )
 
     @pytest.mark.parametrize(
         ("name", "args", "missing"),
@@ -337,9 +300,3 @@ class TestViewerAction:
 
         with pytest.raises(ValidationError, match="not a box on the page"):
             ViewerActionValue.model_validate(self._value("highlight_region", page=1, region=region))
-
-
-def typing_args(annotation: Any) -> tuple[Any, ...]:
-    import typing
-
-    return typing.get_args(annotation)

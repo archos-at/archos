@@ -1,7 +1,9 @@
 import { authkitMiddleware } from '@workos-inc/authkit-nextjs'
-import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server'
+import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server'
+import { LOCALE_COOKIE, isLocale } from '@/i18n/config'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { SIGNED_IN_COOKIE_NAME, serializeSignedInCookie, signedInCookieScopeFromEnv } from '@/lib/auth/signed-in-cookie'
+import { SIGNED_OUT_HEADER } from '@/shared/session/signed-out-answer'
 
 const middleware = authkitMiddleware({
   debug: process.env.NODE_ENV === 'development',
@@ -32,13 +34,23 @@ const middleware = authkitMiddleware({
 })
 
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
-  const response = await middleware(request, event)
+  const response = await middleware(inPreviewLanguage(request), event)
   if (!response) return response
   warnIfSessionIsDiscarded(request, response)
+  if (isScriptFetch(request) && isAuthorizeRedirect(response.headers.get('location'))) return signedOutAnswer()
   const signedInCookie = signedInCookieFor(request, response)
-  const answer = rerouteIncompleteSignIn(request, response)
+  const answer = lapsedSessionAtTheRoot(request, response) ?? rerouteIncompleteSignIn(request, response)
   if (signedInCookie) answer.headers.append('set-cookie', signedInCookie)
   return answer
+}
+
+export function inPreviewLanguage(request: NextRequest): NextRequest {
+  if (process.env.NODE_ENV !== 'development' || !request.nextUrl.pathname.startsWith('/dev/')) return request
+  const asked = request.nextUrl.searchParams.get('lang')
+  if (!isLocale(asked)) return request
+  const preview = new NextRequest(request)
+  preview.cookies.set(LOCALE_COOKIE, asked)
+  return preview
 }
 
 const SESSION_COOKIE_NAME = process.env.WORKOS_COOKIE_NAME || 'wos-session'
@@ -79,6 +91,21 @@ function isAuthorizeRedirect(location: string | null): boolean {
   } catch {
     return false
   }
+}
+
+function isScriptFetch(request: NextRequest): boolean {
+  const destination = request.headers.get('sec-fetch-dest')
+  if (destination) return destination === 'empty'
+  return request.headers.has('next-action') || request.headers.get('accept')?.includes('text/html') === false
+}
+
+const AUTHKIT_RELOADS_ON = 'Failed to fetch'
+
+function signedOutAnswer(): Response {
+  return new NextResponse(AUTHKIT_RELOADS_ON, {
+    status: 401,
+    headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', [SIGNED_OUT_HEADER]: '1' },
+  })
 }
 
 function carriesVerifierCookie(response: Response): boolean {
@@ -129,8 +156,10 @@ function rerouteIncompleteSignIn(request: NextRequest, response: Response): Resp
   if (isPrefetch(request)) return response
 
   const returnPathname = returnPathnameFor(request)
-  const query = returnPathname ? `?returnPathname=${encodeURIComponent(returnPathname)}` : ''
+  return toSignIn(request, response, returnPathname ? `?returnPathname=${encodeURIComponent(returnPathname)}` : '')
+}
 
+function toSignIn(request: NextRequest, response: Response, query = ''): Response {
   const rerouted = new NextResponse(null, {
     status: request.method === 'GET' || request.method === 'HEAD' ? 307 : 303,
     headers: { location: `${publicOrigin(request)}${SIGN_IN_PATH}${query}` },
@@ -150,6 +179,13 @@ function clearsSession(response: Response): boolean {
     cleared = true
   }
   return cleared
+}
+
+/** An app installed before its start address was /app opens `/`, which shows a signed-out visitor the website. */
+function lapsedSessionAtTheRoot(request: NextRequest, response: Response): Response | null {
+  if (request.nextUrl.pathname !== '/' || isPrefetch(request)) return null
+  if (sessionCookies(request).length === 0 || !clearsSession(response)) return null
+  return toSignIn(request, response)
 }
 
 function signedInCookieFor(request: NextRequest, response: Response): string | null {

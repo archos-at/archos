@@ -25,8 +25,8 @@ from ..models.document_search import DocumentSearchRequest
 from ..models.document_search import DocumentSearchResponse
 from ..models.document_search import GroupedDocumentSearchRequest
 from ..models.document_search import GroupedSearchFilters
-from .collections import _require_ingestor
-from .collections import require_collection
+from .collection_routes import _require_ingestor
+from .collection_routes import require_collection
 
 logger = logging.getLogger(__name__)
 

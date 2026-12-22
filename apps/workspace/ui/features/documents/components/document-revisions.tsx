@@ -32,6 +32,7 @@ import {
   lifecycleNeedsReader,
   type DocumentLifecycleViewer,
 } from '../lib/document-lifecycle'
+import { useRevisionUndo } from '../hooks/use-revision-undo'
 import { resolvePerson, revisionStanding } from '../lib/revision-standing'
 import {
   buildRevisionTimeline,
@@ -120,6 +121,8 @@ export function DocumentRevisions({
     onChanged: onLifecycleChanged,
   })
 
+  const offerUndo = useRevisionUndo()
+
   const [textComparison, setTextComparison] = useState<TextComparison | null>(null)
   const openMailOrigin = useOpenMailOrigin(projectId ?? '', mailThreadClient)
   const rowsRef = useRef<readonly TimelineRow[]>([])
@@ -191,13 +194,20 @@ export function DocumentRevisions({
         onRevisionChanged?.(fileId, answer.newer)
         onRevisionChanged?.(olderId, answer.older)
         if (currentId.current === fileId) setFacts(answer.newer)
+        offerUndo(linked ? 'yes' : 'no', { answered: [{ newerId: fileId, olderId }] }, (revisions) => {
+          for (const { id, revision } of revisions) {
+            if (!revision) continue
+            onRevisionChanged?.(id, revision)
+            if (id === fileId && currentId.current === fileId) setFacts(revision)
+          }
+        })
       } catch {
         if (currentId.current === fileId) toast.error(t('preview.revision.saveError'))
       } finally {
         setBusy(false)
       }
     },
-    [file.id, onRevisionChanged, t],
+    [file.id, offerUndo, onRevisionChanged, t],
   )
 
   const compareText = useCallback(
@@ -504,7 +514,7 @@ export function DocumentRevisions({
           <CollapsibleTrigger asChild>
             <button data-attr="document-revisions-toggle"
               type="button"
-              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out outline-none [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
+              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
               data-testid="document-revisions-toggle"
             >
               <History className="size-3.5 shrink-0" aria-hidden />

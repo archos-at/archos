@@ -31,6 +31,7 @@ import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
@@ -48,6 +49,7 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { reviewMeetingOperations } from './review-meetings'
 import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
+import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
@@ -56,6 +58,7 @@ export type OperationName = (
   | typeof projectIntakeReadingOperations
   | typeof documentsOperations
   | typeof savedSearchOperations
+  | typeof projectIssueOperations
   | typeof foldersOperations
   | typeof binOperations
   | typeof personalShelfOperations
@@ -83,6 +86,7 @@ export type OperationName = (
   | typeof cadOperations
   | typeof modelMarkOperations
   | typeof organizationOperations
+  | typeof organizationInvitationOperations
   | typeof designSystemOperations
   | typeof releaseNotesOperations
   | typeof platformOperations
@@ -96,6 +100,7 @@ const unordered: readonly AgentOperation[] = [
   ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
+  ...projectIssueOperations,
   ...foldersOperations,
   ...binOperations,
   ...personalShelfOperations,
@@ -123,6 +128,7 @@ const unordered: readonly AgentOperation[] = [
   ...cadOperations,
   ...modelMarkOperations,
   ...organizationOperations,
+  ...organizationInvitationOperations,
   ...designSystemOperations,
   ...releaseNotesOperations,
   ...platformOperations,

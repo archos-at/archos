@@ -35,6 +35,11 @@ vi.mock('@/lib/assignments/service', () => ({
   listAssignmentCandidates: vi.fn(),
   addResourceAssignment: vi.fn(),
 }))
+vi.mock('@/lib/agent-api/operation-targets-repository', () => ({
+  findTargetPlace: vi.fn(async () => null),
+  findProjectName: vi.fn(async () => null),
+  findFolderName: vi.fn(async () => null),
+}))
 vi.mock('@/lib/proposals/live', () => ({ publishProposalDecided: vi.fn(async () => undefined) }))
 vi.mock('@/lib/proposals/attention', () => ({
   onProposalCreated: vi.fn(async () => undefined),
@@ -451,6 +456,31 @@ describe('POST /api/proposals/[id]/dismiss', () => {
     readOnly()
     await expect(dismissProposal(ID, run)).rejects.toMatchObject({ status: 403 })
     expect(dismissProposedChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('a proposal whose document is gone', () => {
+  const DOCUMENT = '2b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c'
+  const gone = (onBehalfOf: string) =>
+    row({
+      kind: 'operation',
+      onBehalfOf,
+      payload: { operation: 'document-bin-run-start', input: { body: { documentIds: [DOCUMENT] } }, summary: 'Bin a document' },
+    })
+
+  it('can be dismissed by the person it was made for, and not applied', async () => {
+    store.set(ID, gone('user_1'))
+
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: false, canOnlyDismiss: true })
+    await expect(applyProposal(ID, run)).rejects.toMatchObject({ status: 403 })
+    expect((await dismissProposal(ID, run)).proposal).toMatchObject({ status: 'dismissed', decidedBy: 'user_1' })
+  })
+
+  it('stays open for a colleague who cannot open the document', async () => {
+    store.set(ID, gone('user_2'))
+
+    expect((await getProposal(ID, run)).proposal).not.toHaveProperty('canOnlyDismiss')
+    await expect(dismissProposal(ID, run)).rejects.toMatchObject({ status: 403 })
   })
 })
 

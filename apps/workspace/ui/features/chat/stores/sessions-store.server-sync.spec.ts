@@ -33,9 +33,11 @@ vi.mock('@/adapters/api/conversations-client', () => ({
 }))
 
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { forgetSideLoads } from './session-server-sync'
 import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
-import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../lib/conversation-on-server'
+import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../conversation-on-server'
 import type { ChatMessage, Conversation } from '../types'
 import { readThreadPosition, rememberThreadPosition } from '@/features/layout/lib/thread-positions'
 
@@ -74,6 +76,15 @@ const resetStore = () => {
     composerDrafts: {},
   })
 }
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   forgetSideLoads()
@@ -557,6 +568,32 @@ const message = (id: string): ChatMessage => ({
   messageType: 'user',
 })
 
+describe('a chat opened by its address, which no list page held', () => {
+  it('is never created again once its messages were read: deleted elsewhere, it leaves the screen', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    markAwaitingServerMessages(conv.id)
+    mockConversationsClient.create.mockClear()
+    mockConversationsClient.listMessages.mockResolvedValueOnce([serverRow(conv.id, 'm1', 'user', 'Frage')])
+    await useChatStore.getState().hydrateConversationMessages(conv.id)
+
+    mockConversationsClient.createMessage.mockRejectedValueOnce(Object.assign(new Error('gone'), { status: 404 }))
+    await useChatStore.getState()._appendMessage({ id: 'm2', role: 'user', content: 'Noch eine', timestamp: new Date(), messageType: 'user' })
+
+    expect(mockConversationsClient.create).not.toHaveBeenCalled()
+    expect(useChatStore.getState().conversations).toEqual([])
+    expect(useChatStore.getState().composerPrefill).toEqual({ text: 'Noch eine', replace: true })
+  })
+
+  it('leaves the field of the open chat alone when another one is gone', () => {
+    const [open, other] = [makeConversation(), makeConversation()]
+    useChatStore.setState({ conversations: [open, other], currentConversation: open, composerPrefill: null })
+    expect(useChatStore.getState()._forgetGoneConversation(other.id, 'Frage')).toBe(false)
+    expect(useChatStore.getState().composerPrefill).toBeNull()
+    expect(useChatStore.getState().currentConversation?.id).toBe(open.id)
+  })
+})
+
 describe('_appendMessage conversation ensure', () => {
   it('creates the server conversation only once for concurrent appends', async () => {
     const conv = makeConversation({ title: 'Race chat' })
@@ -595,7 +632,7 @@ describe('_appendMessage conversation ensure', () => {
     expect(mockConversationsClient.create).toHaveBeenCalledWith(conv.id, 'Vertraulich', 'p1', null, true)
   })
 
-  it('retries the create on the next append when it failed', async () => {
+  it('retries the create on the next append when it failed, and saves the message it had failed for first', async () => {
     const conv = makeConversation()
     useChatStore.setState({ conversations: [conv], currentConversation: conv })
     mockConversationsClient.create.mockRejectedValueOnce(new Error('503'))
@@ -605,7 +642,7 @@ describe('_appendMessage conversation ensure', () => {
 
     await useChatStore.getState()._appendMessage(message('m2'))
     expect(mockConversationsClient.create).toHaveBeenCalledTimes(2)
-    expect(mockConversationsClient.createMessage).toHaveBeenCalledTimes(1)
+    expect(mockConversationsClient.createMessage.mock.calls.map(([, saved]) => saved.id)).toEqual(['m1', 'm2'])
   })
 })
 

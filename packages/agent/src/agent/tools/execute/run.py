@@ -274,7 +274,8 @@ async def _keep(backend: DraftBackend, sent: _Sent, result: RunResult) -> tuple[
             continue
         draft_path = _to_drafts(path)
         origin = derived_origin(path, sent.origins)
-        refusal = await backend.awrite_run_file(draft_path, data, derived_from=origin)
+        sent_version = sent.versions.get(draft_path) if path in sent.existing else None
+        refusal = await backend.awrite_run_file(draft_path, data, derived_from=origin, over_version=sent_version)
         if refusal is None:
             kept.append(KeptFile(draft_path, len(data), new=path not in sent.existing))
         else:

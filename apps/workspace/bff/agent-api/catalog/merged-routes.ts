@@ -32,6 +32,7 @@ export const MERGED_ROUTES = {
     download: 'document-download',
     preview: 'document-preview-get',
     file: 'document-file-get',
+    'page-picture': 'document-page-picture-get',
     thumbnail: 'document-thumbnail-get',
     quarantine: 'document-quarantine-get',
     'run-file': 'run-file-rendition-get',
@@ -50,6 +51,7 @@ export const MERGED_ROUTES = {
     'name-match': 'document-name-match',
     'revision-candidates': 'document-revision-candidates',
     'similar-passage': 'passage-similar-search',
+    quotes: 'passage-check',
     suggest: 'workspace-search-suggest',
     export: 'workspace-search-export',
   },
@@ -118,6 +120,7 @@ export const MERGED_ROUTES = {
     link: 'document-revision-link-set',
     answer: 'document-revision-question-answer',
     align: 'revision-change-align',
+    'compare-again': 'revision-compare-again',
     seen: 'revision-change-note',
   },
   'issue-get': {
@@ -127,6 +130,8 @@ export const MERGED_ROUTES = {
     recheck: 'annotation-recheck',
     'site-photo-check': 'site-photo-check-get',
     'answer-draft': 'answer-annotation-draft',
+    'project-one': 'project-issue-get',
+    'project-chat': 'project-issue-chat-list',
     'unread-anchors': 'inbox-unread-anchor-list',
   },
   'issue-file-get': {
@@ -146,11 +151,13 @@ export const MERGED_ROUTES = {
     'send-done': 'annotation-send-done',
     'site-photo-check': 'site-photo-check',
     'site-photo-decide': 'site-photo-proposal-decide',
+    'project-update': 'project-issue-update',
   },
   'issue-import': {
     list: 'annotation-batch-create',
     bcf: 'model-marks-bcf-import',
     answer: 'answer-annotation-create',
+    'answer-to-project': 'project-issue-create',
   },
   'issue-comment-change': {
     add: 'annotation-reply-create',
@@ -158,6 +165,7 @@ export const MERGED_ROUTES = {
     'take-back': 'annotation-reply-delete',
     'photo-add': 'annotation-photo-upload',
     'photo-remove': 'annotation-photo-delete',
+    'project-add': 'project-issue-reply-create',
   },
   'review-get': {
     queue: 'document-review-list',
@@ -342,9 +350,11 @@ export const MERGED_ROUTES = {
     'assignee-candidates': 'assignment-candidate-list',
     'mention-candidates': 'conversation-mention-candidate-list',
     organization: 'organization-member-list',
+    invitations: 'organization-invitation-list',
     roles: 'organization-role-list',
     reviewers: 'document-version-reviewer-list',
     'review-guests': 'review-guest-link-list',
+    'issue-assignees': 'project-issue-assignee-list',
   },
   'assignment-change': {
     add: 'assignment-add',
@@ -389,6 +399,7 @@ export const MERGED_ROUTES = {
     list: 'bim-model-list',
     one: 'bim-model-get',
     source: 'bim-model-source-get',
+    shape: 'bim-model-shape-get',
   },
   'mail-get': {
     address: 'inbound-mail-address-get',

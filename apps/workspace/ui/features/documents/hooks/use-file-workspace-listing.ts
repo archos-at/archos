@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { toast } from 'sonner'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { createDocumentByNameClient } from '@/lib/documents/by-name-client'
 import { shelfSummaryUrl, type LevelPageRequest } from '@/lib/documents/level-client'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
-import { LEVEL_SEARCH_DEBOUNCE_MS, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
+import { LEVEL_SEARCH_DEBOUNCE_MS, fileSortOf, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
 import { NO_FILE_FILTERS, type FileFilters } from '../lib/file-filters'
 import { COMPARE_PARAM } from '../lib/revision-compare-link'
 import { mergeById } from '../lib/merge-by-id'
@@ -37,6 +40,7 @@ export function useFileWorkspaceListing({
   initialFolderId: string | null
 }) {
   const { canCollaborate } = shelf
+  const t = useTranslations(filesCopy)
   const searchParams = useSearchParams()
 
   const [chosenView, selectView] = useViewPreference()
@@ -44,8 +48,8 @@ export function useFileWorkspaceListing({
   const [filters, setFilters] = useState<FileFilters>(NO_FILE_FILTERS)
   const [sort, setSort] = useSortPreference()
   const within = useSearchWithin()
-  const search = useFileSearch(shelf.endpoints, within.folderId)
-  const serverQuery = useDebouncedValue(search.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
+  const typed = useFileSearch(shelf.endpoints, within.folderId)
+  const serverQuery = useDebouncedValue(typed.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
 
   const wholeShelf = readsWholeShelf(filters, sort, canCollaborate)
   const [detailsWanted, setDetailsWanted] = useState(false)
@@ -61,20 +65,17 @@ export function useFileWorkspaceListing({
     url: shelfSummaryUrl(shelf.endpoints, {
       agentAuthoredOnly: filters.agentAuthoredOnly,
       includeArchived: filters.includeArchived,
+      includeOlder: filters.showOlderRevisions,
     }),
   })
 
   const reloadFilesRef = useRef<() => Promise<void>>(() => Promise.resolve())
   const reloadFiles = useCallback(() => reloadFilesRef.current(), [])
-  const documentCountRef = useRef<(folderId: string) => number>(() => 0)
-  const documentCountIn = useCallback((folderId: string) => documentCountRef.current(folderId), [])
 
   const tree = useFolderTree({
     foldersUrl: shelf.endpoints.folders,
     initialFolders,
     initialRootAccess: shelf.folderAccess?.initialRootAccess,
-    files: listing.files,
-    documentCountIn,
     selectedFolderId,
     onSelectFolder: selectFolder,
     reloadFiles,
@@ -122,7 +123,17 @@ export function useFileWorkspaceListing({
     request: levelRequest,
     resetKey: searchingServer ? `search:${searchFolderId ?? 'shelf'}` : levelFolderId === undefined ? 'shelf' : `folder:${levelFolderId ?? 'root'}`,
     initialPage: levelSeed,
+    onSortFailed: (rowsAreIn) => {
+      setSort(fileSortOf(rowsAreIn))
+      toast.error(t('workspace.sortError'))
+    },
   })
+  const { orderWhileSorting } = level
+  const isSorting = pagedView && orderWhileSorting !== null
+  const rowSort = useMemo(() => (isSorting ? fileSortOf(orderWhileSorting) : sort), [isSorting, orderWhileSorting, sort])
+
+  const suggestion = pagedView && serverQuery === typed.query.trim() ? level.suggestion : null
+  const search = { ...typed, suggestion }
 
   const paneFiles = pagedView ? level.files : listing.files
   const collectionName = shelf.collectionName ?? level.collectionName ?? listing.collectionName
@@ -180,6 +191,8 @@ export function useFileWorkspaceListing({
     filters,
     setFilters,
     sort,
+    rowSort,
+    isSorting,
     setSort,
     search,
     within,
@@ -195,7 +208,6 @@ export function useFileWorkspaceListing({
     reloadQuietly,
     reloadSummary,
     reloadAll,
-    documentCountRef,
     level,
     paneFiles,
     collectionName,

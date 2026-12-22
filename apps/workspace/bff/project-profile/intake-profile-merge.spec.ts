@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { modeKeyFor } from './intake-building-keys'
-import { buildIntakeProfile, mergeIntakeProfile } from './intake-profile'
+import { answersFromProfile, buildIntakeProfile, mergeIntakeProfile } from './intake-profile'
 import { ProjectProfileSchema } from './types'
 import type {
   ProfileAlternative,
@@ -108,6 +108,26 @@ describe('mergeIntakeProfile', () => {
       )
       expect(merged.facts.federal_state?.value).toBe('vienna')
       expect(merged.assumptions.federal_state).toBeUndefined()
+    })
+
+    it('leaves nothing of a removed building behind, so it does not come back', () => {
+      const previous = previousWith({
+        facts: { 'building_name@bldg1': fact('Haus A'), 'building_name@bldg2': fact('Haus B'), 'novel@bldg2': fact(3) },
+        goals: { 'zieltermin@bldg2': '2027-03-01' },
+        unknowns: ['statik_gutachten@bldg2'],
+        assumptions: {
+          'escape_level_m@bldg1': suggestion(6),
+          'escape_level_m@bldg2': suggestion(12),
+        },
+      })
+      const buildings = [{ id: 'bldg1', name: 'Haus A' }]
+      const built = buildIntakeProfile({ A2_country: 'at' }, definition, { buildings })
+
+      const merged = mergeIntakeProfile(built, previous, definition, { buildings })
+
+      expect(JSON.stringify(merged)).not.toContain('@bldg2')
+      expect(merged.assumptions['escape_level_m@bldg1']?.value).toBe(6)
+      expect(answersFromProfile(merged, definition).buildings).toEqual(buildings)
     })
 
     it('drops a suggestion the save estimates instead', () => {

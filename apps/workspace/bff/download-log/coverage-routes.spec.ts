@@ -23,7 +23,10 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/view/route.ts': { via: 'viewDocumentHtml' },
   'documents/[id]/versions/[versionId]/content/route.ts': { via: 'readVersionContent' },
   'documents/[id]/versions/diff/route.ts': { via: 'readVersionContent' },
+  'documents/[id]/pages/[page]/picture/route.ts': { via: 'storedPagePicture' },
+  'documents/upload-links/[id]/route.ts': { exempt: 'receives a file an agent or the file-drop view PUTs, and answers a browser’s preflight with headers alone; it hands out nothing.' },
   'bim/models/[modelId]/source/route.ts': { via: 'getModelSource' },
+  'bim/models/[modelId]/shape/route.ts': { via: 'getModelShapePart' },
   'documents/zip/download/route.ts': {
     exempt: 'streams the ZIP the file service packs; each document in it is recorded as a download before the service is asked (zipEntryOf).',
   },
@@ -90,7 +93,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   'platform/knowledge/documents/[fileName]/route.ts': { exempt: 'the platform operator’s read of the same shared knowledge base, released or not; not an organization’s document.' },
   'internal/document-file/route.ts': {
     exempt:
-      'agent service only: tells it where an object is; it fetches the object itself for a turn. An execute run copies those bytes into its working directory unlogged; the open decision is in docs/design/agent-code-execution.md.',
+      'agent service only: tells it where an object is; it fetches the object itself for a turn. An execute run copies those bytes into its working directory unlogged',
   },
   'internal/bim/source/route.ts': { exempt: 'agent service only: a presigned IFC for the model tool.' },
   'internal/document-versions/[versionId]/content/route.ts': { exempt: 'agent service only: opens a turn’s subject into its working directory.' },
@@ -167,7 +170,8 @@ describe('download log coverage: routes', () => {
     expect(
       missing,
       'These routes can hand file bytes to a person and are not in ROUTES. Name the logged function they go ' +
-        'through (`via`), or exempt them with the reason.'
+        'through (`via`), or exempt them with the reason. When nearly every route is listed, an OBJECT_READERS entry ' +
+        '(coverage.fixtures.ts) has `servesPerson` although no person-facing route hands out its bytes: remove the flag.'
     ).toEqual([])
   })
 

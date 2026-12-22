@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Dossier, DossierFact } from './dossier'
 import { deriveDocumentFindings, findingIdentity, type FindingsDocument } from './findings'

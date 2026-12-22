@@ -13,12 +13,14 @@ vi.mock('@/lib/auth/require-auth', () => ({
     role: 'admin',
   }),
 }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/London') }))
 vi.mock('@/lib/tasks/delegation', () => ({ delegateTask: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isTaskAutomationEnabledForOrg: vi.fn() }))
 vi.mock('@/lib/agent-api/acting-session', () => ({ actingTurn: vi.fn() }))
 
-import { ConversationConfinedError, ForbiddenError } from '@/lib/api/errors'
+import { ConversationConfinedError } from '@/lib/api/errors'
 import { actingTurn } from '@/lib/agent-api/acting-session'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { delegateTask } from '@/lib/tasks/delegation'
 import { isTaskAutomationEnabledForOrg } from '@/lib/workos/feature-flags'
 import { parseTaskDue } from '@/lib/tasks/wire'
@@ -78,6 +80,7 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
 
     expect(response.status).toBe(201)
     expect(await response.json()).toEqual({
+      runId: 'run-1',
       taskId: 'task-1',
       kind: 'submission_check',
       title: 'Einreichcheck: Bauansuchen Haus A',
@@ -99,11 +102,12 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
     expect(vi.mocked(delegateTask).mock.calls[1][1]).toMatchObject({ conversationId: null })
   })
 
-  it('parses a bare due date to the end of that day and passes it on', async () => {
+  it('parses a bare due date to the end of that day in the office’s time zone and passes it on', async () => {
     await post({ ...CREATE, due: '2026-09-18' })
     expect(vi.mocked(delegateTask).mock.calls[0][1]).toMatchObject({
-      dueAt: new Date('2026-09-18T23:59:59.999Z'),
+      dueAt: new Date('2026-09-18T22:59:59.999Z'),
     })
+    expect(officeTimeZone).toHaveBeenCalledWith('org_1')
   })
 
   it('sends a cadence with its timezone and answers the schedule with no run', async () => {
@@ -167,21 +171,22 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
       error: 'Aus dieser Unterhaltung lässt sich keine Aufgabe anlegen.',
     })
   })
-
-  it('relays a forbidden cadence from the service', async () => {
-    vi.mocked(delegateTask).mockRejectedValueOnce(new ForbiddenError('Für wiederkehrende Aufträge fehlt die Berechtigung project:skills:manage.'))
-    expect((await post({ ...CREATE, cadence: '0 8 * * 1' })).status).toBe(403)
-  })
 })
 
 describe('parseTaskDue', () => {
-  it('reads a bare date as the END of that day', () => {
-    expect(parseTaskDue('2026-09-18')?.toISOString()).toBe('2026-09-18T23:59:59.999Z')
+  it('reads a bare date as the END of that day at the office, in summer and in winter', () => {
+    expect(parseTaskDue('2026-09-18', 'Europe/Vienna')?.toISOString()).toBe('2026-09-18T21:59:59.999Z')
+    expect(parseTaskDue('2026-12-18', 'Europe/Vienna')?.toISOString()).toBe('2026-12-18T22:59:59.999Z')
   })
 
-  it('keeps a full instant as it is, and drops what is not a date at all', () => {
-    expect(parseTaskDue('2026-09-18T09:00:00.000Z')?.toISOString()).toBe('2026-09-18T09:00:00.000Z')
-    expect(parseTaskDue('bis Freitag')).toBeNull()
-    expect(parseTaskDue(undefined)).toBeNull()
+  it('takes the offset of that day around the clock change', () => {
+    expect(parseTaskDue('2026-10-24', 'Europe/Vienna')?.toISOString()).toBe('2026-10-24T21:59:59.999Z')
+    expect(parseTaskDue('2026-10-25', 'Europe/Vienna')?.toISOString()).toBe('2026-10-25T22:59:59.999Z')
+  })
+
+  it('keeps a full instant as it is, and reads nothing from what is no date', () => {
+    expect(parseTaskDue('2026-09-18T09:00:00.000Z', 'Europe/Vienna')?.toISOString()).toBe('2026-09-18T09:00:00.000Z')
+    expect(parseTaskDue('bis Freitag', 'Europe/Vienna')).toBeNull()
+    expect(parseTaskDue(undefined, 'Europe/Vienna')).toBeNull()
   })
 })

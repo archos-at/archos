@@ -8,8 +8,7 @@
  * sent, and the handler is scripted (`@/test-utils/scripted-job-handlers`).
  * The same run through a real engine is `orchestrator.integration.spec.ts`.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/jobs-queue/task-run.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/jobs-queue/task-run.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */

@@ -18,6 +18,8 @@ export const nextConfig: NextConfig = {
 
   agentRules: false,
 
+  allowedDevOrigins: ['127.0.0.1'],
+
   async redirects() {
     return [
       { source: '/app/archiv', destination: '/app/office-shelf', permanent: true },
@@ -52,6 +54,7 @@ export const nextConfig: NextConfig = {
     agentUpgrade: false,
     imgOptSafeMode: true,
     requestInsights: true,
+    useOffline: true,
     turbopackSeedCacheFromWorktree: true,
     serverActions: {
       bodySizeLimit: `${requestBodyLimitMB}mb`,

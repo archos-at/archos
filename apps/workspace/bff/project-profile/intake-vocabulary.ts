@@ -1,3 +1,4 @@
+import type { Locale } from '@/i18n/config'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import type { ProjectPrimitiveValue, ProjectProfilePatchOperation } from './types'
 import { flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
@@ -17,7 +18,10 @@ export function humanizeProfileKey(key: string): string {
 
 export function labelForProfileKey(definition: ProjectIntakeDefinition, key: string): string {
   const procedureDate = procedureDateOf(key)
-  if (procedureDate) return procedureDateQuestion(procedureDate).label
+  if (procedureDate) {
+    const question = procedureDateQuestion(procedureDate)
+    return (definition.procedureDates?.find((worded) => worded.id === question.id) ?? question).label
+  }
   const base = key.split('@')[0]
   for (const question of flattenIntakeQuestions(definition)) {
     const target = resolveWriteTarget(question.writesTo)
@@ -139,11 +143,12 @@ export function formatIntakeAnswer(
   question: ProjectIntakeQuestion,
   answer: ProjectPrimitiveValue | undefined
 ): string {
+  const locale = question.locale ?? 'de'
   if (
     question.type === 'boolean' ||
     (question.type === 'yes_no_open' && typeof answer === 'boolean')
   ) {
-    return answer ? 'Ja' : answer === false ? 'Nein' : '—'
+    return answer === undefined || answer === null ? '—' : YES_NO[locale][answer ? 'yes' : 'no']
   }
   if (!isIntakeAnswerProvided(answer)) return '—'
 
@@ -160,10 +165,18 @@ export function formatIntakeAnswer(
     return optionLabel(answer)
   }
   if (typeof answer === 'number') {
-    const number = GERMAN_NUMBER.format(answer)
+    const number = NUMBER[locale].format(answer)
     return question.unit ? `${number} ${question.unit}` : number
   }
   return String(answer)
 }
 
-const GERMAN_NUMBER = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 })
+const NUMBER: Readonly<Record<Locale, Intl.NumberFormat>> = {
+  de: new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en', { maximumFractionDigits: 2 }),
+}
+
+const YES_NO: Readonly<Record<Locale, { yes: string; no: string }>> = {
+  de: { yes: 'Ja', no: 'Nein' },
+  en: { yes: 'Yes', no: 'No' },
+}

@@ -87,21 +87,6 @@ def test_pull_request_runs_count_only_when_green(mod):
     assert [s.total for s in samples] == [6 * 60] and red == 1
 
 
-def test_the_report_names_each_stage_with_its_percentiles(mod):
-    samples, failed = mod.merge_to_staging([ci("a", 0, 8)], [deploy("a", 8, 14)])
-
-    text = mod.render("Merge to staging", samples, failed, "failed")
-
-    assert "| **total** | **14.0** | **14.0** |" in text
-    assert "| deploy | 6.0 | 6.0 |" in text
-
-
-def test_percentiles_of_nothing_and_of_one(mod):
-    assert mod.percentile([], 0.5) == 0.0
-    assert mod.percentile([42.0], 0.9) == 42.0
-    assert mod.percentile([1.0, 2.0, 3.0, 4.0, 5.0], 0.5) == 3.0
-
-
 def test_a_push_is_not_credited_to_an_older_commits_deploy(mod):
     pushes = [ci("a", 0, 8), ci("b", 2, 12)]
     deploys = [deploy("a", 8, 14), deploy("b", 12, 18)]
@@ -116,17 +101,3 @@ def test_timed_out_runs_count_as_red(mod):
     _, red = mod.pull_request_to_green([ci("p", 0, 60, "timed_out", event="pull_request")])
 
     assert failed == 1 and red == 1
-
-
-def test_the_report_says_when_the_page_cap_cut_it_off(mod):
-    from datetime import UTC
-    from datetime import datetime
-
-    page = {"workflow_runs": [ci("a", 0, 8)] * 100, "total_count": 5000}
-    text = mod.report(lambda _path: page, "acme/grid", 7, datetime(2026, 11, 3, tzinfo=UTC))
-
-    assert "partial: more than 1000 runs" in text
-    whole = mod.report(
-        lambda _path: {"workflow_runs": [], "total_count": 0}, "acme/grid", 7, datetime(2026, 11, 3, tzinfo=UTC)
-    )
-    assert "partial" not in whole

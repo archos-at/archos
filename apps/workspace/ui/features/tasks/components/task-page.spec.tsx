@@ -89,12 +89,12 @@ const task: TaskView = {
   updatedAt: '2026-11-20T09:00:00.000Z',
 }
 
-async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null) {
+async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null, shown: TaskView = task) {
   listJobRuns.mockResolvedValue(runs)
   render(
     <TaskPage
       projectId="p1"
-      task={task}
+      task={shown}
       lastRun={runs[0] ?? null}
       pickedRunId={pickedRunId}
       pickedRun={null}
@@ -215,12 +215,6 @@ describe('the result of a run', () => {
   })
 })
 
-test('the page leads back to the list', async () => {
-  await renderPage([run()])
-  fireEvent.click(screen.getByTestId('task-page-back'))
-  expect(back).toHaveBeenCalled()
-})
-
 describe('the run action', () => {
   test('a task that never ran is run now, and the runs say nothing about running again', async () => {
     await renderPage([])
@@ -235,5 +229,21 @@ describe('the run action', () => {
     const action = screen.getByTestId('run-ledger-repeat').getAttribute('title')
     expect(action).toBeTruthy()
     expect(screen.getByTestId('task-page-runs-hint')).toHaveTextContent(`“${action}”`)
+  })
+})
+
+describe('a file of the basis the reader may not open', () => {
+  test('the task and the run say it is part of the basis, without naming it', async () => {
+    const onlyHidden = { documents: [], guidelines: [], pinnedFrom: null, hiddenDocuments: 1 }
+    await renderPage([run({ grounding: onlyHidden })], 'r1')
+    const lines = screen.getAllByTestId('basis-hidden')
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(line).toHaveTextContent('The basis includes a file you may not open.')
+  })
+
+  test('the task counts it beside the files the reader can open', async () => {
+    await renderPage([], null, { ...task, grounding: { ...now, hiddenDocuments: 2 } })
+    expect(screen.getAllByTestId('task-basis-file')).toHaveLength(2)
+    expect(screen.getByTestId('basis-hidden')).toHaveTextContent('The basis includes 2 files you may not open.')
   })
 })

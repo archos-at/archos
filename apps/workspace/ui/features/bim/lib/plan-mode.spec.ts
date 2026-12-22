@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { cutOverFloor, groundLevel, heightAboveFloor, modeOf, modelCamera, planCamera } from './plan-mode'
 

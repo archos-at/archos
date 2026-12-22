@@ -2,6 +2,9 @@ import { type ReactNode } from 'react'
 import { redirect } from 'next/navigation'
 import { getUserSession } from '@/lib/auth/session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { bestEffort } from '@/lib/best-effort'
+import { firstStepsFor } from '@/lib/onboarding/first-steps'
+import { FirstSteps } from '@/features/onboarding/components/first-steps'
 import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
@@ -27,7 +30,15 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
     } catch {
       // Fail open: a session-lookup problem must not hide the chat.
     }
-    const arrival = { resumes: await chatArrivalResumes(null, search), greetingName: session?.name ?? null }
+    const steps =
+      session?.organizationId && session.organizationMembershipId
+        ? await bestEffort('first steps', () => firstStepsFor(session as AuthorizedSession))
+        : null
+    const arrival = {
+      resumes: await chatArrivalResumes(null, search),
+      greetingName: session?.name ?? null,
+      standing: steps && <FirstSteps {...steps} />,
+    }
     return <PersonalChatClient canCollaborate={canCollaborate} arrival={arrival} />
   })
 

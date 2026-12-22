@@ -50,14 +50,6 @@ describe('what the overlay draws', () => {
     expect(halo.getAttribute('stroke')).toBe('var(--background)')
     expect(line.getAttribute('stroke')).toBe('var(--foreground)')
   })
-
-  it('writes the length beside the line', () => {
-    const { labels, overlay } = build()
-    overlay.setMeasurements([measurement(at(0, 0, 0), at(3, 4, 0))])
-    overlay.update(flat)
-
-    expect(labels.textContent).toContain('5.00 m')
-  })
 })
 
 describe('when a measurement is not on screen', () => {

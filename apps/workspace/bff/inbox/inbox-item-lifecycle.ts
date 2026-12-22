@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { conversations } from '@/lib/db/schema/conversations'
@@ -58,6 +58,28 @@ export async function resolveOpenItemsAnchoredOn(input: {
         eq(inboxItems.anchorId, input.anchorId),
         isNull(inboxItems.resolvedAt),
         input.recipientUserId ? eq(inboxItems.recipientUserId, input.recipientUserId) : undefined,
+      ),
+    )
+    .returning({ recipientUserId: inboxItems.recipientUserId })
+  return [...new Set(rows.map((row) => row.recipientUserId))]
+}
+
+export async function reopenItemsAnchoredOn(input: {
+  organizationId: string
+  types: readonly InboxItemType[]
+  anchorId: string
+  resolvedSince: Date
+}): Promise<string[]> {
+  if (input.types.length === 0) return []
+  const rows = await getDb()
+    .update(inboxItems)
+    .set({ resolvedAt: null })
+    .where(
+      and(
+        eq(inboxItems.organizationId, input.organizationId),
+        inArray(inboxItems.type, storedInboxTypesOf(input.types)),
+        eq(inboxItems.anchorId, input.anchorId),
+        gte(inboxItems.resolvedAt, input.resolvedSince),
       ),
     )
     .returning({ recipientUserId: inboxItems.recipientUserId })

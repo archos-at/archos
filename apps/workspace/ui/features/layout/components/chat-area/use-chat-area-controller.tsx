@@ -4,6 +4,8 @@ import { useChatStore } from '@/features/chat/store'
 import { useLinkedChatPending } from '../../hooks/use-chat-started'
 import { useThreadPhase } from '../../hooks/use-thread-phase'
 
+import { filesArrivedWith } from '@/features/chat/message-files'
+import { withoutReplacedQuestions } from '@/features/chat/replaced-questions'
 import type { ChatMessage } from '@/features/chat/types'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
 import { useMessageAnchor } from '@/features/collaboration/hooks/use-message-anchor'
@@ -165,10 +167,12 @@ export function useChatAreaController({
   )
 
   const messages = currentConversation?.messages
+  const standingMessages = useMemo(() => withoutReplacedQuestions(messages ?? []), [messages])
   const displayableMessages = useMemo(
-    () => (messages ?? []).filter(isDisplayableMessage),
-    [messages]
+    () => standingMessages.filter(isDisplayableMessage),
+    [standingMessages]
   )
+  const filesByMessage = useMemo(() => filesArrivedWith(standingMessages), [standingMessages])
   const connectionLost = useMemo(
     () => (messages ?? []).some(isTransientConnectionError),
     [messages]
@@ -351,6 +355,8 @@ export function useChatAreaController({
       for (const message of messages ?? []) {
         if (message.failed) instantExitIdsRef.current.add(message.id)
       }
+      const question = messages?.findLast((message) => message.messageType === 'user')
+      if (question) instantExitIdsRef.current.add(question.id)
       retryAtRef.current = performance.now()
       dismissErrorCard(messageId)
       retryLastUserMessage()
@@ -367,6 +373,7 @@ export function useChatAreaController({
 
   return {
     isAuthenticated,
+    filesByMessage,
     onSignIn,
     currentConversation,
     isStreaming,

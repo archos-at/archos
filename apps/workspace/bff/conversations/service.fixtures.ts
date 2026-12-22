@@ -48,6 +48,7 @@ export function stubConversation(
     subjectResourceType: null,
     subjectResourceId: null,
     temporary: false,
+    startedByAgent: false,
     audienceVersion: 0,
     personalShelfUsedAt: null,
     startedInPersonal: false,

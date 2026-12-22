@@ -12,6 +12,7 @@ from knowledge_layer.revision_series import find_revision_series
 from knowledge_layer.revision_series import parse_revision_name
 from knowledge_layer.revision_series import revision_label
 from knowledge_layer.revision_series import series_key_of
+from knowledge_layer.revision_suggestions import dated_series
 
 from .render import MAX_CHAIN_CHANGE_CHARS
 from .render import _change_text
@@ -54,14 +55,16 @@ def _chain_members(rows: Sequence[FileRow], start: FileRow) -> list[FileRow]:
         number = document_key((row.revision_facts or {}).get("document_number"))
         if number is not None:
             groups.setdefault(("plankopf", number), []).append(row)
-    for members in groups.values():
+    for (basis, *_), members in groups.items():
         names = [row.file_name for row in members]
         namesakes = len(set(names)) < len(names)
         for row in members:
             neighbours[row.key].update(
                 other.key
                 for other in members
-                if other.file_name != row.file_name and (not namesakes or other.folder == row.folder)
+                if other.file_name != row.file_name
+                and (not namesakes or other.folder == row.folder)
+                and (basis != "name" or not dated_series(row, other))
             )
     seen = {start.key}
     queue = [start.key]

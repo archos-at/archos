@@ -34,6 +34,7 @@ export interface LevelPageBody {
   documents: DocumentWireRow[]
   nextCursor: string | null
   collectionName?: string
+  suggestion?: string
 }
 
 type Fetcher = typeof fetch
@@ -65,9 +66,10 @@ export function withQueryParam(url: string, key: string, value: string): string 
   return `${path}?${params.toString()}`
 }
 
-export function shelfSummaryUrl(route: ShelfListingRoute, filters: ShelfServerFilters): string {
+export function shelfSummaryUrl(route: ShelfListingRoute, { includeOlder, ...filters }: ShelfServerFilters & { includeOlder?: boolean }): string {
   const params = new URLSearchParams({ ...(route.listParams ?? {}) })
   serverFilterParams(params, filters)
+  if (includeOlder) params.set('includeOlder', 'true')
   const query = params.toString()
   return query ? `${route.list}/summary?${query}` : `${route.list}/summary`
 }
@@ -98,6 +100,7 @@ export async function fetchLevelPage(
     documents: Array.isArray(body.documents) ? (body.documents as DocumentWireRow[]) : [],
     nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
     ...(typeof body.collectionName === 'string' ? { collectionName: body.collectionName } : {}),
+    ...(typeof body.suggestion === 'string' ? { suggestion: body.suggestion } : {}),
   }
 }
 

@@ -1,3 +1,4 @@
+import type { NewestRevision } from '@/lib/documents/revision-links'
 import { z } from 'zod'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES } from '@/lib/documents/dossier'
@@ -132,6 +133,10 @@ export const searchBodySchema = z.object({
   kinds: z.array(z.enum(SEARCH_KINDS)).min(1).max(SEARCH_KINDS.length).optional().describe('Default: every kind.'),
   filters: documentFiltersSchema.optional().describe('Narrow documents and their annotations; other kinds are then set aside (`setAside`).'),
   annotationFilters: annotationFiltersSchema.optional().describe('Narrow annotations; other kinds are then set aside.'),
+  nearProjectId: z
+    .guid()
+    .optional()
+    .describe('Among equally good matches, this project’s come first. The scope stays as it is.'),
   sort: z.enum(SEARCH_SORTS).optional().describe('Default: relevance with text, else added.'),
   dir: z.enum(['asc', 'desc']).optional(),
   limit: z.number().int().min(1).max(SEARCH_LIMIT_MAX).optional(),
@@ -193,6 +198,8 @@ export interface DocumentHit {
   pageCount: number | null
   pagesNotRead: number | null
   superseded: boolean
+  /** A newer state of the same sheet nobody confirmed yet: the hit is listed as current, and says so. */
+  newest?: NewestRevision | null
   changedFacts: Array<{ key: string; before: string | null; after: string | null; page: number | null }>
   municipality: string | null
   author: string | null
@@ -237,6 +244,7 @@ export interface ConversationHit {
   kind: 'conversation'
   id: string
   title: string
+  excerpt: string | null
   projectId: string | null
   projectName: string | null
   updatedAt: string
@@ -250,6 +258,7 @@ export interface SearchSection<T extends SearchHit = SearchHit> {
   totalIsLowerBound: boolean
   nextCursor: string | null
   similar?: number
+  olderHidden?: boolean
 }
 
 export interface SearchUnderstood {
@@ -282,7 +291,7 @@ export type SetAsideReason = 'document_filters' | 'annotation_filters'
 export function narrowsDocuments(filters: DocumentFilters | undefined): boolean {
   if (!filters) return false
   return Object.entries(filters).some(([key, value]) => {
-    if (key === 'projectIds' || key === 'includeArchived') return false
+    if (key === 'projectIds' || key === 'includeArchived' || key === 'currentOnly') return false
     if (Array.isArray(value)) return value.length > 0
     if (value !== null && typeof value === 'object') return Object.values(value).some((bound) => bound !== undefined)
     return value !== undefined && value !== false
@@ -326,9 +335,13 @@ export interface SearchResponse {
     conversation?: SearchSection<ConversationHit>
   }
   facets: Partial<Record<SearchFacetDimension, FacetCount[]>> | null
-  unread: number | null
+  withoutDetails: number | null
+  stillReading: number | null
+  suggestion?: string
+  planNumbersKnown?: boolean
   building: string[]
   contentPartial: boolean
+  contentFailed?: boolean
   understood?: SearchUnderstood
 }
 

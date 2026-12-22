@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('@/lib/db', () => ({ getDb: () => { throw new Error('no database in this spec') } }))
@@ -5,6 +6,7 @@ vi.mock('@/lib/db', () => ({ getDb: () => { throw new Error('no database in this
 const {
   groundingBlock,
   groundingViewOf,
+  snapshotViewOf,
   planDocumentsOf,
   newerThanSnapshot,
   pinnedSnapshot,
@@ -28,7 +30,7 @@ const readable = (entries: [string, Partial<ReadableDocument>][]): Map<string, R
   new Map(
     entries.map(([id, doc]) => [
       id,
-      { documentId: id, name: `file-${id.slice(-1)}`, scope: 'project', projectId: 'p1', current: null, ...doc },
+      { documentId: id, name: `file-${id.slice(-1)}`, scope: 'project', projectId: 'p1', folderId: null, current: null, ...doc },
     ]),
   )
 
@@ -93,6 +95,20 @@ describe('the versions a run reads', () => {
     expect(snapshot?.documents.map((doc) => doc.documentId)).toEqual([DOC_A])
   })
 
+  test('the task view and the run view name no file or office guideline the reader may not open, only how many', () => {
+    const mine = readable([[DOC_A, { current: version('va1', 'Index C') }]])
+    const stored = snapshotOf(grounding, docs)
+    for (const view of [groundingViewOf(grounding, mine), snapshotViewOf(stored, mine)]) {
+      expect(view?.documents.map((doc) => doc.documentId)).toEqual([DOC_A])
+      expect(view?.guidelines.map((guideline) => guideline.id)).toEqual(['norm-1'])
+      expect(view?.hiddenDocuments).toBe(2)
+      for (const secret of ['Raumliste_V4', 'Büro-Richtlinie', DOC_B, SHELF, 'vb1', 'vs1']) {
+        expect(JSON.stringify(view)).not.toContain(secret)
+      }
+    }
+    expect(groundingViewOf(grounding, docs)).not.toHaveProperty('hiddenDocuments')
+  })
+
   test('the task view shows each file with the version current now', () => {
     const view = groundingViewOf(grounding, docs)
     expect(view?.documents[0].current?.versionLabel).toBe('Index C')
@@ -140,6 +156,7 @@ describe('what the agent is told', () => {
           [SHELF, { scope: 'office_shelf', projectId: null, current: version('vs1', 'V1') }],
         ]),
       ),
+      { filesChosen: true },
     )
     expect(block).toContain('### GRUNDLAGE v1')
     expect(block).toContain('Nutze nur diese Dateien und Richtlinien')
@@ -148,11 +165,33 @@ describe('what the agent is told', () => {
     expect(block).toContain('- Büro-Richtlinie (Büroablage, V1)')
   })
 
+  test('guidelines without files: the agent looks for the files in the whole project, as the form promises', () => {
+    const block = groundingBlock(snapshotOf({ documents: [], guidelines: grounding.guidelines }, readable([])), { filesChosen: false })
+    expect(block).toContain('Suche die nötigen Dateien im ganzen Projekt')
+    expect(block).not.toContain('lies keine anderen Projektdateien')
+    expect(block).toContain('- Norm 1')
+  })
+
+  test('chosen files that are gone do not open the whole project', () => {
+    const block = groundingBlock(snapshotOf(grounding, readable([])), { filesChosen: true })
+    expect(block).toContain('lies keine anderen Projektdateien')
+    expect(block).not.toContain('im ganzen Projekt')
+  })
+
+  test('a run that may read none of its chosen files says so, also without a guideline', () => {
+    const files = { documents: grounding.documents, guidelines: [] }
+    const block = groundingBlock(snapshotOf(files, readable([])), { filesChosen: true })
+    expect(block).toContain('lies keine anderen Projektdateien')
+    expect(block).toContain('keine der gewählten ist für diesen Lauf lesbar')
+    expect(block).not.toContain(grounding.documents[0]!.name)
+  })
+
   test('a run on earlier versions says so first, and keeps the older file despite a newer one', () => {
     const read = snapshotOf(grounding, readable([[DOC_A, { name: 'Raumliste_V3.xlsx', current: version('va1', 'Index C') }]]))!
-    const block = groundingBlock({ ...read, pinnedFrom: { runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' } }, [
-      { documentId: DOC_A, name: 'Raumliste_V3.xlsx', read: 'Index C', now: 'Index D' },
-    ])
+    const block = groundingBlock({ ...read, pinnedFrom: { runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' } }, {
+      newer: [{ documentId: DOC_A, name: 'Raumliste_V3.xlsx', read: 'Index C', now: 'Index D' }],
+      filesChosen: true,
+    })
     expect(block).toContain('absichtlich auf den Fassungen vom 2026-12-01, nicht auf dem aktuellen Stand')
     expect(block).toContain('inzwischen gibt es Index D, lies trotzdem diese')
   })
@@ -170,7 +209,7 @@ describe('what the agent is told', () => {
   })
 
   test('a task without a basis adds nothing to the prompt', () => {
-    expect(groundingBlock(null)).toBe('')
+    expect(groundingBlock(null, { filesChosen: false })).toBe('')
     expect(planDocumentsOf(null)).toBeNull()
   })
 

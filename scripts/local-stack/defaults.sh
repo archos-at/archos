@@ -1,8 +1,6 @@
 # shellcheck shell=bash disable=SC2034  # read by local-stack.sh, which sources this file
 # Settings of the local stack, sourced by local-stack.sh. Every one can be set
 # in the environment first; the defaults are what `task local:up` uses.
-#
-# Docs: docs/contributing/local-stack.md.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STACK_SCRIPTS="$REPO_ROOT/scripts/local-stack"
@@ -48,6 +46,10 @@ LOCAL_STACK_UI_DIR="${LOCAL_STACK_UI_DIR:-$REPO_ROOT/apps/workspace}"
 LOCAL_STACK_UI_MODE="${LOCAL_STACK_UI_MODE:-dev}"
 LOCAL_STACK_BACKEND_CONFIG="${LOCAL_STACK_BACKEND_CONFIG:-configs/config_oib_openrouter.yml}"
 
+# The entitlements the pages of `measure` stand behind: without them those pages
+# answer „not found“, which never shifts and reads as perfect.
+LOCAL_STACK_MEASURE_FLAGS="collaboration,inbound-mail,office-standards,skills,task-automation"
+
 # PostgreSQL server binaries: the newest under /usr/lib/postgresql, as
 # scripts/rls-test-db.sh finds them, or PGBIN.
 PGBIN="${PGBIN:-$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin 2>/dev/null | sort -V | tail -1 || true)}"
@@ -78,7 +80,7 @@ LOCAL_STACK_BACKEND_AUTH="${LOCAL_STACK_BACKEND_AUTH:-false}"
 
 # More settings for one side only, as `NAME=value NAME=value`: the backend's two
 # roles, and the UI. For a service this stack does not start, beside which the
-# two need different values (FILES_TOKEN: scripts/turn_census/door_benchmark).
+# two need different values (FILES_TOKEN: evals/turn_census/door_benchmark).
 LOCAL_STACK_BACKEND_ENV="${LOCAL_STACK_BACKEND_ENV:-}"
 LOCAL_STACK_UI_ENV="${LOCAL_STACK_UI_ENV:-}"
 

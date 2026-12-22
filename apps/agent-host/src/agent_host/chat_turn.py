@@ -9,6 +9,8 @@ from collections.abc import AsyncIterator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 
 from agent.common import files_grant
@@ -43,9 +45,13 @@ from agent.turn.streaming import TurnTextFold
 from agent_host.after_terminal_writes import in_background
 from agent_host.chat_wire import TurnWire
 from agent_host.chat_wire import _now_ms
+from agent_host.internal_api import MessageWrite
+from agent_host.internal_api import SaveOutcome
 from agent_host.internal_api import post_internal_conversation_message
 from agent_host.internal_api import post_internal_turn_outcome
 from agent_host.internal_api import post_internal_turn_steps
+from agent_host.late_answers import TurnSteps
+from agent_host.late_answers import late_answers
 from agent_host.socket_identity import may_act_for
 from agent_host.turn_fence import TurnFence
 from agent_host.turn_outcome_notice import turn_outcome_report
@@ -68,7 +74,9 @@ async def persist_turn_result(
     guard: WriteFence | None = None,
     turn_id: str | None = None,
     step_frames: Sequence[dict[str, Any]] = (),
+    envelope: SignedEnvelope | None = None,
 ) -> bool:
+    finished_at = datetime.now(UTC).isoformat()
     metadata = turn_row_metadata(finished)
     if metadata is None:
         return False
@@ -79,6 +87,11 @@ async def persist_turn_result(
     except TurnFenced:
         logger.warning("Turn %s lost its conversation: its outcome is not persisted", finished.result.message_id)
         return False
+    steps = TurnSteps(turn_id, step_frames) if turn_id and step_frames else None
+
+    def keep_for_later(write: MessageWrite, outcome: SaveOutcome) -> None:
+        late_answers().keep(write, steps, outcome)
+
     written = await post_internal_conversation_message(
         conversation_id=conversation_id,
         organization_id=organization_id,
@@ -87,6 +100,9 @@ async def persist_turn_result(
         text=finished.result.text,
         message_type="prompt" if finished.outcome == "awaiting_input" else "agent_response",
         metadata=metadata,
+        created_at=finished_at,
+        envelope=envelope,
+        on_unsaved=keep_for_later if envelope is not None else None,
     )
     if written and turn_id and step_frames:  # the Herleitung, on the question; nothing waits on it (`turn_record`)
         in_background(post_internal_turn_steps(conversation_id, organization_id, turn_id, step_frames))
@@ -94,7 +110,11 @@ async def persist_turn_result(
 
 
 def _persist_in_background(
-    wire: TurnWire, organization_id: str | None, finished: RunFinishedBody, guard: WriteFence | None = None
+    wire: TurnWire,
+    organization_id: str | None,
+    finished: RunFinishedBody,
+    guard: WriteFence | None = None,
+    envelope: SignedEnvelope | None = None,
 ) -> asyncio.Task[Any]:
     return in_background(
         persist_turn_result(
@@ -104,6 +124,7 @@ def _persist_in_background(
             guard=guard,
             turn_id=wire.turn_id,
             step_frames=wire.step_frames(),
+            envelope=envelope,
         )
     )
 
@@ -239,7 +260,7 @@ class RunningTurn:
             logger.warning("Turn %s already ended; a second terminal is dropped", self.wire.turn_id)
             return
         await self.wire.send(finished)
-        self.persisting = _persist_in_background(self.wire, self.organization_id, finished, self.guard)
+        self.persisting = _persist_in_background(self.wire, self.organization_id, finished, self.guard, self.envelope)
 
     def after_terminal(self) -> None:
         if self._followed or self.wire.terminal is None:
@@ -307,9 +328,12 @@ class RunningTurn:
             return "not_asker"
         if shown is not None:
             self.shown = shown
-        if self.task is not None:
-            self.task.cancel()
+        self.stop()
         return None
+
+    def stop(self) -> None:
+        if self.task is not None and not self.task.done() and not self.task.cancelling():
+            self.task.cancel()
 
     async def finish_cancelled(self) -> None:
         kept = self.fold.stopped(self.shown)

@@ -43,7 +43,7 @@ interface CommandDialogProps extends React.ComponentPropsWithoutRef<typeof Dialo
   hintLabels?: CommandHintLabels
   hintsTrailing?: React.ReactNode
   instant?: boolean
-  commandProps?: Pick<React.ComponentPropsWithoutRef<typeof CommandPrimitive>, 'filter' | 'value' | 'onValueChange' | 'loop'>
+  commandProps?: Pick<React.ComponentPropsWithoutRef<typeof CommandPrimitive>, 'shouldFilter' | 'value' | 'onValueChange' | 'loop'>
 }
 
 function CommandHints({ labels, className, trailing }: { labels?: CommandHintLabels; className?: string; trailing?: React.ReactNode }) {
@@ -84,11 +84,22 @@ function CommandDialog({
   commandProps,
   ...props
 }: CommandDialogProps) {
+  const open = props.open ?? false
+  const [wasOpen, setWasOpen] = React.useState(false)
+  const [opener, setOpener] = React.useState<Element | null>(null)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setOpener(document.activeElement)
+  }
   return (
     <Dialog {...props}>
       <DialogContent
         showCloseButton={false}
+        touchFocus="field"
         instant={instant}
+        onCloseAutoFocus={() => {
+          if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+        }}
         className={cn('top-[30%] translate-y-0 gap-0 overflow-hidden rounded-overlay p-0', className)}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
@@ -111,7 +122,7 @@ const CommandInput = React.forwardRef<
   <div
     data-slot="command-input-wrapper"
     cmdk-input-wrapper=""
-    className="relative flex h-11 items-center gap-2 border-b border-border px-3 transition-colors duration-snap ease-out has-[:focus-visible]:bg-muted/40 motion-reduce:transition-none"
+    className="relative flex h-11 items-center pointer-coarse:h-12 gap-2 border-b border-border px-3 transition-colors duration-snap ease-out has-[:focus-visible]:bg-muted/40 motion-reduce:transition-none"
   >
     <span
       aria-hidden
@@ -136,7 +147,7 @@ const CommandInput = React.forwardRef<
       ref={ref}
       data-slot="command-input"
       className={cn(
-        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-sm outline-none ring-0 focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
+        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent pointer-coarse:h-12 py-3 text-sm ring-0 focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}
@@ -205,7 +216,7 @@ const CommandItem = React.forwardRef<
     ref={ref}
     data-slot="command-item"
     className={cn(
-      'data-[selected=true]:bg-hover data-[selected=true]:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-surface px-2 py-1.5 text-sm outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+      'data-[selected=true]:bg-hover data-[selected=true]:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-surface px-2 py-1.5 text-sm select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
       className
     )}
     {...props}

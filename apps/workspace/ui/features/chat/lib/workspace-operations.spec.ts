@@ -11,7 +11,8 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { liveLine } from './turn-events'
-import { foldRows, operationStep, type WorkRound, type WorkRow } from './work-list'
+import { derivationOverview } from './derivation-basis'
+import { foldRows, operationStep, recoveredFailures, roundGist, type WorkRound, type WorkRow } from './work-list'
 import { settledHead, workParts, workPartsText } from './work-sentence'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
 import { workspaceReadName } from './workspace-operations'
@@ -50,6 +51,87 @@ describe('the wording of a workspace operation', () => {
         typeof getByPath(chat, `thinking.work.operation.${phrase}.name`) !== 'string'
     )
     expect(missing.map(([name]) => name)).toEqual([])
+  })
+})
+
+describe('what a workspace call came to', () => {
+  const remove = (fields: Partial<StoredAction>): StoredAction => ({ ...call('conversation-delete'), ...fields })
+
+  test('a proposal is named as one and never as done', () => {
+    const proposed = remove({ proposed: true })
+    expect(settledHead(tDe, proposed)).toBe('Vorgeschlagen: Chat löschen')
+    expect(workPartsText(workParts(tDe, proposed))).toBe('Chat löschen: vorgeschlagen')
+    expect(settledHead(tDe, remove({}))).not.toContain('Vorgeschlagen')
+  })
+
+  test('a proposed and a finished call of one operation stay two rows', () => {
+    expect(foldRows([row(remove({ proposed: true })), row(remove({}))])).toHaveLength(2)
+  })
+
+  test.each([
+    ['unavailable', 'nicht vorhanden oder kein Zugriff'],
+    ['busy', 'zu viele Abrufe auf einmal'],
+    ['unclear', 'bitte prüfen'],
+  ] as const)('a failed change says why: %s', (failure, words) => {
+    expect(workParts(tDe, remove({ status: 'error', failure })).note).toContain(words)
+  })
+
+  test('a change whose answer was lost is not called failed', () => {
+    expect(workParts(tDe, remove({ status: 'error', failure: 'unclear' })).result).toBe('ohne Rückmeldung')
+  })
+
+  test('a read whose answer was lost was only not reached', () => {
+    const read: StoredAction = { ...call('project-list', 'error'), failure: 'unclear' }
+    expect(workParts(tDe, read).note).toContain('nicht erreichbar')
+  })
+
+  test('nothing makes good a change whose answer was lost, and a proposal makes good no failure', () => {
+    const recovered = (failure: StoredAction['failure'], proposed: boolean) =>
+      recoveredFailures([
+        { id: 'bad', isComplete: true, action: remove({ status: 'error', failure }) },
+        { id: 'good', isComplete: true, action: remove(proposed ? { proposed } : {}) },
+      ] as StoredThinkingStep[]).has('bad')
+    expect(recovered('unclear', false)).toBe(false)
+    expect(recovered('busy', true)).toBe(false)
+    expect(recovered('busy', false)).toBe(true)
+  })
+
+  test.each([
+    ['another search', { verb: 'search', shelf: 'project', query: 'Fluchtweg' }, { verb: 'search', shelf: 'project', query: 'Schallschutz' }],
+    ['another page', { verb: 'read', target: 'Plan.pdf', pages: '5' }, { verb: 'read', target: 'Plan.pdf', pages: '2' }],
+  ] as const)('%s that came back does not hide a failed call', (_name, failed, other) => {
+    const ids = (second: object) =>
+      [...recoveredFailures([
+        { id: 'bad', isComplete: true, action: { ...failed, status: 'error', failure: 'busy' } },
+        { id: 'next', isComplete: true, action: { ...second, status: 'ok' } },
+      ] as StoredThinkingStep[])]
+    expect(ids(other)).toEqual([])
+    expect(ids(failed)).toEqual(['bad'])
+  })
+
+  test('a call that failed after an earlier one worked stays failed', () => {
+    const steps = [
+      { id: 'good', isComplete: true, action: remove({}) },
+      { id: 'bad', isComplete: true, action: remove({ status: 'error', failure: 'busy' }) },
+    ] as StoredThinkingStep[]
+    expect(recoveredFailures(steps).size).toBe(0)
+  })
+
+  test('asking the person back is not research', () => {
+    const asked = (tool: string) => derivationOverview([{ id: 't', kind: 'tool', tool, isComplete: true }] as StoredThinkingStep[], []).researched
+    expect(asked('ask_user')).toBe(false)
+    expect(asked('knowledge_search')).toBe(true)
+  })
+
+  test('a folded step tells failed calls from those without a result', () => {
+    const gist = roundGist(
+      round(remove({ status: 'error', failure: 'busy' }), remove({ status: 'error', failure: 'unclear' }), call('project-list', 'empty'))
+    )
+    expect(gist).toMatchObject({ calls: 3, failed: 1, misses: 2 })
+  })
+
+  test('a read says how much it found', () => {
+    expect(workParts(tDe, { ...call('project-list'), counts: { items: 3 } }).result).toBe('3\u00A0Einträge')
   })
 })
 

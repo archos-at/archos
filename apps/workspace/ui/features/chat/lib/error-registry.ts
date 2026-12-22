@@ -13,14 +13,14 @@ export interface ErrorMeta {
 export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
   'connection.lost': {
     status: 'error',
-    title: 'Connection Lost',
+    title: 'Connection lost',
     titleKey: 'errorRegistry.connectionLost.title',
     defaultMessage: 'Lost connection to the server. Please check your network.',
     messageKey: 'errorRegistry.connectionLost.message',
   },
   'connection.failed': {
     status: 'error',
-    title: 'Connection Failed',
+    title: 'Connection failed',
     titleKey: 'errorRegistry.connectionFailed.title',
     defaultMessage: 'Unable to connect to the server. Please check your network connection.',
     messageKey: 'errorRegistry.connectionFailed.message',
@@ -35,7 +35,7 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
   },
   'connection.timeout': {
     status: 'warning',
-    title: 'Request Timeout',
+    title: 'Request timed out',
     titleKey: 'errorRegistry.connectionTimeout.title',
     defaultMessage: 'The request took too long to complete.',
     messageKey: 'errorRegistry.connectionTimeout.message',
@@ -50,29 +50,37 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
   },
   'auth.session_expired': {
     status: 'error',
-    title: 'Session Expired',
+    title: 'Session expired',
     titleKey: 'errorRegistry.sessionExpired.title',
     defaultMessage: 'Your session has expired. Please sign in again.',
     messageKey: 'errorRegistry.sessionExpired.message',
   },
   'auth.unauthorized': {
     status: 'error',
-    title: 'Unauthorized',
+    title: 'Not allowed',
     titleKey: 'errorRegistry.unauthorized.title',
     defaultMessage: 'You do not have permission to perform this action.',
     messageKey: 'errorRegistry.unauthorized.message',
   },
+  'auth.access_lost': {
+    status: 'error',
+    title: 'No access any more',
+    titleKey: 'errorRegistry.accessLost.title',
+    defaultMessage: 'Your question was not answered: you no longer have access to this chat, or it was deleted.',
+    messageKey: 'errorRegistry.accessLost.message',
+    retryable: false,
+  },
 
   'agent.response_failed': {
     status: 'error',
-    title: 'Response Failed',
+    title: 'Answer failed',
     titleKey: 'errorRegistry.responseFailed.title',
-    defaultMessage: 'The assistant encountered an error generating a response.',
+    defaultMessage: PRODUCT_NAME + ' hit an error while writing the answer. Send the question again.',
     messageKey: 'errorRegistry.responseFailed.message',
   },
   'agent.response_interrupted': {
     status: 'warning',
-    title: 'Response Interrupted',
+    title: 'Answer interrupted',
     titleKey: 'errorRegistry.responseInterrupted.title',
     defaultMessage: PRODUCT_NAME + ' did not finish this answer, and the server has none. Please send the question again.',
     messageKey: 'errorRegistry.responseInterrupted.message',
@@ -86,9 +94,9 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
   },
   'agent.workflow_error': {
     status: 'error',
-    title: 'Request Failed',
+    title: 'Request failed',
     titleKey: 'errorRegistry.workflowError.title',
-    defaultMessage: 'The assistant hit an unexpected error while handling your request. Please try again.',
+    defaultMessage: PRODUCT_NAME + ' hit an unexpected error while working on your question. Please try again.',
     messageKey: 'errorRegistry.workflowError.message',
   },
   'agent.zdr_refused': {
@@ -103,10 +111,10 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
 
   'research.queue_full': {
     status: 'warning',
-    title: 'Recherche ausgelastet',
+    title: 'Research is busy',
     titleKey: 'errorRegistry.researchQueueFull.title',
     defaultMessage:
-      'Die Recherche-Warteschlange ist gerade voll. Bitte sende deine Anfrage in einem Moment erneut.',
+      'The research queue is currently full. Please resend your request in a moment.',
     messageKey: 'errorRegistry.researchQueueFull.message',
   },
 
@@ -120,7 +128,7 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
 
   'system.unknown': {
     status: 'error',
-    title: 'Something Went Wrong',
+    title: 'Something went wrong',
     titleKey: 'errorRegistry.unknown.title',
     defaultMessage: 'An unexpected error occurred. Please try again.',
     messageKey: 'errorRegistry.unknown.message',

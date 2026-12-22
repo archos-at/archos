@@ -79,7 +79,7 @@ export function OrganizationsCard({
                       <button
                         type="button"
                         className={cn(
-                          'hover:text-foreground inline-flex items-center gap-1 rounded-sm outline-none',
+                          'hover:text-foreground inline-flex items-center gap-1 rounded-sm',
                           FOCUS_RING_INSET,
                           active && 'text-foreground'
                         )}

@@ -81,11 +81,17 @@ export const createConversationActions = (
         enabledDataSources?: string[]
         messageFiles?: Array<{ id: string; fileName: string }>
         answerExcerpt?: AnswerExcerpt
-      }
+        replacesMessageId?: string
+      },
+      conversationId?: string
     ) => {
       const { currentConversation, conversations, currentUserId } = get()
+      const elsewhere =
+        conversationId === undefined || conversationId === currentConversation?.id
+          ? undefined
+          : conversations.find((c) => c.id === conversationId)
 
-      let conversation = currentConversation
+      let conversation = elsewhere ?? currentConversation
       if (!conversation) {
         if (!currentUserId) {
           throw new Error('Cannot create conversation without authenticated user')
@@ -107,6 +113,7 @@ export const createConversationActions = (
         enabledDataSources: metadata?.enabledDataSources,
         messageFiles: metadata?.messageFiles,
         ...(metadata?.answerExcerpt ? { answerExcerpt: metadata.answerExcerpt } : {}),
+        ...(metadata?.replacesMessageId ? { replacesMessageId: metadata.replacesMessageId } : {}),
       }
 
       const updatedConversation: Conversation = {
@@ -126,17 +133,19 @@ export const createConversationActions = (
 
       set(
         {
-          currentConversation: updatedConversation,
           conversations: updatedConversations,
-          isLoading: true,
-          currentUserMessageId: newMessage.id,
-          currentTurnStartedAt: Date.now(),
+          ...(!elsewhere && {
+            currentConversation: updatedConversation,
+            isLoading: true,
+            currentUserMessageId: newMessage.id,
+            currentTurnStartedAt: Date.now(),
+          }),
         },
         false,
         'addUserMessage'
       )
 
-      void get()._appendMessage(newMessage)
+      void get()._appendMessage(newMessage, updatedConversation.id)
       return newMessage
     },
 
@@ -364,7 +373,7 @@ export const createConversationActions = (
     },
 
     retryLastUserMessage: () => {
-      const { currentConversation, chatSendFn, setComposerPrefill } = get()
+      const { currentConversation, chatSendFn, currentUserId, setComposerPrefill } = get()
       const messages = currentConversation?.messages
       if (!messages || messages.length === 0) return
       const lastUser = [...messages]
@@ -382,8 +391,11 @@ export const createConversationActions = (
         )
       }
       if (chatSendFn) {
-        if (lastUser?.answerExcerpt) chatSendFn(text, { answerExcerpt: lastUser.answerExcerpt })
-        else chatSendFn(text)
+        const askedByMe = !lastUser?.authorUserId || lastUser.authorUserId === currentUserId
+        chatSendFn(text, {
+          ...(lastUser?.answerExcerpt ? { answerExcerpt: lastUser.answerExcerpt } : {}),
+          ...(lastUser && askedByMe ? { replacesMessageId: lastUser.id } : {}),
+        })
       } else {
         setComposerPrefill(text)
       }

@@ -29,6 +29,8 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { Translator } from '@/i18n/translate'
 import { asItemChange, changeItemOf, changeTitle } from './change-items'
 import {
+  dropInterrupted,
+  keepInterrupted,
   listPairComparisons,
   releasePickedPages,
   saveComparison,
@@ -213,6 +215,17 @@ async function revisionsOf(session: AuthorizedSession, payload: RevisionChangesP
   }
 }
 
+const pairOf = (organizationId: string, { newer, older, newerVersion, olderVersion }: Revisions): ComparisonPair => ({
+  organizationId,
+  documentId: newer.id,
+  versionId: newerVersion.id,
+  olderDocumentId: older.id,
+  olderVersionId: olderVersion?.id ?? null,
+})
+
+const tellEnded = (session: AuthorizedSession, documentId: string, created: string[] = []): void =>
+  announce(session, documentId, created, 'created', AGENT)
+
 async function pickedPages(pair: ComparisonPair): Promise<PickedPage[]> {
   const rows = await listPairComparisons(pair)
   return rows.flatMap((row) => (row.points ? [{ page: row.page, older: row.points.older, newer: row.points.newer }] : []))
@@ -278,22 +291,18 @@ export async function compareRevisions(organizationId: string, payload: Revision
   const revisions = await revisionsOf(session, payload)
   if (typeof revisions === 'string') return skipped(revisions)
   const { newer, older, newerVersion, olderVersion } = revisions
-  const pair: ComparisonPair = {
-    organizationId,
-    documentId: newer.id,
-    versionId: newerVersion.id,
-    olderDocumentId: older.id,
-    olderVersionId: olderVersion?.id ?? null,
-  }
+  const pair = pairOf(organizationId, revisions)
   if (!olderVersion) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('older_missing'))
     await tellAfter(organizationId, payload, null)
+    tellEnded(session, newer.id)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
   const arrival: Arrival = { newer, older, newerVersionId: newerVersion.id, olderVersionId: olderVersion.id }
   if (!isPdf(newer, newerVersion) || !isPdf(older, olderVersion)) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('not_a_drawing'))
     await settle(session, payload, arrival, null, null)
+    tellEnded(session, newer.id)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
   if (!versionBytesPassedScreening(newer, newerVersion) || !versionBytesPassedScreening(older, olderVersion)) {
@@ -312,6 +321,7 @@ export async function compareRevisions(organizationId: string, payload: Revision
   if (result.unreadable) {
     await saveComparison(pair, 1, revisions.number, failedOutcome('unreadable'))
     await settle(session, payload, arrival, null, null)
+    tellEnded(session, newer.id)
     return { status: 'compared', pages: 1, failed: 1, written: 0 }
   }
 
@@ -330,9 +340,18 @@ export async function compareRevisions(organizationId: string, payload: Revision
     pages.push(kept.compared)
   }
   for (const sheet of came) await saveComparison(pair, sheet.page, revisions.number, failedOutcome('page_missing'))
-  if (created.length > 0) announce(session, newer.id, created, 'created', AGENT)
   await settle(session, payload, arrival, compared, pages)
+  if (!only) await dropInterrupted(pair)
+  tellEnded(session, newer.id, created)
   return { status: 'compared', pages: compared.length + came.length, failed, written: created.length }
+}
+
+async function keepGivenUp(organizationId: string, payload: RevisionChangesPayload): Promise<void> {
+  const session = await resolvePinnedRequesterSession({ ...payload.actor, organizationId })
+  const revisions = session && (await revisionsOf(session, payload))
+  if (!session || !revisions || typeof revisions === 'string') return
+  await keepInterrupted(pairOf(organizationId, revisions), revisions.number)
+  tellEnded(session, revisions.newer.id)
 }
 
 export async function runRevisionChanges(organizationId: string, payload: RevisionChangesPayload, attempt: JobAttempt): Promise<void> {
@@ -341,6 +360,11 @@ export async function runRevisionChanges(organizationId: string, payload: Revisi
   } catch (error) {
     if (!attempt.last) throw error
     console.error(`[revision-changes] gave up on ${payload.documentId} against ${payload.olderDocumentId}:`, error)
+    if (!payload.pages) {
+      await keepGivenUp(organizationId, payload).catch((cause: unknown) => {
+        console.error(`[revision-changes] could not keep that ${payload.documentId} was given up on:`, cause)
+      })
+    }
   }
   if (!payload.pages) return
   const { documentId, versionId, olderDocumentId, olderVersionId } = payload

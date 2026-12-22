@@ -1,6 +1,8 @@
 import type { en } from '../en'
 
 export const nav: typeof en.nav = {
+  offline: 'Keine Verbindung. Was Sie geöffnet haben, bleibt. Neue Seiten laden erst, wenn sie wieder da ist.',
+  serverUnreachable: 'Unser Server antwortet gerade nicht. Neue Seiten laden von selbst, sobald er wieder antwortet.',
   projectNavigation: 'Projektnavigation',
   projectSections: 'Projektbereiche',
   railMode: 'Persönlich oder Projekt',
@@ -44,7 +46,7 @@ export const nav: typeof en.nav = {
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
     settings: 'Projekteinstellungen',
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
   },
   sectionGroups: {
@@ -57,7 +59,7 @@ export const nav: typeof en.nav = {
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
     intake: 'Geführtes Briefing für dieses Projekt.',
-    setup: 'Projekt, Ablage, Erfassung, Rückfragen, Steckbrief: {productName} liest, Sie prüfen und bestätigen.',
+    setup: 'Unterlagen ablegen, {productName} liest sie, Sie fragen. Angaben zum Projekt prüfen Sie, wann Sie wollen.',
   },
   subpages: {
     'files/all': {
@@ -86,14 +88,14 @@ export const nav: typeof en.nav = {
     profile: 'zum Profil',
   },
   tabTitle: {
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',
   },
   projectSwitcher: {
     select: 'Projekt auswählen',
-    switchCurrent: 'Projekt wechseln (aktuell: {name})',
+    switchCurrent: 'Projekt wechseln, aktuell {name}',
     switchHeading: 'Projekt wechseln',
     projectSettings: 'Projekteinstellungen von {name}',
     projectSettingsTitle: 'Projekteinstellungen',

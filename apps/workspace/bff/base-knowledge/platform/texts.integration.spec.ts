@@ -5,8 +5,7 @@
  * request") against a REAL Postgres, through the services the routes and the
  * door call:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/texts.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/texts.integration.spec.ts
  *
  * The outcomes, each with its positive control:
  * - the ordering trap is gone: a manifestation naming a file the base corpus

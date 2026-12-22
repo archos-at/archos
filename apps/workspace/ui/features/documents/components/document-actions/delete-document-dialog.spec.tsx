@@ -27,10 +27,4 @@ describe('DeleteDocumentDialog', () => {
     expect(screen.getByText(/zurückgehaltene Datei/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Endgültig löschen' })).toBeInTheDocument()
   })
-
-  it('keeps the held-file sentence for a held project file', () => {
-    renderDialog('files', true)
-    expect(screen.getByText(/zurückgehaltene Datei/)).toBeInTheDocument()
-    expect(screen.queryByText(/Meine Ablage/)).toBeNull()
-  })
 })

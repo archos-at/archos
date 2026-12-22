@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { drizzle } from 'drizzle-orm/pg-proxy'
-import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { nodesOf, parseSource, ts, sourcesNaming } from '@/test-utils/source-ast'
 
 interface CapturedQuery {
   sql: string
@@ -27,7 +27,7 @@ describe('findGrantForSubject — the deliberate non-org-scoped read', () => {
   it('has exactly ONE caller, and it is the access resolver that proved tenancy first', () => {
     const definition = 'bff/sharing/repository.ts'
 
-    const callers = productionSources()
+    const callers = sourcesNaming(['findGrantForSubject'])
       .filter((file) => file !== definition)
       .filter((file) => nodesOf(parseSource(file), ts.isIdentifier).some((id) => id.text === 'findGrantForSubject'))
 

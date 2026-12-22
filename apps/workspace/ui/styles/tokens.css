@@ -1,9 +1,7 @@
 /* =============================================================================
    Design tokens — the single source of truth for color, radius, shadow.
 
-   Design language: warm paper monochrome (click-dummy overhaul, see
-   docs/design/click-dummy-overhaul-spec.md §4 and
-   docs/design/design-language.md). Warm paper surfaces, a near-black ink
+   Design language: warm paper monochrome (docs/design/design-language.md). Warm paper surfaces, a near-black ink
    ramp, hairline alpha-ink borders that composite correctly on any surface,
    layered soft shadows for elevation, and no accent color on ACTIONS — the
    primary action is still near-black ink. Chroma is mostly the
@@ -127,7 +125,7 @@
      shadow-raised / -floating / -modal), kept faint. Every shadow-* utility
      reads these, so a retune is one edit in the brand package; never type a
      shadow in a component. ---- */
-  --shadow-hairline: 0 0 0 1px color-mix(in oklch, var(--ink-border) 6%, transparent);
+  --elevation-hairline: 0 0 0 1px color-mix(in oklch, var(--ink-border) 6%, transparent);
   --elevation-xs: var(--ds-shadow-raised); /* raised chip/button: the brand's app shadow scale (tokens.json shadow-*) */
   --elevation-sm: var(--ds-shadow-raised); /* card: the brand's app shadow scale (tokens.json shadow-*) */
   --elevation-md: var(--ds-shadow-floating); /* popover, menu, toast: the brand's app shadow scale (tokens.json shadow-*) */
@@ -137,13 +135,13 @@
   /* ---- legacy semantic vars (light) — same palette, KUI names ---- */
   --text-color-primary: var(--ink); /* #1f2023 */
   --text-color-secondary: oklch(0.454 0.007 274.9); /* #55565a */
-  --text-color-subtle: oklch(0.543 0.006 118); /* #6f706c */
+  --text-color-subtle: #646561;
   --text-color-base: oklch(0.29 0.006 272); /* strong body, one step off ink */
   --text-color-placeholder: oklch(0.632 0.006 106.6); /* #8a8a86 (ghost step: #b3b3af / oklch(0.766 0.006 106.5)) */
   --text-color-inverse: var(--ds-on-ink); /* #fafaf9 */
   --text-color-brand: var(--ink); /* brand/active accent is ink now, not blue */
   --text-color-feedback-success: var(--source-project-text); /* #0f7a3d */
-  --text-color-feedback-danger: var(--signal-error);
+  --text-color-feedback-danger: #b13b2a;
   --text-color-feedback-warning: var(--source-office-text); /* #96690e */
   --text-color-feedback-info: var(--source-law-text); /* #1c47ab */
 
@@ -235,7 +233,7 @@
    Increased contrast (`prefers-contrast: more`).
 
    The calm of the paper system is two quiet steps: mid-ink secondary text
-   (#6f706c, 4.6:1 on paper and less on a tint or at reduced opacity) and
+   (#646561, 5.6:1 on paper and less on a tint or at reduced opacity) and
    an 8% hairline that is barely 1.2:1 against the card. Both are a deliberate
    choice for a reader who can see them, and the wrong one for a reader who
    asked the OS for more contrast. Under that setting secondary text takes the
@@ -492,7 +490,8 @@
      elevation step and the same in both themes. It is the `sm` step here. */
   --shadow: var(--elevation-sm);
   --shadow-sheet: var(--elevation-sm);
-  --shadow-2xs: var(--shadow-hairline);
+  --shadow-hairline: var(--elevation-hairline);
+  --shadow-2xs: initial;
   --shadow-press: var(--elevation-press);
   --shadow-xs: var(--elevation-xs);
   --shadow-thumb: var(--elevation-thumb);
@@ -612,7 +611,7 @@
 
 /* =============================================================================
    The energy-certificate scale (A++ … G).
-   DOCUMENTED EXCEPTION to design-language.md §"Do-not" ("provenance
+   DOCUMENTED EXCEPTION to design-language.md ("provenance
    signals are the only chroma"): the statutory colour scale printed on every
    Austrian / EU Energieausweis, read by its colour before its letter. Graduated
    here unchanged from the retired `energy_performance` card, whose comment
@@ -654,8 +653,7 @@
 
    The brand README stays the website's rulebook; inside the app the desk is
    grey, the working page is paper and every document, card, menu and floating
-   bar is a white sheet with an edge and a shadow (docs/design/design-language.md,
-   "Paper on a desk"). Five neutrals, two lines, three elevations, one ladder of
+   bar is a white sheet with an edge and a shadow (docs/design/design-language.md). Five neutrals, two lines, three elevations, one ladder of
    radii (6 / 10 / 16 / full). Declared after the palettes above so these win.
    ============================================================================= */
 :root {
@@ -739,7 +737,7 @@
   --input-background: var(--sheet);
   --ring: #959390; /* the mid grey, on near black: 4.7:1 on the pressed grey, 6.3:1 on the paper */
   --overlay: rgb(0 0 0 / 0.65);
-  --shadow-hairline: 0 0 0 1px var(--hairline);
+  --elevation-hairline: 0 0 0 1px var(--hairline);
 
   --text-color-primary: var(--ink);
   --text-color-base: #e1e0de;

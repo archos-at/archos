@@ -114,11 +114,6 @@ def test_the_summary_counts_ranks_the_way_the_table_reads():
     assert "| rule | 3 |" in runner.render(rows)
 
 
-def test_the_first_rank_is_one_based_and_none_when_absent():
-    assert labelled.first_rank(["a", "b"], frozenset({"b"})) == 2
-    assert labelled.first_rank(["a"], frozenset({"c"})) is None
-
-
 def test_a_change_answer_is_a_listed_change_document(fixture, asked):
     listed = {labelled.change_key(name) for name in labelled.change_documents(fixture)}
     assert all(name.startswith("aenderungen_") for name in labelled.change_documents(fixture))

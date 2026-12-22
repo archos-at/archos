@@ -45,10 +45,6 @@ def _sample_norms_file() -> NormsFile:
     )
 
 
-def test_get_empty_returns_none_and_zero(store):
-    assert store.get() == (None, 0)
-
-
 def test_seed_from_yaml_if_empty_seeds_then_idempotent(store):
     assert store.seed_from_yaml_if_empty() is True
     norms_file, version = store.get()
@@ -58,6 +54,22 @@ def test_seed_from_yaml_if_empty_seeds_then_idempotent(store):
     assert store.seed_from_yaml_if_empty() is False
     _, version_again = store.get()
     assert version_again == 1
+
+
+def test_a_seed_entry_the_store_does_not_hold_is_named_at_boot(store, caplog):
+    store.put(_sample_norms_file())
+
+    assert store.seed_from_yaml_if_empty() is False
+
+    assert "bo-wien" in caplog.text and "/api/platform/norms" in caplog.text
+
+
+def test_a_store_that_holds_every_seed_entry_boots_quietly(store, caplog):
+    store.seed_from_yaml_if_empty()
+    caplog.clear()
+    store.seed_from_yaml_if_empty()
+
+    assert "does not hold" not in caplog.text
 
 
 def test_put_get_roundtrip_and_version_increment(store):

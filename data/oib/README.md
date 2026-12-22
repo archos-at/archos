@@ -3,8 +3,7 @@
 The running platform does not read this directory. Its base corpus lives in
 object storage and is uploaded through the platform-admin UI (or
 `scripts/upload_oib_corpus.py data/oib`, which sends every PDF in a directory
-through the same admin route); see
-[`docs/technical-reference/oib-sync.md`](../../docs/technical-reference/oib-sync.md).
+through the same admin route).
 
 What reads `data/oib` is the offline tooling: the retrieval benchmarks
 (`evals/oib-retrieval`), the answer-suite census and the filename
@@ -14,9 +13,9 @@ whoever operates the platform, so this directory ships **empty**: 71 MB of
 binaries in git made every clone pay for documents that change once a year.
 Put the PDFs here yourself; those tests skip when there are none.
 Every URL is the publisher's own, under `https://www.oib.or.at/wp-content/uploads/`: the 2019 and 2015
-editions, RL 6 2025 and RL 1 2019 at its root, and the Mai 2023 editions in `richtlinien/richtlinie_2023/`
+editions, RL 6 2025 and RL 1 2019 at its root, and the Mai 2023 editions in the folder richtlinien/richtlinie_2023
 (RL 1 2023 and RL 5 2023 also sit at the root, RL 1 as `oib-rl_1_ausgabe_mai_2023_0.pdf`). The platform's
-released source record `at-oib` (`access.documents`) lists them; check each file's sha256 against the platform's text of that
+released source record `at-oib` (`access.documents`) lists the 2023 ones; check each file's sha256 against the platform's text of that
 manifestation before you measure with it.
 
 `*.pdf` here is gitignored. Do not commit the corpus back.

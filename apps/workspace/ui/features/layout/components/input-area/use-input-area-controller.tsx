@@ -41,8 +41,12 @@ import { selectKnowledgeLayerOpen } from '../../source-catalog'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
+import { useArrivingText } from '../../hooks/use-arriving-text'
+import { useComposerText } from '../../hooks/use-composer-text'
+import { useComposerPrefill } from '../../hooks/use-composer-prefill'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
+import { isBeingRead, useHeldMessage, usePerChat } from '../../hooks/use-held-message'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
 import { useComposerKeyboard } from '../../hooks/use-composer-keyboard'
 import { useComposerAttachments } from '../../hooks/use-composer-attachments'
@@ -71,6 +75,7 @@ export interface InputAreaProps {
   connectionMode?: ConnectionMode
   canCollaborate?: boolean
   canChatInProject?: boolean
+  addressSettled?: boolean
 }
 
 export function useInputAreaController({
@@ -79,6 +84,7 @@ export function useInputAreaController({
   connectionMode = 'websocket',
   canCollaborate = false,
   canChatInProject = true,
+  addressSettled = true,
 }: InputAreaProps) {
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
@@ -124,8 +130,6 @@ export function useInputAreaController({
   const canMention = canCollaborate && chatHasProject
   const ensureSession = useChatStore((state) => state.ensureSession)
 
-  const composerPrefill = useChatStore((state) => state.composerPrefill)
-  const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
   const composerSubject = useChatStore((state) => state.composerSubject)
   const setComposerSubject = useChatStore((state) => state.setComposerSubject)
   const composerExcerpt = useChatStore((state) => excerptFor(state.composerExcerpt, state.currentConversation?.id))
@@ -134,6 +138,11 @@ export function useInputAreaController({
   useEffect(() => {
     if (composerExcerpt) textareaRef.current?.focus()
   }, [composerExcerpt])
+  const draftsStarted = useChatStore((state) => state.draftsStarted)
+  const [draftsSeen] = useState(draftsStarted)
+  useEffect(() => {
+    if (draftsStarted > draftsSeen && window.matchMedia?.('(pointer: fine)').matches) textareaRef.current?.focus()
+  }, [draftsStarted, draftsSeen])
   const askFrameKey = useAskFrame((state) => state.frame?.key ?? null)
   useEffect(() => {
     if (askFrameKey !== null) textareaRef.current?.focus()
@@ -146,11 +155,9 @@ export function useInputAreaController({
     previewFileId !== null &&
     previewFileId === composerSubject?.resourceId
 
-  const getComposerDraft = useChatStore((state) => state.getComposerDraft)
   const setComposerDraft = useChatStore((state) => state.setComposerDraft)
 
   const currentSessionId = currentConversationId
-  const loadedDraftSessionRef = useRef<string | undefined>(undefined)
 
   const chatProjectId = useChatStore((state) => state.projectId)
   const otherProjects = useRestrictingOtherProjects(currentConversationId)
@@ -160,12 +167,11 @@ export function useInputAreaController({
   })
   const { sessionFiles, deleteFile, retryFile, isUploading, error: uploadError, clearError } = upload
 
-  const pendingCount = sessionFiles.filter(
-    (f) => f.status === 'uploading' || f.status === 'ingesting'
-  ).length
+  const pendingCount = sessionFiles.filter(isBeingRead).length
 
-  const [heldForUpload, setHeldForUpload] = useState<string | null>(null)
-  const [screeningHold, setScreeningHold] = useState<ScreeningHold | null>(null)
+  const heldForUpload = useHeldMessage(currentConversationId, sessionFiles)
+  const heldText = heldForUpload.held?.text
+  const [screeningHold, setScreeningHold] = usePerChat<ScreeningHold>(currentConversationId)
   const screenChat = useChatScreening()
 
   const subject = useComposerSubject(sessionFiles)
@@ -260,42 +266,12 @@ export function useInputAreaController({
     el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX_HEIGHT_PX)}px`
   }, [message])
 
-  useEffect(() => {
-    if (loadedDraftSessionRef.current === currentSessionId) return
-    loadedDraftSessionRef.current = currentSessionId
-    setMessage(currentSessionId ? getComposerDraft(currentSessionId) : '')
-  }, [currentSessionId, getComposerDraft])
+  const signingIn = isDisabledByAuth && authLoading && canChatInProject
+  const composerText = useComposerText({ conversationId: currentConversationId, addressSettled, heldText, setMessage })
+  const { arriving, early, shownFor, keepEarly } = composerText
+  const stillArriving = arriving || signingIn
 
-  useEffect(() => {
-    if (composerPrefill === null || isDisabledByAuth) return
-    const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
-    const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
-    if (composerHasText && !composerPrefill.replace) {
-      consumeComposerPrefill()
-      return
-    }
-    const prefill = consumeComposerPrefill()
-    if (prefill === null) return
-    setMessage(prefill.text)
-    if (prefill.mentions && prefill.mentions.length > 0) setMentions(prefill.mentions)
-    else if (prefill.replace) setMentions([])
-    if (currentSessionId) setComposerDraft(currentSessionId, prefill.text)
-    requestAnimationFrame(() => {
-      const el = textareaRef.current
-      if (!el) return
-      el.focus()
-      const end = el.value.length
-      el.setSelectionRange(end, end)
-    })
-  }, [
-    composerPrefill,
-    consumeComposerPrefill,
-    isDisabledByAuth,
-    currentSessionId,
-    getComposerDraft,
-    setComposerDraft,
-    message,
-  ])
+  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving, message, setMessage, setMentions })
 
   const getPlaceholder = (): string => {
     if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
@@ -309,16 +285,18 @@ export function useInputAreaController({
 
   const handleValueChange = useCallback(
     (value: string, caret: number | null = value.length) => {
-      if (isDisabledByAuth) return // Don't allow typing when not authenticated
+      if (isDisabledByAuth && !signingIn) return // Don't allow typing when not authenticated
 
-      let sessionId = currentConversationId
-      if (!sessionId && value.trim().length > 0) {
+      let sessionId = stillArriving ? undefined : currentConversationId
+      if (!stillArriving && !sessionId && value.trim().length > 0) {
         sessionId = ensureSession()
-        if (sessionId) loadedDraftSessionRef.current = sessionId
+        if (sessionId) shownFor.current = sessionId
       }
 
       setMessage(value)
       setScreeningHold(null)
+      if (stillArriving || (!sessionId && value.trim())) keepEarly(value)
+      else early.current = null
       if (sessionId) setComposerDraft(sessionId, value)
       syncMentionQuery(value, caret)
       syncSlashQueryRef.current?.(value, caret ?? value.length)
@@ -328,13 +306,30 @@ export function useInputAreaController({
     },
     [
       isDisabledByAuth,
+      signingIn,
       currentConversationId,
+      stillArriving,
+      keepEarly,
+      early,
+      shownFor,
       ensureSession,
       setComposerDraft,
+      setScreeningHold,
       syncMentionQuery,
       onTyping,
       onStoppedTyping,
     ]
+  )
+  useArrivingText(
+    {
+      textareaRef,
+      canWrite: !isDisabledByAuth && !draftLocked,
+      refusesText: !isDisabledByAuth && cannotContribute,
+      conversationId: currentConversationId,
+      message,
+      write: handleValueChange,
+    },
+    composerText
   )
 
   const handleMentionSomeone = useCallback(() => {
@@ -482,13 +477,13 @@ export function useInputAreaController({
     canCollaborate,
     threadAwaitsHuman,
     currentConversationId,
+    arriving,
     disabled,
     steering,
     isResponseMode,
     showStop,
     pendingCount,
     heldForUpload,
-    setHeldForUpload,
     screeningHold,
     setScreeningHold,
     screenChat,
@@ -610,6 +605,7 @@ export function useInputAreaController({
     typingAhead,
     steering,
     typeAheadHintId,
+    fieldLocked: draftLocked && !signingIn,
     getPlaceholder,
     mentionData,
     mentionsLoading,

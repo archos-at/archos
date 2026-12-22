@@ -9,7 +9,6 @@ import {
   READING_READY,
   READING_READY_WITH_REST,
   READING_RUNNING,
-  READING_SITE_FROM_DOCUMENTS,
   READING_SITE_SEARCHING,
   READING_WAITING,
 } from '@/app/dev/_fixtures/project-setup-reading'
@@ -79,9 +78,9 @@ describe('ReadingStep', () => {
     it('shows the documents as a bar and the milestones with the view’s own numbers', () => {
       setup(READING_RUNNING)
 
-      expect(screen.getByRole('heading', { level: 1, name: `${PRODUCT_NAME} is reading your documents` })).toBeInTheDocument()
-      expect(screen.getByRole('progressbar', { name: '9 of 23 documents read' })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 read')
+      expect(screen.getByRole('heading', { level: 1, name: `${PRODUCT_NAME} is evaluating your documents` })).toBeInTheDocument()
+      expect(screen.getByRole('progressbar', { name: '9 of 23 documents evaluated for the profile' })).toBeInTheDocument()
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 evaluated for the profile')
       const rows = within(screen.getByTestId('reading-milestones')).getAllByRole('listitem')
       expect(rows.map((row) => row.dataset.testid)).toEqual([
         'reading-milestone-site',
@@ -93,7 +92,7 @@ describe('ReadingStep', () => {
       expect(milestone('site')).toHaveTextContent('Wien')
       expect(milestone('values')).toHaveTextContent(/^Values found \(done\)3$/)
       expect(milestone('contradictions')).toHaveTextContent('none so far')
-      expect(milestone('gaps')).toHaveTextContent('after the reading')
+      expect(milestone('gaps')).toHaveTextContent('after the evaluation')
       expect(milestone('gaps')).toHaveAttribute('data-state', 'pending')
     })
 
@@ -138,86 +137,78 @@ describe('ReadingStep', () => {
       expect(milestone('site')).toHaveTextContent('Looking for the site')
       expect(milestone('site')).toHaveAttribute('data-state', 'active')
     })
-
-    it('says a site found in the documents is still to confirm', () => {
-      setup(READING_SITE_FROM_DOCUMENTS)
-      expect(milestone('site')).toHaveTextContent('Site found')
-      expect(milestone('site')).toHaveTextContent('Niederösterreich · to confirm')
-    })
   })
 
   describe('before and after', () => {
-    it('points back to the filing while there are no documents, and lets the person go on without', async () => {
+    it('leads on without documents while there are none, and offers the filing beside it', async () => {
       setup(READING_WAITING)
 
       expect(screen.getByRole('heading', { name: 'No documents yet' })).toBeInTheDocument()
       expect(within(screen.getByTestId('reading-milestones')).getAllByRole('listitem')).toHaveLength(1)
       expect(screen.queryByTestId('reading-documents')).toBeNull()
       expect(screen.queryByRole('button', { name: 'On to the questions' })).toBeNull()
-      await userEvent.click(footer().getByRole('button', { name: 'Go to filing' }))
+      await userEvent.click(footer().getAllByRole('button', { name: 'Go to filing' })[0])
       expect(onGoTo).toHaveBeenCalledWith('filing')
-      await userEvent.click(footer().getAllByRole('button', { name: 'Continue without documents' })[0])
+      await userEvent.click(footer().getByRole('button', { name: 'Continue without documents' }))
       expect(onNext).toHaveBeenCalledTimes(1)
     })
 
     it('says the documents are here and nothing is read yet while the reading is queued', () => {
       setup(READING_QUEUED)
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('0 of 23 read')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent('0 of 23 evaluated for the profile')
       expect(milestone('contradictions')).toHaveAttribute('data-state', 'pending')
       expect(screen.getByTestId('reading-band')).toHaveTextContent('You do not have to wait.')
     })
 
-    it('shows what the reading found once it is done, with the summary folded', async () => {
+    it('shows what the reading found once it is done, its own summary included', () => {
       setup(READING_READY)
 
-      expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} has read your documents` })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('23 of 23 read')
+      expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} has evaluated your documents` })).toBeInTheDocument()
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent('23 of 23 evaluated for the profile')
       expect(milestone('contradictions')).toHaveTextContent(/Contradictions \(needs you\)6$/)
       expect(milestone('contradictions')).toHaveAttribute('data-state', 'attention')
       expect(milestone('gaps')).toHaveTextContent('9')
       expect(screen.getByRole('heading', { name: 'Found, among others' })).toBeInTheDocument()
       expect(screen.getByTestId('reading-band')).not.toHaveTextContent('You do not have to wait')
 
-      expect(screen.queryByText(/Die Geschoßanzahl ist widersprüchlich/)).toBeNull()
-      await userEvent.click(screen.getByRole('button', { name: `What ${PRODUCT_NAME} says about it` }))
       expect(screen.getByTestId('reading-summary')).toHaveTextContent('Die Geschoßanzahl ist widersprüchlich')
     })
 
     it('says how many documents stayed unread, and reads them on request', async () => {
       setup(READING_READY_WITH_REST)
 
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('21 of 23 read')
-      expect(screen.getByTestId('reading-unread')).toHaveTextContent('2 documents not read yet')
-      await userEvent.click(screen.getByRole('button', { name: 'Read the 2 documents that are not read yet' }))
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent('21 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-unread')).toHaveTextContent('2 documents not evaluated for the profile yet')
+      await userEvent.click(screen.getByRole('button', { name: 'Evaluate the 2 documents that are not evaluated yet' }))
       expect(onReread).toHaveBeenCalledTimes(1)
     })
 
     it('does not offer reading to a person who may not decide', () => {
       setup(READING_READY_WITH_REST, { canDecide: false })
       expect(screen.getByTestId('reading-unread')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Read the/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Evaluate the/ })).toBeNull()
     })
 
     it('keeps what a failed reading found, and offers another reading as the one action', async () => {
       setup(READING_FAILED)
 
-      expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} stopped reading` })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 read')
+      expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} stopped evaluating` })).toBeInTheDocument()
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 evaluated for the profile')
       expect(milestone('values')).toHaveAttribute('data-state', 'done')
       expect(screen.queryByTestId('reading-unread')).toBeNull()
       expect(screen.getAllByRole('button', { name: 'On to the questions anyway' }).length).toBeGreaterThan(0)
-      await userEvent.click(screen.getByRole('button', { name: 'Read again' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Evaluate again' }))
       expect(onReread).toHaveBeenCalledTimes(1)
     })
 
     it('offers a reader who may not decide no retry after a failed reading', () => {
       setup(READING_FAILED, { canDecide: false })
-      expect(screen.queryByRole('button', { name: 'Read again' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Evaluate again' })).toBeNull()
     })
 
     it('shows a finished setup without a way to add documents', () => {
       setup(READING_COMPLETED)
-      expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} has read your documents` })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} has evaluated your documents` })).toBeInTheDocument()
       expect(milestone('gaps')).toHaveTextContent('none')
       expect(screen.queryByRole('button', { name: 'Add documents' })).toBeNull()
       expect(screen.getByTestId('reading-summary')).toBeInTheDocument()

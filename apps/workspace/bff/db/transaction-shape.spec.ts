@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { callsTo, parseSource, parseSourceText, productionSources, ts } from '@/test-utils/source-ast'
+import { callsTo, parseSource, parseSourceText, ts, sourcesNaming } from '@/test-utils/source-ast'
 
 function getDbInsideTransaction(source: ts.SourceFile): ts.CallExpression[] {
   return callsTo(source, 'transaction').flatMap((transaction) =>
@@ -14,7 +14,7 @@ function getDbInsideTransaction(source: ts.SourceFile): ts.CallExpression[] {
 
 describe('no getDb() inside a transaction body', () => {
   it('finds no call site that would need a second pool slot to finish its first', () => {
-    const offenders = productionSources().filter((file) => getDbInsideTransaction(parseSource(file)).length > 0)
+    const offenders = sourcesNaming(['transaction']).filter((file) => getDbInsideTransaction(parseSource(file)).length > 0)
 
     expect(
       offenders,

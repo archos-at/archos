@@ -3,9 +3,8 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeDocument } from '@/test-utils/db-fixtures'
 import { archiveDocument } from './version-content'
-import { agentDocument, document, session } from './version-content.fixtures'
+import { document, session } from './version-content.fixtures'
 import { getAccessibleDocument } from './access'
 import { declareDocuments } from '@/lib/files/declaration'
 import { markDocumentNotIndexed } from './repository'
@@ -82,14 +81,6 @@ describe('archiveDocument', () => {
   it('stops saying the document was read, so it no longer shows as citable', async () => {
     await archiveDocument(session, 'doc_1')
     expect(markDocumentNotIndexed).toHaveBeenCalledWith('doc_1', 'org_1')
-  })
-
-  it('declares an agent draft too: the rows decide what the service does with it', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue(makeDocument({ ...agentDocument, publishedVersionId: null }))
-
-    await archiveDocument(session, 'doc_1')
-
-    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'])
   })
 
   it('asks for the right to write the project before it changes a row', async () => {

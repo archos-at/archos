@@ -125,7 +125,7 @@ function variantsOf(op: DoorOperation) {
 
 function render(): string {
   const operations = visibleOperations(agent).map((op) => {
-    const annotations = annotationsOf(op)
+    const annotations = annotationsOf(op, isMerged(op) ? visibleVariants(agent, op) : undefined)
     return {
       name: op.name,
       domain: op.domain,
@@ -150,7 +150,7 @@ function render(): string {
   const fixture = {
     comment:
       'Written by app/api/mcp/workspace-eval.fixture.spec.ts from the real catalog; served by ' +
-      'scripts/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
+      'evals/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     limit: LIMIT,
     operations: [...operations, ...backend],
     search,
@@ -165,8 +165,11 @@ describe('the workspace eval catalog', () => {
   })
 
   it('finds for a German request what the English one finds', () => {
-    expect(searchNames('Mitglied zu Projekt hinzufügen')[0]).toBe('project-update')
-    expect(searchNames('add member project')[0]).toBe('project-update')
+    const why =
+      'The search weighs a word by how few operations use it, so a common verb in another operation’s description ' +
+      '(or an argument named after one, `added_since`) can flip this rank. Reword the description you changed.'
+    expect(searchNames('Mitglied zu Projekt hinzufügen')[0], why).toBe('project-update')
+    expect(searchNames('add member project')[0], why).toBe('project-update')
   })
 
   it('does not let the people list pass for a project role: its hit says so, and the search says what is hidden', () => {

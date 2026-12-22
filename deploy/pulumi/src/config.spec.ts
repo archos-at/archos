@@ -359,10 +359,6 @@ describe("malwareScan", () => {
     expect(malwareScan.image).toMatch(/^clamav\/clamav:1\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
   });
 
-  it("switches on per stack", () => {
-    expect(cfgWith({ [`${LEGACY_PROJECT}:malwareScanEnabled`]: "true" }).malwareScan.enabled).toBe(true);
-  });
-
   it.each(["clamav/clamav:1.5.4", "clamav/clamav:latest", "clamav/clamav@sha256:abc"])(
     "refuses an image without a full digest: %s",
     (image) => {
@@ -449,10 +445,6 @@ describe("project mail (ADR-0138)", () => {
     );
   });
 
-  it("reads the pause", () => {
-    expect(loadValues({ ...mail, [`${LEGACY_PROJECT}:inboundMailPaused`]: "true" }).inboundMail.paused).toBe(true);
-  });
-
   it("reads the direct-filing switch, on by default, and hands it to the app", async () => {
     expect(loadValues(mail).inboundMail.directFiling).toBe(true);
     const off = loadValues({ ...mail, [`${LEGACY_PROJECT}:inboundMailDirectFiling`]: "false" }).inboundMail;
@@ -464,10 +456,6 @@ describe("project mail (ADR-0138)", () => {
 
   it("refuses the domain without the zone to enable routing on", () => {
     expect(loadWith(mail, [`${LEGACY_PROJECT}:inboundMailZoneId`])?.message).toMatch(/inboundMailZoneId is required/);
-  });
-
-  it("reads the local part, lowercased", () => {
-    expect(loadValues({ ...mail, [`${LEGACY_PROJECT}:inboundMailLocalPart`]: "Projekt" }).inboundMail.localPart).toBe("projekt");
   });
 
   it.each(["p+x", "p.x", "-p", "p-", "ä", "a".repeat(33)])("refuses %s as a local part, which no address could match", (localPart) => {

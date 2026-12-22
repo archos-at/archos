@@ -25,7 +25,6 @@ export function useIntakeUpload({ projectId, collectionName, dropKey, onSettled 
   const upload = useProjectDocuments({ projectId, collectionName, onComplete: onSettled })
   const tree = useFolderTree({
     foldersUrl: endpoints.folders,
-    files: [],
     selectedFolderId: null,
     onSelectFolder: noop,
     reloadFiles: reloadNothing,

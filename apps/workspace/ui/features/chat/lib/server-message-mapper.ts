@@ -6,18 +6,16 @@ export interface ServerMessageInput {
   metadata?: unknown
   authorUserId?: string | null
 }
-import { CAPPED_REASONS, sanitizeThinkingSteps } from '@/lib/conversations/message-provenance'
+import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { sanitizeAnswerMeta } from '@/lib/conversations/message-answer-meta'
 import { sanitizeFindings } from '@/lib/conversations/message-findings'
 import { sanitizeRetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
-import { gradeMayStillLand, sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
-import { isChatEffort } from '@/lib/reasoning-settings/catalog'
+import { gradeMayStillLand } from '@/lib/conversations/confidence-check'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { sanitizePromptOptions } from '@/lib/conversations/message-prompt'
 import { sanitizeRunLedger, sanitizeRunTitle } from '@/lib/runs/run-ledger'
 
-import type { AnswerConfidenceCappedReason } from '@/lib/conversations/message-provenance'
 import type { ChatMessage, ErrorCardData, FileCardData, MessageType } from '../types'
 import { readStoredExcerpt } from './answer-excerpt'
 import { validateAnswerCards } from '@/shared/cards/schemas'
@@ -136,6 +134,7 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
       const answerExcerpt = readStoredExcerpt(metadata.answerExcerpt)
       return answerExcerpt ? { answerExcerpt } : {}
     })(),
+    ...(typeof metadata.replacesMessageId === 'string' ? { replacesMessageId: metadata.replacesMessageId } : {}),
     ...(() => {
       const stages = sanitizeStages(metadata.stages)
       return stages ? { stages } : {}
@@ -148,7 +147,7 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
       const at = markedAt(metadata.sourceRemoved)
       return at ? { erasedAt: at } : {}
     })(),
-    ...restoreProvenance(metadata.provenance),
+    ...sanitizeProvenance(metadata.provenance),
     ...restorePrompt(metadata.prompt, metadata.promptState),
   }
 }
@@ -181,89 +180,6 @@ const restorePrompt = (prompt: unknown, promptState: unknown): Partial<ChatMessa
 
   return out
 }
-
-const restoreProvenance = (value: unknown): Partial<ChatMessage> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
-  const provenance = value as Record<string, unknown>
-  const out: Partial<ChatMessage> = {}
-
-  const steps = sanitizeThinkingSteps(provenance.thinkingSteps)
-  if (steps) out.thinkingSteps = steps
-
-  if (isConfidence(provenance.answerConfidence)) out.answerConfidence = provenance.answerConfidence
-  if (typeof provenance.answerConfidenceReason === 'string') {
-    out.answerConfidenceReason = provenance.answerConfidenceReason
-  }
-  if (isCappedReason(provenance.answerConfidenceCappedReason)) {
-    out.answerConfidenceCappedReason = provenance.answerConfidenceCappedReason
-  }
-  if (isRoutingDecision(provenance.routingDecision)) {
-    out.routingDecision = provenance.routingDecision
-  }
-  if (typeof provenance.escalationReason === 'string') {
-    out.escalationReason = provenance.escalationReason
-  }
-  if (
-    typeof provenance.answerDurationMs === 'number' &&
-    Number.isFinite(provenance.answerDurationMs) &&
-    provenance.answerDurationMs > 0
-  ) {
-    out.answerDurationMs = provenance.answerDurationMs
-  }
-  if (isChatEffort(provenance.reasoningEffort)) out.reasoningEffort = provenance.reasoningEffort
-  if (Array.isArray(provenance.skillsActivated) && provenance.skillsActivated.length > 0) {
-    out.skillsActivated = provenance.skillsActivated.filter(
-      (s): s is string => typeof s === 'string'
-    )
-  }
-  if (Array.isArray(provenance.skillsHidden) && provenance.skillsHidden.length > 0) {
-    out.skillsHidden = provenance.skillsHidden.filter((s): s is string => typeof s === 'string')
-  }
-  if (
-    typeof provenance.citationsRemoved === 'object' &&
-    provenance.citationsRemoved !== null &&
-    typeof (provenance.citationsRemoved as { count?: unknown }).count === 'number'
-  ) {
-    out.citationsRemoved = provenance.citationsRemoved as { count: number; reasons: string[] }
-  }
-  if (provenance.researchTruncated === true) {
-    out.researchTruncated = true
-  }
-  if (provenance.stopped === true) out.stopped = true
-  if (typeof provenance.truncationReason === 'string' && provenance.truncationReason) {
-    out.truncationReason = provenance.truncationReason
-  }
-  if (Array.isArray(provenance.degradedReasons) && provenance.degradedReasons.length > 0) {
-    out.degradedReasons = provenance.degradedReasons.filter(
-      (reason): reason is string => typeof reason === 'string' && reason.length > 0
-    )
-  }
-  if (typeof provenance.deepResearchJobId === 'string') {
-    out.deepResearchJobId = provenance.deepResearchJobId
-  }
-  const ledger = sanitizeRetrievalLedger(provenance.retrievalLedger)
-  if (ledger) out.retrievalLedger = ledger
-  const stamps = sanitizeQuoteStamps(provenance.quoteStamps)
-  if (stamps) out.quoteStamps = stamps
-  const check = sanitizeConfidenceCheck(provenance.confidenceCheck)
-  if (check) out.confidenceCheck = check
-  if (provenance.answerConfidenceVersion === 1 || provenance.answerConfidenceVersion === 2) {
-    out.answerConfidenceVersion = provenance.answerConfidenceVersion
-  }
-  if (provenance.confidencePending === true) out.confidencePending = true
-  if (provenance.lookupFoundNothing === true) out.lookupFoundNothing = true
-
-  return out
-}
-
-const isConfidence = (value: unknown): value is 'low' | 'medium' | 'high' =>
-  value === 'low' || value === 'medium' || value === 'high'
-
-const isRoutingDecision = (value: unknown): value is 'meta' | 'shallow' | 'deep' | 'error' =>
-  value === 'meta' || value === 'shallow' || value === 'deep' || value === 'error'
-
-const isCappedReason = (value: unknown): value is AnswerConfidenceCappedReason =>
-  CAPPED_REASONS.includes(value as AnswerConfidenceCappedReason)
 
 export const mapServerMessagesToChatMessages = (messages: ServerMessageInput[]): ChatMessage[] =>
   messages

@@ -108,6 +108,6 @@ A fill class combines with a pen: `class="paper cut"` is a sheet with a thick ed
 |---|---|
 | Every post has a cover, and it exists | The content schema (`cover: z.enum(COVER_IDS)`, `src/content.config.ts`): the build fails |
 | Only the shapes, attributes and classes above; the 1200 × 800 canvas; a solid element; one cover per post and its translation; no unused cover | `apps/website/src/lib/covers.test.ts` (`bun run test`) |
-| Pens and fills come from the tokens | `css/covers.css` here, copied by `sync.mjs` (`--check` fails a stale copy); `scripts/check_brand_rules.mjs` fails a colour literal |
+| Pens and fills come from the tokens | `css/covers.css` here, copied by `sync.mjs` (`--check` fails a stale copy); `ci/checks/check_brand_rules.mjs` fails a colour literal |
 | Frame, grid and hatch are the same on every cover | `renderCover` in `apps/website/src/lib/covers.ts` draws them; a cover cannot |
 | Composition: one claim, the solid is the point, conventions over pictograms | Review |

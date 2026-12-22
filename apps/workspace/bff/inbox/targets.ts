@@ -123,6 +123,10 @@ const projectTarget: InboxTargetDescriptor = {
           const folder = context.folderId?.trim()
           return `/app/projects/${resourceId}/files${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`
         }
+        if (MARK_ANCHORED_INBOX_TYPES.includes(context.itemType) && context.anchorId) {
+          return `/app/projects/${resourceId}/files/open-points?issue=${encodeURIComponent(context.anchorId)}`
+        }
+        if (context.itemType === 'project.member_added' || context.itemType === 'project.role_changed') return `/app/projects/${resourceId}`
         if (context.itemType === 'agent.intake_ready') return `/app/projects/${resourceId}/setup`
         const mailLink = inboundMailLink(resourceId, context)
         if (mailLink) return mailLink

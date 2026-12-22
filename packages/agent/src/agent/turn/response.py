@@ -42,6 +42,11 @@ def answer_text(state: ConversationState) -> str:
     return content if isinstance(content, str) else str(content)
 
 
+def _shown_text(state: ConversationState, cards: list[dict[str, Any]]) -> str:
+    text = answer_text(state)
+    return text if text.strip() or cards or state.run_id or state.job_admission_rejected else NO_RESPONSE_TEXT
+
+
 def _run_handoff(state: ConversationState) -> RunHandoff | None:
     if state.run_id and state.run_message_id:
         return RunHandoff(run_id=state.run_id, run_message_id=state.run_message_id)
@@ -57,7 +62,7 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
     pending = _pending_interaction(state)
     return TurnResult(
         message_id=message_id,
-        text=pending.text if pending is not None else answer_text(state),
+        text=pending.text if pending is not None else _shown_text(state, cards),
         cards=[KeyedCard(key=card_key(card), card=card) for card in cards],
         sources=list(state.verified_sources or []),
         read_sources=list(state.read_sources or []),

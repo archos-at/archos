@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { BimUnits } from '@/lib/bim/types'
 import { formatQuantity, isBaseQuantities, quantityDimension } from './quantity-display'

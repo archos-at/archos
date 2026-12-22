@@ -141,7 +141,7 @@ export function TagInput({
           aria-describedby={ariaDescribedBy}
           enterKeyHint="done"
           autoComplete="off"
-          className="h-7 min-w-32 flex-1 bg-transparent px-1 outline-none placeholder:text-muted-foreground pointer-coarse:h-11 pointer-coarse:text-base"
+          className="h-7 min-w-32 flex-1 bg-transparent px-1 placeholder:text-muted-foreground pointer-coarse:h-11 pointer-coarse:text-base"
         />
       )}
     </div>

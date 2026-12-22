@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { hidesOfficeOnly, isOfficeOnly, walkOf } from './walk'
 import type { WalkSheet } from './wire'

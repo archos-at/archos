@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectProfile } from '@/lib/project-profile/types'
@@ -106,6 +107,20 @@ describe('buildIntakeView', () => {
       ])
     )
     expect(JSON.stringify(groups)).not.toContain('nicht_im_assistenten')
+  })
+
+  it('says who confirmed a value: the reader, a colleague by name, or nobody known', () => {
+    const confirmedBy = (userId?: string) => {
+      const evidence = userId ? [{ kind: 'person' as const, userId, at: NOW }, DOCUMENT] : [DOCUMENT]
+      const fact = { value: 'construction', confidence: 'confirmed' as const, source: 'user_confirmed' as const, updatedAt: NOW, evidence }
+      const reader = { userId: 'user_me', names: new Map([['user_mia', { name: 'Mia Huber' }]]) }
+      const { groups } = buildIntakeView({ ...input(), reader, profile: { ...profile, facts: { project_phase: fact } } })
+      return groups.flatMap((group) => group.items).find((item) => item.key === 'project_phase')?.confirmedBy
+    }
+    expect(confirmedBy('user_me')).toEqual({ you: true, name: null })
+    expect(confirmedBy('user_mia')).toEqual({ you: false, name: 'Mia Huber' })
+    expect(confirmedBy('user_gone')).toEqual({ you: false, name: null })
+    expect(confirmedBy()).toBeUndefined()
   })
 
   it('shows the derived class only in the derivations, never again in its module', () => {

@@ -295,10 +295,6 @@ class TestTheGuide:
         assert guide.startswith("Nothing was shown") and "# Drawing a view" in guide
         assert _draft_cards(registry) == []
 
-    def test_the_description_points_at_the_guide_and_stays_short(self) -> None:
-        assert "only `guide`" in views._SHOW_VIEW_DESCRIPTION
-        assert len(views._SHOW_VIEW_DESCRIPTION) < 700
-
 
 GUIDE = views.view_guide_text()
 

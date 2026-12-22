@@ -5,12 +5,13 @@
  * input, the same key with other input refused, a read untouched, a server
  * error not kept, and a cache that cannot be read failing CLOSED.
  */
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 
 import { type CacheStore, setCacheStore } from '@/lib/cache'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { oncePerKey } from './door-idempotency'
+import { DOOR_IDEMPOTENCY_TTL_MS, oncePerKey } from './door-idempotency'
 import type { OperationResult } from './dispatch'
 import type { AgentOperation } from './operation'
 
@@ -20,6 +21,17 @@ const session = { userId: 'user_1', organizationId: 'org_platform' } as Authoriz
 function memory(): CacheStore {
   const entries = new Map<string, string>()
   return {
+    setIfAbsent: async (key, value) => {
+      if (entries.has(key)) return false
+      entries.set(key, value)
+      return true
+    },
+    swap: async (key, held, next) => {
+      if (entries.get(key) !== held) return false
+      if (next === null) entries.delete(key)
+      else entries.set(key, next)
+      return true
+    },
     get: async (key) => entries.get(key) ?? null,
     set: async (key, value) => void entries.set(key, value),
     delete: async (key) => void entries.delete(key),
@@ -74,6 +86,44 @@ describe('oncePerKey', () => {
     expect(run).toHaveBeenCalledTimes(2)
   })
 
+  it('runs a keyed write once when the client sends it again before the first has answered', async () => {
+    setCacheStore(memory())
+    let finish: (result: OperationResult) => void = () => undefined
+    const run = vi.fn(() => new Promise<OperationResult>((resolve) => (finish = resolve)))
+    const input = { body: { title: 'Wien' }, idempotencyKey: 'k-1' }
+    const first = oncePerKey(op, input, session, false, run)
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1))
+    const meanwhile = await oncePerKey(op, input, session, false, run)
+    expect(meanwhile).toMatchObject({ status: 409, ok: false, body: { code: 'IDEMPOTENCY_IN_PROGRESS' } })
+    finish(created('cr_1'))
+    await first
+    expect(await oncePerKey(op, input, session, false, run)).toMatchObject({ status: 201, replayed: true })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a keyed write run again after the first broke off with an error', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1')).mockRejectedValueOnce(new Error('route threw'))
+    const input = { idempotencyKey: 'k-1' }
+    await expect(oncePerKey(op, input, session, false, run)).rejects.toThrow('route threw')
+    expect(await oncePerKey(op, input, session, false, run)).toMatchObject({ status: 201 })
+  })
+
+  it('takes the same input with its fields in another order as the same input', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1'))
+    await oncePerKey(op, { body: { title: 'Wien', at: { x: 1, y: 2 } }, idempotencyKey: 'k-1' }, session, false, run)
+    const again = await oncePerKey(op, { body: { at: { y: 2, x: 1 }, title: 'Wien' }, idempotencyKey: 'k-1' }, session, false, run)
+    expect(again).toMatchObject({ status: 201, replayed: true })
+  })
+
+  it('takes another version to save against as other input', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1'))
+    await oncePerKey(op, { body: {}, ifMatch: '"1"', idempotencyKey: 'k-1' }, session, false, run)
+    expect(await oncePerKey(op, { body: {}, ifMatch: '"2"', idempotencyKey: 'k-1' }, session, false, run)).toMatchObject({ status: 422 })
+  })
+
   it('keeps no refusal that depends on the moment: a missing yes, a conflict, a rate limit', async () => {
     setCacheStore(memory())
     for (const status of [403, 409, 412, 429]) {
@@ -86,6 +136,135 @@ describe('oncePerKey', () => {
     await oncePerKey(op, { idempotencyKey: 'k422' }, session, false, invalid)
     await oncePerKey(op, { idempotencyKey: 'k422' }, session, false, invalid)
     expect(invalid).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not run a write again when its result could not be stored', async () => {
+    const store = memory()
+    const claims: number[] = []
+    const setIfAbsent = async (key: string, value: string, ttlMs: number) => {
+      claims.push(ttlMs)
+      return (await store.setIfAbsent?.(key, value, ttlMs)) ?? false
+    }
+    setCacheStore({ ...store, setIfAbsent, set: async () => { throw new Error('cache full') } })
+    const run = vi.fn(async () => created('cr_1'))
+    const input = { body: { title: 'Wien' }, idempotencyKey: 'k-1' }
+    expect(await oncePerKey(op, input, session, false, run)).toEqual(created('cr_1'))
+    expect(claims).toEqual([DOOR_IDEMPOTENCY_TTL_MS])
+    expect(await oncePerKey(op, input, session, false, run)).toMatchObject({ status: 409, body: { code: 'IDEMPOTENCY_IN_PROGRESS' } })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('still refuses the write hours later when its result was never kept', async () => {
+    vi.useFakeTimers()
+    try {
+      const claims = new Map<string, number>()
+      const store = memory()
+      const setIfAbsent = async (key: string, _owner: string, ttlMs: number) => {
+        if ((claims.get(key) ?? 0) > Date.now()) return false
+        claims.set(key, Date.now() + ttlMs)
+        return true
+      }
+      setCacheStore({ ...store, setIfAbsent, set: async () => Promise.reject(new Error('cache full')) })
+      const run = vi.fn(async () => created('cr_1'))
+      await oncePerKey(op, { idempotencyKey: 'k-1' }, session, false, run)
+      vi.advanceTimersByTime(DOOR_IDEMPOTENCY_TTL_MS - 60_000)
+      expect(await oncePerKey(op, { idempotencyKey: 'k-1' }, session, false, run)).toMatchObject({ status: 409 })
+      expect(run).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('runs the write when its claim was made but the answer to the claim was lost', async () => {
+    const store = memory()
+    const setIfAbsent = async (key: string, value: string, ttlMs: number) => {
+      await store.setIfAbsent?.(key, value, ttlMs)
+      throw new Error('Command timed out')
+    }
+    setCacheStore({ ...store, setIfAbsent })
+    const run = vi.fn(async () => created('cr_1'))
+    expect(await oncePerKey(op, { body: {}, idempotencyKey: 'k-1' }, session, false, run)).toEqual(created('cr_1'))
+    expect(await oncePerKey(op, { body: {}, idempotencyKey: 'k-1' }, session, false, run)).toMatchObject({ status: 201, replayed: true })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('frees the key after a server error although the first release failed', async () => {
+    const store = memory()
+    let failing = true
+    setCacheStore({
+      ...store,
+      swap: async (...args) => {
+        if (failing) {
+          failing = false
+          throw new Error('Command timed out')
+        }
+        return (await store.swap?.(...args)) ?? false
+      },
+    })
+    const run = vi.fn(async (): Promise<OperationResult> => ({ status: 503, ok: false, body: {} }))
+    await oncePerKey(op, { idempotencyKey: 'k' }, session, false, run)
+    await oncePerKey(op, { idempotencyKey: 'k' }, session, false, run)
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not free a claim another call made after its own release went through unanswered', async () => {
+    const store = memory()
+    let claimed = ''
+    let taken = false
+    setCacheStore({
+      ...store,
+      setIfAbsent: async (key, value, ttlMs) => {
+        claimed = key
+        return (await store.setIfAbsent?.(key, value, ttlMs)) ?? false
+      },
+      swap: async (...args) => {
+        const swapped = (await store.swap?.(...args)) ?? false
+        if (taken) return swapped
+        taken = true
+        await store.set(claimed, 'another call', DOOR_IDEMPOTENCY_TTL_MS)
+        throw new Error('Command timed out')
+      },
+    })
+    await oncePerKey(op, { idempotencyKey: 'k' }, session, false, async () => ({ status: 503, ok: false, body: {} }))
+    expect(await store.get(claimed)).toBe('another call')
+  })
+
+  it('keeps a write, and proposals of two conversations, under one key apart', async () => {
+    setCacheStore(memory())
+    const input = (title: string) => ({ body: { title }, idempotencyKey: 'k-1' })
+    await oncePerKey(op, input('Wien'), session, false, async () => created('proposal_1'), 'chat_1')
+    expect(await oncePerKey(op, input('Graz'), session, false, async () => created('cr_1'))).toEqual(created('cr_1'))
+    expect(await oncePerKey(op, input('Wien'), session, false, async () => created('proposal_2'), 'chat_1')).toMatchObject({ replayed: true, body: { id: 'proposal_1' } })
+    expect(await oncePerKey(op, input('Wien'), session, false, async () => created('proposal_3'), 'chat_2')).toEqual(created('proposal_3'))
+  })
+
+  it('takes a repeat that would wait longer for the answer as the same input', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('ask_1'))
+    await oncePerKey(op, { body: { question: 'Traufe?', waitSeconds: 0 }, idempotencyKey: 'k-1' }, session, false, run)
+    const again = await oncePerKey(op, { body: { question: 'Traufe?' }, idempotencyKey: 'k-1' }, session, false, run)
+    expect(again).toMatchObject({ status: 201, replayed: true })
+  })
+
+  it('keeps the results of two keys apart when one is the other with a suffix', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1'))
+    const call = (idempotencyKey: string) => oncePerKey(op, { body: {}, idempotencyKey }, session, false, run)
+    await call('k:running')
+    await call('k')
+    expect(await call('k:running')).toMatchObject({ replayed: true })
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('still knows a result kept before the fields were sorted', async () => {
+    const store = memory()
+    setCacheStore(store)
+    const input = { params: { id: 'p' }, body: { title: 'Wien' }, idempotencyKey: 'k-1' }
+    const fingerprint = createHash('sha256').update(JSON.stringify({ params: input.params, query: null, body: input.body })).digest('hex')
+    await store.set(`agent-door:idempotency:org_platform:user_1:${op.name}:k-1`, JSON.stringify({ fingerprint, result: created('cr_1') }), 1)
+    const run = vi.fn(async () => created('cr_2'))
+    expect(await oncePerKey(op, input, session, false, run)).toEqual({ ...created('cr_1'), replayed: true })
+    expect(run).not.toHaveBeenCalled()
   })
 
   it('runs a read and a call without a key every time, and does not keep a server error', async () => {

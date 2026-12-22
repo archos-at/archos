@@ -1,3 +1,10 @@
+const ROLE_IN_PROJECT = {
+  viewer: { body: 'You can read everything there, but not ask {productName}. That takes the Contributor role.' },
+  contributor: { body: 'You can read there and ask {productName}.' },
+  editor: { body: 'You can ask {productName} there and edit documents.' },
+  admin: { body: 'You can do everything there, including managing members and settings.' },
+}
+
 export const collaboration = {
   rightsLost: {
     neutralTitle: 'Shared chat',
@@ -220,7 +227,7 @@ export const collaboration = {
   inbox: {
     bell: {
       late: '{count} overdue',
-      news: '{count, plural, one {# news item} other {# news items}}',
+      news: '{count, plural, one {# unread news item} other {# unread news items}}',
       open: 'Open inbox',
       back: 'Leave the inbox',
     },
@@ -260,6 +267,7 @@ export const collaboration = {
     unarchive: 'Restore',
     unarchived: 'Restored',
     markRead: 'Mark as read',
+    markNewsRead: 'Mark all as read',
     markUnread: 'Mark as unread',
     moreActions: 'More actions',
     loadMore: 'Load older items',
@@ -286,6 +294,7 @@ export const collaboration = {
     queue: {
       waiting: 'Waiting on you',
       news: 'News',
+      unread: '{count} unread',
       late: '{count} overdue',
       nothingWaiting: 'No open requests.',
       newsRead: 'Mark as read',
@@ -326,6 +335,9 @@ export const collaboration = {
       needsMeTitle: 'All caught up',
       needsMeDescription:
         'Anything new shows up here as it arrives.',
+      onlyNewsTitle: 'Nothing is waiting on you',
+      onlyNewsDescription: '{count, plural, one {# unread item is} other {# unread items are}} under News.',
+      showNews: 'Show news',
       allTitle: 'Your inbox is empty',
       allDescription: 'News from your team and from {productName} appears here.',
       archivedTitle: 'Nothing archived',
@@ -387,6 +399,16 @@ export const collaboration = {
       documentAssigned: {
         title: '{actor} assigned {subject} to you',
         body: 'You are responsible for this file.',
+      },
+      projectMemberAdded: {
+        title: '{actor} added you to the project “{subject}”',
+        titleRedacted: '{actor} added you to a project',
+        variants: ROLE_IN_PROJECT,
+      },
+      projectRoleChanged: {
+        title: '{actor} changed your role in the project “{subject}”',
+        titleRedacted: '{actor} changed your role in a project',
+        variants: ROLE_IN_PROJECT,
       },
       ownershipTaken: {
         title: '{actor} took ownership of “{subject}”',
@@ -595,6 +617,34 @@ export const collaboration = {
         body: 'You are responsible for it. Answer in the thread or resolve the annotation.',
         bodyDue: 'You are responsible for it, by {due}. Answer in the thread or resolve the annotation.',
         variants: {
+          issue: {
+            title: '{actor} handed you an open point',
+            body: 'It is yours to settle. The answer from the chat comes with it.',
+            bodyDue: 'It is yours to settle by {due}. The answer from the chat comes with it.',
+          },
+          issue_agent: {
+            title: '{productName} handed you an open point for {actor}',
+            body: 'It is yours to settle. The answer from the chat comes with it.',
+            bodyDue: 'It is yours to settle by {due}. The answer from the chat comes with it.',
+          },
+          issue_redated: {
+            title: '{actor} changed the due date of an open point',
+            body: 'It has no due date any more.',
+            bodyDue: 'It is now due on {due}.',
+          },
+          issue_redated_agent: {
+            title: '{productName} changed the due date of an open point for {actor}',
+            body: 'It has no due date any more.',
+            bodyDue: 'It is now due on {due}.',
+          },
+          issue_due_soon: {
+            title: 'An open point is due on {due}',
+            bodyDue: 'It is yours to settle by {due}.',
+          },
+          issue_overdue: {
+            title: 'An open point was due on {due}',
+            bodyDue: 'It is yours, and the date has passed. Settle it or agree on a new date.',
+          },
           piloti: {
             title: '{productName} assigned you an annotation for {actor}',
             titleRelated: '{productName} assigned you annotation {related} in “{subject}” for {actor}',
@@ -669,6 +719,21 @@ export const collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} new replies on annotation {related}',
         titleRelatedNoSubjectNone: 'Replies on annotation {related}',
         variants: {
+          issue_reply: {
+            title: '{actor} replied on an open point',
+          },
+          issue_reply_agent: {
+            title: '{productName} replied on an open point for {actor}',
+          },
+          issue_closed: {
+            title: '{actor} closed an open point you handed over',
+          },
+          issue_resolved: {
+            title: '{actor} resolved an open point you handed over',
+          },
+          issue_dismissed: {
+            title: '{actor} dismissed an open point you handed over',
+          },
           resolved: {
             title: '{actor} resolved an annotation',
             titleRelated: '{actor} resolved annotation {related} in “{subject}”',

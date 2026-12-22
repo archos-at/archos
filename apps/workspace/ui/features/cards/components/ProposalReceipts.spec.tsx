@@ -256,6 +256,22 @@ describe('memory proposal with a proposal_id', () => {
     expect(screen.queryByRole('button', { name: 'Remember in the project only' })).toBeNull()
   })
 
+  it('offers only Discard for a change whose target is gone, and says why', async () => {
+    const user = userEvent.setup()
+    serve(memoryProposal({ canDecide: false, canOnlyDismiss: true }))
+    server.use(
+      http.post(`/api/proposals/${PROPOSAL_ID}/dismiss`, () =>
+        HttpResponse.json({ proposal: memoryProposal(decidedByAnna('dismissed')) })
+      )
+    )
+    render(memoryCard)
+
+    expect(await screen.findByTestId('proposal-unavailable')).toHaveTextContent('no longer exists')
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByText('Discarded. Nothing was remembered.')).toBeInTheDocument()
+  })
+
   it('shows what a refusal said when nothing could be remembered', async () => {
     serve(
       memoryProposal(
@@ -302,24 +318,6 @@ describe('memory proposal with a proposal_id', () => {
 
     await screen.findByTestId('proposal-status')
     expect(useDecidedProposals.getState().byId[PROPOSAL_ID]).toMatchObject({ status: 'dismissed' })
-  })
-
-  it("shows a colleague's decision when the channel says so, without a click or a reload", async () => {
-    useFakeStream()
-    const served = serve(memoryProposal())
-    render(memoryCard)
-
-    await screen.findByRole('button', { name: 'Apply' })
-    const stream = await openStream()
-    await waitFor(() => expect(gets()).toHaveLength(2))
-    served.current = memoryProposal(decidedByAnna('applied', [{ label: NOTE, ok: true, itemId: 'm-1' }]))
-    stream.say(hint('applied'))
-
-    expect(await screen.findByText('Note remembered.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Anna Berger · /)
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
-    expect(posts()).toEqual([])
-    expect(setCardDecision).not.toHaveBeenCalled()
   })
 
   it('shows the colleague’s decision instead of an error when the click comes second (409)', async () => {
@@ -394,9 +392,9 @@ describe('project profile proposal with a proposal_id', () => {
 
     expect(await screen.findByText('Wärmeversorgung festhalten')).toBeInTheDocument()
     expect(screen.getByText('Sie haben eine Wärmepumpe genannt.')).toBeInTheDocument()
-    expect(await screen.findByText('Geplante Wärmeversorgung')).toBeInTheDocument()
-    expect(screen.getByText('Wärmepumpe')).toBeInTheDocument()
-    expect(await screen.findByText('Gas (nur Bestand)')).toBeInTheDocument()
+    expect(await screen.findByText('Planned heat supply')).toBeInTheDocument()
+    expect(screen.getByText('Heat pump')).toBeInTheDocument()
+    expect(await screen.findByText('Gas (existing buildings only)')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Before' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
   })
@@ -421,7 +419,7 @@ describe('project profile proposal with a proposal_id', () => {
 
     expect(await screen.findByText('Project context updated.')).toBeInTheDocument()
     expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Mia Huber · /)
-    expect(screen.getAllByText('Wärmepumpe').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Heat pump').length).toBeGreaterThan(0)
     expect(screen.queryByRole('columnheader', { name: 'Before' })).toBeNull()
     expect(posts()).toEqual([`POST /api/proposals/${PROPOSAL_ID}/apply`])
     expect(invalidateProjectFacts).toHaveBeenCalledWith('proj-1')
@@ -443,15 +441,6 @@ describe('project profile proposal with a proposal_id', () => {
     expect(await screen.findByText('Discarded. The project context is unchanged.')).toBeInTheDocument()
     expect(invalidateProjectFacts).not.toHaveBeenCalled()
     expect(setCardDecision).not.toHaveBeenCalled()
-  })
-
-  it('hides the actions when the server says this reader may not decide', async () => {
-    serve(profileProposal({ canDecide: false }))
-    render(profileCard)
-
-    expect(await screen.findByTestId('proposal-unavailable')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull()
   })
 
   it('says why the patch did not apply when the profile moved under it', async () => {

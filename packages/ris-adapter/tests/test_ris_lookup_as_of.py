@@ -153,10 +153,3 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool(versions):
     assert arguments == {"question", "conclusion", "jurisdiction", "instrument", "application", "as_of"}
     assert description == RIS_LOOKUP_DESCRIPTION and "as_of (str)" in description
     assert "alte Fassung" in output and "neue Fassung" not in output
-
-
-def test_no_switch_decides_the_offer_any_more():
-    from ris_adapter.lookup import as_of
-
-    for retired in ("ENV_OVERRIDE", "as_of_offered", "as_of_allowed", "AS_OF_REFUSED"):
-        assert not hasattr(as_of, retired), retired

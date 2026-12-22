@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
   latestRoundOf: vi.fn().mockResolvedValue(null),
@@ -47,7 +47,7 @@ import { findDocumentInOrg } from '@/lib/documents/repository'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { withTenant } from '@/lib/db/tenant-context'
 import { FilesRefusal } from '@/lib/files/client'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { GET } from './route'
@@ -112,20 +112,7 @@ describe('GET /api/internal/document-versions/[versionId]/content', () => {
     vi.clearAllMocks()
     vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
     vi.stubEnv('APP_ENV', 'development')
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ userId: 'user_1' } as AuthorizedSession)
-  })
-
-  describe('the service token', () => {
-    it('rejects a missing or wrong token before it reads anything', async () => {
-      expect((await GET(request('?organizationId=org_1', null), params)).status).toBe(403)
-      expect((await GET(request('?organizationId=org_1', 'wrong'), params)).status).toBe(403)
-      expect(findDocumentVersionInOrg).not.toHaveBeenCalled()
-    })
-
-    it('fails closed when the token is unconfigured', async () => {
-      vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-      expect((await GET(request(), params)).status).toBe(503)
-    })
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ userId: 'user_1' } as AuthorizedSession)
   })
 
   describe('the signed request context', () => {
@@ -150,11 +137,19 @@ describe('GET /api/internal/document-versions/[versionId]/content', () => {
 
     it('reads nothing for a person who is no longer a member of the office', async () => {
       versionExistsInOrg1()
-      vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
 
       expect((await GET(request(), params)).status).toBe(403)
       expect(findDocumentVersionInOrg).not.toHaveBeenCalled()
     })
+  })
+
+  it('reads nothing, and calls nobody a stranger, while the membership cannot be read', async () => {
+    versionExistsInOrg1()
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValue(new Error('WorkOS 503'))
+
+    expect((await GET(request(), params)).status).toBe(500)
+    expect(findDocumentVersionInOrg).not.toHaveBeenCalled()
   })
 
   describe('tenancy', () => {

@@ -484,7 +484,7 @@ export function IfcElementTable({
                     type="button"
                     onClick={() => onSelect(element)}
                     aria-current={element.globalId === selectedGlobalId}
-                    className="w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-1 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1"
+                    className="w-full rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-1 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1"
                   >
                     {readableElementName(element.name) ?? t('elements.unnamed')}
                   </button>

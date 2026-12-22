@@ -257,7 +257,7 @@ def _rectangle(polygon: Polygon) -> tuple[float, float]:
     return max(sides), min(sides)
 
 
-def _fraction(limit: float | None) -> float | None:
+def fraction(limit: float | None) -> float | None:
     if limit is None:
         return None
     return limit / 100 if limit > 1 else limit
@@ -284,11 +284,11 @@ def buildable(
     answer = SiteAnswer(
         [accuracy_note(site, [found]), "The setbacks and limits are the ones given, not read from law or plan."]
     )
-    remaining = _inset(site, found, setback_m or 0.0, {**(setbacks_by_neighbour or {})})
+    remaining = inset(site, found, setback_m or 0.0, {**(setbacks_by_neighbour or {})})
     if setback_m is not None or setbacks_by_neighbour:
         answer.lines.append(_remaining_line(remaining, polygon))
     built = sum(fp.polygon.intersection(polygon).area for fp in site.on_parcel(found))
-    coverage = _fraction(coverage_limit)
+    coverage = fraction(coverage_limit)
     if coverage is not None:
         allowed = coverage * polygon.area
         answer.lines.append(
@@ -316,7 +316,7 @@ def _remaining_line(remaining: BaseGeometry, polygon: BaseGeometry) -> str:
     )
 
 
-def _inset(site: Site, parcel: Parcel, default_m: float, by_neighbour: dict[str, float]) -> BaseGeometry:
+def inset(site: Site, parcel: Parcel, default_m: float, by_neighbour: dict[str, float]) -> BaseGeometry:
     keyed = {site.label(found): value for name, value in by_neighbour.items() if (found := site.parcel(name))}
     unit = site.metres_per_unit or 1.0
     bands = [
@@ -331,7 +331,7 @@ def distance(site: Site, first: str, second: str) -> SiteAnswer:
     refusal = _needs_metres(site)
     if refusal:
         return refusal
-    shapes = [_shape(site, ref) for ref in (first, second)]
+    shapes = [named_shape(site, ref) for ref in (first, second)]
     for ref, shape in zip((first, second), shapes, strict=True):
         if shape is None:
             return undecidable(
@@ -342,7 +342,7 @@ def distance(site: Site, first: str, second: str) -> SiteAnswer:
     return SiteAnswer([accuracy_note(site), f"Shortest distance {first} – {second}: {_m(gap)}.{note}"])
 
 
-def _shape(site: Site, ref: str) -> BaseGeometry | None:
+def named_shape(site: Site, ref: str) -> BaseGeometry | None:
     words = ref.strip().lower().split()
     if len(words) == 2 and words[0] in {"building", "gebäude", "gebaeude"} and words[1].isdigit():
         footprint: Footprint | None = site.footprint(int(words[1]))

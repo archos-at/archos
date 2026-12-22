@@ -221,7 +221,7 @@ describe('a client that declares elicitation, on a destructive write', () => {
     expect(second.result?.content?.[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(1)
     expect(vi.mocked(callOperation).mock.calls[0][0].name).toBe('project-delete')
-    expect(vi.mocked(callOperation).mock.calls[0][1]).toEqual({ params: { id: 'p-1' } })
+    expect(vi.mocked(callOperation).mock.calls[0][1]).toEqual({ params: { id: 'p-1' }, idempotencyKey: expect.stringMatching(/^confirmed-/) })
     expect(vi.mocked(callOperation).mock.calls[0][2]).toBe(session)
     expect(recordAuditEventAfterCommit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -304,7 +304,7 @@ describe('an operation with variants is judged by the variant its input names', 
     const second = await modernCall(outside, label('remove'), { extra: { inputResponses: accept(true), requestState: state } })
     expect(second.result?.isError).toBeUndefined()
     expect(vi.mocked(callOperation).mock.calls[0]?.[0].name).toBe('label-remove')
-    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ params: { id: 'd-1' } })
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toMatchObject({ params: { id: 'd-1' } })
   })
 
   it('describes the operation as destructive, the worst of its variants', async () => {
@@ -318,6 +318,34 @@ describe('what the answer can never do', () => {
     const forged = await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true) } })
     expect(forged.result?.resultType).toBe('input_required')
     expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['answerPage 1', { params: { id: 'p-1' }, answerPage: 1 }],
+    ['answerPage 2 with a key', { params: { id: 'p-1' }, answerPage: 2, idempotencyKey: 'k-1' }],
+  ])('is not talked out of asking by a word of the door in the input: %s', async (_label, input) => {
+    const first = await modernCall(outside, { name: 'project-delete', arguments: { name: 'project-delete', input } })
+    expect(first.result?.resultType).toBe('input_required')
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('refuses a call only the person decides from a client that cannot ask, whatever page it names', async () => {
+    const call = { name: 'held-item-file', arguments: { name: 'held-item-file', input: { params: { id: 'p-1' }, body: { itemId: 'i-1' }, answerPage: 1 } } }
+    const first = await modernCall(outside, call, { capabilities: {} })
+    expect(first.result?.isError).toBe(true)
+    expect(first.result?.content?.[0].text).toContain("runs only on the person's own yes")
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('gives one yes one key, so a client that sends the confirmed call again repeats nothing', async () => {
+    const { state } = await askFor()
+    for (let sent = 0; sent < 2; sent++) await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true), requestState: state } })
+    const { state: other } = await askFor()
+    await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true), requestState: other } })
+    const keys = vi.mocked(callOperation).mock.calls.map(([, input]) => input.idempotencyKey)
+    expect(keys[0]).toMatch(/^confirmed-/)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
   })
 
   it('refuses a tampered state before any handler runs', async () => {

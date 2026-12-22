@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { ruleBasis } from './rule-basis'
 import { MAX_CONTEXT_USES } from '@/lib/base-knowledge/context/wire'

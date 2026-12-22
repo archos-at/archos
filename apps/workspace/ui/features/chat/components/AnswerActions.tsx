@@ -18,6 +18,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { filesCopy } from '@/i18n/namespaces/files'
+import type { IssueOfAnswer } from '@/lib/project-issues/wire'
 import { cn } from '@/lib/utils'
 import { copyMarkdownToClipboard } from '@/shared/utils/clipboard-rich'
 import { downloadFetched } from '@/lib/browser-download'
@@ -37,6 +39,9 @@ import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answ
 import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
 import { answerDocumentOf } from '@/shared/cards/answer-places'
 import type { AnswerCard } from '@/shared/cards/schemas'
+import { answerPoint } from '@/lib/annotations/answer-point'
+import { HandOverDialog, type HandedOver } from './HandOverDialog'
+import { usePointsOfAnswer } from '../stores/handed-points-store'
 import { useAnswerAsAnnotation } from '../hooks/use-answer-as-annotation'
 
 export interface AnswerActionsProps {
@@ -69,12 +74,23 @@ const wordButton = cn(
   FOCUS_RING
 )
 
+const NO_MARKERS: ReadonlySet<number> = new Set()
+
 const noopSubscribe = (): (() => void) => () => {}
 
 function useNativeShare(): boolean {
   const hasShare = useSyncExternalStore(noopSubscribe, () => canShareNatively(), () => false)
   const touch = useMediaQuery('(pointer: coarse)')
   return hasShare && touch
+}
+
+const PointLabel: FC<{ newest: IssueOfAnswer; count: number }> = ({ newest, count }) => {
+  const t = useTranslations(chatCopy)
+  const tFiles = useTranslations(filesCopy)
+  const { number, status, assigneeName } = newest
+  if (count > 1) return t('answerActions.isPoints', { count })
+  if (status !== 'open') return t('answerActions.isClosedPoint', { number, status: tFiles(`openPoints.issue.status.${status}`) })
+  return assigneeName ? t('answerActions.isOpenPointOf', { number, name: assigneeName }) : t('answerActions.isOpenPoint', { number })
 }
 
 export const AnswerActions: FC<AnswerActionsProps> = ({
@@ -181,6 +197,9 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   const canExport = Boolean(conversationId && messageId)
   const answerDocumentId = useMemo(() => answerDocumentOf(cards), [cards])
   const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId })
+  const [handing, setHanding] = useState<HandedOver | null>(null)
+  const points = usePointsOfAnswer(messageId)
+  const newestPoint = points.at(-1)
   const asAnnotationLabel =
     asAnnotation.setAs === null ? t('answerActions.asAnnotation') : t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs })
   const showPlainCopy = !withSources
@@ -306,6 +325,24 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>
         </Tooltip>
       )}
+      {(newestPoint || !asAnnotation.offered) && projectId && conversationId && messageId && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              data-attr="answer-hand-over"
+              data-testid="answer-hand-over"
+              type="button"
+              onClick={() => setHanding({ projectId, conversationId, messageId, text: answerPoint(content, cards, NO_MARKERS) })}
+              className={wordButton}
+            >
+              {newestPoint && <Check className="size-3.5" aria-hidden="true" />}
+              {newestPoint ? <PointLabel newest={newestPoint} count={points.length} /> : t('answerActions.asOpenPoint')}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-56">{t(newestPoint ? 'answerActions.isOpenPointHint' : 'answerActions.asOpenPointHint')}</TooltipContent>
+        </Tooltip>
+      )}
+      {handing && <HandOverDialog from={handing} onClose={() => setHanding(null)} />}
       {canExport && (
         <Tooltip>
           <TooltipTrigger asChild>

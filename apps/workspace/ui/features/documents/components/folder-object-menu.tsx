@@ -15,10 +15,10 @@ import { CopyPickerSheet } from './copy-picker-sheet'
 import type { CopyPlace } from '../lib/copy-shelf'
 import { outsideOf } from './selection-group'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
-import { DocumentSelectionMenuContext } from './document-actions'
+import { useSelectionMenuOf } from './document-actions'
 import { objectAnchors } from './document-actions/document-actions-menu'
 import { folderKey } from '../lib/selection-key'
-import { isRovingItem } from '../hooks/use-roving-focus'
+import { isRovingItem, rovingKey, useRovingStop } from '../hooks/use-roving-focus'
 import { copyExplorerLink, openExplorerTab } from '../lib/explorer-link'
 
 const TriggerContext = createContext<ReactNode>(null)
@@ -142,10 +142,10 @@ export function FolderObjectMenu({
     t,
   ])
 
-  const selectionMenu = useContext(DocumentSelectionMenuContext)
-  const contextEntries =
-    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(folderKey(folder.id)) ? selectionMenu.entries : entries
+  const selectionMenu = useSelectionMenuOf(folderKey(folder.id))
+  const contextEntries = selectionMenu.entries ?? entries
 
+  const rovingStop = useRovingStop(rovingKey('folder', folder.id))
   const trigger = (
     <ActionMenu
       mode="dropdown"
@@ -153,9 +153,10 @@ export function FolderObjectMenu({
       trigger={
         <button
           type="button"
+          {...rovingStop}
           aria-label={t('folders.actionsFor', { name: folder.name })}
           title={t('folders.actions')}
-          className="hover:bg-hover focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-full transition-opacity duration-snap ease-out focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 pointer-coarse:size-11 pointer-coarse:opacity-100 motion-reduce:transition-none md:opacity-0 md:group-hover:opacity-100 data-[state=open]:opacity-100"
+          className="hover:bg-hover focus-visible:ring-ring flex size-8 shrink-0 items-center justify-center rounded-full transition-opacity duration-snap ease-out focus-visible:opacity-100 focus-visible:ring-2 pointer-coarse:size-11 pointer-coarse:opacity-100 motion-reduce:transition-none md:opacity-0 md:group-hover:opacity-100 data-[state=open]:opacity-100"
           data-testid={`folder-actions-${folder.id}`}
         >
           <MoreHorizontal className="size-3.5" aria-hidden />
@@ -164,9 +165,8 @@ export function FolderObjectMenu({
     />
   )
 
-  const manySelected = (selectionMenu?.ids.size ?? 0) > 1
   const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (readOnly || manySelected || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (readOnly || selectionMenu.isManySelected() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (!isRovingItem(event.target)) return
     if (event.key === 'F2') onRename()
     else if (event.key === 'Delete') onDelete()

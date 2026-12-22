@@ -1,12 +1,13 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import { useCallback, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { DECISION_UNDO_MS, type DocumentReview } from '../../../hooks/use-document-review'
+import type { DocumentReview } from '../../../hooks/use-document-review'
 import { nextStepOf } from '../../../lib/review-balls'
 import { reviewToast } from '../review-toaster'
 import { runStep } from '../thread-card/ball-actions'
@@ -25,14 +26,17 @@ export function useItemActions(review: DocumentReview): ItemActions {
 
   const decide = useCallback(
     (current: AnnotationView, status: 'open' | 'resolved' | 'dismissed') => {
-      const held = review.decide(current, status, () => toast.error(t('review.actionFailed'), reviewToast()))
+      const id = `review-decided-${current.id}`
+      const held = review.decide(current, status, {
+        onFailed: () => toast.error(t('review.actionFailed'), reviewToast()),
+        onFinal: () => toast.dismiss(id),
+      })
       if (!held) return
       toast(
         t(`review.decided.${status === 'open' ? 'accepted' : status}`, { number: current.number }),
         reviewToast({
-          id: `review-decided-${current.id}`,
-          duration: DECISION_UNDO_MS,
-          action: { label: t('review.undo'), onClick: () => review.undoDecision(current.id) },
+          id,
+          ...undoable(t('review.undo'), () => review.undoDecision(current.id)),
         })
       )
     },

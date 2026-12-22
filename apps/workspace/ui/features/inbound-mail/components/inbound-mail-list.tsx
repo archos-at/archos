@@ -92,7 +92,8 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
   const { status, onFilterChange, showFilter = true, state, query = '', onQueryChange, searchInList = true, matchCount } = props
   const readyAll = props.sections.flatMap((section) => (section.kind === 'mail' ? [section.mail] : section.kind === 'thread' ? section.mails : [])).filter(isReady)
   const readyBatch = readyAll.slice(0, INBOUND_MAIL_DECISION_MAX_MAILS)
-  const searchable = searchInList && onQueryChange !== undefined && state.kind === 'ready' && (state.items.length > 0 || query !== '')
+  const hasSearch = onQueryChange !== undefined && state.kind === 'ready' && (state.items.length > 0 || query !== '')
+  const searchable = searchInList && hasSearch
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="inbound-mail-list">
@@ -148,6 +149,7 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
             inputClassName="bg-sheet"
           />
         )}
+        {hasSearch && !searchInList && <div aria-hidden className="hidden h-11 phone:block" data-testid="inbound-mail-search-held" />}
         {/* The result is said once, by a status, never by a live list that would read every row. */}
         <p role="status" className="sr-only" data-testid="inbound-mail-search-status">
           {query === '' || matchCount === undefined ? '' : matchCount === 0 ? t('search.noResults') : t('search.results', { count: matchCount })}
@@ -354,7 +356,7 @@ function ListBody({
             <Collapsible key={block.key} open={quietOpen} onOpenChange={onQuietOpenChange} asChild>
               <section data-testid="quiet-group" className="flex flex-col gap-1">
                 <CollapsibleTrigger
-                  className="text-muted-foreground hover:bg-hover flex w-full items-center gap-2 rounded-control px-4 py-2 text-left text-xs font-medium outline-none transition-colors duration-snap ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
+                  className="text-muted-foreground hover:bg-hover flex w-full items-center gap-2 rounded-control px-4 py-2 text-left text-xs font-medium transition-colors duration-snap ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
                   data-testid="quiet-group-toggle"
                 >
                   <ChevronDown className={cn('size-3.5 transition-transform duration-quick ease-out motion-reduce:transition-none', !quietOpen && '-rotate-90')} aria-hidden />

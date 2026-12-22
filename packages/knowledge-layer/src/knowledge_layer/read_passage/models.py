@@ -72,6 +72,7 @@ class PassageTarget:
     document_id: str | None = None
     folder_path: str = field(default="", compare=False)
     title: str | None = field(default=None, compare=False)
+    newer_read: Any = field(default=None, compare=False)
 
     @property
     def selector(self) -> dict[str, Any]:

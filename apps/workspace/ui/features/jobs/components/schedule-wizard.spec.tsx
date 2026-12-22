@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { TaskView } from '@/lib/tasks/task-wire'
 import { ScheduleWizard } from './schedule-wizard'
 
 const createJob = vi.fn()
@@ -119,7 +120,7 @@ describe('step 2 — the cadence, made checkable', () => {
     await user.click(screen.getByTestId('cadence-once'))
 
     expect(screen.queryByTestId('wizard-frequency-daily')).not.toBeInTheDocument()
-    const due = screen.getByLabelText(/Due date/)
+    const due = screen.getByLabelText(/Date and time/)
     expect(due).toHaveValue()
 
     const panel = screen.getByTestId('wizard-upcoming')
@@ -138,7 +139,7 @@ describe('step 3 — what will happen, then one button', () => {
     const { user } = wizard()
     await toReview(user)
     expect(screen.getByTestId('wizard-review-sentence')).toHaveTextContent(
-      new RegExp(`${PRODUCT_NAME} researches a report .* and files it in the project`),
+      `Every Monday at 06:00 AM, ${PRODUCT_NAME} writes a report. You then find it on this task.`,
     )
     expect(createJob).not.toHaveBeenCalled()
   })
@@ -276,10 +277,101 @@ describe('a wizard set up from a template that needs files', () => {
     await user.click(next())
     await user.click(next())
     expect(screen.getByTestId('wizard-review-sentence')).toHaveTextContent(
-      `On every run ${PRODUCT_NAME} reads only the basis below and works with Listen-Abgleich.`,
+      `Each time you press “Run now”, ${PRODUCT_NAME} writes a report. You then find it on this task. ${PRODUCT_NAME} reads only the files you choose. ${PRODUCT_NAME} works with Listen-Abgleich.`,
     )
     expect(screen.getByTestId('wizard-review-documents')).toHaveTextContent('Raumliste V3.xlsx, Raumliste V4.pdf')
     expect(screen.queryByText('Data sources')).toBeNull()
     expect(createJob).not.toHaveBeenCalled()
+  })
+})
+
+describe('a basis file the editor may not open', () => {
+  test('is announced as staying, not named', async () => {
+    const job = {
+      id: 't1',
+      projectId: 'p1',
+      name: 'Honorar prüfen',
+      prompt: 'Prüfe das Honorar.',
+      skillName: null,
+      output: 'chat',
+      dataSources: null,
+      grounding: { documents: [], guidelines: [], hiddenDocuments: 1 },
+      pinnedAt: null,
+      templateId: null,
+      template: null,
+      enabled: true,
+      scheduleCron: null,
+      scheduleTimezone: 'Europe/Vienna',
+      dueAt: null,
+      nextRunAt: null,
+      lastRunAt: null,
+      createdBy: 'u1',
+      createdAt: '2026-11-20T09:00:00.000Z',
+      updatedAt: '2026-11-20T09:00:00.000Z',
+    } satisfies TaskView
+    render(<ScheduleWizard projectId="p1" job={job} onSaved={vi.fn()} onCancel={vi.fn()} />)
+    expect(await screen.findByTestId('grounding-hidden')).toHaveTextContent('It stays when you save.')
+    expect(screen.queryByTestId('grounding-empty')).toBeNull()
+    expect(screen.getByTestId('grounding-scope')).toHaveTextContent('reads only the files')
+    expect(screen.queryByTestId('wizard-advanced')).not.toBeInTheDocument()
+  })
+})
+
+describe('what the task may read is said once, and is true', () => {
+  const scope = () => screen.getByTestId('grounding-scope').textContent
+  const guideline = { kind: 'norm' as const, id: 'n1', label: 'OIB-RL 2' }
+  const file = { documentId: '00000000-0000-4000-8000-000000000001', name: 'Raumliste V3.xlsx' }
+  const withBasis = (documents: (typeof file)[], guidelines: (typeof guideline)[]) =>
+    render(
+      <ScheduleWizard
+        projectId="p1"
+        job={null}
+        draft={{ name: 'A', prompt: 'B', grounding: { documents, guidelines } }}
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+  test('with nothing chosen it searches the whole project, and nothing says it reads only a list', () => {
+    wizard()
+    expect(scope()).toBe(`${PRODUCT_NAME} searches the whole project and the standards and laws.`)
+    expect(screen.getByTestId('grounding-empty')).toHaveTextContent(/^No files chosen$/)
+    expect(screen.getByTestId('grounding-block')).not.toHaveTextContent('only')
+  })
+
+  test('a guideline alone keeps the whole project', () => {
+    withBasis([], [guideline])
+    expect(scope()).toBe(`${PRODUCT_NAME} searches the whole project and checks only against the guidelines you choose.`)
+  })
+
+  test('chosen files narrow it, and the data sources a run would ignore are not offered', () => {
+    withBasis([file], [guideline])
+    expect(scope()).toBe(`${PRODUCT_NAME} reads only the files and guidelines you choose.`)
+    expect(screen.queryByTestId('wizard-advanced')).not.toBeInTheDocument()
+  })
+})
+
+describe('by keyboard', () => {
+  test('each step starts at its heading, never at the top of the page', async () => {
+    const { user } = wizard()
+    expect(screen.getByRole('heading', { name: `What should ${PRODUCT_NAME} do?` })).toHaveFocus()
+    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
+    next().focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { name: 'When should the task run?' })).toHaveFocus()
+    next().focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('heading', { name: 'Does this look right?' })).toHaveFocus()
+  })
+
+  test('when it runs is one stop, and the arrows choose', async () => {
+    const { user } = wizard()
+    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
+    await user.click(next())
+    await user.tab()
+    expect(screen.getByRole('radio', { name: /^Recurring/ })).toHaveFocus()
+    await user.keyboard('{ArrowRight>}')
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Manual only/ })).toBeChecked())
+    await user.keyboard('{/ArrowRight}')
   })
 })

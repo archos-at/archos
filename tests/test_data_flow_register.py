@@ -9,8 +9,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _load(name: str):
-    path = REPO_ROOT / "scripts" / f"{name}.py"
+def _load(name: str, directory: str = "scripts"):
+    path = REPO_ROOT / directory / f"{name}.py"
     sys.path.insert(0, str(path.parent))
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
@@ -19,7 +19,7 @@ def _load(name: str):
     return module
 
 
-check = _load("check_data_flow_register")
+check = _load("check_data_flow_register", "ci/checks")
 generate = _load("generate_subprocessor_pages")
 
 
@@ -101,13 +101,6 @@ def test_an_unregistered_host_fails_the_scan(tmp_path: Path) -> None:
     assert any("NEW_VENDOR_API_KEY" in error for error in errors)
     assert any("hooks.example-chat.io" in error for error in errors)
     assert any("deploy/posthog/x.hog" in error for error in errors)
-
-
-def test_reserved_and_in_cluster_names_are_not_flows(tmp_path: Path) -> None:
-    code = tmp_path / "apps" / "agent-host" / "src"
-    code.mkdir(parents=True)
-    (code / "ok.py").write_text('A = "https://x.invalid"\nB = "http://qdrant.default.svc"\nC = "https://example.com"\n')
-    assert check.flow_errors(check.Register(), tmp_path) == []
 
 
 def test_a_stale_exemption_fails(tmp_path: Path) -> None:

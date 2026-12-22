@@ -25,7 +25,7 @@ describe('the operations agents are offered stay few (ADR-0223)', () => {
     expect(
       offered.length,
       `${offered.length} operations are offered to agents, over the ceiling of ${AGENT_OPERATION_CEILING}. Add what you need ` +
-        'as a variant of an existing operation (mergeOperations in bff/agent-api/variants.ts, docs/design/agent-catalog-consolidation.md), ' +
+        'as a variant of an existing operation (mergeOperations in bff/agent-api/variants.ts), ' +
         'or get the owner’s OK before you raise AGENT_OPERATION_CEILING.',
     ).toBeLessThanOrEqual(AGENT_OPERATION_CEILING)
   })

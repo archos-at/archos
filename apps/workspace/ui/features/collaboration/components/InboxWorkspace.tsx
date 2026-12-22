@@ -1,10 +1,12 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Archive } from 'lucide-react'
+import { Archive, MailOpen } from 'lucide-react'
 import { toast } from 'sonner'
+import { BackControl } from '@/components/shell/back-link'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
@@ -13,12 +15,12 @@ import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { InboxItemView, InboxListFilter } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useInboxList } from '../hooks/use-inbox'
 import { markOf } from '../hooks/use-inbox-mark'
 import { MARK_CLIENT, type InboxMarkClient } from '../hooks/use-mark-answer'
-import { ARCHIVE_UNDO_MS, useUndoableArchive } from '../hooks/use-undoable-archive'
-import { newestFirstOverdueOnTop, nextAfterLeaving, sameDocumentAs } from '../lib/inbox-entry-order'
-import { isOpenRequest } from '../lib/inbox-queue'
+import { useUndoableArchive } from '@/hooks/use-undoable-archive'
+import { earliestDueFirst, nextAfterLeaving, sameDocumentAs } from '../lib/inbox-entry-order'
 import { InboxEntry } from './InboxEntry'
 import { InboxOpened, isSettledByAnswer } from './InboxOpened'
 import { InboxQueueSkeleton } from './InboxSkeleton'
@@ -26,13 +28,17 @@ import { InboxQueueSkeleton } from './InboxSkeleton'
 export const INBOX_TABS = ['waiting', 'news', 'archived'] as const
 export type InboxTab = (typeof INBOX_TABS)[number]
 
-const TAB_FILTER: Record<InboxTab, InboxListFilter> = { waiting: 'requests', news: 'all', archived: 'archived' }
+const TAB_FILTER: Record<InboxTab, InboxListFilter> = { waiting: 'requests', news: 'news', archived: 'archived' }
 const TAB_LABEL = { waiting: 'inbox.queue.waiting', news: 'inbox.queue.news', archived: 'inbox.filters.archived' } as const
 const EMPTY = {
   waiting: ['inbox.empty.needsMeTitle', 'inbox.empty.needsMeDescription'],
   news: ['inbox.empty.allTitle', 'inbox.empty.allDescription'],
   archived: ['inbox.empty.archivedTitle', 'inbox.empty.archivedDescription'],
+  waitingWithNews: ['inbox.empty.onlyNewsTitle', 'inbox.empty.onlyNewsDescription'],
 } as const
+
+/** Below this width an entry opens as its own page over the list; the `max-lg:` classes here say the same. */
+const ONE_PANE_QUERY = '(width < 64rem)'
 
 export function inboxTabOf(value: string | null | undefined): InboxTab {
   return INBOX_TABS.find((tab) => tab === value) ?? 'waiting'
@@ -54,42 +60,46 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
   const tab = inboxTabOf(params?.get('tab'))
   const pickedId = params?.get('item') ?? null
   const list = useInboxList(true, TAB_FILTER[tab])
-  const archiveLater = useUndoableArchive(list.archive)
-  const known = useRef(new Map<string, InboxItemView>())
-  known.current = new Map(list.items.map((item) => [item.id, item]))
+  const archiveLater = useUndoableArchive(list.archive, { takeBack: list.unarchive })
+  const resolving = useRef(new Map<string, InboxItemView>())
   const { refresh } = list
+  const setMark = useCallback(
+    async (itemId: string, status: 'open' | 'resolved', expectedStatus: 'open' | 'resolved'): Promise<boolean> => {
+      const target = resolving.current.get(itemId)
+      const mark = target ? markOf(target) : null
+      if (!mark) return false
+      const written = await markClient.update(mark.documentId, mark.annotationId, { status, expectedStatus }).then(
+        () => true,
+        () => false
+      )
+      if (!written) toast.error(t('inbox.mark.failed'))
+      refresh()
+      return written
+    },
+    [markClient, refresh, t]
+  )
   const resolveLater = useUndoableArchive(
-    useCallback(
-      async (itemId: string): Promise<void> => {
-        const target = known.current.get(itemId)
-        const mark = target ? markOf(target) : null
-        if (!mark) return
-        try {
-          await markClient.update(mark.documentId, mark.annotationId, { status: 'resolved', expectedStatus: 'open' })
-        } catch {
-          toast.error(t('inbox.mark.failed'))
-        }
-        refresh()
-      },
-      [markClient, refresh, t]
-    )
+    useCallback((itemId: string) => setMark(itemId, 'resolved', 'open'), [setMark]),
+    { takeBack: useCallback((itemId: string) => setMark(itemId, 'open', 'resolved'), [setMark]) }
   )
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set())
 
   const entries = useMemo(() => {
     const hidden = (item: InboxItemView): boolean =>
       archiveLater.pendingIds.has(item.id) || resolveLater.pendingIds.has(item.id) || (tab === 'waiting' && answered.has(item.id))
-    const shown = list.items.filter((item) => !hidden(item) && (tab !== 'news' || !isOpenRequest(item)))
-    return newestFirstOverdueOnTop(shown)
+    return earliestDueFirst(list.items.filter((item) => !hidden(item)))
   }, [list.items, archiveLater.pendingIds, resolveLater.pendingIds, answered, tab])
-  const picked = entries.find((item) => item.id === pickedId) ?? entries[0] ?? null
+
+  const onePane = useMediaQuery(ONE_PANE_QUERY)
+  const named = entries.find((item) => item.id === pickedId) ?? null
+  const picked = named ?? (onePane ? null : (entries[0] ?? null))
   const sameDocument = useMemo(() => {
     const rest = picked ? sameDocumentAs(entries, picked) : []
     return rest.length > 0 ? { next: rest[0], remaining: rest.length } : null
   }, [entries, picked])
 
   const go = useCallback(
-    (next: { tab?: InboxTab; item?: string | null }): void => {
+    (next: { tab?: InboxTab; item?: string | null }, how: 'push' | 'replace' = 'replace'): void => {
       const query = new URLSearchParams(params?.toString() ?? '')
       if (next.tab) {
         if (next.tab === 'waiting') query.delete('tab')
@@ -101,34 +111,57 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
         else query.delete('item')
       }
       const search = query.toString()
-      router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false })
+      router[how](search ? `${pathname}?${search}` : pathname, { scroll: false })
     },
     [params, pathname, router]
   )
 
+  const pageAdded = useRef(false)
   const pick = useCallback(
     (item: InboxItemView): void => {
-      go({ item: item.id })
+      const opensPage = onePane && named === null
+      if (opensPage) pageAdded.current = true
+      go({ item: item.id }, opensPage ? 'push' : 'replace')
       if (!item.read) void list.markRead([item.id])
     },
-    [go, list]
+    [go, list, named, onePane]
   )
+
+  const backToList = useCallback((): void => {
+    if (pageAdded.current) router.back()
+    else go({ item: null })
+    pageAdded.current = false
+  }, [go, router])
+
+  const root = useRef<HTMLDivElement>(null)
+  const lastRead = useRef<string | null>(null)
+  const readingId = onePane ? (named?.id ?? null) : null
+  useEffect(() => {
+    const focus = (selector: string): void => root.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
+    if (readingId) focus('[data-testid="inbox-back-to-list"]')
+    else {
+      pageAdded.current = false
+      if (lastRead.current) focus(`[data-item-id="${CSS.escape(lastRead.current)}"]`)
+    }
+    lastRead.current = readingId
+  }, [readingId])
 
   const leave = useCallback(
     (itemId: string): void => {
       if (picked?.id !== itemId) return
+      if (onePane) return backToList()
       const next = nextAfterLeaving(entries, itemId)
       if (next) pick(next)
       else go({ item: null })
     },
-    [entries, picked, pick, go]
+    [entries, picked, pick, go, onePane, backToList]
   )
 
   const archive = useCallback(
     (itemId: string): void => {
       leave(itemId)
       archiveLater.request(itemId)
-      toast(t('inbox.archived'), { duration: ARCHIVE_UNDO_MS, action: { label: t('inbox.undo'), onClick: () => archiveLater.undo(itemId) } })
+      toast(t('inbox.archived'), undoable(t('inbox.undo'), () => archiveLater.undo(itemId)))
     },
     [archiveLater, leave, t]
   )
@@ -136,8 +169,9 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
   const resolve = useCallback(
     (item: InboxItemView): void => {
       leave(item.id)
+      resolving.current.set(item.id, item)
       resolveLater.request(item.id)
-      toast(t('inbox.mark.resolved'), { duration: ARCHIVE_UNDO_MS, action: { label: t('inbox.undo'), onClick: () => resolveLater.undo(item.id) } })
+      toast(t('inbox.mark.resolved'), undoable(t('inbox.undo'), () => resolveLater.undo(item.id)))
     },
     [leave, resolveLater, t]
   )
@@ -173,22 +207,29 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
     return () => window.removeEventListener('keydown', onKey)
   }, [entries, pickedId, picked, pick, archive, list, router])
 
-  const count = (key: InboxTab): number => (key === 'waiting' ? list.counts.requests : key === 'news' ? list.counts.unread : 0)
-  const hasAnything = entries.length > 0 || list.pending > 0 || list.counts.unread > 0
+  const left = (counted: number, inTab: InboxTab, goes: (item: InboxItemView) => boolean): number =>
+    tab === inTab ? Math.max(0, counted - list.items.filter((item) => goes(item) && !entries.includes(item)).length) : counted
+  const waiting = left(list.counts.requests, 'waiting', () => true)
+  const unread = left(list.counts.unread, 'news', (item) => !item.read)
+  const tabSays: Record<InboxTab, string | null> = {
+    waiting: waiting > 0 ? String(waiting) : null,
+    news: unread > 0 ? t('inbox.queue.unread', { count: unread }) : null,
+    archived: null,
+  }
+  const onlyNews = tab === 'waiting' && unread > 0
+  const empty = EMPTY[onlyNews ? 'waitingWithNews' : tab]
+  const hasAnything = entries.length > 0 || list.counts.requests + list.counts.news > 0
   const archiveAll = (): void => {
     go({ item: null })
     void list.archiveAll().then((archivedAt) => {
       if (!archivedAt) return
-      toast(t('inbox.archivedAll'), {
-        duration: ARCHIVE_UNDO_MS,
-        action: { label: t('inbox.undo'), onClick: () => void list.unarchiveAll(archivedAt) },
-      })
+      toast(t('inbox.archivedAll'), undoable(t('inbox.undo'), () => void list.unarchiveAll(archivedAt)))
     })
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="inbox-workspace">
-      <div className="border-base flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b pb-4">
+    <div ref={root} className="relative flex h-full min-h-0 flex-col" data-testid="inbox-workspace">
+      <div className={cn('border-base flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b pb-4', named && 'max-lg:invisible')}>
         <div className="flex min-w-0 flex-col gap-1">
           {back}
           {title && <h1 className={PAGE_TITLE_CLASS}>{title}</h1>}
@@ -198,10 +239,16 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
             {INBOX_TABS.map((key) => (
               <ToggleGroupItem key={key} value={key} data-testid={`inbox-tab-${key}`}>
                 {t(TAB_LABEL[key])}
-                {count(key) > 0 && <span className="text-muted-foreground tabular-nums" data-testid={`inbox-tab-count-${key}`}>{count(key)}</span>}
+                {tabSays[key] && <span className="text-muted-foreground tabular-nums" data-testid={`inbox-tab-count-${key}`}>{tabSays[key]}</span>}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          {tab === 'news' && unread > 0 && (
+            <Button variant="ghost" size="sm" className="text-muted-foreground shrink-0" disabled={list.mutating} onClick={() => void list.markNewsRead()} data-testid="inbox-news-mark-read">
+              <MailOpen aria-hidden />
+              {t('inbox.markNewsRead')}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -218,15 +265,26 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
         </div>
       </div>
 
-      {offer}
+      <div className={named ? 'max-lg:invisible' : 'contents'}>{offer}</div>
 
       {!list.loading && !list.error && entries.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center pb-16" data-testid="inbox-entries">
-          <EmptyState title={t(EMPTY[tab][0])} description={t(EMPTY[tab][1])} className="border-0 bg-transparent" />
+          <EmptyState
+            title={t(empty[0])}
+            description={t(empty[1], { count: unread })}
+            action={
+              onlyNews && (
+                <Button size="sm" variant="secondary" onClick={() => go({ tab: 'news' })} data-testid="inbox-show-news">
+                  {t('inbox.empty.showNews')}
+                </Button>
+              )
+            }
+            className="border-0 bg-transparent"
+          />
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
-          <div className="scroll-fade-bottom min-h-0 overflow-y-auto pb-6" data-testid="inbox-entries">
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
+          <div className={cn('scroll-fade-bottom min-h-0 min-w-0 overflow-y-auto pb-6', named && 'max-lg:invisible')} data-testid="inbox-entries">
             {list.loading ? (
               <InboxQueueSkeleton />
             ) : list.error ? (
@@ -249,7 +307,12 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
             )}
           </div>
 
-          <section className={cn('border-base min-h-0 p-6 lg:border-l', !picked && 'max-lg:hidden')} aria-label={t('inbox.page.opened')} data-testid="inbox-opened">
+          <section
+            className={cn('border-base flex min-h-0 min-w-0 flex-col gap-3 lg:border-l lg:p-6', named ? 'max-lg:bg-background max-lg:absolute max-lg:inset-0 max-lg:z-10' : 'max-lg:hidden')}
+            aria-label={t('inbox.page.opened')}
+            data-testid="inbox-opened"
+          >
+            <BackControl label={t('inbox.title')} onClick={backToList} className="-ml-1.5 shrink-0 lg:hidden" testId="inbox-back-to-list" data-attr="inbox-entry-back" />
             {picked && (
               <InboxOpened
                 key={picked.id}

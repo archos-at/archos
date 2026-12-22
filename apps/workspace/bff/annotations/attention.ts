@@ -2,6 +2,7 @@ import 'server-only'
 
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { isLive, type MarkMention } from './types'
+import type { DueReminder } from './due-day'
 import { wakeEndReasonKind } from './wake-end-reason'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
@@ -9,6 +10,7 @@ import { inboxGroupKey, MARK_ANCHORED_INBOX_TYPES, MARKS_SET_GROUP_ANCHOR } from
 import {
   emitInboxItems,
   markInboxItemsInertAnchoredOn,
+  reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -164,15 +166,29 @@ export async function onAgentWrote(
   })
 }
 
+const SETTLED_WITH_THE_MARK = ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'] as const
+
+/** What closing the mark settled asks again; what a person had settled before that stays settled. */
+export async function onMarkReopened(
+  input: Pick<MarkRef, 'organizationId' | 'annotationId'> & { closedAt: Date }
+): Promise<void> {
+  await bestEffortInbox(`reopening mark ${input.annotationId}`, input.organizationId, async () => {
+    await reopenInboxItemsAnchoredOn({
+      organizationId: input.organizationId,
+      types: SETTLED_WITH_THE_MARK,
+      anchorId: input.annotationId,
+      resolvedSince: input.closedAt,
+    })
+  })
+}
+
 export async function onMarkSettledByPerson(
   input: Pick<MarkRef, 'organizationId' | 'annotationId'> & { closed: boolean; answeredBy?: string | null }
 ): Promise<void> {
   await bestEffortInbox(`settling mark ${input.annotationId}`, input.organizationId, async () => {
     await resolveInboxItemsAnchoredOn({
       organizationId: input.organizationId,
-      types: input.closed
-        ? ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned']
-        : ['agent.asks_you'],
+      types: input.closed ? SETTLED_WITH_THE_MARK : ['agent.asks_you'],
       anchorId: input.annotationId,
     })
     if (input.closed || !input.answeredBy) return
@@ -241,7 +257,19 @@ export async function onDueChanged(
   input: MarkAct & { assigneeUserId: string | null; dueOn: string | null; open: boolean }
 ): Promise<void> {
   const assignee = input.assigneeUserId
-  if (!assignee || assignee === input.actorUserId || !input.open) return
+  if (!assignee || !input.open) return
+  if (assignee === input.actorUserId) {
+    await bestEffortInbox(`own date of mark ${input.annotationId}`, input.organizationId, () =>
+      rewriteInboxPayloadsAnchoredOn({
+        organizationId: input.organizationId,
+        types: ['annotation.assigned_to_you'],
+        anchorId: input.annotationId,
+        recipientUserId: assignee,
+        facts: { dueOn: input.dueOn, reminder: null, variant: 'person' },
+      })
+    )
+    return
+  }
   const variant = `${input.dueOn ? 'due' : 'due_cleared'}${input.byAgent ? '_piloti' : ''}`
   await bestEffortInbox(`annotation.assigned_to_you (date) for mark ${input.annotationId}`, input.organizationId, () =>
     emitAboutMark('annotation.assigned_to_you', input, [assignee], {
@@ -253,7 +281,7 @@ export async function onDueChanged(
   )
 }
 
-export type DueReminder = 'due_soon' | 'overdue'
+export type { DueReminder }
 
 export async function onMarkDue(
   input: MarkRef & { assigneeUserId: string; dueOn: string; reminder: DueReminder; markText: string | null }

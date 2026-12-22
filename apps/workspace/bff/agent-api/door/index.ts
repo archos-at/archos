@@ -20,6 +20,8 @@ import type { McpCallContext } from '../telemetry'
 import { DOOR_DOCS, type DoorDoc } from './docs.generated'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { DEPLOY_TEXT, PERSON_SURFACE } from './cache-hints'
+import { INBOX_URI } from '@/lib/realtime/door-events'
+import { resourceError, throwIfBroken } from './read-failure'
 
 export const GUIDE_URI = 'workspace://guide'
 export const GLOSSARY_URI = 'workspace://glossary'
@@ -181,17 +183,31 @@ export function offersProjectResource(ctx: McpCallContext): boolean {
   return offersDoorGuide(ctx) && findVisibleRouteOperation(ctx.principal, 'project-overview-get') !== undefined
 }
 
+export function offersInboxResource(ctx: McpCallContext): boolean {
+  return offersDoorGuide(ctx) && findVisibleRouteOperation(ctx.principal, 'inbox-list') !== undefined
+}
+
+export function offersListening(ctx: McpCallContext): boolean {
+  return offersProjectResource(ctx) || offersInboxResource(ctx)
+}
+
 export const MAX_RESOURCE_SUBSCRIPTIONS = 50
 
 const PROJECT_URI = /^workspace:\/\/project\/([A-Za-z0-9_-]{1,120})$/
 
-export async function readableProjectUris(ctx: McpCallContext, uris: readonly string[]): Promise<string[]> {
+export async function readableUris(ctx: McpCallContext, uris: readonly string[]): Promise<string[]> {
+  const inbox = uris.includes(INBOX_URI) && offersInboxResource(ctx) ? [INBOX_URI] : []
+  return [...inbox, ...(await readableProjectUris(ctx, uris))]
+}
+
+async function readableProjectUris(ctx: McpCallContext, uris: readonly string[]): Promise<string[]> {
   if (!offersProjectResource(ctx)) return []
   const candidates = [...new Set(uris)].filter((uri) => PROJECT_URI.test(uri)).slice(0, MAX_RESOURCE_SUBSCRIPTIONS)
   const readable = await Promise.all(
     candidates.map(async (uri) => {
       const id = PROJECT_URI.exec(uri)?.[1] ?? ''
       const read = await readOperationBody(ctx, 'project-get', { view: 'overview', params: { id } })
+      throwIfBroken(uri, read)
       return 'refusal' in read ? null : uri
     }),
   )
@@ -220,7 +236,8 @@ export function registerDoorGuide(server: McpServer, ctx: McpCallContext): void 
     { title: 'Operations you can run', description: 'Every operation this connection may run, by domain, and whether it reads or writes.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.catalog, cacheHint: PERSON_SURFACE },
     async () => markdown(CATALOG_URI, catalogText(ctx)),
   )
-  if (findVisibleRouteOperation(ctx.principal, 'project-overview-get')) registerProjectResource(server, ctx)
+  if (offersProjectResource(ctx)) registerProjectResource(server, ctx)
+  if (offersInboxResource(ctx)) registerInboxResource(server, ctx)
   for (const prompt of DOOR_PROMPTS) {
     const doc = promptDoc(prompt.name)
     const config = { title: prompt.title, description: prompt.description, icons: PROMPT_ICONS[prompt.name as keyof typeof PROMPT_ICONS] }
@@ -246,6 +263,24 @@ export function registerDoorGuide(server: McpServer, ctx: McpCallContext): void 
   }
 }
 
+function registerInboxResource(server: McpServer, ctx: McpCallContext): void {
+  server.registerResource(
+    'inbox',
+    INBOX_URI,
+    {
+      title: 'What waits for you',
+      description: 'The open requests in the signed-in person’s inbox, the overdue first. Subscribe to it to hear when it changes.',
+      mimeType: 'application/json',
+      icons: RESOURCE_ICONS.inbox,
+    },
+    async () => {
+      const read = await readOperationBody(ctx, 'inbox-get', { view: 'list', query: { filter: 'pending' } })
+      if ('refusal' in read) throw resourceError(INBOX_URI, read)
+      return { contents: [{ uri: INBOX_URI, mimeType: 'application/json', text: JSON.stringify(read.body) }] }
+    },
+  )
+}
+
 function registerProjectResource(server: McpServer, ctx: McpCallContext): void {
   const template = new ResourceTemplate(PROJECT_URI_TEMPLATE, {
     list: async () => ({
@@ -268,8 +303,8 @@ function registerProjectResource(server: McpServer, ctx: McpCallContext): void {
     async (uri, variables) => {
       const id = String(variables.projectId ?? '')
       const read = await readOperationBody(ctx, 'project-get', { view: 'overview', params: { id } })
-      const text = 'refusal' in read ? JSON.stringify({ error: read.refusal }) : JSON.stringify(read.body)
-      return { contents: [{ uri: uri.href, mimeType: 'application/json', text }] }
+      if ('refusal' in read) throw resourceError(uri.href, read)
+      return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(read.body) }] }
     },
   )
 }

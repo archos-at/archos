@@ -20,6 +20,7 @@ from agent.common.openrouter import limited_async_http_client
 from agent.knowledge import dismiss_document_revision_suggestion
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import link_document_revision
+from agent.knowledge import reopen_document_revision_suggestion
 from agent.knowledge import set_document_change_summary
 from agent.knowledge import set_document_superseded_by
 from agent.knowledge.base import BaseIngestor
@@ -32,7 +33,7 @@ from agent.knowledge.document_sheets import read_document_sheets
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
-from .collections import _require_ingestor
+from .collection_routes import _require_ingestor
 from .document_edits import _no_summary_404
 from .generate_summary import _llm_settings
 
@@ -93,7 +94,9 @@ def _replaced_by(older: AvailableDocument, newer: AvailableDocument) -> bool:
     return older.superseded_by == newer.file_name
 
 
-async def _refuse_revision(collection_name: str, newer: AvailableDocument, older: AvailableDocument) -> dict[str, Any]:
+async def _lift_revision(
+    collection_name: str, newer: AvailableDocument, older: AvailableDocument, *, reopen: bool
+) -> dict[str, Any]:
     superseded_by, change_summary, change_basis = older.superseded_by, newer.change_summary, newer.change_basis
     if _replaced_by(older, newer):
         lift = partial(set_document_superseded_by, document_id=older.document_id)
@@ -103,8 +106,9 @@ async def _refuse_revision(collection_name: str, newer: AvailableDocument, older
             forget = partial(set_document_change_summary, document_id=newer.document_id)
             await asyncio.to_thread(forget, collection_name, newer.file_name, None, None)
             change_summary = change_basis = None
-    dismiss = partial(dismiss_document_revision_suggestion, document_id=newer.document_id, older_id=older.document_id)
-    await asyncio.to_thread(dismiss, collection_name, newer.file_name, older.file_name)
+    decide = reopen_document_revision_suggestion if reopen else dismiss_document_revision_suggestion
+    settle = partial(decide, document_id=newer.document_id, older_id=older.document_id)
+    await asyncio.to_thread(settle, collection_name, newer.file_name, older.file_name)
     return {"superseded_by": superseded_by, "change_summary": change_summary, "change_basis": change_basis}
 
 
@@ -118,6 +122,10 @@ class RevisionRequest(BaseModel):
     linked: bool = Field(
         ...,
         description="True: a person confirms newer replaces older. False: a person lifts or refuses that.",
+    )
+    reopen: bool = Field(
+        False,
+        description="With linked false: take the decision back, link or refusal, so the pair is asked about again.",
     )
 
     @model_validator(mode="after")
@@ -182,7 +190,7 @@ async def put_revision_route(
         raise HTTPException(status_code=400, detail="A file cannot replace itself")
 
     if not request.linked:
-        return await _refuse_revision(collection_name, newer, older)
+        return await _lift_revision(collection_name, newer, older, reopen=request.reopen)
 
     link = partial(link_document_revision, older_id=older.document_id, newer_id=newer.document_id)
     outcome = await asyncio.to_thread(link, collection_name, older.file_name, newer.file_name)

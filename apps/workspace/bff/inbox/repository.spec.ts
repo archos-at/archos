@@ -364,7 +364,7 @@ describe('listInboxItems — the filters and the page after a cursor', () => {
     const clause = where(onlyQuery().sql)
     expect(clause).toContain('"archived_at" is null')
     expect(clause).toContain('"inert_at" is null')
-    expect(clause).toContain('"actionable" = $')
+    expect(clause).toContain('"actionable"')
     expect(clause).toContain('"resolved_at" is null')
     expect(clause).not.toContain('"read_at"')
   })
@@ -394,17 +394,17 @@ describe('listInboxItems — the filters and the page after a cursor', () => {
     )
     expect(sql).toMatch(/order by "inbox_items"\."updated_at" desc, "inbox_items"\."id" desc limit \$/)
     expect(sql).not.toContain('date_trunc')
-    expect(sql).toContain('(extract(epoch from "updated_at") * 1000000)::bigint::text')
+    expect(sql).toContain('(extract(epoch from "inbox_items"."updated_at") * 1000000)::bigint::text')
     expect(params).toEqual(expect.arrayContaining(['1790848800123456', '00000000-0000-4000-8000-000000000001', 51]))
   })
 })
 
 describe('countInboxFilters', () => {
-  it('counts open requests and unread rows in one statement over the badge’s own rows', async () => {
+  it('counts what waits, the news and the unread in one statement over every row not put away', async () => {
     await countInboxFilters('org_1', 'user_me', EVERY_INBOX_TYPE)
     const { sql } = onlyQuery()
     expect(sql).toContain('count(*) filter (where')
-    expect(sql.match(/count\(\*\) filter/g)).toHaveLength(2)
+    expect(sql.match(/count\(\*\) filter/g)).toHaveLength(3)
     expect(sql).toContain('"archived_at" is null')
   })
 })

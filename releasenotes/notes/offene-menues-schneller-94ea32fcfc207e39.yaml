@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    Menus, selections and dialogs open and close without a wait, also over a
+    long list such as the office shelf with hundreds of plans.

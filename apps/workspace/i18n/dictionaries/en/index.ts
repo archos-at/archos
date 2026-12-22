@@ -43,6 +43,7 @@ import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
 import { intakeReadingStep } from './intake-reading-step'
+import { intakeStart } from './intake-start'
 import { intakeFilingStep } from './intake-filing-step'
 import { intakeProjectStep } from './intake-project-step'
 import { intakeShell } from './intake-shell'
@@ -51,6 +52,7 @@ import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
 import { personalMemory } from './personal-memory'
@@ -103,6 +105,7 @@ export const en = {
   intakeProfileStep,
   intakeQuestionsStep,
   intakeReadingStep,
+  intakeStart,
   intakeFilingStep,
   intakeProjectStep,
   intakeShell,
@@ -111,6 +114,7 @@ export const en = {
   mailThread,
   search,
   whatsNew,
+  mcpApps,
   sheetReview,
   reviewMeetings,
   personalMemory,

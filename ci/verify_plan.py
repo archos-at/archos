@@ -17,6 +17,7 @@ from wcmatch import glob
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pr_selection  # noqa: E402 - a sibling script, loaded by path like reuse_green_run
+import require_release_note  # noqa: E402
 
 ROOT = pr_selection.ROOT
 FILTERS = ROOT / ".github" / "filters.yml"
@@ -31,10 +32,10 @@ TIER_TASKS: dict[str, tuple[str, ...]] = {
     "cms": ("verify:cms",),
     "infra": ("infra:types", "infra:test"),
     "files": ("files:verify:if-rust",),
+    "migrations": ("db:test:rls:if-postgres",),
 }
 
 ALSO_RUN: dict[str, str] = {
-    "migrations": "task db:test:rls",
     "packages": "task pkg:test",
     "cms": "task cms:test:db",
     "files": "task files:test:proof",
@@ -116,6 +117,10 @@ def plan(
     if "backend" not in hit:
         tasks.append("be:test:harness")
     notes += [f"not in verify, and this change touches it: {ALSO_RUN[tier]}" for tier in ALSO_RUN if tier in hit]
+    if require_release_note.needs_note(changed) and not any(
+        p.startswith(require_release_note.NOTES_PREFIX) for p in changed
+    ):
+        notes.append("no release note yet: `task release:note -- <slug>`, or the `no-release-note` label")
     return Plan(tasks=tuple(tasks), ui_files=tuple(ui_files), py_extra=tuple(py_extra), notes=tuple(notes))
 
 

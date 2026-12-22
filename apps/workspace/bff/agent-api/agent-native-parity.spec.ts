@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 

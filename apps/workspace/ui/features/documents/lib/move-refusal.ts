@@ -2,6 +2,7 @@ import {
   FOLDER_DELETED_REASON,
   FOLDER_NAME_TAKEN_REASON,
   IFC_IN_RESTRICTED_FOLDER,
+  MOVED_SINCE_REASON,
 } from '@/lib/projects/folder-bin-codes'
 
 export type ShelfRefusal =
@@ -9,6 +10,7 @@ export type ShelfRefusal =
   | 'nameTaken'
   | 'ifcRestricted'
   | 'gone'
+  | 'movedSince'
 
 interface RefusalBody {
   code?: string
@@ -24,6 +26,7 @@ export async function shelfRefusalOf(response: Response): Promise<ShelfRefusal |
   if (code === IFC_IN_RESTRICTED_FOLDER) return 'ifcRestricted'
   if (reason === FOLDER_NAME_TAKEN_REASON) return 'nameTaken'
   if (reason === FOLDER_DELETED_REASON) return 'gone'
+  if (reason === MOVED_SINCE_REASON) return 'movedSince'
   return null
 }
 

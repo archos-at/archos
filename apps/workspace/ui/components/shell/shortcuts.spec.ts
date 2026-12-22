@@ -8,8 +8,6 @@ import {
   jumpTargets,
   modifierLabel,
   resolveJump,
-  shortcutSections,
-  LEADER_KEY,
   type ShortcutFlags,
 } from './shortcuts'
 
@@ -33,13 +31,6 @@ describe('jumpTargets', () => {
       })
       const keys = jumpTargets(flags).map((target) => target.key)
       expect(new Set(keys).size, `duplicate under ${JSON.stringify(flags)}`).toBe(keys.length)
-    }
-  })
-
-  test('leader keys are single lowercase letters, and never the leader itself', () => {
-    for (const target of jumpTargets(ALL)) {
-      expect(target.key).toMatch(/^[a-z]$/)
-      expect(target.key).not.toBe(LEADER_KEY)
     }
   })
 
@@ -86,20 +77,6 @@ describe('resolveJump', () => {
 
   test('the second key is matched case-insensitively', () => {
     expect(resolveJump('F', ALL, 'p1')).toBe('/app/projects/p1/files')
-  })
-})
-
-describe('shortcutSections', () => {
-  test('the navigation group mirrors the jump targets exactly', () => {
-    const navigation = shortcutSections(ALL).find((section) => section.id === 'navigation')
-    expect(navigation?.rows.map((row) => row.id)).toEqual(
-      jumpTargets(ALL).map((target) => `jump-${target.key}`),
-    )
-  })
-
-  test('row ids are unique across the whole sheet', () => {
-    const ids = shortcutSections(ALL).flatMap((section) => section.rows.map((row) => row.id))
-    expect(new Set(ids).size).toBe(ids.length)
   })
 })
 

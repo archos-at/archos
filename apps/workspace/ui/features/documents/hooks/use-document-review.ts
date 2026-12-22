@@ -26,16 +26,18 @@ import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
-import { ARCHIVE_UNDO_MS, useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
 import { askFrameOn, regionOf } from '@/features/chat/ask-frame'
 import { reviewCounts } from '../lib/review-counts'
 import { reviewFocusOf } from '../lib/review-focus'
-import { rebased, type HeldDecision } from '../lib/held-decision'
+import { rebased } from '../lib/held-decision'
 import type { CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool } from '../lib/review-types'
 import { ballGroups, focusDots, restingFocus, type BallKey } from '../lib/review-balls'
 import { useSheetTape } from './use-sheet-tape'
+import { useHeldDecisions } from './use-held-decisions'
 import { useDetectedRooms } from './use-detected-rooms'
+import { useAskBesideDraft } from './use-ask-beside-draft'
+import { useDraftWork } from './use-draft-work'
 import { useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 import { useDocumentRoom, type RoomTransport } from './use-document-room'
 import { useAnnotationList } from './use-annotation-list'
@@ -53,7 +55,6 @@ export { HINT_READ_ONE_BY_ONE } from './use-annotation-list'
 export { MARK_NEWS_SETTLE_MS, UNREAD_READ_DELAY_MS } from './use-unread-review-marks'
 export { readMarkNews } from '../lib/mark-news'
 
-export const DECISION_UNDO_MS = ARCHIVE_UNDO_MS
 
 export const CARRY_AT_ONCE = 4
 const NO_MARKS: readonly AnnotationView[] = []
@@ -86,7 +87,7 @@ export function useDocumentReview(
   const sessionUserId = useChatStore((state) => state.currentUserId)
   const me = room.self?.userId ?? viewerUserId ?? sessionUserId ?? null
   const [tool, setToolState] = useState<ReviewTool>('select')
-  const [draft, setDraft] = useState<ReviewDraft | null>(null)
+  const { draft, setDraft, sent, sendDraft, askedWith, comeBack, work: draftWork } = useDraftWork(documentId)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const { sendSelection } = room
   useEffect(() => sendSelection(selectedId), [selectedId, sendSelection])
@@ -100,6 +101,9 @@ export function useDocumentReview(
 
   const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, canMention, setAttempt, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
+  useEffect(() => {
+    if (load === 'ready' && canAnnotate && !selectedId) return comeBack()
+  }, [load, canAnnotate, selectedId, comeBack])
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
   const drawingReview = enabled && canMeasure && !isGuestId(me ?? '')
@@ -136,34 +140,9 @@ export function useDocumentReview(
       if (next) closeAskCard(null)
       setDraft(next)
     },
-    [closeAskCard]
+    [closeAskCard, setDraft]
   )
-  const piloti = useMemo(
-    () => ({
-      ...canvas,
-      compose: (...args: Parameters<typeof canvas.compose>) => {
-        setDraft(null)
-        setSelectedId(null)
-        setToolState('select')
-        return canvas.compose(...args)
-      },
-      ask: (input: Parameters<typeof canvas.ask>[0]) => {
-        if (input.region && !input.replyInThread) {
-          setDraft(null)
-          setSelectedId(null)
-        }
-        return canvas.ask(input)
-      },
-      open: (id: string | null) => {
-        if (id) {
-          setDraft(null)
-          setSelectedId(null)
-        }
-        canvas.open(id)
-      },
-    }),
-    [canvas]
-  )
+  const piloti = useAskBesideDraft({ canvas, setDraft, askedWith, setSelectedId, setTool: setToolState })
 
   const setTool = useCallback((next: ReviewTool) => {
     setToolState(next)
@@ -188,17 +167,18 @@ export function useDocumentReview(
     ) => {
       if (!place) return null
       const { mentions, ...fields } = content
-      const created = await guard(() =>
+      const post = () =>
         createDraftedAnnotation(documentId, { ...place, ...fields, ...(mentions && mentions.length > 0 ? { mentions } : {}) }, write)
-      )
+      const created = await guard(place === draft ? () => sendDraft(post) : post)
       if (!replace(created, documentId)) return created
-      setDraft(null)
+      if (place === draft) sent()
+      else setDraft(null)
       setToolState((current) => (current === 'measure' ? current : 'select'))
       setSelectedId(created.id)
       setFocusChoice(undefined)
       return created
     },
-    [documentId, draft, guard, replace, write]
+    [documentId, draft, guard, replace, sendDraft, sent, setDraft, write]
   )
 
   const createBatch = useCallback(
@@ -210,70 +190,11 @@ export function useDocumentReview(
     [documentId, guard, replace, write]
   )
 
-  const [held, setHeld] = useState<ReadonlyMap<string, HeldDecision>>(new Map())
-  const heldRef = useRef(held)
   const storedRef = useRef(stored)
   useEffect(() => {
-    heldRef.current = held
     storedRef.current = stored
   })
-  const letGo = useCallback((annotationId: string) => {
-    setHeld((current) => {
-      if (!current.has(annotationId)) return current
-      const next = new Map(current)
-      next.delete(annotationId)
-      return next
-    })
-  }, [])
-  const sending = useRef(new Set<string>())
-  const holdOn = useCallback(
-    (annotationId: string) => (sending.current.has(annotationId) ? undefined : heldRef.current.get(annotationId)),
-    []
-  )
-  const sendHeld = useCallback(
-    async (annotationId: string) => {
-      const decision = holdOn(annotationId)
-      if (!decision) return
-      sending.current.add(annotationId)
-      try {
-        const { status, expectedStatus } = decision
-        const updated = await guard(() =>
-          updateAnnotation(decision.documentId, annotationId, { status, expectedStatus }, write)
-        )
-        replace(updated, decision.documentId)
-      } catch (error) {
-        if (!(error instanceof AnnotationRequestError && error.status === 409)) decision.onFailed?.()
-      } finally {
-        sending.current.delete(annotationId)
-        letGo(annotationId)
-      }
-    },
-    [holdOn, guard, replace, write, letGo]
-  )
-  const { request: holdBack, undo: releaseHold } = useUndoableArchive(sendHeld, DECISION_UNDO_MS)
-
-  const decide = useCallback(
-    (annotation: Pick<AnnotationView, 'id' | 'status'>, status: HeldDecision['status'], onFailed?: () => void) => {
-      if (heldRef.current.has(annotation.id)) return false
-      const decision: HeldDecision = { documentId, status, expectedStatus: annotation.status, onFailed }
-      heldRef.current = new Map(heldRef.current).set(annotation.id, decision)
-      setHeld(heldRef.current)
-      holdBack(annotation.id)
-      return true
-    },
-    [documentId, holdBack]
-  )
-  const undoDecision = useCallback(
-    (annotationId: string) => {
-      if (sending.current.has(annotationId)) return
-      releaseHold(annotationId)
-      const next = new Map(heldRef.current)
-      next.delete(annotationId)
-      heldRef.current = next
-      letGo(annotationId)
-    },
-    [releaseHold, letGo]
-  )
+  const { held, holdOn, decide, undoDecision } = useHeldDecisions({ documentId, guard, replace, write })
 
   const update = useCallback(
     async (annotationId: string, change: UpdateAnnotationRequest) => {
@@ -551,6 +472,7 @@ export function useDocumentReview(
       setTool,
       draft,
       setDraft: placeDraft,
+      draftWork,
       selectedId,
       select,
       hoveredId,
@@ -611,6 +533,7 @@ export function useDocumentReview(
       setTool,
       draft,
       placeDraft,
+      draftWork,
       selectedId,
       select,
       hoveredId,

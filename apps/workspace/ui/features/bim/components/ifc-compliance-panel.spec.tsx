@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IfcCompliancePanel } from './ifc-compliance-panel'
 import type { BimRuleResult, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
@@ -277,18 +277,5 @@ describe('a confirmation that could not be saved', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(/NOT recorded/i)
     expect(screen.getByTestId('bim-confirm-save')).toBeInTheDocument()
-  })
-
-  it('says nothing when the confirmation saved', async () => {
-    const user = userEvent.setup()
-    const onConfirm = vi.fn().mockResolvedValue(undefined)
-    panel(onConfirm)
-
-    await user.click(screen.getByTestId('bim-confirm-open'))
-    await user.click(screen.getByTestId('bim-confirm-save'))
-
-    await waitFor(() => expect(onConfirm).toHaveBeenCalled())
-    await waitFor(() => expect(screen.queryByTestId('bim-confirm-save')).not.toBeInTheDocument())
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

@@ -11,6 +11,7 @@ import {
   onMarkMentioned,
   onMarkMoved,
   onMentionsWithdrawn,
+  onMarkReopened,
   onMarkSettledByPerson,
   onMarksSet,
   type MarkRef,
@@ -31,6 +32,12 @@ export function traceSettled(session: AuthorizedSession, annotationId: string, c
       closed,
       answeredBy: closed ? null : session.userId,
     })
+  )
+}
+
+function traceReopened(session: AuthorizedSession, annotationId: string, closedAt: Date): void {
+  bestEffortInBackground('ask again what the closing settled', () =>
+    onMarkReopened({ organizationId: session.organizationId, annotationId, closedAt })
   )
 }
 
@@ -161,6 +168,7 @@ export function traceChange(
   if (after.status === existing.status) return
   const closedAs = after.status === 'resolved' || after.status === 'dismissed' ? after.status : null
   if (closedAs) traceSettled(session, existing.id, true)
+  else if (existing.closedAt) traceReopened(session, existing.id, existing.closedAt)
   const move = closedAs ?? (existing.status === 'proposed' ? null : 'reopened')
   if (!move) return
   bestEffortInBackground('tell the mark’s author', () =>

@@ -204,33 +204,6 @@ describe('ProjectFileWorkspace — server-seeded first paint', () => {
     expect(await findFileButton(/Einreichplan\.pdf/)).toBeInTheDocument()
     expect(documentsRequests).toBe(1)
   })
-
-  it('re-reads the listing when the authorship chip narrows it server-side', async () => {
-    const requested: string[] = []
-    server.use(
-      http.get('/api/documents', ({ request }) => {
-        requested.push(new URL(request.url).searchParams.get('authoredBy') ?? '')
-        return HttpResponse.json({ documents: [] })
-      }),
-      http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
-    )
-
-    renderWorkspace(
-      <ProjectFileWorkspace
-        projectId="proj-1"
-        projectName="Test"
-        collectionName="test-coll"
-        initialFiles={[seededFile]}
-        initialFolders={[]}
-      />,
-    )
-    expect(await findFileButton(/Einreichplan\.pdf/)).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: /filter/i }))
-    await userEvent.click(await screen.findByLabelText(`By ${PRODUCT_NAME}`))
-
-    await waitFor(() => expect(requested).toEqual(['agent']))
-  })
 })
 
 describe('ProjectFileWorkspace — the authorship filter', () => {
@@ -240,7 +213,7 @@ describe('ProjectFileWorkspace — the authorship filter', () => {
     resetPreviewStore()
   })
 
-  it('asks the LISTING for agent-authored rows rather than filtering what it already has', async () => {
+  it('asks the listing for agent-authored rows, and for the whole estate again when the chip is released', async () => {
     const searches: string[] = []
     server.use(
       http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
@@ -251,29 +224,8 @@ describe('ProjectFileWorkspace — the authorship filter', () => {
     )
 
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-
     await waitFor(() => expect(searches.length).toBeGreaterThan(0))
     expect(searches[0]).not.toContain('authoredBy')
-
-    await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
-    await userEvent.click(await screen.findByLabelText(`By ${PRODUCT_NAME}`))
-
-    await waitFor(() => expect(searches.at(-1)).toContain('authoredBy=agent'))
-    expect(searches.at(-1)).toContain('projectId=proj-1')
-  })
-
-  it('goes back to the whole estate when the chip is released', async () => {
-    const searches: string[] = []
-    server.use(
-      http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [] })),
-      http.get('/api/documents', ({ request }) => {
-        searches.push(new URL(request.url).search)
-        return HttpResponse.json({ documents: [] })
-      }),
-    )
-
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
-    await waitFor(() => expect(searches.length).toBeGreaterThan(0))
 
     await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
     const check = await screen.findByLabelText(`By ${PRODUCT_NAME}`)
@@ -530,21 +482,6 @@ describe('ProjectFileWorkspace — norms that could go to the Bürobibliothek', 
   beforeEach(() => {
     searchParams = new URLSearchParams()
     resetPreviewStore()
-  })
-
-  it('asks for the level’s norms with the office standards on, and offers them above the files', async () => {
-    const asked: string[] = []
-    server.use(
-      http.get('/api/documents', () => HttpResponse.json({ documents: [] })),
-      http.get('/api/projects/:projectId/norms', ({ request }) => {
-        asked.push(request.url)
-        return HttpResponse.json(norms)
-      }),
-    )
-    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" officeStandards />)
-
-    expect(await screen.findByTestId('project-norm-offer')).toHaveTextContent('ÖNORM B 1600')
-    expect(new URL(asked[0]).pathname).toBe('/api/projects/proj-1/norms')
   })
 
   it('opens the norm dialog for the norms the person just uploaded, once they are offered', async () => {

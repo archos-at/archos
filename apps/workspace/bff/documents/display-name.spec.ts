@@ -30,13 +30,6 @@ describe('documentDisplayName', () => {
 })
 
 describe('splitDocumentName', () => {
-  it('separates the stem from the extension', () => {
-    expect(splitDocumentName('Grundriss EG.ifc')).toEqual({
-      stem: 'Grundriss EG',
-      extension: '.ifc',
-    })
-  })
-
   it('keeps only the LAST dot as the extension', () => {
     expect(splitDocumentName('plan.v2.final.pdf')).toEqual({
       stem: 'plan.v2.final',

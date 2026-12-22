@@ -41,7 +41,7 @@ export class TemporaryConversationError extends ApiError {
 
 export class ConversationConfinedError extends ApiError {
   constructor(
-    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'personalShelf',
+    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'taskBasis' | 'personalShelf',
     message: string
   ) {
     super(403, 'CONVERSATION_CONFINED', message, { action })
@@ -86,6 +86,18 @@ export class ResourceRightsLostError extends ApiError {
 export class NotFoundError extends ApiError {
   constructor(message = 'Not found') {
     super(404, 'NOT_FOUND', message)
+  }
+}
+
+export class ConversationNotCreatedError extends ApiError {
+  constructor() {
+    super(404, 'CONVERSATION_NOT_CREATED', 'This chat is not on the server yet')
+  }
+}
+
+export class ConversationDeletedError extends ApiError {
+  constructor() {
+    super(410, 'CONVERSATION_DELETED', 'This chat was deleted')
   }
 }
 

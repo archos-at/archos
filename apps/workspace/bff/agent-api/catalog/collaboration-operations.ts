@@ -4,9 +4,11 @@ import { conversationsOperations } from './conversations'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
+import { projectIssueOperations } from './project-issues'
 import { routeNamed } from './route-named'
 
 const ROUTES = [
@@ -14,7 +16,9 @@ const ROUTES = [
   ...conversationsOperations,
   ...projectsOperations,
   ...organizationOperations,
+  ...organizationInvitationOperations,
   ...foldersOperations,
+  ...projectIssueOperations,
   ...reviewOperations,
   ...reviewGuestOperations,
 ] as const
@@ -80,9 +84,10 @@ export const peopleList = mergeOperations({
     'folder (`folderId` from folder-list); `shares` who has access to a resource and with which role, ' +
     '`share-candidates` whom its owner could invite; `assignees` who it is assigned to, `assignee-candidates` whom it ' +
     `could be (${RESOURCE}); \`mention-candidates\` whom a message in a conversation may mention (\`targetId\`, never ` +
-    'a typed name); `organization` every member of the office (admins only); `roles` the office’s roles and their ' +
+    'a typed name); `organization` every member of the office (admins only); `invitations` who is invited to it and has not joined; `roles` the office’s roles and their ' +
     'slugs; `reviewers` the colleagues who can be asked to review a document (`id`, a document id); ' +
-    '`review-guests` the guest links of people outside the office on a drawing’s review. Assign with ' +
+    '`review-guests` the guest links of people outside the office on a drawing’s review; `issue-assignees` who can settle an open point ' +
+    'of a project (`id`, a project id). Assign with ' +
     'assignment-change; change who has access with access-change.',
   discriminator: 'of',
   variants: {
@@ -94,9 +99,11 @@ export const peopleList = mergeOperations({
     'assignee-candidates': route(PEOPLE_LIST['assignee-candidates']),
     'mention-candidates': route(PEOPLE_LIST['mention-candidates']),
     organization: route(PEOPLE_LIST.organization),
+    invitations: route(PEOPLE_LIST.invitations),
     roles: route(PEOPLE_LIST.roles),
     reviewers: route(PEOPLE_LIST.reviewers),
     'review-guests': route(PEOPLE_LIST['review-guests']),
+    'issue-assignees': route(PEOPLE_LIST['issue-assignees']),
   },
 })
 
@@ -120,9 +127,11 @@ export const inboxGet = mergeOperations({
   domain: 'collaboration',
   summary: 'Read the person’s inbox (Posteingang), or only its badge count',
   description:
-    'The person’s own inbox. `view`: `list` (the default) the items, newest first, filtered to requests waiting on ' +
-    'them, unread, pending, archived or all, by type or project, paged by `nextCursor`; an upload’s item reports ' +
-    'what was read; `summary` only the number of items waiting, as the badge shows it, cheaper than the list.',
+    'The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits ' +
+    'on them, by due date with the overdue first; `news` the rest, `unread`, `archived` or `all`, newest first; by type or ' +
+    'project, paged by `nextCursor`. In `counts`, `requests` and `news` are the lengths of ' +
+    'those lists, `unread` how much of the news is unread. An upload’s item reports what was read; ' +
+    '`summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news.',
   discriminator: 'view',
   defaultValue: 'list',
   variants: {

@@ -34,7 +34,7 @@ export function CopyableValue({ value, className, onCopied, children }: Copyable
         onClick={copy}
         aria-label={t('copyableValue.copy', { value })}
         className={cn(
-          'hover:bg-hover rounded-control -mx-1 inline-flex max-w-full items-start gap-1.5 px-1 text-right text-xs outline-none',
+          'hover:bg-hover rounded-control -mx-1 inline-flex max-w-full items-start gap-1.5 px-1 text-right text-xs',
           PRESSABLE,
           FOCUS_RING,
           children === undefined ? 'break-all' : '[overflow-wrap:anywhere]',

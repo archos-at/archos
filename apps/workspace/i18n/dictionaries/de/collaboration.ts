@@ -1,5 +1,12 @@
 import type { en } from '../en'
 
+const ROLE_IN_PROJECT = {
+  viewer: { body: 'Sie können dort alles lesen, aber {productName} nicht fragen. Dafür brauchen Sie die Rolle Mitwirkender.' },
+  contributor: { body: 'Sie können dort lesen und {productName} fragen.' },
+  editor: { body: 'Sie können dort {productName} fragen und Dokumente bearbeiten.' },
+  admin: { body: 'Sie können dort alles, auch Mitglieder und Einstellungen verwalten.' },
+}
+
 export const collaboration: typeof en.collaboration = {
   rightsLost: {
     neutralTitle: 'Geteilter Chat',
@@ -227,7 +234,7 @@ export const collaboration: typeof en.collaboration = {
   inbox: {
     bell: {
       late: '{count} überfällig',
-      news: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
+      news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
       open: 'Postfach öffnen',
       back: 'Postfach verlassen',
     },
@@ -267,6 +274,7 @@ export const collaboration: typeof en.collaboration = {
     unarchive: 'Wiederherstellen',
     unarchived: 'Wiederhergestellt',
     markRead: 'Als gelesen markieren',
+    markNewsRead: 'Alle als gelesen markieren',
     markUnread: 'Als ungelesen markieren',
     moreActions: 'Weitere Aktionen',
     loadMore: 'Ältere Einträge laden',
@@ -293,6 +301,7 @@ export const collaboration: typeof en.collaboration = {
     queue: {
       waiting: 'Wartet auf Sie',
       news: 'Neuigkeiten',
+      unread: '{count} ungelesen',
       late: '{count} überfällig',
       nothingWaiting: 'Keine offenen Anfragen.',
       newsRead: 'Als gelesen markieren',
@@ -333,6 +342,9 @@ export const collaboration: typeof en.collaboration = {
       needsMeTitle: 'Alles erledigt',
       needsMeDescription:
         'Neues erscheint hier, sobald es da ist.',
+      onlyNewsTitle: 'Nichts wartet auf Sie',
+      onlyNewsDescription: '{count, plural, one {# ungelesener Eintrag steht} other {# ungelesene Einträge stehen}} unter Neuigkeiten.',
+      showNews: 'Neuigkeiten zeigen',
       allTitle: 'Ihr Postfach ist leer',
       allDescription: 'Neuigkeiten aus Ihrem Team und von {productName} erscheinen hier.',
       archivedTitle: 'Nichts archiviert',
@@ -394,6 +406,16 @@ export const collaboration: typeof en.collaboration = {
       documentAssigned: {
         title: '{actor} hat Ihnen {subject} zugewiesen',
         body: 'Sie sind für diese Datei zuständig.',
+      },
+      projectMemberAdded: {
+        title: '{actor} hat Sie zum Projekt „{subject}“ hinzugefügt',
+        titleRedacted: '{actor} hat Sie zu einem Projekt hinzugefügt',
+        variants: ROLE_IN_PROJECT,
+      },
+      projectRoleChanged: {
+        title: '{actor} hat Ihre Rolle im Projekt „{subject}“ geändert',
+        titleRedacted: '{actor} hat Ihre Rolle in einem Projekt geändert',
+        variants: ROLE_IN_PROJECT,
       },
       ownershipTaken: {
         title: '{actor} hat die Eigentümerschaft von „{subject}“ übernommen',
@@ -602,6 +624,34 @@ export const collaboration: typeof en.collaboration = {
         body: 'Sie sind dafür zuständig. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
         bodyDue: 'Sie sind dafür zuständig, bis {due}. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
         variants: {
+          issue: {
+            title: '{actor} hat Ihnen einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_agent: {
+            title: '{productName} hat Ihnen für {actor} einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_redated: {
+            title: '{actor} hat die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_redated_agent: {
+            title: '{productName} hat für {actor} die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_due_soon: {
+            title: 'Ein offener Punkt ist am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}.',
+          },
+          issue_overdue: {
+            title: 'Ein offener Punkt war am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, und die Frist ist abgelaufen. Erledigen Sie ihn oder vereinbaren Sie eine neue Frist.',
+          },
           piloti: {
             title: '{productName} hat Ihnen für {actor} eine Anmerkung zugewiesen',
             titleRelated: '{productName} hat Ihnen für {actor} Anmerkung {related} in „{subject}“ zugewiesen',
@@ -676,6 +726,21 @@ export const collaboration: typeof en.collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} neue Antworten zu Anmerkung {related}',
         titleRelatedNoSubjectNone: 'Antworten zu Anmerkung {related}',
         variants: {
+          issue_reply: {
+            title: '{actor} hat zu einem offenen Punkt geantwortet',
+          },
+          issue_reply_agent: {
+            title: '{productName} hat für {actor} zu einem offenen Punkt geantwortet',
+          },
+          issue_closed: {
+            title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
+          },
+          issue_resolved: {
+            title: '{actor} hat einen offenen Punkt erledigt, den Sie übergeben haben',
+          },
+          issue_dismissed: {
+            title: '{actor} hat einen offenen Punkt verworfen, den Sie übergeben haben',
+          },
           resolved: {
             title: '{actor} hat eine Anmerkung erledigt',
             titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ erledigt',

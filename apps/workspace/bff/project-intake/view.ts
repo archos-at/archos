@@ -4,6 +4,7 @@ import type { ProjectAssumption, ProjectFact, ProjectProfile } from '@/lib/proje
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
 import { gateNamesLaw, type ProjectLaw } from '@/lib/base-knowledge/wire/project-law'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
+import { contradictingAlternatives } from './same-statement'
 import { buildingsOf } from './buildings'
 import { deriveAll, profileAsTheLawShows } from './derivation-view'
 import { locationRegisterFor } from './location-register'
@@ -15,6 +16,7 @@ import {
   MAX_INTAKE_NEEDS,
   type DerivationReview,
   type IntakeCounts,
+  type IntakeStart,
   type IntakeView,
   type Need,
   type ProcedureDateView,
@@ -58,8 +60,22 @@ function displayOf(home: KeyHome, value: ProjectFact['value']): string {
   return question ? formatIntakeAnswer(question, value) : String(value)
 }
 
-function stateOf(entry: ProjectFact | ProjectAssumption, confirmed: boolean): SuggestionState {
-  if (entry.alternatives && entry.alternatives.length > 0) return 'contested'
+/** Who looks at the view, and the names of the office for whoever else confirmed a value. */
+export interface IntakeReader {
+  userId: string
+  names: ReadonlyMap<string, { name: string }>
+}
+
+const NOBODY: IntakeReader = { userId: '', names: new Map() }
+
+function confirmedBy(entry: ProjectFact | ProjectAssumption, reader: IntakeReader): Suggestion['confirmedBy'] {
+  const person = entry.evidence?.find((evidence) => evidence.kind === 'person')
+  if (person?.kind !== 'person') return undefined
+  return { you: person.userId === reader.userId, name: reader.names.get(person.userId)?.name.slice(0, 200) || null }
+}
+
+function stateOf(contradicted: boolean, confirmed: boolean): SuggestionState {
+  if (contradicted) return 'contested'
   return confirmed ? 'confirmed' : 'suggested'
 }
 
@@ -69,9 +85,11 @@ function suggestionOf(
   confirmed: boolean,
   home: KeyHome,
   definition: ProjectIntakeDefinition,
-  decisive: ReadonlySet<string>
+  decisive: ReadonlySet<string>,
+  reader: IntakeReader
 ): Suggestion {
   const { baseKey, buildingId } = profileKeyParts(key)
+  const alternatives = contradictingAlternatives(key, entry)
   const label = home.question?.derives ? home.question.label : labelForProfileKey(definition, key)
   return {
     key,
@@ -80,24 +98,26 @@ function suggestionOf(
     label,
     value: entry.value,
     display: displayOf(home, entry.value),
-    state: stateOf(entry, confirmed),
+    state: stateOf(alternatives.length > 0, confirmed),
     evidence: entry.evidence ?? [],
-    alternatives: entry.alternatives ?? [],
+    alternatives,
     decisive: decisive.has(key),
+    ...(confirmed ? { confirmedBy: confirmedBy(entry, reader) } : {}),
   }
 }
 
 function profileItems(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
-  needs: readonly Need[]
+  needs: readonly Need[],
+  reader: IntakeReader = NOBODY
 ): Array<{ stage: string; item: Suggestion }> {
   const homes = keyHomes(definition)
   const decisive = new Set(needs.filter((need) => need.decisive).map((need) => need.key))
   const items: Array<{ stage: string; item: Suggestion }> = []
   const add = (key: string, entry: ProjectFact | ProjectAssumption, confirmed: boolean) => {
     const home = homes.get(profileKeyParts(key).baseKey)
-    if (home) items.push({ stage: home.stage.id, item: suggestionOf(key, entry, confirmed, home, definition, decisive) })
+    if (home) items.push({ stage: home.stage.id, item: suggestionOf(key, entry, confirmed, home, definition, decisive, reader) })
   }
   for (const [key, fact] of Object.entries(profile.facts)) add(key, fact, true)
   for (const [key, assumption] of Object.entries(profile.assumptions)) {
@@ -111,10 +131,11 @@ const isDerivedClass = (item: Suggestion) => item.baseKey === BUILDING_CLASS_RUL
 export function suggestionGroups(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
-  needs: readonly Need[]
+  needs: readonly Need[],
+  reader?: IntakeReader
 ): SuggestionGroup[] {
   const byStage = new Map<string, Suggestion[]>()
-  for (const { stage, item } of profileItems(profile, definition, needs)) {
+  for (const { stage, item } of profileItems(profile, definition, needs, reader)) {
     if (isDerivedClass(item)) continue
     byStage.set(stage, [...(byStage.get(stage) ?? []), item])
   }
@@ -176,8 +197,10 @@ export interface IntakeViewInput {
   unreadDocuments: number
   canDecide: boolean
   canComplete: boolean
+  start?: IntakeStart
   readingDocuments?: { readable: readonly ReadingDocument[]; unread: readonly ReadingDocument[] }
   applicableLaw?: ProjectLaw
+  reader?: IntakeReader
 }
 
 const iso = (value: Date | string | null | undefined): string | null =>
@@ -206,7 +229,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
   const { row, definition, needs } = input
   const lawWithheld = input.applicableLaw ? !gateNamesLaw(input.applicableLaw.gate) : false
   const profile = profileAsTheLawShows(input.profile, definition, input.applicableLaw?.gate ?? null)
-  const groups = suggestionGroups(profile, definition, needs)
+  const groups = suggestionGroups(profile, definition, needs, input.reader)
   const contradictions = contestedItems(profile, definition, needs)
   const questions = needs.filter((need) => need.decisive && need.state === 'open').slice(0, MAX_INTAKE_NEEDS)
   const openQuestions = needs
@@ -238,6 +261,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     locationRegister: locationRegisterFor({ profile, location: row.location ?? null, mode: row.mode, needs, records: input.records }),
     setupPublished: !setupUnpublished(profile, input.records),
     ...(row.setupStep ? { setupStep: row.setupStep } : {}),
+    ...(input.start ? { start: input.start } : {}),
     readingProgress: readingProgressOf(input),
   }
 }

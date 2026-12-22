@@ -112,7 +112,7 @@ const sheet = () => (
   />
 )
 
-const kept = () => useSetupProgressStore.getState().shown?.progress.step
+const kept = () => useSetupProgressStore.getState().published.p1?.step
 const rail = () => screen.getByRole('navigation', { name: 'Steps of the setup' })
 
 let pushState: ReturnType<typeof vi.spyOn>
@@ -125,8 +125,8 @@ beforeEach(() => {
     push(...args)
     address.notify()
   })
-  useSetupProgressStore.setState({ shown: null })
-  client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'questions' })
+  useSetupProgressStore.setState({ published: {} })
+  client.get.mockResolvedValue({ ...INTAKE_READY, mode: 'closing', setupStep: 'questions' })
   client.saveStep.mockImplementation(async (_project, step) => step)
 })
 

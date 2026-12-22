@@ -8,7 +8,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { findConversationStartedAt, findConversationTenancy } from '@/lib/conversations/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
-import { loadProjectPromptView } from '@/lib/project-profile/prompt-view'
+import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 import { resolveOrgInstructions } from '@/lib/org-instructions/service'
 import { buildMemoryDigests } from '@/lib/projects/memory-service'
 import { buildPersonalMemoryDigest } from '@/lib/personal-memory/service'
@@ -23,7 +23,7 @@ import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
 import { markAnswerRestrictedUse } from '@/lib/conversations/restricted-use-repository'
 import { getDb } from '@/lib/db'
-import { countPendingInboxItems, EVERY_INBOX_TYPE } from '@/lib/inbox/repository'
+import { countInboxBadge, EVERY_INBOX_TYPE } from '@/lib/inbox/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countActiveRunsInProject } from '@/lib/tasks/repository'
@@ -79,7 +79,7 @@ async function loadWorkspaceBlock(
   const { organizationId, projectId, conversationId, userId } = context
   const [project, inboxWaiting, activeRuns, proposals, officeConventions, openModels] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
-    advisory('count the inbox', () => countPendingInboxItems(organizationId, userId, EVERY_INBOX_TYPE)),
+    advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
       ? advisory('count the project runs', () => countActiveRunsInProject(projectId, organizationId))
       : Promise.resolve(null),
@@ -149,7 +149,7 @@ async function conversationDay(organizationId: string, conversationId: string | 
 
 async function checkAccess(session: AuthorizedSession, context: VerifiedRequestContext): Promise<ProjectAccess | null> {
   const { organizationId, projectId, conversationId } = context
-  const projectAccess = projectId ? await requireProjectAccess(session, projectId, CHAT_PERMISSIONS) : null
+  const projectAccess = projectId ? await requireProjectAccess(session, projectId, CHAT_PERMISSIONS, { unavailableWhenUnread: true }) : null
   if (conversationId) {
     const tenancy = await withPlatformAccess(
       'turn-context conversation existence probe; all access is checked before prompt reads',
@@ -157,7 +157,7 @@ async function checkAccess(session: AuthorizedSession, context: VerifiedRequestC
     )
     if (tenancy) {
       if (tenancy.organizationId !== organizationId || tenancy.deletedAt) throw new NotFoundError()
-      await requireResourceAccess(session, 'conversation', conversationId, 'viewer')
+      await requireResourceAccess(session, 'conversation', conversationId, 'viewer', { unavailableWhenUnread: true })
     }
   }
   return projectAccess

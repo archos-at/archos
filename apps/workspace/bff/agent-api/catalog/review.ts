@@ -476,7 +476,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Confirm or take back a revision link',
     description:
-      'States that this document replaces `older` (`linked: true`) or takes that link back (`linked: false`). ' +
+      'States that this document replaces `older` (`linked: true`) or refuses it for good (`linked: false`); with `reopen: true` too, the decision is undone and the pair asked about again. ' +
       'Both documents must be in the same collection and the caller needs write access.',
     method: 'PUT',
     path: '/api/documents/[id]/revision',
@@ -489,7 +489,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Find documents a new file could replace',
     description:
-      'For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.',
+      'For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. `unambiguous` is true only for a higher index in the name and one candidate; otherwise, as with a newer date alone, ask the person before linking. Read-only; feeds document-revision-change `act: link`.',
     method: 'POST',
     path: '/api/documents/revision-candidates',
     body: revisionCandidatesRequestSchema,

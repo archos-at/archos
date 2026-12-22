@@ -89,6 +89,8 @@ vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: cli
 
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
@@ -156,6 +158,15 @@ const openTurn = (events: WireEvent[]) => {
 
 const answered = wireEvents('turn-answered.jsonl')
 const CONVERSATION = answered[0]!.conversation_id
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -1092,6 +1103,42 @@ describe('steering the running turn', () => {
     vi.useRealTimers()
   })
 
+  describe('when another chat is open by the time the turn ends', () => {
+    const leaveUnread = async (request: { text: string; onLeftover?: (leftover: string) => void }) => {
+      const { result } = steering()
+      const own = socket()
+      act(() => void result.current.steer(request))
+      const elsewhere = conversationOf('s_elsewhere')
+      act(() => {
+        useChatStore.setState((state) => ({ conversations: [...state.conversations, elsewhere], currentConversation: elsewhere }))
+      })
+      act(() => own.options.onEvent(finished(2)))
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)))
+      const asked = (own.sent as unknown as Record<string, unknown>[]).filter((message) => message.type === 'user_message')
+      return { asked, stored: (id: string) => useChatStore.getState().conversations.find((c) => c.id === id)!.messages }
+    }
+    afterEach(() => vi.useRealTimers())
+
+    it('an unread note is asked in the chat it was written in', async () => {
+      vi.useFakeTimers()
+      const { asked, stored } = await leaveUnread({ text: 'und das Podest?' })
+
+      expect(stored('s_elsewhere')).toEqual([])
+      expect(stored(STEERED_CONVERSATION).map((message) => message.content)).toContain('und das Podest?')
+      expect(asked).toEqual([expect.objectContaining({ conversation_id: STEERED_CONVERSATION, text: 'und das Podest?' })])
+      expect(useChatStore.getState()).toMatchObject({ currentConversation: { id: 's_elsewhere' }, isLoading: false })
+    })
+
+    it('a note from a plan is asked there too, never through the plan’s way into the open chat', async () => {
+      vi.useFakeTimers()
+      const intoOpenChat = vi.fn()
+      const { asked } = await leaveUnread({ text: 'und diese Wand?', onLeftover: intoOpenChat })
+
+      expect(intoOpenChat).not.toHaveBeenCalled()
+      expect(asked).toEqual([expect.objectContaining({ conversation_id: STEERED_CONVERSATION, text: 'und diese Wand?' })])
+    })
+  })
+
   it('asks nothing again for a note the turn read', async () => {
     vi.useFakeTimers()
     const { result } = steering()
@@ -1410,6 +1457,21 @@ describe('the agent’s viewer actions', () => {
     expect(run.mock.calls.map(([call]) => call.tool_call_name)).toEqual(['highlight_passage'])
   })
 
+  it('offers the place instead of opening it when the answer lands while another chat is open (KAN-111)', async () => {
+    const turnId = ask()
+    const turn = retarget(recorded, VIEWER_CONVERSATION, turnId)
+
+    deliver(turn.slice(0, finishedAt))
+    useChatStore.setState({ currentConversation: conversationOf('another-chat') })
+    deliver(turn.slice(finishedAt))
+    await settle()
+
+    expect(run).not.toHaveBeenCalled()
+    expect(Object.values(useViewerActionStore.getState().entries)).toContainEqual(
+      expect.objectContaining({ status: 'offered', reason: 'elsewhere' })
+    )
+  })
+
   it('drops what the turn held when it fails', async () => {
     const turnId = ask()
     const turn = retarget(recorded, VIEWER_CONVERSATION, turnId)
@@ -1462,6 +1524,40 @@ describe('a message to people (the ruled send) stands at once, and goes again wh
       await sent
     })
     expect(messages()[0]!.addressees).toEqual({ agent: false, users: ['u2'] })
+  })
+
+  it.each([
+    ['connected', 'open'],
+    ['reconnecting', 'connecting'],
+  ] as const)('a message only to people reaches the agent as context of its own chat, also when another is open and its own is %s', async (_case, link) => {
+    const server = answer()
+    const { result } = open(fresh())
+    let sent!: Promise<unknown>
+    act(() => {
+      sent = result.current.sendMessage('Bitte prüfen', { awaitingHuman: true }) as Promise<unknown>
+    })
+    const id = messages()[0]!.id
+    status(link)
+    const elsewhere = conversationOf('s_elsewhere')
+    act(() => {
+      useChatStore.setState((state) => ({ conversations: [...state.conversations, elsewhere], currentConversation: elsewhere }))
+    })
+
+    await act(async () => {
+      await server.resolve(new Response(JSON.stringify({ id, addressees: { agent: false, users: ['u2'] } }), { status: 201 }))
+      await sent
+    })
+    act(() => useChatStore.setState((state) => ({ conversations: [...state.conversations] })))
+    const stillOwned = sockets.filter((each) => vi.mocked(each.close).mock.calls.length === 0)
+    act(() => {
+      for (const each of stillOwned) {
+        each.open = true
+        each.options.onStatus?.('open')
+      }
+    })
+
+    const context = sockets.flatMap((each) => each.sent as unknown as Record<string, unknown>[]).filter((message) => message.message_id === id)
+    expect(context).toEqual([expect.objectContaining({ conversation_id: 'ruled', text: 'Bitte prüfen' })])
   })
 
   it('the message is marked unsent until the server takes it; a message only to people settles the title at once', async () => {

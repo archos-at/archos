@@ -43,19 +43,40 @@ describe('liveLine', () => {
   test('once its call is under way, the line says what the call does, with the title it carries', () => {
     const steps = [
       retrieval(1, 'status.retrieval.read', {}),
-      storedStep({
-        id: 'action:1',
-        kind: 'action',
-        call_id: '1',
-        round: 1,
-        verb: 'read',
-        status: 'ok',
-        target: 'oib-rl-2-2023-text-80c174ce27a0.pdf',
-        title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
-        pages: '2',
-      }),
+      {
+        ...storedStep({
+          id: 'action:1',
+          kind: 'action',
+          call_id: '1',
+          round: 1,
+          verb: 'read',
+          status: 'running',
+          target: 'oib-rl-2-2023-text-80c174ce27a0.pdf',
+          title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
+          pages: '2',
+        }),
+        isComplete: false,
+      },
     ]
     expect(liveLine(steps, tDe, '')).toBe('Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S.\u00A02 …')
+  })
+
+  const call = (id: string, state: string, title: string) => ({
+    ...storedStep({ id: `action:${id}`, kind: 'action', call_id: id, round: 1, verb: 'read', status: state, target: `${title}.pdf`, title }),
+    isComplete: state !== 'running',
+  })
+
+  test('of parallel calls it names one that still runs, not the one that ended last', () => {
+    const steps = [call('1', 'running', 'OIB-Richtlinie 2'), call('2', 'ok', 'OIB-Richtlinie 4')]
+    expect(liveLine(steps, tDe, '')).toBe('Liest OIB-Richtlinie 2 …')
+  })
+
+  test('once every call ended it says the results are being weighed, until the next step says more', () => {
+    const steps = [retrieval(1, 'status.retrieval.read', {}), call('1', 'ok', 'OIB-Richtlinie 2')]
+    expect(liveLine(steps, tDe, '')).toBe('Wertet die Ergebnisse aus …')
+    expect(liveLine(steps, tEn, '')).toBe('Going through the results …')
+    const next = retrieval(2, 'status.retrieval.page', { document: 'OIB-Richtlinie 4' })
+    expect(liveLine([...steps, next], tDe, '')).toBe('Liest OIB-Richtlinie 4 …')
   })
 
   test('the newest phraseable step wins; a technical record says nothing', () => {

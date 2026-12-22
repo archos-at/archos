@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   CLIENT_CAPABILITIES_META_KEY,
   ProtocolError,
@@ -8,8 +9,9 @@ import {
   TRACEPARENT_META_KEY,
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { isTerminalAskState, type AskView } from '@/lib/agent-asks/ask-wire'
-import { TASKS_EXTENSION, askOperationsFor, detailedTaskOf, readTask, type AskOperations } from '../ask-calls'
+import { MEMBERSHIP_RETRY_MS, membershipNow } from '@/lib/auth/pinned-session'
+import { TASKS_EXTENSION, readDoorTask } from '../ask-calls'
+import type { DoorTask } from '../door-task'
 import type { AgentPrincipal } from '../principal'
 import type { McpCallContext } from '../telemetry'
 
@@ -34,8 +36,8 @@ export function asksForTasks(body: unknown): boolean {
   return message?.method === 'subscriptions/listen' && Array.isArray(message.params?.notifications?.taskIds)
 }
 
-function jsonRpcError(id: string | number | null, code: number, message: string, data?: unknown): Response {
-  return Response.json({ jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } }, { status: 200 })
+export function jsonRpcError(id: string | number | null, code: number, message: string, data?: unknown, status = 200): Response {
+  return Response.json({ jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } }, { status })
 }
 
 function declaresTasks(meta: Record<string, unknown> | undefined): boolean {
@@ -43,15 +45,9 @@ function declaresTasks(meta: Record<string, unknown> | undefined): boolean {
   return typeof capabilities?.extensions === 'object' && capabilities.extensions !== null && TASKS_EXTENSION in capabilities.extensions
 }
 
-interface Listener {
-  ctx: McpCallContext
-  ops: AskOperations
-}
-
-async function readable(listener: Listener, taskId: string, waitSeconds: number): Promise<{ view: AskView; task: object } | null> {
+async function readable(ctx: McpCallContext, taskId: string, waitSeconds: number, seen?: string): Promise<DoorTask | null> {
   try {
-    const read = await readTask(listener.ctx, listener.ops.get, taskId, waitSeconds)
-    return { view: read.view, task: detailedTaskOf(listener.ctx, listener.ops, read) }
+    return await readDoorTask(ctx, taskId, waitSeconds, seen)
   } catch (error) {
     if (error instanceof ProtocolError && error.code === ProtocolErrorCode.InvalidParams) return null
     throw error
@@ -72,41 +68,33 @@ export async function serveTaskListen(
   if (!declaresTasks(meta)) {
     return jsonRpcError(message.id, ProtocolErrorCode.MissingRequiredClientCapability, `Listening to tasks needs the ${TASKS_EXTENSION} extension.`, {
       requiredCapabilities: { extensions: { [TASKS_EXTENSION]: {} } },
-    })
+    }, 400)
   }
-  const ops = askOperationsFor(door.principal)
   const traceparent = meta?.[TRACEPARENT_META_KEY]
-  const listener: Listener | null = ops
-    ? {
-        ops,
-        ctx: {
-          principal: door.principal,
-          via: 'subscriptions/listen',
-          protocol: { era: 'modern', tasks: true, ...(typeof traceparent === 'string' ? { traceparent } : {}) },
-        },
-      }
-    : null
+  const ctx: McpCallContext = {
+    principal: door.principal,
+    via: 'subscriptions/listen',
+    protocol: { era: 'modern', tasks: true, ...(typeof traceparent === 'string' ? { traceparent } : {}) },
+  }
 
   const asked = [...new Set(message.params.notifications.taskIds)]
-  const first = new Map<string, { view: AskView; task: object }>()
+  const first = new Map<string, DoorTask>()
   try {
-    if (listener) {
-      for (const taskId of asked) {
-        const read = await readable(listener, taskId, 0)
-        if (read) first.set(taskId, read)
-      }
+    for (const taskId of asked) {
+      const read = await readable(ctx, taskId, 0)
+      if (read) first.set(taskId, read)
     }
   } catch (error) {
     onerror(error instanceof Error ? error : new Error(String(error)))
-    return jsonRpcError(message.id, ProtocolErrorCode.InternalError, 'The asks could not be read; listen again.')
+    return jsonRpcError(message.id, ProtocolErrorCode.InternalError, 'The tasks could not be read; listen again.')
   }
-  return streamTasks(message.id, listener, first, signal, onerror)
+  return streamTasks(message.id, ctx, first, signal, onerror)
 }
 
 function streamTasks(
   subscriptionId: string | number,
-  listener: Listener | null,
-  first: Map<string, { view: AskView; task: object }>,
+  ctx: McpCallContext,
+  first: Map<string, DoorTask>,
   signal: AbortSignal,
   onerror: (error: Error) => void,
 ): Response {
@@ -139,34 +127,40 @@ function streamTasks(
   }
   const onAbort = () => close(false)
 
-  async function follow(taskId: string, start: { view: AskView }): Promise<boolean> {
-    let last = start.view
-    while (!closed && !isTerminalAskState(last.state)) {
-      const next = await readable(listener!, taskId, TASK_FOLLOW_WAIT_SECONDS)
+  async function follow(taskId: string, start: DoorTask): Promise<boolean> {
+    let last = start
+    while (!closed && !last.ended) {
+      const next = await readable(ctx, taskId, TASK_FOLLOW_WAIT_SECONDS, last.task.lastUpdatedAt)
       if (!next || closed) return false
-      if (next.view.state !== last.state || next.view.updatedAt !== last.updatedAt) notify(next.task)
-      last = next.view
+      const membership = await membershipNow(ctx.principal.session)
+      if (membership === 'left') return false
+      if (membership === 'unknown') {
+        await sleep(MEMBERSHIP_RETRY_MS)
+        continue
+      }
+      if (next.ended !== last.ended || next.task.statusMessage !== last.task.statusMessage || next.task.lastUpdatedAt !== last.task.lastUpdatedAt) notify(next.task)
+      last = next
     }
-    return isTerminalAskState(last.state)
+    return last.ended
   }
 
   const body = new ReadableStream<Uint8Array>({
     start(streamController) {
       controller = streamController
       send({ method: 'notifications/subscriptions/acknowledged', params: { notifications: { taskIds: [...first.keys()] }, _meta: stamp } })
-      if (first.size === 0 || !listener) {
+      if (first.size === 0) {
         close(true)
         return
       }
       for (const read of first.values()) notify(read.task)
       keepAlive = setInterval(() => write(': keepalive\n\n'), TASK_LISTEN_KEEP_ALIVE_MS)
-      const followed = [...first.entries()].map(([taskId, read]) => follow(taskId, read))
-      void Promise.allSettled(followed).then((outcomes) => {
-        for (const outcome of outcomes) {
-          if (outcome.status === 'rejected') onerror(outcome.reason instanceof Error ? outcome.reason : new Error(String(outcome.reason)))
-        }
-        close(outcomes.every((outcome) => outcome.status === 'fulfilled' && outcome.value))
-      })
+      void Promise.all([...first.entries()].map(([taskId, read]) => follow(taskId, read))).then(
+        (ended) => close(ended.every(Boolean)),
+        (error: unknown) => {
+          onerror(error instanceof Error ? error : new Error(String(error)))
+          close(false)
+        },
+      )
     },
     cancel() {
       close(false)

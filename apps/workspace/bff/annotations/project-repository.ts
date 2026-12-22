@@ -1,9 +1,10 @@
 import 'server-only'
-import { and, asc, eq, gte, inArray, lt, lte, not, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, lte, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { anmerkungRows, documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents, type Document } from '@/lib/db/schema/documents'
+import { isNotTrue } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { projectShelf, shelfDocumentWhere } from '@/lib/documents/shelf'
@@ -98,7 +99,7 @@ export async function selectionReachesRestrictedDocuments(
   const db = getDb()
   const restricted = or(
     ...(query.restrictedFolderIds.length > 0 ? [inArray(documents.folderId, [...query.restrictedFolderIds])] : []),
-    not(documentVisibleTo(SCREENED_ONLY) ?? sql`true`)
+    isNotTrue(documentVisibleTo(SCREENED_ONLY) ?? sql`true`)
   )
   const rows = await withTenant({ organizationId }, () =>
     db
@@ -109,6 +110,18 @@ export async function selectionReachesRestrictedDocuments(
       .limit(1)
   )
   return rows.length > 0
+}
+
+export async function countProjectAnnotations(organizationId: string, projectId: string, query: SelectionQuery): Promise<number> {
+  const db = getDb()
+  const [row] = await withTenant({ organizationId }, () =>
+    db
+      .select({ count: sql<number | string>`count(*)` })
+      .from(documentAnnotations)
+      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .where(and(...selectionWhere(organizationId, projectId, query)))
+  )
+  return Number(row?.count ?? 0)
 }
 
 export async function listProjectAnnotationPage(

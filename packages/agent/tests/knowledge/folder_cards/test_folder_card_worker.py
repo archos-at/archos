@@ -99,14 +99,6 @@ class TestHooks:
 
         assert _paths() == []
 
-    def test_the_env_var_is_no_longer_read(self, agent_db, folder_cards_flag, monkeypatch):
-        monkeypatch.setenv("FOLDER_CARDS", "on")
-        folder_cards_flag.off(ORG)
-
-        _file("Bescheid.pdf", "Behörde")
-
-        assert _paths() == []
-
 
 def _run(llm, **kwargs):
     return worker.build_collection("proj", ORG, llm=llm, **kwargs)
@@ -418,6 +410,38 @@ class TestReconcile:
         assert marked == 2
         assert _paths() == ["Gutachten", "Gutachten/Behörde"]
         assert queue.collections_due_for_reconcile(worker.RECONCILE_EVERY_SECONDS) == []
+
+
+class TestAFailedRead:
+    @pytest.fixture
+    def unreadable(self, monkeypatch):
+        from agent.knowledge.document_metadata_store import DocumentMetadataStore
+
+        def _down(*_args):
+            raise RuntimeError("database is down")
+
+        return lambda: monkeypatch.setattr(DocumentMetadataStore, "_row_to_document", _down)
+
+    async def test_a_build_deletes_no_card(self, project, unreadable):
+        await _run(FakeModel(_abstracts))
+        cards = dict(project.cards)
+        queue.mark("proj", ["Gutachten"], ORG)
+        unreadable()
+
+        with pytest.raises(RuntimeError, match="database is down"):
+            await _run(FakeModel(_abstracts))
+
+        assert cards and project.cards == cards
+        assert "Gutachten" in _paths()
+
+    async def test_a_reconcile_marks_no_folder_for_deletion(self, project, unreadable):
+        await _run(FakeModel(_abstracts))
+        unreadable()
+
+        with pytest.raises(RuntimeError, match="database is down"):
+            worker.reconcile_collection("proj", ORG)
+
+        assert _paths() == []
 
 
 class TestTheQdrantPoint:

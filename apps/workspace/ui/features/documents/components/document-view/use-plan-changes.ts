@@ -15,6 +15,7 @@ import {
   type ChangePage,
   type ComparedSummary,
 } from '../../lib/revision-change-list'
+import { isSettlingStatus } from '../document-status'
 import type { PlanMarks } from './use-plan-marks'
 
 /** How the change list came up: pressed open, or under a change mark pressed on the plan. */
@@ -47,6 +48,7 @@ export function usePlanChanges({
   linkedMark,
   linkedChanges,
   replaced,
+  fileStatus,
   beforeOpen,
   rooms,
 }: {
@@ -57,6 +59,7 @@ export function usePlanChanges({
   linkedMark: string | null
   linkedChanges: boolean
   replaced: boolean
+  fileStatus: string | null
   beforeOpen: () => void
 }): PlanChanges {
   const [listFrom, setListFrom] = useState<ListFrom | null>(null)
@@ -80,13 +83,22 @@ export function usePlanChanges({
   const newest = !replaced && review.revisions.isCurrent
   const response = review.revisionChanges.changes
   const pages = useMemo(() => (newest && response ? placedPages(changePages(response), rooms) : NO_PAGES), [newest, response, rooms])
-  const awaiting = newest && review.revisionChanges.awaiting
-  const overdue = newest && review.revisionChanges.overdue
+  const { awaiting } = review.revisionChanges
+  const { overdue, reading, state, refresh } = review.revisionChanges
+  const settling = isSettlingStatus(fileStatus)
+  const wasSettling = useRef(settling)
+  useEffect(() => {
+    if (wasSettling.current && !settling) void refresh().catch(() => {})
+    wasSettling.current = settling
+  }, [settling, refresh])
+  const unread = fileStatus === 'failed'
   const summary = useMemo(() => {
-    const compared = comparedSummary(pages)
-    if (overdue && (compared.state === 'none' || compared.state === 'pending')) return { ...compared, state: 'notCompared' as const }
-    return awaiting && compared.state === 'none' ? { ...compared, state: 'pending' as const } : compared
-  }, [pages, awaiting, overdue])
+    const compared = comparedSummary(pages, response?.pagesCut)
+    if (!newest) return compared
+    if (overdue || (awaiting && unread)) return { ...compared, state: 'notCompared' as const }
+    if (awaiting) return { ...compared, state: reading ? ('reading' as const) : ('pending' as const) }
+    return state === 'pending' ? { ...compared, state: 'pending' as const } : compared
+  }, [pages, response?.pagesCut, newest, overdue, awaiting, unread, reading, state])
   const changes = useMemo(() => listedChanges(pages), [pages])
   const selected = changes.find((change) => change.id === selectedId) ?? null
   const carried = useMemo(() => (newest ? carriedHere(review.annotations) : []), [newest, review.annotations])

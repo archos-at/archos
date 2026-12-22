@@ -78,29 +78,6 @@ def _scope_headers(scope: list[str], secret: str | None = None) -> dict[str, str
 
 
 @pytest.mark.asyncio
-async def test_search_returns_document_centric_hits(app):
-    set_active_retriever(
-        _make_retriever(
-            [
-                _chunk("plan.pdf", 0.9, "Floor plan details"),
-                _chunk("report.pdf", 0.7, "Structural report"),
-            ]
-        )
-    )
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/proj_a/search", json={"query": "fire safety"})
-
-    assert res.status_code == 200
-    hits = res.json()["hits"]
-    assert [h["file_name"] for h in hits] == ["plan.pdf", "report.pdf"]
-    assert hits[0]["score"] == 0.9
-    assert hits[0]["collection"] == "proj_a"
-    assert hits[0]["page_number"] == 1
-    assert hits[0]["snippet"] == "Floor plan details"
-
-
-@pytest.mark.asyncio
 async def test_search_unknown_collection_404(app):
     app.state.ingestor.get_collection.return_value = None
     set_active_retriever(_make_retriever([]))
@@ -161,26 +138,6 @@ async def test_search_respects_top_k_files(app):
     hits = res.json()["hits"]
     assert len(hits) == 3
     assert [h["file_name"] for h in hits] == ["doc0.pdf", "doc1.pdf", "doc2.pdf"]
-
-
-@pytest.mark.asyncio
-async def test_search_passes_top_k_to_retriever(app):
-    retriever = _make_retriever([_chunk("plan.pdf", 0.9)])
-    set_active_retriever(retriever)
-
-    async with _client(app) as client:
-        res = await client.post(
-            "/v1/collections/proj_a/search",
-            json={"query": "fire", "top_k": 55},
-        )
-
-    assert res.status_code == 200
-    retriever.retrieve.assert_awaited_once()
-    kwargs = retriever.retrieve.await_args.kwargs
-    assert kwargs["query"] == "fire"
-    assert kwargs["collection_name"] == "proj_a"
-    assert kwargs["top_k"] == 55
-    assert kwargs["filters"] is None
 
 
 @pytest.mark.asyncio

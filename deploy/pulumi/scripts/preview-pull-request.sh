@@ -42,7 +42,7 @@ set_if grid-oib:posthogReleaseId "$release"
 
 if ! pulumi preview --policy-pack ./policy --json > .plan.json; then
   echo "::error::pulumi preview failed; the text run below names the reason"
-  pulumi preview --policy-pack ./policy || true
+  ./scripts/run-explained.sh pulumi preview --policy-pack ./policy || true
   exit 1
 fi
 node scripts/validate-crs.mjs .plan.json

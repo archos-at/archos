@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
 import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recorder'
+import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
 import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
@@ -33,10 +34,12 @@ export default async function AppShellLayout({
     <AppShellChrome
       projects={chrome.projects}
       projectActivity={chrome.projectActivity}
+      openSetups={chrome.openSetups}
       projectOverviewAfter={<RecentlyDeleted canManageCompliance={chrome.navFlags.canManageCompliance} />}
       phoneMenuMark={<PhoneMenuMark canAccessInbox={chrome.navFlags.canAccessInbox} />}
       user={chrome.user}
       organizationName={chrome.organizationName}
+      officeCountry={chrome.officeCountry}
       authRequired={chrome.authRequired}
       organizations={chrome.organizations}
       canManageOrganization={chrome.navFlags.canManageOrganization}
@@ -61,7 +64,7 @@ export default async function AppShellLayout({
       <main
         id="main-content"
         tabIndex={-1}
-        className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none max-md:pt-[var(--phone-main-top,0px)]"
+        className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
       >
         <RouteFocus />
         <MainScrollMemory />
@@ -70,6 +73,7 @@ export default async function AppShellLayout({
       {/* The newest weekly summary, once (ADR-0156): inside the chrome, so it can wait out a tour. */}
       <WhatsNewNoticeInShell state={chrome.whatsNew} />
       <ChatResumeRecorder />
+      <WaitingTextField />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </ShellNormDialog>

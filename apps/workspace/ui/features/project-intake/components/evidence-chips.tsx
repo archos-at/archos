@@ -46,9 +46,11 @@ export function EvidenceChips({
   className?: string
 }): JSX.Element | null {
   if (evidence.length === 0) return null
+  const found = evidence.filter((entry) => entry.kind !== 'person')
+  const shown = found.length > 0 ? found : evidence
   return (
     <ul className={cn('flex min-w-0 flex-wrap gap-1.5', className)} data-testid="evidence-chips">
-      {evidence.map((entry, index) => (
+      {shown.map((entry, index) => (
         <li key={`${entry.kind}-${index}`} className="min-w-0 max-w-full">
           <EvidenceChip evidence={entry} />
         </li>

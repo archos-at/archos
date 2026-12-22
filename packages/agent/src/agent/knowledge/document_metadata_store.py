@@ -379,6 +379,19 @@ class DocumentMetadataStore:
             self, collection, filename, older, document_id=document_id, older_id=older_id
         )
 
+    def reopen_revision_suggestion(
+        self,
+        collection: str,
+        filename: str,
+        older: str,
+        *,
+        document_id: str | None = None,
+        older_id: str | None = None,
+    ) -> bool:
+        return revisions_impl.reopen_revision_suggestion(
+            self, collection, filename, older, document_id=document_id, older_id=older_id
+        )
+
     def _rewrite_suggestion(
         self,
         collection: str,

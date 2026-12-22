@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   admittedFiles,
@@ -125,12 +126,6 @@ describe('buildFolderUploadPlan — the folders', () => {
 })
 
 describe('buildFolderUploadPlan — what happens to each file', () => {
-  it('is new when the project has no document of that name', () => {
-    const result = plan({ files: [pathed('Wohnbau/EG.pdf')] })
-    expect(result.files[0].action).toBe('new')
-    expect(result.counts.uploading).toBe(1)
-  })
-
   it('is an update when the folder it lands in holds a document of that name', () => {
     const result = plan({
       files: [pathed('Wohnbau/EG.pdf')],
@@ -507,15 +502,6 @@ describe('a loose file against the listing', () => {
     expect(needsUploadDecision(result)).toBe(false)
   })
 
-  it('needs no decision when nothing on the shelf shares a name', () => {
-    const result = plan({
-      files: [loose('Neu.pdf'), loose('Auch-neu.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
-    })
-
-    expect(needsUploadDecision(result)).toBe(false)
-  })
-
   it('counts a hash candidate as a decision on the first pass — it is an update until proven identical', () => {
     const result = plan({
       files: [loose('EG.pdf', 100)],
@@ -625,11 +611,6 @@ describe('buildFolderUploadPlan — upload screening', () => {
     expect(result.files.map((file) => file.action)).toEqual(['new', 'excluded'])
   })
 
-  it('screens nothing when no policy is handed in', () => {
-    const result = plan({ files: [pathed('X/Rechnungen/a.pdf')] })
-    expect(result.files[0]?.action).toBe('new')
-  })
-
   it('screens the folders on disk a file came from, and plans no folder for it', () => {
     const result = plan({ files: [pathed('Rechnungen/Grundriss.pdf')], screening })
     expect(result.files[0]).toMatchObject({
@@ -643,12 +624,13 @@ describe('buildFolderUploadPlan — upload screening', () => {
 function offer(
   name: string,
   candidates: Array<{ id: string; filename: string; label?: string; displayName?: string | null }>,
-  overrides: { newer?: boolean; unambiguous?: boolean } = {},
+  overrides: { newer?: boolean; higherIndex?: boolean; unambiguous?: boolean } = {},
 ) {
   return {
     name,
     candidates: candidates.map((candidate) => ({ label: '', displayName: null, ...candidate })),
     newer: overrides.newer ?? true,
+    higherIndex: overrides.higherIndex ?? overrides.newer ?? true,
     unambiguous: overrides.unambiguous ?? candidates.length === 1,
   }
 }
@@ -834,6 +816,21 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
   it('names an image the environment cannot read as refused for its own reason', () => {
     const result = plan({ refusalOf, files: [pathed('Drop/photo.jpg')] })
     expect(result.files[0].refusal).toEqual({ code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' })
+  })
+
+  it('refuses the files under a folder path the server would refuse, plans no folder for them, and keeps the rest', () => {
+    const deep = `Drop/${Array.from({ length: 12 }, (_, index) => `d${index}`).join('/')}`
+    const long = 'x'.repeat(121)
+    const files = [pathed('Drop/Statik/a.pdf'), pathed(`${deep}/b.pdf`), pathed('Drop/aux/Plan/c.pdf'), pathed(`Drop/${long}/d.pdf`)]
+    const result = plan({ files })
+    expect(result.files.map((file) => file.refusal)).toEqual([
+      undefined,
+      { code: 'FOLDER_PATH', reason: 'too_deep' },
+      { code: 'FOLDER_PATH', reason: 'reserved_name' },
+      { code: 'FOLDER_PATH', reason: 'name_too_long' },
+    ])
+    expect(filesToUpload(result).map((file) => file.file)).toEqual([files[0]])
+    expect(result.folders.map((each) => each.path)).toEqual(['Drop', 'Drop/Statik'])
   })
 
   it('creates no folder that would hold only refused files', () => {

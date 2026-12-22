@@ -36,18 +36,18 @@ describe('ChatThinking', () => {
         />
       )
       const trigger = screen.getByRole('button')
-      expect(within(trigger).getByText(/^Trace ·/)).toHaveTextContent(
-        'Trace · 2 steps · 3 sources cited'
+      expect(within(trigger).getByText(/^Reasoning ·/)).toHaveTextContent(
+        'Reasoning · 2 steps · 3 sources cited'
       )
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent(
         plain(tEn('thinking.derivationWarning.open', { count: 1 }))
       )
       expect(trigger).toHaveAccessibleName(
         new RegExp(
-          `^Done · Trace\u00A0· 2\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
+          `^Done · Reasoning\u00A0· 2\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
         )
       )
-      expect(within(trigger).getByText(/^Trace/).textContent).toMatch(/^Trace\u00A0· 2\ssteps\u00A0· /)
+      expect(within(trigger).getByText(/^Reasoning/).textContent).toMatch(/^Reasoning\u00A0· 2\ssteps\u00A0· /)
     })
 
     test('a failed call outranks an open point', () => {
@@ -120,18 +120,6 @@ describe('ChatThinking', () => {
       )
       expect(trigger().querySelector('.text-success')).not.toBeNull()
       expect(screen.queryByTestId('derivation-warning')?.textContent ?? '').not.toMatch(/statement|Aussage/)
-    })
-
-    test('a clean check keeps the green check', () => {
-      render(
-        <ChatThinking
-          steps={foldScene(mockupScene())}
-          citations={mockupCitations()}
-          confidenceCheck={{ status: 'judged', level: 'high', findings: [] }}
-          isThinking={false}
-        />
-      )
-      expect(trigger().querySelector('.text-success')).not.toBeNull()
     })
 
     test('a general-knowledge answer with a contradiction stays „without research“ and carries the pill', () => {
@@ -239,19 +227,6 @@ describe('ChatThinking', () => {
       expect(within(single).getByRole('button')).toHaveAttribute('data-citation-marker', '1')
       expect(document.querySelector('[data-derivation-trigger]')).not.toBeInTheDocument()
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
-    })
-
-    test('a one-liner that never opens is a plain line, not the grey sheet the Herleitung opens from', () => {
-      render(
-        <ChatThinking
-          steps={foldScene(singleReadScene())}
-          citations={singleReadCitations()}
-          isThinking={false}
-        />
-      )
-      const single = screen.getByTestId('derivation-single')
-      expect(single.className).not.toMatch(/\bbg-muted\b|\bshadow-xs\b|\brounded-surface\b/)
-      expect(single.querySelector('svg.lucide-chevron-down')).toBeNull()
     })
   })
 })

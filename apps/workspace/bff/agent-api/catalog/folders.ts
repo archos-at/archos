@@ -52,7 +52,7 @@ export const foldersOperations = [
     summary: 'List a project’s folders',
     description:
       "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and " +
-      "the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. " +
+      "the person's own access, plus `rootAccess`. `counts: true` (project folders only) adds each folder's `documentCount` and `rootDocumentCount`. " +
       'Folder ids feed folder-change and `folderId` of document-list.',
     method: 'GET',
     path: '/api/projects/[id]/folders',
@@ -423,7 +423,8 @@ export const foldersOperations = [
     description:
       "The project's open items: the live annotations across every document the person may see, a " +
       'page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), ' +
-      '`due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`).',
+      '`due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`). ' +
+      'The first page also carries `issues`: the open points handed over from an answer, on no document.',
     method: 'GET',
     path: '/api/projects/[id]/annotations',
     params: projectParams,

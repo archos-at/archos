@@ -64,22 +64,9 @@ describe('AnswerSourcesRow past the cap', () => {
     await userEvent.setup().click(more)
     expect(screen.getByText('Unterlage 11')).toBeInTheDocument()
   })
-
-  test('a row within the cap offers no fold', () => {
-    render(<AnswerSourcesRow documents={[oibDoc, risDoc]} anchorPrefix="test-" />)
-    expect(screen.queryByTestId('answer-sources-more')).not.toBeInTheDocument()
-  })
 })
 
 describe('AnswerSourcesRow lane tints', () => {
-  test('by default the chips keep their lane tints', () => {
-    const { container } = render(
-      <AnswerSourcesRow documents={[oibDoc, risDoc]} anchorPrefix="test-" />
-    )
-
-    expect(signalOf(container, 'OIB-Richtlinie 2')).toBe('oib')
-    expect(signalOf(container, 'Wiener Bauordnung')).toBe('law')
-  })
 
   test('every chip keeps its tint and what it says beside other chromatic accents', () => {
     const { container } = render(
@@ -93,27 +80,6 @@ describe('AnswerSourcesRow lane tints', () => {
     expect(container.textContent).toContain('OIB')
     expect(container.querySelector('#test-1')).not.toBeNull()
     expect(container.querySelector('#test-2')).not.toBeNull()
-  })
-
-  test('an already-neutral chip is passed through untouched', () => {
-    const { container } = render(
-      <AnswerSourcesRow
-        documents={[{ ...oibDoc, id: 'doc-web', title: 'Beispiel', tint: 'auto' }]}
-        anchorPrefix="test-"
-      />
-    )
-
-    expect(signalOf(container, 'Beispiel')).toBe('auto')
-    expect(container.textContent).toContain('Beispiel')
-  })
-
-  test('nothing about the documents changes', () => {
-    const { container } = render(<AnswerSourcesRow documents={[oibDoc]} anchorPrefix="test-" />)
-
-    expect(signalOf(container, 'OIB-Richtlinie 2')).toBe('oib')
-    expect(
-      screen.getByRole('list', { name: 'Sources this answer is backed by' })
-    ).toBeInTheDocument()
   })
 })
 

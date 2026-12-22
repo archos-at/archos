@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { I18nProvider } from '@/i18n'
+import { useProjectOverview } from './project-overview-entry'
 import { ProjectSwitcher } from './project-switcher'
 import { RECENT_PROJECTS_STORAGE_KEY } from './recent-projects'
-import { useProjectOverview } from './project-overview-entry'
 
 const push = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -31,10 +31,8 @@ beforeEach(() => window.history.replaceState(null, '', '/'))
 const selector = (): HTMLElement => document.querySelector<HTMLElement>('[data-project-selector]')!
 
 describe('the project selector is one press', () => {
-  test('icon rail: the same press as a 36px tile of the initials, the one place they stand', () => {
+  test('the icon rail still names the project to a screen reader', () => {
     show(true)
-    expect(selector()).toHaveClass('bg-sheet', 'shadow-press', 'size-9')
-    expect(selector().querySelector('[data-slot="project-initials"]')).toHaveTextContent('WS')
     expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
   })
 
@@ -56,6 +54,13 @@ describe('the project selector is one press', () => {
     useProjectOverview.getState().setOpen(false)
   })
 
+  test('the menu names itself, so a screen reader says what opened', async () => {
+    const user = userEvent.setup()
+    show()
+    await user.click(selector())
+    expect(await screen.findByRole('dialog', { name: 'Switch project' })).toBeInTheDocument()
+  })
+
   test('choosing the current project only closes the menu; its gear alone opens the project settings', async () => {
     const user = userEvent.setup()
     show()
@@ -64,13 +69,27 @@ describe('the project selector is one press', () => {
     const gear = await screen.findByRole('link', { name: 'Project settings of Wohnbau Seestadt Baufeld D12' })
     expect(gear).toHaveAttribute('href', '/app/projects/p-1/settings')
     expect(gear).toHaveAttribute('title', 'Project settings')
-    expect(within(screen.getByRole('option', { name: /Wohnbau Seestadt/ })).getByRole('link')).toBe(gear)
-    await user.click(screen.getByRole('option', { name: /Wohnbau Seestadt/ }))
+    expect(within(screen.getByRole('row', { name: /Wohnbau Seestadt/ })).getByRole('link')).toBe(gear)
+    await user.click(screen.getByRole('row', { name: /Wohnbau Seestadt/ }))
     expect(push).not.toHaveBeenCalled()
     expect(screen.queryByTestId('project-switcher-menu')).not.toBeInTheDocument()
     await user.click(selector())
-    await user.click(await screen.findByRole('option', { name: 'Sanierung Amtshaus Favoriten' }))
+    await user.click(await screen.findByRole('row', { name: 'Sanierung Amtshaus Favoriten' }))
     expect(push).toHaveBeenLastCalledWith('/app/projects/p-2/chat')
+  })
+
+  test('by keyboard, Tab goes from the search to the settings of the project under the cursor', async () => {
+    const user = userEvent.setup()
+    show()
+    push.mockClear()
+    await user.click(selector())
+    await user.keyboard('{ArrowDown}{Tab}')
+    const gear = screen.getByRole('link', { name: 'Project settings of Sanierung Amtshaus Favoriten' })
+    expect(gear).toHaveFocus()
+    expect(gear.closest('[role="gridcell"]')?.closest('[role="row"]')).toHaveAttribute('aria-selected', 'true')
+    expect(gear.closest('[role="option"]')).toBeNull()
+    await user.keyboard('{ArrowUp}')
+    expect(screen.getByTestId('project-switcher-search')).toHaveFocus()
   })
 
   test('switching keeps the section the person is in, without what belongs to the project left', async () => {
@@ -79,7 +98,7 @@ describe('the project selector is one press', () => {
     show()
     push.mockClear()
     await user.click(selector())
-    await user.click(await screen.findByRole('option', { name: 'Sanierung Amtshaus Favoriten' }))
+    await user.click(await screen.findByRole('row', { name: 'Sanierung Amtshaus Favoriten' }))
     expect(push).toHaveBeenLastCalledWith('/app/projects/p-2/files/mail')
   })
 
@@ -126,7 +145,7 @@ describe('the project selector lists the projects last worked in', () => {
     )
   const projectOptions = (menu: HTMLElement): string[] =>
     within(menu)
-      .getAllByRole('option')
+      .getAllByRole('row')
       .filter((option) => option.dataset.testid !== 'project-switcher-show-all')
       .map((option) => option.textContent ?? '')
 
@@ -159,7 +178,7 @@ describe('the project selector lists the projects last worked in', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
     expect(projectOptions(menu)).toHaveLength(9)
     expect(within(menu).queryByTestId('project-switcher-show-all')).not.toBeInTheDocument()
-    expect(within(menu).getByRole('option', { name: /Projekt 4/ })).toHaveAttribute('aria-selected', 'true')
+    expect(within(menu).getByRole('row', { name: /Projekt 4/ })).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{Enter}')
     expect(push).toHaveBeenLastCalledWith('/app/projects/m-4/chat')
   })

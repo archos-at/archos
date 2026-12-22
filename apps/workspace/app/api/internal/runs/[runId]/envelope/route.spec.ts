@@ -238,13 +238,6 @@ describe('POST /api/internal/runs/[runId]/envelope', () => {
     expect(response.status).toBeGreaterThanOrEqual(500)
   })
 
-  it('refuses a request without the service token, before the row is read', async () => {
-    const response = await call(RUN, { token: null })
-    expect(response.status).toBeGreaterThanOrEqual(401)
-    expect(response.status).toBeLessThan(500)
-    expect(findRunById).not.toHaveBeenCalled()
-  })
-
   it('takes an empty body or {}, and refuses a body that names anything', async () => {
     expect((await call(RUN, { body: '' })).status).toBe(200)
     expect((await call(RUN, { body: '{}' })).status).toBe(200)

@@ -10,13 +10,12 @@ import pytest
 from jsonschema import Draft202012Validator
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import answer_checks  # noqa: E402
 import run_record  # noqa: E402
 import suite  # noqa: E402
 import suite_fixtures  # noqa: E402
-import suite_report  # noqa: E402
 from fixture_bff import FixtureBFF  # noqa: E402
 from fixture_bff import FixtureOffice  # noqa: E402
 
@@ -275,9 +274,6 @@ class TestTheSearchRanksByMeaning:
         assert permits[0]["fileName"] == "MA37_Nachforderung_Druckbelueftung.pdf"
         assert permits[0]["requirements"][0]["content"].startswith("Für das Sicherheitstreppenhaus")
 
-    def test_a_scenario_without_the_projects_has_no_permit_of_them(self):
-        assert FixtureOffice(scenario="leeres-buero").search({"query": "Druckbelüftung"})["permits"] == []
-
     def test_an_embedder_that_fails_leaves_the_token_channel(self):
         office = FixtureOffice(embed=lambda texts: None)
 
@@ -295,20 +291,6 @@ class TestTheSearchRanksByMeaning:
     def test_an_unknown_scenario_is_refused_rather_than_answered_from_the_default(self):
         with pytest.raises(KeyError):
             FixtureOffice(scenario="nirgendwo")
-
-    def test_the_report_scores_held_out_and_each_scenario_apart(self):
-        runs = [
-            run_record.Run(question_id="a", run=1, checks={"cites:Baden": True}),
-            run_record.Run(
-                question_id="b", run=1, checks={"cites:Baden": False}, holdout=True, scenario="wien-bestand"
-            ),
-        ]
-
-        lines = suite_report.split_lines(runs)
-
-        assert "**Tuned questions** (1 runs):" in lines and "**Held-out questions** (1 runs):" in lines
-        assert "**Scenario `wien-bestand`** (1 runs):" in lines
-        assert suite_report.split_lines([run_record.Run(question_id="a", run=1)]) == []
 
 
 def test_every_question_says_whether_it_expects_a_lookup():
@@ -388,34 +370,6 @@ class TestTheChecks:
 
         assert checks == {"says_none": False}
         assert asked == [] and run.signals == []
-
-    def test_the_report_shows_caveat_and_how_many_meaning_checks_the_judge_could_not_answer(self):
-        runs = [
-            run_record.Run(question_id="a", run=1, checks={"says_none": True, "looked_up": True}),
-            run_record.Run(
-                question_id="b", run=1, checks={"says_none": False}, signals=["judge_unavailable:says_none"]
-            ),
-            run_record.Run(question_id="c", run=1, checks={"caveat": True}),
-            run_record.Run(question_id="d", run=1, checks={"caveat": False}, signals=["judge_unavailable:caveat"]),
-        ]
-
-        assert suite_report.aggregate_lines(runs) == [
-            "- `caveat`: 1/2",
-            "- `looked_up`: 1/1",
-            "- `says_none`: 1/2",
-            "- judge could not answer: 2 of 4 meaning checks (says_none 1, caveat 1)",
-        ]
-        assert suite_report.aggregate_lines([run_record.Run(question_id="a", run=1, checks={"looked_up": True})]) == [
-            "- `looked_up`: 1/1"
-        ]
-
-    def test_the_report_counts_each_kind_of_check_over_every_run(self):
-        runs = [
-            run_record.Run(question_id="a", run=1, checks={"looked_up": True, "cites:Baden": True}),
-            run_record.Run(question_id="b", run=1, checks={"looked_up": False, "cites:Mödling": True}),
-        ]
-
-        assert suite_report.aggregate_lines(runs) == ["- `cites`: 2/2", "- `looked_up`: 1/2"]
 
 
 def test_a_lookup_counts_for_the_run_it_served_however_it_was_asked_for(tmp_path):
@@ -595,21 +549,6 @@ def _inverted(real):
 
 
 class TestTheFixtureOfficeIsLargeEnoughToTestRanking:
-    def test_the_office_holds_enough_projects_and_passages_that_a_search_must_choose(self):
-        office = FixtureOffice()
-        documents = [d for project in office.projects.values() for d in project["documents"]]
-
-        assert len(office.projects) >= 20 and len(documents) >= 70
-        first_page = office.search({"query": "Auflagen", "scope": "similar"})
-        assert first_page["projectsSearched"] == 8 and first_page["nextOffset"] == 8
-
-    def test_the_first_page_alone_holds_far_more_passages_than_a_search_returns(self):
-        for scenario in ("default", "wien-bestand"):
-            office = FixtureOffice(scenario=scenario)
-            page = [office.projects[pid] for pid in office.rendered["similarOrder"][:8]]
-
-            assert sum(len(project["documents"]) for project in page) >= 3 * 10, scenario
-
     def test_every_question_with_a_lookup_and_a_project_names_its_evidence(self):
         needing = {
             q["id"]

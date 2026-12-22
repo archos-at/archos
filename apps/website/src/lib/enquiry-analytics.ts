@@ -14,7 +14,7 @@ export interface EnquiryReport {
 
 type Env = Record<string, string | undefined>;
 
-/** Personless and without anything the visitor typed: the property rules of docs/observability/posthog-events.md. */
+/** Personless and without anything the visitor typed. */
 export function enquiryEvent(report: EnquiryReport, env: Env) {
   const config = webAnalyticsConfig(env);
   if (!config) return undefined;

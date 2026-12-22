@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
+  reopenInboxItemsAnchoredOn: vi.fn(),
   resolveInboxItemsAnchoredOn: vi.fn(),
   markInboxItemsInertAnchoredOn: vi.fn(),
   retractInboxOccurrenceAnchoredOn: vi.fn(),
@@ -23,6 +24,7 @@ import type { InboxEmission } from '@/lib/inbox/service'
 import {
   emitInboxItems,
   markInboxItemsInertAnchoredOn,
+  reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -45,6 +47,7 @@ import {
   onMarkMentioned,
   onMarkMoved,
   onMarkReplied,
+  onMarkReopened,
   onMarkSettledByPerson,
   onMarksSet,
   onAgentWrote,
@@ -112,6 +115,7 @@ describe('onWakeEnded', () => {
       resourceType: 'document',
       resourceId: 'doc_1',
       anchorId: 'ann_1',
+      actorUserId: null,
       groupKey: 'agent.work_done:document:doc_1:ann_1',
       payload: { subject: 'Grundriss EG.pdf', related: '4' },
     })
@@ -195,12 +199,6 @@ describe('onWakeEnded', () => {
       expect(emitInboxItems).not.toHaveBeenCalled()
     },
   )
-
-  it('carries no actor, so the person is told about the agent’s work and not dropped as their own act', async () => {
-    await onWakeEnded({ ...wake, trigger: 'assigned', outcome: 'answered' })
-
-    expect(emitted().actorUserId).toBeNull()
-  })
 
   it('names no file when the document cannot be described, and still tells', async () => {
     vi.mocked(describeResource).mockReturnValue({ describeRef: vi.fn().mockRejectedValue(new Error('gone')) } as never)
@@ -335,6 +333,19 @@ describe('onMarkSettledByPerson', () => {
     vi.mocked(resolveInboxItemsAnchoredOn).mockRejectedValue(new Error('database down'))
 
     await expect(onMarkSettledByPerson({ ...settle, closed: true })).resolves.toBeUndefined()
+  })
+})
+
+describe('onMarkReopened', () => {
+  it('asks again what the closing settled, and nothing settled before it', async () => {
+    const closedAt = new Date('2026-12-22T08:00:00Z')
+    await onMarkReopened({ organizationId: 'org_1', annotationId: 'ann_1', closedAt })
+    expect(reopenInboxItemsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      types: ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'],
+      anchorId: 'ann_1',
+      resolvedSince: closedAt,
+    })
   })
 })
 
@@ -500,6 +511,18 @@ describe('onAssigneeChanged', () => {
 })
 
 describe('onDueChanged', () => {
+  it('tells nobody of a date the holder moved themself, and keeps the entry they have on the new one', async () => {
+    await onDueChanged({ ...act, assigneeUserId: act.actorUserId, dueOn: '2027-01-15' })
+    expect(emitInboxItems).not.toHaveBeenCalled()
+    expect(rewriteInboxPayloadsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: act.organizationId,
+      types: ['annotation.assigned_to_you'],
+      anchorId: act.annotationId,
+      recipientUserId: act.actorUserId,
+      facts: { dueOn: '2027-01-15', reminder: null, variant: 'person' },
+    })
+  })
+
   const act = { ...ref, actorUserId: 'user_anna', byAgent: false, markText: 'Tür T30 fehlt', open: true }
 
   it('tells the Zuständige the new date, in the row they have for the mark, named by who moved it', async () => {

@@ -5,8 +5,7 @@
  * The server frames a view that names elements without a camera (migration 0307), against a REAL
  * Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/annotations/view-frame.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/annotations/view-frame.integration.spec.ts
  *
  * What it proves: a model read before element boxes were stored gets them from its source the first
  * time a view on it is framed; a mark set on wall W-01 without a camera reads back with the camera

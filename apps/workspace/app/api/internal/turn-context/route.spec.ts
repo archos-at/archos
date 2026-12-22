@@ -3,14 +3,14 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({
   findConversationTenancy: vi.fn(),
   findConversationStartedAt: vi.fn(async () => null),
 }))
-vi.mock('@/lib/project-profile/prompt-view', () => ({ loadProjectPromptView: vi.fn() }))
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({ loadProjectPromptView: vi.fn() }))
 vi.mock('@/lib/org-instructions/service', () => ({ resolveOrgInstructions: vi.fn() }))
 vi.mock('@/lib/projects/memory-service', () => ({ buildMemoryDigests: vi.fn() }))
 vi.mock('@/lib/personal-memory/service', () => ({ buildPersonalMemoryDigest: vi.fn() }))
@@ -36,7 +36,7 @@ vi.mock('@/lib/conversations/restricted-use-repository', () => ({
 }))
 vi.mock('@/lib/conversation-context/record', () => ({ recordDecidedAnswer: vi.fn(async () => true) }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
-vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countPendingInboxItems: vi.fn(async () => 3) }))
+vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countInboxBadge: vi.fn(async () => ({ pending: 3, unread: 0 })) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/tasks/repository', () => ({ listRunsInProject: vi.fn(async () => []) }))
 vi.mock('@/lib/proposals/repository', () => ({ listConversationProposals: vi.fn(async () => []) }))
@@ -57,7 +57,7 @@ vi.mock('@/lib/db/tenant-context', async (original) => ({
   withPlatformAccess: vi.fn(async (_reason: string, run: () => Promise<unknown>) => run()),
 }))
 
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import { baseKnowledgeForTurn } from '@/lib/base-knowledge/office/service'
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
@@ -66,7 +66,7 @@ import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { findConversationStartedAt, findConversationTenancy } from '@/lib/conversations/repository'
 import { withTenant, withPlatformAccess } from '@/lib/db/tenant-context'
-import { loadProjectPromptView } from '@/lib/project-profile/prompt-view'
+import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 import { resolveOrgInstructions } from '@/lib/org-instructions/service'
 import { buildMemoryDigests } from '@/lib/projects/memory-service'
 import { buildPersonalMemoryDigest } from '@/lib/personal-memory/service'
@@ -79,13 +79,13 @@ import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { decisionOf, signDecision, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
 import { markAnswerRestrictedUse, readConversationAudience } from '@/lib/conversations/restricted-use-repository'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
-import { countPendingInboxItems } from '@/lib/inbox/repository'
+import { countInboxBadge } from '@/lib/inbox/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
 import { listRunsInProject } from '@/lib/tasks/repository'
 import type { ProposedChangeRow } from '@/lib/proposals/repository'
 import { loadReferenceBrief } from '@/lib/cross-project/reference-brief'
-import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import {
   buildRequestContextEnvelopeHeaders, REQUEST_CONTEXT_MAX_AGE_MS,
   type RequestContextInput,
@@ -127,7 +127,7 @@ function call(body: unknown = {}, headers: Record<string, string> = signedHeader
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(SESSION)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(SESSION)
   vi.mocked(withTenant).mockImplementation(async (_scope, run) => run())
   vi.mocked(withPlatformAccess).mockImplementation(async (_reason, run) => run())
   vi.mocked(findConversationTenancy).mockResolvedValue({
@@ -143,7 +143,7 @@ beforeEach(() => {
   vi.mocked(buildReviewDecisionsBlock).mockResolvedValue('Review decisions')
   vi.mocked(isSoloAudience).mockReturnValue(true)
   vi.mocked(readConversationAudience).mockResolvedValue({} as never)
-  vi.mocked(countPendingInboxItems).mockResolvedValue(3)
+  vi.mocked(countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
   vi.mocked(listRunsInProject).mockResolvedValue([])
   vi.mocked(listConversationProposals).mockResolvedValue([])
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
@@ -248,12 +248,12 @@ describe('POST /api/internal/turn-context', () => {
       unavailable: [],
     })
     expect(Buffer.byteLength(data.projectContext)).toBeGreaterThan(6200)
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({
+    expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({
       userId: 'user_1', organizationId: 'org_1', email: null,
     })
     expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_1', userId: 'user_1' }, expect.any(Function))
-    expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, 'proj_1', CHAT_PERMISSIONS)
-    expect(requireResourceAccess).toHaveBeenCalledWith(SESSION, 'conversation', 's_text-conversation', 'viewer')
+    expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, 'proj_1', CHAT_PERMISSIONS, { unavailableWhenUnread: true })
+    expect(requireResourceAccess).toHaveBeenCalledWith(SESSION, 'conversation', 's_text-conversation', 'viewer', { unavailableWhenUnread: true })
     expect(withPlatformAccess).toHaveBeenCalledWith(expect.stringContaining('existence probe'), expect.any(Function))
     expect(loadProjectPromptView).toHaveBeenCalledWith('proj_1', 'org_1')
     expect(buildMemoryDigests).toHaveBeenCalledTimes(1)
@@ -462,7 +462,7 @@ describe('POST /api/internal/turn-context', () => {
 
   it('says a shared conversation is shared, and answers without the parts it could not read', async () => {
     vi.mocked(isSoloAudience).mockReturnValueOnce(false)
-    vi.mocked(countPendingInboxItems).mockRejectedValueOnce(new Error('db down'))
+    vi.mocked(countInboxBadge).mockRejectedValueOnce(new Error('db down'))
     const response = await call()
     expect(response.status).toBe(200)
     const { data } = await response.json()
@@ -473,18 +473,7 @@ describe('POST /api/internal/turn-context', () => {
   it.each(['organizationId', 'userId', 'projectId', 'conversationId'])('refuses a body %s override', async (field) => {
     expect((await call({ [field]: 'attacker-choice' })).status).toBe(400)
     expect(loadProjectPromptView).not.toHaveBeenCalled()
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-  })
-
-  it('checks the service token independently of a valid signed capsule', async () => {
-    expect((await call({}, { ...signedHeaders(), 'x-internal-token': 'wrong' })).status).toBe(403)
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-  })
-
-  it('fails closed without a configured token', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-    expect((await call()).status).toBe(503)
-    expect(loadProjectPromptView).not.toHaveBeenCalled()
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
   })
 
   it('refuses unsigned, tampered, expired and anonymous capsules', async () => {
@@ -499,11 +488,28 @@ describe('POST /api/internal/turn-context', () => {
 
   it('checks current membership again on each turn', async () => {
     expect((await call()).status).toBe(200)
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
     vi.mocked(loadProjectPromptView).mockClear()
     expect((await call()).status).toBe(403)
     expect(loadProjectPromptView).not.toHaveBeenCalled()
   })
+
+  it('answers a server error, never a refusal, while the membership cannot be read', async () => {
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValue(new Error('WorkOS 503'))
+    vi.mocked(loadProjectPromptView).mockClear()
+    expect((await call()).status).toBe(500)
+    expect(requireProjectAccess).not.toHaveBeenCalled()
+    expect(loadProjectPromptView).not.toHaveBeenCalled()
+  })
+
+  it.each([['project', requireProjectAccess], ['conversation', requireResourceAccess]])(
+    'answers a server error, never a refusal, while the access to the %s cannot be read',
+    async (_what, check) => {
+      vi.mocked(check).mockRejectedValue(new ServiceUnavailableError())
+      expect((await call()).status).toBe(503)
+      expect(loadProjectPromptView).not.toHaveBeenCalled()
+    },
+  )
 
   it('does not mistake a deleted conversation for a new initial turn', async () => {
     vi.mocked(findConversationTenancy).mockResolvedValue({

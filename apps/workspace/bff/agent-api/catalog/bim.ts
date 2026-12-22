@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { bimQuerySchema } from '@/lib/bim/query'
 import { confirmCheckSchema, withdrawCheckSchema } from '@/lib/bim/checks-wire'
 import { fileDiagramSchema } from '@/lib/diagrams/diagram-wire'
+import { modelShapeQuerySchema } from '@/lib/bim/model-shape-wire'
 import { bimModelListQuerySchema } from '@/lib/bim/model-list'
 import type { AgentOperation } from '../operation'
 
@@ -147,6 +148,21 @@ export const bimOperations = [
     path: '/api/bim/models/[modelId]/source',
     params: modelParams,
     load: () => import('@/app/api/bim/models/[modelId]/source/route'),
+  },
+  {
+    name: 'bim-model-shape-get',
+    domain: 'bim',
+    summary: 'Read a model as the shapes it is drawn from',
+    description:
+      'For a caller that draws the building: one part (`part`, from 1) of its elements as triangles and edges, a gzip file in ' +
+      'the format of model-shape-wire.ts, whose header names the storeys, each element’s GlobalId and how many parts there are. ' +
+      'Holds no property and answers no question: ask bim-model-query. 404 for a model without shapes. Needs the ifc-models feature.',
+    method: 'GET',
+    path: '/api/bim/models/[modelId]/shape',
+    params: modelParams,
+    query: modelShapeQuerySchema,
+    binaryResponse: ['application/gzip'],
+    load: () => import('@/app/api/bim/models/[modelId]/shape/route'),
   },
   {
     name: 'bim-checks-export',

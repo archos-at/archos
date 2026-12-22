@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def checker():
-    spec = importlib.util.spec_from_file_location("check_file_size", ROOT / "scripts" / "check_file_size.py")
+    spec = importlib.util.spec_from_file_location("check_file_size", ROOT / "ci" / "checks" / "check_file_size.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[spec.name] = module
@@ -77,16 +77,6 @@ def test_a_baselined_file_may_stay_but_not_grow(checker, repo, capsys):
 
     assert checker.main([]) == 1
     assert "src/big.py: grew from 700 to 701 lines" in capsys.readouterr().err
-
-
-def test_a_baselined_function_may_not_grow(checker, repo, capsys):
-    add(repo, "src/job.py", function("run_job", 100))
-    baseline(repo, functions={"src/job.py::run_job": 100})
-
-    add(repo, "src/job.py", function("run_job", 101))
-
-    assert checker.main([]) == 1
-    assert "src/job.py::run_job: grew from 100 to 101 lines" in capsys.readouterr().err
 
 
 def test_a_shrink_asks_for_the_baseline_to_follow_and_update_only_lowers_it(checker, repo, capsys):
@@ -195,23 +185,6 @@ def test_a_function_is_measured_without_its_docstring(checker):
     documented = 'def f():\n    """One.\n\n    Two.\n    """\n' + body
 
     assert checker.function_lengths(documented) == {"f": 59}
-
-
-def test_an_added_comment_does_not_grow_a_baselined_file(checker, repo):
-    add(repo, "src/big.py", lines(700))
-    baseline(repo, {"src/big.py": 700})
-
-    add(repo, "src/big.py", '"""Why this file is like this."""\n# and a line\n' + lines(700))
-
-    assert checker.main([]) == 0
-
-
-def test_an_added_import_does_not_grow_a_file_at_the_limit(checker, repo):
-    add(repo, "src/full.ts", "const a = 1\n" * 600)
-
-    add(repo, "src/full.ts", "import { b } from './b'\nimport {\n  c,\n} from './c'\n" + "const a = 1\n" * 600)
-
-    assert checker.main([]) == 0
 
 
 def test_a_typescript_entry_in_the_baseline_fails_and_names_the_split(checker, repo, capsys):

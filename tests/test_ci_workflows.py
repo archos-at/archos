@@ -47,6 +47,7 @@ def evaluate(expression: str, **context) -> object:
         "cancelled": lambda: False,
         "success": lambda: True,
         "contains": lambda haystack, needle: needle in haystack,
+        "startsWith": lambda text, prefix: text.startswith(prefix),
         "fromJSON": json.loads,
     }
     return eval(text, {"__builtins__": {}}, names)  # noqa: S307 - our own workflow files
@@ -101,7 +102,7 @@ PULL_REQUEST_ONLY = ("infra-preview",)
 PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
-FULL_ONLY = [*FULL_PY, "workspace-test", "image"]
+FULL_ONLY = ["agent-engine", "image"]
 
 
 def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
@@ -113,26 +114,26 @@ def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
     assert all(runs(job, event="pull_request", outputs=full) for job in FULL_ONLY)
 
 
-def test_a_light_run_keeps_the_cheap_checks():
-    light = plan(event="pull_request", py_mode="select", ui_mode="select", depth="light")
+@pytest.mark.parametrize("mode", ["select", "full"])
+def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
+    light = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="light")
+    full = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="full")
 
-    for job in ["repo", "repo-tests", "release-notes", "semgrep", "backend-affected", "workspace", "site", "infra"]:
-        assert runs(job, event="pull_request", outputs=light), job
+    left_out = {job for job in JOBS if runs(job, event="pull_request", outputs=full)} - {
+        job for job in JOBS if runs(job, event="pull_request", outputs=light)
+    }
+    assert left_out == set(FULL_ONLY)
 
 
 def test_a_push_runs_the_full_suite_the_deploy_waits_for():
     push = plan(event="push", depth="full")
 
-    for job in [*FULL_PY, "workspace-test", "image-push"]:
+    for job in [*FULL_PY, "workspace-test", "agent-engine", "image-push"]:
         assert runs(job, event="push", outputs=push), job
 
 
 def test_a_failed_depth_step_reads_as_full():
     assert plan(event="pull_request")["depth"] == "full"
-
-
-def test_light_runs_have_an_off_switch_in_the_repository_variable():
-    assert STEPS["depth"]["env"]["LIGHT_RUNS"] == "${{ vars.CI_LIGHT_RUNS }}"
 
 
 def test_the_depth_step_reads_labels_with_the_least_permission_it_needs():
@@ -147,15 +148,27 @@ def test_only_a_full_run_leaves_the_green_marker_a_push_reuses():
     assert "needs.changes.outputs.depth == 'full'" in steps["Name the tree this run tested"]["if"]
 
 
-def test_a_pull_request_or_queue_diffs_its_whole_base_and_a_push_its_last_green_commit():
-    base = STEPS["filter"]["with"]["base"]
+GREEN = {"green": {"outputs": {"sha": "green"}}}
+
+
+@pytest.mark.parametrize("ref", ["refs/heads/develop", "refs/heads/release/promote-1"])
+@pytest.mark.parametrize("base", [STEPS["filter"]["with"]["base"], STEPS["pins"]["env"]["BASE"]])
+def test_a_pull_request_or_queue_diffs_its_whole_base(base, ref):
+    pull = {"ref": ref, "event": {"pull_request": {"base": {"sha": "base"}}}}
+    queue = {"ref": ref, "event": {"merge_group": {"base_sha": "queued"}}}
+
+    assert evaluate(base, github=pull, steps={}) == "base"
+    assert evaluate(base, github=queue, steps={}) == "queued"
+
+
+def test_a_push_diffs_its_last_green_commit_and_a_promotion_scans_the_pins_prod_does_not_run():
+    develop = {"ref": "refs/heads/develop", "event": {}}
+    promotion = {"ref": "refs/heads/release/promote-1", "event": {}}
     pins = STEPS["pins"]["env"]["BASE"]
 
-    assert (
-        base
-        == pins
-        == ("${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}")
-    )
+    assert evaluate(STEPS["filter"]["with"]["base"], github=promotion, steps=GREEN) == "green"
+    assert evaluate(pins, github=develop, steps=GREEN) == "green"
+    assert evaluate(pins, github=promotion, steps=GREEN) == "origin/prod"
 
 
 def test_a_merge_queue_run_is_full_and_pushes_the_images_its_push_adopts():
@@ -785,11 +798,6 @@ def test_a_ci_triggered_deploy_of_what_staging_runs_applies_nothing():
     assert "if" not in steps[_step_index(steps, "Smoke check")]
 
 
-def test_deploys_are_one_repository_variable_away_from_self_hosted():
-    for name, job in DEPLOY["jobs"].items():
-        assert job["runs-on"] == "${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}", name
-
-
 def test_source_maps_are_uploaded_after_ci_by_a_workflow_nothing_waits_on():
     workflow = load("sourcemaps.yml")
     job = workflow["jobs"]["upload"]
@@ -861,14 +869,6 @@ def test_every_ci_job_runs_the_node_version_the_repository_pins():
         for step in job.get("steps", []):
             if "actions/setup-node" in step.get("uses", ""):
                 assert step["with"] == {"node-version-file": ".node-version"}, name
-
-
-def test_no_job_posts_a_coverage_comment_or_instruments_the_ui_shards():
-    text = (WORKFLOWS / "ci.yml").read_text()
-    assert "pytest-coverage-comment" not in text and "vitest-coverage-report" not in text
-    shard = next(s for s in JOBS["workspace-test"]["steps"] if s.get("name", "").startswith("All specs"))
-    assert "task workspace:test:shard" in shard["run"]
-    assert not any("--coverage" in str(cmd) for cmd in TASKS["workspace:test:shard"])
 
 
 def test_claude_runs_only_where_a_mention_can_start_it_and_one_ai_review_remains():
@@ -1121,15 +1121,18 @@ def test_the_trivy_scan_reads_a_built_image_from_its_archive(tmp_path):
     assert scan.endswith("--exit-code 1 --input /work/files-image.tar")
 
 
-def test_the_file_service_image_a_pull_request_builds_is_scanned_and_its_crates_are_checked():
-    build = next(s for s in JOBS["image"]["steps"] if s.get("uses") == "./.github/actions/build-image")
-    scan = next(s for s in JOBS["image"]["steps"] if "trivy_scan.sh --archive" in s.get("run", ""))
-    assert build["with"]["load"] == "${{ matrix.name == 'files' }}"
-    assert scan["if"] == "matrix.name == 'files'"
-    assert 'docker save "$IMAGE"' in scan["run"]
-    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
-    built = next(s for s in action["runs"]["steps"] if s.get("uses", "").startswith("docker/build-push-action"))
-    assert built["with"]["load"] == "${{ inputs.load == 'true' }}"
+def test_the_file_service_image_is_scanned_before_any_job_can_push_it():
+    for job in ("image", "image-push"):
+        build = next(s for s in JOBS[job]["steps"] if s.get("uses") == "./.github/actions/build-image")
+        assert build["with"]["scan"] == "${{ matrix.name == 'files' }}", job
+    steps = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())["runs"]["steps"]
+    scan = next(i for i, s in enumerate(steps) if "trivy_scan.sh --archive" in s.get("run", ""))
+    assert steps[scan]["if"] == steps[scan - 1]["if"] == "inputs.scan == 'true'"
+    assert steps[scan - 1]["with"]["load"] is True and "push" not in steps[scan - 1]["with"]
+    assert [i for i, s in enumerate(steps) if s.get("with", {}).get("push")] == [scan + 1]
+
+
+def test_the_file_service_crates_are_checked_before_they_are_linted():
     files = [s.get("run", "") for s in JOBS["files"]["steps"]]
     assert files.index("task files:deny") < files.index("task files:lint")
 

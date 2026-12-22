@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { mail, messagePart, part, suggestion, thread } from '@/app/dev/inbound-mail/fixture-builders'
 import { filePart, FOLDER_ID, textPart } from './__fixtures__/review'

@@ -1,4 +1,6 @@
 export const nav = {
+  offline: 'No connection. What you have open stays. New pages load only once it is back.',
+  serverUnreachable: 'Our server is not answering right now. New pages load by themselves once it answers again.',
   projectNavigation: 'Project navigation',
   projectSections: 'Project sections',
   railMode: 'Personal or project',
@@ -42,7 +44,7 @@ export const nav = {
     baseKnowledge: 'Standards & guidelines',
     search: 'Search',
     settings: 'Project settings',
-    intake: 'Setup',
+    intake: 'Project brief',
     setup: 'Setup',
   },
   sectionGroups: {
@@ -55,7 +57,7 @@ export const nav = {
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
     intake: 'Guided briefing for this project.',
-    setup: 'Project, filing, reading, questions, profile: {productName} reads, you check and confirm.',
+    setup: 'File your documents, {productName} reads them, you ask. Check the project details whenever you like.',
   },
   subpages: {
     'files/all': {
@@ -84,14 +86,14 @@ export const nav = {
     profile: 'your profile',
   },
   tabTitle: {
-    intake: 'Setup',
+    intake: 'Project brief',
     setup: 'Setup',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',
   },
   projectSwitcher: {
     select: 'Select project',
-    switchCurrent: 'Switch project (current: {name})',
+    switchCurrent: 'Switch project, current {name}',
     switchHeading: 'Switch project',
     projectSettings: 'Project settings of {name}',
     projectSettingsTitle: 'Project settings',

@@ -70,6 +70,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   stageOverlay,
   onStageMenu,
   coveredFootPx = 0,
+  sheetIsAboutFocus = true,
   focus,
   onViewport,
   onPainted,
@@ -222,7 +223,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     zoomRef,
     maxZoomRef,
     setZoom,
-    foot: coveredFootPx,
+    foot: sheetIsAboutFocus ? coveredFootPx : 0,
   })
 
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''
@@ -286,6 +287,10 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
       const action = viewerKeyAction(event, {
         inField: target.closest('input, textarea, [contenteditable="true"]') !== null,
         overflowsSideways: frameNode ? frameNode.scrollWidth > frameNode.clientWidth + 1 : false,
+        atFirstPage: currentPageRef.current <= 1,
+        atLastPage:
+          currentPageRef.current >= doc.numPages ||
+          (frameNode !== null && frameNode.scrollHeight > 0 && frameNode.scrollTop + frameNode.clientHeight >= frameNode.scrollHeight - 1),
       })
       if (!action) return
       event.preventDefault()

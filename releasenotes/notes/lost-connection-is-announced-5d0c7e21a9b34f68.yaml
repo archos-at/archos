@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    When your device loses its connection, a line at the top of the page says so
+    until it is back. What you have open stays.

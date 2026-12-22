@@ -4,7 +4,7 @@ import { useState, type JSX } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
-import { AlertTriangle, Check, CheckCheck, ChevronRight, FileText, RefreshCw, SearchX } from 'lucide-react'
+import { AlertTriangle, Check, CheckCheck, ChevronRight, FileText, MessageSquareText, RefreshCw, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -29,6 +29,10 @@ import { reviewFilesHref } from '../../lib/open-review'
 import { MarkRowContent, markRowClassName } from '../review/mark-row'
 import { ProjectProtocolMenu } from './project-protocol-menu'
 import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
+import { ISSUE_PARAM } from '@/lib/project-issues/wire'
+import { matchesEveryWord } from '@/shared/utils/every-word'
+import { IssueDialog } from './issue-dialog'
+import { IssueRow } from './issue-row'
 import { matchesOpenPoint, OPEN_POINTS_QUERY_PARAM } from './open-point-query'
 
 type AssigneeChoice = 'all' | 'me'
@@ -113,6 +117,22 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
   const filtered = assignee !== 'all' || due !== 'all'
   const searching = query.trim() !== ''
   const shown = searching ? list.marks.filter((mark) => matchesOpenPoint(mark, query)) : list.marks
+  const issues = searching ? list.issues.filter((issue) => matchesEveryWord([issue.body, issue.assigneeName], query)) : list.issues
+  const [openIssue, setOpenIssue] = useState<string | null>(() => searchParams?.get(ISSUE_PARAM) ?? null)
+  const linkedIssue = searchParams?.get(ISSUE_PARAM) ?? null
+  const [seenLink, setSeenLink] = useState(linkedIssue)
+  if (linkedIssue !== seenLink) {
+    setSeenLink(linkedIssue)
+    setOpenIssue(linkedIssue)
+  }
+  const showIssue = (issueId: string | null) => {
+    setOpenIssue(issueId)
+    const params = new URLSearchParams(current)
+    if (issueId) params.set(ISSUE_PARAM, issueId)
+    else params.delete(ISSUE_PARAM)
+    const rest = params.toString()
+    window.history.replaceState(null, '', rest ? `${pathname}?${rest}` : pathname)
+  }
   const phone = useMediaQuery(PHONE_QUERY)
   const protocol = (
     <ProjectProtocolMenu
@@ -162,7 +182,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           )}
         </ProjectSectionActions>
         <p role="status" className="sr-only" data-testid="open-points-search-status">
-          {searching && list.load === 'ready' ? t('openPoints.search.results', { count: shown.length }) : ''}
+          {searching && list.load === 'ready' ? t('openPoints.search.results', { count: shown.length + issues.length }) : ''}
         </p>
 
         {/* The Jour fixe's two questions as one row of filter chips, „Alle“ picked while none of the others is. Two
@@ -214,14 +234,14 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
               </Button>
             }
           />
-        ) : list.marks.length === 0 ? (
+        ) : list.marks.length + list.issues.length === 0 ? (
           <EmptyState variant="bare"
             icon={CheckCheck}
             title={t(filtered ? 'openPoints.empty.filteredTitle' : 'openPoints.empty.noneTitle')}
             description={t(filtered ? 'openPoints.empty.filteredBody' : 'openPoints.empty.noneBody')}
             data-testid="open-points-empty"
           />
-        ) : shown.length === 0 ? (
+        ) : shown.length + issues.length === 0 ? (
           <>
             <EmptyState
               variant="bare"
@@ -239,6 +259,23 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           </>
         ) : (
           <>
+            {issues.length > 0 && (
+              <section aria-label={t('openPoints.fromChats')} className="flex flex-col" data-testid="open-points-from-chats">
+                <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
+                  <span className="flex w-6 shrink-0 justify-start">
+                    <MessageSquareText className="text-muted-foreground size-4" aria-hidden />
+                  </span>
+                  <h2 className="min-w-0 flex-1 text-section">{t('openPoints.fromChats')}</h2>
+                </div>
+                <ul className="-mx-2.5 flex flex-col">
+                  {issues.map((issue) => (
+                    <li key={issue.id} className={ROW_HAIRLINE_MARKS}>
+                      <IssueRow issue={issue} viewerId={currentUserId} onOpen={() => showIssue(issue.id)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {byDocument(shown).map((group) => (
               <section key={group.documentId} aria-label={group.documentName} className="flex flex-col" data-testid="open-points-document">
                 {/* The glyph on the column's edge in the points' 24px marker column, so the name stands on their text's
@@ -253,7 +290,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
                     <Link
                       href={reviewFilesHref(projectId, { documentId: group.documentId }, { back: here })}
                       aria-label={t('openPoints.openDocumentOf', { name: group.documentName })}
-                      className="group/head inline-flex max-w-full items-center gap-1 rounded-control outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="group/head inline-flex max-w-full items-center gap-1 rounded-control hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                       <span className="truncate">{group.documentName}</span>
                       <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
@@ -283,6 +320,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           </>
         )}
       </div>
+      {openIssue && <IssueDialog key={openIssue} projectId={projectId} issueId={openIssue} onChanged={list.refresh} onClose={() => showIssue(null)} />}
     </div>
   )
 }

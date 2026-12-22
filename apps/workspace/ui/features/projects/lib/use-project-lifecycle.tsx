@@ -1,5 +1,6 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -54,7 +55,7 @@ export function useProjectLifecycle({
     setPending(true)
     try {
       await setProjectStatus(projectId, body)
-      toast.success(done, body.status === 'paused' ? { action: { label: t('lifecycle.toast.undo'), onClick: () => void resume() } } : undefined)
+      toast.success(done, body.status === 'paused' ? undoable(t('lifecycle.toast.undo'), () => void resume()) : undefined)
       router.refresh()
       return true
     } catch (error) {

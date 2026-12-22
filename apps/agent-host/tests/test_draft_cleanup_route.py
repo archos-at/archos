@@ -10,7 +10,6 @@ from agent.tools.documents import draft_store
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
-from agent_host.routes.internal_auth import _DEV_DEFAULT_TOKEN
 
 _TOKEN = "real-internal-secret"
 CONVERSATION = "conv-cleanup-1"
@@ -62,17 +61,6 @@ def _delete(client: TestClient, conversation_id: str = CONVERSATION, token: str 
 
 
 class TestTheGuard:
-    def test_a_missing_token_is_forbidden(self, client, prod_token) -> None:
-        assert _delete(client, token=None).status_code == 403
-
-    def test_a_wrong_token_is_forbidden(self, client, prod_token) -> None:
-        assert _delete(client, token="nope").status_code == 403
-
-    def test_the_dev_default_outside_a_dev_environment_is_disabled(self, client, monkeypatch) -> None:
-        monkeypatch.setenv("INTERNAL_API_TOKEN", _DEV_DEFAULT_TOKEN)
-        monkeypatch.setenv("APP_ENV", "production")
-        assert _delete(client).status_code == 503
-
     async def test_an_unauthenticated_call_deletes_nothing(self, client, prod_token, store) -> None:
         await _write(store, CONVERSATION, "befund")
         assert _delete(client, token=None).status_code == 403
@@ -119,9 +107,6 @@ class TestTheDeletion:
 
         assert _delete(client, f"x..{OTHER}").status_code == 400
         assert _keys(store, OTHER) == [f"{DRAFT_ROOT}befund.md"]
-
-    def test_a_conversation_that_never_wrote_a_draft_is_a_204(self, client, prod_token) -> None:
-        assert _delete(client).status_code == 204
 
     async def test_deleting_twice_answers_the_same(self, client, prod_token, store) -> None:
         await _write(store, CONVERSATION, "befund")

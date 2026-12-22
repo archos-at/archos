@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   DESKTOP_MAX_CANVAS_PIXELS,

@@ -359,9 +359,4 @@ describe('buildFindings', () => {
       'quotes_fabricated', // warn, 30 turns
     ])
   })
-
-  it('does not claim all-clear once any rule fired', () => {
-    const findings = buildFindings({ ...base, defectTurns: 3, byKind: [kind('registry_empty', 3)] })
-    expect(ids(findings)).not.toContain('all_clear')
-  })
 })

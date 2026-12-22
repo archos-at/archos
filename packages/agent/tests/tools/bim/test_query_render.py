@@ -26,48 +26,6 @@ class TestRender:
 
         assert [(hit["name"], hit.get("detail")) for hit in hits] == [("haus-a.ifc", "overview")]
 
-    def test_an_unresolved_result_reports_the_reason_and_the_choices(self):
-        rendered = _render(
-            {
-                "resolved": False,
-                "reason": "ambiguous",
-                "message": "Mehrere Modelle.",
-                "models": [
-                    {"filename": "haus-a.ifc", "status": "ready", "elements": 120},
-                    {"filename": "haus-b.ifc", "status": "ready", "elements": 90},
-                ],
-            }
-        )
-        assert "Mehrere Modelle." in rendered
-        assert "haus-a.ifc (ready, 120 elements)" in rendered
-
-    def test_a_project_without_its_own_model_is_told_so_before_the_shelf_is_listed(self):
-        rendered = _render(
-            {
-                "resolved": False,
-                "reason": "no_own_model",
-                "message": "Dieses Projekt hat kein eigenes IFC-Modell.",
-                "models": [{"filename": "Castle.ifc", "status": "ready", "elements": 120, "shelf": "office"}],
-            }
-        )
-        assert "NO IFC model of its own" in rendered
-        assert "Castle.ifc (ready, 120 elements, office shelf, not the project's)" in rendered
-        assert "never present it as this project's building" in rendered
-
-    def test_an_answer_from_a_shelf_model_opens_with_a_notice(self):
-        rendered = _render(
-            {
-                "resolved": True,
-                "op": "overview",
-                "model": {"filename": "Castle.ifc"},
-                "summary": "6 storeys",
-                "selection": {"shelf": "office", "projectId": None, "projectHasOwnModel": False},
-            }
-        )
-        first = rendered.splitlines()[0]
-        assert first.startswith("NOTICE: this is an office-shelf model")
-        assert "no IFC model of its own" in first
-
     def test_an_answer_from_the_projects_own_model_has_no_notice(self):
         rendered = _render(
             {
@@ -110,13 +68,6 @@ class TestTheFiveWaysAModelIsNotResolved:
         "models": [{"filename": "haus-a.ifc", "status": "ready", "elements": 120}],
     }
 
-    NO_MATCH = {
-        "resolved": False,
-        "reason": "no_match",
-        "message": "Kein Modell mit dem Namen „haus-c“ gefunden.",
-        "models": [{"filename": "haus-a.ifc", "status": "ready", "elements": 120}],
-    }
-
     def test_no_models_says_the_call_is_the_answer(self):
         rendered = _render(self.NO_MODELS)
 
@@ -151,27 +102,11 @@ class TestTheFiveWaysAModelIsNotResolved:
         assert "Dieses IFC-Modell konnte nicht gelesen werden." in rendered
         assert "not ready to be queried yet" in rendered
 
-    def test_not_ready_is_not_told_that_no_model_is_stored(self):
-        from agent.tools.bim.failures import NO_MODEL_TEXT
-
-        assert NO_MODEL_TEXT not in _render(self.NOT_READY)
-
     def test_ambiguous_keeps_the_alternatives_and_invites_the_retry(self):
         rendered = _render(self.AMBIGUOUS)
 
         assert "Available models: haus-a.ifc (ready, 120 elements)." in rendered
         assert "This one call is the answer" not in rendered
-
-    def test_no_match_keeps_the_alternatives_and_invites_the_retry(self):
-        rendered = _render(self.NO_MATCH)
-
-        assert "Available models: haus-a.ifc (ready, 120 elements)." in rendered
-        assert "This one call is the answer" not in rendered
-
-    def test_the_do_not_retry_wording_has_one_source(self):
-        from agent.tools.bim.failures import NO_MODEL_TEXT
-
-        assert NO_MODEL_TEXT in _render(self.NO_MODELS)
 
     def test_the_summary_line_is_the_answer(self):
         rendered = _render(

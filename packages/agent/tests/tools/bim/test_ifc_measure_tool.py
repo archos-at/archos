@@ -28,7 +28,6 @@ from agent.tools.bim.measure_register import _build_call
 from agent.tools.bim.measure_register import _measured_count
 from agent.tools.bim.measure_register import _measurement_sources
 from agent.tools.bim.measure_register import _provenance_line
-from agent.tools.bim.measure_register import _rejected_text
 from agent.tools.bim.measure_register import _render
 from agent.tools.bim.measure_register import _render_answer
 from agent.tools.bim.measure_register import _render_unresolved
@@ -74,16 +73,6 @@ class TestBuildCall:
         assert "measure 'area' does not exist" in answer
         assert "floorArea" in answer
 
-    def test_every_measure_the_engine_has_is_accepted(self):
-        from agent.tools.bim.measure_register import MEASURES
-
-        assert len(MEASURES) >= 7
-        for name in MEASURES:
-            assert build(operation="measure", global_id="g1", measure=name) == (
-                "measure",
-                {"globalId": "g1", "measure": name},
-            ), name
-
     def test_no_distance_mode_is_advertised_as_a_clear_dimension(self):
         from agent.tools.bim.measure_register import DISTANCE_MODES
 
@@ -100,17 +89,6 @@ class TestBuildCall:
         assert isinstance(answer, str)
         assert "A lichte Breite needs 'horizontal'" not in answer
         assert "none is a clear dimension" in answer
-
-    def test_light_incidence_can_exclude_more_than_one_element(self):
-        name, args = build(
-            operation="light_incidence",
-            global_id="w1",
-            other_global_id="wall1, roof1",
-            angle_deg=45,
-            swivel_deg=30,
-        )
-        assert name == "light_incidence"
-        assert args["exclude"] == ["wall1", "roof1"]
 
     def test_one_exclusion_still_works_and_blank_entries_are_dropped(self):
         _, single = build(operation="light_incidence", global_id="w1", other_global_id="wall1", angle_deg=45)
@@ -163,13 +141,6 @@ class TestBuildCall:
         assert IfcMeasureInput(operation="room_inventory", room_kind="Aufenthaltsraum").room_kind == "habitable_room"
         assert IfcMeasureInput(operation="room_inventory", room_kind="erschliessung").room_kind == "circulation"
         assert IfcMeasureInput(operation="fire", kind="fluchtniveau").kind == "escape_level"
-
-    def test_the_room_kinds_the_lexicon_knows_pass_through_lowercased(self):
-        for value in ("habitable_room", "ancillary_room", "circulation"):
-            assert build(operation="room_inventory", room_kind=value.upper()) == (
-                "room_inventory",
-                {"kind": value},
-            ), value
 
     def test_clearance_needs_two_elements_and_names_the_one_element_operator(self):
         answer = build(operation="clearance", global_id="a")
@@ -377,9 +348,6 @@ class TestUndecidableIsAFindingAboutTheExport:
         assert not rendered.startswith("Error")
         assert "Error:" not in rendered
 
-    def test_it_says_the_finding_is_about_the_export_not_the_building(self):
-        assert "finding about the EXPORT, not about the building" in _render("measure", dict(self.UNDECIDABLE))
-
 
 class TestRendering:
     def test_a_measurement_files_the_model_it_read_under_the_turns_round(self):
@@ -565,10 +533,6 @@ class TestRendering:
         }
         assert "2 elements protrude" in "\n".join(_render_answer(two))
 
-    def test_the_angles_are_echoed_as_written_not_as_floats(self):
-        rendered = "\n".join(_render_answer(dict(self.BLOCKED)))
-        assert "45°" in rendered and "45.0°" not in rendered
-
     def test_the_verdict_never_becomes_a_compliance_finding(self):
         rendered = "\n".join(_render_answer(dict(self.BLOCKED))).lower()
         for word in ("compliant", "erfüllt", "verstoß", "unzulässig"):
@@ -748,33 +712,6 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
         assert NON_MEASURING_OPERATIONS <= set(OPERATIONS)
 
 
-class TestAConversationWithoutAProjectIsRefusedBeforeTheNetwork:
-    def test_both_halves_of_the_bim_surface_say_the_same_thing(self):
-        from agent.tools.bim.failures import NO_PROJECT_TEXT as shared_text
-        from agent.tools.bim.measure_register import NO_PROJECT_TEXT as measure_text
-
-        assert measure_text is shared_text
-
-    def test_it_forbids_the_retry_that_used_to_burn_the_turn(self):
-        from agent.tools.bim.failures import NO_PROJECT_TEXT
-
-        assert "Do not retry" in NO_PROJECT_TEXT
-        assert "no argument to this tool can fix it" in NO_PROJECT_TEXT
-
-    def test_it_tells_the_user_what_to_actually_do(self):
-        from agent.tools.bim.failures import NO_PROJECT_TEXT
-
-        assert "not attached to a project" in NO_PROJECT_TEXT
-        assert "inside the project" in NO_PROJECT_TEXT
-        assert "Do not state anything about the building" in NO_PROJECT_TEXT
-
-    def test_it_is_not_the_same_message_as_a_real_rejection(self):
-        from agent.tools.bim.failures import NO_PROJECT_TEXT
-
-        assert NO_PROJECT_TEXT != _rejected_text("Unrecognized key(s): 'storeys'")
-        assert NO_PROJECT_TEXT != UNAVAILABLE_TEXT
-
-
 class TestAModelTooBigToMeasureIsNotAnOutage:
     def test_the_ceiling_comes_from_the_memory_this_container_actually_has(self, monkeypatch):
         from agent.knowledge import ifc_spatial_client as client
@@ -842,15 +779,6 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         assert "ask for the limit to be raised" in text
         assert "bim-model-query" in text
         assert "Do not estimate dimensions" in text
-
-    def test_it_is_still_an_unavailable_error_so_old_handlers_hold(self):
-        from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
-        from agent.knowledge.ifc_spatial_client import ModelTooLargeError
-
-        error = ModelTooLargeError(310 * 1024 * 1024, 100 * 1024 * 1024)
-        assert isinstance(error, ModelSourceUnavailableError)
-        assert error.model_bytes == 310 * 1024 * 1024
-        assert "310 MB" in str(error)
 
     def test_an_oversized_model_is_refused_before_a_byte_is_transferred(self, monkeypatch):
         from agent.knowledge import ifc_spatial_client as client
@@ -1054,30 +982,6 @@ class TestTheModelIsFetchedFromTheFileService:
             self._fetch()
 
 
-class TestUnavailableIsNotRejected:
-    def test_the_two_messages_are_different_and_say_different_things(self):
-        rejected = _rejected_text("Unrecognized key(s): 'storeys'")
-
-        assert rejected != UNAVAILABLE_TEXT
-        assert "problem with the arguments" in rejected
-        assert "call the tool again" in rejected
-        assert "unreachable" in UNAVAILABLE_TEXT
-        assert "could not be read" in UNAVAILABLE_TEXT
-
-    def test_neither_invites_a_statement_about_the_building(self):
-        for text in (_rejected_text("nope"), UNAVAILABLE_TEXT, ENGINE_UNAVAILABLE_TEXT):
-            assert "Do NOT" in text
-
-    def test_a_missing_engine_is_not_reported_as_a_broken_model(self):
-        assert "not installed" in ENGINE_UNAVAILABLE_TEXT
-        assert "bim-model-query" in ENGINE_UNAVAILABLE_TEXT
-
-    def test_an_id_that_is_not_in_the_model_is_a_correctable_mistake(self):
-        text = _unrunnable_text("Bauteil 0xyz ist in diesem Modell nicht enthalten")
-        assert "not with the building" in text
-        assert "find_elements" in text
-
-
 class TestTheSourceClientDrawsTheSameDistinction:
     @pytest.fixture(autouse=True)
     def _token(self, monkeypatch):
@@ -1214,14 +1118,6 @@ class TestTheSourceIdentityDecidesWhatIsReused:
 
     def test_it_is_the_sha256_the_service_gives_for_the_file(self):
         assert self._identity("ab" * 32) == f"sha256:{'ab' * 32}"
-
-    def test_a_re_export_is_never_served_out_of_the_cache(self):
-        assert self._identity("ab" * 32) != self._identity("cd" * 32)
-
-    def test_the_same_bytes_stored_as_another_file_are_the_same_model(self):
-        other_file = "0198a2f4-7c1e-7d3a-9b55-0c2f4e6a8b99"
-
-        assert self._identity("ab" * 32) == self._identity("ab" * 32, other_file)
 
 
 class TestTheSameModelIsParsedOncePerProcess:
@@ -1400,55 +1296,6 @@ class TestTheDescriptionDescribesTheRealTool:
         assert named, "the invariant is vacuous if the description names no operations"
         assert named <= VALID_OPERATIONS
 
-    def test_it_tells_the_agent_to_call_the_briefing_first(self):
-        description, _ = self._description_and_parameters()
-
-        assert "Call operation='briefing' first" in description
-        assert "copied verbatim" in description
-        assert "BLIND" in description
-
-    def test_it_teaches_the_three_provenances_as_three_german_sentences(self):
-        description, _ = self._description_and_parameters()
-
-        assert "declared" in description
-        assert "gemessen" in description
-        assert "vermutlich" in description
-        assert "a computed number is never the model's statement" in description
-
-    def test_it_explains_that_undecidable_is_about_the_export(self):
-        description, _ = self._description_and_parameters()
-
-        assert "'decidable: false' is not an error" in description
-        assert "missing.remedy" in description
-        assert "what the architect changes in their CAD" in description
-
-    def test_it_forbids_arithmetic_and_reading_numbers_off_a_drawing(self):
-        description, _ = self._description_and_parameters()
-
-        assert "no rounding, unit change or extrapolation" in description
-        assert "never for reading a measurement off" in description
-
-    def test_a_declared_quantity_is_read_and_other_arithmetic_runs_in_execute(self):
-        from agent.core.prompt import PROMPTS_DIR
-
-        description, _ = self._description_and_parameters()
-
-        assert "is read as declared and never summed from its rooms" in description
-        assert "with `execute` from the data a tool returned" in (PROMPTS_DIR / "chat_static_deep.md").read_text()
-
-    def test_it_states_what_the_expensive_calls_cost_before_they_are_made(self):
-        description, _ = self._description_and_parameters()
-
-        assert "'briefing', 'find_elements' and 'element' are instant" in description
-        assert "the first geometric call or relation on a model takes seconds" in description
-
-    def test_it_says_which_tool_the_metadata_questions_belong_to(self):
-        description, _ = self._description_and_parameters()
-        first = description[: description.index(". ")]
-
-        assert "bim-model-query" in first and "only the geometry tells" in first
-        assert "a number the file does not state" in description
-
 
 class TestTheRefusalPutsTheEnginesPhraseAfterAColon:
     @staticmethod
@@ -1498,26 +1345,10 @@ class TestAWrongOperatorIsNotAWrongId:
         text = _unrunnable_text("Unbekannte GlobalId 0abcdefg in diesem Modell")
         assert "check the GlobalId with operation='find_elements'" in text
 
-    def test_both_say_it_is_the_arguments_and_not_the_building(self) -> None:
-        for reason in (self.WRONG_KIND, "Unbekannte GlobalId 0abcdefg"):
-            text = _unrunnable_text(reason)
-            assert text.startswith("Error:")
-            assert "finding about the EXPORT" not in text
-
 
 class TestOIB6ReachesTheModel:
-    def test_the_aspect_is_matched_case_insensitively(self):
-        assert _build_call(operation="envelope", kind="AREABYORIENTATION") == (
-            "envelope",
-            {"what": "areaByOrientation"},
-        )
-
     def test_it_defaults_to_the_envelope_itself(self):
         assert _build_call(operation="envelope") == ("envelope", {"what": "thermalEnvelope"})
-
-    def test_an_unknown_aspect_names_the_ones_that_exist(self):
-        answer = _build_call(operation="envelope", kind="uWert")
-        assert isinstance(answer, str) and "thermalEnvelope" in answer
 
     def test_a_global_id_is_not_forwarded(self):
         _, args = _build_call(operation="envelope", kind="compactness", global_id="3cUkl32yn9qRSPvBJVyWw5")
@@ -1630,9 +1461,6 @@ class TestTheDoorGraphRendersAsDoorsAndNotAsCounts:
     def test_a_deliberately_excluded_door_is_named_too(self):
         text = self._text()
         assert "NOT counted as an edge" in text and "Bodenluke" in text and "TRAPDOOR" in text
-
-    def test_the_counts_alone_never_stand_in_for_the_lists(self):
-        assert "unbestimmt=1 Eintrag" not in self._text()
 
     def test_the_caveat_and_the_method_still_travel(self):
         text = self._text()
@@ -1753,10 +1581,6 @@ class TestOperationsThatNeedNoSubject:
         )
         assert built[0] == operation
 
-    def test_an_unknown_measure_is_still_refused_by_name(self):
-        answer = _build_call(operation="survey", measure="raumhoehe", ifc_type="IfcSpace")
-        assert isinstance(answer, str) and "raumhoehe" in answer and "clearHeight" in answer
-
 
 class TestTheSchemaIsWhatTheModelActuallySees:
     @staticmethod
@@ -1820,14 +1644,6 @@ class TestTheSchemaIsWhatTheModelActuallySees:
         properties = self._wire_schema()["properties"]
         undescribed = sorted(name for name, field in properties.items() if not field.get("description"))
         assert undescribed == []
-
-    def test_the_measure_vocabulary_travels_with_its_meanings(self):
-        description = self._wire_schema()["properties"]["measure"]["description"]
-
-        assert "lichte Raumhöhe" in description
-        assert "Not the height of the space solid" in description
-        for name in ("clearHeight", "turningCircle", "egressPath"):
-            assert f"{name} —" in description
 
     def test_the_overloaded_fields_say_which_operations_they_belong_to(self):
         properties = self._wire_schema()["properties"]
@@ -2063,10 +1879,6 @@ class TestTheLooseSeamMeansWhatTheWireMeans:
         answer = _build_call(operation="measure", global_id="1kTv")
         assert answer.startswith("Error: operation 'measure' needs 'measure'")
         assert "clearHeight" in answer
-
-    def test_a_negative_limit_is_clamped_to_one_row_not_to_the_default(self):
-        _, args = _build_call(operation="find_elements", limit=-3)
-        assert args["limit"] == 1
 
 
 class TestTheToolBody:

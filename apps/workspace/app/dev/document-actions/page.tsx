@@ -102,7 +102,7 @@ function HeaderRow({
 }): JSX.Element {
   const document = drawing ? DRAWING : DOCUMENT
   return (
-    <div className="mx-auto flex w-full max-w-[720px] items-center gap-3 rounded-2xl border bg-card px-5 py-3.5 shadow-2xs">
+    <div className="mx-auto flex w-full max-w-[720px] items-center gap-3 rounded-2xl bg-card px-5 py-3.5 shadow-hairline">
       <span
         className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-[10px] font-bold uppercase leading-none text-muted-foreground"
         aria-hidden

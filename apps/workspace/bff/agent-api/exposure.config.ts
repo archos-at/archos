@@ -142,6 +142,10 @@ export const EXPOSURE = {
   'document-list#summary': OFFERED,
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
+  'document-get#page-picture': {
+    needs: NO_TURN,
+    reason: 'a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks',
+  },
   'document-get#thumbnail': {
     withheld: {
       category: 'ui-state',
@@ -253,6 +257,7 @@ export const EXPOSURE = {
   'document-revision-get#changes': OFFERED,
   'document-revision-change#seen': OFFERED,
   'document-revision-change#align': OFFERED,
+  'document-revision-change#compare-again': OFFERED,
   'review-get#meeting': OFFERED,
   'review-get#meeting-proposal': OFFERED,
   'review-change#meeting-start': OFFERED,
@@ -306,6 +311,12 @@ export const EXPOSURE = {
   'issue-file-get#project-export': OFFERED,
 
   'issue-import#answer': OFFERED,
+  'issue-import#answer-to-project': OFFERED,
+  'issue-get#project-one': OFFERED,
+  'issue-get#project-chat': OFFERED,
+  'issue-comment-change#project-add': OFFERED,
+  'issue-change#project-update': OFFERED,
+  'people-list#issue-assignees': OFFERED,
   'issue-get#answer-draft': OFFERED,
   'conversation-get#votes': OFFERED,
   'conversation-message-change#vote-retract': OFFERED,
@@ -342,6 +353,7 @@ export const EXPOSURE = {
   'feedback-get#thread': OFFERED,
   'feedback-change#reply': OFFERED,
   'document-find#similar-passage': OFFERED,
+  'document-find#quotes': { needs: NO_TURN, reason: 'how an outside agent checks its own answer; the workspace’s agent has its quotes verified before the answer is stored' },
   'agent-ask#cancel': ASK,
   'agent-ask#ask': ASK,
   'agent-ask-get': ASK,
@@ -442,6 +454,7 @@ export const EXPOSURE = {
   'bim-model-get#list': OFFERED,
   'bim-model-query': { reason: DOOR_READ },
   'bim-model-get#source': OFFERED,
+  'bim-model-get#shape': { needs: NO_TURN, reason: 'triangles for a program that draws the building; a turn has the office’s own viewer beside it' },
   'cad-read': { reason: DOOR_READ },
   'cad-change#preview': OFFERED,
   'cad-change#apply': OFFERED,
@@ -493,6 +506,8 @@ export const EXPOSURE = {
   'organization-change#model-config-activate': withheld('product-config', 'which models the agent runs on; product configuration'),
   'organization-settings-get#model-config-versions': withheld('product-config', 'the history of which models the agent ran on; product configuration'),
   'organization-settings-get#models': withheld('product-config', 'the model catalog the model configuration picks from; product configuration'),
+  'access-change#invite': SENSITIVE,
+  'people-list#invitations': OFFERED,
   'access-change#role-create': SENSITIVE,
   'access-change#role-delete': SENSITIVE,
   'people-list#roles': OFFERED,
@@ -527,6 +542,19 @@ export const EXPOSURE = {
 
   'proposal-card-apply': APP_ONLY,
   'proposal-card-dismiss': APP_ONLY,
+  'plan-compare-page': APP_ONLY,
+  'answer-evidence-page': APP_ONLY,
+  'answer-evidence-place': APP_ONLY,
+  'plan-compare-point': APP_ONLY,
+  'model-view-shape': APP_ONLY,
+  'model-view-element': APP_ONLY,
+  'plan-measure-page': APP_ONLY,
+  'plan-measure-keep': APP_ONLY,
+  'plan-measure-keep-rooms': APP_ONLY,
+  'open-points-page': APP_ONLY,
+  'open-points-update': APP_ONLY,
+  'file-drop-link': APP_ONLY,
+  'file-drop-file': APP_ONLY,
 } as const satisfies Record<Exclude<DoorOperationName, MergedOperationName> | VariantKey | BackendOperationName | AppToolName, Exposure>
 
 export type ExposedName = keyof typeof EXPOSURE

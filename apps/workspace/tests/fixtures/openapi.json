@@ -1738,7 +1738,7 @@
       "post": {
         "operationId": "project-intake-complete",
         "summary": "Finish the intake review",
-        "description": "Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-get `view: intake` shows nothing left to decide. Answers `{ intake }`.",
+        "description": "Ends the setup so work can start; open points may stay open and nothing is confirmed by it: found values stay suggestions. Files added later, and a running reading, still add suggestions to the profile. For a past project created with a closing intent it also closes the project. Answers `{ intake }`.",
         "tags": [
           "projects"
         ],
@@ -2107,7 +2107,7 @@
       "post": {
         "operationId": "project-intake-start",
         "summary": "Start ARCHOS reading the documents",
-        "description": "Starts a reading of the project’s documents now. `scope: \"new\"` reads what is unread; `\"all\"` starts over. A reading already running queues the next. Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake`.",
+        "description": "Starts a reading of the project’s documents now. `scope: \"new\"` reads what is unread; `\"all\"` starts over. A reading already running queues the next. Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake` until `readingFinishedAt` is set: a finished setup reads later files too and its `status` stays `completed`.",
         "tags": [
           "projects"
         ],
@@ -6401,7 +6401,7 @@
       "post": {
         "operationId": "document-copy-run-undo",
         "summary": "Undo a copy run",
-        "description": "Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.",
+        "description": "Deletes every copy the run made for good, not into the bin, also one changed since; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.",
         "tags": [
           "documents"
         ],
@@ -6446,7 +6446,7 @@
         "x-mcp-annotations": {
           "title": "Undo a copy run",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -7147,6 +7147,18 @@
                       "keep_both",
                       "skip"
                     ]
+                  },
+                  "expectedFolderId": {
+                    "description": "Where the document is believed to be: a document moved elsewhere since is left there and the move refused.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -7563,6 +7575,92 @@
         },
         "x-mcp-annotations": {
           "title": "Check which file names a shelf already holds",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/pages/{page}/picture": {
+      "get": {
+        "operationId": "document-page-picture-get",
+        "summary": "Read one page of a document as a picture",
+        "description": "One page of the current file (`page`, from 1), drawn as a JPEG, as an attached resource (base64 `blob`): for a caller that shows the page. `longSide` is its longer side in pixels. 404 for a page the file does not have or that cannot be drawn. Records the access.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from document-list or workspace-search."
+            },
+            "description": "The document id, from document-list or workspace-search."
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The page, from 1."
+            },
+            "description": "The page, from 1."
+          },
+          {
+            "name": "longSide",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The picture’s longer side in pixels, 400 to 4000 (default 1600).",
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 4000
+            },
+            "description": "The picture’s longer side in pixels, 400 to 4000 (default 1600)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one page of a document as a picture",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -8037,6 +8135,16 @@
             "schema": {
               "const": "true"
             }
+          },
+          {
+            "name": "includeOlder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one.",
+              "const": "true"
+            },
+            "description": "Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one."
           },
           {
             "name": "scope",
@@ -10216,6 +10324,11 @@
                         "type": "boolean"
                       }
                     }
+                  },
+                  "nearProjectId": {
+                    "description": "Among equally good matches, this project’s come first. The scope stays as it is.",
+                    "type": "string",
+                    "format": "uuid"
                   },
                   "sort": {
                     "description": "Default: relevance with text, else added.",
@@ -12413,7 +12526,7 @@
       "get": {
         "operationId": "project-folder-list",
         "summary": "List a project’s folders",
-        "description": "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed folder-change and `folderId` of document-list.",
+        "description": "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` (project folders only) adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed folder-change and `folderId` of document-list.",
         "tags": [
           "folders"
         ],
@@ -12434,10 +12547,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Adds `documentCount` (filed directly in it) per folder.",
+              "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.",
               "const": "true"
             },
-            "description": "Adds `documentCount` (filed directly in it) per folder."
+            "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder."
           },
           {
             "name": "limit",
@@ -15749,7 +15862,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -16518,7 +16632,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -18018,7 +18133,7 @@
       "post": {
         "operationId": "document-revision-candidates",
         "summary": "Find documents a new file could replace",
-        "description": "For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.",
+        "description": "For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. `unambiguous` is true only for a higher index in the name and one candidate; otherwise, as with a newer date alone, ask the person before linking. Read-only; feeds document-revision-change `act: link`.",
         "tags": [
           "review"
         ],
@@ -18197,7 +18312,7 @@
       "put": {
         "operationId": "document-revision-link-set",
         "summary": "Confirm or take back a revision link",
-        "description": "States that this document replaces `older` (`linked: true`) or takes that link back (`linked: false`). Both documents must be in the same collection and the caller needs write access.",
+        "description": "States that this document replaces `older` (`linked: true`) or refuses it for good (`linked: false`); with `reopen: true` too, the decision is undone and the pair asked about again. Both documents must be in the same collection and the caller needs write access.",
         "tags": [
           "review"
         ],
@@ -18225,6 +18340,10 @@
                     "format": "uuid"
                   },
                   "linked": {
+                    "type": "boolean"
+                  },
+                  "reopen": {
+                    "description": "With `linked: false`: undo. Takes back the link or the refusal, and the pair is asked about again; without it the pair is refused for good.",
                     "type": "boolean"
                   }
                 },
@@ -18429,7 +18548,7 @@
       "post": {
         "operationId": "document-revision-question-answer",
         "summary": "Answer whether a document is the next revision of another",
-        "description": "Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; `no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, `revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.",
+        "description": "Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; `no` refuses the pairs of this sheet; `reversed`, where `reversible`, links the other way round. Undo: `act: link` per pair, `linked: false, reopen: true`. `answered` names the pairs it settled, `skipped` the sheets another reason kept, `revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.",
         "tags": [
           "review"
         ],
@@ -18461,9 +18580,10 @@
                     "type": "string",
                     "enum": [
                       "yes",
-                      "no"
+                      "no",
+                      "reversed"
                     ],
-                    "description": "yes links every sheet of the question; no refuses them, and they are not asked again."
+                    "description": "yes links every pair of the question. no refuses the pairs of this sheet, which are not asked again; other sheets of the upload stay open. reversed, only where the question is `reversible`: the same sheet, but `older` is the newer state."
                   }
                 },
                 "required": [
@@ -18510,7 +18630,7 @@
       "get": {
         "operationId": "document-revision-question-get",
         "summary": "Read whether a document looks like the next revision of another",
-        "description": "The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; `upload` when the person chose it at the upload and that link did not go through) and the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.",
+        "description": "The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; `upload` when the person chose it at the upload and that link did not go through) and the `sheets` one answer covers, more than one for a chain or when the upload was a set, with `series` counting the revisions of each and naming the newest. `doubts` says what clashes: tell the person. Null once linked or refused, and for anyone who cannot link both.",
         "tags": [
           "review"
         ],
@@ -20902,7 +21022,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21085,7 +21206,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21279,7 +21401,7 @@
       "get": {
         "operationId": "project-annotation-list",
         "summary": "List a project’s open points",
-        "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`).",
+        "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`). The first page also carries `issues`: the open points handed over from an answer, on no document.",
         "tags": [
           "review"
         ],
@@ -21529,6 +21651,492 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/issues": {
+      "get": {
+        "operationId": "project-issue-chat-list",
+        "summary": "List the open points handed over from one chat",
+        "description": "Every point the answers of one project chat became, open or closed, each with the `messageId` of its answer, its assignee and status.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "conversationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The project chat, from conversation-get `view: list`."
+            },
+            "description": "The project chat, from conversation-get `view: list`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the open points handed over from one chat",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "post": {
+        "operationId": "project-issue-create",
+        "summary": "Hand an answer over as an open point",
+        "description": "Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. Each finding in an answer can become its own point, with its own `body`. The same text of the same answer a second time is refused with 409 answer-already-handed-over: ask the person, then send `again: true`. For an answer that names a place on a document use issue-import `from: answer`.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "The project chat the answer is in, from conversation-get `view: list`."
+                  },
+                  "messageId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The answer, from conversation-get `view: messages`."
+                  },
+                  "body": {
+                    "description": "What has to be settled, in the person’s words. Omit for the answer’s first paragraph.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "assigneeUserId": {
+                    "description": "Who is to settle it, from people-list `of: issue-assignees`.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dueOn": {
+                    "description": "By when, as YYYY-MM-DD.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "again": {
+                    "description": "True to hand over the same text of the same answer once more, after the person said so.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "conversationId",
+                  "messageId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Hand an answer over as an open point",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/issues/{issueId}": {
+      "get": {
+        "operationId": "project-issue-get",
+        "summary": "Read an open point handed over from an answer",
+        "description": "The point with its status, assignee and due date, its `replies`, the `answer` it came from with its citations, `canChange`, and `chat` when the person may open the conversation it stands in.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "issueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The issue id, from `issues` of issue-get `view: project-list`."
+            },
+            "description": "The issue id, from `issues` of issue-get `view: project-list`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read an open point handed over from an answer",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "patch": {
+        "operationId": "project-issue-update",
+        "summary": "Reassign, date, reword, resolve or reopen an open point handed over from an answer",
+        "description": "Changes one point that came from an answer and tells the new assignee, or on closing the person who handed it over. Send `expectedStatus` as last read; 409 issue-moved-on means someone was faster.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "issueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The issue id, from `issues` of issue-get `view: project-list`."
+            },
+            "description": "The issue id, from `issues` of issue-get `view: project-list`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "description": "The new text.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "assigneeUserId": {
+                    "description": "Who is to settle it, from people-list `of: issue-assignees`; null for nobody.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dueOn": {
+                    "description": "By when, as YYYY-MM-DD; null for no date.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "`resolved` once settled, `dismissed` when it needs nothing, `open` to reopen.",
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "resolved",
+                      "dismissed"
+                    ]
+                  },
+                  "expectedStatus": {
+                    "description": "The status last read; another one now is refused (409).",
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "resolved",
+                      "dismissed"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Reassign, date, reword, resolve or reopen an open point handed over from an answer",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/issues/{issueId}/replies": {
+      "post": {
+        "operationId": "project-issue-reply-create",
+        "summary": "Reply on an open point handed over from an answer",
+        "description": "Adds a reply to one point that came from an answer, and tells whoever handed it over, its assignee and everyone who replied before. A reply stays as written.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "issueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The issue id, from `issues` of issue-get `view: project-list`."
+            },
+            "description": "The issue id, from `issues` of issue-get `view: project-list`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The reply, in the person’s words."
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Reply on an open point handed over from an answer",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }
@@ -22202,7 +22810,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -22901,6 +23510,60 @@
         }
       }
     },
+    "/api/documents/{id}/review/changes/again": {
+      "post": {
+        "operationId": "revision-compare-again",
+        "summary": "Compare a drawing with its earlier revision again",
+        "description": "When the comparison broke off, could not read a page, or never came: runs it again in the background. Refused with 409 when it ended with an answer or the drawing has no earlier revision. `queued` is false when a run is waiting already.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Compare a drawing with its earlier revision again",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/site-photo-check": {
       "post": {
         "operationId": "site-photo-check",
@@ -23570,7 +24233,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -26207,6 +26871,113 @@
         }
       }
     },
+    "/api/passages/check": {
+      "post": {
+        "operationId": "passage-check",
+        "summary": "Check that quotes stand in the documents they are taken from, and show the answer with them",
+        "description": "Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), `absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support the answer. Stores nothing.",
+        "tags": [
+          "conversations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "description": "The question that was answered, shown above the answer.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "answer": {
+                    "description": "The answer as Markdown, citing each quote by its `number` in square brackets, as in \"at least 1.20 m [1]\".",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "quotes": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "description": "The number the answer cites it by; its place in the list when left out.",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99
+                        },
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The document it is quoted from: `id` from document-list, workspace-search or document-find."
+                        },
+                        "page": {
+                          "description": "The page it stands on. Left out, the whole document is searched.",
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "quote": {
+                          "type": "string",
+                          "minLength": 4,
+                          "maxLength": 2000,
+                          "description": "The words exactly as the document prints them, in its own language; \"[...]\" for what was left out."
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "quote"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "quotes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Check that quotes stand in the documents they are taken from, and show the answer with them",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/passages/similar": {
       "post": {
         "operationId": "passage-similar-search",
@@ -27048,7 +27819,7 @@
       "post": {
         "operationId": "inbox-item-mark-read",
         "summary": "Mark inbox items read",
-        "description": "Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or the news on one document annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). Returns the recomputed badge count.",
+        "description": "Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or all the news and nothing that waits with `{ news: true, upTo }` (the `updatedAt` of the newest entry of inbox-get `filter: news`), or the news on one document annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). Returns the recomputed badge count.",
         "tags": [
           "collaboration"
         ],
@@ -27085,6 +27856,25 @@
                     },
                     "required": [
                       "all"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "news": {
+                        "const": true,
+                        "description": "All the news; what waits and what is archived stay as they are."
+                      },
+                      "upTo": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The `updatedAt` of the newest news read. What came later stays unread."
+                      }
+                    },
+                    "required": [
+                      "news",
+                      "upTo"
                     ],
                     "additionalProperties": false
                   },
@@ -27276,17 +28066,18 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "The slice; `all` (unarchived) is the default.",
+              "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits.",
               "type": "string",
               "enum": [
                 "pending",
                 "requests",
+                "news",
                 "unread",
                 "all",
                 "archived"
               ]
             },
-            "description": "The slice; `all` (unarchived) is the default."
+            "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits."
           },
           {
             "name": "type",
@@ -27342,7 +28133,9 @@
                 "inbound_mail.fraud_reported",
                 "base_knowledge.new_edition",
                 "document.fire_rating_changed",
-                "annotation.looks_done"
+                "annotation.looks_done",
+                "project.member_added",
+                "project.role_changed"
               ]
             },
             "description": "Only this item type."
@@ -28174,6 +28967,82 @@
         "x-mcp-annotations": {
           "title": "Rename or merge a personal memory topic",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/issues/assignees": {
+      "get": {
+        "operationId": "project-issue-assignee-list",
+        "summary": "List who can settle an open point in a project",
+        "description": "The people who may work on the project (`id`, a project id) and so can be the assignee of an open point; `you` marks the person themselves.",
+        "tags": [
+          "collaboration"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List who can settle an open point in a project",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
@@ -30268,7 +31137,7 @@
       "post": {
         "operationId": "task-delegate",
         "summary": "Hand a piece of work to a task",
-        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
         "tags": [
           "tasks"
         ],
@@ -30308,7 +31177,6 @@
                   },
                   "due": {
                     "type": "string",
-                    "minLength": 4,
                     "maxLength": 40
                   },
                   "cadence": {
@@ -30919,13 +31787,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Browser only.",
+              "description": "`times` adds `createdAt` and `updatedAt`; `stream` is for the browser only.",
               "type": "string",
               "enum": [
-                "stream"
+                "stream",
+                "times"
               ]
             },
-            "description": "Browser only."
+            "description": "`times` adds `createdAt` and `updatedAt`; `stream` is for the browser only."
           }
         ],
         "responses": {
@@ -36516,6 +37385,80 @@
         }
       }
     },
+    "/api/bim/models/{modelId}/shape": {
+      "get": {
+        "operationId": "bim-model-shape-get",
+        "summary": "Read a model as the shapes it is drawn from",
+        "description": "For a caller that draws the building: one part (`part`, from 1) of its elements as triangles and edges, a gzip file in the format of model-shape-wire.ts, whose header names the storeys, each element’s GlobalId and how many parts there are. Holds no property and answers no question: ask bim-model-query. 404 for a model without shapes. Needs the ifc-models feature.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "modelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
+            },
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Which part, from 1 (the default); the first part names how many there are.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Which part, from 1 (the default); the first part names how many there are."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a model as the shapes it is drawn from",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/bim/models/{modelId}/source": {
       "get": {
         "operationId": "bim-model-source-get",
@@ -39090,6 +40033,122 @@
         "x-mcp-annotations": {
           "title": "Set a budget limit",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/invitations": {
+      "post": {
+        "operationId": "organization-colleague-invite",
+        "summary": "Invite a colleague to the office by mail, as a member of the organization",
+        "description": "Sends `email` an invitation to join the organization with `roleSlug` (`member` when left out), one the caller holds every permission of. Refused with 409 `already-member` or `already-invited`. A project role comes after they joined, with access-change `act: member-add`. Needs org:members:manage. Returns `{ invitation }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "roleSlug": {
+                    "default": "member",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "locale": {
+                    "description": "The language of the mail; the office’s own when left out.",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "de"
+                    ]
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Invite a colleague to the office by mail, as a member of the organization",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "organization-invitation-list",
+        "summary": "List the open invitations to the organization",
+        "description": "Everyone invited to the organization who has not joined yet, with role and expiry, and `roles`, the roles the caller may give. Needs org:members:manage.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the open invitations to the organization",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false

@@ -58,7 +58,7 @@ export function reviewItemsFor(
     if (q.type === 'yes_no_open') {
       if (raw === 'open') items.push({ label: q.label, value: '—', mode: 'open' })
       else if (raw === 'yes' || raw === 'no')
-        items.push({ label: q.label, value: raw === 'yes' ? 'Ja' : 'Nein' })
+        items.push({ label: q.label, value: formatIntakeAnswer(q, raw === 'yes') })
       continue
     }
     if (answers[modeKeyFor(key)] === 'open') {

@@ -379,7 +379,7 @@ export const projectsOperations = [
     summary: 'Start ' + PRODUCT_NAME + ' reading the documents',
     description:
       'Starts a reading of the project’s documents now. `scope: "new"` reads what is unread; `"all"` starts over. A reading already running queues the next. ' +
-      'Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake`.',
+      'Needs project:memory:write or project:edit; 409 on a closed project. Answers `{ intake }`; poll project-get `view: intake` until `readingFinishedAt` is set: a finished setup reads later files too and its `status` stays `completed`.',
     method: 'POST',
     path: '/api/projects/[id]/intake',
     params: projectParams,
@@ -418,7 +418,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Finish the intake review',
     description:
-      'Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-get `view: intake` shows nothing left to decide. Answers `{ intake }`.',
+      'Ends the setup so work can start; open points may stay open and nothing is confirmed by it: found values stay suggestions. Files added later, and a running reading, still add suggestions to the profile. For a past project created with a closing intent it also closes the project. Answers `{ intake }`.',
     method: 'POST',
     path: '/api/projects/[id]/intake/complete',
     params: projectParams,

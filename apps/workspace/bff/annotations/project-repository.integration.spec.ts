@@ -4,8 +4,7 @@
  * A project's Offene Punkte (`listProjectAnnotationPage`) against a REAL
  * Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/annotations/project-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/annotations/project-repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - the marks of the project's documents the reader's listing would show,
@@ -213,6 +212,36 @@ describe.skipIf(!url)('a project’s Offene Punkte against live Postgres', () =>
       'a-Grundriss.pdf#2',
       'B-Schnitt.pdf#2',
     ])
+  })
+
+  it('counts exactly what the list shows, for each reader', async () => {
+    const count = (overrides: Partial<Parameters<typeof projects.countProjectAnnotations>[2]> = {}, organizationId = ORG) =>
+      projects.countProjectAnnotations(organizationId, ids.project, {
+        reader: memberReader(READER),
+        hiddenFolderIds: [ids.folder],
+        statuses: ['open'],
+        ...overrides,
+      })
+    expect(await count()).toBe(5)
+    expect(await count({ assigneeUserId: READER })).toBe(1)
+    expect(await count({ reader: memberReader(`${READER}_third`) })).toBe(4)
+    expect(await count({}, OTHER_ORG)).toBe(0)
+  })
+
+  it('tells what someone else added since: nothing of the reader’s own, held, archived, hidden, elsewhere or earlier', async () => {
+    const { listProjectDocumentsAddedSince } = await import('@/lib/documents/repository')
+    const added = (since: Date, limit = 5) =>
+      listProjectDocumentsAddedSince(ids.project, ORG, {
+        since,
+        notBy: READER,
+        reader: memberReader(READER),
+        hiddenFolderIds: [ids.folder],
+        limit,
+      })
+    const all = await added(new Date(0))
+    expect(all.map((row) => row.filename)).toEqual(['B-Schnitt.pdf', 'a-Grundriss.pdf'])
+    expect((await added(new Date(0), 1)).map((row) => row.filename)).toEqual(['B-Schnitt.pdf'])
+    expect(await added(new Date(Date.now() + 60_000))).toEqual([])
   })
 
   it('orders by Frist with the marks that have none last, by document among equals', async () => {

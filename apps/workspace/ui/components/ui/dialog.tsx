@@ -11,7 +11,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { useSheetPull } from '@/components/ui/sheet-pull'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
-import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
+import { focusPanelUnderFinger, type TouchFocus } from '@/components/ui/overlay-focus'
 
 const Dialog = DialogPrimitive.Root
 
@@ -169,6 +169,7 @@ const DialogContent = React.forwardRef<
     fullScreenOnMobile?: boolean
     closeLabel?: string
     instant?: boolean
+    touchFocus?: TouchFocus
   }
 >(
   (
@@ -180,6 +181,7 @@ const DialogContent = React.forwardRef<
       fullScreenOnMobile = false,
       closeLabel,
       instant = false,
+      touchFocus,
       onOpenAutoFocus,
       ...props
     },
@@ -211,7 +213,7 @@ const DialogContent = React.forwardRef<
           data-instant={instant || undefined}
           onOpenAutoFocus={(event) => {
             onOpenAutoFocus?.(event)
-            focusPanelUnderFinger(event)
+            focusPanelUnderFinger(event, touchFocus)
           }}
           className={cn(
             'bg-popover text-popover-foreground fixed left-[50%] top-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] grid-cols-1 gap-4 overflow-y-auto overscroll-contain rounded-overlay p-6 shadow-lg sm:max-w-lg',
@@ -246,7 +248,7 @@ const DialogContent = React.forwardRef<
                   ref={closeRef}
                   data-slot="dialog-close"
                   className={cn(
-                    'text-muted-foreground duration-quick hover:bg-hover hover:text-foreground pointer-coarse:size-11 pointer-coarse:top-2.5 pointer-coarse:right-2.5 absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control outline-none transition-colors ease-out disabled:pointer-events-none disabled:opacity-50',
+                    'text-muted-foreground duration-quick hover:bg-hover hover:text-foreground pointer-coarse:size-11 pointer-coarse:top-2.5 pointer-coarse:right-2.5 absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control transition-colors ease-out disabled:pointer-events-none disabled:opacity-50',
                     presentation === 'fullscreen' &&
                       'phone:top-[calc(env(safe-area-inset-top)+0.625rem)] phone:pointer-coarse:top-[max(0.625rem,calc(env(safe-area-inset-top)-0.875rem))] phone:right-[calc(env(safe-area-inset-right)+0.625rem)] phone:pointer-coarse:right-[calc(env(safe-area-inset-right)+0.625rem)]',
                     FOCUS_RING

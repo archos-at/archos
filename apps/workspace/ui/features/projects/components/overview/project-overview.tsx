@@ -5,6 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import {
   CalendarDays,
+  CircleHelp,
   ClipboardList,
   FileText,
   Lock,
@@ -52,6 +53,9 @@ export interface ProjectOverviewAccess {
 export interface OverviewSetupProgress {
   status: IntakeStatus
   counts: IntakeCounts | null
+  openQuestions: number
+  /** The profile is open to changes on any day, so nothing in it waits to be reviewed. */
+  profileStays?: boolean
 }
 
 export interface ProjectOverviewProps {
@@ -88,7 +92,7 @@ export function ProjectOverview({
           data={data}
           activity={activity}
           access={access}
-          setupOpen={setupOpen || setupProgress !== undefined}
+          setupOpen={setupOpen || (setupProgress !== undefined && setupProgress.status !== 'completed')}
           setupProgress={setupProgress}
         />
         <DocumentsTile
@@ -129,12 +133,10 @@ export function ProjectOverview({
   )
 }
 
-export function setupOpenNote({ status, counts }: OverviewSetupProgress, tSetup: Translator): string | undefined {
+export function setupOpenNote({ status, counts, openQuestions, profileStays }: OverviewSetupProgress, tSetup: Translator): string | undefined {
   if (status === 'reading') return tSetup('overview.reading')
-  if (!counts) return undefined
-  if (counts.decisiveOpen > 0) return tSetup('overview.questions', { count: counts.decisiveOpen })
-  if (counts.contradictions > 0) return tSetup('overview.contradictions', { count: counts.contradictions })
-  return counts.suggested > 0 ? tSetup('overview.review') : undefined
+  if (openQuestions > 0) return tSetup('overview.questions', { count: openQuestions })
+  return !profileStays && counts && counts.suggested > 0 ? tSetup('overview.review') : undefined
 }
 
 function HeroTile({
@@ -288,6 +290,22 @@ function HeroTile({
         {/* One way into the profile at a time: while the setup is open it is
             where the profile is filled, and a second button to the wizard read
             as a second, different thing to do. */}
+        {access.editProfile && setupProgress?.status === 'completed' && setupProgress.profileStays && (
+          <Button asChild variant="secondary" data-testid="overview-project-details">
+            <Link href={`${projectPath}/setup?step=profile`}>
+              <ClipboardList className="size-4" aria-hidden />
+              {tSetup('overview.profile')}
+            </Link>
+          </Button>
+        )}
+        {access.editProfile && setupProgress?.status === 'completed' && !setupProgress.profileStays && setupProgress.openQuestions > 0 && (
+          <Button asChild variant="secondary" data-testid="overview-open-questions">
+            <Link href={`${projectPath}/setup?step=questions`}>
+              <CircleHelp className="size-4" aria-hidden />
+              {tSetup('overview.questions', { count: setupProgress.openQuestions })}
+            </Link>
+          </Button>
+        )}
         {access.editProfile && !setupOpen && (
           <Button asChild variant="secondary">
             <Link href={`${projectPath}/intake`}>

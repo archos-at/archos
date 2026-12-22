@@ -1,9 +1,11 @@
+const YES_NO = { de: { yes: 'Ja', no: 'Nein' }, en: { yes: 'Yes', no: 'No' } } as const
+
 export function formatPropertyValue(
   value: string | number | boolean | null,
   locale: string
 ): string {
   if (value === null) return '—'
-  if (typeof value === 'boolean') return value ? 'Ja' : 'Nein'
+  if (typeof value === 'boolean') return YES_NO[locale.startsWith('de') ? 'de' : 'en'][value ? 'yes' : 'no']
   if (typeof value === 'number') return value.toLocaleString(locale, { maximumFractionDigits: 3, signDisplay: 'negative' })
   return value
 }

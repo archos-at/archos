@@ -48,6 +48,12 @@ const PROJECT_SECTION_KEY_SET: ReadonlySet<string> = new Set(PROJECT_SECTION_KEY
 
 const FILL_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['files', 'automation'])
 
+/** Sections with places of their own (`ProjectSectionTabs`): the slot holds their height before they arrive. */
+const TABBED_SECTIONS: ReadonlyMap<string, string> = new Map([
+  ['automation', 'min-h-10 pointer-coarse:min-h-11'],
+  ['settings', 'min-h-10 pointer-coarse:min-h-14'],
+])
+
 const SUBTITLE_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['knowledge', 'intake', 'setup'])
 
 const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup', 'checks'])
@@ -186,7 +192,7 @@ function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; in
       orientation="tabs"
       pathname={pathname}
       words
-      compactOnPhone
+      wordsOnPhone
       data-testid="files-tabs"
     />
   )
@@ -238,7 +244,6 @@ export function ProjectSectionFrame({
   const allFiles = files && (subpage ?? 'files/all') === 'files/all'
   const opened = files && pathname.split('/').filter(Boolean).length > 5
   const projectStep = <span className="max-w-[16rem] shrink-0 truncate" title={projectName}>{projectName}</span>
-  const backClassName = pageBack ? 'hidden phone:flex' : 'md:hidden'
   const backLink = back && (
     <Link
       href={back.href}
@@ -273,21 +278,20 @@ export function ProjectSectionFrame({
             places={<FilesTabs projectId={projectId} inboundMail={inboundMail} pathname={pathname} />}
             placesOnPhone={!opened}
             titleStart={backLink}
-            titleStartClassName={backClassName}
           />
         ) : (
-        <div className={cn(SECTION_HEADER_CLASS, 'phone:pt-3', SECTION_CONTENT_WIDTH)}>
+        <div className={cn(SECTION_HEADER_CLASS, segment === 'automation' ? 'phone:pt-5' : 'phone:pt-3', SECTION_CONTENT_WIDTH)}>
           <PageHeader
             title={sectionLabel}
             crumb={known && !phone ? projectStep : undefined}
             crumbClassName={phone ? 'text-[13px] leading-5' : 'max-md:hidden'}
             subtitle={sectionSubtitle}
-            titleStartClassName={backClassName}
             titleStart={backLink}
             action={actions}
+            actionInline={phone}
           />
           {/* Another section's own places (`ProjectSectionTabs`), where Dateien's stand; nothing where it has none. */}
-          <div ref={setTabsSlot} className="-mb-2 mt-6 min-w-0 empty:hidden phone:mt-4" data-testid="section-tabs-slot" />
+          <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 phone:mt-4', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
         </div>
         )}
         <div className={cn('min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>

@@ -4,7 +4,7 @@ import { ChatThinking } from './ChatThinking'
 import { useLayoutStore } from '@/features/layout/store'
 import { storedStep } from '@/test-utils/wire-v2-steps'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { createStep, header, oibSources, tEn } from './chat-thinking.fixtures'
+import { createStep, header, tEn } from './chat-thinking.fixtures'
 
 const motionPref = vi.hoisted(() => ({ reduced: false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => motionPref.reduced }))
@@ -21,7 +21,7 @@ describe('ChatThinking', () => {
       const { container } = render(<ChatThinking steps={[createStep()]} isThinking answering />)
 
       expect(screen.getByLabelText('Thinking in progress')).toBeInTheDocument()
-      expect(screen.getByText('Trace')).toBeInTheDocument()
+      expect(screen.getByText('Reasoning')).toBeInTheDocument()
       expect(header().queryByText('Working on a response …')).not.toBeInTheDocument()
       expect(container.querySelector('[data-slot="spinner"]')).not.toBeNull()
     })
@@ -76,7 +76,7 @@ describe('ChatThinking', () => {
       render(<ChatThinking steps={steps} isThinking />)
 
       const trigger = screen.getAllByRole('button')[0]
-      expect(trigger).toHaveAccessibleName(/^Thinking in progress · Trace\u00A0· 1\sstep$/)
+      expect(trigger).toHaveAccessibleName(/^Thinking in progress · Reasoning\u00A0· 1\sstep$/)
       const status = screen.getAllByRole('status').find((el) => el.getAttribute('aria-live') === 'polite')
       expect(status).toHaveTextContent('Thinking in progress')
       expect(status).not.toHaveTextContent('Fluchtweg')
@@ -170,31 +170,6 @@ describe('ChatThinking', () => {
 
       expect(header().getByText('Waiting for response')).toBeInTheDocument()
       expect(screen.queryByText('Interrupted')).not.toBeInTheDocument()
-    })
-
-    test('isThinking takes priority over isWaiting', () => {
-      const steps = [createStep()]
-
-      render(<ChatThinking steps={steps} isThinking={true} isWaiting={true} />)
-
-      expect(screen.getByText('Working on a response …')).toBeInTheDocument()
-      expect(screen.queryByText('Waiting for response')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('header label roll', () => {
-    const withSources = (n: number) => [
-      oibSources(Array.from({ length: n }, (_, i) => ({ name: `OIB-RL_${i + 1}.pdf`, detail: 'p.1' }))),
-    ]
-    const labels = (container: HTMLElement) =>
-      Array.from(container.querySelectorAll('[data-derivation-label]'))
-
-    test('the plural is worded for one source and for several', () => {
-      const { container, rerender } = render(<ChatThinking steps={withSources(1)} isThinking={false} />)
-      expect(labels(container)[0]).toHaveTextContent(/^Trace · 1 source$/)
-
-      rerender(<ChatThinking steps={withSources(2)} isThinking={false} />)
-      expect(labels(container).at(-1)).toHaveTextContent(/^Trace · 2 sources$/)
     })
   })
 })

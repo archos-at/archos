@@ -22,6 +22,7 @@ import { FINDING_STROKE, FindingGlyph, HATCH } from '../finding-look'
 import { ballOfCard, type Side } from '../thread-card/ball-line'
 import { ChangeBeforeOutline } from '../revision-changes/change-before-outline'
 import { ledAt, TagLeader } from './tag-leader'
+import { markRef, pinFace } from '../../../lib/mark-ref'
 
 export function markInk(annotation: Pick<AnnotationView, 'authorKind' | 'createdBy'> & { acceptedBy?: string | null }): string {
   if (!isAgentKind(annotation.authorKind)) return paperInk(annotation.createdBy)
@@ -160,7 +161,7 @@ export const PageMarks = memo(function PageMarks({
               <CommentPin
                 data-testid={ghost ? 'review-ghost-pin' : 'review-pin'}
                 className="touch-target"
-                number={annotation.number}
+                number={pinFace(annotation)}
                 color={ink}
                 onPlan
                 led={led !== null}
@@ -237,7 +238,7 @@ function PinStack({
             led={led !== null}
             forYou={marks.some((annotation) => waitsOn(annotation, reader))}
             unread={marks.some((annotation) => unread.has(annotation.id))}
-            aria-label={t('review.stack', { count: marks.length, numbers: marks.map((annotation) => annotation.number).join(', ') })}
+            aria-label={t('review.stack', { count: marks.length, numbers: marks.map(markRef).join(', ') })}
           />
         </PopoverTrigger>
       </span>
@@ -254,7 +255,7 @@ function PinStack({
               >
                 <CommentPin
                   as="span"
-                  number={annotation.number}
+                  number={pinFace(annotation)}
                   color={markInk(annotation)}
                   proposed={annotation.status === 'proposed'}
                   found={foundByAgent(annotation)}
