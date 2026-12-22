@@ -1,42 +1,51 @@
+const RADIX_PRESS_OUTSIDE = 'dismissableLayer.pointerDownOutside'
 const OPEN_LAYER = ['[role="menu"]', '[role="listbox"]', '[data-slot="popover-content"]'].map((layer) => `${layer}[data-state="open"]`).join(', ')
-const INSIDE_A_LAYER = `${OPEN_LAYER}, [data-radix-popper-content-wrapper]`
-const TEXT_FIELD = 'input, textarea, [contenteditable="true"]'
-const EVENTS_AFTER_A_TAP = ['mousedown', 'mouseup', 'click'] as const
-
-function closesAnOpenLayer(target: Element): boolean {
-  const layers = [...target.ownerDocument.querySelectorAll(OPEN_LAYER)]
-  if (layers.length === 0 || target.closest(INSIDE_A_LAYER) || target.closest(TEXT_FIELD)) return false
-  const controlled = target.closest('[aria-controls]')?.getAttribute('aria-controls')
-  return !layers.some((layer) => layer.id === controlled)
-}
+const TOAST = '[data-sonner-toast]'
 
 /** Radix closes a menu when the finger lands, and the click that follows would press what the menu uncovered.
-    A popover closes on that click, so an empty part of the page receives it instead. */
+    Every layer announces a press outside and cancels the announcement to stay open: only a tap that closed one is
+    dropped. A popover decides on the click itself, so the empty page is clicked first and it answers in time. */
 export function keepOutsideTapsFromThePage(page: Window): () => void {
-  let swallowing = false
+  let announced: Event[] = []
+  let watching = false
 
-  const onPointerDown = (event: PointerEvent): void => {
-    swallowing = event.pointerType === 'touch' && event.target instanceof Element && closesAnOpenLayer(event.target)
-  }
-  const onPointerCancel = (): void => {
-    swallowing = false
-  }
-  const onMouseEvent = (event: MouseEvent): void => {
-    const pressedByScriptOrKey = event.type === 'click' && event.detail === 0
-    if (!swallowing || pressedByScriptOrKey) return
+  const closedALayer = (): boolean => announced.some((announcement) => !announcement.defaultPrevented)
+  const isTapOnThePage = (event: MouseEvent): boolean => watching && (event.type !== 'click' || event.detail > 0)
+  const drop = (event: MouseEvent): void => {
     event.preventDefault()
     event.stopImmediatePropagation()
-    if (event.type !== 'click') return
-    swallowing = false
-    page.document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   }
 
-  page.addEventListener('pointerdown', onPointerDown, true)
-  page.addEventListener('pointercancel', onPointerCancel, true)
-  for (const type of EVENTS_AFTER_A_TAP) page.addEventListener(type, onMouseEvent, true)
-  return () => {
-    page.removeEventListener('pointerdown', onPointerDown, true)
-    page.removeEventListener('pointercancel', onPointerCancel, true)
-    for (const type of EVENTS_AFTER_A_TAP) page.removeEventListener(type, onMouseEvent, true)
+  const onPointerDown = ({ pointerType, target }: PointerEvent): void => {
+    announced = []
+    watching = pointerType !== 'mouse' && target instanceof Element && !target.closest(TOAST) && page.document.querySelector(OPEN_LAYER) !== null
   }
+  const onPointerCancel = (): void => {
+    watching = false
+  }
+  const onAnnouncement = (event: Event): void => {
+    announced.push(event)
+  }
+  const onMousePress = (event: MouseEvent): void => {
+    if (isTapOnThePage(event) && closedALayer()) drop(event)
+  }
+  const letPopoversDecide = (event: MouseEvent): void => {
+    if (isTapOnThePage(event)) page.document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  }
+  const onClick = (event: MouseEvent): void => {
+    if (!isTapOnThePage(event)) return
+    watching = false
+    if (closedALayer()) drop(event)
+  }
+
+  const listening = new AbortController()
+  const capture = { capture: true, signal: listening.signal }
+  page.addEventListener('pointerdown', onPointerDown, capture)
+  page.addEventListener('pointercancel', onPointerCancel, capture)
+  page.addEventListener(RADIX_PRESS_OUTSIDE, onAnnouncement, capture)
+  page.addEventListener('mousedown', onMousePress, capture)
+  page.addEventListener('mouseup', onMousePress, capture)
+  page.addEventListener('click', letPopoversDecide, capture)
+  page.addEventListener('click', onClick, capture)
+  return () => listening.abort()
 }

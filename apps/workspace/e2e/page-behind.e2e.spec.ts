@@ -93,6 +93,7 @@ describe('the page behind an open menu', () => {
     let phone: Page
     beforeEach(async () => {
       phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+      phone.setDefaultTimeout(3_000)
       await phone.setContent(html)
       await phone.getByText(`Row ${ROWS - 1}`).waitFor()
     })
@@ -128,5 +129,37 @@ describe('the page behind an open menu', () => {
         expect(await phone.locator(layer).count()).toBe(0)
       })
     }
+
+    const tapOn = async (testId: string): Promise<void> => {
+      const box = await phone.getByTestId(testId).boundingBox()
+      if (!box) throw new Error(`${testId} has no box`)
+      await phone.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    }
+
+    it('presses a button beside a popover that stays open for it', async () => {
+      await phone.goto('about:blank#suggestions')
+      await phone.setContent(html)
+      await phone.getByText('Suggestions').waitFor()
+      await tapOn('send')
+      expect(await phone.getByTestId('send').textContent()).toBe('Sent 1')
+      expect(await phone.getByText('Suggestions').count()).toBe(1)
+    })
+
+    it('closes a pinned preview by a tap on its own marker', async () => {
+      await tapOn('marker')
+      await phone.getByText('Preview').waitFor()
+      await tapOn('marker')
+      await phone.getByText('Preview').waitFor({ state: 'detached' })
+    })
+
+    it('counts one tap on the action of a toast while a menu is open', async () => {
+      await tapOn('notify')
+      await phone.getByRole('button', { name: 'Undo' }).waitFor()
+      await tapMiddleOf('Menu')
+      await phone.locator('[role="menu"]').waitFor()
+      await phone.locator('[data-sonner-toast] [data-action]').tap()
+      await phone.locator('[role="menu"]').waitFor({ state: 'detached' })
+      expect(await phone.getByTestId('notify').textContent()).toBe('Undone 1')
+    })
   })
 })
