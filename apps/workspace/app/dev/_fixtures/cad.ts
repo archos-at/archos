@@ -7,6 +7,7 @@ import type {
   CadCheckRule,
   CadCheckView,
   CadConnectionView,
+  CadInstaller,
   CadDeviceView,
   CadModelView,
 } from '@/lib/cad/wire'
@@ -237,7 +238,13 @@ export const check = (over: Partial<CadCheckView> = {}): CadCheckView => ({
   ...over,
 })
 
+export const INSTALLERS: CadInstaller[] = [
+  { system: 'windows', signed: false },
+  { system: 'macos', signed: false },
+]
+
 const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView => ({
+  installers: INSTALLERS,
   devices: [device()],
   models: [model()],
   ...over,
@@ -246,6 +253,7 @@ const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView =>
 export interface CadScene {
   connection: CadConnectionView | 'loading' | 'failed'
   host?: string
+  projects?: string[]
   show?: 'missing' | 'failed'
 }
 
@@ -260,12 +268,13 @@ export const SCENES = {
   unlinked: { connection: connection({ models: [unlinked] }) },
   loading: { connection: 'loading' },
   failed: { connection: 'failed' },
-  'not-connected': { connection: { devices: [], models: [] } },
-  'not-connected-inside': { connection: { devices: [], models: [] }, host: 'not-connected' },
-  connecting: { connection: { devices: [], models: [] }, host: 'connecting' },
-  away: { connection: { devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
-  'no-model': { connection: { devices: [device()], models: [] } },
-  trouble: { connection: { devices: [device({ problem: 'x' })], models: [] } },
+  'not-connected': { connection: { installers: INSTALLERS, devices: [], models: [] } },
+  'not-connected-inside': { connection: { installers: INSTALLERS, devices: [], models: [] }, host: 'not-connected' },
+  connecting: { connection: { installers: INSTALLERS, devices: [], models: [] }, host: 'connecting' },
+  away: { connection: { installers: INSTALLERS, devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
+  'no-projects': { connection: connection({ models: [unlinked] }), projects: [] },
+  'no-model': { connection: { installers: INSTALLERS, devices: [device()], models: [] } },
+  trouble: { connection: { installers: INSTALLERS, devices: [device({ problem: 'x' })], models: [] } },
 } satisfies Record<string, CadScene>
 
 export type SceneName = keyof typeof SCENES
@@ -290,6 +299,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
         code: 'one-time-code-for-the-preview-only',
         expiresAt: new Date(Date.now() + 600_000).toISOString(),
       }),
+    createProject: () => soon('project-new', 400),
     removeDevice: (id) => {
       if (linked !== 'loading' && linked !== 'failed')
         linked = { ...linked, devices: linked.devices.filter((entry) => entry.id !== id) }

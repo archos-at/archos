@@ -38,6 +38,7 @@ std::string addOnFolder ();
 std::string pathInFolder (const std::string& folder, const std::vector<std::string>& names);
 std::string connectorProgramName ();
 bool fileExists (const std::string& path);
+std::int64_t fileChangedAt (const std::string& path);
 bool readSmallFile (const std::string& path, std::string& contents);
 void openInSystemBrowser (const std::string& address);
 std::int64_t steadyMs ();

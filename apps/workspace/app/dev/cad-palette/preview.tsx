@@ -61,7 +61,7 @@ function Scene({ name }: { name: SceneName }): JSX.Element | null {
       String(input) === '/api/projects'
         ? Promise.resolve(
             Response.json(
-              PROJECTS.map((project, index) => ({ id: `project-${index}`, name: project }))
+              (scene.projects ?? PROJECTS).map((project, index) => ({ id: `project-${index}`, name: project }))
             )
           )
         : real(input, init)

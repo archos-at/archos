@@ -91,6 +91,7 @@ def main() -> None:
     archicads = sorted(pins["devkits"], key=int)
     marks = [] if args.registered else ["development"]
     marks += [] if args.connector else ["without-connector"]
+    file_marks = marks + ([] if args.sign_with else ["unsigned"])
     signing = ["pwsh", "-NoProfile", "-File", str(args.sign_with.resolve())] if args.sign_with else None
     stage = (args.out / "stage").resolve()
     shutil.rmtree(stage, ignore_errors=True)
@@ -104,7 +105,7 @@ def main() -> None:
     program = compile_program(stage, pins["version"], "full", Payload=payload)
     if args.pictures:
         shutil.copy(compile_program(stage, pins["version"], "pictures", Pictures="true"), args.out / "pictures.exe")
-    target = args.out / ("-".join(["workspace-panel-setup", pins["version"], *marks]) + ".exe")
+    target = args.out / ("-".join(["workspace-panel-setup", pins["version"], *file_marks]) + ".exe")
     shutil.copy(program, target)
     sign(signing, target)
 

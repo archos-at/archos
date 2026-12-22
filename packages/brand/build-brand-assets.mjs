@@ -264,6 +264,13 @@ const manifestIcons = {
 }
 const card = await sharp(Buffer.from(shareCard())).png({ compressionLevel: 9 }).toBuffer()
 
+const lowerLeftOfInstaller = (mark) =>
+  sharp({ create: { width: 160, height: 160, channels: 4, background: '#0000' } })
+    .composite([{ input: mark, left: 48, top: 0 }])
+    .withMetadata({ density: 144 })
+    .png({ compressionLevel: 9 })
+    .toBuffer()
+
 const setupIcon = ico(
   await Promise.all([16, 24, 32, 48, 64, 256].map(async (size) => ({ size, data: await png(launcher(INK, PAPER, RADIUS), size) })))
 )
@@ -271,6 +278,8 @@ const setupIcon = ico(
 write(MASTER, masterSvg)
 write(SETUP_WORDMARK, setupWordmark())
 write(resolve(setupArt, 'setup.ico'), setupIcon)
+for (const [file, ground, letter] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
+  write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, letter, RADIUS), 112)))
 for (const path of SVG_COPIES) write(path, named)
 write(resolve(siteRoot, 'public/favicon.ico'), favicon)
 write(resolve(siteRoot, 'public/apple-touch-icon.png'), touch)

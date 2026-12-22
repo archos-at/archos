@@ -10,7 +10,7 @@ namespace PanelSetup
     /// <summary>Which moment follows which. Every trouble ends on a way on, and nothing the person presses can do harm.</summary>
     internal sealed class Conversation
     {
-        private const string DownloadPage = "/app/cad/install";
+        private const string DownloadPage = "/app/profile#cad-connection";
         private readonly SetupWindow window;
         private readonly Texts texts;
         private readonly Options options;

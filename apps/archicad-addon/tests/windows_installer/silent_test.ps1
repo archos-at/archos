@@ -149,15 +149,15 @@ Assert ((Uninstall) -eq 0) 'the removal ends with 0'
 Assert ((Sha $foreign) -eq $before -and (Get-Item $foreign).LastWriteTimeUtc -eq $written) 'and puts the old Tapir back'
 
 $disk = Join-Path $env:RUNNER_TEMP 'small.vhd'
-function Diskpart([string[]] $Lines) { ($Lines -join "`r`n") | diskpart | Out-Host }
-Diskpart "create vdisk file=`"$disk`" maximum=64", "select vdisk file=`"$disk`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=X'
+function EditDisk([string[]] $Lines) { ($Lines -join "`r`n") | diskpart.exe | Out-Host }
+EditDisk "create vdisk file=`"$disk`" maximum=64", "select vdisk file=`"$disk`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=X'
 $small = 'X:\GRAPHISOFT\Archicad 28'
 New-Item -ItemType Directory (Join-Path $small 'Add-Ons') | Out-Null
 Copy-Item "$env:SystemRoot\System32\PING.EXE" (Join-Path $small 'Archicad.exe')
 Assert ((Install) -eq 9) 'on a full disk the setup ends with 9'
 Assert (@(Get-ChildItem (Join-Path $small 'Add-Ons')).Count -eq 0 -and -not (Test-Path $panel)) 'and changes no Archicad'
 Assert (-not (Test-Path $uninstallKey)) 'and is not in the list of installed apps'
-Diskpart "select vdisk file=`"$disk`"", 'detach vdisk'
+EditDisk "select vdisk file=`"$disk`"", 'detach vdisk'
 
 Remove-Item $config
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\..\installer\set_tapir_online_checks.ps1')

@@ -329,7 +329,7 @@ features:
     capability: The building model
     label: Modell in Archicad
     visits: ['/app/cad']
-    clicks: [cad-change-look-up, cad-change-propose-again, cad-change-row-show, cad-change-rows-toggle, cad-code-connect, cad-code-create, cad-code-paste, cad-highlight-clear, cad-machine-connect, cad-machine-disconnect, cad-model-link, cad-model-unlink, cad-projects-open]
+    clicks: [cad-change-look-up, cad-change-propose-again, cad-change-row-show, cad-change-rows-toggle, cad-code-connect, cad-code-create, cad-code-paste, cad-code-toggle, cad-highlight-clear, cad-installer-download, cad-installer-download-other, cad-machine-connect, cad-machine-disconnect, cad-model-link, cad-model-unlink, cad-project-create, cad-projects-open]
 
   - id: knowledge.office_norms
     capability: Knowledge and law

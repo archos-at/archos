@@ -266,10 +266,12 @@ jobs:
           $setup = (Get-ChildItem build/installer/*.exe).FullName
           ./tests/windows_installer/silent_test.ps1 -Setup $setup -Tapir build/tapir -WithConnector:($env:CONNECTOR_BUILT -eq 'true')
       - name: Install and remove it through its window
+        if: ${{ !cancelled() }}
         run: |
           $setup = (Get-ChildItem build/installer/*.exe).FullName
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_installer/window_test.ps1 -Setup $setup -Pictures build/pictures/seen
       - name: Draw every screen
+        if: ${{ !cancelled() }}
         run: Start-Process build/pictures.exe -ArgumentList build/pictures/drawn -Wait
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -414,6 +416,23 @@ jobs:
           path: apps/archicad-addon/build/installer/*.pkg
           retention-days: 30
           if-no-files-found: error
+      - name: Take a picture of its first page
+        continue-on-error: true
+        run: |
+          defaults write -g AppleLanguages -array de
+          mkdir -p build/pictures
+          for look in light dark; do
+            osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $([ "$look" = dark ] && echo true || echo false)"
+            open build/installer/*.pkg
+            sleep 12
+            screencapture -x "build/pictures/first-page-$look.png"
+            pkill -x Installer
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-installer-pictures
+          path: apps/archicad-addon/build/pictures
+          if-no-files-found: ignore
 
   installation-macos:
     name: Installation (${{ matrix.runner }})
