@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
@@ -25,9 +25,13 @@ export interface ElementWords {
 export function useElementWords(): ElementWords {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const words = useMemo<ValueWords>(
-    () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty') }),
+  const field = useCallback(
+    (name: string): string => (KNOWN_FIELDS.has(name) ? t(`fields.${name}`) : name),
     [t]
+  )
+  const words = useMemo<ValueWords>(
+    () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field }),
+    [t, field]
   )
   const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
   const count: ElementWords['count'] = (type, count) =>
@@ -54,7 +58,7 @@ export function useElementWords(): ElementWords {
         count,
         shown: formatCount(count, locale),
       }),
-    field: (name) => (KNOWN_FIELDS.has(name) ? t(`fields.${name}`) : name),
+    field,
     plan: ({ story, storyName }) =>
       t('plan.label', {
         story: storyName ?? (story === null ? '' : t('table.story', { index: story })),

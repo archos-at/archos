@@ -41,7 +41,7 @@ import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
 import { releaseCalls } from './sweep'
 import { changeView } from './views'
-import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView } from './wire'
+import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView, type CadWaiting } from './wire'
 
 export const APPLY_OPERATION = 'cad-change-apply'
 
@@ -148,8 +148,15 @@ async function changeOf(owner: CadOwner, projectId: string, changeId: string): P
   return change
 }
 
+async function waitingFor(owner: CadOwner, projectKey: string): Promise<CadWaiting | null> {
+  const models = await listLiveModels(owner, new Date())
+  return models.find(({ instance }) => instance.projectKey === projectKey && instance.waiting)?.instance.waiting ?? null
+}
+
 async function viewOf(owner: CadOwner, change: CadChange): Promise<CadChangeView> {
-  return changeView(change, (await latestReverts(owner, [change.id])).get(change.id))
+  const revert = (await latestReverts(owner, [change.id])).get(change.id)
+  const writing = change.status === 'applying' || revert?.status === 'applying'
+  return changeView(change, revert, writing ? await waitingFor(owner, change.projectKey) : null)
 }
 
 export async function getChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {

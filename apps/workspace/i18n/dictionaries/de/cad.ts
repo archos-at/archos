@@ -17,6 +17,8 @@ const problems = {
     'Archicad hat einen Fehler gemeldet. Schließen Sie dort offene Dialoge und versuchen Sie es erneut.',
   unavailable:
     'Archicad ist beschäftigt. Beenden Sie dort den offenen Befehl oder Dialog und versuchen Sie es erneut.',
+  drawing:
+    'Sie zeichnen gerade in Archicad. Sobald Sie fertig sind, versuchen Sie es noch einmal.',
   timeout:
     'Archicad hat nicht rechtzeitig geantwortet. Schließen Sie dort offene Dialoge und versuchen Sie es erneut.',
   internal: 'Das hat nicht geklappt. Versuchen Sie es gleich noch einmal.',
@@ -50,6 +52,19 @@ export const cad: typeof en.cad = {
     revealDepthFromSide: 'Leibungstiefe',
     layoutName: 'Name des Layouts',
     layoutNumber: 'Nummer des Layouts',
+    length: 'Länge',
+    width: 'Breite',
+    height: 'Höhe',
+    depth: 'Tiefe',
+    thickness: 'Dicke',
+    area: 'Fläche',
+    sillHeight: 'Parapethöhe',
+    hostWall: 'Wand',
+    copyOf: 'Kopie von',
+    structureType: 'Aufbau',
+    libraryPartName: 'Bibliothekselement',
+    layerIndex: 'Ebene',
+    fromToolSettings: 'aus der letzten Einstellung des Werkzeugs',
   },
   types: {
     Label: 'Etikett',
@@ -124,8 +139,16 @@ export const cad: typeof en.cad = {
   change: {
     replacesFormula:
       '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
-    outdatedZones:
-      '{count, plural, one {Danach die Fläche von # Raum in Archicad aktualisieren.} other {Danach die Flächen von # Räumen in Archicad aktualisieren.}}',
+    zonesPlanned:
+      '{count, plural, one {# Raum wird mit aktualisiert} other {# Räume werden mit aktualisiert}}',
+    zonesUpdated: '{count, plural, one {# Raum aktualisiert} other {# Räume aktualisiert}}',
+    zonesLeft:
+      '{count, plural, one {# Raum ließ sich nicht aktualisieren und hat noch die alte Fläche.} other {# Räume ließen sich nicht aktualisieren und haben noch die alten Flächen.}}',
+    waiting: {
+      question:
+        'Archicad fragt vermutlich etwas. Bitte dort bestätigen, dann geht es hier weiter.',
+      drawing: 'Sie zeichnen gerade in Archicad. Sobald Sie fertig sind, geht es weiter.',
+    },
     notRehearsed: 'Archicad konnte diese Änderung nicht vorab proben.',
     times: '{count} ×',
     was: 'bisher',
@@ -144,6 +167,7 @@ export const cad: typeof en.cad = {
     details: 'Details',
     done: 'Fertig, {elements}',
     undo: 'Rückgängig in Archicad mit {keys}',
+    undoWithZones: 'Rückgängig in Archicad mit zweimal {keys}: zuerst die Räume, dann die Änderung',
     undoName: 'Schritt in der Rückgängig-Liste: „{name}“',
     alsoChangedHead: 'Außerdem geändert',
     drift:

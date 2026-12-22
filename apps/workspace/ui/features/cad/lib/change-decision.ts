@@ -22,7 +22,7 @@ export interface ChangeDecision
   /** Elements that could not be read back after the change; null when nobody can name them. */
   unconfirmed: string[] | null
   missing: number
-  outdatedZones: number
+  zones: { planned: number; updated: number; left: number }
 }
 
 export function decisionOf(change: ChangeOnCard): ChangeDecision {
@@ -47,7 +47,11 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
       elements !== undefined && confirmedElements !== undefined
         ? elements - confirmedElements
         : (unconfirmed?.length ?? 0),
-    outdatedZones: (outcome?.outdatedZones ?? change.outdatedZones).length,
+    zones: {
+      planned: change.outdatedZones.length,
+      updated: outcome?.updatedZones?.length ?? 0,
+      left: (outcome?.outdatedZones ?? change.outdatedZones).length,
+    },
   }
 }
 

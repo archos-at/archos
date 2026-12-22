@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-22
+operators:
+  - >
+    The change card for a model open in Archicad now says when Archicad waits for the person, because
+    it asks something or because they are drawing, and goes on by itself afterwards. Rooms beside a
+    changed wall are updated with it, elements are shown on the storey they are on, and a new wall
+    without a build-up is refused before anything is written. Migration 0361 adds one nullable column.

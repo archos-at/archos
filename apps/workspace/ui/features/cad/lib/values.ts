@@ -2,7 +2,11 @@ export interface ValueWords {
   yes: string
   no: string
   empty: string
+  field?: (name: string) => string
 }
+
+/** The fields a new element takes from the last setting of its tool, listed by name. */
+const FIELD_LISTS = new Set(['fromToolSettings'])
 
 const MAX_DEPTH = 3
 const FRACTION_DIGITS = 4
@@ -32,8 +36,13 @@ export function formatCadValue(
   if (Array.isArray(value))
     return value.map((entry) => formatCadValue(entry, locale, words, digits, depth + 1)).join(', ')
   if (typeof value === 'object' && value !== null) {
+    const named = (name: unknown): unknown =>
+      typeof name === 'string' ? (words.field?.(name) ?? name) : name
     return Object.entries(value)
-      .map(([key, entry]) => `${key}: ${formatCadValue(entry, locale, words, digits, depth + 1)}`)
+      .map(([key, entry]) => {
+        const said = FIELD_LISTS.has(key) && Array.isArray(entry) ? entry.map(named) : entry
+        return `${named(key)}: ${formatCadValue(said, locale, words, digits, depth + 1)}`
+      })
       .join(', ')
   }
   return String(value)

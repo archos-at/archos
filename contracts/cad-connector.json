@@ -619,8 +619,7 @@
             ]
           }
         ],
-        "zoom": true,
-        "window": "current"
+        "zoom": true
       },
       "windows": [
         "current",

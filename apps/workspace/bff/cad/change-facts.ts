@@ -1,6 +1,6 @@
 import { guidSet, namesOf } from './change-selection'
 import type { AppliedChange } from './change-undo'
-import type { CadChangeState, CadChangeOutcome, CadChangeRow } from './wire'
+import type { CadChangeState, CadChangeOutcome, CadChangeRow, CadOutdatedZone } from './wire'
 
 export interface DecidedChange extends Pick<AppliedChange, 'title' | 'changes' | 'leftOutRows' | 'outcome'> {
   id: string
@@ -19,15 +19,21 @@ const oncePerElement = (rows: readonly CadChangeRow[]): CadChangeRow[] => [...ne
 const MISSED_SHOWN = 5
 const nameOf = (rows: readonly CadChangeRow[], guid: string | null): string => namesOf(rows.filter((row) => row.guid === guid).slice(0, 1)) || 'an element'
 
+const zoneNames = (zones: readonly CadOutdatedZone[]): string => {
+  const names = zones.slice(0, MISSED_SHOWN).map(({ elementId, number, name, guid }) => elementId ?? ([number, name].filter(Boolean).join(' ') || guid))
+  return [...names, ...(zones.length > MISSED_SHOWN ? [`${zones.length - MISSED_SHOWN} more`] : [])].join(', ')
+}
+
 function appliedWords({ changes, outcome, leftOutRows }: DecidedChange): string[] {
-  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [] } = outcome ?? {}
+  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [], updatedZones = [] } = outcome ?? {}
   const words = [`applied by the person to ${elementsIn(changes)} element(s)`]
   if (verified !== undefined) words.push(`${verified} of ${verified + (unverified ?? 0)} value(s) read back as asked`)
   if (missed.length > 0) words.push(`NOT written: ${missed.slice(0, MISSED_SHOWN).map(({ guid, message }) => `${nameOf(changes, guid)} (${message})`).join(', ')}`)
   if (notConfirmed.length > 0) words.push(`NOT as asked when read back: ${namesOf(oncePerElement(notConfirmed))}`)
   if (leftOutRows.length > 0) words.push(`left out by the person and NOT changed: ${namesOf(oncePerElement(leftOutRows))}`)
   if (alsoChanged.length > 0) words.push(`changed along with it, unannounced: ${namesOf(oncePerElement(alsoChanged))}`)
-  if (outdatedZones.length > 0) words.push(`${outdatedZones.length} zone(s) still have their old outline until the person updates zones`)
+  if (updatedZones.length > 0) words.push(`${updatedZones.length} zone(s) beside it updated along with it: nothing left to do there`)
+  if (outdatedZones.length > 0) words.push(`${outdatedZones.length} zone(s) could NOT be updated along with it and still have their old outline: ${zoneNames(outdatedZones)}`)
   return words
 }
 

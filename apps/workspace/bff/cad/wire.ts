@@ -27,7 +27,7 @@ export const CAD_CALL_KINDS = [
 ] as const
 export type CadCallKind = (typeof CAD_CALL_KINDS)[number]
 
-export const CAD_ERROR_CODES = ['drift', 'refused', 'invalid', 'archicad', 'unavailable', 'timeout', 'internal'] as const
+export const CAD_ERROR_CODES = ['drift', 'refused', 'invalid', 'archicad', 'unavailable', 'drawing', 'timeout', 'internal'] as const
 export type CadErrorCode = (typeof CAD_ERROR_CODES)[number]
 
 const text = (max: number) => z.string().trim().min(1).max(max)
@@ -59,6 +59,9 @@ export type CadCallError = z.infer<typeof cadCallErrorSchema>
 export const cadSelectionSchema = z.object({ count: z.number().int().min(0), guids: z.array(guid).max(50) })
 export type CadSelection = z.infer<typeof cadSelectionSchema>
 
+export const CAD_WAITING = ['question', 'drawing'] as const
+export type CadWaiting = (typeof CAD_WAITING)[number]
+
 export const cadEnrollSchema = z.object({
   code: z.string().max(200),
   deviceName: text(120),
@@ -76,6 +79,7 @@ export const cadInstanceSchema = z.object({
   warning: z.string().max(1000).nullable(),
   modelRevision: z.string().max(200).nullable(),
   selection: cadSelectionSchema.nullable(),
+  waiting: z.enum(CAD_WAITING).nullable().default(null),
 })
 export type CadInstanceReport = z.infer<typeof cadInstanceSchema>
 
@@ -276,6 +280,7 @@ export const cadAppliedSchema = z.object({
   confirmedElements: z.number().int().min(0).optional(),
   notConfirmed: z.array(cadChangeRowSchema.extend({ found: z.unknown() })).max(5000).optional(),
   outdatedZones: outdatedZones.optional(),
+  updatedZones: outdatedZones.optional(),
   missed: z.array(cadMissedSchema).max(5000).optional(),
   inverse: z.array(step).max(5000).optional(),
 })
@@ -312,6 +317,7 @@ export interface CadChangeView {
   rehearsed: boolean
   outdatedZones: CadOutdatedZone[]
   outcome: CadChangeOutcome | null
+  waiting: CadWaiting | null
   createdAt: string
   finishedAt: string | null
   reason: string | null

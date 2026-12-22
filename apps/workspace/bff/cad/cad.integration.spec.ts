@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The connection to a person's CAD program against a REAL Postgres (migrations 0358 to 0360), through the
+ * The connection to a person's CAD program against a REAL Postgres (migrations 0358 to 0361), through the
  * restricted runtime role:
  *
  *   scripts/rls-test-db.sh --only bff/cad/cad.integration.spec.ts
@@ -21,6 +21,9 @@ vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 
 const forgetBlobs = vi.fn(async (_organizationId: string, _fileIds: readonly string[]): Promise<string[]> => [])
 vi.mock('@/lib/files/blobs', () => ({ forgetBlobs, readBlob: vi.fn(async () => null) }))
 vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn(async () => ({ documentId: 'doc_1', status: 'uploaded', filename: 'Haus.ifc' })) }))
+
+const tellPerson = vi.fn(async (_owner: unknown, _event: unknown) => undefined)
+vi.mock('./live', async (importOriginal) => ({ ...(await importOriginal<typeof import('./live')>()), tellPerson }))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_cad_${Date.now()}`
@@ -67,6 +70,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
         warning: null,
         modelRevision: '1',
         selection: { count: 1, guids: [DOOR] },
+        waiting: null,
       },
     ],
     ...over,
@@ -328,6 +332,29 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   const age = (seconds: number) =>
     execute(ANNA, sql`UPDATE cad_calls SET created_at = created_at - make_interval(secs => ${seconds}), deadline_at = deadline_at - make_interval(secs => ${seconds}), finished_at = finished_at - make_interval(secs => ${seconds})`)
   const waiting = () => execute<{ id: string; device_id: string | null }>(ANNA, sql`SELECT id, device_id FROM cad_calls`)
+
+  it('says while a change is written what the program waits for, and tells the person’s other windows', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const preview = await previewed(machine)
+    const applying = changing.applyChange(ANNA, projectId, preview.id)
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    const [instance] = report(call!.instanceId).instances
+    const waiting = async () => (await changing.getChange(ANNA, projectId, preview.id)).waiting
+    const tell = (state: 'question' | 'drawing' | null) =>
+      machine.sync({ busy: true, workingOn: [call!.id], instances: [{ ...instance, waiting: state }] })
+    expect(await waiting()).toBeNull()
+    for (const state of ['drawing', 'question', null] as const) {
+      tellPerson.mockClear()
+      await tell(state)
+      expect(await waiting()).toBe(state)
+      expect(tellPerson).toHaveBeenCalledWith(expect.objectContaining({ userId: ANNA.userId }), { kind: 'cad.connection' })
+    }
+    await tell('drawing')
+    await machine.answer(call!.id, { outcome: 'failed', error: { code: 'drawing', message: 'The person is drawing.', changed: 'none' } })
+    await expect(applying).rejects.toMatchObject({ details: { reason: 'drawing', changed: 'none' } })
+    expect(await changing.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'previewed', waiting: null })
+  })
 
   it('calls an apply unknown by itself when its machine never comes back', async () => {
     const machine = await machineOf(ANNA)
