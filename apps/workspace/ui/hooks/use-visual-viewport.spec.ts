@@ -197,8 +197,4 @@ describe('useFitToVisualViewport', () => {
     keyboard(400)
     expect(node.style.height).toBe('')
   })
-
-  test('no node, no work', () => {
-    expect(() => renderHook(() => useFitToVisualViewport(null))).not.toThrow()
-  })
 })

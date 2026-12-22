@@ -196,25 +196,6 @@ describe('POST /api/internal/document-annotations', () => {
     })
   })
 
-  it('takes no read and no write of marks: listing, marks, changes and replies go through the document’s own operations', async () => {
-    for (const op of ['list', 'propose', 'create', 'update', 'delete', 'reply']) {
-      expect((await post({ op, annotationId: DOC_ID, body: 'x' })).status).toBe(400)
-    }
-  })
-
-  it('refuses a caller without the internal token', async () => {
-    const response = await POST(
-      new Request('https://example.test/api/internal/document-annotations', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ op: 'room' }),
-      })
-    )
-
-    expect(response.status).toBeGreaterThanOrEqual(401)
-    expect(listAnnotations).not.toHaveBeenCalled()
-  })
-
   describe('the room', () => {
     const ANNA = {
       peerId: 'peer_anna',

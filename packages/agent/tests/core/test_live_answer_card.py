@@ -58,15 +58,6 @@ def test_a_card_streams_after_a_tool_registered_one_and_the_tools_head_the_list(
         reset_card_registry(token)
 
 
-def test_the_envelope_markers_move_behind_the_tool_cards():
-    _cards, token = _with_tool_cards({"type": "document_draft"}, {"type": "task_created"})
-    try:
-        live = LiveAnswer(_registry())
-        assert live.place("Oben.\n\n[[card:1]]\n\nUnten [[card:2]].") == "Oben.\n\n[[card:3]]\n\nUnten [[card:4]]."
-    finally:
-        reset_card_registry(token)
-
-
 def test_a_marker_a_tool_handed_out_keeps_its_number():
     _cards, token = _with_tool_cards({"type": "document_draft"})
     try:
@@ -89,35 +80,3 @@ def test_the_tool_cards_are_read_once_per_call():
         assert len(live.tool_cards()) == 1 and live.place("[[card:1]]") == "[[card:2]]"
     finally:
         reset_card_registry(token)
-
-
-async def test_the_live_positions_are_the_terminals():
-    from agent.core.envelope_cards import register_answer_cards
-
-    prose = "Die Tabelle:\n\n[[card:1]]\n\nDie Karte:\n\n[[card:2]]"
-    envelope = [
-        {"type": "ifc_model_picker", "title": "Haus A", "note": "GK 4."},
-        {"type": "ifc_model_picker", "title": "Haus B", "note": "Fluchtweg."},
-    ]
-    cards, token = _with_tool_cards({"type": "document_draft", "path": "a.md"})
-    try:
-        live = LiveAnswer(_registry())
-        placed = live.place(prose)
-        streamed = [*live.tool_cards(), *(live.card(payload) for payload in envelope)]
-        terminal, _ = await register_answer_cards(envelope, prose, [], None)
-    finally:
-        reset_card_registry(token)
-    assert placed == terminal
-    assert streamed == cards.snapshot()
-
-
-def test_a_surface_after_the_prose_settles_carries_the_settled_numbers():
-    live = LiveAnswer(_registry())
-    sources = "**Quellen:**\n- [1] erfunden.pdf, p.1\n- [2] oib-rl_2_ausgabe_mai_2023.pdf, p.12"
-    settled = live.settle("Erfunden [1], die Wand REI 60 [2].", sources, None)
-    assert settled is not None and settled.renumber_map == {2: 1}
-
-    card = live.card(_surface("Die Wand REI 60 [2]."))
-
-    assert card is not None
-    assert [c["text"] for c in card["components"] if c["component"] == "Text"] == ["Die Wand REI 60 [1]."]

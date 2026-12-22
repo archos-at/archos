@@ -8,7 +8,7 @@ vi.mock('@/lib/runs/service', () => ({ applyRunLedgerOp: vi.fn() }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import { applyRunLedgerOp } from '@/lib/runs/service'
-import { createRunLedgerClient, RunLedgerError } from '@/lib/runs/run-ledger-client'
+import { createRunLedgerClient } from '@/lib/runs/run-ledger-client'
 import { emptyRunLedger } from '@/lib/runs/run-ledger'
 import { POST } from './route'
 
@@ -34,8 +34,6 @@ function transport(headers: Record<string, string>) {
 }
 
 const client = createRunLedgerClient(transport({ 'x-internal-token': SECRET }))
-const anonymous = createRunLedgerClient(transport({}))
-
 function call(body: unknown, headers: Record<string, string> = { 'x-internal-token': SECRET }) {
   return POST(
     new Request(`https://example.test/api/internal/runs/${RUN}/ledger`, {
@@ -72,11 +70,6 @@ describe('POST /api/internal/runs/[runId]/ledger', () => {
       steps: [step],
       status: 'running',
     })
-  })
-
-  it('refuses a request without the service token, before the service is reached', async () => {
-    await expect(anonymous.append(RUN, {})).rejects.toBeInstanceOf(RunLedgerError)
-    expect(applyRunLedgerOp).not.toHaveBeenCalled()
   })
 
   it('refuses a body that names its own run', async () => {

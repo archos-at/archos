@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({
@@ -56,22 +57,6 @@ const ANON_SHELVES: ScopedCollection[] = [
   { collection: 'base_corpus', shelf: 'base' },
   { collection: 's_conv-1', shelf: 'session' },
 ]
-const mockRequireProjectAccess = vi.mocked(requireProjectAccess)
-const mockGetDb = vi.mocked(getDb)
-const mockRequireResourceAccess = vi.mocked(requireResourceAccess)
-
-function mockDbProjectLookup(rows: Array<{ id: string }>): void {
-  mockGetDb.mockReturnValue({
-    select: () => ({
-      from: () => ({
-        where: () => ({
-          limit: () => Promise.resolve(rows),
-        }),
-      }),
-    }),
-  } as never)
-}
-
 const baseSession = {
   userId: 'user_1',
   email: 'a@b.com',

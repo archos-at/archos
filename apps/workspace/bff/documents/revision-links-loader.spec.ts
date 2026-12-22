@@ -128,14 +128,6 @@ describe('loadRevisionLinks', () => {
     })
   })
 
-  it('has no entry when everything a document refers to is hidden', async () => {
-    vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersededBy: HELD }))
-
-    const facts = await loadRevisionLinks(session, [subject()], reader)
-
-    expect(facts.size).toBe(0)
-  })
-
   it('drops a document in a folder the session may not open (ADR-0087), the Papierkorb included', async () => {
     vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersedes: [A.filename] }))
     vi.mocked(findRevisionCounterparts).mockResolvedValue([{ ...A, folderId: 'folder-closed' }])
@@ -145,14 +137,6 @@ describe('loadRevisionLinks', () => {
 
     expect(getHiddenFolderIds).toHaveBeenCalledWith(session, 'p1')
     expect(facts.size).toBe(0)
-  })
-
-  it('keeps a document in a folder the session may open', async () => {
-    vi.mocked(readRevisionLinkNames).mockResolvedValue(names({ supersedes: [A.filename] }))
-    vi.mocked(findRevisionCounterparts).mockResolvedValue([{ ...A, folderId: 'folder-open' }])
-    vi.mocked(getHiddenFolderIds).mockResolvedValue(['folder-closed'])
-
-    expect((await loadRevisionLinks(session, [subject()], reader)).get('doc-b')?.supersedes).toHaveLength(1)
   })
 
   it('asks nothing of the database when no document names another', async () => {

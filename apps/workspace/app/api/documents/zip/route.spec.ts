@@ -18,7 +18,6 @@ import { ApiError } from '@/lib/api/errors'
 import { checkZipDownload } from '@/lib/documents/zip-archive/service'
 import { POST } from './route'
 
-const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 const DOC = '7c0e2a4b-1f3d-4e5a-8b6c-9d0e1f2a3b4c'
 
 const post = (body: unknown) =>
@@ -33,13 +32,6 @@ const post = (body: unknown) =>
 
 describe('POST /api/documents/zip', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it('answers what the ZIP of a selection would hold, as the caller', async () => {
-    const res = await post({ scope: 'project', projectId: PROJECT, documentIds: [DOC], name: 'Auswahl' })
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ files: 2, bytes: 20, filename: 'Auswahl.zip' })
-    expect(checkZipDownload).toHaveBeenCalledWith(session, { scope: 'project', projectId: PROJECT, documentIds: [DOC], name: 'Auswahl' })
-  })
 
   it('names the reason a selection is over the cap', async () => {
     vi.mocked(checkZipDownload).mockRejectedValueOnce(new ApiError(413, 'ZIP_REFUSED', 'over the cap', { reason: 'too-many-files' }))

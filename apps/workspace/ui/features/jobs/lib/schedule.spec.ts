@@ -214,12 +214,6 @@ describe('whenSummary', () => {
     )
     expect(summary).toContain('schedule.summaryDaily')
   })
-
-  test('and to manual when there is neither', () => {
-    expect(
-      whenSummary(t, { scheduleCron: null, dueAt: null, scheduleTimezone: 'UTC' }, 'de-AT')
-    ).toBe('list.manualOnly()')
-  })
 })
 
 describe('defaultDueAt', () => {

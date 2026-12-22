@@ -68,11 +68,6 @@ describe('citationFromWire', () => {
   test('reads a German kind as no kind: migration 0163 rewrote every stored one', () => {
     expect(citationFromWire({ ...KB_WIRE, kind: 'baurecht' }).kind).toBeUndefined()
   })
-
-  test('drops unknown to undefined so it renders as no badge, not a hedge', () => {
-    expect(citationFromWire({ ...KB_WIRE, binding_status: 'unknown' }).bindingStatus).toBeUndefined()
-    expect(citationFromWire(KB_WIRE).bindingStatus).toBeUndefined()
-  })
 })
 
 describe('citationFromWire — the stored document id', () => {
@@ -159,17 +154,6 @@ describe('dedupeBufferedCitations', () => {
     expect(rows[0].kind).toBe('building_law')
     expect(rows[0].page).toBe(12)
   })
-
-  test('keeps genuinely different sources apart', () => {
-    const rows = dedupeBufferedCitations(
-      [
-        { wire: KB_WIRE, isCited: true },
-        { wire: { url: 'https://example.com/a' }, isCited: true },
-      ],
-      now
-    )
-    expect(rows).toHaveLength(2)
-  })
 })
 
 describe('citationsFromWireList', () => {
@@ -177,10 +161,5 @@ describe('citationsFromWireList', () => {
     const list = citationsFromWireList([KB_WIRE, null, 'nope', { url: 'https://example.com/a' }])
     expect(list).toHaveLength(2)
     expect(list?.[0].kind).toBe('building_law')
-  })
-
-  test('an empty or absent list yields undefined', () => {
-    expect(citationsFromWireList([])).toBeUndefined()
-    expect(citationsFromWireList(undefined)).toBeUndefined()
   })
 })

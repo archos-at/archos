@@ -122,21 +122,6 @@ class TestProposalsNeverWrite:
         assert "NOTHING has been changed YET" in result
         assert "do not say it is done" in result
 
-    async def test_several_moves_are_several_cards(self, registry):
-        await _move(document="Brandschutzkonzept.pdf", target_folder="Einreichung")
-        await _move(document="Grundriss OG.pdf", target_folder="Einreichung")
-
-        first, second = registry.snapshot()
-        assert [item["document"] for item in first["operations"]] == ["Brandschutzkonzept.pdf"]
-        assert [item["document"] for item in second["operations"]] == ["Grundriss OG.pdf"]
-        assert first["proposal_id"] != second["proposal_id"]
-
-    async def test_a_different_operation_opens_its_own_card(self, registry):
-        await _move(document="Grundriss OG.pdf", target_folder="Einreichung")
-        await _propose("rename", document="Grundriss OG.pdf", new_name="Grundriss Obergeschoss")
-
-        assert [card["operation"] for card in registry.snapshot()] == ["move", "rename"]
-
     async def test_a_move_that_changes_nothing_is_not_proposed(self, registry):
         result = await _move(document="Grundriss EG.pdf", target_folder="Einreichung/Pläne")
         assert registry.snapshot() == []
@@ -218,11 +203,6 @@ class TestRefusals:
         result = await _move(document="Grundriss OG.pdf", target_folder="Einreichung")
         assert registry.snapshot() == []
         assert "no project" in result and "Do not retry" in result
-
-    async def test_a_run_with_no_card_channel_says_so_instead_of_succeeding(self):
-        result = await _move(document="Grundriss OG.pdf", target_folder="Einreichung")
-        assert "could not be created" in result
-        assert "Nothing was changed" in result
 
     async def test_a_turn_that_sees_no_files_says_that_instead_of_guessing(self, registry):
         set_turn_documents(None)

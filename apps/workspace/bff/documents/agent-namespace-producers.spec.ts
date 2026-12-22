@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: backfills/*/*.sql, migrations/*.sql
 
 import { readdirSync } from 'node:fs'

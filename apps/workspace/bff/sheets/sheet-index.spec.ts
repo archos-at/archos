@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { drawingKey, revisionRank, withLaterIndexes } from './sheet-index'
 import type { SheetEntry } from './sheet-wire'

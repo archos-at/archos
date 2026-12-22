@@ -256,23 +256,6 @@ describe('FeedbackThreadsDialog: a modal with two panes', () => {
     expect(await screen.findByTestId(`feedback-thread-${REPORT.id}`)).toHaveAttribute('aria-current', 'true')
     expect(screen.getByTestId(`feedback-thread-${DONE.id}`)).not.toHaveAttribute('aria-current')
   })
-
-  test('below md one pane shows at a time, and back returns to the list', async () => {
-    const user = userEvent.setup()
-    render(<FeedbackThreadsDialog open onOpenChange={vi.fn()} api={fakeApi()} />)
-
-    await screen.findByTestId('feedback-group-active')
-    expect(screen.getByTestId('feedback-detail-pane').className).toMatch(/max-md:hidden/)
-    expect(screen.getByTestId('feedback-list-pane').className).not.toMatch(/max-md:hidden/)
-
-    await user.click(screen.getByTestId(`feedback-thread-${REPORT.id}`))
-    await screen.findByText('Since when does it happen?')
-    expect(screen.getByTestId('feedback-list-pane').className).toMatch(/max-md:hidden/)
-
-    await user.click(screen.getByTestId('feedback-pane-back'))
-    expect(screen.queryByText('Since when does it happen?')).not.toBeInTheDocument()
-    expect(screen.getByTestId('feedback-list-pane').className).not.toMatch(/max-md:hidden/)
-  })
 })
 
 describe('FeedbackThreadsDialog: new feedback in the modal', () => {

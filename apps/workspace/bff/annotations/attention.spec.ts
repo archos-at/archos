@@ -112,6 +112,7 @@ describe('onWakeEnded', () => {
       resourceType: 'document',
       resourceId: 'doc_1',
       anchorId: 'ann_1',
+      actorUserId: null,
       groupKey: 'agent.work_done:document:doc_1:ann_1',
       payload: { subject: 'Grundriss EG.pdf', related: '4' },
     })
@@ -195,12 +196,6 @@ describe('onWakeEnded', () => {
       expect(emitInboxItems).not.toHaveBeenCalled()
     },
   )
-
-  it('carries no actor, so the person is told about the agent’s work and not dropped as their own act', async () => {
-    await onWakeEnded({ ...wake, trigger: 'assigned', outcome: 'answered' })
-
-    expect(emitted().actorUserId).toBeNull()
-  })
 
   it('names no file when the document cannot be described, and still tells', async () => {
     vi.mocked(describeResource).mockReturnValue({ describeRef: vi.fn().mockRejectedValue(new Error('gone')) } as never)

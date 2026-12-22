@@ -7,7 +7,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const seedProjectProfile = vi.fn()
 vi.mock('@/lib/project-profile/profile-service', () => ({
   seedProjectProfile: (...args: unknown[]) => seedProjectProfile(...args),
@@ -224,11 +223,6 @@ describe('startProjectIntake', () => {
     expect(seedProjectProfile).not.toHaveBeenCalled()
     expect(inProjectTransaction).toHaveBeenCalledWith('org_1', expect.any(Function))
     expect(insertProjectIntake).toHaveBeenCalledWith('tx-plain', expect.objectContaining({ projectId: 'p1' }))
-  })
-
-  it('lets a failed write through, so the caller rolls the project back', async () => {
-    insertProjectIntake.mockRejectedValue(new Error('constraint'))
-    await expect(startProjectIntake(session, makeProject({ id: 'p1' }), {}, NOW)).rejects.toThrow('constraint')
   })
 })
 

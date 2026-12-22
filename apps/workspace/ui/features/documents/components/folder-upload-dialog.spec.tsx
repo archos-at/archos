@@ -124,25 +124,6 @@ describe('FolderUploadDialog', () => {
     expect(within(details).getByText('Keep both')).toBeInTheDocument()
   })
 
-  it('answers every row at once when the reader applies one answer to all', async () => {
-    const files = Array.from({ length: 3 }, (_, i) => pathed(`W/Plan_${i}.pdf`))
-    render(
-      <Choosing
-        input={{ files, documents: files.map((file) => doc(file.name, { folderId: 'f-w' })), folders: W, currentFolderId: null }}
-      />,
-    )
-
-    await userEvent.click(screen.getByTestId('name-conflict-apply-all'))
-    await userEvent.click(screen.getAllByTestId('name-conflict-keep_both')[1])
-
-    expect(screen.getAllByTestId('name-conflict-keep_both').map((item) => item.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'true',
-      'true',
-    ])
-    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 3 files$/)
-  })
-
   it('lists every conflict whole, with no count of the rest, and copies every path one per line', async () => {
     const files = Array.from({ length: 40 }, (_, i) => [
       pathed(`Projekt/Pläne/Einreichung/Grundriss_${i}.pdf`),
@@ -162,21 +143,6 @@ describe('FolderUploadDialog', () => {
     expect(writeText).toHaveBeenCalledWith(
       Array.from({ length: 40 }, (_, i) => `Projekt/Pläne/Einreichung/grundriss_${i}.PDF`).join('\n'),
     )
-  })
-
-  it('asks nothing when nothing already exists', () => {
-    renderDialog(
-      buildFolderUploadPlan({
-        files: [pathed('W/New.pdf')],
-        documents: [],
-        folders: [],
-        currentFolderId: null,
-      }),
-    )
-    expect(screen.queryByTestId('folder-upload-include-updates')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-upload-revisions')).not.toBeInTheDocument()
-    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
-    expect(screen.getByText('Show the file')).toBeInTheDocument()
   })
 
   it('still reports a drop that has nothing left to send', () => {

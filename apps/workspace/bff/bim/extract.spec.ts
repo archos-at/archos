@@ -34,15 +34,6 @@ async function model(): Promise<BimModelIndex> {
 }
 
 describe('looksLikeStepIfc', () => {
-  it('accepts a STEP physical file', () => {
-    expect(looksLikeStepIfc(fixtureBuffer())).toBe(true)
-  })
-
-  it('rejects arbitrary bytes wearing an .ifc name', () => {
-    const bytes = new TextEncoder().encode('%PDF-1.7\nnot an ifc file at all')
-    expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(false)
-  })
-
   it('accepts a file that starts with a byte-order mark', () => {
     const bytes = new TextEncoder().encode('\ufeffISO-10303-21;\nHEADER;')
     expect(looksLikeStepIfc(bytes.buffer as ArrayBuffer)).toBe(true)

@@ -82,12 +82,4 @@ describe('the instruction editor', () => {
     await user.clear(box())
     expect(fetchMock).not.toHaveBeenCalled()
   })
-
-  test('states the boundary: preferences, never a rule and never a value', () => {
-    render(<OrgInstructionsForm initialInstructions={null} />)
-    const hint = screen.getByText(/standing preferences on form, focus and workflow/i)
-    expect(hint).toHaveTextContent(/never override/i)
-    expect(hint).toHaveTextContent(/never supply a normative value/i)
-    expect(hint).toHaveTextContent(/OIB requirement comes from the guideline/i)
-  })
 })

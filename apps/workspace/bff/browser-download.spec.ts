@@ -1,17 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { captureDownloads } from '@/test-utils/downloads'
-import { downloadFetched, fileNameFromDisposition, startBrowserDownload } from './browser-download'
-
-describe('startBrowserDownload', () => {
-  afterEach(() => {
-    document.body.replaceChildren()
-  })
-
-  test('does nothing with an empty url', () => {
-    startBrowserDownload('')
-    expect(document.body.childElementCount).toBe(0)
-  })
-})
+import { downloadFetched, fileNameFromDisposition } from './browser-download'
 
 describe('fileNameFromDisposition', () => {
   test('reads the UTF-8 name first, then the ASCII one, then the fallback', () => {

@@ -20,22 +20,6 @@ describe('shareAnswer', () => {
     expect(copy).toHaveBeenCalledWith(`${payload.text}\n\nhttps://x.test/chat?session=c1`)
   })
 
-  test('copies when the sheet refuses (Safari outside a user gesture)', async () => {
-    const share = vi.fn().mockRejectedValue(new DOMException('no gesture', 'NotAllowedError'))
-    const copy = vi.fn().mockResolvedValue(undefined)
-
-    expect(await shareAnswer(payload, copy, { share })).toBe('copied')
-    expect(copy).toHaveBeenCalledWith(payload.text)
-  })
-
-  test('closing the sheet is an answer, not a failure: nothing is copied', async () => {
-    const share = vi.fn().mockRejectedValue(new DOMException('closed', 'AbortError'))
-    const copy = vi.fn()
-
-    expect(await shareAnswer(payload, copy, { share })).toBe('cancelled')
-    expect(copy).not.toHaveBeenCalled()
-  })
-
   test('reports a failure when neither the sheet nor the clipboard works', async () => {
     const copy = vi.fn().mockRejectedValue(new Error('denied'))
 

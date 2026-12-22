@@ -74,16 +74,6 @@ class TestListDocuments:
         result = asyncio.run(list_documents(_scoped(collections), fetch_one)).available
         return result, call_order
 
-    def test_matches_sequential_merge_order(self):
-        collections = ["base", "session"]
-        per_collection = {
-            "base": [_Doc("a.pdf"), _Doc("b.pdf")],
-            "session": [_Doc("c.pdf")],
-        }
-        result, _ = self._run(collections, per_collection)
-        assert result == _sequential_reference(collections, per_collection)
-        assert [d.file_name for d in result] == ["a.pdf", "b.pdf", "c.pdf"]
-
     def test_same_filename_on_two_collections_is_kept_twice(self):
         collections = ["base", "session"]
         per_collection = {

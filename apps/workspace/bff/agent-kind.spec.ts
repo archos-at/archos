@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { AGENT_KIND, isAgentKind } from './agent-kind'
 import { LEGACY_AGENT_KIND } from './legacy-agent-kind'

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { PxBox } from './change-mark-layout'
 import { layOutPlanTags, letterTag, PIN_PX, type Share, type TagLayout, type TagSpot, type TagToLay } from './plan-tag-layout'

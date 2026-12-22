@@ -289,7 +289,7 @@ class ChatSocket:
             if text != message.answer.text:
                 message = message.model_copy(update={"answer": TextAnswer(text=text)})
         turn = self.registry.running(message.conversation_id, message.turn_id)
-        if turn is None:
+        if turn is None or turn.wire.finished:
             await self.on_user_message(*reply_turn(message))
             return
         self.registry.set_socket(message.conversation_id, self.socket)

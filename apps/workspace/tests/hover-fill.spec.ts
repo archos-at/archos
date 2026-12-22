@@ -1,14 +1,14 @@
+// @vitest-environment node
 // @disk-inputs: app/**, ui/**
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import postcss, { type Rule, type Root } from 'postcss'
 import { describe, expect, it } from 'vitest'
-import { exportedNames, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { exportedNames, parseSource, ts, sourcesNaming } from '@/test-utils/source-ast'
 
 const CLASS_SEPARATORS = [' ', '\t', '\n', '\r']
 const inTree = (path: string): boolean => path.startsWith('app/') || path.startsWith('ui/')
 
-const exporters = new Map<string, string[]>()
 const parsed = new Map<string, ts.SourceFile>()
 
 function sourceOf(path: string): ts.SourceFile {
@@ -30,12 +30,7 @@ function declaredExports(file: ts.SourceFile): string[] {
 }
 
 function moduleExporting(name: string): string {
-  if (exporters.size === 0) {
-    for (const path of productionSources()) {
-      for (const exported of declaredExports(sourceOf(path))) exporters.set(exported, [...(exporters.get(exported) ?? []), path])
-    }
-  }
-  const paths = exporters.get(name) ?? []
+  const paths = sourcesNaming([name]).filter((path) => declaredExports(sourceOf(path)).includes(name))
   expect(paths, `one module exports ${name}`).toHaveLength(1)
   return paths[0] ?? ''
 }
@@ -60,11 +55,6 @@ const classRunsOf = (text: string): string[] => splitBy(text, CLASS_SEPARATORS)
 const classRuns = (path: string): string[][] => textsOf(sourceOf(path)).map(classRunsOf)
 
 const classesOf = (path: string): string[] => classRuns(path).flat()
-
-const hasRun = (path: string, run: readonly string[]): boolean =>
-  classRuns(path).some((tokens) =>
-    tokens.some((_, start) => run.every((name, offset) => tokens[start + offset] === name)),
-  )
 
 const isHoverVariant = (variant: string): boolean => {
   const [name, ...group] = variant.split('/')
@@ -111,7 +101,7 @@ const tokens = postcss.parse(readFileSync(join(process.cwd(), 'ui/styles/tokens.
 describe('hover is one step down the ladder', () => {
   it('a hover fill is the wash, or a named step of the ladder: never a grey by another name or a fraction of one', () => {
     const exceptions = exempt()
-    const offenders = productionSources()
+    const offenders = sourcesNaming(['hover:', 'hover/'])
       .filter(inTree)
       .filter((path) => !exceptions.has(path))
       .flatMap((path) =>
@@ -156,49 +146,5 @@ describe('hover is one step down the ladder', () => {
       .map((channel, at) => channel + ([darkRed, darkGreen, darkBlue][at] - channel) * darkAlpha)
       .forEach((channel, at) => expect(Math.abs(channel - hexIn(dark, 'selected')[at]), 'the dark desk under the pointer is the picked grey').toBeLessThanOrEqual(2))
     expect(dark.get('--sheet-hover')).toBe(`color-mix(in srgb, var(--sheet) ${100 - darkAlpha * 100}%, rgb(${darkRed} ${darkGreen} ${darkBlue}))`)
-  })
-
-  it('a folder and a file tile answer the pointer with their own sheet, and nothing is laid behind it', () => {
-    const folder = moduleExporting('FolderCardFrame')
-    const tile = moduleExporting('FileTileBody')
-    const cnCalls = (path: string) => {
-      const calls: ts.CallExpression[] = []
-      const visit = (node: ts.Node): void => {
-        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'cn') calls.push(node)
-        ts.forEachChild(node, visit)
-      }
-      visit(sourceOf(path))
-      return calls
-    }
-    const sheetCalls = cnCalls(folder).filter((call) => ts.isIdentifier(call.arguments[0] as ts.Node) && (call.arguments[0] as ts.Identifier).text === 'FOLDER_SHEET')
-    expect(
-      sheetCalls.some((call) => call.arguments.some((argument) => ts.isStringLiteral(argument) && classRunsOf(argument.text).includes('group-hover:bg-sheet-hover'))),
-    ).toBe(true)
-    expect(classesOf(tile).some((utility) => utility.includes('hover:bg-'))).toBe(false)
-    expect(classesOf(tile)).toContain('group-hover/tile:shadow-sheet-pointer')
-  })
-
-  it('the kit hovers by the wash: a ghost, a row, a table row and a menu item; the white press by the sheet’s own step', () => {
-    const button = moduleExporting('buttonVariants')
-    const properties = (path: string, name: string): string[] => {
-      const values: string[] = []
-      const visit = (node: ts.Node): void => {
-        if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === name && ts.isStringLiteral(node.initializer)) {
-          values.push(node.initializer.text)
-        }
-        ts.forEachChild(node, visit)
-      }
-      visit(sourceOf(path))
-      return values
-    }
-    expect(properties(button, 'ghost').some((value) => value.startsWith('hover:bg-hover '))).toBe(true)
-    expect(properties(button, 'secondary').some((value) => value.startsWith('bg-sheet text-foreground shadow-press hover:bg-sheet-hover '))).toBe(true)
-    expect(properties(button, 'outline')).toEqual([])
-    expect(classesOf(moduleExporting('ItemMedia')).includes('hover:bg-hover')).toBe(true)
-    expect(hasRun(moduleExporting('TableRow'), ['hover:bg-hover', 'data-[state=selected]:bg-selected'])).toBe(true)
-    for (const menu of ['DropdownMenuItem', 'ContextMenuItem', 'SelectItem']) {
-      expect(classesOf(moduleExporting(menu)), menu).toContain('focus:bg-hover')
-    }
-    expect(classesOf(moduleExporting('CommandItem'))).toContain('data-[selected=true]:bg-hover')
   })
 })

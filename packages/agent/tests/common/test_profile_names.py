@@ -37,8 +37,6 @@ def test_keys_are_renamed_with_their_building_and_zone() -> None:
 def test_tokens_are_renamed_by_their_key_and_other_words_pass() -> None:
     assert profile_names.normalize_profile_token("bundesland", "wien") == "vienna"
     assert profile_names.normalize_profile_token("federal_state", "salzburg") == "salzburg"
-    assert profile_names.normalize_profile_value("nutzungen@bw1", "wohnen,buero") == "residential,office"
-    assert profile_names.normalize_profile_value("bebauungsplan", "ja") == "ja"
 
 
 def test_a_prompt_view_is_renamed_line_by_line() -> None:

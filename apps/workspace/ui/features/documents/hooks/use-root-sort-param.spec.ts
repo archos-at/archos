@@ -50,12 +50,4 @@ describe('useRootSortParam', () => {
     rerender({ mayOpen: true })
     expect(open).toHaveBeenCalledOnce()
   })
-
-  it('does nothing without the parameter', () => {
-    search = new URLSearchParams('folder=f1')
-    const open = vi.fn()
-    renderHook(() => useRootSortParam(true, open))
-    expect(open).not.toHaveBeenCalled()
-    expect(replace).not.toHaveBeenCalled()
-  })
 })

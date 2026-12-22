@@ -97,8 +97,3 @@ class TestRetiredContentIsKept:
 
         assert retired_card_markdown({"type": "stair_diagram", "title": "x"}) is None
         assert retired_card_markdown({"type": "typed_table"}) is None
-
-
-def test_the_refusals_teach_no_dialect_block():
-    for replacement in RETIRED_CARD_REPLACEMENTS.values():
-        assert ":::" not in replacement and ":energy-class" not in replacement

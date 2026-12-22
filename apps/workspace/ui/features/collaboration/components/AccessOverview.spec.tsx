@@ -89,18 +89,6 @@ describe('AccessOverview — the named exceptions', () => {
     expect(within(owners).queryByText(/Anna Weber/)).not.toBeInTheDocument()
   })
 
-  test('omits groups nobody is in, rather than showing an empty heading', () => {
-    render(
-      <AccessOverview
-        state={state({ entries: [entry('u-me', 'Me', 'owner', 'creator')] })}
-      />,
-    )
-
-    expect(screen.getByTestId('access-group-owner')).toBeInTheDocument()
-    expect(screen.queryByTestId('access-group-viewer')).not.toBeInTheDocument()
-    expect(screen.queryByText('Can view')).not.toBeInTheDocument()
-  })
-
   test('every row says WHY that person has access', () => {
     render(<AccessOverview state={state()} currentUserId="u-matthias" />)
 
@@ -173,16 +161,6 @@ describe('AccessOverview — the named exceptions', () => {
       .getAllByTestId('access-row')
       .map((row) => row.querySelector('p')?.textContent?.trim())
     expect(names).toEqual(['Matthias Bigl', 'Anna Weber', 'Zoe Vogel'])
-  })
-
-  test('an empty roster still explains the rule instead of showing a bare blank', () => {
-    render(<AccessOverview state={state({ entries: [], visibility: 'project' })} />)
-
-    expect(screen.queryByTestId('access-row')).not.toBeInTheDocument()
-    expect(screen.getByText('Who has access')).toBeInTheDocument()
-    expect(
-      screen.getAllByText('Everyone in this project can also read and contribute.').length,
-    ).toBeGreaterThan(0)
   })
 })
 

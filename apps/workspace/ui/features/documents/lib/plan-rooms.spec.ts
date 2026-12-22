@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { RoomPageView, RoomView } from '@/lib/document-rooms/wire'

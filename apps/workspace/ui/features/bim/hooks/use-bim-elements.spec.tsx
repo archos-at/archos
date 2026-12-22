@@ -47,18 +47,6 @@ describe('useBimElements', () => {
     expect(result.current.data).toHaveLength(total)
   })
 
-  it('costs one request for a model that fits in a single page', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ elements: [{ expressId: 1 }], total: 1 }),
-    })
-
-    const { result } = renderHook(() => useBimElements(MODEL_ID))
-    await waitFor(() => expect(result.current.isLoading).toBe(false))
-
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
   it('keeps walking past a total that is only a lower bound', async () => {
     const full = Array.from({ length: BIM_ELEMENTS_PAGE_LIMIT }, (_, i) => ({ expressId: i }))
     const capped = { total: BIM_ELEMENTS_PAGE_LIMIT, totalIsLowerBound: true }

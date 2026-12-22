@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import austria from '@/lib/base-knowledge/rulesets/seeds/at-setup-fact-definitions.json'
 import { intakeProfileStep as en } from '@/i18n/dictionaries/en/intake-profile-step'

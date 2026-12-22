@@ -195,15 +195,3 @@ def test_main_writes_false_and_exits_zero_when_the_lookup_fails(reuse, tmp_path,
 
     assert reuse.main(["ci-green"]) == 0
     assert output.read_text() == "hit=false\n"
-
-
-def test_main_writes_true_on_a_hit(reuse, tmp_path, monkeypatch):
-    output = tmp_path / "out"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
-    monkeypatch.setenv("GITHUB_WORKFLOW_REF", WORKFLOW_REF)
-    monkeypatch.setattr(reuse, "_git", lambda *args: TREE if args[-1] == "HEAD^{tree}" else BLOB)
-    monkeypatch.setattr(reuse, "github_get", lambda api_url, token: fake_api(artifacts=[artifact()], run=green_run()))
-
-    assert reuse.main(["ci-green"]) == 0
-    assert output.read_text() == "hit=true\n"

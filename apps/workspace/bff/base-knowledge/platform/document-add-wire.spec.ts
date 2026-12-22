@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { keyPart, quoteNaming, uploadDocumentFieldsSchema } from './document-add-wire'
 import { citationProblems } from './validate'

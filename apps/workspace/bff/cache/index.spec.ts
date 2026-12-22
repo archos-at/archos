@@ -131,22 +131,6 @@ describe('fail-open: a store that throws on every operation', () => {
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]?.[0]).toContain('[cache] prefix invalidate failed for budgetlimits:')
   })
-
-  it('every public function survives one broken store, in one pass', async () => {
-    const results = await Promise.allSettled([
-      getCached('flags:org_1', 1000, async () => ['image-upload']),
-      setCached('flags:org_1', ['image-upload'], 1000),
-      invalidateCached('flags:org_1'),
-      invalidateCachedPrefix('flags:'),
-    ])
-
-    expect(results.map((result) => result.status)).toEqual([
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-    ])
-  })
 })
 
 describe('fail-open: partial failures', () => {

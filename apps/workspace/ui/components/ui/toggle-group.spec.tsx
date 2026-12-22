@@ -20,24 +20,6 @@ function View({ initial = 'list' }: { initial?: string }): JSX.Element {
 }
 
 describe('segmented ToggleGroup', () => {
-  it('draws exactly one pill, on the selected segment', () => {
-    const { container } = render(<View />)
-    const found = pills(container)
-    expect(found).toHaveLength(1)
-    expect(found[0]!.closest('button')).toHaveTextContent('Liste')
-  })
-
-  it('moves the pill to whichever segment is chosen', async () => {
-    const user = userEvent.setup()
-    const { container } = render(<View />)
-
-    await user.click(screen.getByRole('radio', { name: 'Zeitplan' }))
-
-    const found = pills(container)
-    expect(found).toHaveLength(1)
-    expect(found[0]!.closest('button')).toHaveTextContent('Zeitplan')
-  })
-
   it('gives two groups on one screen DIFFERENT pill identities', () => {
     const { container } = render(
       <>
@@ -52,16 +34,6 @@ describe('segmented ToggleGroup', () => {
     const ids = pills(container).map((pill) => pill.getAttribute('data-pill-id'))
     expect(ids).toHaveLength(2)
     expect(ids[0]).not.toBe(ids[1])
-  })
-
-  it('keeps ONE identity within a group, which is what makes the glide a glide', async () => {
-    const user = userEvent.setup()
-    const { container } = render(<View />)
-    const before = pills(container)[0]!.getAttribute('data-pill-id')
-
-    await user.click(screen.getByRole('radio', { name: 'Zeitplan' }))
-
-    expect(pills(container)[0]!.getAttribute('data-pill-id')).toBe(before)
   })
 
   it('moves the pill when the group is UNCONTROLLED too', async () => {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { WIDE_VIEW_MIN_PX, measuresOn, startingWidthOf, viewDeviceOf, viewWidthOf } from './view-layout'
 

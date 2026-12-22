@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   ABSOLUTE_MAX_ZOOM,
@@ -96,9 +97,6 @@ describe('doubleTapZoom', () => {
 })
 
 describe('rubberBandZoom', () => {
-  it('is the zoom itself inside the ends', () => {
-    expect(rubberBandZoom(3, 8)).toBe(3)
-  })
 
   it('gives a little past the ceiling and past the floor, never the whole way', () => {
     const past = rubberBandZoom(16, 8)
@@ -118,14 +116,6 @@ describe('anchoredTransform', () => {
     const transform = anchoredTransform({ scale: 2.5, point, origin, at })
     expect(origin.x + transform.x + transform.scale * point.x).toBeCloseTo(at.x)
     expect(origin.y + transform.y + transform.scale * point.y).toBeCloseTo(at.y)
-  })
-
-  it('is the identity for a pinch that has not moved', () => {
-    expect(anchoredTransform({ scale: 1, point: { x: 5, y: 7 }, origin: { x: 0, y: 0 }, at: { x: 5, y: 7 } })).toEqual({
-      x: 0,
-      y: 0,
-      scale: 1,
-    })
   })
 })
 

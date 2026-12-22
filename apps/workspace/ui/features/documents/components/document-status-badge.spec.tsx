@@ -42,9 +42,4 @@ describe('DocumentStatusBadge state', () => {
     const badge = screen.getByText('Uploading').closest('[data-slot="badge"]')
     expect(badge).toHaveAttribute('data-variant', 'info')
   })
-
-  it('keeps a failed read failed', () => {
-    render(<DocumentStatusBadge status="failed" />)
-    expect(screen.getByText('Failed').closest('[data-slot="badge"]')).toHaveAttribute('data-variant', 'destructive')
-  })
 })

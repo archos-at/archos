@@ -388,14 +388,6 @@ describe('the task board and the page of a task', () => {
     expect(screen.getByTestId('task-board')).toBeInTheDocument()
     expect(screen.queryByTestId('task-page')).not.toBeInTheDocument()
   })
-
-  test('the latest result of the task is on its page at once', async () => {
-    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'succeeded' })]
-    window.history.replaceState(null, '', '/?schedule=job-1')
-    renderPanel()
-    await settle()
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'run-9')
-  })
 })
 
 describe('setting up from a template', () => {

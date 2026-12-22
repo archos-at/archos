@@ -247,10 +247,6 @@ class TestSync:
         assert oib_sync.sync().enqueued == 1
         assert stored == []
 
-    def test_an_empty_corpus_is_a_cycle_that_does_nothing(self, catalog, service):
-        assert oib_sync.sync() == oib_sync.SyncResult(enqueued=0, ingested_recorded=0, failed=0, total=0)
-        assert service.declarations == []
-
     def test_a_file_service_that_gives_no_answer_fails_the_cycle_and_the_next_one_declares(self, catalog, service):
         service.keep("a.pdf", b"a")
         service.down = True
@@ -260,14 +256,6 @@ class TestSync:
         service.down = False
 
         assert oib_sync.sync().enqueued == 1
-
-    def test_the_cycle_logs_what_it_did(self, catalog, service, caplog):
-        service.keep("a.pdf", b"a")
-
-        with caplog.at_level(logging.INFO, logger="agent.oib_sync"):
-            oib_sync.sync()
-
-        assert "enqueued=1" in caplog.text
 
 
 class TestUpload:

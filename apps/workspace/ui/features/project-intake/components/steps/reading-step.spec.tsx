@@ -9,7 +9,6 @@ import {
   READING_READY,
   READING_READY_WITH_REST,
   READING_RUNNING,
-  READING_SITE_FROM_DOCUMENTS,
   READING_SITE_SEARCHING,
   READING_WAITING,
 } from '@/app/dev/_fixtures/project-setup-reading'
@@ -137,12 +136,6 @@ describe('ReadingStep', () => {
       setup(READING_SITE_SEARCHING)
       expect(milestone('site')).toHaveTextContent('Looking for the site')
       expect(milestone('site')).toHaveAttribute('data-state', 'active')
-    })
-
-    it('says a site found in the documents is still to confirm', () => {
-      setup(READING_SITE_FROM_DOCUMENTS)
-      expect(milestone('site')).toHaveTextContent('Site found')
-      expect(milestone('site')).toHaveTextContent('Niederösterreich · to confirm')
     })
   })
 

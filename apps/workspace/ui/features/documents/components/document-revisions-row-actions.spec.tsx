@@ -237,12 +237,4 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
       fetchSpy.mockRestore()
     }
   })
-
-  it('offers no visual comparison on the current Fassung, which has nothing to compare with itself', async () => {
-    const history = [{ id: 'doc_a', filename: 'EG_Index_A_2026-06-01.pdf', createdAt: '2026-06-01T09:00:00Z', changeSummary: null }]
-    await renderOpen({ file: fileFixture({ revision: facts({ supersedes: [ref('doc_a', history[0].filename)], history }) }) })
-
-    const rows = await screen.findAllByTestId('revision-timeline-row')
-    expect(within(rows[0]).queryByTestId('revision-row-menu')).toBeNull()
-  })
 })

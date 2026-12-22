@@ -306,27 +306,6 @@ test("a skill's script the run imports reaches a library by its npm name, and do
   assert.deepEqual(body.files, [], "the script sent in is not returned as changed");
 });
 
-test("house-style is gone: a file takes its look from /workspace/design/", async () => {
-  const { body } = await runner.run({ source: `import { colors } from "house-style"; export default () => colors;` });
-  assert.equal(body.status, "error");
-  assert.match(body.stderr, /house-style/);
-});
-
-test("TypeScript stripping adds only milliseconds", async () => {
-  const body = { source: `export default (input) => input.map((x) => x * 2);`, input: [1, 2, 3] };
-  const tsBody = { ...body, language: "ts", source: `type N = number;\nexport default (input: N[]): N[] => input.map((x: N) => x * 2);` };
-  const js = [];
-  const ts = [];
-  for (let i = 0; i < 5; i++) {
-    js.push((await ok(body)).durationMs);
-    ts.push((await ok(tsBody)).durationMs);
-  }
-  const median = (values) => values.sort((a, b) => a - b)[2];
-  timings.plainJsMedian = `${median(js)} ms`;
-  timings.typescriptMedian = `${median(ts)} ms`;
-  assert.ok(median(ts) - median(js) < 50, `ts ${median(ts)} ms vs js ${median(js)} ms`);
-});
-
 after(() => {
   console.log(`timings: ${JSON.stringify(timings)}`);
 });

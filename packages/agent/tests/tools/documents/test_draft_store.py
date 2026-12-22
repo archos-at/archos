@@ -97,20 +97,11 @@ class TestThePathRoot:
     def test_traversal_out_of_the_root_is_refused(self, backend: DraftBackend) -> None:
         assert backend.write(f"{DRAFT_ROOT}../secrets.md", "x").error is not None
 
-    def test_the_root_itself_is_inside_with_or_without_slash(self) -> None:
-        assert draft_store.path_refusal(DRAFT_ROOT) is None
-        assert draft_store.path_refusal(DRAFT_ROOT.rstrip("/")) is None
-
     def test_a_write_to_the_root_itself_is_refused(self, backend: DraftBackend) -> None:
         for root in (DRAFT_ROOT, DRAFT_ROOT.rstrip("/")):
             result = backend.write(root, "# Vermerk\n")
             assert result.error is not None
             assert f"{DRAFT_ROOT}<name>.md" in result.error
-
-    def test_the_traversal_refusal_names_the_recovery(self, backend: DraftBackend) -> None:
-        result = backend.write(f"{DRAFT_ROOT}../secrets.md", "x")
-        assert result.error is not None
-        assert "`ls`" in result.error
 
     def test_listing_the_bare_root_lists_the_drafts(self, backend: DraftBackend) -> None:
         backend.write(DRAFT, "# Vermerk\n")

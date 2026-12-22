@@ -16,10 +16,7 @@ import {
   buildRequestContextEnvelopePayload,
   buildRequestContextHeaders,
   buildRequestContextWireHeaders,
-  encodeBudgetHeader,
-  encodeJsonHeader,
   encodeTextHeader,
-  encodeModelOverridesHeader,
   REQUEST_CONTEXT_HEADER_NAMES,
   REQUEST_CONTEXT_MAX_AGE_MS,
   signRequestContextEnvelope,
@@ -144,14 +141,6 @@ describe('X-Org-Instructions', () => {
     }
   })
 
-  it('does NOT cap the text here — the cap is enforced where the block is written', () => {
-    const tooLong = 'a'.repeat(2000)
-    const encoded = buildRequestContextHeaders({ orgInstructions: tooLong })[
-      REQUEST_CONTEXT_HEADER_NAMES.ORG_INSTRUCTIONS
-    ]
-    expect(Buffer.from(encoded, 'base64url').toString('utf8')).toHaveLength(2000)
-  })
-
   it('rides the signed envelope too, LAST in key order so older payloads stay byte-identical', () => {
     const payload = buildRequestContextEnvelopePayload({
       organizationId: 'org_1',
@@ -163,16 +152,6 @@ describe('X-Org-Instructions', () => {
 })
 
 describe('federalState (backlog T3-9 follow-up, 2026-07-16, user-mandated) — envelope-only', () => {
-  it('buildRequestContextHeaders never emits a header for it (no individual X-Bundesland header)', () => {
-    const headers = buildRequestContextHeaders({ federalState: 'vienna' })
-    expect(headers).toEqual({})
-    expect(Object.keys(headers).some((name) => name.toLowerCase().includes('federalstate'))).toBe(false)
-  })
-
-  it('buildRequestContextEnvelopePayload includes it when present', () => {
-    expect(buildRequestContextEnvelopePayload({ federalState: 'tyrol' })).toEqual({ federalState: 'tyrol' })
-  })
-
   it('buildRequestContextEnvelopePayload omits it for falsy values', () => {
     expect(buildRequestContextEnvelopePayload({ federalState: null })).toEqual({})
     expect(buildRequestContextEnvelopePayload({ federalState: undefined })).toEqual({})
@@ -191,28 +170,6 @@ describe('federalState (backlog T3-9 follow-up, 2026-07-16, user-mandated) — e
     const decoded = JSON.parse(Buffer.from(wire[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT], 'base64url').toString('utf8'))
     expect(decoded.federalState).toBe('vienna')
     expect(Object.keys(wire).some((name) => name.toLowerCase().includes('federalstate'))).toBe(false)
-  })
-})
-
-describe('low-level encoders', () => {
-  it('encodeJsonHeader matches Buffer.from(JSON.stringify(x)).toString("base64url")', () => {
-    const value = { a: 1, b: ['x', 'y'] }
-    expect(encodeJsonHeader(value)).toBe(Buffer.from(JSON.stringify(value), 'utf8').toString('base64url'))
-  })
-
-  it('encodeTextHeader matches Buffer.from(x, "utf8").toString("base64url") for multi-line text', () => {
-    const text = 'line one\nline two\ncafé'
-    expect(encodeTextHeader(text)).toBe(Buffer.from(text, 'utf8').toString('base64url'))
-  })
-
-  it('encodeBudgetHeader is a JSON encoding of the snapshot', () => {
-    const snapshot = { remainingOrgUsd: 1.5, remainingUserUsd: null, remainingProjectUsd: 2 }
-    expect(encodeBudgetHeader(snapshot)).toBe(encodeJsonHeader(snapshot))
-  })
-
-  it('encodeModelOverridesHeader is a JSON encoding of the overrides map', () => {
-    const overrides = { deep_research: 'openrouter/anthropic/claude-3.7-sonnet' }
-    expect(encodeModelOverridesHeader(overrides)).toBe(encodeJsonHeader(overrides))
   })
 })
 

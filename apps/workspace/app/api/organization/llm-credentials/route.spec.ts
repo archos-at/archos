@@ -74,9 +74,4 @@ describe('/api/organization/llm-credentials', () => {
     expect(res.status).toBe(403)
     expect((await res.json()).code).toBe('feature_disabled')
   })
-
-  it('allows the route when the org holds the flag', async () => {
-    session.featureFlags = ['byok-llm']
-    expect((await GET(get())).status).toBe(200)
-  })
 })

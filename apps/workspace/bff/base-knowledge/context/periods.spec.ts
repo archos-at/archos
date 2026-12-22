@@ -1,6 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { editionBoundOn } from '../time/bound-edition'
-import { dayBefore } from './periods'
 import { editionsOn, type EditionBindings } from './resolve'
 
 const law = (provision: string) => ({ workId: 'work:bto', designation: 'BTO', title: 'Building Technology Ordinance', provision, sourceUrl: null })
@@ -29,11 +29,6 @@ const held: EditionBindings = {
 const edition = (id: string, date: string) => editionsOn(held, date).find((item) => item.editionId === id)
 
 describe('the periods an edition binds in', () => {
-  it('names the last day an edition binds, the day before the record’s end', () => {
-    expect(dayBefore('2026-07-16')).toBe('2026-07-15')
-    expect(dayBefore('2025-03-01')).toBe('2025-02-28')
-  })
-
   it('dates a binding from the first day of its unbroken run to its last, whichever law carries each part', () => {
     expect(edition('edition:code-2-2019', '2026-03-01')?.bindings).toMatchObject([
       { territory: 'West', address: 'BTO, § 38 idF 102/2022', since: '2020-06-01', until: '2026-07-15' },

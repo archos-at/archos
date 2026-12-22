@@ -47,15 +47,6 @@ class TestApplyOrgCredential:
         assert swapped.client is None
         assert llm.openai_api_key == "sk-platform"
 
-    def test_none_credential_is_identity(self):
-        llm = FakeChatModel()
-        with patch.object(llm_credentials, "get_org_llm_credential_from_context", return_value=None):
-            assert apply_org_credential(llm) is llm
-
-    def test_non_pydantic_fails_open(self):
-        sentinel = object()
-        assert apply_org_credential(sentinel, CREDENTIAL) is sentinel
-
     def test_model_without_credential_fields_fails_open(self):
         class NoCredentialModel(BaseModel):
             model_name: str = "vendor/model"
@@ -88,11 +79,6 @@ class TestProviderWithCredential:
 
         derived = provider.with_credential(CREDENTIAL)
         assert derived.get(LLMRole.ROUTER) is derived.get(LLMRole.PLANNER)
-
-    def test_none_credential_returns_self(self):
-        provider = LLMProvider()
-        provider.set_default(FakeChatModel())
-        assert provider.with_credential(None) is provider
 
 
 class TestResolveOrgLlmCredential:

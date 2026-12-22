@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DETAIL_VARIANTS, FOLDERS, mail, messagePart, part, thread } from '@/app/dev/inbound-mail/fixtures'
 import { initialDraft, targetForPath, updateAttachment, updateMessage, type DraftCopy } from './draft'

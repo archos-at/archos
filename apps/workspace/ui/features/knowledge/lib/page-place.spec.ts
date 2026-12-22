@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { CLIP_ASPECT, citedPlaceOf, placeBox, placeClip, placeFileUrl, placePreviewUrl, placeRegions, placeShelf, type PagePlace } from './page-place'
 

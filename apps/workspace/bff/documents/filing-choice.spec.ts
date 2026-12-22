@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FILING_CHOICE_METADATA_KEY, filingChoiceRecord, storedFilingChoice } from './filing-choice'
 import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'

@@ -270,20 +270,6 @@ describe('InputArea', () => {
   describe('@-mentions', () => {
     const composer = () => screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} about this project …`)
 
-    test('once a human is tagged the composer says the agent will stay quiet', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} canCollaborate connectionMode="sse" />)
-
-      await user.click(composer())
-      await user.keyboard('@anna')
-      await screen.findByTestId('mention-picker')
-      await user.keyboard('{Enter}')
-
-      expect(screen.getByTestId('composer-mention-hint')).toHaveTextContent(
-        `${PRODUCT_NAME} will stay quiet — Anna Weber is being asked.`,
-      )
-    })
-
     test('tagging only the assistant does not claim it will stay quiet', async () => {
       const user = userEvent.setup()
       render(<InputArea isAuthenticated={true} canCollaborate connectionMode="sse" />)

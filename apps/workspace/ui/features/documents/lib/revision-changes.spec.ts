@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { AnswerView } from '@/lib/drawing-reviews/changes-wire'
