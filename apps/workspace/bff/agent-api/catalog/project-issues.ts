@@ -18,7 +18,7 @@ export const projectIssueOperations = [
       'Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. ' +
       'Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. ' +
       'Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. ' +
-      'Several findings of one answer each become a point of their own, each with its `body`. The same text of the same answer a second ' +
+      'Each finding in an answer can become its own point, with its own `body`. The same text of the same answer a second ' +
       'time is refused with 409 answer-already-handed-over: ask the person, then send `again: true`. ' +
       'For an answer that names a place on a document use issue-import `from: answer`.',
     method: 'POST',

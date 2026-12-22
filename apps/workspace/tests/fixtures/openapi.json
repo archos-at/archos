@@ -21730,7 +21730,7 @@
       "post": {
         "operationId": "project-issue-create",
         "summary": "Hand an answer over as an open point",
-        "description": "Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. Refused with 409 answer-already-handed-over when the answer became a point before: ask the person, then send `again: true`. For an answer that names a place on a document use issue-import `from: answer`.",
+        "description": "Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. Each finding in an answer can become its own point, with its own `body`. The same text of the same answer a second time is refused with 409 answer-already-handed-over: ask the person, then send `again: true`. For an answer that names a place on a document use issue-import `from: answer`.",
         "tags": [
           "review"
         ],
@@ -21798,7 +21798,7 @@
                     ]
                   },
                   "again": {
-                    "description": "True to hand over an answer that already became a point, once the person said so.",
+                    "description": "True to hand over the same text of the same answer once more, after the person said so.",
                     "type": "boolean"
                   }
                 },
