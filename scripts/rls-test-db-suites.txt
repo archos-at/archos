@@ -125,6 +125,7 @@ run          bff/agent-api/pdf-source-door.integration.spec.ts
 run          bff/agent-api/jurisdiction-door.integration.spec.ts
 run          bff/base-knowledge/platform/release-transfer.integration.spec.ts
 run          bff/base-knowledge/platform/carry.integration.spec.ts
+run          bff/jobs-queue/enqueue.integration.spec.ts
 run          bff/jobs-queue/repository.integration.spec.ts
 run          bff/jobs-queue/task-run.integration.spec.ts
 run          bff/jobs-queue/orchestrator.integration.spec.ts

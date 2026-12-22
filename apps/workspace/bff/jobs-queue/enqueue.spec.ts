@@ -47,7 +47,7 @@ describe('enqueueJobIfAbsent', () => {
 
     expect(await enqueueJobIfAbsent({ ...job, priority: BFF_JOB_PRIORITY.interactive, notBefore: new Date(Date.now() + 60_000) })).toBe(true)
     expect(triggerBffJob).toHaveBeenCalledWith(expect.objectContaining({ priority: 'interactive' }), { notBefore: expect.any(Date) })
-    expect(warn).toHaveBeenCalled()
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled())
     warn.mockRestore()
   })
 })
