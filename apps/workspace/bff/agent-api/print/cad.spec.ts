@@ -49,7 +49,7 @@ describe('the open model print', () => {
     const text = said(
       cadRead({
         rows: [{ guid: GUID, type: 'Wall', elementId: 'W-01', story: 2, values: { Fire: 'EI 30', General_Width: 0.2 } }],
-        columns: [{ key: 'Fire', type: 'string', unit: null, editable: true }, { key: 'General_Width', type: 'length', unit: 'm', editable: false }],
+        columns: [{ key: 'Fire', type: 'string', unit: null, editable: true, calculated: true }, { key: 'General_Width', type: 'length', unit: 'm', editable: false }],
         unknownColumns: [],
         groups: [
           { type: 'Wall', idPrefix: 'AW', composite: 'AW 38', thickness: 0.38, count: 10 },
@@ -60,6 +60,7 @@ describe('the open model print', () => {
     )
     expect(text).toContain('can be set in `properties`: Fire')
     expect(text).toContain('read-only: General_Width')
+    expect(text).toContain('calculated by a formula, which a new value would replace: Fire')
     expect(text).toContain('All 14 matched elements by what they are now, all with type Wall')
     expect(text).toContain('4 | AW_Lift | none | 0.2')
   })

@@ -20,7 +20,8 @@ export const cadOperations = [
       'bim-model-query. Changes nothing. By `body.view`: `overview` (start here) stories, composites, layers, zone categories, ' +
       'the options for position and renovation status, element counts and the selected elements. `elements` rows by type, story, selection, ' +
       'GUID or property condition, with the `columns` you name, which of them can be set, and all matches grouped ' +
-      'by composite, thickness and name, so that odd ones stand out. `properties` finds property keys by a ' +
+      'by composite, thickness and name, so that odd ones ' +
+      'stand out; the column `Place_Clockwise` puts them in the order of a walk round the story. `properties` finds property keys by a ' +
       'word of the name or of one of its options: offices name their own. `commands` finds further ' +
       'Archicad commands by English keywords, those that cannot run with the reason; `command` shows one’s input, `call` runs one ' +
       'that only reads. `status` which models are open, the last check and changes of earlier questions. `change` how one change ' +

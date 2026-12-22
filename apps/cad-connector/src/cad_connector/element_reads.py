@@ -5,6 +5,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from cad_connector.element_groups import groups_of, kinship, only
+from cad_connector.element_places import PLACE, in_order, places_of
 from cad_connector.instances import Instance, Story
 from cad_connector.property_catalogue import Property
 from cad_connector.wire import ROWS, CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput
@@ -55,20 +56,32 @@ async def named_properties(instance: Instance, keys: Iterable[str]) -> dict[str,
 
 
 async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
-    properties = await named_properties(instance, [*wanted.columns, *(one.property for one in wanted.where)])
-    columns = [properties[key] for key in dict.fromkeys(wanted.columns)]
+    keys = [one for one in dict.fromkeys(wanted.columns) if one != PLACE.key]
+    properties = await named_properties(instance, [*keys, *(one.property for one in wanted.where)])
+    columns = [properties[key] for key in keys]
     chosen = await _chosen_guids(instance, wanted)
     page = await _find(instance, wanted, properties, chosen)
     alike = kinship(await instance.catalogue())
     rows = await with_values(instance, page.rows, list({one.key: one for one in [*columns, *alike]}.values()))
     matched = rows if len(rows) == page.total else await _all_matched(instance, wanted, properties, chosen, page, alike)
+    shown = only(rows, columns)
+    if PLACE.key in wanted.columns:
+        columns.append(PLACE)
+        shown = in_order(shown, await _places(instance, shown))
     return {
-        "rows": [one.model_dump(by_alias=True) for one in only(rows, columns)],
+        "rows": [one.model_dump(by_alias=True) for one in shown],
         "total": page.total,
         "columns": [one.column() for one in columns],
         "unknownColumns": [],
         "groups": groups_of(matched),
     }
+
+
+async def _places(instance: Instance, rows: Sequence[ElementRow]) -> dict[str, int | None]:
+    stories = sorted({one.story for one in rows if one.story is not None})
+    on_them = {"databases": FLOOR_PLAN, "filter": {"types": ["Wall"], "floorIndices": stories}, "limit": TABLE_ROWS}
+    walls = (await _table(instance, on_them)).rows if stories else ()
+    return await places_of(instance.archicad, rows, walls)
 
 
 async def _all_matched(

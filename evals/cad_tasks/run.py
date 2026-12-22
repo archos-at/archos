@@ -17,8 +17,10 @@ sys.path.insert(0, str(HERE))
 
 from check import RECORDED  # noqa: E402
 from check import TASKS  # noqa: E402
+from check import answer_faults  # noqa: E402
 from check import faults  # noqa: E402
 from check import fields_of  # noqa: E402
+from check import in_words  # noqa: E402
 from check import meant  # noqa: E402
 from check import name_group  # noqa: E402
 from check import reference  # noqa: E402
@@ -49,9 +51,16 @@ class OpenModel:
         except urllib.error.HTTPError as error:
             raise Refused(f"{path} answered {error.code}: {error.read().decode()[:300]}") from error
 
-    def elements(self, task: dict[str, Any]) -> list[dict[str, Any]]:
-        wanted = task["select"]
-        columns = sorted({*fields_of(task), *wanted.get("where", {}), wanted.get("unlike_when_empty", "")} - {""})
+    def elements(self, task: dict[str, Any], names: dict[str, Any]) -> list[dict[str, Any]]:
+        if "select" not in task:
+            return []
+        extra = [task["select"].get("unlike_when_empty"), in_words(task.get("count_empty"), names)]
+        walk = task.get("walk", {})
+        found = self.matching(task["select"], {*fields_of(task), *extra, walk.get("along")} - {None})
+        return found + (self.matching(walk["from"], {walk["along"]}) if walk else [])
+
+    def matching(self, wanted: dict[str, Any], columns: set[str]) -> list[dict[str, Any]]:
+        columns = sorted(columns | {*wanted.get("where", {})})
         stories = {"stories": [wanted["story"]]} if "story" in wanted else {}
         asked = {"view": "elements", "types": wanted["types"], "columns": columns, "limit": 500, **stories}
         return self.post("read", asked)["rows"]
@@ -82,7 +91,7 @@ def judged(
 
 
 def by_reference(model: OpenModel, task: dict[str, Any], names: dict[str, Any]) -> list[str]:
-    elements = model.elements(task)
+    elements = model.elements(task, names)
     if not (properties := reference(task, elements, names)):
         return ["nothing in the open model fits this task"]
     apart = " ".join(name_group(one) for one in unlike(task, elements, names))
@@ -90,7 +99,7 @@ def by_reference(model: OpenModel, task: dict[str, Any], names: dict[str, Any]) 
 
 
 def by_agent(model: OpenModel, task: dict[str, Any], names: dict[str, Any], ask: str) -> list[str]:
-    elements = [] if task.get("question") else model.elements(task)
+    elements = model.elements(task, names)
     if elements and not meant(task, elements, names):
         return ["nothing in the open model fits this task"]
     if "open_before" in task:
@@ -99,11 +108,12 @@ def by_agent(model: OpenModel, task: dict[str, Any], names: dict[str, Any], ask:
     question = task["ask"].format_map(names)
     done = subprocess.run([*shlex.split(ask), question], check=True, capture_output=True, text=True)
     new = [one for guid, one in model.previews().items() if guid not in known]
-    if task.get("question"):
-        return faults(task, [], names, [row for one in new for row in one["changes"]])
+    found = answer_faults(task, elements, names, done.stdout)
+    if not fields_of(task) and not task.keys() & {"create", "delete"}:
+        return found + faults(task, elements, names, [row for one in new for row in one["changes"]])
     if len(new) != 1:
-        return [f"{len(new)} new previews instead of one"]
-    return judged(task, elements, names, new[0], done.stdout)
+        return [*found, f"{len(new)} new previews instead of one"]
+    return found + judged(task, elements, names, new[0], done.stdout)
 
 
 def parse() -> argparse.Namespace:
@@ -114,7 +124,7 @@ def parse() -> argparse.Namespace:
     parser.add_argument("way", choices=("reference", "agent"), help="preview the right change, or ask the agent")
     parser.add_argument("--task", action="append", help="only this task; repeat for more")
     parser.add_argument("--names", type=Path, help="JSON with the names this model uses, kept outside the repository")
-    parser.add_argument("--ask", help="the command that asks the agent: it gets the question and prints the answer")
+    parser.add_argument("--ask", help="the command that asks the agent; it prints only the answer")
     given = parser.parse_args()
     if given.way == "agent" and not given.ask:
         parser.error("agent needs --ask")
@@ -128,9 +138,10 @@ def main() -> None:
     for task in TASKS:
         if given.task and task["id"] not in given.task:
             continue
-        askable = given.way == "agent" and (task.get("question") or set(task["select"]["types"]) <= IN_TABLES)
-        checkable = given.way == "reference" and not (task.keys() & {"question", "create", "open_before", "copy"})
-        if not askable and not (checkable and set(task["select"]["types"]) <= IN_TABLES):
+        in_tables = set(task.get("select", {}).get("types", [])) <= IN_TABLES
+        askable = given.way == "agent" and in_tables
+        by_values = task.keys() & {"set", "number"} and "open_before" not in task
+        if not askable and not (given.way == "reference" and in_tables and by_values):
             print(f"{task['id']}: not run this way")
             continue
         started = time.monotonic()

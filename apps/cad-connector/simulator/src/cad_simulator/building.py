@@ -56,6 +56,12 @@ class Element:
         return math.hypot(end["x"] - begin["x"], end["y"] - begin["y"])
 
     @property
+    def corners(self) -> list[dict]:
+        if self.kind == "Wall":
+            return [self.details["begCoordinate"], self.details["endCoordinate"]]
+        return self.details["polygonOutline"]
+
+    @property
     def volume(self) -> float:
         if self.kind == "Wall":
             return round(self.length * self.thickness * self.details["height"], 6)

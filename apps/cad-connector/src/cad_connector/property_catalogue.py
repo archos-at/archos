@@ -27,6 +27,7 @@ class Property:
     label: str
     options: tuple[str, ...] | None = None
     option_names: Mapping[str, str] | None = None
+    calculated: bool = False
 
     @property
     def base_type(self) -> str:
@@ -41,7 +42,13 @@ class Property:
         return self.type in NUMERIC
 
     def column(self) -> dict:
-        return {"key": self.key, "type": self.type, "unit": UNITS.get(self.base_type), "editable": self.editable}
+        return {
+            "key": self.key,
+            "type": self.type,
+            "unit": UNITS.get(self.base_type),
+            "editable": self.editable,
+            "calculated": self.calculated,
+        }
 
     def described(self) -> dict:
         options = list(self.options) if self.options is not None else None
@@ -220,7 +227,7 @@ def _property(details: Mapping[str, Any], built_in_names: Mapping[str, str]) -> 
     choices = [one["enumValue"] for one in details.get("possibleEnumValues", [])]
     options = tuple(one["displayValue"] for one in choices) if kind in CHOICES.values() else None
     names = {one["nonLocalizedValue"]: one["displayValue"] for one in choices if one.get("nonLocalizedValue")}
-    return Property(key, guid, kind, details["propertyIsEditable"], label, options, names)
+    return Property(key, guid, kind, details["propertyIsEditable"], label, options, names, details["isExpressionBased"])
 
 
 def _type(details: Mapping[str, Any]) -> str | None:

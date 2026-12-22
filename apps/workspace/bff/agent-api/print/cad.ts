@@ -12,10 +12,12 @@ const namesOf = (value: unknown): string => (Array.isArray(value) ? value : []).
 const listed = (label: string, names: unknown): string[] => (Array.isArray(names) && names.length > 0 ? [`${label} (${names.length}): ${namesOf(names)}`] : [])
 
 function editability(properties: readonly Row[]): string[] {
+  const calculated = properties.filter((one) => one.calculated === true && one.editable === true).map(({ key }) => String(key))
   const keys = (editable: boolean) => properties.filter((one) => one.editable === editable).map(({ key }) => String(key))
   return [
     ...(keys(true).length > 0 ? [`can be set in \`properties\`: ${keys(true).join(', ')}`] : []),
     ...(keys(false).length > 0 ? [`read-only: ${keys(false).join(', ')}`] : []),
+    ...(calculated.length > 0 ? [`calculated by a formula, which a new value would replace: ${calculated.join(', ')}`] : []),
   ]
 }
 
@@ -152,7 +154,7 @@ const PROPERTY_COLUMNS = [
   plainColumn('label'),
   plainColumn('type'),
   plainColumn('unit'),
-  column('set', (row) => (row.editable === true ? 'yes' : 'read-only'), 'editable'),
+  column('set', (row) => (row.editable !== true ? 'read-only' : row.calculated === true ? 'yes, replaces a formula' : 'yes'), 'editable'),
   column('options', (row) => namesOf(row.options)),
 ]
 

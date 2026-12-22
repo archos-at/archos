@@ -42,9 +42,9 @@ def test_a_filtered_read_answers_the_columns_asked_for(shared_office):
     assert found["total"] == len(expected)
     assert found["unknownColumns"] == []
     assert found["columns"] == [
-        {"key": WIDTH, "type": "length", "unit": "m", "editable": found["columns"][0]["editable"]},
-        {"key": FIRE, "type": "string", "unit": None, "editable": True},
-        {"key": ANGLE, "type": "angle", "unit": "deg", "editable": True},
+        {"key": WIDTH, "type": "length", "unit": "m", "editable": False, "calculated": False},
+        {"key": FIRE, "type": "string", "unit": None, "editable": True, "calculated": False},
+        {"key": ANGLE, "type": "angle", "unit": "deg", "editable": True, "calculated": False},
     ]
     row = next(one for one in found["rows"] if one["guid"] == FIRST_DOOR)
     assert row["values"] == {WIDTH: 0.8, FIRE: None, ANGLE: 90.0}

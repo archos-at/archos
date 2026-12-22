@@ -387,6 +387,36 @@
     ]
    }
   },
+  "Get2DBoundingBoxes": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "boundingBoxes2D": {
+      "$ref": "#/BoundingBoxes2D"
+     },
+     "cancelled": {
+      "$ref": "#/CancelledFlag"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "boundingBoxes2D"
+    ]
+   }
+  },
   "GetAddOnVersion": {
    "since": 25,
    "input": null,
@@ -2571,6 +2601,35 @@
     "xMax",
     "yMax"
    ]
+  },
+  "BoundingBox2DArrayItem": {
+   "type": "object",
+   "properties": {
+    "boundingBox2D": {
+     "$ref": "#/BoundingBox2D"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "boundingBox2D"
+   ]
+  },
+  "BoundingBox2DOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/BoundingBox2DArrayItem"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
+  "BoundingBoxes2D": {
+   "type": "array",
+   "items": {
+    "$ref": "#/BoundingBox2DOrError"
+   }
   },
   "CancelledFlag": {
    "type": "boolean",

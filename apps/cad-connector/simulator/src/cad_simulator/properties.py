@@ -25,6 +25,7 @@ class Property:
     editable: bool = True
     options: tuple[str, ...] = ()
     default: Any = UNDEFINED
+    calculated: bool = False
     derive: Callable[["Element"], Any] | None = field(default=None, compare=False)
 
     @property
@@ -168,6 +169,7 @@ PROPERTIES = (
     Property("Brandschutz", "Brandabschnitt berechnet", "string", editable=False, default="BA 1"),
     Property("Schallschutz", "Schalldämmmaß", "number", applies_to=("Door", "Window", "Wall")),
     Property("Türen", "Öffnungswinkel", "angle", applies_to=("Door",), default=math.pi / 2),
+    Property("Türen", "Türnummer", "string", applies_to=("Door",), default="nach Raum", calculated=True),
     Property("Türen", "Ausstattung", "multiEnum", applies_to=("Door",), options=FEATURES, default=()),
     Property("Kosten", "Stückzahl", "integer", default=1),
     Property("Material", "Schichten", "stringList", applies_to=("Wall", "Slab"), default=()),
@@ -238,7 +240,7 @@ def describe(prop: Property) -> dict:
         "propertyValueType": _value_type(prop),
         "propertyMeasureType": MEASURES.get(prop.kind.removesuffix("List"), "Default"),
         "propertyIsEditable": prop.editable,
-        "isExpressionBased": prop.name.endswith("berechnet"),
+        "isExpressionBased": prop.calculated or prop.name.endswith("berechnet"),
     }
     if prop.options:
         details["possibleEnumValues"] = [

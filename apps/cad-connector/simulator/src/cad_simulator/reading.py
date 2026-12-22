@@ -179,6 +179,27 @@ def _details(archicad: Archicad, guid: str, fields: list[str] | None) -> dict:
     return {key: value for key, value in everything.items() if key in fields}
 
 
+def bounding_boxes(archicad: Archicad, given: dict) -> dict:
+    return {"boundingBoxes2D": [_box(archicad, guid) for guid in given_guids(given["elements"])]}
+
+
+def _box(archicad: Archicad, guid: str) -> dict:
+    try:
+        element = archicad.element(guid)
+    except CommandError as error:
+        return error.as_item()
+    corners = element.corners if element.kind not in ("Door", "Window") else [_place_in_wall(archicad, element)]
+    across, up = [one["x"] for one in corners], [one["y"] for one in corners]
+    return {"boundingBox2D": {"xMin": min(across), "xMax": max(across), "yMin": min(up), "yMax": max(up)}}
+
+
+def _place_in_wall(archicad: Archicad, opening: Element) -> dict:
+    wall = archicad.element(opening.details["ownerElementId"]["guid"])
+    begin, end = wall.corners
+    share = opening.details["centerOffset"] / wall.length
+    return {axis: begin[axis] + (end[axis] - begin[axis]) * share for axis in ("x", "y")}
+
+
 def elements_by_type(archicad: Archicad, given: dict) -> dict:
     found = _listed(archicad, {"filter": {"types": [given["elementType"]]}})
     return {"elements": element_ids(one.guid for one in found)}
