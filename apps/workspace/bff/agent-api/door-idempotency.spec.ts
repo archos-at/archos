@@ -135,10 +135,11 @@ describe('oncePerKey', () => {
   it('does not run a write again when its result could not be stored', async () => {
     const store = memory()
     const claims: number[] = []
-    const increment = store.increment?.bind(store)
+    const counted = new Map<string, number>()
     store.increment = async (key, by, ttlMs) => {
       claims.push(ttlMs)
-      return increment ? increment(key, by, ttlMs) : null
+      counted.set(key, (counted.get(key) ?? 0) + by)
+      return counted.get(key) ?? by
     }
     setCacheStore({ ...store, set: async () => { throw new Error('cache full') } })
     const run = vi.fn(async () => created('cr_1'))
