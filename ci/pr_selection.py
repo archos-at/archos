@@ -42,6 +42,8 @@ PY_FULL = (
     ".github/actions/setup-bun/**",
     "ci/pr_selection.py",
     "scripts/rls-test-db.sh",
+    "configs/**",
+    "contracts/**",
 )
 
 PY_TRACKED = (
@@ -89,6 +91,7 @@ UI_INPUTS = (
     "scripts/**",
     "packages/agent/src/agent/cards/**",
     "tests/fixtures/**",
+    "ci/*.json",
 )
 
 _SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils", "config")

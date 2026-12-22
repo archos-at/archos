@@ -101,7 +101,7 @@ PULL_REQUEST_ONLY = ("infra-preview",)
 PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
-FULL_ONLY = [*FULL_PY, "workspace-test", "image"]
+FULL_ONLY = ["agent-engine", "image"]
 
 
 def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
@@ -113,17 +113,21 @@ def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
     assert all(runs(job, event="pull_request", outputs=full) for job in FULL_ONLY)
 
 
-def test_a_light_run_keeps_the_cheap_checks():
-    light = plan(event="pull_request", py_mode="select", ui_mode="select", depth="light")
+@pytest.mark.parametrize("mode", ["select", "full"])
+def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
+    light = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="light")
+    full = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="full")
 
-    for job in ["repo", "repo-tests", "release-notes", "semgrep", "backend-affected", "workspace", "site", "infra"]:
-        assert runs(job, event="pull_request", outputs=light), job
+    left_out = {job for job in JOBS if runs(job, event="pull_request", outputs=full)} - {
+        job for job in JOBS if runs(job, event="pull_request", outputs=light)
+    }
+    assert left_out == set(FULL_ONLY)
 
 
 def test_a_push_runs_the_full_suite_the_deploy_waits_for():
     push = plan(event="push", depth="full")
 
-    for job in [*FULL_PY, "workspace-test", "image-push"]:
+    for job in [*FULL_PY, "workspace-test", "agent-engine", "image-push"]:
         assert runs(job, event="push", outputs=push), job
 
 
