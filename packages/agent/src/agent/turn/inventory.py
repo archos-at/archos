@@ -17,12 +17,14 @@ from agent.common.wire_v2 import StatusStep
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import learned_revisions
 from agent.knowledge.inventory import allocate_inventory_detailed
-from agent.knowledge.inventory import get_inventory_drops
-from agent.knowledge.inventory import get_norm_families
-from agent.knowledge.inventory import set_inventory_drops
-from agent.knowledge.inventory import set_norm_families
 from agent.knowledge.inventory import stamp_document
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import get_inventory_drops
+from agent.knowledge.turn_inventory import get_norm_families
+from agent.knowledge.turn_inventory import set_inventory_drops
+from agent.knowledge.turn_inventory import set_norm_families
+from agent.knowledge.unread_shelves import note_unread
+from agent.knowledge.unread_shelves import noting_unread
 from agent.turn.admission import spanned
 
 logger = logging.getLogger(__name__)
@@ -98,6 +100,7 @@ async def _stamped_rows(collections: Iterable[ScopedCollection], fetch_one: Fetc
             return entry, await fetch_one(entry.collection)
         except Exception as exc:  # noqa: BLE001 - one shelf's outage must not empty the others
             logger.warning("No document summaries for collection %s: %s", entry.collection, exc)
+            note_unread(entry)
             return entry, []
 
     per_collection = await asyncio.gather(*(_guarded(entry) for entry in collections))
@@ -193,6 +196,7 @@ class Inventory:
     pending: dict[str, list[str]] = field(default_factory=dict)
     all_documents: tuple = field(default=(), compare=False)
     still_reading: list[str] | None = None
+    unread: tuple = field(default=(), compare=False)
 
 
 async def load_inventory(
@@ -207,17 +211,18 @@ async def load_inventory(
     read_findable = read_findable or learned_revisions.findable_files
     names = [entry.collection for entry in scope]
     try:
-        (documents, families, drops, every_row), pending, findable = await asyncio.gather(
+        (documents, families, drops, every_row, unread), pending, findable = await asyncio.gather(
             spanned("setup.available_documents", _documents_and_families(scope, fetch_one)),
             spanned("setup.ingest_status", asyncio.to_thread(read_in_flight, names)),
             asyncio.to_thread(_guarded_read, read_findable, names),
         )
     except Exception:  # noqa: BLE001 - see above; an answer without the inventory beats no answer
         logger.warning("Document inventory load failed; continuing without one", exc_info=True)
-        return Inventory(None, None)
+        return Inventory(None, None, unread=tuple(scope))
     held = held_uploads(scope, pending)
     still_reading = in_flight_names(findable) or None
-    return Inventory(documents, in_flight_names(pending) or None, families, drops, held, every_row, still_reading)
+    in_flight = in_flight_names(pending) or None
+    return Inventory(documents, in_flight, families, drops, held, every_row, still_reading, unread)
 
 
 def _guarded_read(read: ReadInFlight, names: list[str]) -> dict[str, list[str]]:
@@ -273,18 +278,20 @@ async def _hold(
     settled = await await_ingest_settling(list(pending), pending, read=read_in_flight, timeout_seconds=timeout_seconds)
     if settled == pending:
         return inventory
-    (documents, families, drops, every_row), findable = await asyncio.gather(
+    (documents, families, drops, every_row, unread), findable = await asyncio.gather(
         _documents_and_families(scope, fetch_one),
         asyncio.to_thread(_guarded_read, read_findable, [entry.collection for entry in scope]),
     )
     finished = set(in_flight_names(pending)) - set(in_flight_names(settled))
     in_flight = [name for name in inventory.in_flight_documents or [] if name not in finished]
     still_reading = in_flight_names(findable) or None
-    return Inventory(documents, in_flight or None, families, drops, settled, every_row, still_reading)
+    return Inventory(documents, in_flight or None, families, drops, settled, every_row, still_reading, unread)
 
 
 async def _documents_and_families(
     scope: list[ScopedCollection], fetch_one: FetchOne
-) -> tuple[list | None, tuple, dict, tuple]:
-    documents, every_row = await load_available_documents(scope, fetch_one)
-    return documents, tuple(get_norm_families()), dict(get_inventory_drops()), tuple(every_row)
+) -> tuple[list | None, tuple, dict, tuple, tuple]:
+    with noting_unread() as unread:
+        documents, every_row = await load_available_documents(scope, fetch_one)
+    families, drops = tuple(get_norm_families()), dict(get_inventory_drops())
+    return documents, families, drops, tuple(every_row), tuple(unread.values())

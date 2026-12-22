@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    When {productName} compares two versions of a drawing, it now names quantities that were added or removed, such as a new door. It used to be able to say that the drawings did not differ.

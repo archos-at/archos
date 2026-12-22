@@ -19,11 +19,11 @@ from knowledge_layer.search import pool_without_noise
 from knowledge_layer.search import without_noise
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 pytestmark = pytest.mark.usefixtures("grounding_capture")
 

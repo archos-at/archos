@@ -19,6 +19,11 @@ if TYPE_CHECKING:
 
 
 def _settle_listing(row: Any, listing: Listing) -> None:
+    from agent.knowledge.unread_shelves import anything_unread
+
+    if anything_unread() and not (listing.files or listing.folders):
+        row.finish("error")
+        return
     if listing.error:
         row.finish("empty", missing=True)
         return

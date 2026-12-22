@@ -204,7 +204,8 @@ def file_rows(rows: Iterable[Any]) -> list[FileRow]:
 
 
 def _in_folder(row: FileRow, folder: str) -> bool:
-    return row.folder == folder or row.folder.startswith(f"{folder}/")
+    here, wanted = fold(row.folder), fold(folder)
+    return here == wanted or here.startswith(f"{wanted}/")
 
 
 def _folder_matches(rows: Sequence[FileRow], folder: str) -> str | None:
@@ -273,16 +274,17 @@ def _topic_profile(rows: Sequence[FileRow]) -> list[tuple[str, int]]:
 
 def _subfolders(rows: Sequence[FileRow], folder: str | None) -> tuple[list[tuple[str, int]], int]:
     counts: dict[str, int] = {}
+    spelling: dict[str, str] = {}
     here = 0
-    base = folder or ""
+    base = folder.split("/") if folder else []
     for row in rows:
-        rest = row.folder[len(base) :].lstrip("/") if base else row.folder
-        if not rest:
+        below = row.folder.split("/")[len(base) :] if row.folder else []
+        if not below:
             here += 1
             continue
-        child = rest.split("/", 1)[0]
-        path = f"{base}/{child}" if base else child
-        counts[path] = counts.get(path, 0) + 1
+        path = "/".join([*base, below[0]])
+        key = spelling.setdefault(fold(path), path)
+        counts[key] = counts.get(key, 0) + 1
     return sorted(counts.items(), key=lambda item: fold(item[0])), here
 
 

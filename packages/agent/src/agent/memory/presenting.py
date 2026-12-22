@@ -185,7 +185,7 @@ def _turn_restriction_evidence() -> RestrictionEvidence:
         return RestrictionEvidence()
     from agent.citations.session import get_session_registry
     from agent.citations.session import get_turn_captures
-    from agent.knowledge.inventory import get_turn_documents
+    from agent.knowledge.turn_inventory import get_turn_documents
 
     sources = list(get_turn_captures())
     registry = get_session_registry()

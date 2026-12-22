@@ -11,6 +11,7 @@ from knowledge_layer.browse import tool as browse
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import fusion as fusion_module
+from knowledge_layer.search.unread import UnreadCollections
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.schema import Chunk
@@ -104,6 +105,26 @@ def corpus(monkeypatch):
     return install
 
 
+@pytest.fixture
+def two_shelves(corpus, monkeypatch):
+    def install(fails, error: str = "store is down") -> None:
+        store = corpus([_chunk(OIB, 12)])
+        monkeypatch.setattr(
+            "agent.knowledge.scoping.get_scoped_collections_from_context",
+            lambda: [ScopedCollection(BASE, Shelf.BASE), ScopedCollection("proj_1", Shelf.PROJECT)],
+        )
+        answered = store.retrieve
+
+        async def _retrieve(query, collection_name, top_k, filters=None):
+            if fails(collection_name, query):
+                raise RuntimeError(error)
+            return await answered(query, collection_name, top_k, filters)
+
+        store.retrieve = _retrieve
+
+    return install
+
+
 def _config() -> KnowledgeRetrievalConfig:
     return KnowledgeRetrievalConfig(
         collection_name=BASE,
@@ -157,6 +178,28 @@ class TestKnowledgeSearchRow:
         await _search(query="Fluchtweglänge")
 
         assert _one_call(rows)[1].status == "error"
+
+    async def test_a_search_no_collection_answered_is_a_failure_not_a_no(self, corpus, rows) -> None:
+        corpus([], error="store is down")
+
+        text = await _search(query="Fluchtweglänge")
+
+        assert text.startswith("[fetch failed]") and "store is down" in text
+        assert "No relevant documents" not in text
+        assert _one_call(rows)[1].status == "error"
+
+    async def test_a_collection_that_did_not_answer_is_named_beside_the_hits(self, two_shelves) -> None:
+        two_shelves(lambda collection, query: collection == "proj_1")
+
+        text = await _search(query="Fluchtweglänge")
+
+        assert "INCOMPLETE: this project could not be searched" in text
+        assert OIB in text
+
+    async def test_a_collection_that_does_not_exist_warns_of_nothing(self, two_shelves) -> None:
+        two_shelves(lambda collection, query: collection == "proj_1", error="Collection 'proj_1' not found")
+
+        assert "INCOMPLETE" not in await _search(query="Fluchtweglänge")
 
     async def test_a_refusal_is_an_error_row(self, corpus, rows) -> None:
         corpus([_chunk(OIB, 1)])
@@ -236,6 +279,39 @@ class TestKnowledgeSearchRow:
         finished = _one_call(rows)[1]
         assert finished.status == "empty"
         assert finished.counts.searched == 30
+
+
+class TestUnreadCollections:
+    async def test_a_later_channel_that_fails_does_not_undo_an_answer(self) -> None:
+        unread = UnreadCollections()
+        project = ScopedCollection("proj_1", Shelf.PROJECT)
+        answer = RetrievalResult(chunks=[], query="q", backend="fake", success=True)
+
+        async def _answers():
+            return answer
+
+        async def _fails():
+            raise RuntimeError("store is down")
+
+        await unread.watching(project, _answers())
+        with pytest.raises(RuntimeError):
+            await unread.watching(project, _fails())
+
+        assert unread.said_in(answer) is answer
+
+
+class TestReadPassageOfAnUnreadShelf:
+    async def test_a_miss_names_the_shelf_that_could_not_be_read(self, corpus, monkeypatch) -> None:
+        corpus([])
+
+        async def _down(_collection):
+            raise RuntimeError("database is down")
+
+        monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _down)
+
+        text = await TestReadPassageRow()._read(document="Plan.pdf", clause="1")
+
+        assert "INCOMPLETE: Basiswissen could not be read" in text
 
 
 class TestReadPassageRow:

@@ -549,6 +549,19 @@ class TestDocumentMetadataStore:
         assert len(docs_b) == 1
         assert docs_b[0].file_name == "doc3.pdf"
 
+    async def test_a_read_that_fails_raises_and_is_never_an_empty_collection(self, store, monkeypatch):
+        store.register("collection", "doc1.pdf", "Summary 1")
+
+        def _down(*_args):
+            raise RuntimeError("database is down")
+
+        monkeypatch.setattr(store, "_row_to_document", _down)
+
+        with pytest.raises(RuntimeError, match="database is down"):
+            store.get_all("collection")
+        with pytest.raises(RuntimeError, match="database is down"):
+            await store.get_all_async("collection")
+
     def test_unregister_summary(self, store):
         store.register("collection", "doc1.pdf", "Summary 1")
         store.register("collection", "doc2.pdf", "Summary 2")

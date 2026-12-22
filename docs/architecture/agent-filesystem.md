@@ -401,7 +401,10 @@ scope's stored pages directly, within the existing deadline (`USER_REGEX_SCAN_SE
 3 s) and a document cap. Whatever it could not serve (the deadline passed, a mount
 failed, a document is neither stored nor indexed) it names: `incomplete: 4 documents
 in /office not searched (deadline)`. An incomplete search is never rendered as "no
-match". Claude Code shipped exactly that bug: it once reported a rejected pattern as
+match". A `path` ending in a document's name limits the search to that document, two
+documents of one name are told apart by their document id, and a shelf whose file list
+could not be read is named at the head of the answer (`INCOMPLETE: …`,
+`agent/knowledge/unread_shelves.py`), in `list` and `glob` too. Claude Code shipped exactly that bug: it once reported a rejected pattern as
 `No files found` while the text existed (tools reference, fetched 2026-10-27).
 
 ### `read_file(file_path, pages=None, clause=None, offset=0, limit=100)`

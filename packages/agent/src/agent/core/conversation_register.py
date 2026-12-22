@@ -34,10 +34,6 @@ from agent.conversation_context import register_context_appender
 from agent.core.deep.build import build_deep_chat
 from agent.core.deep.harness import DeepChatHarness
 from agent.core.models import ConversationState
-from agent.knowledge.inventory import get_turn_documents
-from agent.knowledge.inventory import set_inventory_drops
-from agent.knowledge.inventory import set_norm_families
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.restricted_use import CrossProjectTurn
 from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
@@ -45,6 +41,10 @@ from agent.knowledge.restricted_use import nothing_drawable
 from agent.knowledge.restricted_use import restricted_use_from_decision
 from agent.knowledge.restricted_use import without_restricted
 from agent.knowledge.scoping import get_scoped_collections_from_context
+from agent.knowledge.turn_inventory import get_turn_documents
+from agent.knowledge.turn_inventory import set_inventory_drops
+from agent.knowledge.turn_inventory import set_norm_families
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.memory.shown_notes import ShownNotes
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.observability.turn_outcome import record_turn_facts
@@ -323,7 +323,7 @@ async def _prepare_turn(
     if (waiting := pending_uploads(inventory)) is not None:
         yield StepFinishedBody(step=waiting)
         inventory = await wait_for_uploads(without_restricted(scope), inventory)
-    set_turn_documents(inventory.all_documents or inventory.available_documents)
+    set_turn_documents(inventory.all_documents or inventory.available_documents, unread=inventory.unread)
     set_norm_families(inventory.norm_families)
     set_inventory_drops(inventory.inventory_drops)
     turn_file_kinds.set_stated(context.project_models)

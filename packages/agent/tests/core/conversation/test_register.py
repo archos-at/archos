@@ -202,9 +202,9 @@ class TestTurnLedgers:
 
 class TestTheInventoryFactsReachTheAnswer:
     async def test_the_families_and_the_cap_drops_are_bound_for_the_agent(self, harness, monkeypatch):
-        from agent.knowledge.inventory import get_inventory_drops
-        from agent.knowledge.inventory import get_norm_families
         from agent.knowledge.schema import AvailableDocument
+        from agent.knowledge.turn_inventory import get_inventory_drops
+        from agent.knowledge.turn_inventory import get_norm_families
 
         monkeypatch.setenv("AVAILABLE_DOCUMENTS_MAX", "3")
         names = ["oib-rl_2_ausgabe_mai_2023.pdf", "oib-rl_2.1_ausgabe_mai_2023.pdf"]
