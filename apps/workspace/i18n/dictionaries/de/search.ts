@@ -325,7 +325,7 @@ export const search: typeof en.search = {
     allResultsCount: 'Alle {count} Treffer mit Filtern öffnen',
     continueInSearch: 'Suche mit Filtern öffnen',
     noHits: 'Nichts gefunden',
-    noHitsFor: 'Nichts gefunden für „{text}“',
+    noHitsFor: 'Kein Inhalt gefunden für „{text}“',
     noHitsHint: 'Andere Schreibweise oder weniger Wörter versuchen, oder die Suche mit Filtern öffnen.',
     retry: 'Erneut versuchen',
     retryHint: 'Meist reicht ein zweiter Versuch; sonst die Verbindung prüfen.',

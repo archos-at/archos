@@ -97,8 +97,8 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
           data-attr="document-view-ask"
           onClick={() => state.askAbout(null)}
         >
-          <MessageSquareText aria-hidden className="hidden @max-sm:block" />
-          <span className="@max-sm:sr-only">{t('preview.view.ask', { productName: PRODUCT_NAME })}</span>
+          <MessageSquareText aria-hidden className="hidden @max-md:block" />
+          <span className="@max-md:sr-only">{t('preview.view.ask', { productName: PRODUCT_NAME })}</span>
         </Button>
       )}
       <Button
@@ -111,8 +111,8 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
         onClick={() => state.setDetailsOpen(!state.detailsOpen)}
         data-testid="document-view-details-toggle"
       >
-        <Info aria-hidden className="hidden @max-sm:block" />
-        <span className="@max-sm:sr-only">{t('preview.view.details')}</span>
+        <Info aria-hidden className="hidden @max-md:block" />
+        <span className="@max-md:sr-only">{t('preview.view.details')}</span>
       </Button>
       <DocumentActionsDropdown menu={fileMenu} scope={state.scope} surface="toolbar" />
       {!onPage && onExpand && (

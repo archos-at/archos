@@ -52,6 +52,7 @@ export interface ProjectOverviewAccess {
 export interface OverviewSetupProgress {
   status: IntakeStatus
   counts: IntakeCounts | null
+  openQuestions: number
 }
 
 export interface ProjectOverviewProps {
@@ -129,12 +130,10 @@ export function ProjectOverview({
   )
 }
 
-export function setupOpenNote({ status, counts }: OverviewSetupProgress, tSetup: Translator): string | undefined {
+export function setupOpenNote({ status, counts, openQuestions }: OverviewSetupProgress, tSetup: Translator): string | undefined {
   if (status === 'reading') return tSetup('overview.reading')
-  if (!counts) return undefined
-  if (counts.decisiveOpen > 0) return tSetup('overview.questions', { count: counts.decisiveOpen })
-  if (counts.contradictions > 0) return tSetup('overview.contradictions', { count: counts.contradictions })
-  return counts.suggested > 0 ? tSetup('overview.review') : undefined
+  if (openQuestions > 0) return tSetup('overview.questions', { count: openQuestions })
+  return counts && counts.suggested > 0 ? tSetup('overview.review') : undefined
 }
 
 function HeroTile({

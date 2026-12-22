@@ -30,16 +30,14 @@ describe('the setup in the address', () => {
 describe('useSetupProgressStore', () => {
   const progress: SetupProgress = { step: 'questions', position: 4, total: 5, openQuestions: 3, documents: null }
 
-  beforeEach(() => useSetupProgressStore.setState({ shown: null }))
+  beforeEach(() => useSetupProgressStore.setState({ published: {} }))
 
-  it('holds the shown project’s setup until that project withdraws it', () => {
+  it('holds each project’s setup until that project withdraws it', () => {
     useSetupProgressStore.getState().publish('p1', progress)
-    expect(useSetupProgressStore.getState().shown).toEqual({ projectId: 'p1', progress })
-
     useSetupProgressStore.getState().publish('p2', null)
-    expect(useSetupProgressStore.getState().shown?.projectId).toBe('p1')
+    expect(useSetupProgressStore.getState().published).toEqual({ p1: progress, p2: null })
 
     useSetupProgressStore.getState().publish('p1', null)
-    expect(useSetupProgressStore.getState().shown).toBeNull()
+    expect(useSetupProgressStore.getState().published.p1).toBeNull()
   })
 })

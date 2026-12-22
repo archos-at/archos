@@ -12,6 +12,8 @@ import { listProjects } from '@/lib/projects/service'
 import { overviewOrder } from '@/lib/projects/overview-order'
 import { toOverviewProject, type OverviewProject } from '@/lib/projects/overview-project'
 import { lastProjectActivityByUser } from '@/lib/conversations/repository'
+import { listOpenIntakes } from '@/lib/project-intake/repository'
+import type { SetupStep } from '@/lib/project-intake/types'
 import { bestEffort } from '@/lib/best-effort'
 import { getOrganizationDisplayName, switchableOrganizations } from '@/lib/organizations/service'
 import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
@@ -29,6 +31,8 @@ export interface ShellChrome {
   projects: OverviewProject[]
   /** When the viewer last worked in each project, ISO; the overview orders and dates its rows by it. */
   projectActivity: Record<string, string>
+  /** Projects whose setup is unfinished, with the step each was left on: the rail draws it with the first paint. */
+  openSetups: Record<string, SetupStep | null>
   user?: SidebarUser
   organizationName: string | null
   organizations: SwitchableOrganization[]
@@ -57,6 +61,7 @@ function emptyChrome(): ShellChrome {
   return {
     projects: [],
     projectActivity: {},
+    openSetups: {},
     user: undefined,
     organizationName: null,
     organizations: [],
@@ -74,22 +79,26 @@ function emptyChrome(): ShellChrome {
 interface ShellProjects {
   projects: OverviewProject[]
   activity: Record<string, string>
+  openSetups: Record<string, SetupStep | null>
 }
 
 async function loadShellProjects(session: AuthorizedSession): Promise<ShellProjects> {
   try {
     const visible = await listProjects(session)
-    const activity =
-      (await bestEffort('shell project activity', () =>
-        lastProjectActivityByUser(
-          session.organizationId,
-          session.userId,
-          visible.map((project) => project.id)
-        )
-      )) ?? {}
-    return { projects: overviewOrder(visible, activity).map(toOverviewProject), activity }
+    const ids = visible.map((project) => project.id)
+    const [activity, intakes] = await Promise.all([
+      bestEffort('shell project activity', () =>
+        lastProjectActivityByUser(session.organizationId, session.userId, ids)
+      ),
+      bestEffort('shell open setups', () => listOpenIntakes(session.organizationId, ids)),
+    ])
+    return {
+      projects: overviewOrder(visible, activity ?? {}).map(toOverviewProject),
+      activity: activity ?? {},
+      openSetups: Object.fromEntries((intakes ?? []).map((intake) => [intake.projectId, intake.setupStep])),
+    }
   } catch {
-    return { projects: [], activity: {} }
+    return { projects: [], activity: {}, openSetups: {} }
   }
 }
 
@@ -112,7 +121,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
 
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
-    : Promise.resolve<ShellProjects>({ projects: [], activity: {} })
+    : Promise.resolve<ShellProjects>({ projects: [], activity: {}, openSetups: {} })
 
   let navFlags = EMPTY_NAV_FLAGS
   try {
@@ -121,7 +130,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     // page that 500s because a capability lookup was slow or down.
   }
 
-  const { projects, activity: projectActivity } = await shellProjects
+  const { projects, activity: projectActivity, openSetups } = await shellProjects
 
   let organizationName: string | null = null
   try {
@@ -141,6 +150,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
   return {
     projects,
     projectActivity,
+    openSetups,
     user: { name: session.name, email: session.email },
     organizationName,
     organizations: await switchable,

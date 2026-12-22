@@ -187,6 +187,7 @@ export const createSessionNavigationSlice: StateCreator<
         currentUserMessageId: null,
         pendingInteraction: null,
         pendingMessagesFor: null,
+        draftsStarted: get().draftsStarted + 1,
       },
       false,
       'startNewSessionDraft'

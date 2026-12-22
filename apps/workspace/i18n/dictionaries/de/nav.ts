@@ -1,6 +1,7 @@
 import type { en } from '../en'
 
 export const nav: typeof en.nav = {
+  offline: 'Keine Verbindung. Was Sie geöffnet haben, bleibt; der Rest lädt, sobald sie wieder da ist.',
   projectNavigation: 'Projektnavigation',
   projectSections: 'Projektbereiche',
   railMode: 'Persönlich oder Projekt',

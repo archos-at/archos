@@ -49,13 +49,13 @@ Opening a project (`/app/projects/{id}`) lands you in **Chat** — the project r
 
 | Section | Route | Purpose |
 |-----|-------|---------|
-| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations (the landing surface) |
+| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations. An empty one, which is what opening the project shows, lists the newest documents (marked where a colleague added them since you last wrote) and the open points, yours first |
 | **Files** | `/app/projects/{id}/files` | List, upload, and manage files |
 | **History** | `/app/projects/{id}/history` | All conversations and deep-research runs; rows reopen in chat |
 | **Jobs** | `/app/projects/{id}/jobs` | This project's scheduled prompts, and their run history (feature-flagged) |
 | **Skills** | `/app/projects/{id}/skills` | The organization's skill toolbox (feature-flagged) |
 | **Bürobibliothek** | `/app/office-shelf` | The office's org-wide shared files (feature-flagged) |
-| **Inbox** | `/app/inbox` | Mentions, shares, and operational notices (feature-flagged); opened from the bell beside your name, not a sidebar section |
+| **Inbox** | `/app/inbox` | Mentions, shares, and operational notices (feature-flagged); opened from the bell beside your name; on a phone it is a row in the menu |
 | **Overview** | `/app/projects/{id}/settings` | The project hub, last among the project's sections in the sidebar: a dashboard of tiles, among them [Similar projects](#similar-projects), with members, memory, usage, documents and similar projects as sections behind it |
 
 Every section except **Chat** shares one page header: a `{project} / {section}` breadcrumb, the section title, a one-line subtitle, and optional actions on the right. Chat is the exception — it is a full-bleed conversation surface with its own toolbar.

@@ -1,5 +1,6 @@
 'use client'
 
+import { typing } from '../lib/typing-target'
 import type { CSSProperties, JSX } from 'react'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
@@ -195,7 +196,13 @@ export function FilePreviewHost({
               event.stopPropagation()
               dismissPeek(hide)
             }
-          : undefined
+          : onPage
+            ? (event) => {
+                if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
+                event.stopPropagation()
+                closePage()
+              }
+            : undefined
       }
       className={cn(
         'flex flex-col overflow-hidden outline-none',

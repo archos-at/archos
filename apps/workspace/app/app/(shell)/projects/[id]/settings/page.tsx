@@ -19,6 +19,7 @@ import { BentoCell } from '@/components/ui/bento'
 import { Skeleton } from '@/components/ui/skeleton'
 import { InboundMailAddressTile } from '@/features/inbound-mail/components/inbound-mail-address'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
+import { questionRound } from '@/features/project-intake/lib/question-round'
 import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
 import { settingsSectionHref } from '@/features/projects/lib/settings-sections'
 import { getTranslations } from '@/i18n/server'
@@ -61,7 +62,11 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
         usage={usage}
         projectRecord={projectRecord}
         setupOpen={setupOpen}
-        setupProgress={setupView ? { status: setupView.status, counts: setupView.counts } : undefined}
+        setupProgress={
+          setupView
+            ? { status: setupView.status, counts: setupView.counts, openQuestions: questionRound(setupView).openIds.length }
+            : undefined
+        }
         similar={
           <Suspense
             fallback={

@@ -36,12 +36,13 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
 import { ShortcutKeys } from './shortcut-keys'
-import { LEADER_KEY, MOD } from './shortcuts'
+import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
 
@@ -83,11 +84,25 @@ export interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void
   authRequired: boolean
   canViewOrganization: boolean
+  destinations?: readonly JumpTarget[]
+  projectId?: string | null
 }
 
-export function CommandPalette({ open, instant = true, onOpenChange, authRequired, canViewOrganization }: CommandPaletteProps) {
+const GENERAL_KEYS = ['p', 'o']
+const DESTINATION_MIN_CHARS = 2
+
+function beginsAWord(label: string, words: string): boolean {
+  return label
+    .toLowerCase()
+    .split(/(?=\s)/)
+    .map((_, at, parts) => parts.slice(at).join('').trim())
+    .some((rest) => rest.startsWith(words.toLowerCase()))
+}
+
+export function CommandPalette({ open, instant = true, onOpenChange, authRequired, canViewOrganization, destinations = [], projectId = null }: CommandPaletteProps) {
   const router = useRouter()
   const tNav = useTranslations(navCopy)
+  const tCollab = useTranslations(collaborationCopy)
   const theme = useLayoutStore((s) => s.theme)
   const setTheme = useLayoutStore((s) => s.setTheme)
   const t = useTranslations(shortcutsCopy, 'palette')
@@ -243,6 +258,16 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut() }] : []),
   ]
 
+  const places =
+    words.length < DESTINATION_MIN_CHARS
+      ? []
+      : destinations.flatMap((target) => {
+          const href = target.href(projectId)
+          if (href === null || GENERAL_KEYS.includes(target.key)) return []
+          const label = target.label.namespace === 'collaboration' ? tCollab(target.label.key) : tNav(target.label.key)
+          return beginsAWord(label, words) ? [{ key: target.key, href, label, icon: target.icon }] : []
+        })
+
   return (
     <CommandDialog
       open={open}
@@ -307,6 +332,17 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       <CommandList
         ref={setListElement}
         className={cn(overflows && 'md:scroll-fade-bottom md:[--scroll-fade-size:44px]', awaitingFirst && '[&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:flex-col', 'min-h-0 md:max-h-[min(60dvh,32rem)] max-md:max-h-none max-md:flex-1 max-md:overscroll-contain')}>
+        {places.length > 0 && (
+          <CommandGroup heading={t('goTo')} data-testid="palette-places">
+            {places.map((place) => (
+              <CommandItem key={place.key} value={`goto-${place.key} ${place.label}`} onSelect={() => runCommand(() => router.push(place.href))} className={PALETTE_ITEM_CLASS}>
+                <place.icon className="text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{place.label}</span>
+                <JumpShortcut jumpKey={place.key} />
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
         {words ? (
           <PaletteSearchResults
             text={query}
