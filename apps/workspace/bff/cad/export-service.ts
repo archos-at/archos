@@ -165,6 +165,6 @@ function failedWork(error: unknown): CadWorkDone {
 export async function getWork(session: AuthorizedSession, projectId: string, callId: string): Promise<CadWorkView> {
   await requireCadProject(session, projectId, 'project:view')
   const call = await findCall(personOf(session), callId)
-  if (!call?.purpose || call.purpose.use === 'change' || call.purpose.projectId !== projectId) throw callGone()
+  if (!call?.purpose || call.purpose.use === 'change' || call.purpose.use === 'zones' || call.purpose.projectId !== projectId) throw callGone()
   return call.work ?? { status: 'running', callId }
 }

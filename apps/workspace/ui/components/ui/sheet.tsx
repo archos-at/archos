@@ -59,7 +59,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
     const t = useTranslations(commonCopy)
     return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={side === 'bottom' ? 'backdrop-blur-none' : undefined} />
       <SheetPrimitive.Content
         ref={ref}
         style={style}

@@ -63,7 +63,6 @@ def test_without_a_recorded_database_everything_runs(mod):
         "apps/agent-host/pyproject.toml",
         "Taskfile.yml",
         "taskfiles/backend.yml",
-        ".github/workflows/ci.yml",
         ".github/actions/setup-python-env/action.yml",
         ".github/actions/setup-workspace/action.yml",
         ".github/actions/setup-bun/action.yml",
@@ -346,28 +345,6 @@ def test_the_declaration_is_read_relative_to_the_ui(mod):
     assert mod.declared_inputs(spawning) is None
 
 
-def test_the_newest_green_run_on_an_ancestor_is_the_reference(mod):
-    runs = {
-        "workflow_runs": [
-            {"id": 3, "head_sha": "c" * 40, "created_at": "2026-10-20T09:00"},  # not an ancestor (force-pushed away)
-            {"id": 2, "head_sha": "b" * 40, "created_at": "2026-10-20T08:00:00Z"},
-            {"id": 1, "head_sha": "a" * 40, "created_at": "2026-10-20T07:00:00Z"},
-        ]
-    }
-    marker = {"artifacts": [{"name": "ci-green-" + "d" * 40, "expired": False}]}
-
-    def get(path: str) -> dict:
-        return marker if "/artifacts" in path else runs
-
-    found = mod.previous_green(get, "o/r", "branch", "h" * 40, lambda sha: sha != "c" * 40)
-
-    assert found["head_sha"] == "b" * 40
-
-
-def test_no_green_run_means_the_whole_pull_request(mod):
-    assert mod.previous_green(lambda _path: {"workflow_runs": []}, "o/r", "b", "h" * 40, lambda _sha: True) is None
-
-
 def test_the_reference_that_forces_fewer_full_suites_wins(mod):
     whole = (
         ["packages/agent/src/agent/a.py", "packages/agent/src/agent/b.py", "packages/agent/src/agent/c.py"],
@@ -380,8 +357,8 @@ def test_the_reference_that_forces_fewer_full_suites_wins(mod):
         "green",
     )  # develop moved
 
-    def full_suites(paths):
-        return mod.decide_python(paths, TESTS, recorded=True)[0] == "full"
+    def full_suites(candidate):
+        return mod.decide_python(candidate[0], TESTS, recorded=True)[0] == "full"
 
     assert mod.cheaper([whole, since_green], full_suites) == whole
 
@@ -417,3 +394,50 @@ def test_the_real_tree_readers_are_found(mod):
     extra = mod.decide_python(["apps/workspace/bff/x.spec.ts"], mod._python_test_files(), recorded=True)[1]
 
     assert "tests/test_generated_files.py" in extra
+
+
+def test_without_python_only_the_suites_with_a_named_test_run(mod):
+    assert mod.python_jobs(["apps/workspace/public/sw.js"], ["tests/test_names.py"]) == [{"suite": "core"}]
+    assert mod.python_jobs(["docs/x.json"], ["packages/ris-adapter/tests/test_a.py"]) == [{"suite": "sources"}]
+    assert mod.python_jobs(["apps/workspace/migrations/1.sql"], []) == [{"suite": "api"}]
+
+
+def test_a_python_change_runs_every_affected_suite(mod):
+    suites = [job["suite"] for job in mod.python_jobs(["packages/agent/src/agent/a.py"], [])]
+
+    assert suites == ["core"] * 4 + ["api", "sources"]
+
+
+def test_every_named_test_file_belongs_to_a_suite_that_runs_it(mod):
+    roots = tuple(root for suite in mod.SUITE_ROOTS.values() for root in suite)
+    named = [path for path in mod._python_test_files() if Path(path).name.startswith("test_")]
+
+    assert [p for p in named if not p.startswith(roots) and not p.startswith("packages/ifc-spatial-py/")] == []
+
+
+def test_only_a_change_to_the_job_that_runs_a_suite_runs_that_suite_in_full(mod):
+    now = (ROOT / mod.WORKFLOW).read_text(encoding="utf-8")
+
+    def before(job: str) -> str:
+        return now.replace(f"\n  {job}:\n", f"\n  {job}:\n    # as it was\n")
+
+    assert mod.rewired(now, now) == set()
+    assert mod.rewired(before("workspace-e2e"), now) == set()
+    assert mod.rewired(before("workspace-test"), now) == {"ui"}
+    assert mod.rewired(before("workspace-rls"), now) == {"rls"}
+    assert mod.rewired(before("backend-affected"), now) == {"py"}
+    assert set(mod.jobs_of(now)).issuperset(job for jobs in mod.SUITE_JOBS.values() for job in jobs)
+
+
+def test_a_push_is_compared_with_the_exact_files_the_last_green_run_tested(mod, monkeypatch):
+    monkeypatch.setattr(mod, "_git", lambda *_args: "b" * 40)
+    monkeypatch.setattr(mod, "_names", lambda *args: ["one"] if "t" * 40 in args else ["one", "two"])
+
+    monkeypatch.setattr(mod, "available", lambda _commit: True)
+    assert [(paths, kind) for paths, _, kind, _ in mod.changed_paths("base", "t" * 40)] == [
+        (["one", "two"], "base"),
+        (["one"], "green"),
+    ]
+    monkeypatch.setattr(mod, "available", lambda _commit: False)
+    assert [kind for *_, kind, _ in mod.changed_paths("base", "t" * 40)] == ["base"]
+    assert [kind for *_, kind, _ in mod.changed_paths("base", "")] == ["base"]

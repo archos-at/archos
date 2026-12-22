@@ -9,7 +9,7 @@ import type { CitationRef } from '../../lib/citations'
 import { AuthorityTag } from '../AuthorityTag'
 
 const chipButtonClasses = cn(
-  'inline-flex h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 truncate whitespace-nowrap pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:whitespace-normal pointer-coarse:py-1.5 pointer-coarse:text-left',
+  'inline-flex h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 truncate whitespace-nowrap touch-target pointer-coarse:h-8 pointer-coarse:overflow-visible',
   'rounded-control border px-2.5 text-xs font-medium',
   '[&>svg]:size-3 [&>svg]:shrink-0 hover:brightness-95 dark:hover:brightness-125 aria-busy:cursor-progress',
   PRESSABLE,
@@ -79,10 +79,10 @@ export const CitationFace: FC<CitationFaceProps> = ({
   if (variant !== 'card') {
     return (
       <>
-        <CitationIndex index={index} />
         <LeadingIcon signal={signal} busy={busy} className="size-3 shrink-0" />
+        <CitationIndex index={index} />
         <AuthorityTag authority={authority} label={label} />
-        <span className="truncate pointer-coarse:line-clamp-2 pointer-coarse:whitespace-normal pointer-coarse:break-words">{label}</span>
+        <span className="truncate">{label}</span>
       </>
     )
   }

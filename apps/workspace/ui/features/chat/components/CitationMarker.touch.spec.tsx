@@ -174,15 +174,15 @@ describe('a citation marker under a finger', () => {
     expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
   })
 
-  test('in the Herleitung, where no nearest tap is spread, the bare number is itself a 44px target to a finger', () => {
+  test('in the Herleitung, where no nearest tap is spread, the number keeps its pill and catches a 44px target around it', () => {
     render(
       <CitationScope documents={buildCitationModel({ citations: [citation(18, 1)] })} anchorPrefix="answer-src-">
         <CitationMarkers numbers={[1]} />
       </CitationScope>
     )
     const marker = screen.getByRole('button', { name: /Source 1/i })
-    expect(marker.className).toContain('pointer-coarse:h-11')
-    expect(marker.className).toContain('pointer-coarse:min-w-11')
+    expect(marker).toHaveClass('touch-target', 'pointer-coarse:h-6')
+    expect(marker).not.toHaveClass('pointer-coarse:h-11')
   })
 
   test('a tap too far from any marker opens nothing', () => {

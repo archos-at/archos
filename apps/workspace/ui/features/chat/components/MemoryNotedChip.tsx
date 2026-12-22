@@ -204,7 +204,7 @@ export const MemoryNotedChipView: FC<MemoryNotedChipViewProps> = ({
           variant="info"
           size="sm"
           interactive
-          className={cn(!presentAtMount && 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none')}
+          className={cn('phone:touch-target', !presentAtMount && 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none')}
           data-testid="memory-chip"
           data-state-kind={updated ? 'updated' : 'added'}
           aria-label={
@@ -215,8 +215,10 @@ export const MemoryNotedChipView: FC<MemoryNotedChipViewProps> = ({
         >
           <button type="button">
             <ChipIcon aria-hidden="true" />
-            {updated ? t('memory.updated') : t('memory.noted')}
-            <ChipCount count={items.length} />
+            <span className="phone:hidden contents">
+              {updated ? t('memory.updated') : t('memory.noted')}
+              <ChipCount count={items.length} />
+            </span>
           </button>
         </Chip>
       </PopoverTrigger>
