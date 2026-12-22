@@ -3,13 +3,6 @@
 The Python agent, stateless per turn. Each rule below is explained, with what it
 protects, in [`agent-package.md`](../../../../docs/architecture/agent-package.md).
 
-## The trap
-
-Pytest puts only this checkout's `agent` and `agent_host` first on the path; the
-other workspace packages come from the checkout that built the venv. Give a
-worktree its own venv (`UV_LINK_MODE=copy uv sync --group dev`) before trusting
-a test run ([gotchas](../../../../docs/contributing/gotchas.md)).
-
 ## Rules
 
 - A tool takes explicit, validated arguments and returns authoritative records or deterministic results; normal retrieval over the raw query is allowed, but it never parses prose for intent and never calls a model to plan or choose its answer ([the rule](../../../../docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
