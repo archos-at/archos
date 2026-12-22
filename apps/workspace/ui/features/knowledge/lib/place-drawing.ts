@@ -32,6 +32,9 @@ const statusOf = (error: unknown): number | undefined => {
   return typeof status === 'number' ? status : undefined
 }
 
+const isPicture = (error: unknown): boolean =>
+  statusOf(error) === 415 || (error as { name?: unknown } | null)?.name === 'InvalidPDFException'
+
 const deniedStatus = (status: number | undefined): boolean => status === 401 || status === 403 || status === 404
 
 const fittedWidth = (fit: PlaceFit, aspect: number): number =>
@@ -53,15 +56,21 @@ function clipFor(
   return { crop, mark: [left, top, right, bottom] }
 }
 
-async function drawImage(place: PagePlace, fit: PlaceFit, clip: boolean, signal: AbortSignal): Promise<DrawnPlace> {
+async function previewPicture(place: PagePlace, signal: AbortSignal): Promise<string | typeof DENIED | null> {
   const previewUrl = placePreviewUrl(place)
-  if (!previewUrl) return UNAVAILABLE
+  if (!previewUrl) return null
   const response = await fetch(previewUrl, { signal })
   if (deniedStatus(response.status)) return DENIED
-  if (!response.ok) return UNAVAILABLE
+  if (!response.ok) return null
   const body = (await response.json()) as { url?: unknown; imageUrl?: unknown; contentType?: unknown }
-  const url = typeof body.imageUrl === 'string' ? body.imageUrl : typeof body.url === 'string' ? body.url : null
-  if (!url || typeof body.contentType !== 'string' || !body.contentType.startsWith('image/')) return UNAVAILABLE
+  if (typeof body.contentType !== 'string' || !body.contentType.startsWith('image/')) return null
+  return typeof body.imageUrl === 'string' ? body.imageUrl : typeof body.url === 'string' ? body.url : null
+}
+
+async function drawImage(place: PagePlace, fit: PlaceFit, clip: boolean, signal: AbortSignal): Promise<DrawnPlace> {
+  const url = place.revisionId ? placeFileUrl(place) : await previewPicture(place, signal)
+  if (url === DENIED) return DENIED
+  if (typeof url !== 'string') return UNAVAILABLE
 
   const natural = await new Promise<{ width: number; height: number } | null>((resolve) => {
     const image = new Image()
@@ -109,9 +118,8 @@ export async function drawPlace(options: {
     try {
       doc = await task.promise
     } catch (error) {
-      const status = statusOf(error)
-      if (status === 415 && place.document.shelf !== 'base') return await drawImage(place, fit, clip, signal)
-      return deniedStatus(status) ? DENIED : UNAVAILABLE
+      if (isPicture(error) && place.document.shelf !== 'base') return await drawImage(place, fit, clip, signal)
+      return deniedStatus(statusOf(error)) ? DENIED : UNAVAILABLE
     }
     if (signal.aborted || place.page < 1 || place.page > doc.numPages) return UNAVAILABLE
     const page = await doc.getPage(place.page)

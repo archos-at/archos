@@ -49,8 +49,9 @@ other hosts.
    The second must give `resource` as the route URL and `authorization_servers`
    as the AuthKit issuer.
 3. **Langfuse answers, not 403.** List the tools through a signed-in client (or
-   MCP Inspector). The list is `LANGFUSE_PLATFORM_TOOLS` and nothing else: no
-   `listObservations`, `getObservation`, `listScores`, `listComments`,
+   MCP Inspector). The list is `LANGFUSE_PLATFORM_TOOLS` plus the trace
+   tools `mcpGatewayLangfuseTraceOrgs` allows (`langfuseTools` in
+   `deploy/pulumi/src/platform/mcp-gateway.ts`): no `listScores`, `listComments`,
    `createTextPrompt` or `createEvaluator`. A
    configuration tool missing from it was renamed in this Langfuse version;
    name the new tool in the list, after checking it reads no trace. A 403 from Langfuse itself means the `Host` rewrite did not

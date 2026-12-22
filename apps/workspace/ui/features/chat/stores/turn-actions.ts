@@ -128,15 +128,17 @@ export const createTurnActions = (
     },
 
     beginTurn: (conversationId, turnId, effort) => {
-      forgetAnswerPick()
+      const open = get().currentConversation?.id
+      const elsewhere = open !== undefined && open !== conversationId
+      if (!elsewhere) forgetAnswerPick()
       const view = initialTurnView(turnId, conversationId)
       const turns = { ...get().turns, [turnId]: effort ? { ...view, effort } : view }
       set(
         {
           turns,
-          currentUserMessageId: turnId,
+          ...(!elsewhere && { currentUserMessageId: turnId }),
           ...(get().resumableTurn?.turnId === turnId && { resumableTurn: null }),
-          ...turnStateFor(turns, get().currentConversation?.id),
+          ...turnStateFor(turns, open),
         },
         false,
         'beginTurn'

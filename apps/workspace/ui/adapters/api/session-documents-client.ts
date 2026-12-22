@@ -12,6 +12,7 @@ const SessionDocumentRowSchema = z.object({
   status: z.string(),
   collectionName: z.string(),
   createdAt: z.string().nullable().optional(),
+  uploadedAt: z.string().nullable().optional(),
   errorMessage: z.string().nullable().optional(),
   quarantine: verdictSchema.nullable().catch(null).optional(),
   chunkCount: z.number().nullable().optional(),
@@ -47,7 +48,7 @@ export function sessionDocumentToFileInfo(row: SessionDocumentRow): FileInfo {
     status: sessionDocumentFileStatus(row.status),
     file_size: row.fileSize ?? null,
     chunk_count: row.chunkCount ?? 0,
-    uploaded_at: row.createdAt ?? null,
+    uploaded_at: row.uploadedAt ?? row.createdAt ?? null,
     error_message: row.errorMessage ?? null,
     quarantine: row.quarantine ?? null,
   }

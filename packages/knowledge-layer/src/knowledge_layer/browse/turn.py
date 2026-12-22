@@ -43,13 +43,14 @@ def _entry_shelf(entry: Any) -> str | None:
 
 
 async def _readable_rows(search_config: Any) -> list[FileRow]:
-    from agent.knowledge.inventory import get_turn_documents
     from agent.knowledge.restricted_use import without_restricted
+    from agent.knowledge.turn_inventory import get_turn_documents
+    from agent.knowledge.unread_shelves import get_turn_unread
 
     bound = get_turn_documents()
     if bound:
-        return file_rows(bound)
-    return await _listed(without_restricted(_scope_entries(search_config)))
+        return file_rows(bound) + await listed_rows(without_restricted(get_turn_unread()))
+    return await listed_rows(without_restricted(_scope_entries(search_config)))
 
 
 async def personal_shelf_rows(search_config: Any) -> list[FileRow] | None:
@@ -66,11 +67,12 @@ async def personal_shelf_rows(search_config: Any) -> list[FileRow] | None:
     if not entries:
         return None
     note_collections_read(entry.collection for entry in entries)
-    return [replace(row, shelf="personal") for row in await _listed(entries)]
+    return [replace(row, shelf="personal") for row in await listed_rows(entries)]
 
 
-async def _listed(entries: Sequence[Any]) -> list[FileRow]:
+async def listed_rows(entries: Sequence[Any]) -> list[FileRow]:
     from agent.knowledge import get_available_documents_async
+    from agent.knowledge.unread_shelves import note_unread
 
     listings = await asyncio.gather(
         *(get_available_documents_async(entry.collection) for entry in entries), return_exceptions=True
@@ -79,6 +81,7 @@ async def _listed(entries: Sequence[Any]) -> list[FileRow]:
     for entry, docs in zip(entries, listings, strict=True):
         if isinstance(docs, BaseException):
             logger.warning("list_files: no rows for %s: %s", entry.collection, docs)
+            note_unread(entry)
             continue
         for doc in docs:
             data = doc.model_dump() if hasattr(doc, "model_dump") else dict(doc)
@@ -113,6 +116,15 @@ def restrict_rows_to_turn(rows: Sequence[FileRow]) -> TurnRows:
     own = tuple(shelf for shelf in USER_SHELVES if shelf in allowed)
     own = own or tuple(shelf for shelf in KNOWN_SHELVES if shelf in allowed) or USER_SHELVES
     return TurnRows(kept, own, frozenset(allowed))
+
+
+def unread_here(
+    unread: Iterable[Any], shelf: str | None, *, default_shelves: Sequence[str] = KNOWN_SHELVES
+) -> list[Any]:
+    from agent.knowledge.unread_shelves import on_these_shelves
+
+    asked = canonical_shelf_value(shelf.strip().lower()) if shelf else None
+    return on_these_shelves(unread, (asked,) if asked else turn_shelves() or default_shelves)
 
 
 def shelf_restricted_message(shelf: str, allowed: Iterable[str]) -> str:

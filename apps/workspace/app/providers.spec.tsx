@@ -41,6 +41,8 @@ vi.mock('@/adapters/auth', () => ({
   }),
 }))
 
+vi.mock('@/components/shell/signed-out-dialog', () => ({ SignedOutDialog: () => null }))
+
 vi.mock('@/lib/analytics/posthog', () => ({
   DISABLED_POSTHOG_CONFIG: { host: '', projectToken: '', sessionReplay: false, replaySampleRate: 0, proxy: false },
   initPosthogClient: vi.fn(),

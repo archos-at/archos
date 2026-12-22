@@ -1,5 +1,5 @@
 import { canShareNatively, conversationLink } from '@/features/collaboration/lib/share-link'
-import { isConversationOnServer } from './conversation-on-server'
+import { isConversationOnServer } from '../conversation-on-server'
 
 export { canShareNatively }
 

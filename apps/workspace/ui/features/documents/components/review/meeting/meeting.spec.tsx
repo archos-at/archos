@@ -148,7 +148,10 @@ const MINUTES: MinutesContent = {
   ],
   changes: {
     sinceRevision: 2,
-    rows: [{ annotationId: 'change-1', number: 1, title: 'Room areas added to the stamps', answers: 1, notedBy: [], officeOnly: false, pin: null }],
+    rows: [
+      { annotationId: 'change-1', title: 'Room areas added to the stamps', answers: 1, notedBy: [], officeOnly: false, pin: null },
+      { annotationId: 'change-2', title: 'Unit 11 hall widened by 28 cm', answers: null, notedBy: ['Miriam Hofer'], officeOnly: false, pin: null },
+    ],
   },
   readings: [{ text: '54 doors read on 3 Dec.', officeOnly: true }],
   distribution: [{ personId: 'user_anna', name: 'Anna Berger', label: 'Architecture', external: false }],
@@ -170,7 +173,8 @@ describe('MinutesPaper (v12, v12-print)', () => {
     expect(screen.getByTestId('minutes-meeting')).toHaveTextContent('Meeting 4 Dec · here: Miriam Hofer · absent: Lena Gruber (MEP)')
     expect(screen.getAllByTestId('minutes-item').map((tr) => tr.firstChild?.textContent)).toEqual(['11', '12', '18'])
     expect(screen.getByTestId('minutes-items')).toHaveTextContent('40 × 60 cm applies.')
-    expect(screen.getByTestId('minutes-changes')).toHaveTextContent('1 change since Revision 2')
+    expect(screen.getByTestId('minutes-changes')).toHaveTextContent('2 changes since Revision 2')
+    expect(within(screen.getByTestId('minutes-changes')).getAllByRole('row').slice(1).map((tr) => tr.firstChild?.textContent)).toEqual(['1', '△'])
     expect(screen.getByTestId('minutes-changes')).toHaveTextContent('answers no. 1 · closed')
     expect(screen.getByTestId('minutes-reading')).toHaveTextContent('54 doors')
     expect(screen.getByTestId('minutes-responses')).toHaveTextContent(

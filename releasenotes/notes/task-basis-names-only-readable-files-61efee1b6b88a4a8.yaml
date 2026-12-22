@@ -1,0 +1,8 @@
+---
+# area: tasks
+# date: 2026-12-22
+fixes:
+  - >
+    A task and its runs no longer name files from folders you may not open. They
+    say only that such a file belongs to the basis, and it stays there when you
+    edit the task.

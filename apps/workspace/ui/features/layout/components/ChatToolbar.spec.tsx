@@ -8,7 +8,7 @@ import {
   markConversationMinted,
   markConversationOnServer,
   resetConversationsOnServer,
-} from '@/features/chat/lib/conversation-on-server'
+} from '@/features/chat/conversation-on-server'
 
 let mockSharingState: ResourceSharingState | null = null
 let mockBesidePlan = false
@@ -152,7 +152,7 @@ describe('ChatToolbar', () => {
       mockCurrentSessionId = null
       render(<ChatToolbar sessionTitle="My Session" />)
 
-      expect(screen.getByRole('button', { name: /rename session/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'My Session' })).toBeDisabled()
     })
 
     test('the menu opens the inline editor; Enter commits via the store rename action', async () => {

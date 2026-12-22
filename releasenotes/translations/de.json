@@ -8828,6 +8828,10 @@
     "de": "Wenn nichts gefunden wird oder die Suche fehlschlägt, weist die Palette jetzt darauf hin und bietet an, es erneut zu versuchen oder in der vollständigen Suche fortzufahren."
   },
   {
+    "en": "When our server does not answer, a notice says so as soon as you open another page. The page opens by itself once the server is back.",
+    "de": "Wenn unser Server nicht antwortet, erhalten Sie beim Öffnen einer anderen Seite sofort einen Hinweis. Sobald der Server wieder verfügbar ist, öffnet sich die Seite automatisch."
+  },
+  {
     "en": "When reading a large PDF has to be tried again, for example after an interruption, it finishes sooner: the text and tables already taken from that same file are reused instead of being read out of the PDF a second time.",
     "de": "Wenn ein großes PDF erneut eingelesen werden muss, etwa nach einer Unterbrechung, ist der Vorgang schneller abgeschlossen: Der bereits aus derselben Datei extrahierte Text sowie die Tabellen werden wiederverwendet, statt das PDF ein zweites Mal auszulesen."
   },
@@ -9100,6 +9104,10 @@
     "de": "Wenn Sie eine E-Mail im E-Mail-Eingang ablegen, werden Ihnen zuerst die Ordner vorgeschlagen, in denen frühere Anhänge desselben Absenders in diesem Projekt abgelegt wurden, jeweils mit der Anzahl der Anhänge. Das funktioniert auch bei Absendern, deren Domain nicht bestätigt werden kann."
   },
   {
+    "en": "When you hand an answer over as an open point, file names such as Floor_Plan_GF_Index_B.pdf keep their underscores in the prefilled text. Only the answer's bold, italics and code marks are dropped.",
+    "de": "Wenn Sie eine Antwort als offenen Punkt übergeben, bleiben Dateinamen wie Floor_Plan_GF_Index_B.pdf im vorausgefüllten Text mit Unterstrichen erhalten. Nur Fettdruck, Kursivschrift und Code-Markierungen der Antwort entfallen."
+  },
+  {
     "en": "When you have all documents of a project read again in the project settings, the ones the agent wrote and you filed are now read again too. A source the agent finds in them afterwards opens in the version it was found in.",
     "de": "Wenn Sie in den Projekteinstellungen alle Dokumente eines Projekts erneut einlesen lassen, werden jetzt auch die vom Agenten verfassten und von Ihnen abgelegten Dokumente erneut eingelesen. Eine Quelle, die der Agent anschließend darin findet, wird in der Version geöffnet, in der er sie gefunden hat."
   },
@@ -9258,6 +9266,10 @@
   {
     "en": "When your own assistant is connected to Piloti, Piloti's proposals now appear as Piloti's card inside Claude, ChatGPT and VS Code, in your assistant's colours and language. You apply or discard the change there with one press, with your rights, and the assistant keeps the card's buttons from its own model.",
     "de": "Wenn Ihr eigener Assistent mit Piloti verbunden ist, erscheinen die Vorschläge von Piloti jetzt als Piloti-Karte in Claude, ChatGPT und VS Code – in den Farben und der Sprache Ihres Assistenten. Mit einem Klick übernehmen oder verwerfen Sie die Änderung dort, mit Ihren Berechtigungen. Die Schaltflächen auf der Karte stammen weiterhin vom eigenen Modell des Assistenten."
+  },
+  {
+    "en": "When your sign-in has expired while you save or upload something, the page now says that you are signed out and opens the sign-in in a new tab. What you typed stays, and the save goes through once you are back.",
+    "de": "Wenn Ihr Login während des Speicherns oder Uploads abläuft, zeigt die Seite jetzt an, dass Sie abgemeldet sind, und öffnet den Login in einem neuen Tab. Ihre Eingaben bleiben erhalten und der Speichervorgang wird abgeschlossen, sobald Sie wieder angemeldet sind."
   },
   {
     "en": "When {productName} is asked about an Anmerkung drawn as a free shape, it now receives the shape as you drew it, not only the rectangle around it. This is the groundwork for answers about exactly the place you outlined.",
@@ -9446,6 +9458,14 @@
   {
     "en": "With the keyboard, Tab leaves a folder after two presses, whatever its length. It used to stop at the menu of every single file.",
     "de": "Mit der Tab-Taste verlassen Sie einen Ordner nach zweimaligem Drücken, unabhängig von der Anzahl der Dateien. Bisher hielt sie bei jedem einzelnen Dateimenü an."
+  },
+  {
+    "en": "Without a connection, a jump to the project settings, a chat or the open points keeps the page you have open instead of an empty placeholder.",
+    "de": "Bei fehlender Verbindung bleibt beim Wechsel zu den Projekteinstellungen, einem Chat oder den offenen Punkten die aktuell geöffnete Seite erhalten, statt einen leeren Platzhalter anzuzeigen."
+  },
+  {
+    "en": "Without a connection, a part of a page that still has to load no longer replaces the open page with the browser's error page. ARCHOS reloads it once the connection is back.",
+    "de": "Ohne Verbindung ersetzt ein noch zu ladender Teil einer Seite die geöffnete Seite nicht mehr durch die Fehlerseite des Browsers. ARCHOS lädt die Seite neu, sobald die Verbindung wiederhergestellt ist."
   },
   {
     "en": "Without a connection, the switch between „Persönlich“ and „Projekt“ and a jump from the search window keep the open page too. The page you chose opens by itself once the connection is back.",

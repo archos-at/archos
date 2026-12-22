@@ -1,8 +1,8 @@
 # Änderungen eval: what changed between two Fassungen
 
-Measures how well each of today's three engines finds what changed between two Fassungen of a drawing. It
-also measures how each answers the Anmerkungen asked on the older one. This
-is the baseline the one Änderungen engine has to beat. No engine is changed here.
+Measures how well each engine finds what changed between two Fassungen of a drawing. It
+also measures how each answers the Anmerkungen asked on the older one. The retired engines (`e1`,
+`e3`) are the recorded baseline the one engine, `e4`, has to beat.
 
 ## The pairs
 
@@ -23,22 +23,22 @@ python -m revision_diff_eval.runner score --pairs ~/revision-eval-data/pairs --r
 
 ## The engines, and where each runs
 
+| Engine | What runs | Where |
+|---|---|---|
+| `e1-change-items` | the retired `revision_items.revision_items`, called twice: without marks for the items a sheet shows unasked, with the pair's marks for the answers | recorded in `fixtures/recorded/`; its code and route went with the storage of ADR-0218 |
+| `e2-geometry` | `revision_geometry.compare_pages` per page: the regions and moves `/revision-compare` shows before its model ranks them | in process |
+| `e2-compare` | the deployed `document-revision-compare`, with the triage `decide.revision:triage` and the vision fallback `revision-visual-compare` | dev, recorded in `fixtures/recorded/raw/` |
+| `e3-notice` | the retired revision notice (flag `revision-suggestions`): the marks it proposed on the newer Fassung | dev, recorded the same way |
+| `e4-revision-changes` | `revision_changes.compare`, the one engine of ADR-0218, called once with the pair's marks: its changes, its declared title block, its answers | in process |
+
 To record a dev run:
 
-1. Give each pair a project of its own. The notice compares the newer Fassung with every document in the project
-   that carries the same drawing number, and every generator pair is `A-EG-101`, so pairs sharing a project
-   answer each other's changes.
+1. Give each pair a project of its own: every generator pair is `A-EG-101`, so pairs sharing a project answer each
+   other's changes.
 2. Put both Fassungen there: `file-run-start` with `kind: copy` copies a document already on dev byte for byte, and
    `document-upload` adds a new one.
-3. Link them with `document-revision-link-set` on the newer (`older`, `linked: true`). The link queues the
-   notice, due 120 s later.
-4. Once the notice has finished, read `annotation-list` on the newer Fassung. It is due after
-   `REVISION_NOTICE_DELAY_SECONDS` (120 on dev, up to 3600) and linking does not wait for it, so confirm its
-   outcome first: a Langfuse trace it caused, or its job's result in the queue (`ran`, or `skipped` with the
-   reason). Write `notice_ran: true`, or `notice_skipped` with the reason.
-5. Then call `document-revision-compare` per page, so its model calls do not overlap the notice's in Langfuse.
-6. Read the cost of the pair's observations in dev Langfuse. Mark each observation the notice caused
-   `caused_by: notice`.
-7. Write one raw file per pair, then run `runner record-dev`.
+3. Link them with `document-revision-link-set` on the newer (`older`, `linked: true`).
+4. Call `document-revision-compare` per page and read the cost of the pair's observations in dev Langfuse.
+5. Write one raw file per pair, then run `runner record-dev`.
 
 An engine that gets better is re-recorded with `score --record fixtures/recorded`.

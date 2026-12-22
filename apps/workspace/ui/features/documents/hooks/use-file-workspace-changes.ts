@@ -2,8 +2,7 @@
 
 import { useCallback, useMemo, useRef } from 'react'
 import { useShelfLive, type ShelfChange } from '@/features/realtime/use-shelf-live'
-import type { LiveShelf } from '@/lib/documents/shelf-live-events'
-import type { FileShelf } from '../lib/file-shelf'
+import { liveShelfOf, type FileShelf } from '../lib/file-shelf'
 import { useDocumentMoves } from './use-document-moves'
 import { useDocumentBinRun } from './use-document-bin-run'
 import { useSelectionMoveRun } from './use-selection-move-run'
@@ -57,10 +56,8 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   })
   const { copyItems, isWorking: isCopying } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
 
-  const liveShelf = useMemo<LiveShelf>(
-    () => (shelf.projectId ? { kind: 'project', projectId: shelf.projectId } : { kind: 'office_shelf' }),
-    [shelf.projectId]
-  )
+  const { source, projectId, currentUserId } = shelf
+  const liveShelf = useMemo(() => liveShelfOf({ source, projectId, currentUserId }), [source, projectId, currentUserId])
   const { load: loadFolders } = tree
   const onShelfChanged = useCallback(
     (change: ShelfChange) => {

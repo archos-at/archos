@@ -92,6 +92,18 @@ describe('the read before anything moves', () => {
 })
 
 describe('a place beside the chat', () => {
+  it('opens nothing when the person went to another chat during the read (KAN-111)', async () => {
+    const read = documents([row('doc-1', 'Baubeschreibung.pdf')])
+    const slow = vi.fn(async (input: RequestInfo | URL) => {
+      useChatStore.setState({ currentConversation: { id: 'other' } as never })
+      return read(input)
+    })
+    const outcome = await createViewerActionRunner(deps(slow as never)).run(call('open_document'))
+    useChatStore.setState({ currentConversation: null })
+    expect(outcome).toEqual({ outcome: 'superseded' })
+    expect(useFilePreviewStore.getState().file).toBeNull()
+  })
+
   it('opens the passage in the peek without taking over the composer, and the undo shuts it', async () => {
     const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Baubeschreibung.pdf')])))
 

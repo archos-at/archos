@@ -106,17 +106,17 @@ def _file_line(file: EstateFile) -> str:
 
 
 def _subfolders(files: Sequence[EstateFile], folder: str) -> list[tuple[str, int]]:
-    prefix = f"{folder}/" if folder else ""
+    depth = len(folder.split("/")) if folder else 0
     counts: dict[str, int] = {}
+    spelling: dict[str, str] = {}
     for file in files:
         here = _relative_folder(file)
-        if folder and not (here == folder or here.startswith(prefix)):
+        if folder and not f"{fold(here)}/".startswith(f"{fold(folder)}/"):
             continue
-        rest = here[len(prefix) :] if folder else here
-        if not rest or here == folder:
-            continue
-        name = rest.split("/", 1)[0]
-        counts[name] = counts.get(name, 0) + 1
+        below = here.split("/")[depth:] if here else []
+        if below:
+            name = spelling.setdefault(fold(below[0]), below[0])
+            counts[name] = counts.get(name, 0) + 1
     return sorted(counts.items(), key=lambda item: fold(item[0]))
 
 

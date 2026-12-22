@@ -143,8 +143,9 @@ period.
 - An outside agent a person connects to the MCP door (Claude, Cursor) receives
   what that person can read. It is the person's own tool, not our subprocessor;
   the AVV should say so in a sentence.
-- `Pulumi.dev.yaml` still carries keys of the retired error-to-issue flow
-  (a GitHub token, an Anthropic key). Not read by any code; revoke and delete.
+- The keys of the retired error-to-issue flow (a GitHub token, an Anthropic key)
+  are out of `Pulumi.dev.yaml`; whether they were revoked at the vendors is
+  not recorded.
 - Coolify was retired as a deployment target on 2026-11-11 and its page is
   deleted. If a Coolify server still runs with real accounts, it is a second
   hoster and needs a row until it is shut down.

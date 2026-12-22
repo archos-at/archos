@@ -72,6 +72,7 @@ export const chat: typeof en.chat = {
     choose: 'Welche Datei?',
     showing: '{label} wird angezeigt',
   },
+  messageFiles: 'Dateien zu dieser Nachricht',
   fileReference: {
     openAria: 'Datei öffnen: {name}',
     openAskAria: '{name} öffnen und dazu fragen',
@@ -387,6 +388,7 @@ export const chat: typeof en.chat = {
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
+    renameTitled: '„{title}“ umbenennen',
     renameInputAria: 'Sitzungstitel',
   },
   cards: {
@@ -2228,6 +2230,7 @@ export const chat: typeof en.chat = {
     },
     offered: {
       off: '{productName} schlägt diese Stelle vor',
+      elsewhere: 'Nicht geöffnet, während ein anderer Chat offen war',
       typing: 'Nicht geöffnet, während Sie geschrieben haben',
       leaves: 'Öffnet sich über dem Chat',
       model: 'Öffnet die Modellansicht',

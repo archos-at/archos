@@ -154,6 +154,17 @@ describe('a chat reopened with an older copy in this browser', () => {
     expect(open().messages[1]).toBe(before[1])
   })
 
+  it('takes an answer whose folder’s traces were removed meanwhile as the server holds it: without its text', async () => {
+    const [question, answer] = firstTurnOnServer
+    const removed = { folderId: 'f1', at: '2026-07-02T08:00:00.000Z' }
+    serve([question, { ...answer, content: '', metadata: { messageType: 'agent_response', sourceRemoved: removed } }])
+
+    useChatStore.getState().selectConversation('s_plan')
+
+    await vi.waitFor(() => expect(open().messages[1]).toMatchObject({ content: '', erasedAt: removed.at }))
+    expect(open().messages[0]?.content).toBe('Wie groß ist Zimmer 1.05?')
+  })
+
   it('changes nothing on screen when the server holds nothing newer', async () => {
     serve(firstTurnOnServer)
 

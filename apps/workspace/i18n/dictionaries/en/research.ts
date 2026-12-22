@@ -281,8 +281,7 @@ export const research = {
     filterAll: 'All',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'No deep research runs yet',
-    noRunsDescription: 'Deep research runs from this project will be listed here.',
+    startedByAgent: 'By {productName}',
   },
 
 

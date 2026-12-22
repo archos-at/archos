@@ -124,8 +124,7 @@ enforcing.
 
 ## Replay into a fresh environment
 
-1. **Dashboard** (still manual — the SDK cannot create resource types): create
-   the resource types from §0 — `project` (parent `organization`), then
+1. **Dashboard** (still manual — the SDK cannot create resource types): create the resource types — `project` (parent `organization`), then
    `folder` (parent `project`). Descriptions are capped at 150
    characters.
 2. **Script**: `WORKOS_API_KEY=<key> npm run provision:workos-env -- --apply`
@@ -133,7 +132,7 @@ enforcing.
    `grid-platform` (the app resolves it by external id, so the name may differ
    but the external id may not). Was dashboard-only before.
 3. **Script**: `WORKOS_API_KEY=<key> npm run provision:authz -- --apply`.
-   This creates every permission from §1/§1a/§1b/§2 and every role from §2a,
+   This creates every permission and role of the catalog,
    including the two platform-org roles, and is idempotent. Nothing to do if
    the environment is the one a stack deploys against: the
    `grid-app-authz-catalog` Job runs it on the next rollout.
@@ -152,13 +151,13 @@ enforcing.
    secret ONCE — store them immediately (`pulumi config set --secret …`, see
    the Pulumi stack-file header); the Scopes permission assignment stays a
    dashboard step.
-7. Audit Log schemas (§5): nothing to do if the environment is the one the
+7. Audit Log schemas: nothing to do if the environment is the one the
    cluster deploys against — the `grid-app-audit-schemas` Job reconciles them
    on the next rollout. Otherwise run it by hand:
    `WORKOS_API_KEY=<prod key> npm run provision:audit-schemas -- --apply`
    (from `apps/workspace`), then re-run without `--apply` to confirm it reports
    "WorkOS matches the audit registry."
-8. Feature flags (§6): CREATION stays a dashboard step —
+8. Feature flags: CREATION stays a dashboard step —
    `provision:workos-env` lists every registry flag missing from WorkOS as
    MANUAL rather than attempting it. Create them, target the intended orgs
    (`WORKOS_FLAG_TARGETS_JSON` + `--apply` reconciles targeting, ADDITIVELY).
@@ -166,8 +165,7 @@ enforcing.
 9. BYOK (ADR-0022): WorkOS Vault needs no per-environment setup — objects
    are created lazily under each org's key context. Enterprise tenants
    wanting customer-managed KEKs (Vault BYOK: AWS KMS / Azure Key Vault /
-   GCP KMS) enable it per organization with WorkOS support; no the agent change
-   is required.
+   GCP KMS) enable it per organization with WorkOS support; no change to the agent is required.
 
 Still manual in every environment, summarized by every `provision:workos-env`
 run: resource types, AuthKit's *Allow sign-ups* toggle, the
@@ -175,39 +173,3 @@ run: resource types, AuthKit's *Allow sign-ups* toggle, the
 
 Bootstrap alternative: set `PLATFORM_OWNER_EMAILS=<owner email>` until
 steps 3–5 are done, then clear it.
-
-## Rolling out folder roles (ADR-0097)
-
-1. **Dashboard, once**: create the `folder` resource type, parent `project` (§0).
-   Staging and Production have it (Production since 2026-10-10). Neither the SDK nor the public API
-   can create a resource type, so this is the one step no deploy can take.
-   Without it the catalog Job fails on the folder permissions and roles, the
-   stack update reports it, and the carry-over does not run.
-2. **Deploy.** In order, with nothing to run by hand:
-   - `grid-app-authz-catalog` creates `folder:read`, `folder:write`,
-     `folder-reader` and `folder-editor` (`provision:authz --apply`).
-   - `grid-app-migrate` applies migration `0128`.
-   - The frontend that reads folder roles rolls out. From here until the
-     carry-over has run, a folder whose list named roles is readable only by
-     organization admins and, when everyone reads it, by every project member:
-     narrower than before, never wider.
-   - The role grants were carried over (`migrate:folder-grants --apply`) by the
-     Job `grid-app-folder-grants`, which waited on the frontend rollout, the
-     migrations and the catalog Job. Both Kubernetes stacks ran it on every
-     deploy from 2026-10 until 2026-12, when it was removed: every run after the
-     first was a no-op (deploy-resources-2026-12). Migration
-     `0273` then dropped `project_folder_grants`, and the script went with it.
-     An environment that still holds role lists from before `0128` runs the
-     script by hand from a checkout before 2026-12, below, before it upgrades.
-
-By hand, from `apps/workspace` of a checkout before 2026-12:
-
-```bash
-WORKOS_API_KEY=sk_… APP_MIGRATION_DATABASE_URL=postgres://… \
-  bun run migrate:folder-grants             # the plan, changes nothing
-WORKOS_API_KEY=sk_… APP_MIGRATION_DATABASE_URL=postgres://… \
-  bun run migrate:folder-grants -- --apply  # register the folders, assign the roles
-```
-
-A folder a failed run registered but did not finish is finished with
-`-- --apply --finish=<folder id>`.

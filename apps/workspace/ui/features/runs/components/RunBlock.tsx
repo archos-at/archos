@@ -243,8 +243,9 @@ export function RunBlock({
         : t('review.rejectedAnon')
 
   const rounds = stepsInPhase(ledger, 'researching')
-  const reached = RUN_PHASES.filter((phase) => phaseState(ledger, phase) === 'done').length
-  const halted = !live && status !== 'done' && reached < RUN_PHASES.length
+  const reached =
+    status === 'done' ? RUN_PHASES.length : RUN_PHASES.filter((phase) => phaseState(ledger, phase) === 'done').length
+  const halted = !live && reached < RUN_PHASES.length
   const closing = before !== null || reviewLine !== null
 
   return (

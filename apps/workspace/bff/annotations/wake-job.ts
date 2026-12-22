@@ -259,7 +259,7 @@ export async function runAgentWake(
   const asActor = <T>(run: () => Promise<T>): Promise<T> => withTenant({ organizationId, userId: session.userId }, run)
   let conversationId: string
   try {
-    conversationId = await asActor(() => ensureDocumentThread(session, doc))
+    conversationId = await asActor(() => ensureDocumentThread(session, doc, { startedByAgent: true }))
   } catch (error) {
     if (isAuthzRefusal(error)) return end('suppressed', 'the person may no longer chat here')
     if (error instanceof ApiError && error.status === 409) return wait('the thread is being deleted')

@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { FolderUploadDialog } from '@/features/documents/components/folder-upload-dialog'
 import { NameConflictDialog } from '@/features/documents'
 import { UploadTray } from '@/features/documents/components/upload-tray'
+import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
 import { useTranslations } from '@/i18n'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
@@ -129,6 +130,7 @@ export function IntakeSetupSession({
       canUpload={!projectClosed}
       uploading={upload.isUploading}
       uploadsFailed={files.some((file) => file.status === 'failed')}
+      processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
       onFiles={send}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}

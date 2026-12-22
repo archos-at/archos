@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    When an Outlook import cannot start, the message now says so and asks you
+    to choose the archive again. Where an archive cannot be imported, the
+    message names it as an Outlook archive.
+  - >
+    Changes found by comparing two Fassungen no longer show a seven-digit
+    number in lists, replies and meeting minutes.

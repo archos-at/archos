@@ -5,18 +5,18 @@ into the harness directories that read them, so this is the only copy you edit
 and the only copy git tracks.
 
 ```bash
-task agents:setup   # publish this folder (and the pinned third-party skills) to every target
+task agents:setup   # publish this folder to every target
 task agents:audit   # drift against the lock, plus a hidden-Unicode scan
 ```
 
-`.claude/` and `.agents/` are generated and gitignored. A skill added here
+`.claude/skills/` and `.agents/` are generated and gitignored. A skill added here
 reaches every harness by being listed in [`../apm.yml`](../apm.yml).
 
 A procedure is a skill here only when an agent needs it and a person does not: how to act through a server only agents
 hold, or how to drive the running app. How to write code is not one: a check says it.
 
 The agent's own skills, the ones the product reads at run time, are a different
-thing and live in `packages/agent/src/agent/skills/` (ADR-0046).
+thing and live in the database (ADR-0206).
 
 ## Adding one
 

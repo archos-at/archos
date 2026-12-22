@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import replace
 from typing import Any
 
 from agent.knowledge.document_classification import qdrant_doc_class
@@ -21,13 +23,22 @@ def folder_ancestors(path: Any) -> list[str]:
     return ["/".join(parts[: depth + 1]) for depth in range(len(parts))]
 
 
+def folder_condition(keys: Sequence[str]) -> str | dict[str, list[str]]:
+    return keys[0] if len(keys) == 1 else {"$in": sorted(keys)}
+
+
 @dataclass(frozen=True)
 class Pushdown:
     doc_class: str | None = None
-    folder: str | None = None
+    folder: str | dict[str, list[str]] | None = None
     hide_superseded: bool = True
     document_type: str | None = None
     references: tuple[str, ...] = ()
+
+    def in_folders(self, keys: Sequence[str]) -> Pushdown:
+        if not keys:
+            return self
+        return replace(self, folder=folder_condition(keys))
 
     def clauses(self, *, user_shelf: bool) -> list[dict[str, Any]]:
         clauses: list[dict[str, Any]] = []

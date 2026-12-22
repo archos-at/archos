@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { createActor, fromPromise, type Actor } from 'xstate'
 import { useChatStore } from '../store'
-import { isConversationOnServer } from './conversation-on-server'
+import { isConversationOnServer } from '../conversation-on-server'
 import { lastCreateReport, onCreateReport } from './temporary-created'
 import {
   temporarySwitchMachine,
