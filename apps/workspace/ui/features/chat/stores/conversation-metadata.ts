@@ -4,7 +4,7 @@ import type { SessionsSlice } from './sessions-store'
 import { getActiveLocale } from '@/i18n'
 import { updateConversationInList } from '../lib/conversation-updates'
 import { getConversationsClient } from '../lib/conversations-client-access'
-import { named, settledTitle } from '../lib/conversation-title'
+import { isRenamed, named, settledTitle } from '../lib/conversation-title'
 
 const namedConversations = new Set<string>()
 
@@ -66,7 +66,7 @@ export const createConversationMetadataSlice: StateCreator<
     const firstAnswer = conversation.messages.find(
       (m) => m.messageType === 'agent_response' && messagePlainText(m).length > 0
     )
-    if (hasRun || !firstQuestion || !firstAnswer) return settle()
+    if (hasRun || !firstQuestion || !firstAnswer || isRenamed(conversation, firstQuestion)) return settle()
 
     namedConversations.add(conversationId)
     const askedOver = conversation.title
@@ -90,7 +90,6 @@ export const createConversationMetadataSlice: StateCreator<
         const stillAsked = (c: Conversation): boolean => c.title === askedOver
         if (!get().conversations.some((c) => c.id === conversationId && stillAsked(c))) return
         changeConversation(conversationId, (c) => (stillAsked(c) ? named(c, title) : c), 'nameConversation')
-        syncTitle(conversationId, title)
       })
       .catch((err) => {
         namedConversations.delete(conversationId)
@@ -100,15 +99,8 @@ export const createConversationMetadataSlice: StateCreator<
   },
 
   saveDataSourcesToConversation: (ids: string[]) => {
-    let { currentConversation, conversations } = get()
-
-    if (!currentConversation) {
-      const sessionId = get().ensureSession()
-      if (!sessionId) return
-      currentConversation = get().currentConversation
-      conversations = get().conversations
-      if (!currentConversation) return
-    }
+    const { currentConversation, conversations } = get()
+    if (!currentConversation) return
 
     const updatedConversation: Conversation = {
       ...currentConversation,

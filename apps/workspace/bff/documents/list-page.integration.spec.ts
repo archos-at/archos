@@ -9,13 +9,13 @@
  * than a millisecond — the case a cursor built from a JS `Date` gets wrong.
  * It runs under `task db:test:rls`, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/list-page.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/list-page.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { memberReader, REVIEWER_READER } from '@/lib/documents/document-reader'
+import { OFFICE_SHELF, type DocumentShelf } from '@/lib/documents/shelf'
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -283,6 +283,17 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       expect(await office('uebersicht_gebaeude')).toEqual(['Übersicht Gebäude.pdf'])
       expect(await office('Übersicht-Gebäude')).toEqual(['Übersicht Gebäude.pdf'])
       expect(await project(' _-. ')).toEqual([])
+
+      const { withNearestSpelling } = await import('./level-spelling')
+      const suggested = async (q: string, shelf: DocumentShelf = { kind: 'project', projectId }) => {
+        const options = { reader: REVIEWER_READER, level: { ...level, q } }
+        return (await withNearestSpelling(await repo.listDocumentLevelPage(shelf, ORG, options), shelf, ORG, options)).suggestion
+      }
+      expect(await suggested('deploychekc')).toBe('deploycheck')
+      expect(await suggested('Strasen plan')).toBe('Straßen plan')
+      expect(await suggested('deploycheck')).toBeUndefined()
+      expect(await suggested('Protokol')).toBeUndefined()
+      expect(await suggested('Protkoll', OFFICE_SHELF)).toBe('Protokoll')
     } finally {
       await inTenant(() => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG} AND filename IN (${sql.join(NAMES.map((name) => sql`${name}`), sql`, `)})`))
     }

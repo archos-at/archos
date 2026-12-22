@@ -56,7 +56,6 @@ from agent_host.chat_run import run_turn
 from agent_host.chat_turn import RunningTurn
 from agent_host.chat_wire import TurnWire
 from agent_host.chat_wire import _now_ms
-from agent_host.chat_wire import for_open_tabs
 from agent_host.conversation_bus import CANCEL
 from agent_host.conversation_bus import STEER
 from agent_host.conversation_bus import BusUnavailable
@@ -137,7 +136,7 @@ class ChatSocket:
         self.caller = user
         try:
             hello = HelloValue(build=deployed_sha(), accepts=list(ACCEPTED_CLIENT_FIELDS))
-            await self.socket.send_json(for_open_tabs(to_frame(Hello(ts=_now_ms(), value=hello))))
+            await self.socket.send_json(to_frame(Hello(ts=_now_ms(), value=hello)))
             await self._serve_messages()
         except WebSocketDisconnect:
             logger.debug("Chat socket closed for conversation %s", self.bound)
@@ -291,7 +290,7 @@ class ChatSocket:
             if text != message.answer.text:
                 message = message.model_copy(update={"answer": TextAnswer(text=text)})
         turn = self.registry.running(message.conversation_id, message.turn_id)
-        if turn is None:
+        if turn is None or turn.wire.finished:
             await self.on_user_message(*reply_turn(message))
             return
         self.registry.set_socket(message.conversation_id, self.socket)

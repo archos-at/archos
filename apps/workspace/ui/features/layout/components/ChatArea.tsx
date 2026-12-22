@@ -75,10 +75,9 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
               conversation is materialised empty and the server history lands a
               moment later.
 
-              It leaves as the list arrives, the two overlapping (`popLayout`):
-              the skeleton fades on the exit easing while the list fades in over
+              It leaves as the list arrives, the two overlapping: the skeleton fades on the exit easing while the list fades in over
               it, so the swap is a cross-fade, not a cut. */}
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence initial={false}>
             {controller.showSkeleton && (
               <motion.div
                 key="skeleton"
@@ -185,7 +184,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
                   className={cn(
                     PRESSABLE,
                     FOCUS_RING,
-                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control outline-none shadow-md'
+                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control shadow-md'
                   )}
                 >
                   <ArrowDown className="size-4" aria-hidden="true" />

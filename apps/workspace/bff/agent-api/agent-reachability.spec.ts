@@ -82,6 +82,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'diagnoses the browser’s own connection to AuthKit; meaningless for an agent',
   },
+  'GET /api/user/session': {
+    category: 'other',
+    reason: 'tells a signed-out browser tab whether the same person is back; an agent has no browser session',
+  },
   '* /api/stream': {
     category: 'other',
     reason: 'the browser’s server-sent event stream; an agent reads state through operations instead',
@@ -205,6 +209,7 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
+  'POST /api/organization/invitations': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',
   'DELETE /api/organization/roles/[slug]': 'access',

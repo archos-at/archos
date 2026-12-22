@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/layout/store', () => ({
@@ -6,17 +7,20 @@ vi.mock('@/features/layout/store', () => ({
 vi.mock('@/features/documents/discard-session-resources', () => ({ discardSessionDocumentsResources: vi.fn() }))
 
 const list = vi.hoisted(() => vi.fn())
+const get = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/conversations-client', () => ({
-  conversationsClient: { list, get: vi.fn(), listMessages: vi.fn().mockResolvedValue([]), newestFrameAge: vi.fn().mockResolvedValue(null) },
+  conversationsClient: { list, get, listMessages: vi.fn().mockResolvedValue([]), newestFrameAge: vi.fn().mockResolvedValue(null) },
 }))
 
 import { useChatStore } from '../store'
+import { CONVERSATION_LIST_PAGE } from '../lib/conversation-list-page'
 import { linkedSession } from './server-sides'
 import { forgetSideLoads } from './session-server-sync'
 
 beforeEach(() => {
   forgetSideLoads()
   list.mockReset().mockResolvedValue([])
+  get.mockReset()
   useChatStore.setState({ currentUserId: 'u1', conversations: [], currentConversation: null, serverSides: {}, linkAsks: {} })
 })
 afterEach(() => {
@@ -102,6 +106,43 @@ describe('a side’s chats are fetched once while fresh (ADR-0193, the rail’s 
 
     expect(list).toHaveBeenCalledTimes(1)
     expect(linkedSession(useChatStore.getState(), 'p1', 's_deleted')).toBe('gone')
+  })
+
+  describe('a link on a side with more chats than one listing holds', () => {
+    const fullPage = Array.from({ length: CONVERSATION_LIST_PAGE }, (_, n) => row(`s_${n}`))
+    const link = () => linkedSession(useChatStore.getState(), 'p1', 's_old')
+    const follow = () => useChatStore.getState().loadServerConversations('p1', 'project', 's_old')
+    const held = () => useChatStore.getState().conversations.some((c) => c.id === 's_old')
+
+    it('fetches the chat itself before calling it gone, and opens it', async () => {
+      list.mockResolvedValue(fullPage)
+      let answer: (found: unknown) => void = () => {}
+      get.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      const followed = follow()
+      await vi.waitFor(() => expect(get).toHaveBeenCalledWith('s_old'))
+      expect(link()).toBe('asking')
+      answer(row('s_old'))
+      await followed
+
+      expect(link()).toBe('listed')
+      expect(held()).toBe(true)
+      forgetSideLoads()
+      await useChatStore.getState().loadServerConversations('p1', 'project')
+      expect(link()).toBe('listed')
+      expect(held()).toBe(true)
+    })
+
+    it.each([
+      ['the server does not have it', () => get.mockRejectedValue(new Error('Conversation not found'))],
+      ['it belongs to another project', () => get.mockResolvedValue({ ...row('s_old'), projectId: 'p2' })],
+    ])('is gone when %s', async (_case, arrange) => {
+      list.mockResolvedValue(fullPage)
+      arrange()
+      await follow()
+
+      expect(link()).toBe('gone')
+      expect(held()).toBe(false)
+    })
   })
 
   it('a link whose side cannot be listed is tried once more, then given up as before', async () => {

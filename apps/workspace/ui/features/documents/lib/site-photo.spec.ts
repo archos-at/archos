@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import {

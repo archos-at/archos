@@ -3,8 +3,9 @@ import type { ChatMessage, ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
 import type { CardInteractions } from '@/features/cards/card-decision'
 import type { MessageStages } from '@/lib/conversations/message-stages'
+import { ANSWER_PROVENANCE_FIELDS } from '@/lib/conversations/message-provenance'
 import { encodeCitations } from '../lib/citations'
-import { markConversationOnServer } from '../lib/conversation-on-server'
+import { markConversationOnServer } from '../conversation-on-server'
 import { recordCreateFailed, recordCreateStarted, recordCreatedTemporary } from '../lib/temporary-created'
 import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
 
@@ -177,58 +178,11 @@ export const createConversationPersistenceSlice: StateCreator<
     }
 
     if (assistantMessage) {
-      const provenance: Record<string, unknown> = {}
-      if (assistantMessage.answerConfidence) {
-        provenance.answerConfidence = assistantMessage.answerConfidence
-      }
-      if (assistantMessage.answerConfidenceCappedReason) {
-        provenance.answerConfidenceCappedReason = assistantMessage.answerConfidenceCappedReason
-      }
-      if (assistantMessage.answerConfidenceReason) {
-        provenance.answerConfidenceReason = assistantMessage.answerConfidenceReason
-      }
-      if (assistantMessage.routingDecision) {
-        provenance.routingDecision = assistantMessage.routingDecision
-      }
-      if (assistantMessage.escalationReason) {
-        provenance.escalationReason = assistantMessage.escalationReason
-      }
-      if (assistantMessage.answerDurationMs) {
-        provenance.answerDurationMs = assistantMessage.answerDurationMs
-      }
-      if (assistantMessage.reasoningEffort) {
-        provenance.reasoningEffort = assistantMessage.reasoningEffort
-      }
-      if (assistantMessage.citationsRemoved) {
-        provenance.citationsRemoved = assistantMessage.citationsRemoved
-      }
-      if (assistantMessage.skillsActivated?.length) {
-        provenance.skillsActivated = assistantMessage.skillsActivated
-      }
-      if (assistantMessage.skillsHidden?.length) {
-        provenance.skillsHidden = assistantMessage.skillsHidden
-      }
-      if (assistantMessage.researchTruncated) provenance.researchTruncated = true
-      if (assistantMessage.stopped) provenance.stopped = true
-      if (assistantMessage.truncationReason)
-        provenance.truncationReason = assistantMessage.truncationReason
-      if (assistantMessage.degradedReasons?.length)
-        provenance.degradedReasons = assistantMessage.degradedReasons
-      if (assistantMessage.deepResearchJobId) {
-        provenance.deepResearchJobId = assistantMessage.deepResearchJobId
-      }
-      if (assistantMessage.retrievalLedger && assistantMessage.retrievalLedger.length > 0) {
-        provenance.retrievalLedger = assistantMessage.retrievalLedger
-      }
-      if (assistantMessage.quoteStamps && assistantMessage.quoteStamps.length > 0) {
-        provenance.quoteStamps = assistantMessage.quoteStamps
-      }
-      if (assistantMessage.confidenceCheck) provenance.confidenceCheck = assistantMessage.confidenceCheck
-      if (assistantMessage.answerConfidenceVersion) {
-        provenance.answerConfidenceVersion = assistantMessage.answerConfidenceVersion
-      }
-      if (assistantMessage.confidencePending) provenance.confidencePending = true
-      if (assistantMessage.lookupFoundNothing) provenance.lookupFoundNothing = true
+      const provenance = Object.fromEntries(
+        ANSWER_PROVENANCE_FIELDS.map((field) => [field, assistantMessage[field]] as const).filter(([, value]) =>
+          Array.isArray(value) ? value.length > 0 : Boolean(value)
+        )
+      )
 
       if (Object.keys(provenance).length > 0) targets.push([assistantMessage.id, provenance])
     }

@@ -30,6 +30,7 @@ import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
@@ -83,6 +84,7 @@ export type OperationName = (
   | typeof bimOperations
   | typeof modelMarkOperations
   | typeof organizationOperations
+  | typeof organizationInvitationOperations
   | typeof designSystemOperations
   | typeof releaseNotesOperations
   | typeof platformOperations
@@ -123,6 +125,7 @@ const unordered: readonly AgentOperation[] = [
   ...bimOperations,
   ...modelMarkOperations,
   ...organizationOperations,
+  ...organizationInvitationOperations,
   ...designSystemOperations,
   ...releaseNotesOperations,
   ...platformOperations,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import inspect
 import json
@@ -18,9 +19,11 @@ from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import USER_ID_HEADER
 from agent_host.jobs import agent_job
 from agent_host.jobs import agent_job_setup
+from agent_host.jobs import job_cancellation
 from agent_host.jobs import job_outcome
 from agent_host.jobs.agent_job import JobRequest
 from agent_host.jobs.agent_job import run_agent_job
+from agent_host.jobs.event_store import EventStore
 
 
 def _request(**overrides: Any) -> JobRequest:
@@ -38,13 +41,6 @@ def _request(**overrides: Any) -> JobRequest:
 def test_the_request_carries_exactly_the_payload_keys():
     params = set(inspect.signature(run_agent_job).parameters) - agent_job._PROCESS_KNOBS
     assert params == {f.name for f in fields(JobRequest)}
-
-
-def test_the_request_reads_who_the_job_runs_for():
-    request = _request(usage_context={"identity": {"organization_id": "org-a", "project_id": "p-1"}}, run_id="r-1")
-
-    assert (request.organization_id, request.identity["project_id"], request.expect_run) == ("org-a", "p-1", True)
-    assert _request().identity == {} and _request().expect_run is False
 
 
 @pytest.fixture
@@ -131,6 +127,23 @@ async def test_a_failure_in_prepare_is_recorded_and_the_job_released(monkeypatch
     assert stored[0]["data"]["error_type"] == "OSError"
     assert job_auth_token.get() is None, "the job's token outlived the job"
     assert released == ["urls:job-1"]
+
+
+@pytest.mark.asyncio
+async def test_a_slow_build_beats_before_the_agent_runs(monkeypatch, statuses, released, tmp_path):
+    db_url = f"sqlite:///{tmp_path / 'jobs.db'}"
+    monkeypatch.setattr(job_cancellation, "HEARTBEAT_INTERVAL_SECONDS", 0.01)
+
+    async def slow_build(_scope, _request):
+        async with asyncio.timeout(10):
+            while not EventStore(db_url, "job-1").get_events(db_url, "job-1"):
+                await asyncio.sleep(0.01)
+
+    monkeypatch.setattr(agent_job, "_execute_claimed", slow_build)
+
+    await run_agent_job(**_payload(db_url=db_url))
+
+    assert statuses == ["running"]
 
 
 class _Provider:

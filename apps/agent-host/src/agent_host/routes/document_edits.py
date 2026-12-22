@@ -12,7 +12,7 @@ from pydantic import Field
 from agent.knowledge import set_document_display_title
 from agent.knowledge.base import BaseIngestor
 
-from .collections import _require_ingestor
+from .collection_routes import _require_ingestor
 from .document_ids import stored_file_name
 
 

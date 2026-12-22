@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { markConversationMinted, markConversationOnServer, resetConversationsOnServer } from './conversation-on-server'
+import { markConversationMinted, markConversationOnServer, resetConversationsOnServer } from '../conversation-on-server'
 import { afterTemporarySettled, onTemporaryRefused, resetTemporarySettling, setConversationTemporary } from './temporary-conversation'
 import { recordCreateStarted, recordCreatedTemporary, resetCreatedTemporary } from './temporary-created'
 import { useChatStore } from '../store'
@@ -93,16 +93,5 @@ describe('a switch while the create is in flight', () => {
     expect(refused).toHaveBeenCalledTimes(1)
     expect(stored()).toBeFalsy()
     stop()
-  })
-})
-
-describe('a stored chat', () => {
-  it('is switched with one PATCH and the store takes the server’s answer', async () => {
-    markConversationOnServer('c-1')
-    fetchMock.mockResolvedValueOnce(Response.json({ id: 'c-1', temporary: true }))
-    setConversationTemporary('c-1', true)
-    expect(stored()).toBeFalsy()
-    await vi.waitFor(() => expect(stored()).toBe(true))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

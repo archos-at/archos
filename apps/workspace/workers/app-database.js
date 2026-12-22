@@ -11,6 +11,7 @@
 
 const postgres = require('postgres').default
 const { namingTransactionFailures } = require('./database-unavailable')
+const { bindingJavaScriptValues } = require('./driver-values')
 
 /**
  * @param {NodeJS.ProcessEnv} [env]
@@ -19,7 +20,7 @@ const { namingTransactionFailures } = require('./database-unavailable')
 function createSql(env = process.env) {
   const url = env.APP_DATABASE_URL
   if (!url) throw new Error('APP_DATABASE_URL is not defined')
-  return namingTransactionFailures(postgres(url, { prepare: false }))
+  return bindingJavaScriptValues(namingTransactionFailures(postgres(url, { prepare: false })))
 }
 
 module.exports = { createSql }

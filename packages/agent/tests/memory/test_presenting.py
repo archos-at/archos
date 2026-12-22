@@ -67,12 +67,12 @@ def _patch_scope(monkeypatch, scope):
 def _patch_turn(monkeypatch, *, read=(), rows=(_CONTRACT_ROW,), judge=None):
     from agent.citations import session
     from agent.citations.entries import SourceEntry
-    from agent.knowledge import inventory
+    from agent.knowledge import turn_inventory
 
     _patch_scope(monkeypatch, _RESTRICTED_SCOPE)
     monkeypatch.setattr(session, "get_turn_captures", lambda: [SourceEntry(collection=name) for name in read])
     monkeypatch.setattr(session, "get_session_registry", lambda: None)
-    monkeypatch.setattr(inventory, "get_turn_documents", lambda: tuple(rows))
+    monkeypatch.setattr(turn_inventory, "get_turn_documents", lambda: tuple(rows))
     monkeypatch.setattr(presenting, "_turn_judge_llm", lambda: judge)
 
 

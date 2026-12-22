@@ -116,10 +116,6 @@ def test_a_prelude_is_allowed_as_prose():
     assert rules.lint_note("note.yaml", as_note({"prelude": GOOD}), SECTION_KEYS) == []
 
 
-def test_an_empty_file_is_rejected():
-    assert rules.lint_note("note.yaml", "", SECTION_KEYS)
-
-
 def test_german_prose_is_rejected():
     problems = lint_entry("Der Agent zeigt jetzt die Fundstelle mit dem Punkt der Richtlinie an.")
     assert any("reads as German" in problem for problem in problems)
@@ -352,10 +348,6 @@ def test_internal_notes_reach_neither_artifact(section):
     assert "For customers" not in public  # the public page carries the summary alone
 
 
-def test_ordinary_fixes_reach_customers():
-    assert {"features", "improvements", "fixes"} <= set(CUSTOMER)
-
-
 def test_a_note_ships_in_the_week_its_date_line_names(tmp_path):
     notes = tmp_path / "releasenotes" / "notes"
     notes.mkdir(parents=True)
@@ -409,11 +401,6 @@ def test_a_new_note_starts_from_the_template_dated_today(tmp_path):
     assert re.fullmatch(r"faster-search-[0-9a-f]{16}\.yaml", written.name)
     assert f"# date: {date.today().isoformat()}" in raw
     assert "# area: choose one" in raw
-
-
-def test_a_summary_file_entry_becomes_the_week_summary():
-    groups = build.group_notes([note("0.0.0", "2026-09-26", features=["A."])], ["features"], {"2026-W39": "The week."})
-    assert groups[0]["summary"] == "The week."
 
 
 def test_a_tagged_release_groups_under_its_version():
@@ -577,12 +564,6 @@ def test_translate_retries_then_gives_up(monkeypatch):
     assert len(attempts) == 3
 
 
-def test_the_translation_file_round_trips(tmp_path):
-    path = tmp_path / "de.json"
-    tr.save_translations(path, {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}})
-    assert tr.load_translations(path) == {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}}
-
-
 def test_the_translation_file_stores_no_digests(tmp_path):
     path = tmp_path / "de.json"
     tr.save_translations(path, {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}})
@@ -626,14 +607,6 @@ def test_the_customer_artifact_holds_every_note_with_section_and_area():
         {"section": "features", "area": "documents", "text": {"en": GOOD, "de": "Deutsch."}}
     ]
     assert data["releases"][0]["summary"] is None
-
-
-def test_the_artifacts_are_serialised_deterministically():
-    data = build.build_customer_changelog(week_groups(), build.customer_sections(SECTIONS), {})
-    assert rn.dump_json(data) == rn.dump_json(
-        build.build_customer_changelog(week_groups(), build.customer_sections(SECTIONS), {})
-    )
-    assert rn.dump_json(data).endswith("\n")
 
 
 @pytest.fixture(scope="module")

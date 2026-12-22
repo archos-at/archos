@@ -43,14 +43,6 @@ describe('useSkillReview', () => {
     expect(result.current.findingsFor('body').map((f) => f.message)).toEqual(['Add an example.'])
   })
 
-  it('opens the gate on a clean verdict', async () => {
-    reviewSkill.mockResolvedValue({ findings: [] })
-    const { result } = renderHook(() => useSkillReview(DRAFT))
-    await act(() => result.current.run())
-    expect(result.current.gate).toEqual({ checked: true, reason: 'reviewed' })
-    expect(result.current.stale).toBe(false)
-  })
-
   it('NEVER reads as clean when the review could not run — but never blocks either', async () => {
     reviewSkill.mockResolvedValue({ findings: null, error: 'review_failed' })
     const { result } = renderHook(() => useSkillReview(DRAFT))

@@ -6,7 +6,7 @@ export const inboxListQuerySchema = z.object({
   filter: z
     .enum(INBOX_LIST_FILTERS)
     .optional()
-    .describe('The slice; `all` (unarchived) is the default.'),
+    .describe('The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits.'),
   type: z
     .preprocess(
       (value) => (typeof value === 'string' ? canonicalInboxType(value) : value),

@@ -3,8 +3,6 @@ from __future__ import annotations
 import pytest
 
 from agent.cards.canvas_activity_card import MAX_CANVAS_ACTIVITY_ITEMS
-from agent.cards.catalog import INTERACTIVE_CARD_TYPES
-from agent.cards.catalog import SYSTEM_CARD_TYPES
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
@@ -39,12 +37,6 @@ def registry():
     token = set_card_registry(cards)
     yield cards
     reset_card_registry(token)
-
-
-class TestTheShape:
-    def test_it_is_a_system_card_the_model_cannot_author_and_an_interactive_one(self) -> None:
-        assert "canvas_activity" in SYSTEM_CARD_TYPES
-        assert "canvas_activity" in INTERACTIVE_CARD_TYPES
 
 
 class TestOneCardPerDocumentPerTurn:

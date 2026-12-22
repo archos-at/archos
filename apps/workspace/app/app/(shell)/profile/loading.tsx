@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { PageLoadingStatus } from '@/components/ui/page-loading-status'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ShellContent } from '@/components/shell'
 import { getTranslations } from '@/i18n/server'
@@ -8,9 +9,7 @@ export default async function ProfileLoading(): Promise<JSX.Element> {
   const t = await getTranslations(profileCopy)
   return (
     <ShellContent aria-busy="true">
-      <span className="sr-only" role="status">
-        {t('loading')}
-      </span>
+      <PageLoadingStatus>{t('loading')}</PageLoadingStatus>
 
       <Skeleton className="mb-6 h-6 w-28 rounded-full" />
 

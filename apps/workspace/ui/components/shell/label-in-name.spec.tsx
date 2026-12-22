@@ -66,6 +66,29 @@ const shownIn = (control: Element): string => {
 }
 
 describe('a control answers to the words it shows (WCAG 2.5.3)', () => {
+  for (const kind of ['a folder card', 'a folder in the list']) {
+    test(`${kind} is opened by the folder's name, and its tooltip holds the whole path`, () => {
+      const { container } = render(
+        <I18nProvider initialLocale="de" fixedLocale>
+          <TooltipProvider>
+            {kind === 'a folder card' ? (
+              <FolderCard {...FOLDER} where="Pläne / Ausführung" />
+            ) : (
+              <table>
+                <tbody>
+                  <FolderRow {...FOLDER} />
+                </tbody>
+              </table>
+            )}
+          </TooltipProvider>
+        </I18nProvider>
+      )
+      const open = container.querySelector('button[data-attr="files-open"]')
+      expect(open).toHaveAccessibleName(/01 Einreichung/)
+      expect(open).toHaveAttribute('title', expect.stringContaining(kind === 'a folder card' ? 'Pläne / Ausführung' : '01 Einreichung'))
+    })
+  }
+
   for (const locale of ['de', 'en'] as const) {
     for (const [name, control] of Object.entries(CONTROLS)) {
       test(`${name}, ${locale}`, () => {

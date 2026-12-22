@@ -167,15 +167,6 @@ describe('rate limit (M6)', () => {
     expect(response.headers.get('retry-after')).toBe('7')
     expect(response.headers.get('x-ratelimit-policy')).toBe('agent-mcp-request')
   })
-
-  it('names a budget and documents it, the agent’s above the outside clients’', () => {
-    expect(MCP_REQUEST_LIMIT).toMatchObject({ name: 'mcp-request' })
-    expect(MCP_REQUEST_LIMIT.limit).toBeGreaterThan(0)
-    expect(MCP_REQUEST_LIMIT.burst?.limit).toBeLessThan(MCP_REQUEST_LIMIT.limit)
-    expect(AGENT_MCP_REQUEST_LIMIT).toMatchObject({ name: 'agent-mcp-request' })
-    expect(AGENT_MCP_REQUEST_LIMIT.limit).toBeGreaterThan(MCP_REQUEST_LIMIT.limit)
-    expect(AGENT_MCP_REQUEST_LIMIT.burst?.limit).toBeGreaterThan(MCP_REQUEST_LIMIT.burst?.limit ?? 0)
-  })
 })
 
 describe('one JSON-RPC message per POST', () => {
@@ -196,13 +187,6 @@ describe('one JSON-RPC message per POST', () => {
     expect(await response.json()).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32600 } })
     expect(enforceLimit).not.toHaveBeenCalled()
     expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-  })
-
-  it('still answers a single message after looking at the body', async () => {
-    const response = await POST(
-      rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
-    )
-    expect(response.status).toBe(200)
   })
 })
 
@@ -247,10 +231,6 @@ describe('MCP round trip as the agent', () => {
       'call-operation',
       'report-missing-operation',
     ])
-  })
-
-  it('serves a client that still asks for ?mode=tools the same four meta-tools', async () => {
-    expect(await toolNames(`${URL_}?mode=tools`)).toEqual(await toolNames(URL_))
   })
 
   it('searches the catalog through tools/call', async () => {

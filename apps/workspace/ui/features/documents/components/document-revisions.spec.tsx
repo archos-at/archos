@@ -5,7 +5,6 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import {
   clientOf,
   facts,
-  fakeClient,
   fileFixture,
   makeVersion,
   ref,
@@ -204,19 +203,6 @@ describe('DocumentRevisions — the next step names a person', () => {
 })
 
 describe('DocumentRevisions — shut at rest, open when it is the reader’s turn', () => {
-  it('names what is still open on the pages in the approve confirm, with the way onto the page', async () => {
-    const user = userEvent.setup()
-    const onOpen = vi.fn()
-    renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]), openMarks: { status: 'counted', open: 4, proposed: 0, onOpen } })
-
-    await user.click(await screen.findByRole('button', { name: 'Freigeben' }))
-    expect(screen.getByTestId('document-review-approve-open-marks')).toHaveTextContent(
-      '4 offene Anmerkungen – trotzdem freigeben?'
-    )
-    await user.click(screen.getByRole('button', { name: 'Auf der Seite zeigen' }))
-    expect(onOpen).toHaveBeenCalledTimes(1)
-  })
-
   it('opens itself on an older Fassung, so the newer one is the first row read', async () => {
     renderSection({ file: fileFixture({ revision: facts({ supersededBy: ref('doc_2', 'Grundriss_D.pdf') }) }) })
 
@@ -253,16 +239,6 @@ describe('DocumentRevisions — controls only where the surface resolved permiss
     expect(screen.queryByTestId('document-review-controls')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Freigeben' })).toBeNull()
     expect(screen.queryByTestId('document-lifecycle-archive')).toBeNull()
-  })
-
-  it('reads the versions of a single upload without a viewer too, so Details always say its Fassung', async () => {
-    const listVersions = vi.fn(() => clientOf([makeVersion(1, 'published')]).listVersions('doc_1'))
-    renderSection({
-      file: fileFixture({ revision: facts({ supersededBy: ref('doc_2', 'Grundriss_D.pdf') }) }),
-      client: fakeClient({ listVersions }),
-    })
-
-    await waitFor(() => expect(listVersions).toHaveBeenCalledTimes(1))
   })
 
   it('offers no decision to a reader who only holds project:view', async () => {

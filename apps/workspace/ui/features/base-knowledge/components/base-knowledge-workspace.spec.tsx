@@ -149,14 +149,6 @@ afterEach(() => {
 })
 
 describe('BaseKnowledgeWorkspace', () => {
-  it('opens on an explanation of what belongs here when the office has none', async () => {
-    stubFetch(listOf([]), { rootId: null, folders: [], nextCursor: null })
-    renderWorkspace()
-    expect(await screen.findByText('Noch keine Normen hinterlegt')).toBeTruthy()
-    expect(screen.getByText(/gehören hierher, nicht Projektunterlagen oder Vorlagen/)).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: /^Hochladen$/ }).length).toBeGreaterThan(0)
-  })
-
   it('lists entries with what needs a person counted, and asks the server for a filter', async () => {
     const calls = stubFetch(listOf())
     renderWorkspace()
@@ -309,19 +301,6 @@ describe('BaseKnowledgeWorkspace', () => {
     const recognize = fetchMock.mock.calls.find(([url]) => url === '/api/base-knowledge/recognize')
     expect(JSON.parse(String(recognize?.[1]?.body))).toEqual({ documentIds: ['doc-norm'], asNorm: true })
     expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/base-knowledge' && init?.method === 'POST')).toBe(false)
-  })
-
-  it('keeps So funktioniert es in the ⋯, not in a row of its own above the list', async () => {
-    stubFetch(listOf())
-    renderWorkspace()
-    await screen.findAllByTestId('base-knowledge-row')
-    expect(screen.queryByTestId('base-knowledge-guide')).toBeNull()
-    await userEvent.click(screen.getByTestId('base-knowledge-more'))
-    await userEvent.click(await screen.findByTestId('base-knowledge-guide-toggle'))
-    const guide = screen.getByTestId('base-knowledge-guide')
-    expect(within(guide).getByText('1 · Hinzufügen')).toBeTruthy()
-    await userEvent.click(within(guide).getByTestId('base-knowledge-guide-close'))
-    expect(screen.queryByTestId('base-knowledge-guide')).toBeNull()
   })
 
   it('renames and deletes the chosen topic behind ⋯, as its tile’s menu did', async () => {

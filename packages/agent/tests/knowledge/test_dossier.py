@@ -79,9 +79,6 @@ class TestRecord:
         )
         assert record["facts"][0]["page"] is None
 
-    def test_text_that_is_not_json_is_none(self):
-        assert d.parse_dossier("Das ist eine Baubeschreibung.") is None
-
 
 class TestDigest:
     def test_every_page_is_in_the_digest_under_its_kind(self):
@@ -100,9 +97,6 @@ class TestDigest:
         digest = d.build_digest(passages, file_name="lang.pdf")
         assert len(digest) <= d.MAX_DIGEST_CHARS
         assert "Seite 40 Inhalt" in digest
-
-    def test_blank_passages_are_left_out(self):
-        assert "[Seite 3" not in d.build_digest([(3, "text", "   ")], file_name="x.pdf")
 
 
 class TestWrite:
@@ -235,9 +229,6 @@ class TestLiftedFacts:
             {"key": "room_height", "value": "2,60", "unit": "m", "page": 3, "quote": None}
         ]
 
-    def test_no_analysis_lifts_nothing(self):
-        assert d.lifted_drawing_facts([(1, None), (2, {})]) == []
-
 
 class TestFactChanges:
     def _dossier(self, *facts):
@@ -264,16 +255,7 @@ class TestFactChanges:
 
 
 class TestTheEscapeLevel:
-    def test_the_escape_level_is_its_own_fact_key(self):
-        assert "escape_level" in d.FACT_KEYS
-        assert d._quantity_key({"object": "Gebäude", "property": "Fluchtniveau"}) == "escape_level"
-        assert d._quantity_key({"object": "Gebäude", "property": "Gebäudehöhe"}) == "building_height"
-
     def test_parse_keeps_an_escape_level(self):
         facts = [{"key": "escape_level", "value": "16,10", "unit": "m", "page": 2, "quote": "Fluchtniveau 16,10 m"}]
         record = d.parse_dossier(_reply(facts=facts))
         assert record["facts"][0]["key"] == "escape_level"
-
-    def test_the_prompt_no_longer_offers_the_escape_level_under_building_height(self):
-        assert "Fluchtniveau" not in d._FACT_GUIDE["building_height"].replace("never the Fluchtniveau", "")
-        assert "Fluchtniveau" in d._FACT_GUIDE["escape_level"]

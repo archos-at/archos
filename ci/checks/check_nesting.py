@@ -10,6 +10,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from repo_files import repo_files
+
 BASELINE = Path("ci/nesting_baseline.json")
 SCOPE = ("packages/*/src/*.py", "packages/*/src/**/*.py", "apps/agent-host/src/**/*.py")
 RUFF = (
@@ -29,10 +31,7 @@ RUFF = (
 
 
 def tracked_sources(root: Path) -> list[str]:
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", *SCOPE], cwd=root, check=True, capture_output=True, text=True
-    )
-    return sorted(path for path in listed.stdout.split("\0") if path)
+    return repo_files(root, *SCOPE)
 
 
 def ruff_binary() -> str:

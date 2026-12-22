@@ -224,6 +224,9 @@ const SEARCH_COLUMNS = [
   column('matching words', ['passage', 'excerpt'], (row) => at(row.passage, 'text') ?? row.passage ?? (row.name === undefined ? null : row.excerpt)),
 ]
 
+const nearestSpelling = (body: Row): string[] =>
+  typeof body.suggestion === 'string' ? [`Nothing matched; „${body.suggestion}“ is the nearest spelling that does.`] : []
+
 const search: Chosen = (body) => {
   if (!isRecord(body.sections)) return null
   const sections = Object.entries(body.sections).filter((entry): entry is [string, Row] => isRecord(entry[1]))
@@ -243,7 +246,13 @@ const search: Chosen = (body) => {
       ...(typeof body.withoutDetails === 'number' && body.withoutDetails > 0
         ? [`${body.withoutDetails} documents have no type, parties or references recorded yet: filters and counts on those leave them out.`]
         : []),
-      ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
+      ...(typeof body.stillReading === 'number' && body.stillReading > 0
+        ? [`${body.stillReading} documents are still being read: only their names were searched.`]
+        : []),
+      ...nearestSpelling(body),
+      ...(body.contentFailed === true
+        ? ['The search inside the documents is not answering right now: only names and recorded details were searched. Say that, never that nothing is there, and ask again later.']
+        : body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,
     ...(isEmpty(body.facets) ? {} : { aside: ['facets'] }),
@@ -450,6 +459,23 @@ const classification: Chosen = (body) => {
   }
 }
 
+const INVITATION_COLUMNS = [column('email'), column('role', 'roleSlug'), dayColumn('valid until', 'expiresAt')]
+
+const QUOTE_COLUMNS = [
+  column('cited as', 'numbers', (row) => (Array.isArray(row.numbers) ? row.numbers.join(', ') : undefined)),
+  column('verdict'),
+  column('page'),
+  column('quote'),
+  column('document', 'name'),
+  column('documentId'),
+  column('link', 'url'),
+]
+
+const checkedQuotes: Chosen = (body) => {
+  const rows = recordsIn(at(body.answer, 'sources'))
+  return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
+}
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-overview-get': overview,
   'classification-evaluate': classification,
@@ -458,8 +484,9 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) =>
     factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]),
   ),
-  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS),
+  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: nearestSpelling(body) })),
   'workspace-search': search,
+  'passage-check': checkedQuotes,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
   'knowledge-base-get': list('files', 'files', CORPUS_COLUMNS, (body) => factLine('In the shared knowledge', counted(body.summary))),
   'norm-list': list('norms', 'norms', NORM_COLUMNS),
@@ -471,4 +498,5 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-get': projectIssue,
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

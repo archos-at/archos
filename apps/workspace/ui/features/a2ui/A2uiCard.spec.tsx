@@ -66,20 +66,6 @@ describe('a card through A2UI', () => {
     expect(screen.getByTestId('card-c1').textContent).toContain('5.2')
   })
 
-  it('draws every child of a Row', async () => {
-    const card = {
-      type: 'surface',
-      components: [
-        { id: 'root', component: 'Row', children: ['a', 'b'] },
-        { id: 'a', component: 'calculation', title: 'x', steps: STEPS },
-        { id: 'b', component: 'calculation', title: 'y', steps: STEPS },
-      ],
-    } as unknown as AnswerCard
-    render(<A2uiCard card={card} surfaceKey="m1:2" render={renderCard} />)
-    await waitFor(() => expect(screen.getByTestId('card-a')).toBeInTheDocument())
-    expect(screen.getByTestId('card-b')).toBeInTheDocument()
-  })
-
   it('falls back to the cards themselves when A2UI refuses the surface', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const refused = {

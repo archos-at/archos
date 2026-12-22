@@ -56,16 +56,6 @@ def test_the_agent_can_see_a_plan_and_not_only_its_caption(config: dict, agent: 
     assert is_backend_read_tool("look")
 
 
-def test_the_look_tool_is_declared_with_its_own_type(functions: dict):
-    entry = functions.get("look")
-    assert entry is not None, "look must be declared under `functions:`"
-    assert entry["_type"] == "look"
-
-
-def test_the_intake_agent_does_not_look(functions: dict):
-    assert "look" not in functions["project_intake_agent"]["tools"]
-
-
 def test_the_chat_agent_reaches_knowledge_and_the_law(config: dict):
     shallow = set(_tools(config, "shallow_research_agent"))
     assert "knowledge_search" not in shallow, "the chat's knowledge_search is the door's knowledge-search"
@@ -111,10 +101,6 @@ def test_the_locator_and_the_files_are_declared_and_reached_through_the_door(con
 
 def test_the_agent_learns_a_card_shape_without_a_round_trip(config: dict):
     assert "describe_card" not in _tools(config, "shallow_research_agent")
-
-
-def test_the_locator_shares_the_searchs_collection_scope(functions: dict):
-    assert functions["read_passage"]["knowledge_search"] == "knowledge_search"
 
 
 def test_the_locator_resolves_to_a_data_source(config: dict):

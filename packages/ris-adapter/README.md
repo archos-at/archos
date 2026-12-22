@@ -11,8 +11,8 @@ OGD-RIS is an open-government-data service.
 
 The registry (`configs/norms/<country>/registry.yml`, ADR-0025) is curated by
 hand; the RIS pointers inside it are re-verified against the live API and merged
-back (never clobbering curated fields; fails loudly on unverifiable seeds). New
-seeds go into `configs/norms/<country>/seeds_ris.yml`:
+back (never clobbering curated fields; fails loudly on unverifiable seeds). A new seed is a
+`verify:` block on its entry there:
 
 ```bash
 .venv/bin/python scripts/build_ris_catalog.py   # needs the workspace venv: it imports ris_adapter and public_sources

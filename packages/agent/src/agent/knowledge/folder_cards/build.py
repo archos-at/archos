@@ -10,6 +10,7 @@ from typing import Any
 from openai import LengthFinishReasonError
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import ValidationError
 
 from agent.knowledge.folder_cards.inputs import MAX_LISTED_DOCUMENTS
 from agent.knowledge.folder_cards.inputs import PROMPT_VERSION
@@ -261,6 +262,19 @@ async def _ask(call: _Call, cap: int, spent: int) -> Any:
         raise GenerationRejected(f"{type(exc).__name__} after a cut-off reply", tokens=spent) from exc
 
 
+def _readable_key_facts(raw: Any) -> Any:
+    if not isinstance(raw, list):
+        return raw
+    kept: list[_KeyFactReply] = []
+    for item in raw:
+        try:
+            is_text = isinstance(item, str)
+            kept.append(_KeyFactReply.model_validate_json(item) if is_text else _KeyFactReply.model_validate(item))
+        except ValidationError as exc:
+            logger.warning("folder card: left out a key fact in another shape (%d errors)", exc.error_count())
+    return kept
+
+
 def _reply_of(text: str, tokens: int) -> CardReply:
     from agent.common.json_utils import extract_json
 
@@ -268,7 +282,7 @@ def _reply_of(text: str, tokens: int) -> CardReply:
         parsed = extract_json(text)
         if not isinstance(parsed, dict):
             raise ValueError("the folder card reply is not a JSON object")
-        return CardReply.model_validate(parsed)
+        return CardReply.model_validate({**parsed, "key_facts": _readable_key_facts(parsed.get("key_facts"))})
     except Exception as exc:  # noqa: BLE001 — the call was made and billed; the worker books it
         raise GenerationRejected(str(exc), tokens=tokens) from exc
 

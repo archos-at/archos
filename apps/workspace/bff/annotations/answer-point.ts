@@ -1,12 +1,28 @@
+import { marked, type Token, type Tokens } from 'marked'
 import { stripDirectives } from '@/lib/text/answer-directives'
 import { stripCardMarkers, viewCardLabels } from '@/lib/text/card-markers'
 
 const POINT_CHARS = 600
 
-const plain = (paragraph: string): string =>
-  paragraph
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
-    .replace(/[*_`]+/g, '')
+const words = (token: Token): string => {
+  switch (token.type) {
+    case 'list':
+      return (token as Tokens.List).items.map((item) => item.tokens.map(words).join('')).join(' ')
+    case 'space':
+    case 'br':
+      return ' '
+    case 'html':
+      return token.raw
+    default:
+      return 'tokens' in token && token.tokens ? token.tokens.map(words).join('') : 'text' in token ? String(token.text) : ''
+  }
+}
+
+const plain = (block: string): string =>
+  marked
+    .lexer(block.replace(/[ \t]+/g, ' ').replace(/^ /gm, ''))
+    .map(words)
+    .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
 

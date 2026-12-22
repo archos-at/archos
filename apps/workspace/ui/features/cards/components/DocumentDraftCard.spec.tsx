@@ -241,14 +241,6 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     expect(screen.getByRole('button', { name: 'View draft' })).toBeInTheDocument()
   })
 
-  it('offers the draft for reading beside the file action, and fetches nothing until asked', () => {
-    render(<DocumentDraftCard {...DRAFT} />)
-
-    expect(screen.getByRole('button', { name: 'View draft' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'File into the project' })).toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
   it('opens the reading surface with the fetched markdown', async () => {
     vi.stubGlobal(
       'fetch',

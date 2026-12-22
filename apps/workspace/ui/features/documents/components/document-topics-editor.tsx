@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
@@ -47,7 +48,7 @@ export function DocumentTopicsEditor({
       setTopics(next)
       setSaving(true)
       try {
-        const res = await fetch(`/api/documents/${fileId}/tags`, {
+        const res = await changeDocuments(`/api/documents/${fileId}/tags`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tags, topics: next }),
@@ -87,7 +88,7 @@ export function DocumentTopicsEditor({
               onClick={() => void persist(topics.filter((existing) => existing !== topic), topics)}
               disabled={saving}
               aria-label={t('preview.removeTag', { tag: topic })}
-              className="hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors duration-snap ease-out focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
+              className="hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors duration-snap ease-out focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
             >
               <X className="size-3" aria-hidden />
             </button>

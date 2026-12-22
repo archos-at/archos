@@ -31,6 +31,7 @@ import {
   FILE_PEEK_WIDTH_MIN,
   useFilePreviewStore,
 } from '../stores/file-preview-store'
+import { followOpenChat } from '../stores/viewer-follows-chat'
 
 export const METADATA_GRACE_POLLS = 3
 
@@ -254,7 +255,7 @@ export function FilePreviewHost({
             : undefined
       }
       className={cn(
-        'flex flex-col overflow-hidden outline-none',
+        'flex flex-col overflow-hidden',
         parked && 'invisible pointer-events-none fixed top-0 left-[-120vw] z-[-1] h-[80dvh]',
         peeking && 'h-full min-h-0 min-w-0 bg-card',
         peeking && !inSplit && 'border-l border-border',
@@ -414,6 +415,7 @@ export function FilePreviewBridge({ side, children }: { side: string | null | un
   useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
   const split = useFilePeekBesideChat()
   useEffect(() => closePageLeftBehind, [])
+  useEffect(followOpenChat, [])
   return (
     <>
       <Suspense fallback={null}>

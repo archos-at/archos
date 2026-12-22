@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/pinned-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/auth/pinned-session')>()),
-  stillMember: vi.fn(async () => true),
+  MEMBERSHIP_RETRY_MS: 1,
+  membershipNow: vi.fn(async () => 'member'),
 }))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 const runScript = vi.fn()

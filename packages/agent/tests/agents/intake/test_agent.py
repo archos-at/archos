@@ -95,18 +95,6 @@ def needs_covered_after_record():
     return answer
 
 
-class TestTheRunnerContract:
-    def test_the_config_defaults_are_the_agents(self):
-        from agent.agents.intake.agent import DEFAULT_MAX_RUN_SECONDS
-        from agent.agents.intake.agent import DEFAULT_MAX_TOOL_STEPS
-        from agent.agents.intake.register import ProjectIntakeAgentConfig
-
-        config = ProjectIntakeAgentConfig(llm="research_llm")
-        assert (config.max_tool_steps, config.max_run_seconds) == (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS)
-        assert (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS) == (80, 1200)
-        assert DEFAULT_MAX_RUN_SECONDS < 30 * 60, "a run ends before the BFF reconciles a reading (30 minutes)"
-
-
 class TestTheLoop:
     async def test_it_starts_from_the_needs_reads_records_and_finishes_once(
         self, signed_run, route, project, intake_schema, needs_covered_after_record

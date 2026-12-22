@@ -6,10 +6,14 @@ import { useAppConfig } from '@/shared/context'
 import { resetPosthog } from '@/lib/analytics/posthog'
 import { forgetThisDevice } from '@/lib/push/browser'
 import { pushClient } from '@/lib/push/client'
+import { useSessionAbsence } from './session-standing'
 import type { AuthContext } from './types'
 
+/** Who a page without sign-in belongs to; a chat of anyone else is not shown there. */
+export const NO_SIGN_IN_USER_ID = 'default-user'
+
 const DEFAULT_USER = {
-  id: 'default-user',
+  id: NO_SIGN_IN_USER_ID,
   name: 'Default User',
   email: null,
   image: null,
@@ -17,6 +21,7 @@ const DEFAULT_USER = {
 
 export const useAuth = (): AuthContext => {
   const { authRequired } = useAppConfig()
+  const absence = useSessionAbsence()
   const {
     user,
     organizationId: authKitOrganizationId,
@@ -67,9 +72,8 @@ export const useAuth = (): AuthContext => {
     }
   }
 
-  const tokenPending = !!user && !accessToken && !tokenError
-  const isLoading = sessionLoading || tokenLoading || tokenPending
   const isAuthenticated = !!user && !!accessToken
+  const isLoading = sessionLoading || tokenLoading || (!isAuthenticated && absence === null)
 
   return {
     isAuthenticated,
@@ -87,6 +91,7 @@ export const useAuth = (): AuthContext => {
     idToken: accessToken,
     organizationId: authKitOrganizationId,
     error: tokenError?.message,
+    absence,
     signIn: handleSignIn,
     signOut: handleSignOut,
     getAccessToken,

@@ -16,11 +16,11 @@ vi.mock('@/lib/db/tenant-context', () => ({
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
@@ -60,7 +60,7 @@ beforeEach(() => {
   laneScopes.length = 0
   vi.mocked(hasPlatformPermission).mockResolvedValue(false)
   vi.mocked(getPlatformOrganizationId).mockResolvedValue('org_platform')
-  vi.mocked(repository.countPendingInboxItems).mockResolvedValue(3)
+  vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
 })
 
 afterEach(() => {
@@ -84,18 +84,18 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
 
   it('marks everything read for the caller only', async () => {
     vi.mocked(repository.markAllInboxItemsRead).mockResolvedValue(5)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(0)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
 
     expect(await markAllRead(session)).toEqual({ affected: 5, pending: 0 })
     expect(repository.markAllInboxItemsRead).toHaveBeenCalledWith('org_1', 'user_1', [
       ...ALL_TYPES,
     ])
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0, unread: 0 })
   })
 
   it('empties the caller\'s inbox, open requests included, and undoes it by the time it answered', async () => {
     vi.mocked(repository.archiveAllInboxItems).mockResolvedValue(20)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(0)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
 
     const result = await archiveAll(session)
 
@@ -103,10 +103,10 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
     const at = vi.mocked(repository.archiveAllInboxItems).mock.calls[0]?.[3]
     expect(repository.archiveAllInboxItems).toHaveBeenCalledWith('org_1', 'user_1', [...ALL_TYPES], at)
     expect(at?.toISOString()).toBe(result.archivedAt)
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0, unread: 0 })
 
     vi.mocked(repository.unarchiveInboxItemsArchivedAt).mockResolvedValue(20)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(20)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 20, unread: 0 })
     expect(await unarchiveAll(session, result.archivedAt)).toEqual({ affected: 20, pending: 20 })
     expect(repository.unarchiveInboxItemsArchivedAt).toHaveBeenCalledWith('org_1', 'user_1', [...ALL_TYPES], at)
   })
@@ -142,7 +142,7 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
 
   it('clears a resource\'s items for the caller when they open it (IB-9)', async () => {
     vi.mocked(repository.markResourceItemsRead).mockResolvedValue(4)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(1)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 1, unread: 0 })
 
     const result = await markResourceItemsReadFor(session, 'conversation', 'conv_1')
 
@@ -159,11 +159,11 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
 describe('the reader’s own read state and archive', () => {
   it('marks items unread for the caller only, in the types they may see, and refreshes the badge', async () => {
     vi.mocked(repository.markInboxItemsUnread).mockResolvedValue(1)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(4)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 4, unread: 0 })
 
     expect(await markUnread(session, ['item_1'])).toEqual({ affected: 1, pending: 4 })
     expect(repository.markInboxItemsUnread).toHaveBeenCalledWith('org_1', 'user_1', ['item_1'], [...ALL_TYPES])
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 4 })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 4, unread: 0 })
   })
 
   it('restores an archived item, and answers 404 for one that is not the caller’s', async () => {
@@ -177,41 +177,41 @@ describe('the reader’s own read state and archive', () => {
 
   it('reads the news about one mark when the caller opens it, in the types they may see', async () => {
     vi.mocked(repository.markAnchorItemsRead).mockResolvedValue(2)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(1)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 1, unread: 0 })
 
     expect(await markAnchorItemsReadFor(session, 'document', 'doc_1', 'mark_4')).toEqual({ affected: 2, pending: 1 })
     expect(repository.markAnchorItemsRead).toHaveBeenCalledWith('org_1', 'user_1', 'document', 'doc_1', 'mark_4', [
       ...ALL_TYPES,
     ])
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 1 })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 1, unread: 0 })
   })
 
   it('reads the rows about new marks when the caller opens the document’s review, and only those', async () => {
     vi.mocked(repository.markResourceItemsRead).mockResolvedValue(1)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(0)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
 
     expect(await markMarksSetReadFor(session, 'document', 'doc_1')).toEqual({ affected: 1, pending: 0 })
     expect(repository.markResourceItemsRead).toHaveBeenCalledWith('org_1', 'user_1', 'document', 'doc_1', {
       groupAnchor: 'set:',
       types: [...ALL_TYPES],
     })
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0, unread: 0 })
   })
 
   it('reads the rows telling of a new Fassung when the caller opens that document, and none on its Anmerkungen', async () => {
     vi.mocked(repository.markResourceItemsRead).mockResolvedValue(2)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(0)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
 
     expect(await markRevisionReadFor(session, 'doc_1')).toEqual({ affected: 2, pending: 0 })
     expect(repository.markResourceItemsRead).toHaveBeenCalledWith('org_1', 'user_1', 'document', 'doc_1', {
       types: ['document.new_revision', 'document.fire_rating_changed'],
     })
-    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0 })
+    expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0, unread: 0 })
   })
 
   it('nudges nobody when the mark had no news: every open inbox would re-read for nothing', async () => {
     vi.mocked(repository.markAnchorItemsRead).mockResolvedValue(0)
-    vi.mocked(repository.countPendingInboxItems).mockResolvedValue(4)
+    vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 4, unread: 0 })
 
     expect(await markAnchorItemsReadFor(session, 'document', 'doc_1', 'mark_4')).toEqual({ affected: 0, pending: 4 })
     expect(publishToUser).not.toHaveBeenCalled()

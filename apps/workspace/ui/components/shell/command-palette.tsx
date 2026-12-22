@@ -14,6 +14,7 @@ import {
   PALETTE_LATE_ANSWER_MS,
   PALETTE_LATE_HOLD_MS,
   PALETTE_RETRY_VALUE,
+  PALETTE_SUGGESTION_VALUE,
   PaletteKinds,
   PaletteRecentOpened,
   PaletteSearchResults,
@@ -183,6 +184,11 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   const offered = general.filter(asksForNothing ? (item) => OFFERED_UNASKED.includes(item.key) : matches)
   const fallback = [...places, ...offered].find((entry) => !entry.opensNothing)
 
+  const takeSuggestion = React.useCallback((text: string) => {
+    setQuery(text)
+    field.current?.focus()
+  }, [])
+
   const [selected, setSelected] = React.useState('')
   const movedByReader = React.useRef(false)
   React.useEffect(() => {
@@ -208,7 +214,9 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   }, [search.failed])
   const answeredEmpty = words !== '' && (search.failed || (search.answered === words && search.response !== null && firstHit === null))
 
-  const fallbackValue = fallback ? entryValue(fallback) : null
+  const suggestion = answeredEmpty && !search.failed ? (search.response?.suggestion ?? null) : null
+  const contentFailed = answeredEmpty && search.response?.contentFailed === true
+  const fallbackValue = fallback ? entryValue(fallback) : suggestion ? PALETTE_SUGGESTION_VALUE : contentFailed ? PALETTE_RETRY_VALUE : null
   React.useEffect(() => {
     if (!answeredEmpty || search.failed) return
     setSelected((current) => (current === PALETTE_ALL_RESULTS_VALUE || isPaletteHitValue(current) ? (fallbackValue ?? PALETTE_ALL_RESULTS_VALUE) : current))
@@ -226,7 +234,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     [remember, response, opening, onOpenChange, router],
   )
   const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
-  const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder)
+  const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder, projectId)
   const awaitingAnswer = words !== '' && !search.failed && (search.loading || search.answered !== words)
   const [heldEnter, setHeldEnter] = React.useState<string | null>(null)
   React.useEffect(() => {
@@ -238,8 +246,9 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     if (awaitingAnswer) return
     setHeldEnter(null)
     if (!firstHit && fallback) runCommand(fallback.run)
+    else if (!firstHit && suggestion) setQuery(suggestion)
     else openSearchHref(firstHit ? paletteHitHref(firstHit) : allHref)
-  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, fallback, runCommand, openSearchHref, allHref])
+  }, [heldEnter, words, search.failed, awaitingAnswer, firstHit, fallback, suggestion, runCommand, openSearchHref, allHref])
   const onFieldKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -351,7 +360,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
             autoCorrect="off"
             spellCheck={false}
           />
-          <DialogClose className="text-foreground hover:bg-hover focus-visible:ring-ring/60 mr-1 flex h-11 shrink-0 items-center rounded-control px-3 text-[15px] font-medium outline-none transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none md:hidden">
+          <DialogClose className="text-foreground hover:bg-hover focus-visible:ring-ring/60 mr-1 flex h-11 shrink-0 items-center rounded-control px-3 text-[15px] font-medium transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none md:hidden">
             {tCommon('actions.cancel')}
           </DialogClose>
         </div>
@@ -405,6 +414,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
             failed={search.failed}
             onOpen={openSearchHref}
             onRetry={search.retry}
+            onSuggestion={takeSuggestion}
             allHref={allHref}
             perKind={asked.limit}
             itemClassName={PALETTE_ITEM_CLASS}

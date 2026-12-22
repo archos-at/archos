@@ -32,6 +32,7 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
     <Link
       href={href}
       scroll={false}
+      data-slot="setup-rail-entry"
       data-testid="setup-rail-entry"
       aria-label={
         progress
@@ -89,7 +90,10 @@ function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
   return (
     <div
       data-testid="setup-resume-card"
-      className="bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface px-4 py-3 shadow-xs"
+      className={cn(
+        'bg-card mt-6 flex w-full max-w-md items-center gap-3 rounded-surface px-4 py-3 shadow-xs',
+        'md:[body:has([data-slot=sidebar][data-state=expanded]_[data-slot=setup-rail-entry])_&]:hidden'
+      )}
     >
       <div className="min-w-0 flex-1">
         <p className="text-foreground truncate text-sm font-medium">

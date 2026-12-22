@@ -1,7 +1,8 @@
 import { type FC, memo } from 'react'
 import { FileText } from 'lucide-react'
-import { AgentPrompt, AgentResponse, ErrorBanner, UserMessage } from '@/features/chat'
+import { AgentPrompt, AgentResponse, ErrorBanner, MessageFiles, UserMessage } from '@/features/chat'
 import type { ChatMessage } from '@/features/chat/types'
+import type { MessageFile } from '@/features/chat/message-files'
 import type { UserMessageAuthor } from '@/features/chat/components/UserMessage'
 import type { Findings } from '@/lib/conversations/message-findings'
 import { RunBlockMessage } from '@/features/runs/components/RunBlockMessage'
@@ -22,6 +23,7 @@ interface MessageRendererProps {
   currentUserId?: string | null
   promptAddresseeName?: string | null
   previousFindings?: Findings
+  files?: readonly MessageFile[]
 }
 
 const MessageRendererComponent: FC<MessageRendererProps> = ({
@@ -36,6 +38,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   currentUserId,
   promptAddresseeName,
   previousFindings,
+  files,
 }) => {
   const tFileStatus = useTranslations(researchCopy)
   const tCommon = useTranslations(commonCopy)
@@ -52,6 +55,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           mentions={message.mentions}
           currentUserId={currentUserId}
           answerExcerpt={message.answerExcerpt?.text}
+          files={files && <MessageFiles files={files} conversationId={conversationId} />}
         />
       )
 
@@ -174,6 +178,9 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   }
 }
 
+const sameFiles = (a: readonly MessageFile[] = [], b: readonly MessageFile[] = []): boolean =>
+  a.length === b.length && a.every((file, index) => file.fileName === b[index]?.fileName)
+
 const areMessageRendererPropsEqual = (
   prev: MessageRendererProps,
   next: MessageRendererProps
@@ -185,6 +192,7 @@ const areMessageRendererPropsEqual = (
   prev.conversationId === next.conversationId &&
   prev.projectId === next.projectId &&
   prev.previousFindings === next.previousFindings &&
+  sameFiles(prev.files, next.files) &&
   prev.showReasoning === next.showReasoning &&
   prev.grouped === next.grouped &&
   prev.currentUserId === next.currentUserId &&

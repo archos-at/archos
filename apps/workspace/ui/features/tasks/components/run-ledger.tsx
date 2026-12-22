@@ -14,10 +14,11 @@ import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
-import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
+import type { GroundingSnapshot, GroundingSnapshotView, TaskGroundingView } from '@/lib/tasks/grounding'
 import type { TaskRunView } from '@/lib/tasks/task-wire'
 import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { listJobRuns } from '@/adapters/api/jobs-client'
+import { HiddenBasis } from './hidden-basis'
 import { groundingChange, newerSinceRun, versionsAsOf, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
 
 const RUN_LIMIT = 20
@@ -131,6 +132,7 @@ function RunRow({
   const when = formatAbsoluteTime(run.createdAt, locale)
   const [open, setOpen] = useState(false)
   const grounding = run.grounding ?? null
+  const hidden = grounding?.hiddenDocuments ?? 0
   const asOfDay = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
   const pinned = grounding?.pinnedFrom != null
   const filesRef = useRef<HTMLDivElement>(null)
@@ -168,7 +170,7 @@ function RunRow({
           {run.requesterName ?? ''}
         </span>
         <span className="text-meta text-muted-foreground flex min-w-0 flex-1 items-center gap-2" data-testid="run-ledger-basis">
-          {grounding && grounding.documents.length > 0 ? (
+          {grounding && grounding.documents.length + hidden > 0 ? (
             <button
               type="button"
               className="hover:text-foreground inline-flex min-w-0 items-center gap-1 text-left"
@@ -236,6 +238,7 @@ function RunRow({
                 </li>
               )
             })}
+            {hidden > 0 && <li><HiddenBasis count={hidden} /></li>}
           </ul>
         )}
       </div>
@@ -273,10 +276,11 @@ function RunVerdict({ status }: { status: TaskRunStatus }): JSX.Element | null {
 
 type T = Translator
 
-function basisLine(t: T, grounding: GroundingSnapshot | null, asOfDay: string): string {
+function basisLine(t: T, grounding: GroundingSnapshotView | null, asOfDay: string): string {
   if (!grounding) return t('runs.noBasis')
-  const files = grounding.documents.length > 0
-    ? t('runs.basisLine', { count: grounding.documents.length, date: asOfDay })
+  const count = grounding.documents.length + (grounding.hiddenDocuments ?? 0)
+  const files = count > 0
+    ? t('runs.basisLine', { count, date: asOfDay })
     : t('grounding.documentCount', { count: 0 })
   const guidelines = grounding.guidelines.length > 0
     ? grounding.guidelines.map((guideline) => guideline.label).join(', ')

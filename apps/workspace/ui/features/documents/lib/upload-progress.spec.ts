@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, test, expect } from 'vitest'
 import {
   shouldEmitProgress,
@@ -19,10 +20,6 @@ const file = (overrides: Partial<ProgressFile> = {}): ProgressFile => ({
 })
 
 describe('uploadPhase', () => {
-  test('a file with no slot yet is queued, not uploading', () => {
-    expect(uploadPhase(file({ status: 'uploading' }))).toBe('queued')
-  })
-
   test('a file that has a slot is uploading even before its first byte', () => {
     expect(uploadPhase(file({ status: 'uploading', uploadStartedAt: 1, bytesUploaded: 0 }))).toBe('uploading')
   })

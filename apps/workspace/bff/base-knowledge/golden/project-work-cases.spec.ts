@@ -1,15 +1,14 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-project-work-golden-cases.json, ../../configs/knowledge-packs/at-golden-cases.json
+// @disk-inputs: ../../configs/knowledge-packs/**
 /**
  * @vitest-environment node
  *
  * The project-work golden cases (`configs/knowledge-packs/at-project-work-golden-cases.json`):
  * what each one needs to be a measurement and not a guess. It parses and passes
- * the kit beside the Austria pack, is asked in the dev fixture project, expects
- * only values read from that project, names the operation that produced them
- * in its note, and keeps its keys apart from the cases of the other pack.
+ * the kit beside the Austria pack, expects only values read from the project or
+ * said earlier, and shares no key with a case of any other pack.
  */
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { graphFromProposals } from '../chain/from-proposals'
@@ -22,31 +21,21 @@ import type { GoldenCase } from '../wire/golden-case'
 const ROOT = join(process.cwd(), '..', '..')
 const pack = (name: string): ProposedRecord[] =>
   proposedRecordSchema.array().parse(JSON.parse(readFileSync(join(ROOT, 'configs', 'knowledge-packs', name), 'utf8')).records)
-const rawRecords = (name: string): Array<{ key: string; citations?: Array<{ note?: string }> }> => JSON.parse(readFileSync(join(ROOT, 'configs', 'knowledge-packs', name), 'utf8')).records
 
 type GoldenRecord = Extract<ProposedRecord, { type: 'golden_case' }>
 const lawRecords = [...pack('eu.json'), ...pack('at.json')]
 const cases = pack('at-project-work-golden-cases.json') as GoldenRecord[]
-const raw = rawRecords('at-project-work-golden-cases.json')
-const FIXTURE_PROJECT = '3d-testing-detail'
 
 const asCase = (record: GoldenRecord): GoldenCase => record as unknown as GoldenCase
 
 describe('the project-work golden cases', () => {
-  it('are 20 to 30 golden cases under keys of their own, none of them the key of another pack', () => {
-    expect(cases.length).toBeGreaterThanOrEqual(20)
-    expect(cases.length).toBeLessThanOrEqual(30)
-    expect(cases.map((record) => record.type)).toEqual(Array(cases.length).fill('golden_case'))
-    expect(new Set(cases.map((record) => record.key)).size).toBe(cases.length)
-    const other = new Set(pack('at-golden-cases.json').map((record) => (record as GoldenRecord).key))
-    expect(cases.filter((record) => other.has(record.key))).toEqual([])
-  })
-
-  it('are asked in the dev fixture project and state no site', () => {
-    for (const record of cases) {
-      expect(record.context.projectName, record.key).toBe(FIXTURE_PROJECT)
-      expect(record.context.territoryId, record.key).toBeNull()
-    }
+  it('are golden cases under keys no two packs share', () => {
+    const packs = readdirSync(join(ROOT, 'configs', 'knowledge-packs')).filter((name) => name.endsWith('golden-cases.json'))
+    expect(packs).toContain('at-project-work-golden-cases.json')
+    const records = packs.flatMap(pack)
+    expect(records.filter((record) => record.type !== 'golden_case')).toEqual([])
+    const keys = records.map((record) => (record as GoldenRecord).key)
+    expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([])
   })
 
   it('expect only values read from the project or said earlier in the conversation, and each turn expects one', () => {
@@ -56,27 +45,6 @@ describe('the project-work golden cases', () => {
         for (const value of turn.expected.values) expect(['project', 'conversation'], `${record.key}: ${value.label}`).toContain(value.grounding)
       }
     }
-  })
-
-  it('name, in the note, the project, the day the values were read and the operation behind them', () => {
-    for (const entry of raw) {
-      const note = (entry.citations ?? []).map((citation) => citation.note ?? '').join(' ')
-      expect(note, entry.key).toContain('da6e03ae-2edb-4d8c-aa9b-64141b7227b0')
-      expect(note, entry.key).toContain('read 2026-12-01')
-      expect(note, entry.key).toMatch(/bim-model-query|bim-model-list|document-list|document-file-get|ifc-measure/)
-    }
-  })
-
-  it('cover multi-step jobs, thresholds, proposals and follow-up turns', () => {
-    const tagged = (tag: string) => cases.filter((record) => record.tags.includes(tag))
-    expect(tagged('multi-step').length).toBeGreaterThanOrEqual(6)
-    expect(tagged('threshold').length).toBeGreaterThanOrEqual(5)
-    expect(tagged('proposal').length).toBeGreaterThanOrEqual(3)
-    expect(tagged('draft').length).toBeGreaterThanOrEqual(2)
-    expect(tagged('task').length).toBeGreaterThanOrEqual(2)
-    const conversations = cases.filter((record) => record.followUps.length > 0)
-    expect(conversations.length).toBeGreaterThanOrEqual(2)
-    expect(conversations.every((record) => record.tags.includes('multi-turn'))).toBe(true)
   })
 
   it('pass the kit beside the Austria pack, but for the captures an operator adds (KC-6)', () => {

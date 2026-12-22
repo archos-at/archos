@@ -11,7 +11,7 @@ vi.mock('@/lib/backend-url', () => ({ getBackendUrl: () => 'http://aiq-api' }))
 
 import { INTERNAL_TOKEN_HEADER, InternalServiceUnavailableError } from '@/lib/internal-auth'
 import { redactProjectAddresses } from './address'
-import { MAIL_READ_TIMEOUT_MS, MailReadRefusedError, readMail, redactRead, unreadableRead } from './read-client'
+import { MAIL_READ_TIMEOUT_MS, MailReadRefusedError, readMail, redactRead } from './read-client'
 
 const WIRE = {
   reader_version: 1,
@@ -116,11 +116,5 @@ describe('redactRead (B8)', () => {
     expect(JSON.stringify(read)).not.toContain('zzzzzzzzzzzz')
     expect(read.ownText).toContain(OWN)
     expect(read.quoted[0].header).toBe('Von: project+nachbar.…@example.org')
-  })
-})
-
-describe('unreadableRead', () => {
-  it('is an empty read flagged unreadable, with the reason', () => {
-    expect(unreadableRead('timeout')).toMatchObject({ ownText: '', unreadable: true, unreadableReasons: ['timeout'] })
   })
 })

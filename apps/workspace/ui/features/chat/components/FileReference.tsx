@@ -50,7 +50,7 @@ const FILE_REFERENCE_CLASS = cn(
   'focus-visible:bg-muted',
   'pointer-coarse:py-1',
   'cursor-pointer transition-colors duration-quick ease-out',
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+  'focus-visible:ring-2 focus-visible:ring-ring/50'
 )
 
 export const DraftFileReference: FC<{ href: string; fileName: string; children: ReactNode }> = ({ href, fileName, children }) => (

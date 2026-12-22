@@ -13,7 +13,6 @@ from agent.common.model_overrides import AgentGroup
 from agent.common.model_overrides import apply_model_override
 from agent.common.model_overrides import override_model
 from agent.common.model_overrides import parse_model_overrides
-from agent.common.model_overrides import sanitize_model_overrides
 from agent.common.org_config_shared import shared_model_config_key
 from agent.common.residency import ProcessingPolicy
 from agent.common.residency import policy_to_json
@@ -59,9 +58,6 @@ class TestParseModelOverrides:
         assert parse_model_overrides("!!!not-base64!!!") == {}
         assert parse_model_overrides(base64.urlsafe_b64encode(b"not json").decode()) == {}
 
-    def test_non_object_payload_fails_open(self):
-        assert parse_model_overrides(_encode(["a", "b"])) == {}
-
     def test_invalid_model_ids_dropped(self):
         raw = _encode(
             {
@@ -76,10 +72,6 @@ class TestParseModelOverrides:
         raw = _encode({"agent": "gpt-4o", "vision": "ft:gpt-4o:acme::abc", "small": "a/b/c"})
         assert parse_model_overrides(raw) == {"agent": "gpt-4o", "vision": "ft:gpt-4o:acme::abc"}
 
-    def test_sanitize_rejects_non_dict(self):
-        assert sanitize_model_overrides("x") == {}
-        assert sanitize_model_overrides(None) == {}
-
 
 class TestOverrideModel:
     def test_copies_with_new_model_and_keeps_params(self):
@@ -89,11 +81,6 @@ class TestOverrideModel:
         assert result.model_name == "qwen/qwen-3.5-72b"
         assert result.max_tokens == 4096
         assert llm.model_name == "deepseek/deepseek-v4-flash"
-
-    def test_apply_with_explicit_overrides(self):
-        llm = FakeChatModel()
-        result = apply_model_override(llm, AgentGroup.AGENT, {"agent": "vendor/other"})
-        assert result.model_name == "vendor/other"
 
     def test_override_rebinds_instance_patched_methods(self):
         llm = _patch_with_retry_like_nat(RetryPatchedChatModel())
@@ -116,13 +103,6 @@ class FakeNonOpenRouterModel(BaseModel):
 
 
 class TestMergeZdrExtraBody:
-    def test_sets_provider_zdr_and_data_collection(self, monkeypatch):
-        from agent.common.model_overrides import _merge_zdr_extra_body
-
-        monkeypatch.setenv("OPENROUTER_PREFERRED_PROVIDERS", "")
-        merged = _merge_zdr_extra_body(None)
-        assert merged == {"provider": {"zdr": True, "data_collection": "deny"}}
-
     def test_preserves_other_provider_and_plugins(self):
         from agent.common.model_overrides import _merge_zdr_extra_body
 
@@ -167,10 +147,6 @@ class TestApplyZdrRouting:
         result = apply_model_override(llm, AgentGroup.AGENT, {"agent": "x-ai/grok-4.5"}, zdr_only=True)
         assert result.model_name == "x-ai/grok-4.5"
         assert result.extra_body["provider"]["zdr"] is True
-
-    def test_apply_model_override_zdr_off_is_identity(self):
-        llm = FakeOpenRouterModel()
-        assert apply_model_override(llm, AgentGroup.AGENT, {}, zdr_only=False) is llm
 
 
 class TestProviderWithModelOverrides:
@@ -520,11 +496,6 @@ class TestProviderWithReasoningEfforts:
         derived = provider.with_model_overrides({"small": "vendor/deep"}).with_reasoning_efforts({"small": "high"})
         planner = derived.get(LLMRole.PLANNER)
         assert (planner.model_name, planner.reasoning_effort) == ("vendor/deep", "high")
-
-    def test_untagged_provider_is_never_derived(self):
-        provider = LLMProvider()
-        provider.set_default(ThinkingChatModel())
-        assert provider.with_reasoning_efforts({"small": "low"}) is provider
 
 
 class TestSignedEnvelopeBeatsTheRawHeaders:

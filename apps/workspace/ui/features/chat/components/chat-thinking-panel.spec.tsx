@@ -38,24 +38,7 @@ describe('ChatThinking', () => {
     })
   })
 
-  describe('empty state', () => {
-    test('renders nothing when no steps provided', () => {
-      render(<ChatThinking steps={[]} />)
-
-      expect(screen.queryByText('Working on a response...')).not.toBeInTheDocument()
-      expect(screen.queryByText('Done')).not.toBeInTheDocument()
-      expect(screen.queryByText(/^Trace/)).not.toBeInTheDocument()
-    })
-  })
-
   describe('collapse/expand toggle', () => {
-    test('the header counts no steps, and no source is no clause', () => {
-      render(<ChatThinking steps={[createStep(), createStep({ id: 'step-2' })]} />)
-
-      expect(screen.getByText('Trace')).toBeInTheDocument()
-      expect(screen.queryByText(/step/)).not.toBeInTheDocument()
-      expect(screen.queryByText(/source/)).not.toBeInTheDocument()
-    })
 
     test('expands technical steps after second toggle', async () => {
       const user = userEvent.setup()

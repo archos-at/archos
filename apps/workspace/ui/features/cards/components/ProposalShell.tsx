@@ -56,7 +56,7 @@ function ProposalBody({
       tabIndex={-1}
       data-proposal-body={tone}
       aria-hidden={present ? undefined : true}
-      className={cn('flex flex-col outline-none', TONE_GAP[tone], !present && 'pointer-events-none')}
+      className={cn('flex flex-col', TONE_GAP[tone], !present && 'pointer-events-none')}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: enter }}
       exit={{ opacity: 0, transition: exit }}

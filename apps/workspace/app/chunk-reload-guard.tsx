@@ -24,11 +24,22 @@ export function ChunkReloadGuard(): null {
       window.location.reload()
     }
 
+    let reloadWhenOnline: (() => void) | null = null
+    const reloadOnceReachable = (): void => {
+      if (navigator.onLine) return reloadOnce()
+      if (reloadWhenOnline) return
+      reloadWhenOnline = (): void => {
+        reloadWhenOnline = null
+        reloadOnce()
+      }
+      window.addEventListener('online', reloadWhenOnline, { once: true })
+    }
+
     const onError = (event: ErrorEvent): void => {
-      if (isChunkLoadError(event.error)) reloadOnce()
+      if (isChunkLoadError(event.error)) reloadOnceReachable()
     }
     const onRejection = (event: PromiseRejectionEvent): void => {
-      if (isChunkLoadError(event.reason)) reloadOnce()
+      if (isChunkLoadError(event.reason)) reloadOnceReachable()
     }
 
     window.addEventListener('error', onError)
@@ -36,6 +47,7 @@ export function ChunkReloadGuard(): null {
     return () => {
       window.removeEventListener('error', onError)
       window.removeEventListener('unhandledrejection', onRejection)
+      if (reloadWhenOnline) window.removeEventListener('online', reloadWhenOnline)
     }
   }, [])
 

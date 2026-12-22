@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   CLIENT_CAPABILITIES_META_KEY,
   ProtocolError,
@@ -8,7 +9,7 @@ import {
   TRACEPARENT_META_KEY,
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { stillMember } from '@/lib/auth/pinned-session'
+import { MEMBERSHIP_RETRY_MS, membershipNow } from '@/lib/auth/pinned-session'
 import { TASKS_EXTENSION, readDoorTask } from '../ask-calls'
 import type { DoorTask } from '../door-task'
 import type { AgentPrincipal } from '../principal'
@@ -130,7 +131,13 @@ function streamTasks(
     let last = start
     while (!closed && !last.ended) {
       const next = await readable(ctx, taskId, TASK_FOLLOW_WAIT_SECONDS, last.task.lastUpdatedAt)
-      if (!next || closed || !(await stillMember(ctx.principal.session))) return false
+      if (!next || closed) return false
+      const membership = await membershipNow(ctx.principal.session)
+      if (membership === 'left') return false
+      if (membership === 'unknown') {
+        await sleep(MEMBERSHIP_RETRY_MS)
+        continue
+      }
       if (next.ended !== last.ended || next.task.statusMessage !== last.task.statusMessage || next.task.lastUpdatedAt !== last.task.lastUpdatedAt) notify(next.task)
       last = next
     }

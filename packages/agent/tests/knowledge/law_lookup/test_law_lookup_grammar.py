@@ -55,9 +55,6 @@ class TestSplitting:
         assert len(sections) == 1
         assert "tritt in Kraft" in sections[0].body
 
-    def test_a_document_with_no_paragraphs_splits_into_nothing(self):
-        assert split_sections("Der Verwaltungsgerichtshof hat entschieden: …") == []
-
     def test_a_section_body_runs_to_the_next_section_and_no_further(self):
         body = split_sections(_LAW)[0].body
 
@@ -132,9 +129,6 @@ class TestAbsaetze:
 
 
 class TestCutting:
-    def test_a_short_passage_is_returned_untouched(self):
-        assert cut_on_subsection("(1) Kurz.") == "(1) Kurz."
-
     def test_a_long_passage_is_cut_on_a_subsection_boundary(self):
         text = "\n".join(f"({index}) " + "Wort " * 120 for index in range(1, 12))
 

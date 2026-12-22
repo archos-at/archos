@@ -12,6 +12,7 @@
         "revoke": "sharing-grant-revoke",
         "visibility": "sharing-visibility-set",
         "folder-access": "project-folder-access-set",
+        "invite": "organization-colleague-invite",
         "role-create": "organization-role-create",
         "role-update": "organization-role-update",
         "role-delete": "organization-role-delete",
@@ -90,7 +91,8 @@
       "routes": {
         "list": "bim-model-list",
         "one": "bim-model-get",
-        "source": "bim-model-source-get"
+        "source": "bim-model-source-get",
+        "shape": "bim-model-shape-get"
       }
     },
     "control-change": {
@@ -188,6 +190,7 @@
         "name-match": "document-name-match",
         "revision-candidates": "document-revision-candidates",
         "similar-passage": "passage-similar-search",
+        "quotes": "passage-check",
         "suggest": "workspace-search-suggest",
         "export": "workspace-search-export"
       }
@@ -201,6 +204,7 @@
         "download": "document-download",
         "preview": "document-preview-get",
         "file": "document-file-get",
+        "page-picture": "document-page-picture-get",
         "thumbnail": "document-thumbnail-get",
         "quarantine": "document-quarantine-get",
         "run-file": "run-file-rendition-get"
@@ -707,6 +711,7 @@
         "assignee-candidates": "assignment-candidate-list",
         "mention-candidates": "conversation-mention-candidate-list",
         "organization": "organization-member-list",
+        "invitations": "organization-invitation-list",
         "roles": "organization-role-list",
         "reviewers": "document-version-reviewer-list",
         "review-guests": "review-guest-link-list",
@@ -1336,6 +1341,15 @@
     },
     "document-name-match": {
       "body": true
+    },
+    "document-page-picture-get": {
+      "params": [
+        "id",
+        "page"
+      ],
+      "query": [
+        "longSide"
+      ]
     },
     "document-preview-get": {
       "params": [
@@ -2675,6 +2689,9 @@
       ],
       "body": true
     },
+    "passage-check": {
+      "body": true
+    },
     "passage-similar-search": {
       "body": true
     },
@@ -3314,6 +3331,14 @@
       ],
       "body": true
     },
+    "bim-model-shape-get": {
+      "params": [
+        "modelId"
+      ],
+      "query": [
+        "part"
+      ]
+    },
     "bim-model-source-get": {
       "params": [
         "modelId"
@@ -3410,6 +3435,9 @@
     "organization-budget-set": {
       "body": true
     },
+    "organization-colleague-invite": {
+      "body": true
+    },
     "organization-confidential-release-get": {},
     "organization-confidential-release-set": {
       "body": true
@@ -3438,6 +3466,7 @@
     "organization-instructions-set": {
       "body": true
     },
+    "organization-invitation-list": {},
     "organization-llm-credential-create": {
       "body": true
     },

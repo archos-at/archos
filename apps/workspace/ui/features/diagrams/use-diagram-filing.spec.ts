@@ -1,7 +1,6 @@
 import { createElement, type ComponentProps } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import { DiagramFilingProvider } from './diagram-filing-context'
 import { titleFromSource, useDiagramFiling } from './use-diagram-filing'
 
@@ -25,12 +24,8 @@ describe('titleFromSource', () => {
   it.each([
     ['a long run of blank lines in unclosed front matter', (n: number) => `---\n${'\n'.repeat(n)}x`],
     ['a long run of spaces inside the title', (n: number) => `---\ntitle: a${' '.repeat(n)}b\n---`],
-  ])('is linear in %s', (_, source) => {
-    const time = (n: number) => {
-      const text = source(n)
-      return elapsedMs(() => titleFromSource(text))
-    }
-    expect(growthRatio(time, { size: 2000, floorMs: 0.05 })).toBeLessThan(LINEAR_BOUND)
+  ])('reads half a million characters of %s, which only a linear reader ever finishes', (_, source) => {
+    expect((titleFromSource(source(500_000)) ?? '').length).toBeLessThanOrEqual(200)
   })
 })
 

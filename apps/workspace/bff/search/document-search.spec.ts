@@ -15,6 +15,8 @@ vi.mock('./document-repository', async (importOriginal) => ({
   contentKey: (await importOriginal<typeof import('./document-repository')>()).contentKey,
   ...repository,
 }))
+const firstSteps = vi.hoisted(() => ({ countDocumentsStillReading: vi.fn(), listDocumentNameWords: vi.fn(), reachesPlanNumbers: vi.fn() }))
+vi.mock('./first-steps-repository', () => firstSteps)
 const providers = vi.hoisted(() => ({
   searchAnnotations: vi.fn(),
   searchFolders: vi.fn(),
@@ -121,6 +123,9 @@ beforeEach(() => {
     cites: [{ value: 'norm:önorm b 1600', count: 1 }],
   })
   repository.countDocumentsWithoutDetails.mockResolvedValue(4)
+  firstSteps.countDocumentsStillReading.mockResolvedValue(0)
+  firstSteps.listDocumentNameWords.mockResolvedValue([])
+  firstSteps.reachesPlanNumbers.mockResolvedValue(false)
   for (const provider of Object.values(providers)) provider.mockResolvedValue({ hits: [], total: 0 })
   providers.searchProjects.mockReturnValue({ hits: [], total: 0 })
 })
@@ -368,7 +373,9 @@ describe('runSearch', () => {
 
     expect(answer.sections.document?.total).toBe(1)
     expect(answer.sections.document?.totalIsLowerBound).toBe(true)
-    expect(answer.contentPartial).toBe(true)
+    expect(answer).toMatchObject({ contentPartial: true, contentFailed: true })
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
+    expect(await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })).not.toHaveProperty('contentFailed')
   })
 
   it('labels facets: project names, reference spellings, statuses folded into their families', async () => {
@@ -399,6 +406,59 @@ describe('runSearch', () => {
     const everything = await runSearch(session, {}, { kinds: ['document'], text: 'EP-03', facets: false })
     expect(everything.sections.document).not.toHaveProperty('olderHidden')
     expect(repository.findsSupersededDocument).not.toHaveBeenCalled()
+  })
+
+  it('suggests a spelling only when nothing matched, and only one that finds something', async () => {
+    const nothing = { rows: [], total: 0, similar: 0 }
+    firstSteps.countDocumentsStillReading.mockResolvedValue(2)
+    firstSteps.listDocumentNameWords.mockResolvedValue(['Brandschutzkonzept'])
+    const ask = (text: string) => runSearch(session, {}, { kinds: ['document'], facets: false, text })
+
+    repository.searchDocumentPage.mockReset().mockResolvedValueOnce(nothing).mockResolvedValueOnce({ ...nothing, total: 1 })
+    expect(await ask('Brandschutzkonzpet')).toMatchObject({ suggestion: 'Brandschutzkonzept', stillReading: 2 })
+    expect(firstSteps.listDocumentNameWords).toHaveBeenLastCalledWith(reach, {}, ['b'])
+
+    repository.searchDocumentPage.mockReset().mockResolvedValue(nothing)
+    expect(await ask('Brandschutzkonzpet')).not.toHaveProperty('suggestion')
+    expect(await ask('"Brandschutzkonzpet"')).not.toHaveProperty('suggestion')
+
+    firstSteps.listDocumentNameWords.mockClear()
+    repository.searchDocumentPage.mockReset().mockResolvedValue({ rows: [row()], total: 1, similar: 0 })
+    expect(await ask('Brandschutz')).not.toHaveProperty('suggestion')
+    expect(firstSteps.listDocumentNameWords).not.toHaveBeenCalled()
+  })
+
+  it('says with an empty answer alone whether the documents carry plan numbers, and answers when that cannot be told', async () => {
+    const ask = () => runSearch(session, {}, { kinds: ['document'], facets: false, text: 'Aufzug' })
+    expect(await ask()).not.toHaveProperty('planNumbersKnown')
+    expect(firstSteps.reachesPlanNumbers).not.toHaveBeenCalled()
+
+    repository.searchDocumentPage.mockReset().mockResolvedValue({ rows: [], total: 0, similar: 0 })
+    firstSteps.reachesPlanNumbers.mockResolvedValueOnce(true)
+    expect(await ask()).toMatchObject({ planNumbersKnown: true })
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    firstSteps.reachesPlanNumbers.mockRejectedValueOnce(new Error('timeout'))
+    expect(await ask()).toMatchObject({ planNumbersKnown: false })
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
+  it('asks for no name words for a long text that finds nothing, and suggests nothing', async () => {
+    repository.searchDocumentPage.mockReset().mockResolvedValue({ rows: [], total: 0, similar: 0 })
+    const text = 'Brandschutzkonzpet für das Wohnhaus mit acht Wohnungen in der Hubergasse'
+    expect(await runSearch(session, {}, { kinds: ['document'], facets: false, text })).not.toHaveProperty('suggestion')
+    expect(firstSteps.listDocumentNameWords).not.toHaveBeenCalled()
+  })
+
+  it('answers without the count of files still being read when counting them fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    firstSteps.countDocumentsStillReading.mockRejectedValue(new Error('timeout'))
+    const answer = await runSearch(session, {}, { kinds: ['document'], facets: false, text: 'Brandschutz' })
+    expect(answer.sections.document?.total).toBe(1)
+    expect(answer.stillReading).toBeNull()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('still being read'), expect.any(Error))
+    warn.mockRestore()
   })
 
   it('hands the project the reader is in to every kind it orders, and leaves the scope alone', async () => {

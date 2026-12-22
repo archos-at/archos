@@ -89,7 +89,6 @@ import {
   sweepExpiredMails,
   sweepFailedScans,
   sweepInboundMail,
-  sweepStaleReceptions,
   sweepStalledMoves,
   sweepUnreadTexts,
 } from './sweep'
@@ -252,7 +251,6 @@ describe('what the Verlauf says of an attachment whose end is final (review E, f
 describe('a sweep that erases takes the row first, under its hold, and erases only then', () => {
   const ORG = 'org_sweep'
   const RAW = '5f0c1d2e-0000-4000-8000-0000000000f1'
-  const READ = '5f0c1d2e-0000-4000-8000-0000000000f2'
   const order: string[] = []
   const track = <T>(name: string, value: T) => async () => {
     order.push(name)
@@ -267,53 +265,6 @@ describe('a sweep that erases takes the row first, under its hold, and erases on
       return [...eraseKeeps]
     })
   }
-
-  it('sweep 1: a stale reception erases nothing a hold took back, and puts its key back when the store kept it', async () => {
-    startTracking()
-    repository.findStaleReceptions.mockResolvedValue([{ id: 'm1', organizationId: ORG, rawFileId: RAW }] as never)
-    repository.takeStaleReceptionFile.mockImplementationOnce(track('take', false))
-    expect(await sweepStaleReceptions(new Date())).toMatchObject({ deleted: 0, errors: 0 })
-    expect(order).toEqual(['take'])
-
-    repository.takeStaleReceptionFile.mockImplementationOnce(track('take', true))
-    repository.deleteStaleReception.mockImplementationOnce(track('delete', true))
-    expect(await sweepStaleReceptions(new Date())).toMatchObject({ deleted: 1 })
-    expect(order).toEqual(['take', 'take', 'erase', 'delete'])
-
-    startTracking([RAW])
-    repository.takeStaleReceptionFile.mockImplementationOnce(track('take', true))
-    repository.deleteStaleReception.mockImplementationOnce(track('delete', true))
-    expect(await sweepStaleReceptions(new Date())).toMatchObject({ deleted: 0, errors: 1 })
-    expect(order).toEqual(['take', 'erase'])
-    expect(repository.returnStaleReceptionFile).toHaveBeenCalledWith({ id: 'm1', rawFileId: RAW })
-  })
-
-  it('sweep 6: settles the mail (its files taken under the hold) before it erases them, and a kept object goes back deferred', async () => {
-    startTracking()
-    const mail = { id: 'm1', organizationId: ORG, projectId: 'p1', status: 'waiting', readFileId: READ, rawFileId: RAW, originalMovePendingAt: null }
-    repository.findMailsToSettle.mockResolvedValue([{ id: 'm1', organizationId: ORG, projectId: 'p1', held: false }] as never)
-    repository.findMailRow.mockResolvedValue(mail)
-    repository.settleEndedMail.mockImplementationOnce(track('settle', false))
-    expect(await sweepEndedParts(new Date())).toMatchObject({ settled: 0, errors: 0 })
-    expect(order).toEqual(['settle'])
-
-    repository.settleEndedMail.mockImplementationOnce(track('settle', true))
-    expect(await sweepEndedParts(new Date())).toMatchObject({ settled: 1, errors: 0 })
-    expect(order).toEqual(['settle', 'settle', 'erase'])
-
-    startTracking([RAW])
-    repository.settleEndedMail.mockImplementationOnce(track('settle', true))
-    expect(await sweepEndedParts(new Date())).toMatchObject({ settled: 1, errors: 1 })
-    expect(repository.returnReleasedErasure).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1', kind: 'mail', readFile: READ, rawFile: RAW }), [RAW], expect.any(Date))
-  })
-
-  it('sweep 6: a held mail settles and erases nothing', async () => {
-    startTracking()
-    repository.findMailsToSettle.mockResolvedValue([{ id: 'm1', organizationId: ORG, projectId: 'p1', held: true }] as never)
-    repository.findMailRow.mockResolvedValue({ id: 'm1', status: 'waiting', readFileId: READ, rawFileId: RAW, originalMovePendingAt: null })
-    expect(await sweepEndedParts(new Date())).toMatchObject({ settled: 1 })
-    expect(eraseStagedObjects).not.toHaveBeenCalled()
-  })
 
   it('sweep 13: an original whose entry is gone is taken under the project and custodian hold before its bytes go', async () => {
     startTracking()

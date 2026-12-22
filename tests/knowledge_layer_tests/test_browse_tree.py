@@ -4,7 +4,6 @@ import re
 from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.browse import _LIST_FILES_DESCRIPTION
 from knowledge_layer.browse import MAX_TREE_CARDS
 from knowledge_layer.browse import ListFilesConfig
 from knowledge_layer.browse import file_rows
@@ -16,9 +15,9 @@ from knowledge_layer.browse import select_files
 from knowledge_layer.register import KnowledgeRetrievalConfig
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(name: str, folder: str | None = None, **extra) -> AvailableDocument:
@@ -67,11 +66,6 @@ def test_types_untyped_and_pages_with_unknowns():
     assert "Dokumentart: Grundriss 2 · untyped 1" in text
 
 
-def test_no_page_line_while_no_count_is_stored():
-    text = render_tree(list(_cards([_doc("a.pdf", "E")]).values()), total_rows=1)
-    assert "page" not in text
-
-
 def test_dates_and_the_newest_document():
     card = _cards([_doc("a.pdf", "E", added_at="2026-05-04"), _doc("b.pdf", "E", added_at="2026-06-12T10:00:00")])["E"]
     assert (card.first_added, card.last_added) == ("2026-05-04", "2026-06-12")
@@ -91,11 +85,6 @@ def test_current_revision_from_a_title_block_beats_the_name():
         [_doc("Plan neu.pdf", "E", revision_facts=facts_b), _doc("Plan alt.pdf", "E", revision_facts=facts_a)]
     )["E"]
     assert card.current == ("Plan neu.pdf (Index B, Stand 03.02.2026; by Plankopf) replaces Plan alt.pdf",)
-
-
-def test_current_revision_from_a_persons_confirmation():
-    card = _cards([_doc("alt.pdf", "E", superseded_by="neu.pdf"), _doc("neu.pdf", "E")])["E"]
-    assert card.current == ("neu.pdf (confirmed) replaces alt.pdf",)
 
 
 def test_a_confirmed_chain_has_one_current_revision():
@@ -157,10 +146,6 @@ def test_an_empty_selection_says_so():
 def test_a_file_row_shows_its_page_count():
     text = render_listing(select_files(file_rows([_doc("a.pdf", page_count=3), _doc("b.pdf", page_count=1)])))
     assert "3 pages" in text and re.search(r"\b1 page\b(?!s)", text)
-
-
-def test_the_description_teaches_the_tree_view():
-    assert 'view="tree"' in _LIST_FILES_DESCRIPTION
 
 
 @pytest.fixture

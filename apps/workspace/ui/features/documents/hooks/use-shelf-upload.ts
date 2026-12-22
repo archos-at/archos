@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { MAX_ENSURE_PATHS } from '@/lib/projects/folders'
 import type { FolderItem } from '../file-types'
 import { takeDroppedFiles } from '../lib/dropped-file-handover'
 import { droppedPath, filesToUpload, samePlanOutcome, type FolderUploadPlan } from '../lib/folder-upload-plan'
@@ -166,8 +167,11 @@ export function useShelfUpload({
       const { info } = target
       if (info?.truncated) toast.warning(t('workspace.dropTruncated', { count: incoming.length }))
       if (info && info.unreadable > 0) toast.warning(t('workspace.dropUnreadable', { count: info.unreadable }))
-      const { archives, rest } = takeMailArchives ? splitMailArchives(incoming) : { archives: [], rest: incoming }
-      if (takeMailArchives && archives.length > 0) takeMailArchives(archives)
+      const { archives, rest } = splitMailArchives(incoming, takeMailArchives ? undefined : refusalOf)
+      if (archives.length > 0) {
+        if (takeMailArchives) takeMailArchives(archives)
+        else toast.error(t('workspace.mailArchiveNotHere', { count: archives.length, names: archives.map((file) => file.name).join(', ') }))
+      }
       if (rest.length === 0) return
       const drop: QueuedDrop = { files: rest, folderId: target.folderId === undefined ? selectedFolderId : target.folderId }
       if (busy || queue.current.length > 0) {
@@ -179,7 +183,7 @@ export function useShelfUpload({
       setProposing(true)
       void proposeDrop(drop).finally(() => setProposing(false))
     },
-    [busy, foldersSettled, selectedFolderId, proposeDrop, takeMailArchives, t]
+    [busy, foldersSettled, selectedFolderId, proposeDrop, takeMailArchives, refusalOf, t]
   )
 
   useEffect(() => {
@@ -206,16 +210,19 @@ export function useShelfUpload({
 
   const ensureFolders = useCallback(
     async (paths: string[]): Promise<Record<string, string> | null> => {
-      if (paths.length === 0) return {}
+      const folderIdByPath: Record<string, string> = {}
       try {
-        const res = await fetch(ensureUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ parentId: base.current.folderId, paths }),
-        })
-        if (!res.ok) throw new Error(`Folders failed (${res.status})`)
-        const data = (await res.json()) as { folderIdByPath?: Record<string, string> }
-        return data.folderIdByPath ?? {}
+        for (let start = 0; start < paths.length; start += MAX_ENSURE_PATHS) {
+          const res = await fetch(ensureUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ parentId: base.current.folderId, paths: paths.slice(start, start + MAX_ENSURE_PATHS) }),
+          })
+          if (!res.ok) throw new Error(`Folders failed (${res.status})`)
+          const data = (await res.json()) as { folderIdByPath?: Record<string, string> }
+          Object.assign(folderIdByPath, data.folderIdByPath)
+        }
+        return folderIdByPath
       } catch {
         setPending(false)
         toast.error(t('folderUpload.foldersError'))

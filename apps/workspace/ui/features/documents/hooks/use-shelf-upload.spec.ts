@@ -186,6 +186,16 @@ describe('useShelfUpload — what a drop could not hand over', () => {
     expect(uploadFiles).toHaveBeenCalledTimes(1)
   })
 
+  it('names an Outlook archive where none is taken, and files the rest of the drop', async () => {
+    const uploadFiles = vi.fn(async (files: File[], _options?: UploadFilesOptions) => files.length)
+    const refusalOf = (file: File) => (file.name.endsWith('.pst') ? ('type' as never) : null)
+    const { result } = setup({ upload: { uploadFiles, refusalOf } })
+    act(() => result.current.handleUpload([pdf('postfach.pst'), pdf('a.pdf')]))
+    await flush()
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[expect.stringContaining('“postfach.pst” is an Outlook archive')]])
+    expect(filed(uploadFiles).map((file) => file.name)).toEqual(['a.pdf'])
+  })
+
   it('still says so when nothing at all could be read', async () => {
     const { result, uploadFiles } = setup()
     act(() => result.current.handleUpload([], { info: { truncated: false, unreadable: 3 } }))

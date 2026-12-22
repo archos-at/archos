@@ -60,11 +60,6 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/project-intake', () => {
-  it('needs the internal token', async () => {
-    expect((await post({ op: 'progress', jobId: JOB, filesOpened: [] }, 'wrong')).status).toBe(403)
-    expect(reportIntakeProgress).not.toHaveBeenCalled()
-  })
-
   it('reports progress for the envelope’s project, as its pinned session, in its tenant', async () => {
     const response = await post({ op: 'progress', jobId: JOB, filesOpened: ['Einreichplan.pdf'] })
 

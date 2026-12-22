@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { attachConfirmations, outstandingRules } from './rules'
 import { runBimRules, element, STOREYS } from './rules.fixtures'

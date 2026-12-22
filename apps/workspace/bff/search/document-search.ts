@@ -39,6 +39,8 @@ import {
 import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
+import { countDocumentsStillReading, listDocumentNameWords, reachesPlanNumbers } from './first-steps-repository'
+import { correctedText, initialsOf } from './spelling'
 
 const CONTENT_FILES_PER_COLLECTION = 20
 const CONTENT_CANDIDATES = 200
@@ -323,7 +325,7 @@ async function searchDocuments(
   page: { limit: number; offset: number; nearProjectId?: string },
   withFacets: boolean,
   resolved: ResolvedSearchText | null = null
-): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; withoutDetails: number | null; contentPartial: boolean; contentMs: number }> {
+): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; withoutDetails: number | null; contentPartial: boolean; contentFailed?: boolean; contentMs: number }> {
   const missingCount = withFacets ? countDocumentsWithoutDetails(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
   missingCount.catch(() => undefined)
   if (!documents) {
@@ -407,6 +409,7 @@ async function searchDocuments(
     facets: counts ? labelFacets(reach, counts, Object.keys(FACET_KEYS) as SearchFacetDimension[], people) : null,
     withoutDetails: await missingCount,
     contentPartial: content.partial,
+    contentFailed: content.hits === null,
     contentMs: content.ms,
   }
 }
@@ -424,6 +427,37 @@ function sectionOf<T extends SearchResponse['sections'][SearchKind]>(
     nextCursor: next < result.total && next <= SEARCH_OFFSET_MAX ? encodeSearchCursor(kind, next) : null,
     ...(result.olderHidden ? { olderHidden: true } : {}),
   } as NonNullable<T>
+}
+
+async function stillReadingOrUnknown(reach: SearchReach, includeArchived: boolean): Promise<number | null> {
+  try {
+    return await countDocumentsStillReading(reach, includeArchived)
+  } catch (error) {
+    console.warn('[search] could not count the documents still being read', error)
+    return null
+  }
+}
+
+async function planNumbersKnown(reach: SearchReach, includeArchived: boolean): Promise<boolean> {
+  try {
+    return await reachesPlanNumbers(reach, includeArchived)
+  } catch (error) {
+    console.warn('[search] could not tell whether the documents carry plan numbers', error)
+    return false
+  }
+}
+
+async function suggestedText(reach: SearchReach, text: string, filters: DocumentFilters, kinds: readonly SearchKind[]): Promise<string | null> {
+  const initials = initialsOf(text)
+  if (initials.length === 0) return null
+  const names = [...(await listDocumentNameWords(reach, filters, initials)), ...reach.projects.flatMap(({ project }) => project.name.split(/\s+/))]
+  const suggestion = correctedText(text, names)
+  if (!suggestion) return null
+  if (kinds.includes('project') && searchProjects(reach, suggestion, { limit: 1, offset: 0 }).total > 0) return suggestion
+  if (!kinds.includes('document')) return null
+  const query: DocumentQuery = { filters, text: { text: suggestion, contentKeys: [] }, citedBy: null, citing: null }
+  const { total } = await searchDocumentPage(reach, query, { sort: 'relevance', dir: 'desc', limit: 1, offset: 0 })
+  return total > 0 ? suggestion : null
 }
 
 export interface SearchTiming {
@@ -457,11 +491,13 @@ export async function runTimedSearch(
   const searched = kinds.filter((kind) => !setAside[kind])
   const documents = searched.includes('document') || searched.includes('annotation') ? await structuredQuery(reach, body.filters ?? {}) : null
 
+  const reading = offset === 0 && searched.includes('document') ? stillReadingOrUnknown(reach, body.filters?.includeArchived === true) : Promise.resolve(0)
   const freshness = refreshStaleShelves(reach.organizationId, reachShelves(reach))
   const sections: SearchResponse['sections'] = {}
   let facets: SearchResponse['facets'] = null
   let withoutDetails: number | null = null
   let contentPartial = false
+  let contentFailed = false
   let contentMs = 0
   await Promise.all(
     searched.map(async (kind) => {
@@ -471,6 +507,7 @@ export async function runTimedSearch(
         facets = found.facets
         withoutDetails = found.withoutDetails
         contentPartial = found.contentPartial
+        contentFailed = found.contentFailed === true
         contentMs = found.contentMs
         return
       }
@@ -489,14 +526,24 @@ export async function runTimedSearch(
       }
     })
   )
+  const nothing = Object.values(sections).every((section) => section.total === 0 && !section.olderHidden)
+  const emptyAnswer = text !== null && offset === 0 && nothing
+  const [suggestion, planNumbers] = await Promise.all([
+    emptyAnswer && !resolved?.parts.length ? suggestedText(reach, text, body.filters ?? {}, searched) : null,
+    emptyAnswer && searched.includes('document') ? planNumbersKnown(reach, body.filters?.includeArchived === true) : null,
+  ])
   const response: SearchResponse = {
     scope,
     setAside,
     sections,
     facets,
     withoutDetails,
+    stillReading: await reading,
+    ...(suggestion ? { suggestion } : {}),
+    ...(planNumbers === null ? {} : { planNumbersKnown: planNumbers }),
     building: (await freshness).building,
     contentPartial,
+    ...(contentFailed ? { contentFailed } : {}),
     ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),
   }
   const totalMs = performance.now() - started

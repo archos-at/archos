@@ -1,29 +1,13 @@
 # Project mail to production: the owner's runbook
 
-## Prod: one promotion (owner decision, 2026-11-14)
+Project mail is live for every office since 2026-11-14. The commands below run in
+`deploy/pulumi` and use:
 
-**After the job is green, gates included:**
-
-1. The owner switches `inbound-mail` on in WorkOS Production for all
-   organizations (§9). Not before: until then the frontend shows no address,
-   so no address exists that could bounce while subaddressing is still being
-   switched on. **Done 2026-11-14.**
-2. `kubectl -n grid rollout status deploy/clamav --timeout=30m` (§6's checks).
-   Not ready after that: freshclam's log, §6.
-3. A test-office address into the `production` environment's secret
-   `INBOUND_MAIL_TEST_ADDRESS` (GitHub → Settings → Environments), so the next
-   deploy runs G3; or run `signed --run` by hand now (§8's shell).
-4. The gates no deploy can run, on the live system: G0's test mail, G1, G2,
-   G5, G6's verdicts, G9 (§8, Phase B), recorded in `kubernetes.md` §3c. B1's
-   check of the Worker's `LANDING_URL`.
-
-**If the job fails:** at the forwards' preview guard, the shared address is not
-verified (click its mail, re-run). At the subaddressing step, B2 has happened:
-leave the WorkOS flag off, set `inboundMailPaused: "true"` (or
-`inboundMailEnabled: "false"`) and decide D1 again; never onboard the apex.
-At a gate, the summary names the check; leave the flag off until it is green.
-Rollback, fastest first: the WorkOS flag off, then the pause, then
-`inboundMailEnabled: "false"` (§10).
+```bash
+P=$(sed -n 's/^name: *//p' Pulumi.yaml)
+ENV=$(awk '/^environment:/{getline; sub(/^ *- */,""); print; exit}' Pulumi.prod.yaml)
+STACK="matthiasbigl/$P/prod"
+```
 
 ## 4. Cloudflare: what Pulumi cannot do for you
 
@@ -46,8 +30,7 @@ echo "$KEY_ID"                         # note it for the record of runs; it is n
 
 ## 8. The launch gates, as a test protocol
 
-Set up once, in the shell of §3 (in `deploy/pulumi`, with `P`, `ENV` and `STACK`
-set), and close it afterwards:
+Set up once, in the shell above, and close it afterwards:
 
 ```bash
 export CLOUDFLARE_API_TOKEN=<the read-only token of §4>
@@ -112,8 +95,8 @@ its MX at Cloudflare.
    On path (b), if the domain cutover has not given `archos.tech` a `dnsDmarc`
    yet, the zone is then without DMARC: set it there first if it should stay.
 3. Dashboard: remove the subdomain under Email Routing → Settings (its MX and
-   TXT go with it); `PATCH …/email/routing` with `{"support_subaddress":false}`
-   (the call of §7) if nothing else in the zone uses it; delete the destination
+   TXT go with it); `PATCH https://api.cloudflare.com/client/v4/zones/<zone id>/email/routing`
+   with `{"support_subaddress":false}` if nothing else in the zone uses it; delete the destination
    address if no other rule forwards to it.
 4. Remove the token's added scopes; downgrade Workers Paid if nothing else needs it.
 5. Data stays until its retention sweeps erase it. Reversing migration 0196

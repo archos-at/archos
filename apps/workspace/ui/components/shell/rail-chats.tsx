@@ -52,7 +52,7 @@ export function useRailChats(): RailChats | null {
 
 const ROW = 'relative flex h-8 min-w-0 items-center gap-2 rounded-control px-3 text-[13px] transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:h-11'
 
-const QUIET = 'text-subtle hover:text-foreground text-meta flex items-center gap-1 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
+const QUIET = 'text-muted-foreground hover:text-foreground text-meta flex items-center gap-1 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
 
 export const RECENT_CHATS_COLLAPSED_STORAGE_KEY = 'sidebar.recent-chats.collapsed'
 

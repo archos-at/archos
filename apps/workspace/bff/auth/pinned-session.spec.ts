@@ -13,7 +13,7 @@ import { lookupSubjectMembership, resolveSubjectMembership } from '@/lib/authz/p
 import { enabledFlagsForOrganization } from '@/lib/workos/feature-flags'
 import { resolvePerson } from './person'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict, stillMember } from './pinned-session'
+import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict, membershipNow } from './pinned-session'
 
 const requester = { userId: 'user_owner', email: 'owner@example.test', organizationId: 'org_1' }
 
@@ -119,17 +119,17 @@ describe('resolvePinnedRequesterSessionStrict', () => {
   })
 })
 
-describe('stillMember', () => {
+describe('membershipNow', () => {
   const session = requester as AuthorizedSession
 
-  it('says no only when WorkOS said the person left', async () => {
-    expect(await stillMember(session)).toBe(true)
+  it('says left only when WorkOS said so', async () => {
+    expect(await membershipNow(session)).toBe('member')
     vi.mocked(lookupSubjectMembership).mockResolvedValueOnce(null)
-    expect(await stillMember(session)).toBe(false)
+    expect(await membershipNow(session)).toBe('left')
   })
 
-  it('lets an open stream go on when WorkOS could not be asked', async () => {
+  it('does not pass for a member when WorkOS could not be asked', async () => {
     vi.mocked(lookupSubjectMembership).mockRejectedValueOnce(new Error('workos 503'))
-    expect(await stillMember(session)).toBe(true)
+    expect(await membershipNow(session)).toBe('unknown')
   })
 })

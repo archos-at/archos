@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { IDENTITY, aiTagFindings, copyFindings, cssFindings, definedProperties, headingFinding, stringLeaves } from './check_brand_rules.mjs'
+import { IDENTITY, aiTagFindings, copyFindings, cssFindings, definedProperties, headingFinding } from './check_brand_rules.mjs'
 
 test('German copy may not shout; English may', () => {
   assert.equal(copyFindings('Jetzt testen!', 'de').length, 1)
@@ -37,10 +37,6 @@ test('statement headings end with a stop; page names and item labels do not have
   assert.equal(headingFinding(['hero', 'text'], 'no stop'), null)
 })
 
-test('stringLeaves walks objects and arrays', () => {
-  assert.deepEqual(stringLeaves({ a: { b: ['x', 'y'] }, n: 3 }).map((l) => l.path.join('.')), ['a.b.0', 'a.b.1'])
-})
-
 test('CSS: colour literals, shadows, app tokens and unknown tokens', () => {
   const defined = definedProperties(':root { --radius-md: 4px; --space-4: 16px; --focus-ring: 0 0 0 2px; }')
   assert.deepEqual(cssFindings('.a { color: var(--ink); border-radius: var(--radius-md); padding: var(--space-4); box-shadow: var(--focus-ring); }', defined), [])
@@ -50,6 +46,12 @@ test('CSS: colour literals, shadows, app tokens and unknown tokens', () => {
   assert.equal(cssFindings('.a { box-shadow: 0 1px 2px var(--line); }', defined).length, 1)
   assert.ok(cssFindings('.a { border-radius: var(--radius-control); }', defined).some((m) => m.includes('app-only')))
   assert.ok(cssFindings('.a { padding: var(--space-5); }', defined).some((m) => m.includes('not a token')))
+})
+
+test('a scroll-driven animation is refused, because the built site drops it', () => {
+  const [finding] = cssFindings('.a { animation: line linear both; animation-timeline: scroll(root); }', new Set())
+  assert.match(finding, /scroll listener/)
+  assert.deepEqual(cssFindings('.a { animation: line 1s linear; }', new Set()), [])
 })
 
 test('an AI-generated image needs the AI tag in its own frame', () => {

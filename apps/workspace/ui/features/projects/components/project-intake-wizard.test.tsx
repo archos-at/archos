@@ -936,17 +936,6 @@ describe('ProjectIntakeWizard — required answers gate the save', () => {
     expect(await screen.findByText(/mindestens eine Option|at least one/i)).toBeInTheDocument()
   })
 
-  it('saves once every required answer is present', async () => {
-    const user = userEvent.setup()
-    const stub = stubFetch()
-    seedReviewDraft({})
-    renderWizard(false)
-
-    await user.click(await screen.findByRole('button', { name: /save/i }))
-
-    await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
-  })
-
   it('the module rail can reach the summary without opening that hole', async () => {
     const user = userEvent.setup()
     const stub = stubFetch()

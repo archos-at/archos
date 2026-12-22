@@ -105,13 +105,6 @@ describe('IfcFileFacts', () => {
     expect(screen.getByText('Storeys')).toBeInTheDocument()
   })
 
-  it('renders nothing while the model is still being read', () => {
-    state.models = [model({ status: 'extracting', summary: null })]
-    const { container } = render(<IfcFileFacts documentId="doc-1" projectId="proj-1" />)
-
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('never shows another document’s model', () => {
     state.models = [model({ documentId: 'doc-2' })]
     const { container } = render(<IfcFileFacts documentId="doc-1" projectId="proj-1" />)

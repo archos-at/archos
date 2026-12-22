@@ -1,6 +1,8 @@
 import { type FC, useCallback, useId } from 'react'
 import type { AnswerCard } from '@/shared/cards/schemas'
+import { isDrawnCard } from '@/shared/cards/drawn-cards'
 import { cardKey } from '../card-decision'
+import { DrawnCard } from './drawn-card'
 import { ProjectProfilePatchCard } from './ProjectProfilePatchCard'
 import { MemoryProposalCard } from './MemoryProposalCard'
 import { OperationProposalGroup } from './OperationProposalGroup'
@@ -11,16 +13,6 @@ import { CanvasActivityCard } from './CanvasActivityCard'
 import { looksAtNothing } from '@/shared/cards/look'
 import { LookCard } from './LookCard'
 import { RevisionCompareCard } from './RevisionCompareCard'
-import { CalculationCard } from './CalculationCard'
-import { FormulaCard } from './FormulaCard'
-import { BuildingSectionCard } from '../schematics/BuildingSectionCard'
-import { StairDiagramCard } from '../schematics/StairDiagramCard'
-import { DimensionDiagramCard } from '../schematics/DimensionDiagramCard'
-import { SetbackPlanCard } from '../schematics/SetbackPlanCard'
-import { EgressDiagramCard } from '../schematics/EgressDiagramCard'
-import { DaylightIncidenceCard } from '../schematics/DaylightIncidenceCard'
-import { GuardrailCheckCard } from '../schematics/GuardrailCheckCard'
-import { FireAccessPlanCard } from '../schematics/FireAccessPlanCard'
 import { DocumentAnswerCard } from './DocumentAnswerCard'
 import { DocumentDraftCard } from './DocumentDraftCard'
 import { FileDraftCard } from './FileDraftCard'
@@ -70,160 +62,10 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
 }) => {
   const key = leafId === undefined ? cardKey(card, index) : `${cardKey(card, index)}.${leafId}`
 
-  if (card.type === 'formula') {
+  if (isDrawnCard(card)) {
     return (
       <FadeIn distance={6}>
-        <FormulaCard title={card.title} formula={card.formula} note={card.note} site_binding={card.site_binding} />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'calculation') {
-    return (
-      <FadeIn distance={6}>
-        <CalculationCard
-          title={card.title}
-          steps={card.steps ?? []}
-          limit={card.limit}
-          reference={card.reference}
-          note={card.note}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'building_section') {
-    return (
-      <FadeIn distance={6}>
-        <BuildingSectionCard
-          title={card.title}
-          storeys={card.storeys ?? []}
-          markers={card.markers}
-          reference={card.reference}
-          note={card.note}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'stair_diagram') {
-    return (
-      <FadeIn distance={6}>
-        <StairDiagramCard
-          title={card.title}
-          riser_count={card.riser_count}
-          riser_height={card.riser_height}
-          tread_depth={card.tread_depth}
-          width={card.width}
-          comfort_note={card.comfort_note}
-          reference={card.reference}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'dimension_diagram') {
-    return (
-      <FadeIn distance={6}>
-        <DimensionDiagramCard
-          title={card.title}
-          shape={card.shape}
-          dimensions={card.dimensions ?? []}
-          reference={card.reference}
-          note={card.note}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'setback_plan') {
-    return (
-      <FadeIn distance={6}>
-        <SetbackPlanCard
-          title={card.title}
-          parcel_width_m={card.parcel_width_m}
-          parcel_depth_m={card.parcel_depth_m}
-          building_width_m={card.building_width_m}
-          building_depth_m={card.building_depth_m}
-          sides={card.sides ?? []}
-          reference={card.reference}
-          parcel_area_m2={card.parcel_area_m2}
-          footprint_area_m2={card.footprint_area_m2}
-          gross_floor_area_m2={card.gross_floor_area_m2}
-          coverage={card.coverage}
-          density={card.density}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'egress_diagram') {
-    return (
-      <FadeIn distance={6}>
-        <EgressDiagramCard
-          title={card.title}
-          segments={card.segments ?? []}
-          total_length={card.total_length}
-          start_label={card.start_label}
-          exit_label={card.exit_label}
-          reference={card.reference}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'daylight_incidence') {
-    return (
-      <FadeIn distance={6}>
-        <DaylightIncidenceCard
-          title={card.title}
-          room_floor_area_m2={card.room_floor_area_m2}
-          glass_area={card.glass_area}
-          window_sill_height_m={card.window_sill_height_m}
-          window_head_height_m={card.window_head_height_m}
-          obstruction={card.obstruction}
-          reference={card.reference}
-          note={card.note}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'guardrail_check') {
-    return (
-      <FadeIn distance={6}>
-        <GuardrailCheckCard
-          title={card.title}
-          context={card.context}
-          fall_height={card.fall_height}
-          rail_height={card.rail_height}
-          max_opening={card.max_opening}
-          bottom_gap={card.bottom_gap}
-          has_horizontal_elements_in_climb_zone={card.has_horizontal_elements_in_climb_zone}
-          reference={card.reference}
-          note={card.note}
-        />
-      </FadeIn>
-    )
-  }
-
-  if (card.type === 'fire_access_plan') {
-    return (
-      <FadeIn distance={6}>
-        <FireAccessPlanCard
-          title={card.title}
-          parcel_width_m={card.parcel_width_m}
-          parcel_depth_m={card.parcel_depth_m}
-          building_width_m={card.building_width_m}
-          building_depth_m={card.building_depth_m}
-          route_width={card.route_width}
-          gate_clearance_height={card.gate_clearance_height}
-          staging_area={card.staging_area}
-          walk_distance_to_entrance={card.walk_distance_to_entrance}
-          building_class={card.building_class}
-          reference={card.reference}
-          note={card.note}
-        />
+        <DrawnCard card={card} />
       </FadeIn>
     )
   }

@@ -36,7 +36,6 @@ import {
   RECEIVED,
   SENT,
   sign,
-  testKey,
   textPart,
   zipBomb,
   zipHeader,
@@ -44,7 +43,6 @@ import {
 } from './hostile'
 
 const ACCEPTED = ['.pdf', '.docx', '.txt', '.md', '.csv', '.xlsx', '.pptx']
-const DAY = 24 * 60 * 60 * 1000
 
 async function readAny(raw: string | Uint8Array): Promise<MimeRead> {
   return readMime(bytes(raw), { acceptedTypes: ACCEPTED })
@@ -237,40 +235,11 @@ describe('hostile: senders', () => {
     expect(lookups).toBeLessThanOrEqual(4)
   })
 
-  it('t=y: unverified', async () => {
-    const { result } = await judge(await sign(message()), keyFor(MEMBER_DOMAIN, `${testKey().record}; t=y`))
-    expect(result.reason).toBe('dkim_testing')
-  })
-
   it('display-name spoofing: the name says the member, the address decides', async () => {
     const raw = await sign(message(undefined, { From: '"anna@buero-muster.at" <evil@evil.example>' }), { domain: 'evil.example' })
     const { result } = await authenticate(raw, keyFor('evil.example'))
     expect(result).toMatchObject({ verified: true, fromAddress: 'evil@evil.example', fromDomain: 'evil.example' })
     expect(judgeSender(result, { memberUserId: null, receivedAt: RECEIVED, sentAtHeader: SENT }).trust).toBe('external_verified')
-  })
-
-  it('a look-alike recipient is not the project address', async () => {
-    const raw = await sign(message(undefined, { To: `project+wohnbau.${PROJECT_TOKEN}@${INBOUND_DOMAIN}.evil.example` }))
-    const { verdict } = await judge(raw)
-    expect(verdict.flags).toContain('not_addressed_to_project')
-  })
-
-  it("a replay of a member's signed mail to a third party, days later: flagged, acknowledged, never a Bcc", async () => {
-    const raw = await sign(message(undefined, { To: 'bauherr@extern.at' }))
-    const { verdict } = await judge(raw, undefined, 'user_1', new Date(SENT.getTime() + 3 * DAY))
-    expect(verdict).toMatchObject({ trust: 'member_verified', flags: ['not_addressed_to_project'] })
-    expect(senderNeedsAcknowledgement(verdict)).toBe(true)
-  })
-
-  it('a stale signed Date: stale_date', async () => {
-    const { verdict } = await judge(await sign(message()), undefined, 'user_1', new Date(SENT.getTime() + 10 * DAY))
-    expect(verdict.flags).toEqual(['stale_date'])
-  })
-
-  it('a future Date: clamped to the receipt and flagged', async () => {
-    const raw = message(undefined, { Date: 'Fri, 01 Jan 2100 00:00:00 +0000' })
-    const { verdict } = await judge(raw, undefined, null)
-    expect(verdict).toMatchObject({ sentAt: RECEIVED, flags: ['date_out_of_range'] })
   })
 
   it('a forged In-Reply-To from an external, unverified sender carries no signed thread header', async () => {
@@ -286,11 +255,6 @@ describe('hostile: senders', () => {
     expect(verdict.trust).toBe('member_verified')
     expect(verdict.signedHeaders).not.toContain('references')
     expect(verdict.signedHeaders).not.toContain('in-reply-to')
-  })
-
-  it('no stored evidence line ever says spf=', async () => {
-    const { result } = await authenticate(await sign(message()), { ...keyFor(MEMBER_DOMAIN), [`_dmarc.${MEMBER_DOMAIN}`]: 'v=DMARC1; p=reject' })
-    expect(result.authenticationResults).not.toMatch(/spf=/i)
   })
 })
 

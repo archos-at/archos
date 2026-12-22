@@ -11,6 +11,7 @@ import { PermissionReference } from '@/features/organization/components/permissi
 import { RoleCatalog } from '@/features/organization/components/role-catalog'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageMembers } from '@/lib/authz/organizations'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import {
   listOrganizationMembersWithRoles,
   type OrganizationMemberWithRole,
@@ -71,7 +72,11 @@ export default async function OrganizationAccessPage(): Promise<JSX.Element> {
           </HorizontalScroll>
 
           <TabsContent value="people" className="mt-4">
-            <PeopleDirectory members={members} error={membersError} />
+            <PeopleDirectory
+              members={members}
+              error={membersError}
+              canInvite={hasPermission(session, ORG_PERMISSIONS.membersManage)}
+            />
           </TabsContent>
           <TabsContent value="roles" className="mt-4">
             <RoleCatalog />

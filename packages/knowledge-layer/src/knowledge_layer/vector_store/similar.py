@@ -191,14 +191,13 @@ def find_similar(
     else:
         raise LookupError("the passage is no stored chunk and carries no text to embed")
     candidates = min(MAX_CANDIDATES, max(documents * per_document * 4, documents))
-    result = store.client.query_points(
+    points = store.query(
         store.alias(scopes[0]),
-        query=query,
+        query,
         using=DENSE,
         lookup_from=lookup,
         query_filter=read.filter(CURRENT_REVISIONS, _excluded(source)),
         search_params=models.SearchParams(quantization=models.QuantizationSearchParams(rescore=True)),
         limit=candidates,
-        with_payload=True,
     )
-    return SimilarResult(group_by_document(result.points, documents, per_document), origin, len(result.points))
+    return SimilarResult(group_by_document(points, documents, per_document), origin, len(points))

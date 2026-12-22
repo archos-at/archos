@@ -9,8 +9,7 @@
  * same set. A mocked drizzle handle cannot disagree with the fixture that
  * mocked it; this can.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/search/document-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/search/document-repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */
@@ -328,6 +327,7 @@ const SORTS: CheckedSort[] = [
 describe.skipIf(!url)('the search documents SQL against Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let firstSteps: typeof import('./first-steps-repository')
   let repo: typeof import('./document-repository')
   const ids: Record<string, string> = {}
   const keyOf: Record<string, string> = {}
@@ -393,6 +393,7 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     repo = await import('./document-repository')
+    firstSteps = await import('./first-steps-repository')
     const { toSearchFacets } = await import('./facets')
     const { upsertSearchFacets } = await import('./facets-repository')
 
@@ -519,6 +520,30 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await repo.countDocumentsWithoutDetails(officeReach(), true)).toBe(2)
       const p2Only: SearchReach = { ...officeReach(), projects: officeReach().projects.slice(1), officeShelf: null }
       expect(await repo.countDocumentsWithoutDetails(p2Only, false)).toBe(0)
+    })
+
+    it('takes spellings and the count of files still being read only from what the reader may open', async () => {
+      const anyInitial = [...'abcdefghijklmnopqrstuvwxyzäöü0123456789']
+      const everyWord = (await firstSteps.listDocumentNameWords(officeReach(), {}, anyInitial)).join(' ')
+      expect((await firstSteps.listDocumentNameWords(officeReach(), {}, ['g'])).every((word) => /^g/i.test(word))).toBe(true)
+      const visible = await found(officeReach(), query())
+      const nameOf = (key: string): string => SEEDS.find((seed) => seed.key === key)!.filename
+      const wordsOf = (key: string): string[] => nameOf(key).split(/[\s_.,;:()/-]+/).filter(Boolean)
+      for (const key of visible) for (const word of wordsOf(key)) expect(everyWord).toContain(word)
+      const allowed = new Set(visible.flatMap(wordsOf))
+      const secret = SEEDS.filter((seed) => !visible.includes(seed.key) && !seed.archived).flatMap((seed) => wordsOf(seed.key)).filter((word) => word.length > 3 && !allowed.has(word))
+      expect(secret.length).toBeGreaterThan(0)
+      const words = new Set(everyWord.split(' '))
+      for (const word of secret) expect(words.has(word)).toBe(false)
+
+      const reading = visible.filter((key) => !SEEDS.find((seed) => seed.key === key)!.held && ['pending', 'processing'].includes(SEEDS.find((seed) => seed.key === key)!.status ?? ''))
+      expect(await firstSteps.countDocumentsStillReading(officeReach(), false)).toBe(reading.length)
+    })
+
+    it('knows plan numbers only where the reader reaches a document that carries one', async () => {
+      expect(await firstSteps.reachesPlanNumbers(officeReach(), false)).toBe(true)
+      const nowhere: SearchReach = { ...officeReach(), projects: [], officeShelf: null }
+      expect(await firstSteps.reachesPlanNumbers(nowhere, false)).toBe(false)
     })
 
     it('shows archived rows only when asked', async () => {

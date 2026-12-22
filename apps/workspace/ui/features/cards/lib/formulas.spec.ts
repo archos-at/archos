@@ -236,9 +236,4 @@ describe('inputs and their source values', () => {
     expect(changedInputs(source, { ...source }).size).toBe(0)
     expect([...changedInputs(source, { ...source, going: null })]).toEqual(['going'])
   })
-
-  it('is deterministic: the same inputs give the same numbers', () => {
-    const wall = cardOf(byId.get('u-value-external-wall') as FormulaCase)
-    expect(run(wall).judged).toEqual(run(wall).judged)
-  })
 })

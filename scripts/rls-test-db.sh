@@ -27,10 +27,20 @@ PORT="${RLS_TEST_PORT:-$(node -e '
 # substitution non-zero and kills the script here, so the friendly "install
 # postgresql, or set PGBIN" message below would never be the thing an operator
 # without server binaries actually sees.
+PRODUCTION_MAJOR=17  # deploy/pulumi/src/data/postgres.ts
+if [ -z "${PGBIN:-}" ] && [ -x "/usr/lib/postgresql/$PRODUCTION_MAJOR/bin/initdb" ]; then
+  PGBIN="/usr/lib/postgresql/$PRODUCTION_MAJOR/bin"
+fi
 PGBIN="${PGBIN:-$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin 2>/dev/null | sort -V | tail -1 || true)}"
 WORKDIR="$(mktemp -d)"
 PGDATA="$WORKDIR/pgdata"
 RUNTIME_PASSWORD="rls_test_pw"  # pragma: allowlist secret (throwaway cluster, destroyed on exit)
+
+if [ "${1:-}" = "--can-run" ]; then
+  rmdir "$WORKDIR"
+  [ -n "${PGBIN:-}" ] && [ -x "$PGBIN/initdb" ]
+  exit
+fi
 
 if [ -z "${PGBIN:-}" ] || [ ! -x "$PGBIN/initdb" ]; then
   echo "error: no PostgreSQL server binaries found. Install postgresql, or set PGBIN." >&2
@@ -75,7 +85,7 @@ echo "==> initialising a throwaway cluster on port $PORT"
 run_pg "'$PGBIN/initdb' -D '$PGDATA' -U postgres --auth=trust --encoding=UTF8 --locale=C" >/dev/null
 # max_connections: the batch's parallel files each pool up to DB_POOL_MAX (10);
 # past the default 100 a late file dies with 53300 "remaining connection slots".
-run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -o '-p $PORT -k $WORKDIR -c max_connections=400' -l '$PGDATA/server.log' -w start" >/dev/null
+run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -o '-p $PORT -k $WORKDIR -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -l '$PGDATA/server.log' -w start" >/dev/null
 
 # NOTICEs from the idempotent DROP ... IF EXISTS guards are expected noise.
 export PGOPTIONS="-c client_min_messages=warning"
@@ -126,11 +136,13 @@ done
 # does, with the deploy's own script. The per-migration checks further down
 # replay old migrations into fresh databases, so they get the old names back.
 RLS_RENAMES="grid_app_owner:app_owner grid_app_platform:app_platform grid_app_rw:app_rw"
-OWNER=grid_app_owner  # the schema owner's current name, for the helpers below
+OWNER=grid_app_owner  # the schema owner's and the runtime role's current names, for the helpers below
+RUNTIME=grid_app_rw
 rename_rls_roles() {
   PATH="$PGBIN:$PATH" PGHOST="$WORKDIR" PGPORT="$PORT" PGUSER=postgres RUNTIME_PASSWORD="$RUNTIME_PASSWORD" \
     sh "$REPO_ROOT/deploy/postgres/rename-legacy-names.sh" after-migrate >/dev/null
   OWNER=app_owner
+  RUNTIME=app_rw
 }
 restore_rls_role_names() {
   local pair
@@ -139,20 +151,24 @@ restore_rls_role_names() {
   done
   $PSQL -q -v ON_ERROR_STOP=1 -c "ALTER ROLE grid_app_rw PASSWORD '$RUNTIME_PASSWORD';"
   OWNER=grid_app_owner
+  RUNTIME=grid_app_rw
 }
 
-# The release transfer suite (rollover-to-prod, step 2) moves a country's release
-# from one deployment to another: two fresh copies of the migrated database,
-# taken before any suite writes to it, one per deployment.
-# The carry suite (ADR-0181) carries released bundles into a third, the deployment they are carried to.
-RELEASE_DATABASES="grid_app_release_source grid_app_release_target grid_app_carry_target"
-release_databases() {
-  local name
-  for name in $RELEASE_DATABASES; do
-    $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $name TEMPLATE grid_app OWNER $OWNER;"
-  done
+# Every spec file runs in its own copy of the migrated database
+# (apps/workspace/tests/test-utils/spec-database.ts), so nothing one file writes is
+# in what another reads or counts. The release suites move a country's release
+# between deployments and get a copy per deployment.
+run_specs() {
+  local app="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app"
+  TEST_DATABASE_ADMIN_URL="postgres://postgres@127.0.0.1:$PORT/postgres" \
+  TEST_DATABASE_TEMPLATE=grid_app \
+  TEST_DATABASE_URL="$app" \
+  TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_app" \
+  TEST_RELEASE_SOURCE_DATABASE_URL="$app" \
+  TEST_RELEASE_TARGET_DATABASE_URL="$app" \
+  TEST_CARRY_DATABASE_URL="$app" \
+    bun_test "$@"
 }
-RELEASE_URLS="TEST_RELEASE_SOURCE_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_release_source TEST_RELEASE_TARGET_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_release_target TEST_CARRY_DATABASE_URL=postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app_carry_target"
 
 # `bun test` takes a file only as `./path` and fails on one that does not exist,
 # so a suite named before its file lands (below) is left out here.
@@ -175,28 +191,10 @@ bun_test() {
 if [ "${1:-}" = "--only" ]; then
   shift
   rename_rls_roles
-  release_databases
   echo "==> running $* as app_rw"
-  export $RELEASE_URLS
-  TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_app" \
-    bun_test "$@"
+  run_specs "$@"
   exit 0
 fi
-
-SUITES="$REPO_ROOT/scripts/rls-test-db-suites.txt"
-run_step() {
-  local step="$1" name path specs=()
-  shift
-  while read -r name path; do
-    if [ "$name" = "$step" ]; then specs+=("$path"); fi
-  done < "$SUITES"
-  if [ "${#specs[@]}" -eq 0 ]; then
-    echo "error: $SUITES names no suite for the step '$step'" >&2
-    exit 1
-  fi
-  "$@" "${specs[@]}"
-}
 
 # Every suite here needs the same cluster and the same restricted role. The BIM
 # and memory ones are here rather than in the unit shards because every claim
@@ -205,66 +203,12 @@ run_step() {
 # cosine query — and a mocked drizzle handle cannot disagree with the fixture
 # that mocked it. (The memory suite is the one that found the semantic gate
 # reading `.rows` off a postgres-js array, which every mock had agreed with.)
-# Each step's suites are the lines of `rls-test-db-suites.txt` that name it, in
-# order. The inbound mail and mail thread suites (ADR-0137) are named there before
-# their files exist, one per package that writes one: the repository (D7, D8),
-# the sweeps (D12), the review-first ratchet (D9), append (D9), follow (D10)
-# and the archive (D11). `bun_test` leaves out a name with no file yet, and
-# `integration-suite-coverage.spec.ts` fails a spec that lands under any other
-# name, so a suite cannot arrive here unrun.
+# `integration-suite-coverage.spec.ts` fails a spec the list does not name.
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
-release_databases
-
-# Every group below that shares state with another (a territory it releases, the
-# job queue it sweeps) gets its own copy of the migrated database, taken before
-# any suite writes, and all groups run at once. Serial, they took 94 s of CI's
-# 2026-12-03 run: the batch 46 s, the six solo suites 17 s, the job-queue files
-# one at a time 24 s.
-#  - site-resolution asserts no territory holds a Gemeinde yet; the platform suite
-#    in the batch releases one (seen racing 2026-11-10).
-#  - editions-in-time, the onboarding door (ADR-0170), the synthetic country, the
-#    PDF source (ADR-0174) and the jurisdiction door each release a territory, and
-#    a release over one moved since a request was opened is a 409 by design.
-#  - release transfer and carry use their own databases (release_databases), in turn.
-#  - the job-queue, scheduler, country-pack, visibility and Papierkorb suites take and
-#    sweep whole tables, so within a shard they still run one file at a time; each of
-#    the QUEUE_SHARDS shards has its own copy. `orchestrator.integration.spec.ts`
-#    skips without a Hatchet engine.
-QUEUE_SHARDS="${RLS_QUEUE_SHARDS:-4}"
-SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source jurisdiction-door files-adoption"
-app_url() { echo "postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/$1"; }
-clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_app OWNER $OWNER;"; }
-for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done
-for shard in $(seq 1 "$QUEUE_SHARDS"); do clone_db "grid_queue_$shard"; done
-
-solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" bun_test --parallel; }
-releases() { export $RELEASE_URLS; run_step release-transfer bun_test --parallel && run_step carry bun_test --parallel; }
-queue_shard() {
-  TEST_DATABASE_URL="$(app_url "grid_queue_$1")" TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_queue_$1" \
-    run_step one-at-a-time bun_test --isolate --shard="$1/$QUEUE_SHARDS"
-}
-batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch bun_test --parallel; }
-
-STEP_LOGS="$WORKDIR/steps"
-mkdir -p "$STEP_LOGS"
-groups=()
-start_group() { ("${@:2}") >"$STEP_LOGS/$1.log" 2>&1 & groups+=("$!:$1"); }
-start_group batch batch
-for step in $SOLO_STEPS; do start_group "$step" solo "$step"; done
-start_group releases releases
-for shard in $(seq 1 "$QUEUE_SHARDS"); do start_group "queue-$shard" queue_shard "$shard"; done
-echo "==> running ${#groups[@]} groups of suites at once as app_rw, each in its own database"
-failed=()
-for group in "${groups[@]}"; do
-  if ! wait "${group%%:*}"; then failed+=("${group#*:}"); fi
-  echo "==> ${group#*:}"
-  cat "$STEP_LOGS/${group#*:}.log"
-done
-if [ "${#failed[@]}" -gt 0 ]; then
-  echo "error: these groups failed: ${failed[*]}" >&2
-  exit 1
-fi
+mapfile -t specs < <(awk '$1 == "run" { print $2 }' "$REPO_ROOT/scripts/rls-test-db-suites.txt")
+echo "==> running ${#specs[@]} suites as app_rw, each in its own copy of the database"
+run_specs --parallel "${specs[@]}"
 
 # A function, a table and a view created by a superuser (a restore, a hand-run
 # script) are what made `ALTER FUNCTION … RENAME` in migration 0190 fail on
@@ -415,6 +359,7 @@ run_backfill_twice() {
     echo "$second" >&2; echo "FAIL: backfill $2 is not idempotent on $1" >&2; exit 1
   }
 }
+runtime_in() { PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U "$RUNTIME" -d "$1" "${@:2}"; }
 sql_in() { $PGBIN/psql -h "$WORKDIR" -p "$PORT" -U "$OWNER" -d "$1" -v ON_ERROR_STOP=1 -q >/dev/null; }
 check_in() {
   local got
@@ -424,6 +369,7 @@ check_in() {
     echo "  query: $2" >&2
     echo "  got:   $got" >&2
     echo "  want:  $3" >&2
+    echo "  on $("$PGBIN/postgres" --version), production runs $PRODUCTION_MAJOR; PostgreSQL 18 also lists every NOT NULL in pg_constraint (contype 'n')" >&2
     exit 1
   fi
 }
@@ -1157,7 +1103,7 @@ refused_in grid_pshelf "$P146, NULL, 'archiv', 'file_operation', '{\"operation\"
 check_in grid_pshelf "SELECT pg_get_expr(polqual, polrelid) LIKE '%project_id IS NULL%' FROM pg_policy WHERE polname = 'grid_tenant_isolation' AND polrelid = 'proposed_changes'::regclass" "t" "0146 re-secures proposed_changes with the Büroablage arm"
 check_in grid_pshelf "SELECT count(*) FROM pg_policy WHERE polrelid = 'proposed_changes'::regclass" "1" "proposed_changes keeps exactly one policy"
 # The runtime role, inside one tenant: its own Büroablage proposal, not the other organization's.
-RW146=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_pshelf -qtA \
+RW146=$(runtime_in grid_pshelf -qtA \
   -c "SET grid.organization_id = 'org_0146'" \
   -c "SELECT string_agg(id::text, ',' ORDER BY id) FROM proposed_changes WHERE scope = 'archiv'")
 if [ "$RW146" != "c2c2c2c2-0000-4000-8000-000000000146" ]; then
@@ -1577,7 +1523,7 @@ check_in grid_revnames "SELECT (to_regclass('document_revision_announcements') I
 check_in grid_revnames "SELECT count(*) FROM document_revision_announcements" "2" "0165 keeps the announcements"
 check_in grid_revnames "SELECT string_agg(conname, ',' ORDER BY conname) FROM pg_constraint WHERE conrelid = 'document_revision_announcements'::regclass AND contype <> 'n'" "document_revision_announcements_document_fkey,document_revision_announcements_pk" "0165 renames the key and the foreign key"
 check_in grid_revnames "SELECT relrowsecurity::text || ':' || (SELECT count(*) FROM pg_policy WHERE polrelid = 'document_revision_announcements'::regclass)::text FROM pg_class WHERE relname = 'document_revision_announcements'" "true:1" "the renamed table is secured by exactly one policy"
-RW164=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_revnames -qtA \
+RW164=$(runtime_in grid_revnames -qtA \
   -c "SET grid.organization_id = 'org_0165'" \
   -c "SELECT count(*) FROM document_revision_announcements")
 if [ "$RW164" != "1" ]; then
@@ -1854,7 +1800,7 @@ VALUES ('org_0176', NULL, 'organization', 'operation',
         '{"operation":"organization-memory-create","input":{"body":{"content":"x"}},"summary":"again"}', 'piloti', 'user_1', 'conv_0176');
 SQL
 check_in grid_orgop "SELECT count(*) FROM proposed_changes WHERE scope = 'organization' AND origin_conversation_id = 'conv_0176'" "2" "a decided proposal frees its call, and a repeat in no conversation is not folded"
-RW174=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_orgop -qtA \
+RW174=$(runtime_in grid_orgop -qtA \
   -c "SET grid.organization_id = 'org_other_0176'" \
   -c "SELECT count(*) FROM proposed_changes WHERE scope = 'organization'")
 if [ "$RW174" != "0" ]; then
@@ -1925,7 +1871,7 @@ refused_in grid_asks "$PA177, 'failed', '', now())" "piloti_asks_reason_length" 
 refused_in grid_asks "$PA177, 'completed', NULL, NULL)" "piloti_asks_ended_when_terminal" "a completed ask without its end"
 refused_in grid_asks "$PA177, 'working', NULL, now())" "piloti_asks_ended_when_terminal" "a running ask with an end"
 refused_in grid_asks "INSERT INTO piloti_asks (id, organization_id, conversation_id, requested_by) VALUES (gen_random_uuid(), 'org_0178_a', 'conv_0178_b', 'user_1')" "piloti_asks_conversation_fkey" "an ask on another organization's conversation"
-RW177=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_asks -qtA \
+RW177=$(runtime_in grid_asks -qtA \
   -c "SET grid.organization_id = 'org_0178_a'" \
   -c "SELECT string_agg(id::text, ',') FROM piloti_asks")
 if [ "$RW177" != "a1a1a1a1-0000-4000-8000-000000000177" ]; then
@@ -1975,14 +1921,14 @@ refused_in grid_foldercards "UPDATE folder_cards SET status = 'building' WHERE o
 refused_in grid_foldercards "$FC180) VALUES ('org_0180_a', 'f3f3f3f3-0000-4000-8000-000000000180', 'office_shelf', 'archiv_org_0180_a', 'h')" "folder_cards_folder_fkey" "a card on another organization's folder"
 refused_in grid_foldercards "$FC180) VALUES ('org_0180_b', 'f3f3f3f3-0000-4000-8000-000000000180', 'project', 'archiv_org_0180_b', 'h')" "folder_cards_folder_fkey" "a card on the wrong shelf"
 refused_in grid_foldercards "$FC180) VALUES ('org_0180_a', 'f1f1f1f1-0000-4000-8000-000000000180', 'office_shelf', 'archiv_org_0180_a', 'h')" "folder_cards_folder_key" "a second card for one folder"
-RW180=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_foldercards -qtA \
+RW180=$(runtime_in grid_foldercards -qtA \
   -c "SET grid.organization_id = 'org_0180_a'" \
   -c "SELECT string_agg(organization_id, ',') FROM folder_cards")
 if [ "$RW180" != "org_0180_a" ]; then
   echo "MIGRATION ASSERTION FAILED on grid_foldercards: the runtime role saw cards that are not its organization's (got: $RW180)" >&2
   exit 1
 fi
-RWUP180=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_foldercards -qtA \
+RWUP180=$(runtime_in grid_foldercards -qtA \
   -c "SET grid.organization_id = 'org_0180_a'" \
   -c "WITH u AS (UPDATE folder_cards SET collection = 'x' WHERE organization_id = 'org_0180_b' RETURNING 1) SELECT count(*) FROM u")
 if [ "$RWUP180" != "0" ]; then
@@ -2019,14 +1965,14 @@ SQL
 check_in grid_officeconv "SELECT count(*) FROM office_conventions WHERE conventions IS NULL" "1" "0181: a row may wait for its first refresh"
 refused_in grid_officeconv "UPDATE office_conventions SET source_fingerprint = NULL WHERE organization_id = 'org_0181_a'" "office_conventions_computed_together" "conventions without their fingerprint"
 refused_in grid_officeconv "UPDATE office_conventions SET conventions = '{}'::jsonb WHERE organization_id = 'org_0181_c'" "office_conventions_computed_together" "conventions without when they were computed"
-RW181=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_officeconv -qtA \
+RW181=$(runtime_in grid_officeconv -qtA \
   -c "SET grid.organization_id = 'org_0181_a'" \
   -c "SELECT string_agg(organization_id, ',') FROM office_conventions")
 if [ "$RW181" != "org_0181_a" ]; then
   echo "MIGRATION ASSERTION FAILED on grid_officeconv: the runtime role saw conventions that are not its organization's (got: $RW181)" >&2
   exit 1
 fi
-RWUP181=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_officeconv -qtA \
+RWUP181=$(runtime_in grid_officeconv -qtA \
   -c "SET grid.organization_id = 'org_0181_a'" \
   -c "WITH u AS (UPDATE office_conventions SET refresh_requested_at = now() WHERE organization_id = 'org_0181_b' RETURNING 1) SELECT count(*) FROM u")
 if [ "$RWUP181" != "0" ]; then
@@ -2058,14 +2004,14 @@ check_in grid_officedec "SELECT count(*) FROM office_convention_decisions" "2" "
 refused_in grid_officedec "INSERT INTO office_convention_decisions (organization_id, line_key, decision, line, decided_by) VALUES ('org_0182_a', 'folder:behoerde', 'declined', '{}'::jsonb, 'u')" "office_convention_decisions_pkey" "a second decision on one line"
 refused_in grid_officedec "INSERT INTO office_convention_decisions (organization_id, line_key, decision, line, decided_by) VALUES ('org_0182_a', 'x', 'maybe', '{}'::jsonb, 'u')" "office_convention_decisions_decision_known" "a decision that is neither confirmed nor declined"
 refused_in grid_officedec "INSERT INTO office_convention_decisions (organization_id, line_key, decision, line, decided_by) VALUES ('org_0182_a', 'y', 'confirmed', '[]'::jsonb, 'u')" "office_convention_decisions_line_object" "a line that is not an object"
-RW182=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_officedec -qtA \
+RW182=$(runtime_in grid_officedec -qtA \
   -c "SET grid.organization_id = 'org_0182_a'" \
   -c "SELECT string_agg(organization_id, ',') FROM office_convention_decisions")
 if [ "$RW182" != "org_0182_a" ]; then
   echo "MIGRATION ASSERTION FAILED on grid_officedec: the runtime role saw decisions that are not its organization's (got: $RW182)" >&2
   exit 1
 fi
-RWUP182=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d grid_officedec -qtA \
+RWUP182=$(runtime_in grid_officedec -qtA \
   -c "SET grid.organization_id = 'org_0182_a'" \
   -c "WITH u AS (UPDATE office_convention_decisions SET decision = 'declined' WHERE organization_id = 'org_0182_b' RETURNING 1) SELECT count(*) FROM u")
 if [ "$RWUP182" != "0" ]; then
@@ -2445,7 +2391,7 @@ check_in agents_0189 "SELECT count(*) FROM pg_indexes WHERE indexname ~ '^idx_pi
 check_in agents_0189 "SELECT count(*) FROM pg_indexes WHERE indexname IN ('idx_agent_wakes_document_annotation_created', 'idx_agent_changes_origin', 'idx_agent_asks_conversation')" "3" "0189 renames the indexes by prefix"
 refused_in agents_0189 "INSERT INTO agent_asks (id, organization_id, conversation_id, requested_by, state, ended_at) VALUES (gen_random_uuid(), 'org_0189_a', 'conv_0189_a', 'user_1', 'working', now())" "agent_asks_ended_when_terminal" "a running ask with an end, after the rename"
 check_in agents_0189 "SELECT relrowsecurity FROM pg_class WHERE relname = 'agent_asks'" "t" "0189 keeps row-level security on"
-RW189=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d agents_0189 -qtA -v ON_ERROR_STOP=1 \
+RW189=$(runtime_in agents_0189 -qtA -v ON_ERROR_STOP=1 \
   -c "SET grid.organization_id = 'org_0189_a'" \
   -c "INSERT INTO piloti_asks (id, organization_id, conversation_id, requested_by) VALUES ('c1c1c1c1-0000-4000-8000-000000000189', 'org_0189_a', 'conv_0189_a', 'user_1')" \
   -c "SELECT string_agg(id::text, ',' ORDER BY id) FROM piloti_asks")
@@ -2486,7 +2432,7 @@ check_in functions_0190 "$CALLS_OLD_0190" "0" "0190 leaves no body calling a gri
 check_in functions_0190 "SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('secure_table', 'current_org', 'legal_hold_blocks', 'refuse_held_delete', 'uuid_or_null')" "5" "0190 names the functions without the brand"
 check_in functions_0190 "SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('grid_refuse_held_delete', 'grid_refuse_insert_into_closed_project')" "0" "0190 leaves no wrapper for a trigger function"
 check_in functions_0190 "SELECT has_function_privilege('grid_app_rw', 'secure_table(text, text)', 'EXECUTE')::text || ',' || has_function_privilege('grid_app_rw', 'grid_secure_table(text, text)', 'EXECUTE')::text" "false,false" "secure_table stays closed to the runtime role under both names"
-RW190=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d functions_0190 -qtA -v ON_ERROR_STOP=1 \
+RW190=$(runtime_in functions_0190 -qtA -v ON_ERROR_STOP=1 \
   -c "SET grid.organization_id = 'org_0190'" \
   -c "SELECT current_org() || ',' || grid_current_org() || ',' || coalesce(uuid_or_null('x')::text, 'null') || ',' || coalesce(grid_uuid_or_null('x')::text, 'null')")
 if [ "$RW190" != "org_0190,org_0190,null,null" ]; then
@@ -2542,7 +2488,7 @@ rename_rls_roles
 check_in policies_0191 "SELECT rls_role('rw') || ',' || rls_role('platform')" "app_rw,app_platform" "after the rename rls_role() answers the new names"
 sql_in policies_0191 <<<"CREATE TABLE t_0191 (organization_id text); SELECT secure_table('t_0191', 'organization_id = current_org()');"
 check_in policies_0191 "SELECT has_table_privilege('app_rw', 't_0191', 'INSERT')::text || ',' || (SELECT count(*) FROM pg_policies WHERE tablename = 't_0191' AND policyname = 'tenant_isolation')" "true,1" "secure_table grants to app_rw and installs one tenant_isolation after the rename"
-RW191=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d policies_0191 -qtA -v ON_ERROR_STOP=1 \
+RW191=$(runtime_in policies_0191 -qtA -v ON_ERROR_STOP=1 \
   -c "BEGIN" -c "SET LOCAL ROLE app_platform" -c "DELETE FROM document_access_log" -c "SELECT current_user" -c "COMMIT")
 check_in policies_0191 "SELECT count(*) FROM document_access_log" "0" "the platform role deleted the log row under its new name"
 if [ "$RW191" != "app_platform" ]; then
@@ -2895,7 +2841,7 @@ refused_in inbound_0196 "UPDATE mail_thread_message_ids SET thread_id = 'ec00000
 # The runtime role answers to its deployed name, so rename the roles as the deploy does.
 rename_rls_roles
 for table in inbound_mail_addresses inbound_mails inbound_mail_parts inbound_mail_decisions mail_threads mail_thread_entries mail_thread_entry_attachments mail_thread_message_ids mail_thread_follows; do
-  seen=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d inbound_0196 -qtA \
+  seen=$(runtime_in inbound_0196 -qtA \
     -c "SET grid.organization_id = 'org_0184_b'" \
     -c "SELECT coalesce(string_agg(DISTINCT organization_id, ','), '') FROM $table")
   if [ "$seen" != "org_0184_b" ]; then
@@ -2904,7 +2850,7 @@ for table in inbound_mail_addresses inbound_mails inbound_mail_parts inbound_mai
   fi
 done
 for table in inbound_mail_addresses inbound_mails inbound_mail_parts inbound_mail_decisions mail_threads mail_thread_entries mail_thread_entry_attachments mail_thread_follows; do
-  if out=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d inbound_0196 -qtA -v ON_ERROR_STOP=1 \
+  if out=$(runtime_in inbound_0196 -qtA -v ON_ERROR_STOP=1 \
       -c "SET grid.organization_id = 'org_0184_b'" -c "DELETE FROM $table WHERE organization_id = 'org_0184_b'" 2>&1); then
     echo "MIGRATION ASSERTION FAILED on inbound_0196: the runtime role deleted from $table" >&2
     exit 1
@@ -2914,7 +2860,7 @@ for table in inbound_mail_addresses inbound_mails inbound_mail_parts inbound_mai
     exit 1
   fi
 done
-RWINS184=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d inbound_0196 -qtA \
+RWINS184=$(runtime_in inbound_0196 -qtA \
   -c "SET grid.organization_id = 'org_0184_a'" \
   -c "INSERT INTO mail_thread_follows (organization_id, project_id, thread_id, user_id, expires_at) VALUES ('org_0184_b', 'b0000000-0000-4000-8000-000000000184', 'eb000000-0000-4000-8000-000000000184', '$U184_A1', now() + interval '1 day')" 2>&1 || true)
 if ! grep -q "row-level security" <<<"$RWINS184"; then
@@ -3197,26 +3143,26 @@ sql_in sender_0197 <<<"$ENTRY194, '$M1', now(), now(), 'h2', 'member_verified', 
 # Tenancy: the composite key, the runtime role's row-level security, and the platform role.
 refused_in sender_0197 "$DEC194 (gen_random_uuid(), 'org_0197_a', '$P194', '$MB', '3c000000-0000-4000-8000-000000000194', 'file', '$W194', 'sender', '', 'B.pdf', NULL, NULL, false, false, false)" "inbound_mail_decisions_part_fkey" "a direct filing in one organization naming another's part"
 rename_rls_roles
-RW194=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d sender_0197 -qtA \
+RW194=$(runtime_in sender_0197 -qtA \
   -c "SET grid.organization_id = 'org_0197_a'" \
   -c "INSERT INTO inbound_mail_decisions (organization_id, project_id, mail_id, part_id, action, decided_by, via, folder_path, file_name) VALUES ('org_0197_b', '$PB194', '$MB', '3c000000-0000-4000-8000-000000000194', 'file', '$W194', 'sender', '', 'B.pdf')" 2>&1 || true)
 if ! grep -q "row-level security" <<<"$RW194"; then
   echo "MIGRATION ASSERTION FAILED on sender_0197: the runtime role in org_0197_a filed directly into org_0197_b ($RW194)" >&2
   exit 1
 fi
-PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d sender_0197 -qtA -v ON_ERROR_STOP=1 \
+runtime_in sender_0197 -qtA -v ON_ERROR_STOP=1 \
   -c "SET grid.organization_id = 'org_0197_a'" \
   -c "INSERT INTO inbound_mail_decisions (organization_id, project_id, mail_id, part_id, action, decided_by, via, folder_path, file_name) VALUES ('org_0197_a', '$P194', '$M9', '2a000000-0000-4000-8000-000000000194', 'file', '$W194', 'sender', '', 'Notiz')" >/dev/null 2>&1 && {
   echo "MIGRATION ASSERTION FAILED on sender_0197: a text decision without its thread was accepted" >&2
   exit 1
 }
-PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d sender_0197 -qtA -v ON_ERROR_STOP=1 \
+runtime_in sender_0197 -qtA -v ON_ERROR_STOP=1 \
   -c "SET grid.organization_id = 'org_0197_a'" \
   -c "INSERT INTO inbound_mail_decisions (organization_id, project_id, mail_id, part_id, action, decided_by, via, folder_path, file_name, thread_action, message_text) VALUES ('org_0197_a', '$P194', '$M9', '2a000000-0000-4000-8000-000000000194', 'file', '$W194', 'sender', '', 'Notiz', 'create', 'full')" >/dev/null || {
   echo "MIGRATION ASSERTION FAILED on sender_0197: the runtime role could not file a verified writer's own mail as them" >&2
   exit 1
 }
-PL194=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d sender_0197 -qtA -v ON_ERROR_STOP=1 \
+PL194=$(runtime_in sender_0197 -qtA -v ON_ERROR_STOP=1 \
   -c "\\set VERBOSITY verbose" -c "BEGIN" -c "SET LOCAL ROLE app_platform" \
   -c "$(text194 "$M2" "$T2" "$W194" sender false)" -c "COMMIT" 2>&1 || true)
 if ! grep -q "$OWN194" <<<"$PL194"; then
@@ -3303,14 +3249,14 @@ refused_in original_0198 "$E195, 'inbound', gen_random_uuid(), NULL, now(), now(
 refused_in original_0198 "$E195, 'inbound', gen_random_uuid(), NULL, now(), now(), 'h4', 'member_verified', '$U195', 'app', NULL, repeat('n', 301), NULL, NULL)" "mail_thread_entries_author_lengths" "an author name past 300 characters"
 # The runtime role, under the deploy's names: its organization's rows, and the same refusal.
 rename_rls_roles
-RW195=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d original_0198 -qtA \
+RW195=$(runtime_in original_0198 -qtA \
   -c "SET grid.organization_id = 'org_0198_b'" \
   -c "SELECT coalesce(string_agg(DISTINCT organization_id, ','), '') FROM inbound_mails WHERE original_message_id IS NOT NULL" 2>&1)
 if [ "$RW195" != "org_0198_b" ]; then
   echo "MIGRATION ASSERTION FAILED on original_0198: the runtime role in org_0198_b saw originals of '$RW195'" >&2
   exit 1
 fi
-if ! RWDUP195=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d original_0198 -qtA -v ON_ERROR_STOP=1 \
+if ! RWDUP195=$(runtime_in original_0198 -qtA -v ON_ERROR_STOP=1 \
   -c "SET grid.organization_id = 'org_0198_b'" \
   -c "$M195 VALUES ('org_0198_b', 'b0000000-0000-4000-8000-000000000195', 'ac000000-0000-4000-8000-000000000195', 'waiting', repeat('8', 64), 1, 'b', 'clean', now(), now() + interval '1 day', 'huber@ma37.wien.gv.at', NULL, NULL, NULL, 'orig-1@ma37.wien.gv.at', 'attachment', 'x@fwd.at', 'external_unverified', 'dkim_none', 'external')" 2>&1); then
   echo "MIGRATION ASSERTION FAILED on original_0198: the runtime role could not hold a second open forward of one original ($RWDUP195)" >&2
@@ -4723,14 +4669,14 @@ DELETE FROM resource_shares WHERE resource_id = 's_0261_orphan';
 SQL
 check_in aud_0261 "SELECT count(*) FROM resource_shares WHERE resource_id = 's_0261_orphan'" "0" "0261: an orphaned grant can still be swept"
 rename_rls_roles
-RW258=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d aud_0261 -qtA -v ON_ERROR_STOP=1 \
+RW258=$(runtime_in aud_0261 -qtA -v ON_ERROR_STOP=1 \
   -c "SET app.organization_id = 'org_0261'" \
   -c "INSERT INTO resource_shares (organization_id, resource_type, resource_id, subject_user_id, role, granted_by) VALUES ('org_0261', 'conversation', 's_0261_b', 'user_ina', 'viewer', 'user_owner')" 2>&1 || true)
 if ! grep -q "could not take its audience bump" <<<"$RW258"; then
   echo "MIGRATION ASSERTION FAILED on aud_0261: the runtime role granted another organization's chat without its bump ($RW258)" >&2
   exit 1
 fi
-RWOK258=$(PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U app_rw -d aud_0261 -qtA -v ON_ERROR_STOP=1 \
+RWOK258=$(runtime_in aud_0261 -qtA -v ON_ERROR_STOP=1 \
   -c "SET app.organization_id = 'org_0261'" \
   -c "INSERT INTO resource_shares (organization_id, resource_type, resource_id, subject_user_id, role, granted_by) VALUES ('org_0261', 'conversation', 's_0261', 'user_jo', 'viewer', 'user_owner')" \
   -c "SELECT audience_version FROM conversations WHERE id = 's_0261'" 2>&1 | tail -1)
@@ -4944,7 +4890,7 @@ refused_in sk_0274 "$SKILL274 ('org_0274', 'loose', 'd', 'b', 'user_a', 'user', 
 refused_in sk_0274 "$SKILL274 ('org_0274', 'site-visit', 'd', 'b', 'user_a', 'organization', NULL, NULL)" "idx_skills_org_name" "0274: a second office skill of one name"
 refused_in sk_0274 "$SKILL274 ('org_other', 'stray', 'd', 'b', 'user_a', 'project', '$P274', NULL)" "skills_project_fk" "0274: a project skill naming another organization's project"
 SEEN274() {
-  PGPASSWORD="$RUNTIME_PASSWORD" $PGBIN/psql -h 127.0.0.1 -p "$PORT" -U grid_app_rw -d sk_0274 -qtA -v ON_ERROR_STOP=1 \
+  runtime_in sk_0274 -qtA -v ON_ERROR_STOP=1 \
     -c "BEGIN" -c "SELECT set_config('app.organization_id', 'org_0274', true), set_config('app.user_id', '$1', true)" \
     -c "SELECT string_agg(scope, ',' ORDER BY scope) FROM skills" -c "COMMIT" | sed -n '2p'
 }
@@ -5367,3 +5313,38 @@ apply_in sc_0344 0344_proposal_own_shelf.down.sql
 check_in sc_0344 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'proposed_changes' AND column_name = 'own_shelf_of'" "0" "0344 down drops the record"
 check_in sc_0344 "SELECT count(*) FROM proposed_changes WHERE organization_id = 'org_0344'" "1" "0344 down keeps the proposal"
 echo "==> 0344 own-shelf record of a proposal verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0355: a chat a task, an ask or a wake opened is marked as started
+# by the agent; a person's chat and a document thread they opened are not.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0355 mark of chats the agent started, run twice and its down migration on sb_0355"
+migrate_before sb_0355 0355_conversation_started_by_agent
+sql_in sb_0355 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('dddddddd-0000-4000-8000-000000000355', 'org_0355', 'Chats 0355', 'user_1', 'proj_0355');
+INSERT INTO task_definitions (project_id, id, organization_id, title, requester_user_id, kind, plan, trigger)
+VALUES ('dddddddd-0000-4000-8000-000000000355', 'aaaaaaaa-0000-4000-8000-000000000355', 'org_0355', 'Wochencheck', 'user_1', 'agent', '{}', 'manual');
+INSERT INTO conversations (id, organization_id, created_by, job_id, subject_resource_type, subject_resource_id) VALUES
+  ('own', 'org_0355', 'user_1', NULL, NULL, NULL),
+  ('task', 'org_0355', 'user_1', 'aaaaaaaa-0000-4000-8000-000000000355', NULL, NULL),
+  ('ask', 'org_0355', 'user_1', NULL, NULL, NULL),
+  ('wake', 'org_0355', 'user_1', NULL, 'document', 'd1'),
+  ('canvas', 'org_0355', 'user_1', NULL, 'document', 'd2'),
+  ('empty', 'org_0355', 'user_1', NULL, 'document', 'd3');
+INSERT INTO agent_asks (id, organization_id, conversation_id, requested_by)
+VALUES ('bbbbbbbb-0000-4000-8000-000000000355', 'org_0355', 'ask', 'user_1');
+INSERT INTO messages (id, conversation_id, organization_id, role, content, metadata, created_at) VALUES
+  ('cccccccc-0000-4000-8000-000000000001', 'wake', 'org_0355', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-01'),
+  ('cccccccc-0000-4000-8000-000000000002', 'wake', 'org_0355', 'user', 'Und?', NULL, '2026-12-02'),
+  ('cccccccc-0000-4000-8000-000000000003', 'canvas', 'org_0355', 'user', 'Was steht hier?', NULL, '2026-12-01'),
+  ('cccccccc-0000-4000-8000-000000000004', 'canvas', 'org_0355', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-02');
+CREATE TABLE activity_0355 AS SELECT id, updated_at FROM conversations;
+SQL
+apply_in sb_0355 0355_conversation_started_by_agent.sql
+apply_in sb_0355 0355_conversation_started_by_agent.sql   # up twice: idempotent
+check_in sb_0355 "SELECT string_agg(id, ',' ORDER BY id) FROM conversations WHERE started_by_agent" "ask,task,wake" "0355 marks the chats a task, an ask or a wake opened and no other"
+check_in sb_0355 "SELECT count(*) FROM conversations c JOIN activity_0355 a USING (id) WHERE c.updated_at <> a.updated_at" "0" "0355 moves no chat up the list"
+apply_in sb_0355 0355_conversation_started_by_agent.down.sql
+check_in sb_0355 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'conversations' AND column_name = 'started_by_agent'" "0" "0355 down drops the mark"
+echo "==> 0355 mark of chats the agent started verified"

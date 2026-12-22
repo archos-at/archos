@@ -4,6 +4,7 @@ import { useChatStore } from '@/features/chat/store'
 import { useLinkedChatPending } from '../../hooks/use-chat-started'
 import { useThreadPhase } from '../../hooks/use-thread-phase'
 
+import { filesArrivedWith } from '@/features/chat/message-files'
 import type { ChatMessage } from '@/features/chat/types'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
 import { useMessageAnchor } from '@/features/collaboration/hooks/use-message-anchor'
@@ -169,6 +170,7 @@ export function useChatAreaController({
     () => (messages ?? []).filter(isDisplayableMessage),
     [messages]
   )
+  const filesByMessage = useMemo(() => filesArrivedWith(messages ?? []), [messages])
   const connectionLost = useMemo(
     () => (messages ?? []).some(isTransientConnectionError),
     [messages]
@@ -367,6 +369,7 @@ export function useChatAreaController({
 
   return {
     isAuthenticated,
+    filesByMessage,
     onSignIn,
     currentConversation,
     isStreaming,

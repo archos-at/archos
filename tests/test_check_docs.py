@@ -32,10 +32,15 @@ def test_a_docs_page_needs_a_reason_and_no_date(docs, page, belongs):
 
 
 def test_a_page_and_a_guide_have_a_size(docs):
-    assert docs.check_budget("apps/files/AGENTS.md", docs.GUIDE_BYTES) == []
-    assert docs.check_budget("apps/files/AGENTS.md", docs.GUIDE_BYTES + 1)
+    assert docs.check_budget("AGENTS.md", docs.GUIDE_BYTES) == []
+    assert docs.check_budget("AGENTS.md", docs.GUIDE_BYTES + 1)
     assert docs.check_budget("apps/files/README.md", docs.GUIDE_BYTES + 1) == []
     assert docs.check_budget("apps/files/README.md", docs.PAGE_BYTES + 1)
+
+
+def test_a_list_of_gotchas_is_refused(docs):
+    assert docs.check_workarounds("skills/x.md", "# X\n\n## Known gotchas\n")
+    assert not docs.check_workarounds("skills/x.md", "# X\n\nA gotcha in a sentence.\n")
 
 
 def test_a_link_and_a_path_must_name_something(docs):
@@ -70,6 +75,25 @@ def test_code_that_cites_an_overturned_decision_is_sent_to_its_successor(docs, t
         "ADR-0001 is no longer in force; cite ADR-0002.",
         "ADR-0009 has no row in force in docs/decisions.md.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "whole"),
+    [
+        ("# A\n\n## B\n\nwords\n", True),
+        ("# A\n\nRun:\n\n```bash\n# not a heading\n```\n", True),
+        ("# A\n\n## Restore after losing every peer\n\n## B\n\nwords\n", False),
+        ("# A\n\nwords\n\n## Restore\n", False),
+        ("# A\n\nPaste the secrets:\n\n## B\n\nwords\n", False),
+    ],
+)
+def test_a_cut_leaves_no_hole(docs, text, whole):
+    assert (docs.check_whole("docs/x.md", text) == []) is whole
+
+
+def test_only_the_root_guide_is_kept(docs):
+    assert docs.check_one_guide({"AGENTS.md", "apps/files/README.md"}) == []
+    assert docs.check_one_guide({"AGENTS.md", "apps/files/AGENTS.md"})
 
 
 def test_a_guide_without_its_bridge_is_refused(docs, tmp_path, monkeypatch):

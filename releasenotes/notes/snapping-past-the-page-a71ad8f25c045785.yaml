@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    Measuring snaps to the lines of a plan again when the drawing runs past
+    the edge of its page.

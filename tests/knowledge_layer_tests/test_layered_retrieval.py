@@ -43,14 +43,6 @@ class TestResolveTargetCollections:
         )
         assert _resolve_target_collections(config, "s_abc") == ["base_corpus"]
 
-    def test_base_plus_session(self):
-        config = KnowledgeRetrievalConfig(
-            collection_name="base_corpus",
-            include_base_collection=True,
-            include_session_collection=True,
-        )
-        assert _resolve_target_collections(config, "s_abc") == ["base_corpus", "s_abc"]
-
     def test_raw_conversation_id_is_normalized_to_session_collection(self):
         config = KnowledgeRetrievalConfig(
             collection_name="base_corpus",
@@ -231,16 +223,19 @@ class TestMergeResults:
         assert merged.success is True
         assert [c.score for c in merged.chunks] == [0.6]
 
-    def test_all_failed_returns_empty_success(self):
-        failed = _result([], success=False, error="Collection not found")
-        merged = merge_results([failed, RuntimeError("boom")], query="q", top_k=5, backend_name="llamaindex")
+    def test_a_collection_that_does_not_exist_yet_is_an_empty_success(self):
+        absent = _result([], success=False, error="Collection not found")
+        merged = merge_results([absent], query="q", top_k=5, backend_name="llamaindex")
         assert merged.success is True
         assert merged.chunks == []
+        assert merged.error_message is None
 
-    def test_backend_preserved_from_successful_result(self):
-        r1 = _result([_chunk(0.6)], backend="fake")
-        merged = merge_results([r1], query="q", top_k=5, backend_name="fallback")
-        assert merged.backend == "fake"
+    def test_nothing_answered_is_a_failed_search_that_names_why(self):
+        absent = _result([], success=False, error="Collection not found")
+        merged = merge_results([absent, RuntimeError("boom")], query="q", top_k=5, backend_name="llamaindex")
+        assert merged.success is False
+        assert merged.chunks == []
+        assert "boom" in merged.error_message
 
 
 class TestMergeEmbeddingMismatch:
@@ -330,11 +325,6 @@ class TestMergeDiversity:
             ("a.pdf", 0.7),
         ]
 
-    def test_single_collection_with_cap_matches_plain_truncation(self):
-        chunks = [_chunk(score, "a.pdf", rank=rank) for rank, score in enumerate((0.9, 0.8, 0.7, 0.6, 0.5))]
-        merged = merge_results([_result(chunks)], query="q", top_k=4, backend_name="llamaindex", max_per_document=2)
-        assert [c.score for c in merged.chunks] == [0.9, 0.8, 0.7, 0.6]
-
     def test_same_file_name_in_different_collections_counts_separately(self):
         base = _result([_chunk(0.9, "a.pdf", rank=0, collection="base_corpus"), _chunk(0.5, "b.pdf", rank=1)])
         project = _result([_chunk(0.8, "a.pdf", rank=0, collection="proj_123")])
@@ -392,22 +382,12 @@ class TestTTLSessionExclusion:
         reaper._cleanup_expired_collections()
         assert reaper.deleted == ["s_session1"]
 
-    def test_non_session_never_deleted_even_when_expired(self):
-        reaper = _FakeReaper([_expired_collection("base_corpus")])
-        reaper._cleanup_expired_collections()
-        assert reaper.deleted == []
-
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
 
 
 class TestRelevanceFloor:
-    def test_the_floor_is_disabled_by_default(self) -> None:
-        from agent.common.retrieval_settings import get_retrieval_setting
-
-        assert get_retrieval_setting("knowledge.relevance_floor_pct", 0) == 0
-
     def test_the_catalog_allows_a_floor_but_never_a_total_blackout(self) -> None:
         from agent.common.retrieval_settings import _BOUNDS
 

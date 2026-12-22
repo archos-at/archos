@@ -21,6 +21,7 @@ import {
 } from '@/adapters/api/base-knowledge-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { Button } from '@/components/ui/button'
+import { everyFieldReads } from '@/components/ui/date-input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
@@ -354,6 +355,7 @@ function SheetBody({
   const t = useTranslations(baseKnowledgeCopy)
   const router = useRouter()
   const [values, setValues] = useState<EntryValues>(entry.values)
+  const valuesSection = useRef<HTMLElement>(null)
   const [attest, setAttest] = useState({ licence: false, ai: false })
   const [removing, setRemoving] = useState(false)
   const { busy, run } = useRun(onChanged)
@@ -416,7 +418,7 @@ function SheetBody({
         busy={busy}
         run={run}
       />
-      <section className="space-y-3">
+      <section ref={valuesSection} className="space-y-3">
         <SectionLabel as="h3">{t('detail.values')}</SectionLabel>
         <EntryForm
           values={values}
@@ -442,7 +444,7 @@ function SheetBody({
         <div className="flex justify-end">
           <Button
             disabled={busy || needsAttest}
-            onClick={() => void save()}
+            onClick={() => everyFieldReads(valuesSection.current) && void save()}
             data-testid="base-knowledge-save"
           >
             {!proposed ? t('detail.save') : adding && adding.position < adding.count ? t('adding.confirmNext') : t('detail.confirm')}

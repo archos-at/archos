@@ -2,9 +2,9 @@ import { latinize } from './latinize'
 import vocabulary from './operation-search-vocabulary.json'
 
 export interface SearchableOperation {
-  name: string
-  summary: string
-  description: string
+  readonly name: string
+  readonly summary: string
+  readonly description: string
 }
 
 export const PREFIX_MATCH_MIN_LENGTH = 5
@@ -112,47 +112,45 @@ function wordsOf(text: string): string[] {
 
 export const WORD_PREFIX_MIN_LENGTH = 4
 
-interface TextIndex {
-  readonly first: string | undefined
-  readonly tokens: readonly string[]
+function wordMatches(word: string, token: string): boolean {
+  if (token === word) return true
+  if (word.length >= WORD_PREFIX_MIN_LENGTH && token.startsWith(word)) return true
+  return stemSearchWord(token) === stemSearchWord(word)
+}
+
+interface IndexedText {
+  readonly tokens: ReadonlySet<string>
   readonly stems: ReadonlySet<string>
 }
 
-function indexText(text: string): TextIndex {
-  const words = wordsOf(text)
-  return { first: words[0], tokens: [...new Set(words)], stems: new Set(words.map(stemSearchWord)) }
-}
-
-const KEPT_TEXTS = 5_000
-
-const keptTexts = new Map<string, TextIndex>()
-
-function indexOfOperationText(text: string): TextIndex {
-  const kept = keptTexts.get(text)
-  if (kept) return kept
-  if (keptTexts.size >= KEPT_TEXTS) keptTexts.clear()
-  const index = indexText(text)
-  keptTexts.set(text, index)
-  return index
-}
-
 interface IndexedOperation {
-  name: TextIndex
-  summary: TextIndex
-  description: TextIndex
+  readonly name: IndexedText
+  readonly summary: IndexedText
+  readonly description: IndexedText
+  readonly lead: string | undefined
 }
+
+function indexText(words: readonly string[]): IndexedText {
+  const tokens = new Set(words)
+  return { tokens, stems: new Set([...tokens].map(stemSearchWord)) }
+}
+
+const INDEXED = new WeakMap<SearchableOperation, IndexedOperation>()
 
 function indexOperation(op: SearchableOperation): IndexedOperation {
-  return {
-    name: indexOfOperationText(op.name),
-    summary: indexOfOperationText(op.summary),
-    description: indexOfOperationText(op.description),
-  }
+  const known = INDEXED.get(op)
+  if (known) return known
+  const summary = wordsOf(op.summary)
+  const indexed = { name: indexText(wordsOf(op.name)), summary: indexText(summary), description: indexText(wordsOf(op.description)), lead: summary[0] }
+  INDEXED.set(op, indexed)
+  return indexed
 }
 
-function contains({ tokens, stems }: TextIndex, word: string): boolean {
-  if (stems.has(stemSearchWord(word))) return true
-  return word.length >= WORD_PREFIX_MIN_LENGTH && tokens.some((token) => token.startsWith(word))
+function contains({ tokens, stems }: IndexedText, word: string): boolean {
+  if (tokens.has(word) || stems.has(stemSearchWord(word))) return true
+  if (word.length < WORD_PREFIX_MIN_LENGTH) return false
+  for (const token of tokens) if (token.startsWith(word)) return true
+  return false
 }
 
 function rarityOf(corpus: readonly IndexedOperation[]): (word: string) => number {
@@ -178,14 +176,17 @@ export function queryLineMatcher(query: string): (line: string) => boolean {
   const words = rankedWordGroups(query).flat()
   if (words.length === 0) return () => false
   return (line) => {
-    const index = indexText(line)
-    return words.some((word) => contains(index, word))
+    const indexed = indexText(wordsOf(line))
+    return words.some((word) => contains(indexed, word))
   }
 }
 
-export function nameCoverage(query: string, name: string): number {
-  const tokens = new Set(wordsOf(name))
-  return rankedWordGroups(query).filter((group) => group.some((word) => tokens.has(word))).length
+export function nameCoverageOf(query: string): (name: string) => number {
+  const groups = rankedWordGroups(query)
+  return (name) => {
+    const tokens = new Set(wordsOf(name))
+    return groups.filter((group) => group.some((word) => tokens.has(word))).length
+  }
 }
 
 export function operationScorer(
@@ -198,12 +199,12 @@ export function operationScorer(
   return (op) => {
     if (groups.length === 0) return listsAll ? 1 : 0
     const indexed = indexOperation(op)
-    const lead = indexed.summary.first === undefined ? undefined : indexText(indexed.summary.first)
+    const { lead } = indexed
     const placeOf = (word: string): number =>
       (contains(indexed.name, word) ? 3 : 0) +
       (contains(indexed.summary, word) ? 2 : 0) +
       (contains(indexed.description, word) ? 1 : 0) +
-      (lead !== undefined && contains(lead, word) ? 1 : 0)
+      (lead !== undefined && wordMatches(word, lead) ? 1 : 0)
     let total = 0
     let matched = 0
     for (const group of groups) {

@@ -18,6 +18,7 @@ vars:
 
 env:
   PYTHONPATH: packages/agent/src
+  UV_LINK_MODE: copy
 
 includes:
   repo:
@@ -68,7 +69,7 @@ tasks:
     desc: 'Full merge gate: everything CI runs. Passing here means passing in CI.'
     cmds:
       - 'SKIP={{.VERIFY_SKIP}} {{.TASK_EXE}} lint:repo'
-      - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test files:verify:if-rust'
+      - '{{.TASK_EXE}} --parallel --output=group be:verify verify:workspace verify:website verify:cms infra:types infra:test files:verify:if-rust db:test:rls:if-postgres'
 
   verify:fast:
     desc: 'The gate for what this change can break: the tiers and UI specs the diff against origin/develop reaches (-- --all for every tier, -- --dry-run for the plan)'
@@ -105,10 +106,9 @@ tasks:
       - task: cms:test
 
   setup:
-    desc: Install every toolchain this repo needs (backend venv + UI + website + infra; the file service's crates where cargo is installed)
-    env:
-      UV_LINK_MODE: copy
+    desc: 'Make this checkout whole, a fresh clone, a git worktree or one behind its lockfiles: every toolchain, the skills and the git hooks. Run it again any time'
     cmds:
+      - bash scripts/checkout.sh own
       - uv sync --group dev
       - task: workspace:install
       - task: website:install
@@ -117,3 +117,10 @@ tasks:
       - task: pkg:install
       - task: files:install:if-rust
       - task: agents:setup
+      - task: hooks:install
+
+  setup:check:
+    desc: 'Say whether this checkout is whole, naming each part that is not; changes nothing'
+    silent: true
+    cmds:
+      - bash scripts/checkout.sh check

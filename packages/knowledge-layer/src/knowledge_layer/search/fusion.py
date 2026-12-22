@@ -20,6 +20,20 @@ def _is_embedding_mismatch(value: object) -> bool:
     return isinstance(value, str) and _EMBEDDING_MISMATCH_MARKER in value.lower()
 
 
+def _absent_collection(message: str) -> bool:
+    return "collection" in message.lower() and "not found" in message.lower()
+
+
+def failure_of(result: object) -> str:
+    if isinstance(result, BaseException):
+        message = f"{type(result).__name__}: {result}"
+    elif getattr(result, "success", False):
+        return ""
+    else:
+        message = str(getattr(result, "error_message", None) or "the search gave no reason")
+    return "" if _absent_collection(message) or _is_embedding_mismatch(message) else message[:500]
+
+
 def _rank_channel(chunks) -> list:
     by_rank: dict[int, object] = {}
     for position, chunk in enumerate(chunks):
@@ -89,37 +103,40 @@ def pool_without_noise(pool, *, enabled: bool) -> tuple[object, frozenset[str]]:
     return pool.model_copy(update={"chunks": kept}), gone
 
 
+def _mismatch_of(result: object) -> str:
+    message = str(result) if isinstance(result, BaseException) else getattr(result, "error_message", None) or ""
+    return message[:500] if _is_embedding_mismatch(message) else ""
+
+
+def _sorted_results(results) -> tuple[list, list[str], list[str]]:
+    answered: list = []
+    mismatches: dict[str, None] = {}
+    failures: dict[str, None] = {}
+    for result in results:
+        if not isinstance(result, BaseException) and getattr(result, "success", False):
+            answered.append(result)
+        elif mismatch := _mismatch_of(result):
+            logger.error("Knowledge layer embedding mismatch, skipping: %s", mismatch)
+            mismatches[mismatch] = None
+        elif failure := failure_of(result):
+            logger.warning("Knowledge layer failed, skipping: %s", failure)
+            failures[failure] = None
+        else:
+            logger.debug("Knowledge layer absent, skipping: %s", result)
+    return answered, list(mismatches), list(failures)
+
+
 def merge_results(results, query: str, top_k: int, backend_name: str, max_per_document: int = _MAX_CHUNKS_PER_DOC):
     from agent.knowledge.schema import RetrievalResult
 
-    channels: list[list] = []
-    backend = backend_name
-    mismatch_errors: list[str] = []
-    for result in results:
-        if isinstance(result, Exception):
-            if _is_embedding_mismatch(result):
-                mismatch_errors.append(str(result)[:500])
-                logger.error("Knowledge layer embedding mismatch, skipping: %s", result)
-            else:
-                logger.debug("Knowledge layer raised, skipping: %s", result)
-            continue
-        if not getattr(result, "success", False):
-            message = getattr(result, "error_message", None) or ""
-            if _is_embedding_mismatch(message):
-                if message not in mismatch_errors:
-                    mismatch_errors.append(message)
-                logger.error("Knowledge layer embedding mismatch, skipping: %s", message)
-            elif "not found" in message.lower():
-                logger.debug("Knowledge layer absent, skipping: %s", message)
-            else:
-                logger.warning("Knowledge layer failed, skipping: %s", message)
-            continue
-        if result.backend:
-            backend = result.backend
-        channels.append(_rank_channel(result.chunks))
+    answered, mismatches, failures = _sorted_results(results)
+    backend = next((result.backend for result in reversed(answered) if result.backend), backend_name)
+    if not answered and (mismatches or failures):
+        detail = "; ".join([*mismatches, *failures])
+        return RetrievalResult(success=False, chunks=[], query=query, backend=backend, error_message=detail)
 
     merged_chunks = []
-    for chunk, _fused_rank, fused_score in _fuse_channels(channels):
+    for chunk, _fused_rank, fused_score in _fuse_channels([_rank_channel(result.chunks) for result in answered]):
         with suppress(Exception):
             chunk.fusion_score = fused_score
         merged_chunks.append(chunk)
@@ -127,24 +144,14 @@ def merge_results(results, query: str, top_k: int, backend_name: str, max_per_do
     merged_chunks = open_file_first(merged_chunks, max_per_document)
     merged_top_k = apply_diversity_cap(merged_chunks, top_k, max_per_document)
 
-    if mismatch_errors:
-        unique = list(dict.fromkeys(mismatch_errors))
-        detail = "; ".join(unique)
-        if not channels:
-            return RetrievalResult(success=False, chunks=[], query=query, backend=backend, error_message=detail)
-        return RetrievalResult(
-            success=True,
-            chunks=merged_top_k,
-            query=query,
-            backend=backend,
-            error_message=(
-                f"Degraded retrieval: {len(unique)} collection(s) skipped "
-                f"due to embedding mismatch ({detail}). Results cover only the "
-                "remaining collections and are incomplete."
-            ),
+    degraded = None
+    if mismatches:
+        degraded = (
+            f"Degraded retrieval: {len(mismatches)} collection(s) skipped "
+            f"due to embedding mismatch ({'; '.join(mismatches)}). Results cover only the "
+            "remaining collections and are incomplete."
         )
-
-    return RetrievalResult(success=True, chunks=merged_top_k, query=query, backend=backend)
+    return RetrievalResult(success=True, chunks=merged_top_k, query=query, backend=backend, error_message=degraded)
 
 
 def _fuse_channels(channels: list[list]) -> list[tuple]:

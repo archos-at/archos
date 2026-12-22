@@ -337,7 +337,6 @@ async def test_any_other_wire_version_is_closed_4426(harness, query):
 
 async def test_the_first_frame_is_hello_before_any_client_message(harness, monkeypatch):
     monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "on")
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -766,13 +765,6 @@ def test_a_relayed_stop_carries_shown_beside_the_message_so_an_older_owner_still
 )
 def test_the_owner_reads_the_relayed_shown_position_leniently(payload, shown):
     assert chat_registry._relayed_shown(payload) == shown
-
-
-def test_the_hello_names_the_shown_position_among_what_this_server_accepts():
-    assert "cancel_turn.shown" in ACCEPTED_CLIENT_FIELDS
-    assert CancelTurn.model_validate(
-        {"v": 2, "type": "cancel_turn", "conversation_id": CONV, "turn_id": "t1", "shown": {"seq": 1, "chars": 0}}
-    ).shown == ShownAnswer(seq=1, chars=0)
 
 
 async def test_a_colleague_s_stop_is_refused_and_the_turn_runs_on(harness):
@@ -1711,17 +1703,7 @@ def test_the_row_is_the_typed_result_in_wire_spelling():
     }
 
 
-async def test_the_hello_names_nothing_it_accepts_while_the_additive_fields_are_off(harness, monkeypatch):
-    monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "off")
-    sock = harness().connect()
-    await until(lambda: sock.frames)
-
-    assert sock.frames[0]["value"] == {"build": "abc1234"}
-
-
-async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch):
-    monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
+async def test_the_hello_names_the_canvas_fields(harness):
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -1731,12 +1713,7 @@ async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch
     assert "steer" in accepts
 
 
-@pytest.mark.parametrize(("flag", "sent"), [(None, True), ("off", False), ("on", True), ("1", True)])
-async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(persisted, monkeypatch, flag, sent):
-    if flag is None:
-        monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
-    else:
-        monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", flag)
+async def test_the_level_the_turn_ran_at_is_on_its_last_frame(persisted):
     published: list[dict] = []
 
     async def publish(_conversation_id: str, frame: dict) -> bool:
@@ -1747,14 +1724,8 @@ async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(pers
     await wire.send(RunFinishedBody(outcome="answered", result=_result(text="Fertig.", reasoning_effort="low")))
 
     [frame] = published
-    assert ("reasoning_effort" in frame["result"]) is sent
+    assert frame["result"]["reasoning_effort"] == "low"
     assert wire.replay() == published
-
-
-def test_the_level_the_turn_ran_at_is_kept_on_the_row():
-    finished = RunFinishedBody(outcome="answered", result=_result(reasoning_effort="low"))
-
-    assert turn_row_metadata(finished) == {"reasoning_effort": "low"}
 
 
 async def test_a_stopped_turn_keeps_the_level_the_asker_stated(persisted):
@@ -2599,10 +2570,6 @@ async def test_a_note_received_by_another_replica_reaches_the_owner_s_turn(harne
     assert asker_elsewhere.rejected() == []
 
 
-async def test_the_hello_offers_steering_and_the_wake_fields():
-    assert {"steer", "user_message.trigger", "user_message.if_idle"} <= set(ACCEPTED_CLIENT_FIELDS)
-
-
 async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back_a_write(harness, monkeypatch):
     from unittest.mock import MagicMock
     from unittest.mock import patch
@@ -2660,9 +2627,9 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
             return self._reply(list(messages), kwargs)
 
     model = _Deciding(script=replies)
-    agent = DeepChatHarness(deep_chat(model, [look, door]))
 
-    async def graph_turn(request, ask):
+    async def graph_turn(request, ask, model=model):
+        agent = DeepChatHarness(deep_chat(model, [look, door]))
         with (
             patch.object(SourceRegistry, "all_sources", return_value=[SourceEntry(url="https://example.com")]),
             patch("agent.core.answer_pipeline.verify_citations") as verify,
@@ -2680,9 +2647,17 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
                     yield item
         yield _finished(request, text=str(final.messages[-1].content))
 
+    # The first turn of a process loads the language model and the drawing modules: load them before the clock runs.
+    warm = ScriptedChatModel(script=[replies[0].model_copy(deep=True), AIMessage(content="Fertig.")])
+    asked = SimpleNamespace(conversation_id="warm", message_id="w", text="Markier die Tür.")
+    async for _ in graph_turn(asked, None, model=warm):
+        pass
+    ran.clear()
+
     sock = harness(graph_turn).connect()
     sock.client(type="user_message", message_id="t1", text="Markier die Tür.")
-    await until(deciding.is_set)
+    await until(lambda: deciding.is_set() or _last(sock) == "RUN_ERROR")
+    assert deciding.is_set(), sock.events()[-1]
     sock.client(type="steer", turn_id="t1", steer_id="s1", text="nicht die Tür, die Treppe")
     await until(lambda: "steer_received" in _types(sock.events()))
     steered.set()
@@ -3295,17 +3270,6 @@ async def test_a_turn_that_fails_before_it_streams_sends_answer_finished_error_o
     [sent] = await _settled_finished_events(product_events)
     assert (sent["properties"]["outcome"], sent["properties"]["error_code"]) == ("error", "workflow_error")
     assert [event for event, _ in product_events].count("answer_failed") == 1
-
-
-async def test_a_turn_with_no_result_sends_answer_finished_error_once(harness, product_events):
-    async def silent(request, ask):
-        yield TextMessageStartBody(message_id="m")
-
-    sock = harness(silent).connect()
-    sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: _last(sock) == "RUN_ERROR")
-
-    assert [sent["properties"]["outcome"] for sent in await _settled_finished_events(product_events)] == ["error"]
 
 
 async def test_a_stopped_turn_sends_answer_finished_aborted_once(harness, persisted, product_events):

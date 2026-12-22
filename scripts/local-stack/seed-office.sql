@@ -1,4 +1,4 @@
--- One project with folders, documents and waiting mails, both shelves and four more projects, for `local-stack.sh measure`.
+-- One project with folders, documents, waiting mails and a chat, both shelves and four more projects, for `local-stack.sh measure`.
 INSERT INTO user_preferences (workos_user_id, prefs)
 VALUES ('user_01LOCALANNA000000000000000', '{"tourWelcomeSeenAt": "2026-12-01T08:00:00Z", "tourProjectSeenAt": "2026-12-01T08:00:00Z"}')
 ON CONFLICT (workos_user_id) DO UPDATE SET prefs = user_preferences.prefs || EXCLUDED.prefs;
@@ -77,5 +77,24 @@ BEGIN
     INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, file_id, scan_status, scanned_at)
     SELECT office, project, mail, i, 'attachment', format('Beilage_%s_%s.pdf', nth, i), 'application/pdf', 100000 * i, repeat('b', 64), gen_random_uuid(), 'clean', now()
     FROM generate_series(1, 3) AS i;
+  END LOOP;
+END $$;
+
+DO $$
+DECLARE
+  office text := 'org_01LOCALOFFICE0000000000000';
+  chat text := 's_local_measure';
+  turn int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM conversations WHERE id = chat) THEN RETURN; END IF;
+
+  INSERT INTO conversations (id, organization_id, created_by, title, project_id)
+  SELECT chat, office, 'user_01LOCALANNA000000000000000', 'Fluchtwege', id FROM projects WHERE organization_id = office AND name = 'Messprojekt Lindengasse';
+  FOR turn IN 1..4 LOOP
+    INSERT INTO messages (conversation_id, organization_id, role, content, metadata, author_user_id, created_at)
+    VALUES
+      (chat, office, 'user', format('Welche Fluchtweglänge gilt im Fall %s?', turn), '{"messageType": "user"}', 'user_01LOCALANNA000000000000000', now() - interval '1 day' + turn * interval '1 minute'),
+      (chat, office, 'assistant', repeat(E'### Fluchtweg\n\nBis zu einem sicheren Ort sind es höchstens 40 m, gemessen entlang der Gehlinie.\n\n| Fall | Länge |\n|---|---|\n| Wohnung | 40 m |\n| Büro | 40 m |\n\n', 4),
+        '{"messageType": "agent_response", "answerMeta": {"v": 1, "kind": "direct"}}', NULL, now() - interval '1 day' + turn * interval '1 minute' + interval '20 seconds');
   END LOOP;
 END $$;

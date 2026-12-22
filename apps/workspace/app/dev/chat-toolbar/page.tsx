@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
@@ -11,7 +12,7 @@ import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
-import { markConversationMinted, markConversationOnServer } from '@/features/chat/lib/conversation-on-server'
+import { markConversationMinted, markConversationOnServer } from '@/features/chat/conversation-on-server'
 import type { ResourceAccessEntry, ResourceSharingState } from '@/lib/sharing/types'
 
 const config: AppConfig = {
@@ -19,7 +20,7 @@ const config: AppConfig = {
   fileUpload: getFileUploadConfigFromEnv(),
 }
 
-const ME = 'default-user'
+const ME = NO_SIGN_IN_USER_ID
 const CONV_ID = 'conv-toolbar-preview'
 
 const person = (userId: string, name: string) => ({

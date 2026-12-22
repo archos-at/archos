@@ -332,8 +332,12 @@ export interface SearchResponse {
   }
   facets: Partial<Record<SearchFacetDimension, FacetCount[]>> | null
   withoutDetails: number | null
+  stillReading: number | null
+  suggestion?: string
+  planNumbersKnown?: boolean
   building: string[]
   contentPartial: boolean
+  contentFailed?: boolean
   understood?: SearchUnderstood
 }
 

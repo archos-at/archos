@@ -124,25 +124,6 @@ describe('FolderUploadDialog', () => {
     expect(within(details).getByText('Keep both')).toBeInTheDocument()
   })
 
-  it('answers every row at once when the reader applies one answer to all', async () => {
-    const files = Array.from({ length: 3 }, (_, i) => pathed(`W/Plan_${i}.pdf`))
-    render(
-      <Choosing
-        input={{ files, documents: files.map((file) => doc(file.name, { folderId: 'f-w' })), folders: W, currentFolderId: null }}
-      />,
-    )
-
-    await userEvent.click(screen.getByTestId('name-conflict-apply-all'))
-    await userEvent.click(screen.getAllByTestId('name-conflict-keep_both')[1])
-
-    expect(screen.getAllByTestId('name-conflict-keep_both').map((item) => item.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'true',
-      'true',
-    ])
-    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 3 files$/)
-  })
-
   it('lists every conflict whole, with no count of the rest, and copies every path one per line', async () => {
     const files = Array.from({ length: 40 }, (_, i) => [
       pathed(`Projekt/Pläne/Einreichung/Grundriss_${i}.pdf`),
@@ -162,21 +143,6 @@ describe('FolderUploadDialog', () => {
     expect(writeText).toHaveBeenCalledWith(
       Array.from({ length: 40 }, (_, i) => `Projekt/Pläne/Einreichung/grundriss_${i}.PDF`).join('\n'),
     )
-  })
-
-  it('asks nothing when nothing already exists', () => {
-    renderDialog(
-      buildFolderUploadPlan({
-        files: [pathed('W/New.pdf')],
-        documents: [],
-        folders: [],
-        currentFolderId: null,
-      }),
-    )
-    expect(screen.queryByTestId('folder-upload-include-updates')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-upload-revisions')).not.toBeInTheDocument()
-    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
-    expect(screen.getByText('Show the file')).toBeInTheDocument()
   })
 
   it('still reports a drop that has nothing left to send', () => {
@@ -745,7 +711,10 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     expect(reasons[0]).toBe('File type not accepted: .dwg (2)')
     expect(reasons[1]).toMatch(/^1 file is larger than /)
     expect(refused).toHaveTextContent('W/CAD/a.dwg')
-    expect(refused).toHaveTextContent('W/Big.pdf')
+    const underReason = (index: number) =>
+      within(within(refused).getAllByRole('list')[index]).getAllByRole('listitem').map((row) => row.querySelector('[title]')?.getAttribute('title'))
+    expect(underReason(0)).toEqual(['W/CAD/a.dwg', 'W/CAD/b.dwg'])
+    expect(underReason(1)).toEqual(['W/Big.pdf'])
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
   })
 
@@ -765,7 +734,27 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
     expect(reasons).toEqual(['1 file is empty (0 bytes): upload the file again'])
     expect(refused).toHaveTextContent('W/Einreichung/Leer.pdf')
-    expect(refused).toHaveTextContent('Empty (0 bytes), upload it again')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
+  it('says how many files are under a folder that cannot be created, and why', () => {
+    const deep = Array.from({ length: 13 }, (_, index) => `d${index}`).join('/')
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed(`${deep}/a.pdf`), pathed(`${deep}/b.pdf`), pathed('W/nul/c.pdf'), pathed(`W/${'x'.repeat(121)}/d.pdf`)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+      })
+    )
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('4 files will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons).toEqual([
+      '2 files are more than 12 folder levels deep',
+      '1 file is in a folder with a reserved name (con, prn, aux or nul): please rename it',
+      '1 file is in a folder whose name is longer than 120 characters',
+    ])
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
   })
 

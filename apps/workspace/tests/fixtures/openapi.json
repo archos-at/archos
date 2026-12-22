@@ -7582,6 +7582,92 @@
         }
       }
     },
+    "/api/documents/{id}/pages/{page}/picture": {
+      "get": {
+        "operationId": "document-page-picture-get",
+        "summary": "Read one page of a document as a picture",
+        "description": "One page of the current file (`page`, from 1), drawn as a JPEG, as an attached resource (base64 `blob`): for a caller that shows the page. `longSide` is its longer side in pixels. 404 for a page the file does not have or that cannot be drawn. Records the access.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from document-list or workspace-search."
+            },
+            "description": "The document id, from document-list or workspace-search."
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The page, from 1."
+            },
+            "description": "The page, from 1."
+          },
+          {
+            "name": "longSide",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The picture’s longer side in pixels, 400 to 4000 (default 1600).",
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 4000
+            },
+            "description": "The picture’s longer side in pixels, 400 to 4000 (default 1600)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one page of a document as a picture",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/preview": {
       "get": {
         "operationId": "document-preview-get",
@@ -15766,7 +15852,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -16535,7 +16622,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -20919,7 +21007,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21102,7 +21191,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21613,7 +21703,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -21791,7 +21882,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -22525,7 +22617,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -23893,7 +23986,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       {
                         "type": "null"
@@ -26530,6 +26624,113 @@
         }
       }
     },
+    "/api/passages/check": {
+      "post": {
+        "operationId": "passage-check",
+        "summary": "Check that quotes stand in the documents they are taken from, and show the answer with them",
+        "description": "Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), `absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support the answer. Stores nothing.",
+        "tags": [
+          "conversations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "description": "The question that was answered, shown above the answer.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "answer": {
+                    "description": "The answer as Markdown, citing each quote by its `number` in square brackets, as in \"at least 1.20 m [1]\".",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "quotes": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "description": "The number the answer cites it by; its place in the list when left out.",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99
+                        },
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The document it is quoted from: `id` from document-list, workspace-search or document-find."
+                        },
+                        "page": {
+                          "description": "The page it stands on. Left out, the whole document is searched.",
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "quote": {
+                          "type": "string",
+                          "minLength": 4,
+                          "maxLength": 2000,
+                          "description": "The words exactly as the document prints them, in its own language; \"[...]\" for what was left out."
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "quote"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "quotes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Check that quotes stand in the documents they are taken from, and show the answer with them",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/passages/similar": {
       "post": {
         "operationId": "passage-similar-search",
@@ -27599,17 +27800,18 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "The slice; `all` (unarchived) is the default.",
+              "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits.",
               "type": "string",
               "enum": [
                 "pending",
                 "requests",
+                "news",
                 "unread",
                 "all",
                 "archived"
               ]
             },
-            "description": "The slice; `all` (unarchived) is the default."
+            "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits."
           },
           {
             "name": "type",
@@ -30707,7 +30909,6 @@
                   },
                   "due": {
                     "type": "string",
-                    "minLength": 4,
                     "maxLength": 40
                   },
                   "cadence": {
@@ -36916,6 +37117,80 @@
         }
       }
     },
+    "/api/bim/models/{modelId}/shape": {
+      "get": {
+        "operationId": "bim-model-shape-get",
+        "summary": "Read a model as the shapes it is drawn from",
+        "description": "For a caller that draws the building: one part (`part`, from 1) of its elements as triangles and edges, a gzip file in the format of model-shape-wire.ts, whose header names the storeys, each element’s GlobalId and how many parts there are. Holds no property and answers no question: ask bim-model-query. 404 for a model without shapes. Needs the ifc-models feature.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "modelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
+            },
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Which part, from 1 (the default); the first part names how many there are.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Which part, from 1 (the default); the first part names how many there are."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a model as the shapes it is drawn from",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/bim/models/{modelId}/source": {
       "get": {
         "operationId": "bim-model-source-get",
@@ -38459,6 +38734,122 @@
         "x-mcp-annotations": {
           "title": "Set a budget limit",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/invitations": {
+      "post": {
+        "operationId": "organization-colleague-invite",
+        "summary": "Invite a colleague to the office by mail, as a member of the organization",
+        "description": "Sends `email` an invitation to join the organization with `roleSlug` (`member` when left out), one the caller holds every permission of. Refused with 409 `already-member` or `already-invited`. A project role comes after they joined, with access-change `act: member-add`. Needs org:members:manage. Returns `{ invitation }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "roleSlug": {
+                    "default": "member",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "locale": {
+                    "description": "The language of the mail; the office’s own when left out.",
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "de"
+                    ]
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Invite a colleague to the office by mail, as a member of the organization",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "organization-invitation-list",
+        "summary": "List the open invitations to the organization",
+        "description": "Everyone invited to the organization who has not joined yet, with role and expiry, and `roles`, the roles the caller may give. Needs org:members:manage.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the open invitations to the organization",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false

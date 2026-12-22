@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = REPO_ROOT / "skills"
+MERGED_ROUTES = REPO_ROOT / "apps" / "workspace" / "bff" / "agent-api" / "catalog" / "merged-routes.ts"
 VALIDATOR = REPO_ROOT / "ci" / "checks" / "validate_skills.py"
 
 
@@ -26,6 +28,21 @@ def test_agent_skills_are_valid():
     validator = _load_validator()
     report = validator.validate_roots([SKILLS_ROOT])
     assert report.errors == [], "skill validation errors:\n" + "\n".join(report.errors)
+
+
+def test_skills_name_operations_the_agent_door_still_answers():
+    source = MERGED_ROUTES.read_text(encoding="utf-8").partition("MERGED_ROUTES = {")[2].partition("\n}")[0]
+    offered = set(re.findall(r"^  '?([\w-]+)'?: \{", source, re.M))
+    merged_away = set(re.findall(r": '([\w-]+)'", source)) - offered
+    assert "agent-ask" in offered
+    assert "agent-ask-create" in merged_away
+    stale = [
+        f"{page.relative_to(REPO_ROOT)}: {name}"
+        for page in sorted(SKILLS_ROOT.rglob("*.md"))
+        for name in re.findall(r"`([\w-]+)`", page.read_text(encoding="utf-8"))
+        if name in merged_away
+    ]
+    assert stale == []
 
 
 def _make_bundle(root: Path, name: str, *, body: str = "", newline: str = "\n") -> Path:

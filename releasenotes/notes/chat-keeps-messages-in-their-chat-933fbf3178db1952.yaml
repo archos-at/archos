@@ -1,0 +1,15 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    A message that waits for its file to be read stays in its own chat when
+    you open another one. It is sent when you are back and the file has been
+    read, and what you typed meanwhile stays in the field.
+  - >
+    An addition to a running answer that {productName} could not take in
+    anymore is now asked in the chat you wrote it in, also when you have
+    opened another chat by then.
+  - >
+    A message that could not be sent returns to the chat you wrote it in,
+    and no longer appears in the chat you have open.

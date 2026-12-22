@@ -30,7 +30,7 @@ export class InboxRequestError extends Error {
 const mutationResultSchema = z.object({ affected: z.number(), pending: z.number() })
 const archiveAllResultSchema = mutationResultSchema.extend({ archivedAt: z.string() })
 const unreadAnchorsSchema = z.object({ anchorIds: z.array(z.string()) })
-const summarySchema = z.object({ pending: z.number() })
+const summarySchema = z.object({ pending: z.number(), unread: z.number() })
 const itemSchema = z.custom<InboxItemView>(
   (value) =>
     typeof value === 'object' &&
@@ -41,7 +41,7 @@ const itemSchema = z.custom<InboxItemView>(
 const listSchema: z.ZodType<InboxListResponse> = z.object({
   items: z.array(itemSchema),
   pending: z.number(),
-  counts: z.object({ requests: z.number(), unread: z.number() }),
+  counts: z.object({ requests: z.number(), news: z.number(), unread: z.number() }),
   hasMore: z.boolean(),
   nextCursor: z.string().nullable(),
 })

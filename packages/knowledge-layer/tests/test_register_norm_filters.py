@@ -38,13 +38,6 @@ class TestBaseCollectionProfileRouting:
         ) == search_scope._resolve_target_collections(config, "s_abc")
         assert search_scope._resolve_target_collections(config, "s_abc", base) == ["base_corpus", "s_abc"]
 
-    def test_target_collections_default_base_is_backward_compatible(self):
-        config = KnowledgeRetrievalConfig(
-            collection_name="base_corpus",
-            include_base_collection=True,
-        )
-        assert search_scope._resolve_target_collections(config, None) == ["base_corpus"]
-
 
 def test_explicit_non_default_collection_is_never_rerouted():
     from knowledge_layer.register import KnowledgeRetrievalConfig

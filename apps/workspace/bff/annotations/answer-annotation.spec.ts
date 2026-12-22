@@ -143,6 +143,18 @@ describe('the answer’s point', () => {
     expect(answerPoint(ANSWER_TEXT, CARDS, new Set())).toBe('Die Tür bei (A) ist mit 90 cm lichter Breite zu schmal für den Fluchtweg.')
   })
 
+  it('keeps the underscores of file names, plain or in code, and drops only the marks around them (QA: „FloorPlanGFIndexB.pdf“)', () => {
+    const files = '- `Floor_Plan_GF_Index_B.pdf` und Floor_Plan_GF_Index_C.pdf\n- **Site_photo_study_door.png**, *neu*, _alt_ und __fett__ mit snake_case_name'
+
+    expect(answerPoint(files, [], new Set())).toBe(
+      'Floor_Plan_GF_Index_B.pdf und Floor_Plan_GF_Index_C.pdf Site_photo_study_door.png, neu, alt und fett mit snake_case_name'
+    )
+  })
+
+  it('reads an escaped mark as the character it stands for', () => {
+    expect(answerPoint('Datei Haus\\_Sonne\\*.pdf und `a*b`', [], new Set())).toBe('Datei Haus_Sonne*.pdf und a*b')
+  })
+
   it('ends at a sentence when the paragraph is long', () => {
     const long = `${'Ein Satz über die Tür. '.repeat(40)}Ende`
     const point = answerPoint(long, [], new Set())
@@ -166,12 +178,10 @@ describe('the answer’s point', () => {
     expect(point).toBe('Die Tür ist T 90 [1] und 90 cm breit [4], laut Konzept zu schmal.')
   })
 
-  it('reads a long run of blanks in one pass, never once per blank (100,000 took seconds)', () => {
-    const blanks = `Die Tür${' '.repeat(100_000)}ist zu schmal [1] [2].`
-    const started = performance.now()
+  it('reads a run of half a million blanks, which only a single pass ever finishes', () => {
+    const blanks = `Die Tür${' '.repeat(500_000)}ist zu schmal [1] [2].`
 
     expect(answerPoint(blanks, [], new Set([1]))).toBe('Die Tür ist zu schmal [1].')
-    expect(performance.now() - started).toBeLessThan(1000)
   })
 })
 
@@ -191,10 +201,9 @@ describe('the answer’s sources on the annotation', () => {
   })
 
   it('names the plan of an answer stored before the stored document was kept, from its doc:id: alone', () => {
-    const before = normalizeAgentAnswerMetadata({
-      sources: AGENT_SOURCES.map((source) => ({ ...source, stored_document_id: undefined })),
-    })?.citations
-    expect((before as { sources: Record<string, unknown>[] }).sources[0]).not.toHaveProperty('stored_document_id')
+    const now = CITATIONS as { sources: Record<string, unknown>[] }
+    const before = { ...now, sources: now.sources.map(({ stored_document_id: _kept, ...source }) => source) }
+    expect(before.sources[0]).not.toHaveProperty('stored_document_id')
 
     const [point, line] = bodyOf({ citations: before }, 'Steckdosen [1], Konzept [2], Tür [3].')
     expect(line).toContain('A-101 Grundriss EG')

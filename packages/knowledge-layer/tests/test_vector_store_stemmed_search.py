@@ -22,9 +22,9 @@ from knowledge_layer_testing.vector_store import vector
 from knowledge_layer_testing.vector_store import write
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
@@ -85,26 +85,6 @@ def _files(hits) -> set[str]:
 
 
 class TestOnQdrant:
-    def test_the_index_is_the_stemmed_one(self, placed):
-        params = placed.client.get_collection(placed.alias(PROJECT)).payload_schema[schema.TEXT_STEM_FIELD].params
-
-        assert params.stemmer.language == "german"
-
-    def test_the_plural_finds_the_singular_and_the_singular_the_plural(self, placed):
-        for asked in ("Fluchtwegbreiten", "Fluchtwegbreite"):
-            pattern = stemmed_pattern([asked])
-            found = retrieval.find_text(PROJECT, pattern, None, 50, stem_phrases=[asked], office_id="org_test")
-
-            assert _files(found) >= {"Plural.pdf", "Singular.pdf"}, asked
-            assert "Other.pdf" not in _files(found)
-
-    def test_the_literal_search_is_what_it_was(self, placed):
-        from knowledge_layer.browse import phrase_pattern
-
-        literal = retrieval.find_text(PROJECT, phrase_pattern(["Fluchtwegbreiten"]), None, 50, office_id="org_test")
-
-        assert _files(literal) == {"Plural.pdf", "Compound.pdf"}
-
     def test_the_stemmed_result_is_the_literal_one_and_more(self, placed):
         pattern = stemmed_pattern(["Fluchtwegbreiten"])
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_QUOTE_MAX_CHARS, licenceMarkFields, licenceMarkOf, termsAfter, textUseOf } from './text-use'
 

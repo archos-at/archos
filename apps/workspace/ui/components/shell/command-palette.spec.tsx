@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
-import type { SearchBody } from '@/lib/search/search-wire'
+import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -258,6 +258,14 @@ describe('CommandPalette: the workspace search', () => {
     expect(screen.getByTestId('palette-group-annotation')).not.toHaveTextContent('von')
   })
 
+  it('opens all matches with the project the reader is in still preferred', async () => {
+    render(inProject())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    await userEvent.click(screen.getByTestId('palette-workspace-search'))
+    expect(push).toHaveBeenCalledWith(`/app/search?q=Fluchtweg&near=${PROJECT}`)
+  })
+
   it('offers to ask again when the search failed, and asks again on Enter', async () => {
     let calls = 0
     server.use(
@@ -273,6 +281,31 @@ describe('CommandPalette: the workspace search', () => {
     await userEvent.keyboard('{Enter}')
     await screen.findByTestId('palette-group-document')
     expect(calls).toBe(2)
+  })
+
+  it('says that the search inside documents is not answering, never that nothing is there, shows the names it found and asks again', async () => {
+    const section = SEARCH_FIXTURE_RESPONSE.sections.document!
+    const two = { ...section, hits: section.hits.slice(0, 2), total: 2, similar: 0, totalIsLowerBound: true }
+    let answer: SearchResponse = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { ...two, hits: [], total: 0 } }, contentPartial: true, contentFailed: true }
+    server.use(http.post('*/api/search', () => HttpResponse.json(answer)))
+    render(palette())
+    typeWithoutPause('xyz')
+    const retry = await screen.findByTestId('palette-search-retry')
+    expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Die Suche im Inhalt antwortet gerade nicht')
+    expect(screen.queryByText(/Kein Inhalt gefunden/)).not.toBeInTheDocument()
+    await waitFor(() => expect(retry).toHaveAttribute('aria-selected', 'true'))
+
+    answer = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: two }, contentPartial: true, contentFailed: true }
+    await userEvent.keyboard('{Enter}')
+    const documents = await screen.findByTestId('palette-group-document')
+    expect(documents).not.toHaveTextContent('von')
+    expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Gezeigt wird nur, was nach Namen und Angaben passt.')
+    expect(screen.getByTestId('palette-search-retry')).toBeInTheDocument()
+
+    answer = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { ...two, hits: [], total: 0, totalIsLowerBound: false } } }
+    await userEvent.click(screen.getByTestId('palette-search-retry'))
+    await screen.findByText('Kein Inhalt gefunden für „xyz“')
+    expect(screen.queryByTestId('palette-search-retry')).not.toBeInTheDocument()
   })
 
   it('lists what was opened from here last, newest first, and opens it again', async () => {
@@ -411,6 +444,29 @@ describe('CommandPalette: the workspace search', () => {
     expect(useLayoutStore.getState().theme).toBe(theme)
   })
 
+  it('offers the spelling that finds something, and Enter searches for it, also when it was pressed early', async () => {
+    const suggest = http.post('*/api/search', async ({ request }) => {
+      const { text } = (await request.json()) as SearchBody
+      return HttpResponse.json(text === 'Fluchtwge' ? { ...SEARCH_FIXTURE_RESPONSE, sections: {}, suggestion: 'Fluchtweg', stillReading: 2 } : SEARCH_FIXTURE_RESPONSE)
+    })
+    server.use(suggest)
+    const view = render(palette())
+    typeWithoutPause('Fluchtwge')
+    await waitFor(() => expect(chosen()).toMatch(/^Meinten Sie „Fluchtweg“\?/))
+    expect(screen.getByText('2 Dateien werden noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig sind.')).toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    expect(field()).toHaveValue('Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    expect(push).not.toHaveBeenCalled()
+    view.unmount()
+
+    render(palette())
+    typeWithoutPause('Fluchtwge')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(field()).toHaveValue('Fluchtweg'))
+    expect(push).not.toHaveBeenCalled()
+  })
+
   it('chooses the page that begins so when nothing else was found', async () => {
     server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
     render(inProject())
@@ -470,7 +526,7 @@ describe('CommandPalette: the workspace search', () => {
     await userEvent.type(field(), 'Fluchtweg')
     await userEvent.click(screen.getByTestId('palette-kind-chats'))
     const all = await screen.findByTestId('palette-workspace-search')
-    await waitFor(() => expect(all).toHaveTextContent('Alle 1 Treffer mit Filtern öffnen'))
+    await waitFor(() => expect(all).toHaveTextContent('Den einen Treffer mit Filtern öffnen'))
     await userEvent.click(all)
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&kind=conversation')
   })

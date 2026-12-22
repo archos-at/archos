@@ -97,6 +97,25 @@ What moved, and what holds it now:
 median page went from 3.7 to 3.8 s on the desktop and from 3.6 to 3.4 s on the
 phone, and the slowest is project files with 5.7 s.
 
+### Time until a press answers
+
+The office shelf with 360 folders and 2,000 plans, 200 rows on screen, 1536 px,
+the processor slowed four times, one to three presses each:
+
+| Press | before | now |
+|---|---|---|
+| Open a folder's menu | 904 to 984 ms | 256 to 304 ms |
+| Close it by a press outside | 360 to 376 ms | 112 to 136 ms |
+| Open „Mehr“ | 736 ms | 224 ms |
+| Sort by size | 568 ms | 672 ms |
+| Start selecting | 984 ms | 904 ms |
+
+An open menu, select or dialog blocked the page through styles on `<body>` that
+every element inherits, so the browser styled the whole page twice per opening.
+The time grew with the page, not with the menu. `page-behind.css` keeps those
+styles on `<body>`. Sorting and selecting draw every row again and are still
+too slow.
+
 ### Real offices
 
 Customer numbers stay in PostHog. All three measures read `customer_events`,
@@ -113,9 +132,18 @@ shift happened.** Read `$web_vitals_CLS_event`: `attribution.largestShiftTarget`
 names the element and `navigationURL` the page it began on. That is how the PDF
 page stack was found; a cold load cannot show it, because no document is open.
 
-Still open from that list: chat messages that move while a conversation is
-open, a table row in an answer, and one jump of the whole page (`#main-content`)
-about nine seconds after opening.
+Found while reproducing that list, in the running app at 1536 × 825: opening an
+existing chat counted 0.823 and now counts 0. The number was wrong,
+not the page: the full-screen loading overlay fades out the same way in both,
+but with `popLayout` the browser counted it as a shift.
+
+Found and not fixed yet: with a collapsed rail the server draws it open, and
+`#main-content` jumps 208 px (0.135).
+
+Not reproduced, so not touched: a chat message that moves by about half the
+window's width late in a session, `#main-content` moving by half the window,
+and a row of the norm table in base knowledge (not, as first written
+here, a table in an answer).
 
 ## What other vendors do better
 

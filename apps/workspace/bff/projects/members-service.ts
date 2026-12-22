@@ -2,7 +2,9 @@ import 'server-only'
 import { getWorkOS } from '@/lib/workos/client'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { findRoleSpec, PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
+import { rolePermissions } from '@/lib/authz/org-role-permissions'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
+import { rolesOfMembership } from '@/lib/authz/project-membership'
 import { effectiveResourcePermissions, forgetResourceGrants } from '@/lib/authz/resource-check'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -120,6 +122,8 @@ export interface ProjectMember {
   name: string
   role: ProjectMemberRole | null
   roleAssignmentId: string | null
+  /** Their office role opens every project, whatever project role they hold. */
+  officeAccess: boolean
 }
 
 export type ProjectMemberScope = 'members' | 'organization'
@@ -180,7 +184,11 @@ export async function listProjectMembers(
   const userById = new Map(users.map((user) => [user.id, user]))
   const removalIdOf = removableAssignmentIds(assignments)
 
-  const rows = orgMemberships.map((organizationMembership) => {
+  const opensEveryProject = async (membership: (typeof orgMemberships)[number]): Promise<boolean> =>
+    (await rolePermissions(session.organizationId, rolesOfMembership(membership))).has(ORG_PERMISSIONS.projectsAdminister)
+  const officeAccess = await Promise.all(orgMemberships.map(opensEveryProject))
+
+  const rows = orgMemberships.map((organizationMembership, index) => {
     const user = userById.get(organizationMembership.userId)
     const projectMembership = projectMemberByUserId.get(organizationMembership.userId)
     return {
@@ -195,6 +203,7 @@ export async function listProjectMembers(
           : user?.lastName || user?.email || organizationMembership.userId),
       role: projectMembership?.role ?? null,
       roleAssignmentId: projectMembership ? removalIdOf(organizationMembership.id, projectMembership.role) : null,
+      officeAccess: officeAccess[index]!,
     }
   })
 

@@ -220,7 +220,7 @@ export const collaboration = {
   inbox: {
     bell: {
       late: '{count} overdue',
-      news: '{count, plural, one {# news item} other {# news items}}',
+      news: '{count, plural, one {# unread news item} other {# unread news items}}',
       open: 'Open inbox',
       back: 'Leave the inbox',
     },
@@ -286,6 +286,7 @@ export const collaboration = {
     queue: {
       waiting: 'Waiting on you',
       news: 'News',
+      unread: '{count} unread',
       late: '{count} overdue',
       nothingWaiting: 'No open requests.',
       newsRead: 'Mark as read',
@@ -326,6 +327,9 @@ export const collaboration = {
       needsMeTitle: 'All caught up',
       needsMeDescription:
         'Anything new shows up here as it arrives.',
+      onlyNewsTitle: 'Nothing is waiting on you',
+      onlyNewsDescription: '{count, plural, one {# unread item is} other {# unread items are}} under News.',
+      showNews: 'Show news',
       allTitle: 'Your inbox is empty',
       allDescription: 'News from your team and from {productName} appears here.',
       archivedTitle: 'Nothing archived',
@@ -699,6 +703,12 @@ export const collaboration = {
         variants: {
           issue_closed: {
             title: '{actor} closed an open point you handed over',
+          },
+          issue_resolved: {
+            title: '{actor} resolved an open point you handed over',
+          },
+          issue_dismissed: {
+            title: '{actor} dismissed an open point you handed over',
           },
           resolved: {
             title: '{actor} resolved an annotation',

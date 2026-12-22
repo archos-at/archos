@@ -9,11 +9,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiRequestError } from './api-error'
 import {
   changeResourceRole,
   escalateResourceAccess,
-  getResourceSharing,
   getShareCandidates,
   grantResourceAccess,
   revokeResourceAccess,
@@ -35,29 +33,12 @@ afterEach(() => {
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 describe('reads', () => {
-  it('reads the roster from the resource route, with both ids encoded', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ visibility: 'private', grants: [] }))
-
-    await getResourceSharing('conversation', 'a/b')
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/sharing/conversation/a%2Fb')
-  })
-
   it('reads the invite candidates from the candidates route', async () => {
     fetchMock.mockResolvedValueOnce(Response.json([]))
 
     await getShareCandidates('conversation', 'c-1')
 
     expect(fetchMock).toHaveBeenCalledWith('/api/sharing/conversation/c-1/candidates')
-  })
-
-  it('throws the typed error with the status when a read fails', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('nope', { status: 502 }))
-
-    const failure = await getResourceSharing('conversation', 'c-1').catch((error: unknown) => error)
-
-    expect(failure).toBeInstanceOf(ApiRequestError)
-    expect(failure).toMatchObject({ status: 502 })
   })
 })
 

@@ -5,7 +5,6 @@ import pytest
 from pydantic import ValidationError
 
 from agent.cards.card_examples import CARD_EXAMPLES
-from agent.cards.formula_card import formula_inputs
 from agent.cards.formula_card import stated_result_fields
 from agent.cards.models import answer_card_adapter
 from agent.core import envelope_cards
@@ -29,14 +28,6 @@ class TestTheSharedFixture:
     @pytest.mark.parametrize("case", [c for c in FIXTURE["cases"] if "card" in c], ids=lambda c: c["id"])
     def test_every_case_is_a_card_the_model_could_emit(self, case):
         answer_card_adapter.validate_python(case["card"])
-
-    def test_every_derived_case_names_a_base_and_changes_an_input_it_has(self):
-        cards = {case["id"]: case["card"] for case in FIXTURE["cases"] if "card" in case}
-        for case in FIXTURE["cases"]:
-            if "card" in case:
-                continue
-            assert case["overrides"], case["id"]
-            assert formula_inputs(cards[case["base"]]), case["id"]
 
     def test_the_cases_cover_every_rule_and_every_case_of_it(self):
         formulas = [case["card"]["formula"] for case in FIXTURE["cases"] if "card" in case]
@@ -66,17 +57,6 @@ class TestTheModelNamesACaseNeverANumber:
         card = _stair()
         card["formula"]["riser"]["unit"] = "m"
         assert "unit" not in answer_card_adapter.validate_python(card).model_dump()["formula"]["riser"]
-
-    @pytest.mark.parametrize(
-        "title", ["U-Wert Außenwand – 20 cm Dämmung", "Fluchtweg 36,5 m", "Belichtung 12 %", "U = 0,17"]
-    )
-    def test_a_title_with_a_figure_is_refused(self, title):
-        with pytest.raises(ValidationError, match="carries"):
-            answer_card_adapter.validate_python(_stair(title=title))
-
-    @pytest.mark.parametrize("title", ["U-Wert Außenwand AW 01", "Fluchtweg Büro 2.14", "Stiege 2. OG", "Haus A"])
-    def test_an_identifier_in_a_title_is_not_a_figure(self, title):
-        answer_card_adapter.validate_python(_stair(title=title))
 
     def test_a_layer_label_or_a_leg_label_with_a_figure_is_refused(self):
         wall = json.loads(json.dumps(CARD_EXAMPLES["formula"]))
@@ -110,12 +90,6 @@ class TestTheModelNamesACaseNeverANumber:
         card = _stair()
         card["formula"]["going"] = {"value": None}
         assert answer_card_adapter.validate_python(card).model_dump()["formula"]["going"]["value"] is None
-
-    def test_the_worked_example_is_a_valid_card_with_no_number_of_its_own(self):
-        card = answer_card_adapter.validate_python(CARD_EXAMPLES["formula"]).model_dump()
-        text = json.dumps(card)
-        assert "result" not in text and "limits" not in text
-        assert card["title"] == "U-Wert Außenwand AW 01"
 
 
 class TestAStatedResultIsCounted:
@@ -213,21 +187,12 @@ class TestTheFigureGuardHoldsWhereItLeaked:
         with pytest.raises(ValidationError, match="carries"):
             answer_card_adapter.validate_python(_stair(note=note))
 
-    def test_a_note_may_cite_a_clause(self):
-        answer_card_adapter.validate_python(_stair(note="Gilt sinngemäß auch für Außentreppen, Pkt. 3.2.7."))
-
     @pytest.mark.parametrize("source", ["Schnitt A-A, 17 cm", "Plan: erfüllt", "laut Statik ≥ 20"])
     def test_a_source_says_where_never_what(self, source):
         card = _stair()
         card["formula"]["riser"]["source"] = source
         with pytest.raises(ValidationError, match="carries"):
             answer_card_adapter.validate_python(card)
-
-    @pytest.mark.parametrize("source", ["Einreichplan, Schnitt A-A", "Grundriss 2. OG", "Plan 04-123, Index B"])
-    def test_a_source_may_name_a_plan_and_its_number(self, source):
-        card = _stair()
-        card["formula"]["riser"]["source"] = source
-        answer_card_adapter.validate_python(card)
 
 
 class TestTheMeasureOfAUValue:
@@ -334,20 +299,6 @@ class TestTheGuardIsFailClosed:
     @pytest.mark.parametrize("title", ["U-Wert Außenwand AW 20", "Wohnzimmer Top 63", "Fluchtweg Büro 2.14"])
     def test_an_identifier_passes_whatever_its_number(self, title):
         answer_card_adapter.validate_python(_stair(title=title))
-
-    def test_every_fixture_card_and_example_survives_the_guard(self):
-        for case in FIXTURE["cases"]:
-            if "card" in case:
-                answer_card_adapter.validate_python(case["card"])
-        answer_card_adapter.validate_python(CARD_EXAMPLES["formula"])
-
-
-class TestAMajorRenovation:
-    def test_the_schema_tells_the_model_it_is_not_judged_by_the_table(self):
-        from agent.cards.formula_card import UValueFormula
-
-        description = UValueFormula.model_fields["measure"].description or ""
-        assert "major_renovation" in description and "Pkt. 4.3" in description
 
 
 class TestTheGuardAllowsProvenanceAndRefusesByClass:

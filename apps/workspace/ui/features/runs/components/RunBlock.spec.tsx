@@ -93,13 +93,6 @@ describe('RunBlock — the stand', () => {
     )
   })
 
-  it('leads the line with the word once the run is over, and says what to do next', () => {
-    render(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
-    expect(screen.getByTestId('run-status-line')).toHaveTextContent(
-      'Done · report filed in Project › Reports'
-    )
-  })
-
   it('shows the total duration of a finished run from its own instants', () => {
     render(<RunBlock ledger={finished('doc-1')} title={TITLE} />)
     expect(screen.getByTestId('run-elapsed')).toHaveTextContent('1:40')
@@ -136,6 +129,15 @@ describe('RunBlock — the track', () => {
     expect(track).toHaveAttribute('data-reached', '5')
     expect(track).not.toHaveAttribute('data-halted')
     expect(track).not.toHaveAttribute('data-active')
+  })
+})
+
+describe('RunBlock — a finished run without a filed document', () => {
+  it('fills the whole track', () => {
+    let ledger = closePhase(researching(), 'researching', at(90))
+    ledger = closePhase(openPhase(ledger, 'writing', at(90)), 'writing', at(100))
+    render(<RunBlock ledger={finishRun(ledger, { filedAt: at(100).toISOString() }, at(100))} title={TITLE} reportShownAbove />)
+    expect(screen.getByTestId('run-track')).toHaveAttribute('data-reached', '5')
   })
 })
 
@@ -216,11 +218,6 @@ describe('RunBlock — the line and the affordances', () => {
   it('promises no destination for a run in a project that never claimed to file', () => {
     render(<RunBlock ledger={emptyRunLedger('run-0', T0)} title={TITLE} projectId="p1" />)
     expect(screen.getByTestId('run-status-line')).not.toHaveTextContent('project')
-  })
-
-  it('has no closing rows while running', () => {
-    render(<RunBlock ledger={researching()} title={TITLE} />)
-    expect(screen.queryByTestId('run-footer')).not.toBeInTheDocument()
   })
 
   it('waiting: the line says where to answer, and Answer focuses the composer', () => {

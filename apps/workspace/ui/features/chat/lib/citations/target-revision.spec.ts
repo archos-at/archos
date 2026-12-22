@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { buildCitationModel, resolveCitationTarget, type StoredDocumentRef } from './index'
 import type { CitationSource } from '../../types'

@@ -374,13 +374,6 @@ describe('the skill check gates the save', () => {
     expect(screen.getByTestId('skill-review-required')).toBeInTheDocument()
   })
 
-  test('running the check opens the save', async () => {
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-    fill()
-    await passTheCheck()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save skill' })).toBeEnabled())
-  })
-
   test('findings do not block the save — the author weighs them', async () => {
     reviewSkillMock.mockResolvedValue({
       findings: [

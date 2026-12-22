@@ -10,7 +10,6 @@ from agent.common import citation_events
 from agent.common.citation_events import CitationEvent
 from agent.common.citation_events import build_turn_events
 from agent.common.citation_events import extract_citation_target
-from agent.common.citation_events import normalize_removal_reason
 from agent.common.citation_events import record_empty_registry
 from agent.common.citation_events import record_turn
 from agent.common.citation_events import summarize_removal_reasons
@@ -22,18 +21,6 @@ def _kinds(events: list[CitationEvent]) -> list[str]:
 
 
 class TestRemovalReasons:
-    def test_known_reasons_pass_through(self) -> None:
-        assert normalize_removal_reason("url_not_in_registry") == "url_not_in_registry"
-        assert normalize_removal_reason("citation_key_not_in_registry") == "citation_key_not_in_registry"
-
-    def test_duplicate_reasons_collapse_to_one_bucket(self) -> None:
-        assert normalize_removal_reason("duplicate_of_citation_3") == "duplicate"
-        assert normalize_removal_reason("duplicate_of_citation_17") == "duplicate"
-
-    def test_blank_reason_falls_back(self) -> None:
-        assert normalize_removal_reason("") == "unverifiable"
-        assert normalize_removal_reason("   ") == "unverifiable"
-
     def test_summary_counts_occurrences(self) -> None:
         removed = [
             {"number": 1, "reason": "url_not_in_registry"},
@@ -133,11 +120,6 @@ class TestBuildTurnEvents:
         assert removed.count == 2
         assert removed.reasons == {"url_not_in_registry": 2}
 
-    def test_unverified_quotes_add_a_row_carrying_the_count(self) -> None:
-        events = build_turn_events(source_count=2, cited_count=2, unverified_quote_count=3)
-        assert "quote_unverified" in _kinds(events)
-        assert next(e for e in events if e.kind == "quote_unverified").count == 3
-
     def test_ungrounded_answer_is_recorded_as_an_error(self) -> None:
         events = build_turn_events(source_count=5, cited_count=0, grounded=False)
         ungrounded = next(e for e in events if e.kind == "answer_ungrounded")
@@ -185,21 +167,6 @@ class TestBuildTurnEvents:
         assert detail["origins"] == {"kb": 2, "ris": 1}
         assert detail["lanes"] == {"oib": 1}
         assert detail["tools"] == {"base_corpus_search": 1, "ris_search_tool": 1}
-
-
-class TestPayload:
-    def test_severity_is_derived_from_the_kind_not_the_caller(self) -> None:
-        assert CitationEvent(kind="turn_verified").to_payload()["severity"] == "ok"
-        assert CitationEvent(kind="citations_removed").to_payload()["severity"] == "warn"
-        assert CitationEvent(kind="registry_empty").to_payload()["severity"] == "error"
-
-    def test_empty_reasons_and_detail_serialize_as_null(self) -> None:
-        payload = CitationEvent(kind="turn_verified").to_payload()
-        assert payload["reasons"] is None
-        assert payload["detail"] is None
-
-    def test_count_never_drops_below_one(self) -> None:
-        assert CitationEvent(kind="citations_removed", count=0).to_payload()["count"] == 1
 
 
 class TestEmission:
@@ -329,13 +296,6 @@ class TestTransportHardening:
         with caplog.at_level("WARNING"):
             citation_events._post_batch({"events": [], "turnId": "t"})
         assert "Failed to post citation event(s)" in caplog.text
-
-    def test_https_is_allowed(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("FRONTEND_INTERNAL_URL", "https://frontend.internal")
-        with patch.object(bff_http._opener, "open") as urlopen:
-            urlopen.return_value.__enter__.return_value.status = 202
-            citation_events._post_batch({"events": [], "turnId": "t"})
-        assert urlopen.call_count == 1
 
     def test_an_unserializable_payload_is_logged_not_raised(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")

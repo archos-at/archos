@@ -4,8 +4,7 @@
  * A document's name is unique within its folder (migration 0271), against a
  * REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/name-per-folder.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/name-per-folder.integration.spec.ts
  *
  * The unit suites pin the upload, move and rename against a doubled handle;
  * this one proves what only the database can: the index takes one name in two

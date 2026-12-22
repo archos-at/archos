@@ -47,6 +47,10 @@ export const search = {
   empty: {
     title: 'Nothing found',
     description: 'Try other words, or only the start of a drawing number: “EP” finds EP-03 and EP-05.',
+    tip: {
+      words: { office: 'Try fewer words.', place: 'Try fewer words, or search the whole office.' },
+      word: { office: 'Try another word.', place: 'Try another word, or search the whole office.' },
+    },
     oneKind: 'Only {kind} are shown. The other kinds may hold a match.',
     allKinds: 'Show everything',
     readingTitle: 'Nothing found yet',
@@ -67,6 +71,24 @@ export const search = {
     buildingFiltered:
       '{count, plural, one {one shelf still being prepared, the filters may miss documents there} other {# shelves still being prepared, the filters may miss documents there}}',
     contentPartial: 'The search through what the documents say covered only part of this scope.',
+  },
+  contentFailed: {
+    title: 'The search inside documents is not answering right now',
+    empty: 'Only names and details were searched, and none match. The files themselves may still hold something.',
+    hits: 'The search inside documents is not answering right now. Only matches by name and details are shown.',
+  },
+  stillReading: {
+    short: '{count, plural, one {one file is still being read} other {# files are still being read}}',
+    none: '{count, plural, one {One file is still being read. What it says can be found once it is done.} other {# files are still being read. What they say can be found once they are done.}}',
+  },
+  suggestion: {
+    ask: 'Did you mean “{text}”?',
+    search: 'Search for “{text}”',
+  },
+  near: {
+    named: 'Among equally good matches, “{project}” comes first.',
+    unnamed: 'Among equally good matches, the project you came from comes first.',
+    off: 'Don’t prefer it',
   },
   older: {
     hidden: 'Older revisions match too and are hidden.',
@@ -166,11 +188,6 @@ export const search = {
     showNone: 'No results',
     clearAllShort: 'Clear all',
     sheetClose: 'Close filters',
-    dateTokens: {
-      day: 'DD',
-      month: 'MM',
-      year: 'YYYY',
-    },
     toggle: 'Filters',
     toggleCount: 'Filters ({count})',
     clearAll: 'Clear all filters',
@@ -327,7 +344,7 @@ export const search = {
   },
   palette: {
     allResults: 'Open all results with filters',
-    allResultsCount: 'Open all {count} results with filters',
+    allResultsCount: '{count, plural, one {Open the one result with filters} other {Open all # results with filters}}',
     continueInSearch: 'Open search with filters',
     noHits: 'Nothing found',
     noHitsFor: 'No content found for “{text}”',

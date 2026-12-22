@@ -3,7 +3,7 @@
 import type { JSX } from 'react'
 import { createContext, useContext } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { ArrowRight, Building2, FileText, Folder, MessageSquare, MessageSquareWarning, RotateCw } from 'lucide-react'
+import { ArrowRight, Building2, FileText, Folder, MessageSquare, MessageSquareWarning, RotateCw, SpellCheck } from 'lucide-react'
 
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
@@ -31,6 +31,7 @@ import { understoodNone } from './understood-chips'
 
 export const PALETTE_SEARCH_VALUE_PREFIX = 'search:'
 export const PALETTE_ALL_RESULTS_VALUE = `${PALETTE_SEARCH_VALUE_PREFIX}all`
+export const PALETTE_SUGGESTION_VALUE = `${PALETTE_SEARCH_VALUE_PREFIX}suggestion`
 export const PALETTE_RETRY_VALUE = `${PALETTE_SEARCH_VALUE_PREFIX}retry`
 const hitValue = (href: string): string => `${PALETTE_SEARCH_VALUE_PREFIX}hit:${href}`
 export const paletteHitValue = (hit: SearchHit): string => hitValue(hitHref(hit))
@@ -62,6 +63,7 @@ export interface PaletteSearchResultsProps {
   failed: boolean
   onOpen: (href: string) => void
   onRetry?: () => void
+  onSuggestion?: (text: string) => void
   onPick?: (hit: SearchHit) => void
   allHref: string | null
   perKind?: number
@@ -80,6 +82,7 @@ export function PaletteSearchResults({
   failed,
   onOpen,
   onRetry,
+  onSuggestion,
   onPick,
   allHref,
   perKind = PALETTE_HITS_PER_KIND,
@@ -99,11 +102,13 @@ export function PaletteSearchResults({
     const shownHere = Math.min(section?.hits.length ?? 0, perKind)
     const matching = section ? section.total - (section.similar ?? 0) : 0
     const counted = section && matching > shownHere ? matching : (section?.total ?? 0)
-    if (!section || (counted <= shownHere && !section.totalIsLowerBound)) return null
+    if (!section || counted <= shownHere) return null
     const total = section.totalIsLowerBound ? t('totalAtLeast', { count: counted }) : String(counted)
     return t('palette.ofTotal', { shown: shownHere, total })
   }
+  const contentFailed = !busy && !failed && response?.contentFailed === true
   const firstAnswer = loading && !failed && response === null
+  const suggestion = busy || failed ? null : (response?.suggestion ?? null)
   const empty = !busy && (failed || (response !== null && !anyHits))
   const oneProject = scope.scope === 'project' ? null : sharedProject(shown)
   const rowScope: SearchScopeQuery = oneProject ? { scope: 'project', projectId: oneProject.id } : scope
@@ -140,7 +145,19 @@ export function PaletteSearchResults({
       {firstAnswer ? <PaletteHitsSkeleton /> : null}
       {allHref === null ? null : (
           <CommandGroup forceMount>
-            {failed && onRetry ? (
+            {suggestion && onSuggestion ? (
+              <CommandItem
+                forceMount
+                value={PALETTE_SUGGESTION_VALUE}
+                onSelect={() => onSuggestion(suggestion)}
+                className={itemClassName}
+                data-testid="palette-search-suggestion"
+              >
+                <PaletteGlyph icon={SpellCheck} />
+                <PaletteLabel>{t('suggestion.ask', { text: suggestion })}</PaletteLabel>
+              </CommandItem>
+            ) : null}
+            {(failed || contentFailed) && onRetry ? (
               <CommandItem forceMount value={PALETTE_RETRY_VALUE} onSelect={onRetry} className={itemClassName} data-testid="palette-search-retry">
                 <PaletteGlyph icon={RotateCw} />
                 <PaletteLabel>{t('palette.retry')}</PaletteLabel>
@@ -185,6 +202,10 @@ export function PaletteSearchStatus({
   const anyHits = paletteHits(response, perKind).length > 0
   const busy = !failed && (loading || answered !== words)
   const status = failed ? t('error') : busy ? t('loading') : response && !anyHits ? t('palette.noHits') : null
+  const contentFailed = !busy && !failed && response?.contentFailed === true
+  if (contentFailed && (inline || anyHits)) {
+    return <PaletteStatusLine testId="palette-search-status">{t(anyHits ? 'contentFailed.hits' : 'contentFailed.title')}</PaletteStatusLine>
+  }
   if (inline) {
     return status ? (
       <PaletteStatusLine busy={loading && !failed} testId="palette-search-status">
@@ -200,12 +221,15 @@ export function PaletteSearchStatus({
     )
   }
   if (failed) return <PaletteEmpty title={t('error')} hint={retryable ? t('palette.retryHint') : undefined} testId="palette-search-status" />
+  if (contentFailed) return <PaletteEmpty title={t('contentFailed.title')} hint={t('contentFailed.empty')} testId="palette-search-status" />
   const older = SEARCH_KINDS.some((kind) => response?.sections[kind]?.olderHidden)
+  const reading = response?.stillReading ?? 0
+  const readingHint = reading > 0 ? t('stillReading.none', { count: reading }) : null
   const narrowed = scope.scope !== undefined && scope.scope !== 'office'
   return (
     <PaletteEmpty
       title={t('palette.noHitsFor', { text: words })}
-      hint={older ? t('older.onlyOlder') : (understoodNone(t, response?.understood, narrowed, locale) ?? t('palette.noHitsHint'))}
+      hint={older ? t('older.onlyOlder') : (understoodNone(t, response?.understood, narrowed, locale) ?? readingHint ?? (response?.suggestion ? undefined : t('palette.noHitsHint')))}
       testId="palette-search-status"
     />
   )

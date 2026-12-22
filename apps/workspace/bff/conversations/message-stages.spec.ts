@@ -64,14 +64,6 @@ const noted = (n: number) =>
   }))
 
 describe('sanitizeMemoryReflectionStage', () => {
-  it('keeps a well-formed item whole', () => {
-    expect(
-      sanitizeMemoryReflectionStage({
-        items: [{ id: '9d2f6b41', kind: 'constraint', content: 'Das Projekt liegt in Wien.' }],
-      }),
-    ).toEqual({ items: [{ id: '9d2f6b41', kind: 'constraint', content: 'Das Projekt liegt in Wien.' }] })
-  })
-
   it('keeps what an item says about when it was written, where it went and what it replaced', () => {
     const item = { id: 'n-1', kind: 'decision', content: 'Die Bauherrschaft will ein Flachdach.' }
     expect(
@@ -149,12 +141,6 @@ describe('sanitizeMemoryReflectionStage', () => {
 })
 
 describe('sanitizeStages', () => {
-  it('keeps the stages this build knows', () => {
-    expect(sanitizeStages({ followUps: { items: [{ question: 'Und bei Hanglage?' }] } })).toEqual({
-      followUps: { items: [{ question: 'Und bei Hanglage?' }] },
-    })
-  })
-
   it('keeps two stages side by side, under their own keys', () => {
     expect(
       sanitizeStages({

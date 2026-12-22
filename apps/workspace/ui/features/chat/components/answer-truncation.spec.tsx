@@ -49,22 +49,3 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     expect(screen.queryByText(copy.truncated)).not.toBeInTheDocument()
   })
 })
-
-describe('both locales carry a real sentence', () => {
-  test.each([['researchTruncated'], ['researchTruncatedWithoutSources']] as const)(
-    '%s is written twice, not translated once',
-    (key) => {
-      expect(chatCopy.messages.de.answerSources[key]).not.toBe(chatCopy.messages.en.answerSources[key])
-      for (const text of [chatCopy.messages.de.answerSources[key], chatCopy.messages.en.answerSources[key]]) {
-        expect(text.trim().length).toBeGreaterThan(20)
-        expect(text).not.toContain('{')
-      }
-    }
-  )
-
-  test('the two German sentences are not the same sentence', () => {
-    expect(chatCopy.messages.de.answerSources.researchTruncated).not.toBe(
-      chatCopy.messages.de.answerSources.researchTruncatedWithoutSources
-    )
-  })
-})

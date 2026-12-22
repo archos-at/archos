@@ -1,7 +1,7 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { cleanup, render, screen, within } from '@/test-utils'
 import type { ReactNode } from 'react'
-import { ProjectSectionActions, ProjectSectionBack, ProjectSectionFrame, ProjectSectionTabs } from './project-section-frame'
+import { ProjectSectionActions, ProjectSectionBack, ProjectSectionFrame } from './project-section-frame'
 import { primeInboundMailWaiting, resetInboundMailWaitingForTests } from '@/hooks/use-inbound-mail-waiting'
 
 let pathname = '/app/projects/p1/files'
@@ -125,21 +125,6 @@ describe('ProjectSectionFrame', () => {
     resetInboundMailWaitingForTests()
   })
 
-  test('Dateien’s tools are one row under the tabs, never on the title’s line', () => {
-    pathname = '/app/projects/p1/files'
-    render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
-        <ProjectSectionActions>
-          <button type="button">Upload</button>
-        </ProjectSectionActions>
-        <p>files body</p>
-      </ProjectSectionFrame>,
-    )
-    const row = screen.getByTestId('files-tool-row')
-    expect(row).toContainElement(screen.getByRole('button', { name: 'Upload' }))
-    expect(screen.getByRole('heading', { level: 1 }).closest('header')).not.toContainElement(screen.getByRole('button', { name: 'Upload' }))
-  })
-
   test('the Ablage’s head stands still: every place has its crumb, its title and its tool row, a place’s own tools at the row’s end (KAN-86)', () => {
     for (const path of ['/app/projects/p1/files', '/app/projects/p1/files/mail', '/app/projects/p1/files/mail/m1', '/app/projects/p1/files/open-points']) {
       pathname = path
@@ -182,18 +167,6 @@ describe('ProjectSectionFrame', () => {
     }
     const titleLine = (): HTMLElement => screen.getByRole('banner').querySelector<HTMLElement>('[data-slot="page-header-title-line"]')!
 
-    test('a section’s own tabs stand in the header, under the title, and no sentence stands over them', async () => {
-      show('/app/projects/p1/settings', <ProjectSectionTabs><nav aria-label="places">tabs</nav></ProjectSectionTabs>)
-      const slot = await screen.findByTestId('section-tabs-slot')
-      expect(slot).toContainElement(await screen.findByRole('navigation', { name: 'places' }))
-      expect(screen.getByRole('banner').parentElement).toContainElement(slot)
-      expect(screen.getByRole('banner').querySelector('p.text-sm')).toBeNull()
-      cleanup()
-
-      render(<ProjectSectionTabs><nav aria-label="places">tabs</nav></ProjectSectionTabs>)
-      expect(screen.getByRole('navigation', { name: 'places' })).toBeInTheDocument()
-    })
-
     test('a page under the Übersicht has its way back at the start of the title’s line', () => {
       show('/app/projects/p1/settings/members')
       const back = screen.getByTestId('page-header-back')
@@ -201,7 +174,7 @@ describe('ProjectSectionFrame', () => {
       expect(back).toHaveAttribute('href', '/app/projects/p1/settings')
       expect(back).toHaveAccessibleName('Back to Project settings')
       expect(back).toHaveClass('size-11', 'md:hidden')
-      expect(titleLine().firstElementChild).toHaveClass('md:hidden')
+      expect(titleLine().firstElementChild).toHaveClass('contents')
     })
 
     test('Dateien’s places are tabs and have no way back; an opened mail hands the header its own, the one arrow', () => {
@@ -215,7 +188,7 @@ describe('ProjectSectionFrame', () => {
       expect(back).toHaveAttribute('href', '/app/projects/p1/files/mail?status=handled')
       expect(back).toHaveAccessibleName('Back to Project mail')
       expect(back).toHaveClass('hidden', 'phone:flex')
-      expect(titleLine().firstElementChild).toHaveClass('hidden', 'phone:flex')
+      expect(titleLine().firstElementChild).toHaveClass('contents')
     })
   })
 })

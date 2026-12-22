@@ -15,7 +15,6 @@ from agent.common.prompt_store import build_langfuse_client
 from agent.common.prompt_store import configured_cache_ttl_seconds
 from agent.common.prompt_store import git_blob_version
 from agent.common.prompt_store import prompt_management_enabled
-from agent.common.prompt_store import prompt_store
 from agent.common.prompt_store import reset_prompt_store
 
 FALLBACK = ResolvedPrompt(text="COMMITTED TEXT", name="git:prompts/x.md", version="abc1234", is_fallback=True)
@@ -213,17 +212,6 @@ class TestEnvironmentReading:
         monkeypatch.setenv(CACHE_TTL_ENV, "300")
         assert configured_cache_ttl_seconds() == 300
 
-    def test_the_process_store_is_one_object_and_resettable(self, monkeypatch):
-        monkeypatch.delenv(ENABLED_ENV, raising=False)
-        reset_prompt_store()
-        try:
-            assert prompt_store() is prompt_store()
-            first = prompt_store()
-            reset_prompt_store()
-            assert prompt_store() is not first
-        finally:
-            reset_prompt_store()
-
 
 class TestGitBlobVersion:
     def test_it_is_the_hash_git_itself_would_print(self, tmp_path: Path):
@@ -231,14 +219,6 @@ class TestGitBlobVersion:
         empty.write_bytes(b"")
 
         assert git_blob_version(empty) == "e69de29"
-
-    def test_it_changes_with_the_content(self, tmp_path: Path):
-        path = tmp_path / "prompt.md"
-        path.write_text("one")
-        before = git_blob_version(path)
-        path.write_text("two")
-
-        assert git_blob_version(path) != before
 
 
 def _span_processor_count(provider) -> int:

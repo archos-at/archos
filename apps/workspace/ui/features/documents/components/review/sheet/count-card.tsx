@@ -443,7 +443,7 @@ function CountBar({
     <section role="dialog" aria-label={label} data-testid="sheet-count-card" data-review-card data-phase="counted" data-compact className="bg-popover text-popover-foreground pointer-events-auto w-full rounded-overlay px-3 py-2 shadow-md">
       {children}
       <div className="flex items-center gap-1">
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-1 text-left outline-none focus-visible:ring-2 pointer-coarse:min-h-11" aria-expanded={false} onClick={onExpand} data-testid="sheet-count-expand" data-attr="review-count-expand">
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-1 text-left focus-visible:ring-2 pointer-coarse:min-h-11" aria-expanded={false} onClick={onExpand} data-testid="sheet-count-expand" data-attr="review-count-expand">
           <span className="text-section text-foreground truncate">{label}</span>
           <span className="text-foreground text-lg leading-none font-medium tabular-nums" data-testid="sheet-count-number">
             {count}

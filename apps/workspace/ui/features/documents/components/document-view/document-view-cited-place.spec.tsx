@@ -114,14 +114,4 @@ describe('„An dieser Stelle öffnen“ brings the cited place into view', () =
     expect(screen.getByTestId('inline-viewer').dataset.focusKey).toMatch(/^cited:cite_b:/)
     expect(screen.getByTestId('inline-viewer').dataset.focusKey).not.toBe(first)
   })
-
-  it('marks the place in the one evidence ink the crops and the answer’s places use, never a source’s green', async () => {
-    render(<DocumentView placement="page" file={FILE} projectId="proj-1" />)
-    await screen.findByTestId('inline-viewer')
-    expect(screen.getByTestId('inline-viewer').dataset.tint).toBe('')
-
-    cite('cite_a', [0.2, 0.4, 0.3, 0.5])
-
-    expect(screen.getByTestId('inline-viewer').dataset.tint).toBe('var(--evidence-ink)')
-  })
 })

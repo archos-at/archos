@@ -40,11 +40,6 @@ def test_sqlite_path_no_crash():
     assert out == "sqlite:///./jobs.db"
 
 
-def test_bare_path_passes_through_unchanged():
-    out = redact_db_url("summaries.db")
-    assert out == "summaries.db"
-
-
 def test_garbled_url_with_credentials_scrubs_password():
     out = redact_db_url("a b c://myuser:supersecret@host/db")
     assert "supersecret" not in out

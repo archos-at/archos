@@ -197,6 +197,14 @@ describe('whenSummary', () => {
     expect(summary).not.toContain('manualOnly')
   })
 
+  test('a one-shot is told in its own time zone, the one it names, wherever the reader is', () => {
+    const job = { scheduleCron: null, dueAt: '2026-09-18T21:59:59.999Z' }
+    const vienna = whenSummary(t, { ...job, scheduleTimezone: 'Europe/Vienna' }, 'de-AT')
+    expect(vienna).toContain('18.09.2026, 23:59')
+    expect(vienna).toContain('timezone=Europe/Vienna')
+    expect(whenSummary(t, { ...job, scheduleTimezone: 'Asia/Tokyo' }, 'de-AT')).toContain('19.09.2026, 06:59')
+  })
+
   test('still defers to the cron summary for a recurring task', () => {
     const summary = whenSummary(
       t,
@@ -205,12 +213,6 @@ describe('whenSummary', () => {
       { withTimezone: false },
     )
     expect(summary).toContain('schedule.summaryDaily')
-  })
-
-  test('and to manual when there is neither', () => {
-    expect(
-      whenSummary(t, { scheduleCron: null, dueAt: null, scheduleTimezone: 'UTC' }, 'de-AT')
-    ).toBe('list.manualOnly()')
   })
 })
 

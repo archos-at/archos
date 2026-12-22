@@ -39,16 +39,6 @@ describe('buildUnreadableDocumentsSection', () => {
     expect(buildUnreadableDocumentsSection([])).toBe('')
   })
 
-  it('opens with the documents_unreadable header and one bullet per document', () => {
-    expect(buildUnreadableDocumentsSection([doc()])).toBe('documents_unreadable:\n- Honorarnote.pdf')
-  })
-
-  it('names the folder a document sits in', () => {
-    expect(buildUnreadableDocumentsSection([doc({ folderPath: 'a/b' })])).toBe(
-      'documents_unreadable:\n- Honorarnote.pdf (Ordner: a/b)'
-    )
-  })
-
   it('names a document by its display name, with the file name in brackets', () => {
     expect(buildUnreadableDocumentsSection([doc({ displayName: 'Title', filename: 'file.pdf' })])).toBe(
       'documents_unreadable:\n- Title (file.pdf)'
@@ -59,16 +49,6 @@ describe('buildUnreadableDocumentsSection', () => {
     expect(buildUnreadableDocumentsSection([doc({ displayName: '   ', filename: 'file.pdf' })])).toBe(
       'documents_unreadable:\n- file.pdf'
     )
-  })
-
-  it('caps the list at MAX_UNREADABLE_LINES and says that more were left out', () => {
-    const docs = manyRows(MAX_UNREADABLE_LINES + 3).map((r) => doc({ filename: r.filename }))
-
-    const lines = buildUnreadableDocumentsSection(docs).split('\n')
-
-    expect(lines).toHaveLength(1 + MAX_UNREADABLE_LINES + 1)
-    expect(lines[MAX_UNREADABLE_LINES]).toBe(`- datei-${MAX_UNREADABLE_LINES}.pdf`)
-    expect(lines.at(-1)).toBe(MORE)
   })
 
   it('states that more were left out when the caller says so, even for a short list', () => {

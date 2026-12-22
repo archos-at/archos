@@ -311,7 +311,7 @@ describe('the review', () => {
     await userEvent.click(await screen.findByTestId('review-row'))
     const thread = await screen.findByTestId('review-thread')
     await userEvent.click(within(thread).getByRole('button', { name: 'More' }))
-    expect(await screen.findByRole('menuitem', { name: 'Copy link' }).catch(() => null)).toBeDefined()
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: `Delegate to ${PRODUCT_NAME}` })).toBeNull()
   })
 

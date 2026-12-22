@@ -25,6 +25,17 @@ function setConnected(next: boolean): void {
   }
 }
 
+/** Tells this page of a change; the stream does it for every page of the person, where there is a stream. */
+export function announceHere(event: CollaborationEvent): void {
+  for (const listener of listeners) {
+    try {
+      listener(event)
+    } catch (error) {
+      console.warn('[event-hub] listener threw:', error)
+    }
+  }
+}
+
 function open(): void {
   if (source || typeof window === 'undefined') return
 
@@ -39,13 +50,7 @@ function open(): void {
     try {
       const parsed = JSON.parse(message.data) as { event?: CollaborationEvent }
       if (!parsed?.event?.kind) return
-      for (const listener of listeners) {
-        try {
-          listener(parsed.event)
-        } catch (error) {
-          console.warn('[event-hub] listener threw:', error)
-        }
-      }
+      announceHere(parsed.event)
     } catch {
       // Ignore unparseable frames (heartbeat comments never reach onmessage).
     }

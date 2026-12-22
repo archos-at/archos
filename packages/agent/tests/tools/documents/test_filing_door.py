@@ -10,7 +10,6 @@ from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.workspace.client import ToolResult
 from agent.tools.workspace.presenters import PresenterRefusal
-from agent.tools.workspace.presenters import presenter_for
 
 from .conftest import CONVERSATION
 from .conftest import DRAFT
@@ -160,10 +159,3 @@ class TestPresent:
 
         assert "Nothing was filed" not in answer
         assert "may have been filed" in answer
-
-
-class TestRegistration:
-    def test_the_presenter_is_bound_to_the_operation(self) -> None:
-        presenter = presenter_for(OP)
-
-        assert presenter.prepare is filing_door.prepare

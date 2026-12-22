@@ -753,6 +753,8 @@ export const files = {
     dropQueued: 'The dropped files will upload as soon as the current upload has finished.',
     dropTruncated:
       'The dropped folder was too large or too deeply nested. {count, plural, one {# file was} other {# files were}} taken; upload the rest in a second step.',
+    mailArchiveNotHere:
+      '{count, plural, one {“{names}” is an Outlook archive and} other {“{names}” are Outlook archives and}} cannot be uploaded here. Save the emails that matter as PDF and upload those.',
     dropUnreadable:
       '{count, plural, one {One dropped file} other {# dropped files}} could not be read and {count, plural, one {was} other {were}} not uploaded. Save {count, plural, one {it} other {them}} locally first (from Outlook or a cloud folder, for example).',
     view: {
@@ -1042,11 +1044,11 @@ export const files = {
       types: '{count, plural, one {File type not accepted} other {File types not accepted}}: {extensions}',
       tooLarge: '{count, plural, one {# file is} other {# files are}} larger than {limit}',
       noExtension: 'no extension',
-      rowType: 'File type {extension} not accepted',
-      rowImage: 'Image: no image recognition set up',
-      rowTooLarge: '{size}, the limit is {limit}',
       empty: '{count, plural, one {# file is} other {# files are}} empty (0 bytes): upload the {count, plural, one {file} other {files}} again',
-      rowEmpty: 'Empty (0 bytes), upload it again',
+      tooDeep: '{count, plural, one {# file is} other {# files are}} more than {limit} folder levels deep',
+      reservedFolder:
+        '{count, plural, one {# file is} other {# files are}} in a folder with a reserved name (con, prn, aux or nul): please rename it',
+      longFolder: '{count, plural, one {# file is} other {# files are}} in a folder whose name is longer than {limit} characters',
     },
     revision: {
       title: '{count, plural, one {# new revision} other {# new revisions}}',
@@ -1153,6 +1155,7 @@ export const files = {
       quota: 'The organization’s storage is full, so the archive cannot be imported.',
       forbidden: 'You may not add documents to this project.',
       rejected: '{productName} did not accept this archive. Check that it is an Outlook .pst or .ost file.',
+      notStarted: 'The import could not start and nothing was sent. Choose the archive again.',
       connection: 'The connection broke off. Choose the file again with “Continue sending” to pick up where it stopped.',
       unknown: 'The archive could not be sent. Try again with “Continue sending”.',
     },
@@ -1798,7 +1801,6 @@ export const files = {
         you: '{name} (you)',
         dueOn: 'Due',
         peopleFailed: 'The people could not be loaded.',
-        date: { day: 'DD', month: 'MM', year: 'YYYY' },
       },
       status: { open: 'Open', resolved: 'Resolved', dismissed: 'Dismissed' },
       closed: '{status} by {name} on {date}',

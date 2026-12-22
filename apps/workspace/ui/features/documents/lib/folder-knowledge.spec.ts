@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DOCUMENT_STATUS_FACTS, type KnownDocumentStatus } from '@/lib/documents/document-status'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
@@ -175,21 +176,10 @@ describe('subtreeTallies', () => {
   const fd = file({ id: 'fd', folderId: 'D', status: 'completed', tags: null, createdAt: '2026-01-04T00:00:00.000Z' })
   const orphan = file({ id: 'orphan', folderId: null, status: 'failed', createdAt: '2026-02-01T00:00:00.000Z' })
 
-  it('gives a leaf folder the tally of its own documents', () => {
-    const tallies = subtreeTallies([fa, fb, fc, fd, orphan], TREE)
-    expect(tallies.get('C')).toEqual(tallyOf([fc]))
-  })
-
   it("folds a folder's children into its tally, all the way up", () => {
     const tallies = subtreeTallies([fa, fb, fc, fd, orphan], TREE)
     expect(tallies.get('B')).toEqual(tallyOf([fb, fc]))
     expect(tallies.get('A')).toEqual(tallyOf([fa, fb, fc]))
-  })
-
-  it('keeps an independent sibling independent', () => {
-    const tallies = subtreeTallies([fa, fb, fc, fd, orphan], TREE)
-    expect(tallies.get('D')).toEqual(tallyOf([fd]))
-    expect(tallies.get('A')?.total).toBe(3)
   })
 
   it('ignores files with no folder', () => {
@@ -309,12 +299,6 @@ describe('buildFolderBrief', () => {
     ])
   })
 
-  it('ignores a quarantined document\'s tags entirely', () => {
-    const brief = buildFolderBrief(files, TREE, 'A')
-    expect(brief.documentTypes.map((c) => c.label)).not.toContain('Bescheid')
-    expect(brief.disciplines.map((c) => c.label)).not.toContain('Standsicherheit')
-  })
-
   it('counts a document type once per document even when the tag is listed twice', () => {
     const doubled = file({ id: 'dbl', folderId: 'A', status: 'completed', tags: ['Foto', 'Foto'] })
     expect(buildFolderBrief([doubled], TREE, 'A').documentTypes).toEqual([{ label: 'Foto', count: 1 }])
@@ -355,11 +339,6 @@ describe('buildFolderBrief hotspots', () => {
     folder('D', 'D'),
   ]
   const broken = (id: string, folderId: string | null) => file({ id, folderId, status: 'failed' })
-
-  it('names only the deepest folder holding the trouble, not its ancestors', () => {
-    const brief = buildFolderBrief([broken('x', 'C')], H_TREE, null)
-    expect(brief.hotspots.map((h) => h.folder.id)).toEqual(['C'])
-  })
 
   it('gives the trail from the top of the tree down to the hotspot', () => {
     const brief = buildFolderBrief([broken('x', 'C')], H_TREE, null)

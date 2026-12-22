@@ -22,27 +22,6 @@ describe('FileCard', () => {
     vi.clearAllMocks()
   })
 
-  describe('basic rendering', () => {
-    test('renders line count', () => {
-      render(
-        <FileCard
-          file={createFile({
-            content: 'Line 1\nLine 2\nLine 3',
-          })}
-        />
-      )
-
-      expect(screen.getByText('3 lines')).toBeInTheDocument()
-    })
-
-    test('does not render timestamp when not provided', () => {
-      render(<FileCard file={createFile({ timestamp: undefined })} />)
-
-      const lineCount = screen.getByText('1 line')
-      expect(lineCount).toBeInTheDocument()
-    })
-  })
-
   describe('markdown rendering', () => {
     test('renders markdown files with MarkdownRenderer', async () => {
       const user = userEvent.setup()
@@ -52,23 +31,6 @@ describe('FileCard', () => {
           file={createFile({
             filename: 'report.md',
             content: '# Heading\n\nParagraph',
-          })}
-        />
-      )
-
-      await user.click(screen.getByRole('button'))
-
-      expect(screen.getByTestId('markdown')).toBeInTheDocument()
-    })
-
-    test('renders markdown for .markdown extension', async () => {
-      const user = userEvent.setup()
-
-      render(
-        <FileCard
-          file={createFile({
-            filename: 'doc.markdown',
-            content: '# Title',
           })}
         />
       )

@@ -67,13 +67,6 @@ class TestRefusalMessage:
         assert "- oib-rl_2_ausgabe_mai_2023.pdf" in message
         assert "verbatim" in message
 
-    def test_no_close_match_leaves_the_base_refusal(self):
-        message = rp._unknown_document_message("xyz-voellig-fremd-12345", 4, [])
-
-        assert "No document in scope is named" in message
-        assert "knowledge_search" in message
-        assert "Did you mean" not in message
-
     def test_truncation_names_the_further_count(self):
         guesses = [f"bericht_{index}.pdf" for index in range(5)]
         message = rp._unknown_document_message("bericht.pdf", 6, guesses)

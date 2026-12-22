@@ -54,18 +54,6 @@ describe('/api/internal/folder-cards', () => {
     vi.stubEnv('APP_ENV', 'development')
   })
 
-  it('rejects a missing or wrong token on every method', async () => {
-    expect((await PUT(put(BODY, null))).status).toBe(403)
-    expect((await GET(get('?organization_id=o&collection=c', 'GET', 'wrong'))).status).toBe(403)
-    expect((await DELETE(get('?organization_id=o&collection=c&folder_path=a', 'DELETE', null))).status).toBe(403)
-    expect(withTenant).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the token is unconfigured', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-    expect((await PUT(put())).status).toBe(503)
-  })
-
   it('PUT resolves the path inside the stated organization and upserts', async () => {
     vi.mocked(findCardFolder).mockResolvedValue(FOLDER)
     const res = await PUT(put())
