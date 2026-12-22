@@ -332,6 +332,10 @@
     "de": "Ein Klick auf eine Komponente zeigt ihren Namen an und bietet „Eigenschaften“; die seltener genutzten Werkzeuge („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) sind Zeilen in „Details“, das sich über dem Gebäude statt auf einer eigenen Seite öffnet."
   },
   {
+    "en": "A click on a link while the connection is gone no longer replaces the open page with the browser's error page.",
+    "de": "Ein Klick auf einen Link bei unterbrochener Verbindung ersetzt die geöffnete Seite nicht mehr durch die Fehlerseite des Browsers."
+  },
+  {
     "en": "A click on a room stamp in the Grundriss selects that room and opens its properties. Until now a click on a room's floor only ever reached the slab beneath.",
     "de": "Ein Klick auf einen Raumstempel im Grundriss wählt den Raum aus und öffnet seine Eigenschaften. Bisher wurde bei einem Klick auf den Boden eines Raums immer nur die darunterliegende Decke ausgewählt."
   },
@@ -8108,6 +8112,10 @@
     "de": "Unter „Belegt durch“ erscheint jede Quelle jetzt genau einmal, mit ihrer Fundstelle. Bisher konnte dieselbe Quelle zweimal auftauchen, einmal davon als Chip ohne Ziel."
   },
   {
+    "en": "Undoing a move no longer takes a file away from the folder a colleague has moved it to in the meantime. It stays there, and a message says so.",
+    "de": "Wenn Sie eine Verschiebung rückgängig machen, wird eine Datei nicht mehr aus dem Ordner entfernt, in den ein Kollege sie inzwischen verschoben hat. Sie bleibt dort, und eine Meldung informiert Sie darüber."
+  },
+  {
     "en": "Unknown addresses show a proper \"page not found\" page in German or English with ways back, instead of a bare error.",
     "de": "Bei unbekannten Adressen wird statt einer schlichten Fehlermeldung eine richtige Seite mit „Seite nicht gefunden“ auf Deutsch oder Englisch und Möglichkeiten zur Rückkehr angezeigt."
   },
@@ -8610,6 +8618,10 @@
   {
     "en": "When another edition of a standard binds on your project's reference day than the one in the Büroablage, the answer may still use your copy, and says which edition binds and under what. Without a reference day it says that it used today's date.",
     "de": "Wenn am Stichtag Ihres Projekts eine andere Ausgabe einer Norm maßgeblich ist als die in der Büroablage, kann die Antwort dennoch Ihre Kopie heranziehen und nennt, welche Ausgabe maßgeblich ist und unter welchen Voraussetzungen. Ohne Stichtag gibt sie an, dass sie das heutige Datum verwendet."
+  },
+  {
+    "en": "When colleagues have added documents since you last wrote in a project, or open points are waiting for you, its empty chat offers a short button for each. With nothing new, it stays empty.",
+    "de": "Wenn Kolleginnen und Kollegen seit Ihrem letzten Beitrag in einem Projekt Dokumente hinzugefügt haben oder offene Punkte auf Sie warten, zeigt der leere Chat jeweils eine kompakte Schaltfläche. Gibt es nichts Neues, bleibt er leer."
   },
   {
     "en": "When everything an upload brought in has been read, your inbox tells you, with a summary of what arrived, where it was filed, what each file is, and what was held back or failed. Project settings list every upload with its outcome and who uploaded it.",

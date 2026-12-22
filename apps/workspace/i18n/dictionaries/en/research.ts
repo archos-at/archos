@@ -172,7 +172,7 @@ export const research = {
     setupBackend: 'Files become available once the connection to {productName} is up.',
     noAttachedFiles: 'No Attached Files',
     filesGoToProject: 'Files added here go to the project’s documents, for everyone on the project.',
-    filesGoToSession: 'Files belong to this chat only, not to the project’s documents.',
+    filesGoToSession: 'Files from here belong to this chat only.',
     filesCount: '{target} Files ({count})',
     loadingFilesEllipsis: 'Loading files...',
     addFiles: 'Add files',

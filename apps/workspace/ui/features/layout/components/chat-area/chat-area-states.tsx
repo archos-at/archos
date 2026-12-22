@@ -201,7 +201,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
       </div>
 
       <SetupResumeCard projectId={projectId} />
-      {standing && <div className="mt-8 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
+      {standing && <div className="mt-6 min-h-11 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
     </div>
   )
 }
