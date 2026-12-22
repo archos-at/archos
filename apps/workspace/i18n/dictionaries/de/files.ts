@@ -1823,6 +1823,7 @@ export const files: typeof en.files = {
       answer: 'Die Antwort dazu',
       answered: 'Antwort von {productName} vom {date}',
       noAnswer: 'Zu diesem Punkt ist keine Antwort gespeichert.',
+      answerWithheld: 'Die Antwort stützt sich auf eine Datei, die Sie nicht öffnen dürfen.',
       openChat: 'Im Chat öffnen',
       loading: 'Der Punkt wird geladen',
       notFound: 'Diesen Punkt gibt es nicht, oder Sie dürfen ihn nicht sehen.',

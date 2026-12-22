@@ -7,10 +7,13 @@ import { ApiError, ConflictError, ForbiddenError, NotFoundError, UnprocessableEr
 import { pageOfList, type OffsetPage } from '@/lib/api/offset-page'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
+import { getHiddenFolderIds } from '@/lib/authz/folder-access'
 import { PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermission } from '@/lib/authz/project-membership'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { assertMayWidenConversation } from '@/lib/conversations/audience-widening'
 import { findMessageInConversation } from '@/lib/conversations/repository'
+import { findDocumentTenancy } from '@/lib/documents/repository'
+import { isUuid } from '@/lib/ids'
 import type { ProjectIssueRow } from '@/lib/db/schema/project-issues'
 import { requireResourceAccess, resolveResourceAccess } from '@/lib/sharing/access'
 import { roleSatisfies } from '@/lib/sharing/registry'
@@ -173,6 +176,23 @@ export async function handOverAnswer(
   return { issue: toView(row, await loadOrganizationDirectory(session.organizationId)) }
 }
 
+function citedDocumentIds(answer: HandedAnswer): string[] {
+  const { citations } = answer.metadata
+  const sources = isRecord(citations) && Array.isArray(citations.sources) ? citations.sources : []
+  const ids = sources.map((source) => (isRecord(source) ? source.stored_document_id : null))
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && isUuid(id)))]
+}
+
+/** A folder restricted after the handover closes the answers that cite it, for whoever may not open it. */
+async function citesHiddenFolder(session: AuthorizedSession, projectId: string, answer: HandedAnswer): Promise<boolean> {
+  const cited = citedDocumentIds(answer)
+  if (cited.length === 0) return false
+  const hidden = new Set(await getHiddenFolderIds(session, projectId))
+  if (hidden.size === 0) return false
+  const documents = await inPool(cited, PERMISSION_CHECKS_AT_ONCE, findDocumentTenancy)
+  return documents.some((doc) => doc !== null && doc.projectId === projectId && doc.folderId !== null && hidden.has(doc.folderId))
+}
+
 async function chatOf(session: AuthorizedSession, row: ProjectIssueRow): Promise<ProjectIssueDetail['chat']> {
   const { conversationId, answerMessageId } = row
   if (!conversationId || !answerMessageId) return null
@@ -184,12 +204,13 @@ export async function readProjectIssue(session: AuthorizedSession, projectId: st
   await requireProjectAccess(session, projectId, 'project:view')
   const row = await findProjectIssue(session.organizationId, projectId, issueId)
   if (!row) throw new NotFoundError()
-  const [directory, writes, chat] = await Promise.all([
+  const [directory, writes, chat, withheld] = await Promise.all([
     loadOrganizationDirectory(session.organizationId),
     refusedAsNo(requireIssueWrite(session, projectId)),
     chatOf(session, row),
+    row.answer ? citesHiddenFolder(session, projectId, row.answer) : false,
   ])
-  return { issue: toView(row, directory), canChange: writes !== null, answer: row.answer, chat }
+  return { issue: toView(row, directory), canChange: writes !== null, answer: withheld ? null : row.answer, answerWithheld: withheld, chat }
 }
 
 const movedOn = () => new ConflictError('Somebody changed this issue a moment ago. Read it again.', { reason: ISSUE_REFUSAL.moved })

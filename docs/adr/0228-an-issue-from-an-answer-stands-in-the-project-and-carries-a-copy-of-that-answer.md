@@ -49,6 +49,13 @@ C. Keep a copy of the one answer with the issue.
   the project and at least the collaborator role in the chat. The assignee needs
   the same project right, as on a document.
 
+- The handover checks what the whole project may see on that day. A folder
+  restricted later is checked again on every read: a reader who may not open the
+  folder of a cited project file gets the point without the answer
+  (`answerWithheld`). Two limits are accepted. The point's own text stays, as an
+  annotation's does. A restricted file the answer used without citing it, or one
+  in another project restricted since, is not noticed.
+
 ### Consequences
 
 - Good: handed-over answers appear in Offene Punkte, the project start, the

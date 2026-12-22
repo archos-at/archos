@@ -75,6 +75,8 @@ export const projectIssueDetailSchema = z.object({
   issue: projectIssueViewSchema,
   canChange: z.boolean(),
   answer: handedAnswerSchema.nullable(),
+  /** True when the answer cites a file in a folder this reader may not open. */
+  answerWithheld: z.boolean(),
   /** Where the answer stands in its chat, only for a reader who may open that chat. */
   chat: z.object({ conversationId: z.string(), messageId: z.string() }).nullable(),
 })

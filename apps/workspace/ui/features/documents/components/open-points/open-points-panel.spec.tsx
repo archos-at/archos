@@ -194,7 +194,7 @@ describe('OpenPointsPanel', () => {
       createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
     }
     const list = { marks: [], issues: [issue], nextCursor: null }
-    const detail = { issue, canChange: true, answer: { content: 'Es sind 43 m.', answeredAt: issue.createdAt, metadata: {} }, chat: null }
+    const detail = { issue, canChange: true, answer: { content: 'Es sind 43 m.', answeredAt: issue.createdAt, metadata: {} }, answerWithheld: false, chat: null }
     fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
       if (init?.method === 'PATCH') return answer({ issue: { ...issue, status: 'resolved', closedAt: issue.createdAt, closedByName: 'Bert' } })
       if (path.endsWith('/issues/i1')) return answer(detail)

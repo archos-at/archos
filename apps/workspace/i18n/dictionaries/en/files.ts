@@ -1804,6 +1804,7 @@ export const files = {
       answer: 'The answer behind it',
       answered: 'Answer by {productName} of {date}',
       noAnswer: 'No answer is kept with this point.',
+      answerWithheld: 'The answer draws on a file you may not open.',
       openChat: 'Open in chat',
       loading: 'Loading the point',
       notFound: 'This point does not exist, or you may not see it.',

@@ -19,6 +19,8 @@ vi.mock('@/lib/sharing/directory', () => ({
     ['bert', { userId: 'bert', name: 'Bert', email: 'b@x', profilePictureUrl: null }],
   ])),
 }))
+vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
+vi.mock('@/lib/documents/repository', () => ({ findDocumentTenancy: vi.fn() }))
 vi.mock('./notices', () => ({ onIssueHeld: vi.fn(), onIssueClosed: vi.fn() }))
 vi.mock('./repository', () => ({
   TooManyOpenIssuesError: class extends Error {},
@@ -31,6 +33,8 @@ vi.mock('./repository', () => ({
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { getHiddenFolderIds } from '@/lib/authz/folder-access'
+import { findDocumentTenancy } from '@/lib/documents/repository'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { assertMayWidenConversation } from '@/lib/conversations/audience-widening'
 import { findMessageInConversation } from '@/lib/conversations/repository'
@@ -62,6 +66,7 @@ const FROM = { conversationId: 'c1', messageId: 'm1' }
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
+  vi.mocked(getHiddenFolderIds).mockResolvedValue([])
   vi.mocked(requireResourceAccess).mockResolvedValue(access('owner'))
   vi.mocked(resolveResourceAccess).mockResolvedValue(access('owner'))
   vi.mocked(assertMayWidenConversation).mockResolvedValue(undefined)
@@ -106,6 +111,16 @@ describe('reading a handed-over answer', () => {
     const detail = await readProjectIssue(sessionOf('bert'), 'p1', 'i1')
     expect(detail.answer?.content).toBe('A')
     expect(detail.chat).toBeNull()
+  })
+
+  it('withholds an answer citing a file in a folder closed to this reader since, and only from them', async () => {
+    const cited = { v: 1, sources: [{ stored_document_id: '11111111-1111-4111-8111-111111111111' }] }
+    vi.mocked(findProjectIssue).mockResolvedValue({ ...ROW, answer: { content: 'Gehalt', answeredAt: '2026-12-20T10:00:00.000Z', metadata: { citations: cited } } })
+    vi.mocked(findDocumentTenancy).mockResolvedValue({ projectId: 'p1', folderId: 'f1' } as Awaited<ReturnType<typeof findDocumentTenancy>>)
+    expect((await readProjectIssue(sessionOf('anna'), 'p1', 'i1')).answer?.content).toBe('Gehalt')
+
+    vi.mocked(getHiddenFolderIds).mockResolvedValue(['f1'])
+    expect(await readProjectIssue(sessionOf('bert'), 'p1', 'i1')).toMatchObject({ answer: null, answerWithheld: true, issue: { body: 'Fluchtweg' } })
   })
 
   it('leads someone who may open the chat back to the answer', async () => {

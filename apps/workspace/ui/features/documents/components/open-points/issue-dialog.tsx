@@ -106,7 +106,7 @@ export function IssueDialog({
             <section aria-label={t('openPoints.issue.answer')} className="flex min-w-0 flex-col gap-2 border-t pt-4" data-testid="issue-answer">
               <div className="flex min-h-8 items-center justify-between gap-3">
                 <h3 className="text-muted-foreground text-xs">
-                  {detail.answer ? t('openPoints.issue.answered', { date: day(detail.answer.answeredAt) }) : t('openPoints.issue.noAnswer')}
+                  {detail.answer ? t('openPoints.issue.answered', { date: day(detail.answer.answeredAt) }) : t(detail.answerWithheld ? 'openPoints.issue.answerWithheld' : 'openPoints.issue.noAnswer')}
                 </h3>
                 {detail.chat && (
                   <Button asChild variant="ghost" size="sm" data-attr="issue-open-chat">

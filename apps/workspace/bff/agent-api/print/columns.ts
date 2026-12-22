@@ -189,6 +189,7 @@ const projectIssue: Chosen = (body) => {
       body.canChange === true ? 'The person may change it.' : 'The person may only read it.',
       typeof conversationId === 'string' ? `The answer stands in conversation ${conversationId}.` : 'The person may not open the conversation the answer stands in.',
     ],
+    notes: body.answerWithheld === true ? ['The answer cites a file the person may not open, so it is withheld.'] : [],
     sections: typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : [],
   }
 }
