@@ -1121,15 +1121,18 @@ def test_the_trivy_scan_reads_a_built_image_from_its_archive(tmp_path):
     assert scan.endswith("--exit-code 1 --input /work/files-image.tar")
 
 
-def test_the_file_service_image_a_pull_request_builds_is_scanned_and_its_crates_are_checked():
-    build = next(s for s in JOBS["image"]["steps"] if s.get("uses") == "./.github/actions/build-image")
-    scan = next(s for s in JOBS["image"]["steps"] if "trivy_scan.sh --archive" in s.get("run", ""))
-    assert build["with"]["load"] == "${{ matrix.name == 'files' }}"
-    assert scan["if"] == "matrix.name == 'files'"
-    assert 'docker save "$IMAGE"' in scan["run"]
-    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
-    built = next(s for s in action["runs"]["steps"] if s.get("uses", "").startswith("docker/build-push-action"))
-    assert built["with"]["load"] == "${{ inputs.load == 'true' }}"
+def test_the_file_service_image_is_scanned_before_any_job_can_push_it():
+    for job in ("image", "image-push"):
+        build = next(s for s in JOBS[job]["steps"] if s.get("uses") == "./.github/actions/build-image")
+        assert build["with"]["scan"] == "${{ matrix.name == 'files' }}", job
+    steps = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())["runs"]["steps"]
+    scan = next(i for i, s in enumerate(steps) if "trivy_scan.sh --archive" in s.get("run", ""))
+    assert steps[scan]["if"] == steps[scan - 1]["if"] == "inputs.scan == 'true'"
+    assert steps[scan - 1]["with"]["load"] is True and "push" not in steps[scan - 1]["with"]
+    assert [i for i, s in enumerate(steps) if s.get("with", {}).get("push")] == [scan + 1]
+
+
+def test_the_file_service_crates_are_checked_before_they_are_linted():
     files = [s.get("run", "") for s in JOBS["files"]["steps"]]
     assert files.index("task files:deny") < files.index("task files:lint")
 
