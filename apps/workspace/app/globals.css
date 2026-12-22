@@ -69,8 +69,8 @@
 
    The same three queries are exported from `ui/hooks/use-is-mobile.ts` for the
    decisions CSS cannot make, and `breakpoints.spec.ts` holds the two copies to
-   one string. Change them together. Which axis answers which question:
-   docs/design/design-language.md, "Breakpoints". */
+   one string. `md:` asks for room for the desktop shell, `phone:` for a phone,
+   `pointer-coarse:` for a finger, `@md:` for this component's own width. */
 @custom-variant md {
   @media (width >= 48rem) {
     @media not all and (pointer: coarse) and (height <= 31.25rem) and (width < 64rem) {
@@ -885,7 +885,7 @@ body {
      readable — on sentence-case text it reads as a rendering fault. */
   .card-eyebrow {
     /* 12px, the ramp's caption step: at 10.5px a section label was the smallest type on screen and
-       read as fine print, not as the name of what follows it (design-language.md, „Type ramp“). */
+       read as fine print, not as the name of what follows it. */
     font-size: 12px;
     line-height: 16px; /* the label step of the type scale, 12/16/500 (paper on a desk) */
     font-weight: 500;
