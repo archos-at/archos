@@ -4,8 +4,7 @@
  * The platform's base knowledge against a REAL Postgres (migration 0205,
  * ADR-0165), through the restricted runtime role for every office read:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/platform.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/platform.integration.spec.ts
  *
  * The outcomes S7 is measured by, each with its positive control:
  * - a rollback round trip: publish, publish over it, roll back twice, and each

@@ -9,8 +9,7 @@
  * than a millisecond — the case a cursor built from a JS `Date` gets wrong.
  * It runs under `task db:test:rls`, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/list-page.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/list-page.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
