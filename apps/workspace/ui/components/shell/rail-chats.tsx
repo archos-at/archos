@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, CircleAlert, Loader2, MessageCircleDashed, MessageCircleQuestion, MoreHorizontal, PencilLine, Trash2, Users } from 'lucide-react'
 
@@ -147,7 +147,7 @@ function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailCh
   )
 }
 
-function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: string | null) => void }): JSX.Element {
+function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: string | null, by: 'keys' | 'leaving') => void }): JSX.Element {
   const t = useTranslations(navCopy)
   const [title, setTitle] = useState(chat.title)
   return (
@@ -156,10 +156,10 @@ function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: stri
       value={title}
       onChange={(event) => setTitle(event.target.value)}
       onFocus={(event) => event.target.select()}
-      onBlur={() => onDone(title)}
+      onBlur={() => onDone(title, 'leaving')}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') onDone(title)
-        if (event.key === 'Escape') onDone(null)
+        if (event.key === 'Enter') onDone(title, 'keys')
+        if (event.key === 'Escape') onDone(null, 'keys')
       }}
       aria-label={t('chatRenameInput')}
       data-testid="rail-chat-rename-input"
@@ -206,7 +206,16 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   const glide = useMotionToken(springGlide)
   const fade = useMotionToken(motionSnap)
   const [firstIds] = useState(() => new Set(chats.items.map((chat) => chat.id)))
-  const finishRename = (chat: RailChat, title: string | null): void => {
+  const listRef = useRef<HTMLUListElement>(null)
+  const renamedByKeys = useRef<string | null>(null)
+  useEffect(() => {
+    const id = renamedByKeys.current
+    if (renaming !== null || id === null) return
+    renamedByKeys.current = null
+    listRef.current?.querySelector<HTMLElement>(`[data-chat-id="${CSS.escape(id)}"] a`)?.focus()
+  }, [renaming])
+  const finishRename = (chat: RailChat, title: string | null, by: 'keys' | 'leaving'): void => {
+    if (by === 'keys') renamedByKeys.current = chat.id
     setRenaming(null)
     const next = title?.trim()
     if (next && next !== chat.title) chats.onRename?.(chat.id, next)
@@ -237,10 +246,11 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
       </h2>
       {/* `p-px` (and `-mx-px`, so the rows keep their edge), because a scroll box clips on every side: with `py-px`
           alone the current row's 1px edge was cut at its left and right. The foot fades while more lies below. */}
-      <motion.ul layoutScroll id={listId} aria-label={t('recentChats')} hidden={collapsed} aria-busy={chats.loading || undefined} className="scroll-fade-bottom -mx-px flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
+      <motion.ul ref={listRef} layoutScroll id={listId} aria-label={t('recentChats')} hidden={collapsed} aria-busy={chats.loading || undefined} className="scroll-fade-bottom -mx-px flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
         {chats.items.map((chat) => (
           <motion.li
             key={chat.id}
+            data-chat-id={chat.id}
             layout="position"
             initial={firstIds.has(chat.id) ? false : { opacity: 0 }}
             animate={{ opacity: 1, transition: fade }}
@@ -248,7 +258,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
             className="group/chat relative shrink-0"
           >
             {renaming === chat.id ? (
-              <RailChatRename chat={chat} onDone={(title) => finishRename(chat, title)} />
+              <RailChatRename chat={chat} onDone={(title, by) => finishRename(chat, title, by)} />
             ) : (
             <>
             <Link

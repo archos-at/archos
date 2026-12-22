@@ -98,13 +98,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 
 # =============================================================================
+# package.json without its scripts, for the two installs below. BuildKit keys a
+# COPY by content, so editing a script leaves both node_modules layers cached.
+# =============================================================================
+FROM base AS manifest
+
+WORKDIR /manifest
+
+COPY package.json /tmp/package.json
+RUN node -e "const { scripts, ...rest } = require('/tmp/package.json'); require('fs').writeFileSync('package.json', JSON.stringify(rest, null, 2))"
+
+# =============================================================================
 # Stage 2: Dependencies
 # =============================================================================
 FROM base AS deps
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
+COPY --from=manifest /manifest/package.json ./
+COPY bun.lock ./
 # `patchedDependencies` in package.json: bun applies these while installing.
 COPY patches ./patches
 
@@ -125,7 +137,8 @@ FROM base AS prod-deps
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
+COPY --from=manifest /manifest/package.json ./
+COPY bun.lock ./
 COPY patches ./patches
 
 RUN bun install --frozen-lockfile --production --ignore-scripts \

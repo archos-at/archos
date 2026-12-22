@@ -1332,6 +1332,10 @@
     "de": "Ein Projekt hat jetzt eine Seite mit ähnlichen früheren Projekten: abgeschlossene Projekte, die Sie öffnen können und die ihm am ähnlichsten sind, samt Gemeinsamkeiten, der Ausgabe der OIB-Richtlinien, nach der sie geplant wurden, den Forderungen der Behörde und den dokumentierten Entscheidungen."
   },
   {
+    "en": "A project now opens with its newest documents and the open points that wait for you, below the question field.",
+    "de": "Beim Öffnen eines Projekts sehen Sie jetzt unter dem Fragefeld die neuesten Dokumente und offenen Punkte, die auf Sie warten."
+  },
+  {
     "en": "A project whose creation failed partway through is no longer left unreachable for the person who created it.",
     "de": "Ein Projekt, dessen Anlegen auf halbem Weg scheiterte, bleibt für die Person, die es angelegt hat, nicht mehr unerreichbar."
   },
@@ -1660,6 +1664,10 @@
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
   },
   {
+    "en": "A screen reader no longer hears that only the open document can be used while the side navigation still works beside it.",
+    "de": "Ein Screenreader meldet nicht mehr, dass nur das geöffnete Dokument verwendet werden kann, während die Seitennavigation weiterhin daneben funktioniert."
+  },
+  {
     "en": "A script your connected AI client runs in the workspace now receives the same answer the client reads, so a list of projects is no longer read as empty.",
     "de": "Ein Skript, das Ihr verbundener KI-Client im Workspace ausführt, erhält jetzt dieselbe Antwort wie der Client selbst, sodass eine Projektliste nicht mehr als leer eingelesen wird."
   },
@@ -1902,6 +1910,10 @@
   {
     "en": "A task that has never run now offers „Jetzt ausführen“ instead of „Erneut ausführen“, and the runs of a task name the action that repeats one the same way everywhere.",
     "de": "Eine Aufgabe, die noch nie ausgeführt wurde, bietet jetzt „Jetzt ausführen“ statt „Erneut ausführen“, und bei den Ausführungen einer Aufgabe ist die Aktion zum Wiederholen überall einheitlich benannt."
+  },
+  {
+    "en": "A task with a guideline but no files now searches the whole project, as the form always promised.",
+    "de": "Eine Aufgabe mit einer Richtlinie, aber ohne Dateien, durchsucht jetzt das gesamte Projekt, wie im Formular immer versprochen."
   },
   {
     "en": "A task you hand to Piloti now appears as a block in the conversation where you gave it: title, state, phases and running time, updating live, with the finished report beneath it.",
@@ -2810,6 +2822,10 @@
   {
     "en": "Areas and volumes now read \"1.200 m²\" and \"15 m³\" where the PDF raises the 2 or 3, instead of \"m2\" and \"m3\".",
     "de": "Flächen und Volumen werden jetzt als „1.200 m²“ und „15 m³“ statt als „m2“ und „m3“ angezeigt, wobei das PDF die 2 bzw. 3 hochstellt."
+  },
+  {
+    "en": "Arrow keys on the switch between Persönlich and Projekt no longer take you to another page; Enter opens a side.",
+    "de": "Die Pfeiltasten im Umschalter zwischen Persönlich und Projekt führen Sie nicht mehr auf eine andere Seite; mit Enter öffnen Sie eine Seitenleiste."
   },
   {
     "en": "Ask Piloti for a Skizze, such as rooms by how they connect, a site with its access or two options side by side, and it draws one in Excalidraw right in the chat, never to scale. Inside a project you can file the sketch, or open it in Excalidraw, change it and file your version.",
@@ -4508,6 +4524,10 @@
     "de": "In einer Ansicht eines IFC-Modells schneidet Schnitt das Gebäude jetzt vertikal – wie ein Gebäudeschnitt durch die Mitte. Mit dem Schieberegler legen Sie die Schnitttiefe fest. Wenn Sie auf Frei wechseln, bleibt der Schnitt als Schnittperspektive erhalten."
   },
   {
+    "en": "In an open document, ← and → go to the previous and next file of the list it was opened from. A document of several pages turns its pages first.",
+    "de": "In einem geöffneten Dokument wechseln Sie mit ← und → zur vorherigen bzw. nächsten Datei in der Liste, aus der Sie es geöffnet haben. Bei mehrseitigen Dokumenten blättern Sie zuerst durch die Seiten."
+  },
+  {
     "en": "In every Papierkorb, a project's, the Bürobibliothek's and Meine Ablage's, you can tick several entries and restore them together, and „Papierkorb leeren“ deletes everything you may delete for good after asking how many entries go. Entries under a retention obligation stay, and the message says how many.",
     "de": "In den Papierkörben von Projekten, der Bürobibliothek und „Meine Ablage“ können Sie mehrere Einträge markieren und gemeinsam wiederherstellen. Mit „Papierkorb leeren“ löschen Sie nach einer Rückfrage alle Einträge endgültig, die Sie löschen dürfen. Einträge mit Aufbewahrungspflicht bleiben erhalten; die Meldung nennt ihre Anzahl."
   },
@@ -5106,6 +5126,10 @@
   {
     "en": "On a phone, every page of a project (the chat, the files, the mail and the settings) uses the whole width of the screen again. It was squeezed into a narrow strip beside an empty column.",
     "de": "Auf dem Smartphone nutzen alle Seiten eines Projekts (Chat, Dateien, E-Mail und Einstellungen) wieder die gesamte Bildschirmbreite. Zuvor waren sie neben einer leeren Spalte auf einen schmalen Streifen zusammengedrückt."
+  },
+  {
+    "en": "On a phone, files stand in a compact list, so more of them fit on the screen. A folder of photos keeps its tiles.",
+    "de": "Auf dem Smartphone werden Dateien kompakt als Liste angezeigt, sodass mehr davon auf den Bildschirm passen. Ein Ordner mit Fotos behält seine Kachelansicht."
   },
   {
     "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
@@ -6134,6 +6158,10 @@
   {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",
     "de": "Die Suche findet alles, was das Büro hat, von überall mit Strg+K: Dokumente nach ihrem Namen, nach ihrer Art und nach ihrem Inhalt, mit der passenden Fundstelle und Seite, dazu Anmerkungen, Ordner, Projekte und Unterhaltungen. Sie durchsucht alle Projekte und die Büroablage auf einmal oder nur ein Projekt oder einen Ordner."
+  },
+  {
+    "en": "Search in the files finds „Bodengutachten 3“ when the file is called Bodengutachten_3.pdf, a move from the menu can be undone, and Escape closes an open document.",
+    "de": "Die Dateisuche findet „Bodengutachten 3“ auch dann, wenn die Datei Bodengutachten_3.pdf heißt. Eine Verschiebung über das Menü lässt sich rückgängig machen, und mit Escape schließen Sie ein geöffnetes Dokument."
   },
   {
     "en": "Searches and passage reads take explicit state, edition, document and place arguments, return only publisher-marked changes, and compare two documents verbatim.",
@@ -7232,6 +7260,10 @@
     "de": "Die Ordnerauswahl in Files kann jetzt Ordner erstellen: „Neuer Ordner“ erstellt einen Ordner im markierten Ordner oder auf oberster Ebene und bietet ihn als Ziel zum Verschieben an. Die Option wird nur dort angeboten, wo Sie Ordner erstellen dürfen."
   },
   {
+    "en": "The form for a task now says in one sentence what it reads, when it runs and where you find the report, and a run that could not start says why in plain words.",
+    "de": "Das Formular für eine Aufgabe sagt jetzt in einem Satz, was sie einliest, wann sie läuft und wo Sie den Bericht finden. Läuft eine Aufgabe nicht an, wird der Grund in einfachen Worten angegeben."
+  },
+  {
     "en": "The frame of a question you sent now stays only on the Fassung you drew it on and beside its own answer's letters, never beside the answer to a colleague's later question. Drawing a new frame on any plan lays it down.",
     "de": "Der Rahmen einer von Ihnen gesendeten Frage bleibt jetzt nur auf der Fassung, auf der Sie ihn gezeichnet haben, und neben den Buchstaben der zugehörigen Antwort – nie neben der Antwort auf eine spätere Frage eines Kollegen. Wenn Sie auf einem beliebigen Plan einen neuen Rahmen zeichnen, wird er dort gesetzt."
   },
@@ -7354,6 +7386,10 @@
   {
     "en": "The link in a source's preview now names where it opens: a legal database by its name, such as the RIS, and a website by its address, such as topwien.at. Before, every link said it opened in the RIS.",
     "de": "Der Link in der Vorschau einer Quelle sagt jetzt, wo er öffnet: eine Rechtsdatenbank mit ihrem Namen, etwa „In RIS öffnen“, und eine Website mit ihrer Adresse, etwa „Auf topwien.at öffnen“. Bisher hieß es bei jedem Link, er öffne im RIS."
+  },
+  {
+    "en": "The list in the files shows each plan's revision, its approval and who is responsible, so the state of a set of plans can be read without opening one.",
+    "de": "Die Liste in den Dateien zeigt den Revisionsstand jedes Plans, dessen Freigabe und die verantwortliche Person. So ist der Status eines Plansatzes erkennbar, ohne einen Plan zu öffnen."
   },
   {
     "en": "The list of Outlook imports shows how many mail threads an import started or added to, and how many mails the project already had.",
@@ -7842,6 +7878,10 @@
   {
     "en": "The tabs of the project settings now look and work like the tabs of the files page: a grey track with the open tab in white. A tab or a view you point at darkens, where only its lettering changed before.",
     "de": "Die Tabs der Projekteinstellungen sehen jetzt aus und funktionieren wie die Tabs auf der Dateiseite: mit einer grauen Leiste und dem aktiven Tab in Weiß. Wenn Sie mit der Maus über einen Tab oder eine Ansicht fahren, wird dieser bzw. diese dunkler; bisher änderte sich nur die Schriftfarbe."
+  },
+  {
+    "en": "The task form, folding the sidebar and renaming a chat now work with the keyboard without losing your place.",
+    "de": "Das Aufgabenformular, das Einklappen der Seitenleiste und das Umbenennen eines Chats funktionieren jetzt per Tastatur, ohne dass Sie dabei Ihre Position verlieren."
   },
   {
     "en": "The terms and number checks your office sets now also cover what you type into the chat: before a message with an IBAN or a listed term goes out, Piloti shows what it found and sends only a masked version, or lets you edit it first.",
@@ -8672,6 +8712,10 @@
     "de": "Wenn die Suche in den Bauvorschriften keine Antwort auf Ihre Frage findet, teilt Piloti Ihnen jetzt mit, dass keine passende Textstelle gefunden wurde, statt anhand lose verwandter Texte zu antworten."
   },
   {
+    "en": "When the chat asks you a question and you answer it the moment it appears, your answer is no longer turned away.",
+    "de": "Wenn der Chat Ihnen eine Frage stellt und Sie antworten, sobald sie erscheint, wird Ihre Antwort nicht mehr zurückgewiesen."
+  },
+  {
     "en": "When the confidence check cannot run, the chip says so instead of showing a level.",
     "de": "Wenn die Konfidenzprüfung nicht ausgeführt werden kann, zeigt der Chip dies an, statt eine Stufe anzuzeigen."
   },
@@ -8984,6 +9028,10 @@
     "de": "Wenn Ihr verbundener Assistent nach einem nicht vorhandenen Ort oder mit einer nicht verfügbaren Suchart sucht, werden ihm jetzt die zulässigen Optionen angezeigt, statt ein scheinbar leeres Ergebnis zu liefern."
   },
   {
+    "en": "When your device loses its connection, a line at the top of the page says so until it is back. What you have open stays.",
+    "de": "Wenn Ihr Gerät die Verbindung verliert, weist eine Zeile oben auf der Seite darauf hin, bis die Verbindung wiederhergestellt ist. Was Sie geöffnet haben, bleibt geöffnet."
+  },
+  {
     "en": "When your follow of an E-Mail-Verlauf ends without you ending it, a notice now tells you why, so you know replies wait in the E-Mail-Eingang again. If the first follower has lost access, the reply is appended for the next.",
     "de": "Wenn Sie einem E-Mail-Verlauf nicht selbst entfolgen, sondern Ihre Verfolgung endet, erfahren Sie jetzt in einem Hinweis warum – und wissen, dass Antworten wieder in Ihrem E-Mail-Eingang landen. Hat der erste Follower keinen Zugriff mehr, wird die Antwort dem nächsten angehängt."
   },
@@ -9192,6 +9240,10 @@
     "de": "Wenn Sie mehrere Dateien auswählen, löschen Sie sie gemeinsam mit der Entf-Taste (Cmd+Backspace auf dem Mac). Mit Umschalt- und Pfeiltasten erweitern oder verkleinern Sie die Auswahl. F2 und Entf funktionieren auch bei Ordnern."
   },
   {
+    "en": "With the keyboard, Tab leaves a folder after two presses, whatever its length. It used to stop at the menu of every single file.",
+    "de": "Mit der Tab-Taste verlassen Sie einen Ordner nach zweimaligem Drücken, unabhängig von der Anzahl der Dateien. Bisher hielt sie bei jedem einzelnen Dateimenü an."
+  },
+  {
     "en": "Without a known site, a question about a limit or a distance is answered with a question for the site, and no longer with a figure from a guideline.",
     "de": "Ist der Standort nicht bekannt, beantwortet ARCHOS eine Frage nach einem Grenzwert oder einer Entfernung mit der Frage nach dem Standort und nennt keine Zahl aus einer Richtlinie mehr."
   },
@@ -9202,6 +9254,10 @@
   {
     "en": "Word, Excel and PowerPoint files now open in the document viewer as a PDF preview, and a reference to one opens that preview instead of only offering a download. Download still gives you the original file, unchanged.",
     "de": "Word-, Excel- und PowerPoint-Dateien öffnen sich jetzt im Dokumentbetrachter als PDF-Vorschau, und ein Verweis auf eine solche Datei öffnet diese Vorschau, statt nur einen Download anzubieten. Der Download liefert weiterhin die unveränderte Originaldatei."
+  },
+  {
+    "en": "Words typed right after starting a new chat were lost, and recent chats were missing when a project was opened on its files. Both work now.",
+    "de": "Wörter, die direkt nach dem Start eines neuen Chats eingegeben wurden, gingen verloren. Außerdem fehlten zuletzt verwendete Chats, wenn ein Projekt in der Dateienansicht geöffnet wurde. Beides funktioniert jetzt."
   },
   {
     "en": "Writing in an annotation's thread or answering it from your inbox no longer zooms the page in on an iPhone or iPad. Sending, saving or cancelling puts the keyboard focus back on the button you started from.",

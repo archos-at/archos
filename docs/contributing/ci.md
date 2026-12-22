@@ -187,6 +187,12 @@ Smaller decisions in `ci.yml`, each with the measurement behind it:
 - The runner stage's COPYs are `--link`, so BuildKit stacks them without
   pulling the 350 MB production `node_modules` layer from the cache first (30 s
   of the frontend job, run 46673119923).
+- An install layer is keyed by what the install reads, not by the whole manifest:
+  the backend's `manifests` stage drops the tool tables (ruff, pytest) from
+  `pyproject.toml`, the workspace's `manifest` stage drops `scripts` from
+  `package.json`. Measured locally (2026-12-22): a ruff setting rebuilt the
+  backend's 900 MB venv layer in 124 s, now nothing in 1 s; a `package.json`
+  script rebuilt the production `node_modules` in 102 s, now nothing in 1 s.
 - `setup-python-env` caches the synced venv itself, since `uv sync` in copy mode
   writes ~900 MB (~20 s) even when every wheel is cached. The key holds the exact
   interpreter and the checkout path, because a venv names both (a venv cached
