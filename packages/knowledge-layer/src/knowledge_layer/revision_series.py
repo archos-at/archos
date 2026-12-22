@@ -160,11 +160,12 @@ def find_revision_series[T](
     *,
     filename: Callable[[T], str],
     created_at: Callable[[T], str | None],
+    parsed: Callable[[T], RevisionName | None] | None = None,
 ) -> list[RevisionSeries[T]]:
     groups: dict[str, list[RevisionSeriesMember[T]]] = {}
     for item in items:
         name = filename(item)
-        revision = parse_revision_name(name)
+        revision = parsed(item) if parsed is not None else parse_revision_name(name)
         if revision is None:
             continue
         key = f"{revision.key}.{_split_extension(name)[1]}"

@@ -70,7 +70,7 @@ describe('UnconfirmedNewerBadge', () => {
 
   it('names the newer index that was read, and that nobody confirmed it', () => {
     render(<UnconfirmedNewerBadge file={read('open')} />)
-    expect(screen.getByTestId('revision-badge')).toHaveTextContent('Index C exists')
+    expect(screen.getByTestId('revision-badge')).toHaveTextContent('Newer revision: Index C')
     expect(screen.getByTestId('revision-badge')).toHaveAttribute('title', expect.stringContaining('nobody has confirmed it'))
   })
 

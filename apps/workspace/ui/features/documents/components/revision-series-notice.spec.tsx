@@ -43,7 +43,10 @@ function serve(asked: RevisionQuestion | null) {
   return sent
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+})
 
 describe('the question over a folder', () => {
   it('asks once for all states of a sheet, links them on yes, and each link can be taken back', async () => {
@@ -74,6 +77,20 @@ describe('the question over a folder', () => {
     expect(await screen.findByTestId('revision-series-notice')).toHaveTextContent(
       '4 sheets exist in several revisions: sheet 201 (Index C), sheet 301 (Index C), sheet 401 (Index C) and 1 more.'
     )
+  })
+
+  it('can be put off, and comes back only once something else is asked', async () => {
+    serve(question())
+    const { unmount } = render(<RevisionSeriesNotice files={[file('a', 'open')]} onChanged={vi.fn()} />)
+    fireEvent.click(within(await screen.findByTestId('revision-series-notice')).getByRole('button', { name: 'Later' }))
+    expect(screen.queryByTestId('revision-series-notice')).toBeNull()
+    unmount()
+
+    const { rerender } = render(<RevisionSeriesNotice files={[file('a', 'open')]} onChanged={vi.fn()} />)
+    await new Promise((settled) => setTimeout(settled, 20))
+    expect(screen.queryByTestId('revision-series-notice')).toBeNull()
+    rerender(<RevisionSeriesNotice files={[file('a', 'open'), file('b', 'open')]} onChanged={vi.fn()} />)
+    expect(await screen.findByTestId('revision-series-notice')).toBeInTheDocument()
   })
 
   it('leaves a pair that clashes to the plan itself, and asks nothing of who may not decide', async () => {

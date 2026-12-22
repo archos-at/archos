@@ -41,6 +41,11 @@ describe('how the documents of a collection follow each other', () => {
     expect(collectionRevisions(documents({ a: {}, b: { suggestion } })).doubtedOf('a')).toMatchObject([{ newerId: 'b', doubts: ['reading'] }])
   })
 
+  it('is worked out once for one listing', () => {
+    const listing = documents({ a: read('b'), b: {} })
+    expect(collectionRevisions(listing)).toBe(collectionRevisions(listing))
+  })
+
   it('ends on links that go round in a circle', () => {
     const revisions = collectionRevisions(documents({ a: { supersededBy: 'b' }, b: { supersededBy: 'a' } }))
     expect(revisions.newestOf('a')).toEqual([{ id: 'b', confirmed: true, doubted: false }])

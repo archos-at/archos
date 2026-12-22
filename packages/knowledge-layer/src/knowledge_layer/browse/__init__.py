@@ -22,7 +22,6 @@ _LAZY: dict[str, str] = {
     "MAX_TYPE_COUNTS": ".tool",
     "SEARCH_SHELVES": ".search",
     "TREE_PARAGRAPH": ".tool",
-    "NewerRead": ".rows",
     "abstract_lines": ".tool",
     "confirmed_revision_marks": ".tool",
     "entries_on_shelf": ".tool",

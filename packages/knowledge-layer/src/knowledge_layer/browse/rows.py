@@ -13,13 +13,15 @@ from agent.knowledge.mail_facts import mail_thread_date
 from agent.knowledge.mail_facts import normalise_mail_origin
 from agent.knowledge.mail_facts import normalise_mail_thread
 from agent.knowledge.page_count import page_number
-from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.title_block import display_date
 from agent.knowledge.title_block import document_key
 from agent.knowledge.title_block import newest_first
 from knowledge_layer import revision_suggestions
+from knowledge_layer.revision_series import RevisionSeries
+from knowledge_layer.revision_series import RevisionSeriesMember
 from knowledge_layer.revision_series import find_revision_series
 from knowledge_layer.revision_series import revision_label
+from knowledge_layer.revision_suggestions import NewerRead
 
 from .text import _words
 from .text import fold
@@ -51,21 +53,6 @@ _SHELF_LABELS = {
 MAX_ROW_FACTS = 6
 
 MAX_ROW_REFERENCES = 8
-
-
-@dataclass(frozen=True)
-class NewerRead:
-    file_name: str
-    doubts: tuple[str, ...] = ()
-
-    @property
-    def mark(self) -> str:
-        if self.doubts:
-            return (
-                f"possibly an older Fassung of {self.file_name}, NOT certain (unclear: {', '.join(self.doubts)}): "
-                "ask the person"
-            )
-        return f"newer Fassung read: {self.file_name} (no person has confirmed it)"
 
 
 @dataclass(frozen=True)
@@ -222,17 +209,15 @@ def file_rows(rows: Iterable[Any]) -> list[FileRow]:
         held.setdefault(row.collection, []).append(raw)
         out.append(row)
     newer = {
-        (collection, revision_suggestions.row_key(found.older)): NewerRead(found.newer.file_name, found.doubts)
+        (collection, key): read
         for collection, documents in held.items()
-        for found in revision_suggestions.derive_successors([_document(raw) for raw in documents])
+        for key, read in revision_suggestions.newer_reads(documents).items()
     }
-    return [replace(row, newer_read=newer.get((row.collection, row.document_id or row.file_name))) for row in out]
+    return [_with_newer(row, newer.get((row.collection, row.document_id or row.file_name))) for row in out]
 
 
-def _document(raw: Any) -> Any:
-    if not isinstance(raw, dict):
-        return raw
-    return AvailableDocument.model_construct(**raw)
+def _with_newer(row: FileRow, newer: NewerRead | None) -> FileRow:
+    return replace(row, newer_read=newer) if newer is not None else row
 
 
 def _in_folder(row: FileRow, folder: str) -> bool:
@@ -323,27 +308,36 @@ def _subfolders(rows: Sequence[FileRow], folder: str | None) -> tuple[list[tuple
 _RowKey = tuple[str, str]
 
 
+def _older_by_name(series: RevisionSeries[FileRow]) -> list[RevisionSeriesMember[FileRow]]:
+    head = series.current.item
+    return [member for member in series.older if not revision_suggestions.dated_only(head, member.item)]
+
+
 def revision_marks(rows: Sequence[FileRow]) -> tuple[dict[_RowKey, str], dict[_RowKey, _RowKey]]:
     by_collection: dict[str, list[FileRow]] = {}
     for row in rows:
         by_collection.setdefault(row.collection, []).append(row)
     marks: dict[tuple[str, str], str] = {}
     series_of: dict[_RowKey, _RowKey] = {}
-    for members in by_collection.values():
+    found = (
+        (series.current, _older_by_name(series))
+        for members in by_collection.values()
         for series in find_revision_series(
             members, filename=lambda row: row.file_name, created_at=lambda row: row.added_at
-        ):
-            head = series.current.item
-            label = revision_label(series.current.revision)
-            head_key = head.key
-            series_of[head_key] = head_key
-            marks[head_key] = f"current Fassung ({label}; {len(series.older)} older, by file name)"
-            for member in series.older:
-                older = member.item
-                series_of[older.key] = head_key
-                marks[older.key] = (
-                    f"older Fassung ({revision_label(member.revision)}), current by file name: {head.file_name}"
-                )
+        )
+    )
+    for current, older_ones in found:
+        if not older_ones:
+            continue
+        head = current.item
+        series_of[head.key] = head.key
+        marks[head.key] = f"current Fassung ({revision_label(current.revision)}; {len(older_ones)} older, by file name)"
+        for member in older_ones:
+            older = member.item
+            series_of[older.key] = head.key
+            marks[older.key] = (
+                f"older Fassung ({revision_label(member.revision)}), current by file name: {head.file_name}"
+            )
     return marks, series_of
 
 

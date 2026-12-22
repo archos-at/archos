@@ -26,6 +26,8 @@ export interface CollectionDocument {
 
 interface CollectionLinks {
   documents: Map<string, CollectionDocument>
+  all: CollectionDocument[]
+  byFilename: Map<string, CollectionDocument[]>
   byId: Map<string, RevisionLinkNames | null>
   byName: Map<string, RevisionLinkNames | null>
   ambiguousNames: Set<string>
@@ -40,7 +42,7 @@ interface Listed {
 const listings = new Map<string, Listed>()
 
 function linksOf(rows: readonly ListedDocument[]): CollectionLinks {
-  const links: CollectionLinks = { documents: new Map(), byId: new Map(), byName: new Map(), ambiguousNames: new Set() }
+  const links: CollectionLinks = { documents: new Map(), all: [], byFilename: new Map(), byId: new Map(), byName: new Map(), ambiguousNames: new Set() }
   for (const row of rows) {
     if (typeof row.file_name !== 'string' || row.file_name.length === 0) continue
     const documentId = typeof row.document_id === 'string' && row.document_id.length > 0 ? row.document_id : null
@@ -56,6 +58,8 @@ function linksOf(rows: readonly ListedDocument[]): CollectionLinks {
       links.documents.set(documentId, { id: documentId, filename: row.file_name, names, facts: parseRevisionFacts(row.revision_facts) })
     }
   }
+  links.all = [...links.documents.values()]
+  links.byFilename = Map.groupBy(links.all, (document) => document.filename)
   return links
 }
 
@@ -96,14 +100,14 @@ export async function readRevisionLinkNames(ref: CollectionFileRef): Promise<Rev
   if (links.ambiguousNames.has(ref.filename)) return null
   const byName = links.byName.get(ref.filename)
   if (byName !== undefined || ref.documentId) return byName ?? null
-  const named = [...links.documents.values()].filter((document) => document.filename === ref.filename)
+  const named = links.byFilename.get(ref.filename) ?? []
   return named.length === 1 ? named[0].names : null
 }
 
 /** Every document of the collection that has an id, with what its links and its title block say. */
 export async function readCollectionDocuments(collectionName: string): Promise<CollectionDocument[] | null> {
   const links = await listed(collectionName)
-  return links ? [...links.documents.values()] : null
+  return links?.all ?? null
 }
 
 /** A sheet read since the listing was fetched is not in it as read: such a listing is fetched again. */

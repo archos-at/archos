@@ -10,7 +10,7 @@ from agent.common.quoted_lines import one_line
 from .models import PassageTarget
 
 if TYPE_CHECKING:
-    from knowledge_layer.browse import NewerRead
+    from knowledge_layer.revision_suggestions import NewerRead
 
 
 def _newer(document: Any, by_id: dict[str, Any], by_name: dict[str, Any]) -> Any | None:
@@ -75,20 +75,6 @@ def _unconfirmed_revision_notice(targets: Sequence[PassageTarget]) -> str:
                 if not target.current and may_name(target.collection)
             }
         )
-    )
-
-
-def _newer_read(document: Any, documents: Sequence[Any]) -> NewerRead | None:
-    from knowledge_layer.browse import NewerRead
-    from knowledge_layer.revision_suggestions import derive_successors
-
-    return next(
-        (
-            NewerRead(found.newer.file_name, found.doubts)
-            for found in derive_successors(documents)
-            if found.older is document
-        ),
-        None,
     )
 
 

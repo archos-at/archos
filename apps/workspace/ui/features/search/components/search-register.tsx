@@ -81,7 +81,7 @@ const SETTING: Readonly<Record<RegisterColumn, Exclude<CellSetting, 'header'>>> 
 }
 
 const SUPERSEDED_REM = 5.5
-const NEWEST_REM = 8.5
+const NEWEST_REM = 13
 
 const revisionMarkRem = (hits: readonly DocumentHit[]): number =>
   hits.some((hit) => hit.newest && !hit.superseded) ? NEWEST_REM : hits.some((hit) => hit.superseded) ? SUPERSEDED_REM : 0

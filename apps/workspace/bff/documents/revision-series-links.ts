@@ -26,8 +26,16 @@ export interface CollectionRevisions {
 
 const MAX_STATES = 100
 
-/** How the documents of one collection follow each other: by the links people made, else by what was read. */
+const worked = new WeakMap<readonly CollectionDocument[], CollectionRevisions>()
+
+/** How the documents of one collection follow each other: by the links people made, else by what was read. Worked out once per listing. */
 export function collectionRevisions(documents: readonly CollectionDocument[]): CollectionRevisions {
+  const known = worked.get(documents) ?? followEachOther(documents)
+  worked.set(documents, known)
+  return known
+}
+
+function followEachOther(documents: readonly CollectionDocument[]): CollectionRevisions {
   const byId = new Map(documents.map((document) => [document.id, document]))
   const idsByName = new Map<string, string[]>()
   for (const { id, filename } of documents) idsByName.set(filename, [...(idsByName.get(filename) ?? []), id])
@@ -86,7 +94,7 @@ export function collectionRevisions(documents: readonly CollectionDocument[]): C
     const ids: string[] = []
     let frontier = [headOf(id)]
     while (frontier.length > 0 && ids.length < MAX_STATES) {
-      const states = frontier.filter((state) => !ids.includes(state))
+      const states = frontier.filter((state) => !ids.includes(state)).slice(0, MAX_STATES - ids.length)
       ids.push(...states)
       frontier = states.flatMap((state) => older.get(state) ?? [])
     }

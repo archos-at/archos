@@ -108,8 +108,8 @@ export const search: typeof en.search = {
   document: {
     superseded: 'Ersetzt',
     supersededHint: 'Eine neuere Fassung ersetzt dieses Dokument',
-    newerRead: 'Index {index} liegt vor',
-    newerReadPlain: 'Neuere Fassung liegt vor',
+    newerRead: 'Neuere Fassung: Index {index}',
+    newerReadPlain: 'Es gibt eine neuere Fassung',
     newerReadHint: '„{name}“ ist als neuere Fassung gelesen, aber noch nicht bestätigt',
     revisionUnclear: 'Fassung unklar',
     revisionUnclearHint: '„{name}“ könnte eine andere Fassung dieses Plans sein',

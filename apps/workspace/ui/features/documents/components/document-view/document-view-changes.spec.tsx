@@ -461,7 +461,7 @@ describe('the link question on the plan', () => {
     render(view({ file: { ...PLAN, revisionFacts: { revision: 'B' }, revision: { ...EMPTY_REVISION_LINKS, newest } }, onOpenDocument }))
 
     const line = await screen.findByTestId('revision-link-question')
-    expect(line).toHaveTextContent('3 revisions of sheet 201, this is Index B: is Index C the latest?')
+    expect(line).toHaveTextContent('There is a newer revision: Index C. This is Index B, one of 3 revisions of sheet 201. Is that right?')
     expect(screen.queryByTestId('document-index-chip')).toBeNull()
     fireEvent.click(within(line).getByRole('button', { name: 'Open Index C' }))
     expect(onOpenDocument).toHaveBeenCalledWith('doc-c')

@@ -103,11 +103,13 @@ def _attach_derived_suggestions(files: list[FileInfo], summaries: list[Available
 
 
 def _open_suggestion(doc: AvailableDocument, known: dict[str, AvailableDocument]) -> dict[str, Any] | None:
+    from knowledge_layer.revision_suggestions import dated_series
+
     suggestion = doc.revision_suggestion
     if not suggestion or suggestion.get("dismissed"):
         return None
     older = known.get(suggestion["of"])
-    if older is None or older.superseded_by or suggestion["of"] in (doc.supersedes or []):
+    if older is None or older.superseded_by or suggestion["of"] in (doc.supersedes or []) or dated_series(doc, older):
         return None
     return {key: suggestion[key] for key in ("of", "confidence", "reason", "basis")}
 

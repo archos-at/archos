@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import pytest
 from knowledge_layer import revision_suggestions as revisions
+from knowledge_layer.browse import file_rows
+from knowledge_layer.browse.rows import revision_marks
 
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import FileInfo
@@ -31,8 +34,8 @@ class TestByTheFileNames:
             "basis": "name",
         }
 
-    def test_the_date_orders_a_series_without_an_index(self):
-        rows = [_row("Statik_2026-05-01.pdf"), _row("Statik_2026-08-14.pdf")]
+    def test_the_date_orders_drawings_without_an_index(self):
+        rows = [_row(f"Statik_{day}.pdf", tags=["Detail"]) for day in ("2026-05-01", "2026-08-14")]
         derived = revisions.derive_suggestions(rows)
         assert derived["Statik_2026-08-14.pdf"]["of"] == "Statik_2026-05-01.pdf"
         assert derived["Statik_2026-08-14.pdf"]["reason"] == "Index/Datum im Dateinamen: 14.08.2026 nach 01.05.2026"
@@ -196,6 +199,89 @@ class TestTheNextNewerOfEverySheet:
         assert _chain([a, c]) == {}
         refused = {"of": "201_Dach_A.pdf", "confidence": 0.9, "reason": "x", "basis": "name", "dismissed": True}
         assert _chain([a, _sheet("B", revision_suggestion=refused)]) == {}
+
+
+MINUTES = [f"2026-01-{day}_Baubesprechung.pdf" for day in (10, 17, 24, 31)]
+
+
+class TestADateAloneIsNoRevision:
+    @pytest.mark.parametrize(
+        ("names", "about"),
+        [
+            (MINUTES, {}),
+            (MINUTES, {"tags": ["Sonstiges"], "facts": {"title": "Baubesprechung"}}),
+            (["Rechnung_2026-01-10.pdf", "Rechnung_2026-02-10.pdf"], {"tags": ["Vertrag"]}),
+            (["Foto_2026-01-10.jpg", "Foto_2026-01-17.jpg"], {"tags": ["Foto"]}),
+            (["ÖNORM B 1600 2017-04-01.pdf", "ÖNORM B 1600 2023-08-01.pdf"], {"tags": ["Norm/Richtlinie"]}),
+            (["EG_2026-01-10.pdf", "EG_2026-01-17.pdf"], {}),
+        ],
+        ids=["minutes", "read minutes", "invoices", "photos", "a norm", "plans not read yet"],
+    )
+    def test_says_nothing_of_what_is_not_known_to_be_a_drawing(self, names, about):
+        rows = [_row(name, collection="p", **about) for name in names]
+        assert revisions.derive_successors(rows) == []
+        listed = file_rows(rows)
+        assert [row.newer_read for row in listed] == [None] * len(names)
+        assert revision_marks(listed) == ({}, {})
+
+    @pytest.mark.parametrize(
+        "about",
+        [
+            {"tags": ["Grundriss"]},
+            {"dossier": {"document_type": "construction_drawing"}},
+            {"facts": {"document_number": "A-101"}},
+        ],
+        ids=["by its kind", "by its document type", "by its title block"],
+    )
+    def test_orders_what_is_known_to_be_a_drawing(self, about):
+        assert _chain([_row("EG_2026-01-10.pdf", **about), _row("EG_2026-01-17.pdf", **about)]) == {
+            "EG_2026-01-10.pdf": ("EG_2026-01-17.pdf", ())
+        }
+
+    def test_waits_until_both_plans_are_read(self):
+        assert _chain([_row("EG_2026-01-10.pdf", tags=["Grundriss"]), _row("EG_2026-01-17.pdf")]) == {}
+
+    def test_an_index_in_the_name_stays_a_reason_for_every_kind(self):
+        rows = [_row(f"Protokoll Rev {number} 2026-01-1{number}.pdf", tags=["Sonstiges"]) for number in (1, 2)]
+        assert _chain(rows) == {rows[0].file_name: (rows[1].file_name, ())}
+
+    def test_a_judgement_stored_of_two_minutes_is_not_repeated(self):
+        judged = {"of": MINUTES[0], "confidence": 0.8, "reason": "x", "basis": "name", "dismissed": False}
+        rows = [_row(MINUTES[0]), _row(MINUTES[1], revision_suggestion=judged)]
+        files = [_file(row.file_name) for row in rows]
+        _merge_summaries(files, rows)
+        _attach_derived_suggestions(files, rows)
+        assert [(file.revision_suggestion, file.newer_suggestion) for file in files] == [(None, None)] * 2
+
+    def test_the_agent_is_told_nothing_of_a_newer_norm_even_by_an_index(self):
+        rows = [_row(name, tags=["Norm/Richtlinie"]) for name in ("Richtlinie Index A.pdf", "Richtlinie Index B.pdf")]
+        assert revisions.newer_reads(rows) == {}
+        assert revisions.newer_reads([_row(row.file_name, shelf="base") for row in rows]) == {}
+
+
+def test_the_agent_hears_of_the_newest_sheet_not_of_the_next_one():
+    b, c = _sheet("B"), _sheet("C")
+    assert {key: read.file_name for key, read in revisions.newer_reads([_sheet("A"), b, c]).items()} == {
+        "201_Dach_A.pdf": "201_Dach_C.pdf",
+        "201_Dach_B.pdf": "201_Dach_C.pdf",
+    }
+    confirmed = _sheet("B", superseded_by="201_Dach_C.pdf")
+    assert revisions.newer_reads([_sheet("A"), confirmed, c])["201_Dach_A.pdf"].file_name == "201_Dach_C.pdf"
+
+
+def test_a_large_collection_compares_states_not_every_pair_of_sheets(monkeypatch):
+    compared = 0
+    compare = revisions._compare_printed
+
+    def counted(first, second):
+        nonlocal compared
+        compared += 1
+        return compare(first, second)
+
+    monkeypatch.setattr(revisions, "_compare_printed", counted)
+    rows = [_sheet(str(number), f"{number}.pdf", "A-101") for number in range(1, 1000)]
+    assert len(revisions.derive_successors(rows)) == 998
+    assert compared < 5 * len(rows)
 
 
 class TestInTheListing:

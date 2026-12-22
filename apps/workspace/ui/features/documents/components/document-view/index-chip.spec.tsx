@@ -205,7 +205,7 @@ describe('the index chip on a plan nobody has confirmed as replaced', () => {
 
   it('says that a newer index was read and is not confirmed, and opens it', () => {
     const { chip, onOpenDocument } = show({ newest: { id: 'doc-c', filename: 'c.pdf', index: 'C', standing: 'open', steps: 2 } })
-    expect(chip).toHaveTextContent('Index A·Index C exists, not confirmed')
+    expect(chip).toHaveTextContent('Index A·There is a newer revision: Index C')
     fireEvent.click(chip)
     expect(onOpenDocument).toHaveBeenCalledWith('doc-c')
   })

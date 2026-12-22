@@ -126,14 +126,14 @@ export function LinkQuestionLine({
     >
       <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">{words}</span>
       <span className="flex flex-wrap items-center gap-1">
-        <QuestionAnswers state={state} question={question} documentId={file.id} />
         {newest && onOpenDocument && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onOpenDocument(newest.id)} data-attr="revision-link-question-open">
+          <Button type="button" size="sm" variant="secondary" onClick={() => onOpenDocument(newest.id)} data-attr="revision-link-question-open">
             {t('link.open', {
               newest: newest.index ? t('chip.index', { index: newest.index }) : t('link.named', { name: newest.filename }),
             })}
           </Button>
         )}
+        <QuestionAnswers state={state} question={question} documentId={file.id} />
       </span>
     </div>
   )
