@@ -8,8 +8,14 @@ from cad_simulator.properties import PROPERTIES, named_guid
 
 FIRST_DOOR = "A1B2C3D4-0000-4000-8000-000000000001"
 STOREY_HEIGHT = 3.0
-WALL_LAYER, OPENING_LAYER, SLAB_LAYER, ZONE_LAYER = 1, 2, 3, 4
-LAYERS = {WALL_LAYER: "Wände", OPENING_LAYER: "Öffnungen", SLAB_LAYER: "Decken", ZONE_LAYER: "Räume"}
+WALL_LAYER, OPENING_LAYER, SLAB_LAYER, ZONE_LAYER, DRAWING_LAYER = 1, 2, 3, 4, 5
+LAYERS = {
+    WALL_LAYER: "Wände",
+    OPENING_LAYER: "Öffnungen",
+    SLAB_LAYER: "Decken",
+    ZONE_LAYER: "Räume",
+    DRAWING_LAYER: "Beschriftung",
+}
 IFC_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
 PROPERTY = {f"{one.group}/{one.name}": one.guid for one in PROPERTIES}
 

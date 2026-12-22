@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 from cad_simulator.archicad import Archicad, Interruption, Project
 from cad_simulator.building import FIRST_DOOR
+from cad_simulator.drawing import draw_ground_floor
 
 
 def _guid(archicad: Archicad, name: str) -> str:
@@ -51,8 +52,14 @@ def _open(archicad: Archicad, name: str, kind: str = "solo") -> None:
     archicad.person_opens(Project(name, f"C:\\Projekte\\{name}.pln", kind))
 
 
+def _draw(archicad: Archicad) -> None:
+    with archicad.main_thread:
+        draw_ground_floor(archicad)
+
+
 SWITCHES: dict[str, Callable[..., None]] = {
     "dialog": _dialog,
+    "draw": _draw,
     "edit": _edit,
     "hide": _hide,
     "interrupt": _interrupt,

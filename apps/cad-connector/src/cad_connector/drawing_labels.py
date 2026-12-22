@@ -26,13 +26,15 @@ TEXT_CHARACTERS = 2000
 FOLLOWS_THE_TEXT = ("boxWidth", "boxHeight", "lineCount")
 FOLLOWS = (
     "shows a value of the model ({}), so it follows the model by itself. "
-    "Change the value on the element, or give a text that names a value again."
+    "Change the value on the element, give a text that names a value again, "
+    "or set stopsFollowing to true to write a fixed text in its place."
 )
 
 
 class LabelText(Wire):
     element_id: ElementRef
     text: str = Field(min_length=1, max_length=TEXT_CHARACTERS)
+    stops_following: bool = False
 
 
 class LabelTexts(Wire):
@@ -73,7 +75,7 @@ class RewrittenLabels:
             label = _text_label(guid, seen)
             if text == raw_text(label["details"]):
                 continue
-            items.append({"elementId": {"guid": guid}, "runs": [_restyled(guid, label["details"], text)]})
+            items.append({"elementId": {"guid": guid}, "runs": [_restyled(guid, label["details"], one)]})
             rows.append(_label_row(guid, label, owners, LABEL_TEXT, label["details"]["text"], text))
         calls = [{"labelsWithDetails": items}] if items else []
         return cls(calls, rows, len(wanted) - len(rows), seen)
@@ -93,7 +95,7 @@ class RewrittenLabels:
             measured.take(row.model_copy(update={"after": shown}), wrong)
             measured.also_changed.extend(_moved_along(row, before, after))
             if raw != (text := raw_text(before["details"])):
-                back.append({"elementId": {"guid": row.guid}, "text": text})
+                back.append(_take_back(row.guid, text, before["details"], after["details"]))
         if back:
             measured.inverse = [{"command": self.command, "params": {"labelsWithDetails": back}}]
         return measured
@@ -167,11 +169,16 @@ def _text_label(guid: str, seen: dict[str, dict]) -> dict:
     return label
 
 
-def _restyled(guid: str, details: dict, text: str) -> dict:
-    raw = raw_text(details)
+def _take_back(guid: str, text: str, before: dict, after: dict) -> dict:
+    stops = {"stopsFollowing": True} if shows_model_values(after) and not shows_model_values(before) else {}
+    return {"elementId": {"guid": guid}, "text": text, **stops}
+
+
+def _restyled(guid: str, details: dict, wanted: LabelText) -> dict:
+    raw, text = raw_text(details), normal_text(wanted.text)
     if raw is None:
         raise CallFailed("invalid", f"Archicad does not tell whether label {guid} shows a value of the model.")
-    if shows_model_values(details) and not AUTOTEXT.search(text):
+    if shows_model_values(details) and not wanted.stops_following and not AUTOTEXT.search(text):
         raise CallFailed("invalid", f"Label {guid} {FOLLOWS.format(normal_text(details['text']).strip())}")
     styles = [{key: value for key, value in run.items() if key != "text"} for run in details.get("runs", [])]
     if any(one != styles[0] for one in styles[1:]):
