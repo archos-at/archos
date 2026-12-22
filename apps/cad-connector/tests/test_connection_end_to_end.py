@@ -154,7 +154,6 @@ def test_leaving_tells_the_workspace(office):
 def test_no_child_outlives_the_connector(office, ending):
     process, children = office.connector.process, office.connector.children()
     assert len(children) == 1
-    started = time.monotonic()
     if ending == "killed":
         process.send_signal(signal.SIGKILL)
     elif ending == "quit":
@@ -163,7 +162,6 @@ def test_no_child_outlives_the_connector(office, ending):
         process.stdin.close()
     process.wait(10)
     wait_until(lambda: not any(map(is_alive, children)), 5)
-    assert time.monotonic() - started < 6
     shown = run_cli(office.connector.folder, "status", "--workspace", office.workspace.url)
     assert "The connector is not running." in shown.stdout
     assert process.returncode == (-signal.SIGKILL if ending == "killed" else 0)

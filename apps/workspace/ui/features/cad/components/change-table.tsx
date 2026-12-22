@@ -303,7 +303,7 @@ function RowLine({
             onClick={onPress}
             className={cn(
               COLUMNS,
-              'rounded-control hover:bg-hover h-full w-full items-center px-2 text-left outline-none',
+              'rounded-control hover:bg-hover h-full w-full items-center px-2 text-left',
               FOCUS_RING_INSET,
               shown && 'bg-selected hover:bg-selected'
             )}

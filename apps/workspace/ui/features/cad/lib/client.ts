@@ -92,10 +92,7 @@ async function request(
 const json = async <T>(path: string, init?: Parameters<typeof request>[1]): Promise<T> =>
   (await (await request(path, init)).json()) as T
 
-const ofProject = (projectId: string, rest = ''): string =>
-  `/api/projects/${encodeURIComponent(projectId)}/cad${rest}`
-const ofChange = (projectId: string, changeId: string): string =>
-  ofProject(projectId, `/changes/${encodeURIComponent(changeId)}`)
+const ofProject = (projectId: string): string => `/api/projects/${encodeURIComponent(projectId)}/cad`
 
 const countOf = (value: unknown): number =>
   Array.isArray(value) ? value.length : typeof value === 'number' ? value : 0
@@ -108,20 +105,21 @@ export const HTTP_CAD_CLIENT: CadClient = {
     await request(`/api/cad/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
   },
   link: async (projectId, projectKey) => {
-    await request(ofProject(projectId, '/link'), { method: 'PUT', body: { projectKey } })
+    await request(`${ofProject(projectId)}/link`, { method: 'PUT', body: { projectKey } })
   },
   unlink: async (projectId, projectKey) => {
-    await request(ofProject(projectId, '/link'), { method: 'DELETE', body: { projectKey } })
+    await request(`${ofProject(projectId)}/link`, { method: 'DELETE', body: { projectKey } })
   },
   show: async (projectId, body, signal) => {
-    const answer = await json<Record<string, unknown>>(ofProject(projectId, '/show'), {
+    const answer = await json<Record<string, unknown>>(`${ofProject(projectId)}/show`, {
       method: 'POST',
       body,
       signal,
     })
     return { shown: countOf(answer.shown), notFound: countOf(answer.notFound) }
   },
-  change: (projectId, changeId, signal) => json(ofChange(projectId, changeId), { signal }),
+  change: (projectId, changeId, signal) =>
+    json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}`, { signal }),
 }
 
 export function parseCadEvent(event: unknown): CadEvent | null {

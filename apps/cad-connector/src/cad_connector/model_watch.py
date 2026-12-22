@@ -23,11 +23,11 @@ BRIDGE_PROBLEM = Problem(reason="bridge_failed", message="The connector's part t
 @dataclass
 class Revisions:
     state_id: dict | None = None
-    next_at: float = 0.0
+    next_at: float | None = None
 
     async def look(self, instance: Instance) -> bool:
         started = time.monotonic()
-        if started < self.next_at:
+        if self.next_at is not None and started < self.next_at:
             return False
         known = instance.revision_known
         try:

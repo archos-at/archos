@@ -175,7 +175,7 @@ function ProjectRow({
       aria-disabled={busy !== null || undefined}
       onClick={() => void onPress(project)}
       className={cn(
-        'group rounded-control hover:bg-hover flex min-h-11 w-full items-center gap-2.5 px-2 py-2 text-left outline-none',
+        'group rounded-control hover:bg-hover flex min-h-11 w-full items-center gap-2.5 px-2 py-2 text-left',
         FOCUS_RING_INSET
       )}
     >
