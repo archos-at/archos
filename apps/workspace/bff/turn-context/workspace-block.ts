@@ -34,7 +34,6 @@ export interface WorkspaceFacts {
   openModels?: readonly OpenModelFact[] | null
   /** What is filed of the project's model, where it is known not to be open. */
   filedModels?: readonly FiledModelFact[] | null
-  openModelHelp?: readonly string[] | null
   modelChanges?: readonly string[] | null
 }
 
@@ -100,6 +99,11 @@ function filedModelLine(models: readonly FiledModelFact[]): string {
   )
 }
 
+const ONE_CALL_CHANGES_IT =
+  '- a change to it is one call and the first one: cad-change, act preview. It finds the elements by itself, leaves out the odd ones, writes ' +
+  'nothing and shows the asker the card. Read, search or plan before it only when the request needs a value you cannot fill in. The inputs of ' +
+  'cad-change and cad-read stand in the description of call_operation, whole'
+
 export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const lines = [
     `${WORKSPACE_BLOCK_HEADER} (the workspace as of this turn; the proposal list is the newest ${MAX_WORKSPACE_PROPOSALS})`,
@@ -123,8 +127,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
     }
   }
   const openModels = facts.openModels ?? []
-  for (const model of openModels) lines.push(openModelLine(model), ...(model.overview ? overviewLines(model.overview) : []))
-  lines.push(...(facts.openModelHelp ?? []))
+  for (const model of openModels) lines.push(openModelLine(model), ...(model.linked ? [ONE_CALL_CHANGES_IT] : []), ...(model.overview ? overviewLines(model.overview) : []))
   if (!openModels.some(({ linked }) => linked) && facts.filedModels?.length) lines.push(filedModelLine(facts.filedModels))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(

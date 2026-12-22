@@ -35,6 +35,15 @@ export const cad = {
     file: 'File IFC in the project',
   },
   fields: {
+    General_ElementID: 'Element ID',
+    Construction_CompositeName: 'Composite',
+    General_Thickness: 'Thickness',
+    ModelView_LayerName: 'Layer',
+    Category_Position: 'Position',
+    Category_RenovationStatus: 'Renovation status',
+    Zone_ZoneName: 'Room name',
+    Zone_ZoneNumber: 'Room number',
+    Zone_ZoneCategoryName: 'Zone category',
     labelText: 'Label text',
     labelFavorite: 'Label favorite',
     labelPosition: 'Label position',
@@ -130,6 +139,7 @@ export const cad = {
     elements: '{part} of {count, plural, one {# element} other {{shown} elements}}',
   },
   change: {
+    writes: 'Changes: {fields}',
     replacesFormula:
       '{count, plural, one {# value is calculated today and will be fixed.} other {# values are calculated today and will be fixed.}}',
     zonesPlanned:
@@ -359,6 +369,23 @@ export const cad = {
     unlinked: '“{model}” belongs to no project yet.',
     linkHere: 'Link to this project',
     chooseProject: 'Choose project',
+  },
+  sharing: {
+    sentence:
+      'All members of the project then see the state of this model; you can pause that at any time in the settings.',
+    state: 'As of {time}',
+    stateBy: 'As of {time}, {name}',
+    none: 'No state in the project yet',
+    current: 'current',
+    paused: 'paused',
+    off: 'switched off by the office',
+    pause: 'Pause',
+    resume: 'Resume',
+    sameTitle: 'Is this model in the project already?',
+    sameBody: 'If you renamed or moved the file, continue the model that is there.',
+    same: 'Yes, it is “{model}”',
+    another: 'No, it is one more model',
+    back: 'Back',
   },
   connect: {
     models: 'Linked models',

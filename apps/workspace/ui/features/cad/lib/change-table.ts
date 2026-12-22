@@ -175,3 +175,7 @@ export function visibleLines(
     height,
   }
 }
+
+export const writtenFields = (rows: readonly CadChangeRow[]): string[] => [
+  ...new Set(rows.flatMap((row) => (row.field && row.action !== 'create' && row.action !== 'delete' ? [row.field] : []))),
+]

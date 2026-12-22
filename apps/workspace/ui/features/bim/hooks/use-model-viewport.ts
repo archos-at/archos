@@ -28,6 +28,7 @@ import {
 import { addMeasurement, type Measured } from '../lib/viewer-measure'
 import { modeOf } from '../lib/plan-mode'
 import { extentOf, sectionFacing, type Extent } from '../lib/section-axis'
+import { renumbering, renumberedVisibility } from '../lib/renumbering'
 import { NO_PICKS, gatherPicks, togglePick, type PickStep } from '../lib/model-picks'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
 import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
@@ -36,6 +37,8 @@ const EMPTY_MEASUREMENTS: readonly Measured[] = []
 
 export interface UseModelViewportOptions {
   sourceUrl: string | null
+  newerSourceUrl?: string | null
+  onNewerShown?: () => void
   elements: readonly BimViewerElement[]
   highlights?: readonly BimHighlightGroup[]
   isolatedStorey?: string | null
@@ -120,6 +123,8 @@ export interface ModelPicks {
 
 export function useModelViewport({
   sourceUrl,
+  newerSourceUrl = null,
+  onNewerShown,
   elements,
   highlights = [],
   isolatedStorey = null,
@@ -305,6 +310,17 @@ export function useModelViewport({
     setEdits(NOTHING_HIDDEN)
   }, [sourceUrl])
 
+  const [picks, setPicks] = useState<ReadonlySet<number>>(NO_PICKS)
+  const [numbered, setNumbered] = useState(elements)
+  if (numbered !== elements) {
+    setNumbered(elements)
+    if (numbered.length > 0) {
+      const renumber = renumbering(numbered, elements)
+      setEdits((before) => renumberedVisibility(before, renumber))
+      setPicks((before) => renumber(before))
+    }
+  }
+
   const onVisibilityEditRef = useRef(onVisibilityEdit)
   onVisibilityEditRef.current = onVisibilityEdit
 
@@ -360,7 +376,6 @@ export function useModelViewport({
   }, [xray, resolved, selectedExpressId])
 
   const [clickedInCanvas, setClickedInCanvas] = useState<string | null>(null)
-  const [picks, setPicks] = useState<ReadonlySet<number>>(NO_PICKS)
   const elementById = useMemo(() => new Map(elements.map((element) => [element.expressId, element])), [elements])
   const applyPicks = useCallback(
     (step: PickStep) => {
@@ -413,6 +428,8 @@ export function useModelViewport({
     if (!webGpu || !sourceUrl) return null
     return {
       sourceUrl,
+      newerSourceUrl,
+      onNewerShown,
       elements,
       colorOverrides,
       isolatedExpressIds: inside ? resolveIsolation(null, edits.isolated) : isolatedExpressIds,
@@ -447,6 +464,8 @@ export function useModelViewport({
   }, [
     webGpu,
     sourceUrl,
+    newerSourceUrl,
+    onNewerShown,
     elements,
     colorOverrides,
     isolatedExpressIds,

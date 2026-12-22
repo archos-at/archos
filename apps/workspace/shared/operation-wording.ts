@@ -78,6 +78,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'cad-link': { step: 'model', phrase: 'openModelLink', card: 'operation_proposal' },
   'cad-publish': { step: 'filing', phrase: 'openModelFile', card: 'operation_proposal' },
   'cad-read': { step: 'model', phrase: 'openModelRead', card: null },
+  'cad-sharing': { step: 'model', phrase: 'openModelSharing', card: 'operation_proposal' },
   'cad-show': { step: 'model', phrase: 'openModelShow', card: null },
   'cad-unlink': { step: 'model', phrase: 'openModelUnlink', card: 'operation_proposal', destructive: true },
   'citation-style-get': { step: 'corpus', phrase: 'citationStyle', card: null },

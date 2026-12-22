@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
-import { MODEL_CHANGES_HEADER, type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
+import { openModelText } from './open-model-help'
+import { MAX_MODEL_CHANGE_CHARS, MAX_WORKSPACE_PROPOSALS, MODEL_CHANGES_HEADER, type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
 
 const DIR = join(process.cwd(), 'tests/fixtures/workspace')
 
@@ -36,6 +37,8 @@ function render(): string {
     ...facts,
     proposals: [{ id: '{id}', kind: 'operation', status: 'proposed', summary: '{summary}' }],
   }).split('\n')
+  const withModel = renderWorkspaceBlock({ ...facts, openModels: [{ name: '{model}', linked: true, selected: 0 }] }).split('\n')
+  const at = withModel.findIndex((line) => line.includes('{model}'))
   const fixture = {
     comment:
       'Written by bff/turn-context/workspace-block.fixture.spec.ts from office.json; served by ' +
@@ -43,12 +46,28 @@ function render(): string {
     workspace,
     proposalsHeader: withOne.at(-2),
     proposalLine: withOne.at(-1),
-    openModelLine: renderWorkspaceBlock({ ...facts, openModels: [{ name: '{model}', linked: true, selected: 0 }] })
-      .split('\n')
-      .find((line) => line.includes('{model}')),
+    openModelLine: withModel[at],
+    oneCallChangesIt: withModel[at + 1],
     modelChangesHeader: MODEL_CHANGES_HEADER,
+    openModelHelp: openModelText('Show, then speak.'),
+    largestWorkspaceChars: renderWorkspaceBlock({
+      ...facts,
+      proposals: many(MAX_WORKSPACE_PROPOSALS).map((id) => ({ id, kind: 'operation', status: 'proposed', summary: 'x'.repeat(500) })),
+      openModels: [{ name: 'x'.repeat(100), linked: true, selected: 1, overview }],
+      modelChanges: many(MAX_WORKSPACE_PROPOSALS).map((fact) => fact.repeat(MAX_MODEL_CHANGE_CHARS)),
+    }).length,
   }
   return `${JSON.stringify(fixture, null, 1)}\n`
+}
+
+const many = (count: number): string[] => Array.from({ length: count }, (_, at) => `${at} ${'x'.repeat(60)}`)
+
+const overview = {
+  stories: many(40).map((name, index) => ({ index, name })),
+  composites: many(500),
+  layers: many(500).map((name) => ({ name, elements: 1 })),
+  zoneCategories: many(500),
+  choices: { Category_Position: many(500), Category_RenovationStatus: many(500), Category_StructuralFunction: many(500) },
 }
 
 describe('the workspace eval’s WORKSPACE block', () => {

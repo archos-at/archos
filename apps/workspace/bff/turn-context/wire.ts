@@ -31,6 +31,7 @@ export const turnContextResponseSchema = z.object({
   drewOnOtherProjects: z.boolean(),
   referenceProjects: z.string().nullable(),
   workspace: z.string().nullable(),
+  openModelHelp: z.string().nullable(),
   baseKnowledge: z.string().nullable(),
   baseKnowledgeLabels: z.array(z.record(z.string(), z.unknown())),
   knowledgeContext: knowledgeContextSchema,

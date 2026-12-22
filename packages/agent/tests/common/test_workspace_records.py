@@ -58,6 +58,13 @@ def test_records_come_from_this_turns_calls_in_order_and_carry_the_stated_eviden
     assert json.loads(proposed.text) == {"body": {"email": "x@y.at"}}
 
 
+def test_a_proposal_carries_what_the_workspace_answered_beside_what_was_asked():
+    facts = ToolFacts(evidence='{"leftOut": [{"what": "AW_Lift_020"}]}', proposed=Proposed("10 Wände"))
+    (record,) = records_from_messages(_call("1", "cad-change", facts, act="preview"))
+    assert record.outcome == "proposed"
+    assert '"act": "preview"' in record.text and "AW_Lift_020" in record.text
+
+
 def test_a_refused_call_is_no_record_whatever_it_noted():
     facts = ToolFacts(evidence="Einreichung/  6 documents")
     assert records_from_messages(_answered("1", "ls", {"path": "/project/X/"}, facts, status="error")) == []

@@ -10269,9 +10269,11 @@
                   "type": "string"
                 },
                 "problem": {
+                  "description": "What the reason comes to; backed when the evidence bears the statement out.",
                   "enum": [
                     "unbacked",
-                    "contradicted"
+                    "contradicted",
+                    "backed"
                   ],
                   "title": "Problem",
                   "type": "string"
@@ -10299,11 +10301,11 @@
               },
               "required": [
                 "statement",
-                "problem",
                 "citation",
                 "regulation",
+                "source",
                 "reason",
-                "source"
+                "problem"
               ],
               "title": "_Finding",
               "type": "object"

@@ -41,7 +41,9 @@ const kernel: {
   hold: Promise<void> | null
   failWith: Error | null
   wedged: boolean
+  shift: { x: number; y: number; z: number } | null
 } = {
+  shift: null,
   booting: null,
   hold: null,
   failWith: null,
@@ -111,6 +113,7 @@ vi.mock('@ifc-lite/renderer', () => ({
     addMeshes(): void {
       loadOrder.push('addMeshes')
     }
+    setModelBounds(): void {}
     async enableQuantizedBatches(): Promise<boolean> {
       loadOrder.push('enableQuantizedBatches')
       return true
@@ -159,6 +162,7 @@ vi.mock('@ifc-lite/renderer', () => ({
     }
     getScene() {
       return {
+        clear: () => loadOrder.push('clear'),
         setColorOverrides: vi.fn(),
         clearColorOverrides: vi.fn(),
         getEntityBoundingBox: (expressId: number) => entityBoxes.get(expressId) ?? null,
@@ -198,13 +202,14 @@ vi.mock('@ifc-lite/geometry', () => ({
       if (kernel.booting) await kernel.booting
       loadOrder.push('geometry.ready')
     }
-    async *processAdaptive(): AsyncGenerator<{ type: string; meshes: unknown[] }> {
+    async *processAdaptive(): AsyncGenerator<{ type: string; meshes?: unknown[]; coordinateInfo?: unknown }> {
       if (kernel.hold) await kernel.hold
       if (kernel.failWith) {
         kernel.wedged = true
         throw kernel.failWith
       }
-      yield { type: 'batch', meshes: [{}, {}] }
+      if (kernel.shift) yield { type: 'complete', coordinateInfo: { originShift: kernel.shift } }
+      yield { type: 'batch', meshes: [{ positions: [] }, { positions: [] }] }
     }
     dispose(): void {
       if (kernel.wedged) {
@@ -241,6 +246,7 @@ beforeEach(() => {
   disposed.renderer = 0
   disposed.geometry = 0
   kernel.booting = null
+  kernel.shift = null
   gpu.failWith = null
   gpu.finalizing = null
   kernel.hold = null
@@ -1187,5 +1193,57 @@ describe('walking the building', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(onWalkStand).not.toHaveBeenCalledWith(true)
     expect(camera.animateTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('a newer version of the model on screen', () => {
+  const NEWER = 'https://example.test/model-2.ifc'
+  const settled = () => waitFor(() => expect(loadOrder.filter((step) => step === 'finalizeStreaming')).toHaveLength(2))
+
+  it('takes the place of the older in one step, without a new canvas, a fitted camera or a download screen', async () => {
+    const [onNewerShown, onStatus] = [vi.fn(), vi.fn()]
+    const { rerender, container } = await mountLoaded({ onStatus })
+    await waitFor(() => expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ phase: 'ready' })))
+    const canvas = container.querySelector('canvas')
+    camera.animateToWithUp.mockClear()
+    camera.setPresetView.mockClear()
+    camera.setPosition.mockClear()
+    loadOrder.length = 0
+    onStatus.mockClear()
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" newerSourceUrl={NEWER} onNewerShown={onNewerShown} elements={ELEMENTS} onStatus={onStatus} />)
+    await waitFor(() => expect(onNewerShown).toHaveBeenCalledTimes(1))
+
+    expect(loadOrder.slice(loadOrder.indexOf('clear'), loadOrder.indexOf('clear') + 2)).toEqual(['clear', 'addMeshes'])
+    expect(container.querySelector('canvas')).toBe(canvas)
+    expect(disposed.renderer).toBe(0)
+    expect(camera.animateToWithUp).not.toHaveBeenCalled()
+    expect(camera.setPresetView).not.toHaveBeenCalled()
+    expect(camera.setPosition).not.toHaveBeenCalled()
+    expect(onStatus).not.toHaveBeenCalled()
+  })
+
+  it('moves the camera along when the newer file is placed about another origin, so the building stays where it was', async () => {
+    const { rerender } = await mountLoaded()
+    await waitFor(() => expect(loadOrder).toContain('finalizeStreaming'))
+    camera.setPosition.mockClear()
+    kernel.shift = { x: 5, y: 0, z: 0 }
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" newerSourceUrl={NEWER} elements={ELEMENTS} />)
+    await settled()
+    expect(camera.setPosition).toHaveBeenCalledWith(-5, 20, 20)
+  })
+
+  it('leaves the older one standing when the newer cannot be read', async () => {
+    const onNewerShown = vi.fn()
+    const onStatus = vi.fn()
+    const { rerender } = await mountLoaded({ onStatus })
+    await waitFor(() => expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ phase: 'ready' })))
+    loadOrder.length = 0
+    kernel.failWith = new Error('not readable')
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" newerSourceUrl={NEWER} onNewerShown={onNewerShown} elements={ELEMENTS} onStatus={onStatus} />)
+    await waitFor(() => expect(capturePosthogException).toHaveBeenCalledWith(expect.any(Error), { source: 'ifc-viewer-newer-version' }))
+    expect(loadOrder).not.toContain('clear')
+    expect(onNewerShown).not.toHaveBeenCalled()
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ phase: 'ready' }))
   })
 })

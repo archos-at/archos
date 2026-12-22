@@ -44,6 +44,8 @@ const MODEL: BimModelHeaderView = {
   summary: null,
   updatedAt: '2026-12-01T09:30:00.000Z',
   filed: { version: 2, at: minutesAgo(35), by: ANNA.name },
+  extractedAt: null,
+  newerVersion: null,
 }
 
 const FILE: FileItem = {
@@ -82,8 +84,6 @@ const params =
     ? new URLSearchParams()
     : new URLSearchParams(window.location.search)
 const READ_ONLY = params.has('readonly')
-const NEWER: BimModelHeaderView = { ...MODEL, filed: { version: 3, at: minutesAgo(2), by: JAKOB.name } }
-let newerAsked = false
 
 const onView = {
   ...base,
@@ -338,11 +338,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       }
       if (url.includes('/source')) return json({ url: BUILDING })
       if (url.includes('/bim/models')) {
-        if (!params.has('newer')) return json({ models: [MODEL] })
-        const full = url.includes('detail=full')
-        const answer = !full || newerAsked ? NEWER : MODEL
-        newerAsked ||= !full
-        return json({ models: [answer] })
+        return json({ models: [params.has('newer') ? { ...MODEL, newerVersion: 'reading' } : MODEL] })
       }
       if (url.includes('/profile')) return json({ facts: {} })
       if (path.endsWith('/api/realtime/send')) return new Response(null, { status: 204 })
@@ -509,7 +505,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 }
 
 /** A model in the one view with annotations on a real IFC fixture, the API faked: `?mark=mark-1`, `?empty=1`, `?readonly=1`,
- *  `?newer=1` once a newer state was filed, `?cad=<scene>` with the model open in the CAD program, `?locale=de`. */
+ *  `?newer=1` while a newer state is being read, `?cad=<scene>` with the model open in the CAD program, `?locale=de`. */
 function useSnapshotStandIn(): void {
   useEffect(() => {
     const picture = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SNAPSHOT_SVG)}`

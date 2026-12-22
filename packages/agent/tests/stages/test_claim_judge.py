@@ -10,6 +10,7 @@ from agent_testing.claim_judge_stub import stored_answers
 from agent_testing.claim_judge_stub import stored_evidence
 
 from agent.common import claim_judge
+from agent.common.claim_judge import CheckReply
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Passage
 from agent.common.claim_judge import Unavailable
@@ -219,6 +220,13 @@ class TestTheReply:
         check = parse_reply(json.dumps({"findings": [*memory, cited]}), answer)
 
         assert [f.statement for f in check.findings] == ["1,50 m breit"]
+
+    def test_the_reason_comes_before_the_problem_and_a_statement_it_bears_out_is_no_finding(self):
+        asked = list(CheckReply.model_json_schema()["$defs"]["_Finding"]["properties"])
+        assert asked.index("reason") < asked.index("problem")
+        found = {"statement": "Die Vorschau ist bereit.", "source": "cad-change", "reason": "Der Datensatz sagt es."}
+        said = [{**found, "problem": "backed"}, {**found, "problem": "contradicted"}]
+        assert [f.problem for f in parse_reply(json.dumps({"findings": said})).findings] == ["contradicted"]
 
     def test_a_finding_on_a_marker_the_answer_never_wrote_is_dropped(self):
         ghost = {

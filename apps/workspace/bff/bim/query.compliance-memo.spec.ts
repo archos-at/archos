@@ -71,6 +71,8 @@ const header = (updatedAt: string): BimModelHeader => ({
   summary: SUMMARY,
   searchKeysIndexed: true,
   updatedAt: new Date(updatedAt),
+  extractedAt: null,
+  newerVersion: null,
 })
 
 const extracted = (fireRating: string, updatedAt: string): void => {

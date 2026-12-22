@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CadCode } from '@/lib/cad/wire'
+import type { CadCode } from '@/lib/cad/link-wire'
 import { problemOf, type CadProblem } from '../lib/client'
 import { useCadClient } from './client-context'
 

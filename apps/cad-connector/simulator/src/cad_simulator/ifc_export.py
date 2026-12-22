@@ -20,7 +20,7 @@ TAILS = {"Wall": ",.STANDARD.", "Slab": ",.FLOOR."}
 FIRE_RATING = PROPERTY["Brandschutz/Feuerwiderstand"]
 
 
-def _global_id(name: str) -> str:
+def global_id(name: str) -> str:
     number = UUID(named_guid(f"ifc/{name}")).int
     return "".join(IFC_ALPHABET[(number >> shift) & 63] for shift in range(126, -1, -6))
 
@@ -76,24 +76,24 @@ class BuildingExport:
         ]
         assignment = file.add(f"IFCUNITASSIGNMENT({_refs(units)})")
         project = file.add(
-            f"IFCPROJECT('{_global_id('project')}',$,'Wohnhaus Lindengasse',$,$,$,$,({self.context}),{assignment})"
+            f"IFCPROJECT('{global_id('project')}',$,'Wohnhaus Lindengasse',$,$,$,$,({self.context}),{assignment})"
         )
         ground = file.placement("$", (0.0, 0.0, 0.0))
-        site = file.add(f"IFCSITE('{_global_id('site')}',$,'Lindengasse 12',$,$,{ground},$,$,.ELEMENT.,$,$,$,$,$)")
+        site = file.add(f"IFCSITE('{global_id('site')}',$,'Lindengasse 12',$,$,{ground},$,$,.ELEMENT.,$,$,$,$,$)")
         house = file.placement(ground, (0.0, 0.0, 0.0))
-        building = file.add(f"IFCBUILDING('{_global_id('building')}',$,'Wohnhaus',$,$,{house},$,$,.ELEMENT.,$,$,$)")
+        building = file.add(f"IFCBUILDING('{global_id('building')}',$,'Wohnhaus',$,$,{house},$,$,.ELEMENT.,$,$,$)")
         self._aggregate("site", project, [site])
         self._aggregate("building", site, [building])
         self._aggregate("storeys", building, [self._storey(story, house, elements) for story in STORIES])
         return HEADER.format(name=file_name.replace("'", "")) + "\n".join(file.lines) + "\n" + FOOTER
 
     def _aggregate(self, name: str, whole: str, parts: list[str]) -> None:
-        self.file.add(f"IFCRELAGGREGATES('{_global_id(f'aggregate/{name}')}',$,$,$,{whole},{_refs(parts)})")
+        self.file.add(f"IFCRELAGGREGATES('{global_id(f'aggregate/{name}')}',$,$,$,{whole},{_refs(parts)})")
 
     def _storey(self, story, house: str, elements: Mapping[str, Element]) -> str:
         place = self.file.placement(house, (0.0, 0.0, story.level))
         storey = self.file.add(
-            f"IFCBUILDINGSTOREY('{_global_id(f'storey/{story.index}')}',$,{_text(story.name)},$,$,{place},$,$,"
+            f"IFCBUILDINGSTOREY('{global_id(f'storey/{story.index}')}',$,{_text(story.name)},$,$,{place},$,$,"
             f".ELEMENT.,{story.level:.6f})"
         )
         own = sorted((one for one in elements.values() if one.story == story.index), key=lambda one: one.kind != "Wall")
@@ -101,7 +101,7 @@ class BuildingExport:
         contained = [reference for one, reference in products if one.kind != "Zone"]
         rooms = [reference for one, reference in products if one.kind == "Zone"]
         if contained:
-            relation = _global_id(f"contained/{story.index}")
+            relation = global_id(f"contained/{story.index}")
             self.file.add(f"IFCRELCONTAINEDINSPATIALSTRUCTURE('{relation}',$,$,$,{_refs(contained)},{storey})")
         if rooms:
             self._aggregate(f"rooms/{story.index}", storey, rooms)
@@ -162,10 +162,10 @@ class BuildingExport:
         half = element.details["width"] / 2
         shape = self._prism(self._corners(-half, half, 0.5), element.details["height"])
         opening = self.file.add(
-            f"IFCOPENINGELEMENT('{_global_id(f'opening/{element.guid}')}',$,$,$,$,{place},{shape},$,.OPENING.)"
+            f"IFCOPENINGELEMENT('{global_id(f'opening/{element.guid}')}',$,$,$,$,{place},{shape},$,.OPENING.)"
         )
-        self.file.add(f"IFCRELVOIDSELEMENT('{_global_id(f'voids/{element.guid}')}',$,$,$,{wall},{opening})")
-        self.file.add(f"IFCRELFILLSELEMENT('{_global_id(f'fills/{element.guid}')}',$,$,$,{opening},{product})")
+        self.file.add(f"IFCRELVOIDSELEMENT('{global_id(f'voids/{element.guid}')}',$,$,$,{wall},{opening})")
+        self.file.add(f"IFCRELFILLSELEMENT('{global_id(f'fills/{element.guid}')}',$,$,$,{opening},{product})")
 
     def _fire_rating(self, element: Element, product: str) -> None:
         rating = element.values.get(FIRE_RATING)
@@ -173,8 +173,8 @@ class BuildingExport:
             return
         value = self.file.add(f"IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL({_text(rating)}),$)")
         name = f"Pset_{element.kind}Common"
-        properties = self.file.add(f"IFCPROPERTYSET('{_global_id(f'pset/{element.guid}')}',$,'{name}',$,({value}))")
-        relation = _global_id(f"defines/{element.guid}")
+        properties = self.file.add(f"IFCPROPERTYSET('{global_id(f'pset/{element.guid}')}',$,'{name}',$,({value}))")
+        relation = global_id(f"defines/{element.guid}")
         self.file.add(f"IFCRELDEFINESBYPROPERTIES('{relation}',$,$,$,({product}),{properties})")
 
 

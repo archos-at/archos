@@ -56,6 +56,8 @@ const change = (over: Partial<ChangeOnCard> = {}): ChangeOnCard => ({
 const client = (over: Partial<CadClient> = {}): CadClient => ({
   ...HTTP_CAD_CLIENT,
   live: false,
+  sharingOn: () => Promise.resolve(true),
+  models: () => Promise.resolve([]),
   show: vi.fn(() => Promise.resolve({ shown: 1, notFound: 0 })),
   ...over,
 })
@@ -281,6 +283,15 @@ describe('the decision about a change', () => {
     expect(screen.queryByTestId('cad-also-changed')).toBeNull()
   })
 
+  it('names before the button the field it writes, so that an ID is not taken for a door number', () => {
+    const numbered = rows(2).map((row) => ({ ...row, field: 'General_ElementID' }))
+    const { unmount } = draw(<ChangeBody change={change({ changes: numbered })} />)
+    expect(screen.getByTestId('cad-written-fields').textContent).toBe('Ändert: Element-ID')
+    unmount()
+    draw(<ChangeBody change={change({ changes: rows(2).map((row) => ({ ...row, action: 'delete' as const, field: null })) })} />)
+    expect(screen.queryByTestId('cad-written-fields')).toBeNull()
+  })
+
   it('says before the button what a value overwrites, and that nothing was rehearsed', () => {
     const calculated = rows(2).map((row) => ({ ...row, beforeCalculated: true }))
     draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{ guid: 'z' }] })} />)
@@ -391,6 +402,7 @@ describe('the doorway', () => {
     selection: null,
     linkedProjectId: null,
     linkedProjectName: null,
+    linkedModelId: null,
   }
 
   it('goes straight to the project a linked model belongs to', async () => {

@@ -8,6 +8,7 @@ from typing import Literal
 
 from cad_connector.calls import run_call
 from cad_connector.credentials import Credential, CredentialStore, NoCredentialStore
+from cad_connector.model_sharing import ModelSharing
 from cad_connector.model_watch import ModelWatch
 from cad_connector.product import CONNECTOR_VERSION
 from cad_connector.wire import WAIT_SECONDS, Binding, CallError, CallFailed, Completed, Failed, SyncRequest
@@ -46,6 +47,11 @@ class Session:
     wake: asyncio.Event = field(default_factory=asyncio.Event)
     failures: int = 0
     refused_token: str | None = None
+    token: str | None = None
+    sharing: ModelSharing = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.sharing = ModelSharing(self)
 
     @property
     def busy(self) -> bool:
@@ -55,6 +61,7 @@ class Session:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(self._work())
             tasks.create_task(self._stay_connected())
+            tasks.create_task(self.sharing.run())
 
     async def _stay_connected(self) -> None:
         while True:
@@ -65,7 +72,7 @@ class Session:
                 await self._rest(CREDENTIAL_SECONDS)
                 continue
             if credential is None or credential.token == self.refused_token:
-                self.bindings = ()
+                self.bindings, self.token = (), None
                 if self.status.state != "not-connected":
                     self._show(Status("not-connected"))
                 await self._rest(CREDENTIAL_SECONDS)
@@ -142,10 +149,11 @@ class Session:
         self.watch.open_instances.by_port = {}
         with contextlib.suppress(Unauthorized, Unreachable, Rejected, ValueError, TimeoutError):
             async with asyncio.timeout(GOODBYE_SECONDS):
-                await self.workspace.sync(credential.token, self._report(busy=True, wait_seconds=0))
+                goodbye = self.workspace.sync(credential.token, self._report(busy=True, wait_seconds=0))
+                await asyncio.gather(self.sharing.say_goodbye(), goodbye)
 
     def _connected(self, synced: Synced, credential: Credential) -> None:
-        self.bindings = tuple(synced.response.bindings)
+        self.bindings, self.token = tuple(synced.response.bindings), credential.token
         self._show(self._status("connected", credential))
 
     async def _take(self, synced: Synced | None, credential: Credential) -> None:

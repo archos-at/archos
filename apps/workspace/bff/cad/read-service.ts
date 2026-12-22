@@ -6,6 +6,7 @@ import { getProjectCad } from './connection-service'
 import { getWork } from './export-service'
 import { readModel } from './model-service'
 import { getShown } from './show-service'
+import { listModelStates, listSharedModels } from './states/state-views'
 import type { cadReadInputSchema } from './wire'
 
 export function readCad(
@@ -17,6 +18,10 @@ export function readCad(
   switch (input.view) {
     case 'status':
       return getProjectCad(session, projectId)
+    case 'models':
+      return listSharedModels(session, projectId)
+    case 'states':
+      return listModelStates(session, projectId, input.modelId)
     case 'change':
       return getChange(session, projectId, input.changeId)
     case 'shown':

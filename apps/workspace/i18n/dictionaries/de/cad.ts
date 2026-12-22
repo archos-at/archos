@@ -44,6 +44,15 @@ export const cad: typeof en.cad = {
     file: 'IFC im Projekt ablegen',
   },
   fields: {
+    General_ElementID: 'Element-ID',
+    Construction_CompositeName: 'Mehrschichtiger Aufbau',
+    General_Thickness: 'Dicke',
+    ModelView_LayerName: 'Ebene',
+    Category_Position: 'Position',
+    Category_RenovationStatus: 'Umbaustatus',
+    Zone_ZoneName: 'Raumname',
+    Zone_ZoneNumber: 'Raumnummer',
+    Zone_ZoneCategoryName: 'Raumkategorie',
     labelText: 'Beschriftung',
     labelFavorite: 'Favorit der Beschriftung',
     labelPosition: 'Lage der Beschriftung',
@@ -139,6 +148,7 @@ export const cad: typeof en.cad = {
     elements: '{part} von {count, plural, one {# Element} other {{shown} Elementen}}',
   },
   change: {
+    writes: 'Ändert: {fields}',
     replacesFormula:
       '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
     zonesPlanned:
@@ -373,6 +383,23 @@ export const cad: typeof en.cad = {
     unlinked: '„{model}“ gehört noch zu keinem Projekt.',
     linkHere: 'Mit diesem Projekt verknüpfen',
     chooseProject: 'Projekt wählen',
+  },
+  sharing: {
+    sentence:
+      'Alle Mitglieder des Projekts sehen dann den Stand dieses Modells; anhalten können Sie das jederzeit in den Einstellungen.',
+    state: 'Stand von {time}',
+    stateBy: 'Stand von {time}, {name}',
+    none: 'Noch kein Stand im Projekt',
+    current: 'aktuell',
+    paused: 'angehalten',
+    off: 'vom Büro ausgeschaltet',
+    pause: 'Anhalten',
+    resume: 'Fortsetzen',
+    sameTitle: 'Liegt dieses Modell schon im Projekt?',
+    sameBody: 'Wenn Sie die Datei umbenannt oder verschoben haben, führen Sie hier das vorhandene Modell weiter.',
+    same: 'Ja, es ist „{model}“',
+    another: 'Nein, es ist ein weiteres Modell',
+    back: 'Zurück',
   },
   connect: {
     models: 'Verknüpfte Modelle',

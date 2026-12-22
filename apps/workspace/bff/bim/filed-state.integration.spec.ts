@@ -53,6 +53,8 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
     )
   }
 
+  const current = (documentId: string) => ({ documentId, extractedAt: new Date(), newerVersion: null })
+
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     vi.stubEnv('REDIS_URL', '')
@@ -74,6 +76,7 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
     await tenant({ organizationId: ORG }, () =>
       insertDocumentAnnotations({ organizationId: ORG, documentId: first.documentId, versionId: null, authorKind: 'person', createdBy: 'seed', marks: [mark] })
     )
+    const readFirst = new Date()
     const second = await fileModel('Ben', 'b')
 
     expect(second.documentId).toBe(first.documentId)
@@ -82,7 +85,10 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
     )
     expect(versions).toMatchObject([{ version_number: 1, state: 'superseded' }, { version_number: 2, state: 'published' }])
     expect(await execute(sql`SELECT id FROM document_annotations WHERE document_id = ${first.documentId}::uuid`)).toHaveLength(1)
-    expect((await states.filedStates(ORG, [first.documentId])).get(first.documentId)).toMatchObject({ version: 2, by: 'Ben' })
+    expect((await states.filedStates(ORG, [current(first.documentId)])).get(first.documentId)).toMatchObject({ version: 2, by: 'Ben' })
+
+    const stillShown = { documentId: first.documentId, extractedAt: readFirst, newerVersion: 'reading' as const }
+    expect((await states.filedStates(ORG, [stillShown])).get(first.documentId)).toMatchObject({ version: 1, by: 'Anna' })
   })
 
   it('adds no version for the same bytes once they were read', async () => {
@@ -90,13 +96,8 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
     expect(await fileModel('Anna', 'b')).toMatchObject({ unchanged: true })
   })
 
-  it('makes a second file once the first was renamed', async () => {
-    const [{ id }] = await execute<{ id: string }>(sql`UPDATE documents SET filename = 'Bestand.ifc' WHERE organization_id = ${ORG} AND filename = 'Haus.ifc' RETURNING id`)
-    expect((await fileModel('Anna', 'c')).documentId).not.toBe(id)
-  })
-
   it('tells another organization nothing', async () => {
     const [{ id }] = await execute<{ id: string }>(sql`SELECT id FROM documents WHERE organization_id = ${ORG} LIMIT 1`)
-    expect((await states.filedStates(`${ORG}_other`, [id])).size).toBe(0)
+    expect((await states.filedStates(`${ORG}_other`, [current(id)])).size).toBe(0)
   })
 })

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 
-import { supportsWebGpu, type BimViewerElement } from '../lib/model-index'
+import type { BimViewerElement } from '../lib/model-index'
 import {
   buildModelHref,
   buildModelQuery,
@@ -36,13 +36,12 @@ import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
 import {
   useBimElementDetail,
-  useBimElements,
-  useBimModelSource,
   useDocumentBimModel,
   useProjectBimModels,
 } from '../hooks/use-bim-model'
 import { useCopyLink } from '../hooks/use-copy-link'
 import { useModelViewport } from '../hooks/use-model-viewport'
+import { useCanvasFailure, useStageVersion } from '../hooks/use-stage-version'
 import { useStageCapture } from '../hooks/use-stage-capture'
 import { useStageHistory } from '../hooks/use-stage-history'
 import { useModelMarks } from '../hooks/use-model-marks'
@@ -128,7 +127,7 @@ export function useModelViewController(options: ModelViewOptions) {
     [pushStep, showView]
   )
 
-  const projectModels = useProjectBimModels(enabled ? projectId : null)
+  const projectModels = useProjectBimModels(enabled ? projectId : null, { follow: true })
   const shelfModel = useDocumentBimModel(enabled && !projectId ? documentId : null)
   const lookup = projectId ? projectModels : shelfModel
   const models = useMemo(() => {
@@ -155,16 +154,10 @@ export function useModelViewController(options: ModelViewOptions) {
   const storey = view.storey ?? null
   const selectedGlobalId = view.element ?? null
 
-  const {
-    data: elements,
-    isLoading: elementsLoading,
-    error: elementsError,
-    reload: reloadElements,
-  } = useBimElements(modelId)
-  const elementList = elements ?? NO_ELEMENTS
-  const detail = useBimElementDetail(modelId, selectedGlobalId)
-  const webGpu = useMemo(() => supportsWebGpu(), [])
-  const source = useBimModelSource(modelId, webGpu)
+  const version = useStageVersion(modelId, model?.extractedAt ?? null)
+  const { elementsLoading, elementsError, reloadElements, source } = version
+  const elementList = version.elements ?? NO_ELEMENTS
+  const detail = useBimElementDetail(modelId, selectedGlobalId, version.readAt)
 
   const { captureFailed, handleCapture } = useStageCapture(model?.filename ?? null)
 
@@ -209,7 +202,9 @@ export function useModelViewController(options: ModelViewOptions) {
   )
 
   const viewport = useModelViewport({
-    sourceUrl: source.data,
+    sourceUrl: version.sourceUrl,
+    newerSourceUrl: version.newerSourceUrl,
+    onNewerShown: version.onNewerShown,
     onReload: source.reload,
     elements: elementList,
     highlights,
@@ -223,6 +218,8 @@ export function useModelViewController(options: ModelViewOptions) {
     onCapture: handleCapture,
     onVisibilityEdit: (previous) => pushStep({ view: null, visibility: previous }),
   })
+
+  useCanvasFailure(version, viewport.status.phase)
 
   const shownName = model?.filename ?? filename
   const hrefOf = useMemo(() => {
@@ -577,6 +574,7 @@ export function useModelViewController(options: ModelViewOptions) {
     copyFailed,
     copyViewLink,
     detail,
+    drawnReadAt: version.readAt,
     elementList,
     elementsError,
     elementsLoading,

@@ -59,6 +59,7 @@ class TurnContext:
     unavailable: tuple[str, ...] = ()
     reference_projects: str | None = None
     workspace: str | None = None
+    open_model_help: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
     knowledge_context: KnowledgeContext = UNAVAILABLE
     project_models: frozenset[str] | None = None
@@ -280,6 +281,16 @@ def _record_context_facts(blocks: ContextBlocks) -> None:
     )
 
 
+def _context_parts(blocks: ContextBlocks) -> ContextParts:
+    return ContextParts(
+        notes=blocks.project_memory,
+        proposal_decisions=blocks.proposal_decisions,
+        review_decisions=blocks.review_decisions,
+        folder_descriptions=blocks.folder_descriptions,
+        office_folder_descriptions=blocks.office_folder_descriptions,
+    )
+
+
 async def _load_turn_context(
     request: RequestContext,
     *,
@@ -296,13 +307,6 @@ async def _load_turn_context(
     _record_context_facts(blocks)
     if blocks.drew_on_other_projects and (cross := current_cross_project_turn()) is not None:
         cross.drew_on_others = True
-    memory = ContextParts(
-        notes=blocks.project_memory,
-        proposal_decisions=blocks.proposal_decisions,
-        review_decisions=blocks.review_decisions,
-        folder_descriptions=blocks.folder_descriptions,
-        office_folder_descriptions=blocks.office_folder_descriptions,
-    )
     return TurnContext(
         project_context=blocks.project_context,
         project_memory=blocks.standing_memory,
@@ -318,6 +322,7 @@ async def _load_turn_context(
         org_instructions=blocks.org_instructions,
         reference_projects=blocks.reference_projects,
         workspace=blocks.workspace,
+        open_model_help=blocks.open_model_help,
         base_knowledge_labels=blocks.base_knowledge_labels,
         knowledge_context=blocks.knowledge_context,
         project_models=blocks.project_models,
@@ -332,7 +337,7 @@ async def _load_turn_context(
             organization_id=request.organization_id,
             project_id=request.project_id,
             user_id=request.user_id,
-            memory_digest=memory.memory(),
+            memory_digest=_context_parts(blocks).memory(),
             federal_state=request.federal_state,
             enabled_stages=turn_flags.enabled_stages,
             personal_memory=blocks.personal_memory,

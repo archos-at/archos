@@ -17,8 +17,9 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
-import { problemOf, type CadProblem } from '../lib/client'
+import { useModelLink } from '../hooks/use-model-link'
 import { projectNameFrom, rankProjects } from '../lib/project-match'
+import { SameModelChoice, SharingSentence } from './model-sharing'
 
 export interface LinkStepProps {
   model: CadModelView
@@ -46,8 +47,8 @@ export function LinkStep({
   const [failed, setFailed] = useState(false)
   const [round, setRound] = useState(0)
   const [query, setQuery] = useState('')
-  const [linking, setLinking] = useState<string | null>(null)
-  const [problem, setProblem] = useState<CadProblem | null>(null)
+  const chosen = useModelLink(model, onLinked)
+  const { busy: linking, problem, linkTo } = chosen
 
   useEffect(() => {
     let left = false
@@ -85,20 +86,6 @@ export function LinkStep({
   const newName = projectNameFrom(model.projectName ?? '') || t('link.newName')
   const created = useRef<string | null>(null)
 
-  const linkTo = async (mark: string, findProject: () => Promise<string>): Promise<void> => {
-    if (linking) return
-    setLinking(mark)
-    setProblem(null)
-    try {
-      const projectId = await findProject()
-      await client.link(projectId, model.projectKey)
-      await onLinked(projectId)
-    } catch (error) {
-      setProblem(problemOf(error))
-    } finally {
-      setLinking(null)
-    }
-  }
   const link = (project: ProjectListItem): Promise<void> =>
     linkTo(project.id, () => Promise.resolve(project.id))
   /** A second press after a failed link takes the project the first one made. */
@@ -128,13 +115,21 @@ export function LinkStep({
     >
       <div className="flex flex-col gap-1.5">
         <h2 className="text-section text-balance [overflow-wrap:anywhere]">{t('link.title', { model: name })}</h2>
+        <SharingSentence />
       </div>
       {problem && (
         <p role="alert" className="text-destructive text-sm">
           {t(`problems.${problem}`)}
         </p>
       )}
-      {failed && projects === null ? (
+      {chosen.question ? (
+        <>
+          <SameModelChoice link={chosen} />
+          <Button type="button" variant="ghost" size="sm" className="self-start" onClick={chosen.goBack} data-attr="cad-same-model-back">
+            {t('sharing.back')}
+          </Button>
+        </>
+      ) : failed && projects === null ? (
         <LoadError onRetry={() => setRound(round + 1)} />
       ) : projects === null ? (
         <div className="flex flex-col gap-1.5" aria-hidden>

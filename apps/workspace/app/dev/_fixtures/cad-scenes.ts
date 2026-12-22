@@ -1,4 +1,5 @@
 import type { CadOffice } from '@/features/cad'
+import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import type { CadConnectionView, CadModelView } from '@/lib/cad/wire'
 import type { CadInstaller } from '@/lib/cad/setup-wire'
 import { device, model, PROJECT_ID } from './cad-model'
@@ -8,6 +9,7 @@ const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000)
 export interface CadScene {
   connection: CadConnectionView | 'loading' | 'failed'
   projects?: string[]
+  shared?: CadSharedModelView[]
   /** What the add-on's bridge answers; without it the page is in a browser. */
   host?: { state: string; organizationName?: string; openProject?: string; reason?: string }
   office?: CadOffice

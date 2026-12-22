@@ -8,6 +8,7 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame & IfcV
   const {
     canvasRef,
     colorOverrides,
+    drawnVersion,
     drawFrame,
     boxedExpressId,
     hiddenExpressIds,
@@ -33,7 +34,7 @@ export function useIfcViewerScene(viewer: IfcViewerState & IfcViewerFrame & IfcV
       renderer.getScene().clearColorOverrides()
     }
     requestFrame()
-  }, [colorOverrides, receded, ready, requestFrame])
+  }, [colorOverrides, drawnVersion, receded, ready, requestFrame])
 
   useEffect(() => {
     if (ready) requestFrame()

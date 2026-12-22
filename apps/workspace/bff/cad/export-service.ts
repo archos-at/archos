@@ -9,7 +9,6 @@ import { ruleBases } from '@/lib/bim/rule-basis'
 import { BIM_RULES, missingPropertyShoppingList, runBimRules } from '@/lib/bim/rules'
 import { BIM_ELEMENT_LIMIT } from '@/lib/bim/service'
 import type { CadCall } from '@/lib/db/schema/cad'
-import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { forgetBlobs, readBlob } from '@/lib/files/blobs'
 import { buildingClassNumber } from '@/lib/project-profile/answer-bindings'
 import { getProjectProfile } from '@/lib/project-profile/profile-service'
@@ -19,7 +18,11 @@ import { saveCheck } from './change-repository'
 import { requireCadProject } from './connection-service'
 import { IFC_CONTENT_TYPE } from './connector-service'
 import { callFailure, callGone, noAnswer } from './errors'
+import { ifcFileName } from './file-name'
 import { tellPerson } from './live'
+import { documentOf, fileModelVersion } from './states/model-document'
+import { linkToModel } from './states/model-link'
+import { findModel } from './states/state-repository'
 import { checkView } from './views'
 import { cadCoverage, type CadCallPurpose, type CadCheckReport, type CadCoverage, type CadFileUse, type CadFinding, type CadWorkDone, type CadWorkView } from './wire'
 
@@ -28,13 +31,6 @@ const EXPORT_WAIT_MS = 100_000
 const FINDINGS_SHOWN = 200
 
 type ExportPurpose = Extract<CadCallPurpose, { use: CadFileUse }>
-
-const UNSAFE_IN_NAME = /[\\/:*?"<>|\p{Cc}]+/gu
-
-export function ifcFileName(cadProjectName: string): string {
-  const stem = cadProjectName.replace(UNSAFE_IN_NAME, ' ').replace(/\s+/g, ' ').replace(/\.(pln|pla|ifc)$/i, '').trim().slice(0, 160)
-  return `${stem || 'CAD-Modell'}.ifc`
-}
 
 const findings = (verdicts: readonly (CadFinding & { status?: unknown })[]): CadFinding[] =>
   verdicts.slice(0, FINDINGS_SHOWN).map(({ globalId, name, storeyName, reading }) => ({ globalId, name, storeyName, reading }))
@@ -89,11 +85,13 @@ async function consumeExport(session: AuthorizedSession, call: CadCall, purpose:
   if (call.error) throw callFailure(call.error)
   const { fileId, fileBytes } = call
   if (!fileId || !fileBytes) throw notArrived()
-  const { projectId, projectKey, cadProjectName, modelRevision, fileName, folderId } = purpose
+  const { projectId, projectKey, cadProjectName, modelRevision, fileName, folderId, modelId } = purpose
   const coverage = coverageOf(call.result)
   if (purpose.use === 'file') {
     const file = { name: fileName, type: IFC_CONTENT_TYPE, size: fileBytes, fileId }
-    const { documentId, filename } = await uploadDocument(session, { projectId, folderId, file, onConflict: 'replace' }, request)
+    const model = await findModel({ organizationId: session.organizationId, projectId, modelId })
+    if (!model) throw notArrived()
+    const { documentId, filename } = await fileModelVersion(session, model, await documentOf(model), { file, folderId }, request)
     return { status: 'filed', document: { documentId, filename, complete: coverage && coverage.every(({ inModel, inFile }) => inFile === inModel), coverage } }
   }
   const ifc = await readBlob(session.organizationId, fileId)
@@ -123,6 +121,7 @@ export async function exportModel(
     use,
     projectId,
     projectKey: instance.projectKey,
+    modelId: await linkToModel(owner, instance, projectId),
     cadProjectName: instance.projectName,
     modelRevision: instance.modelRevision,
     fileName,

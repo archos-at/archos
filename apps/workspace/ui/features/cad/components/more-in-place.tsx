@@ -8,16 +8,16 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 /** What only a few people need, one press away. */
 export const MoreInPlace = ({
   label,
-  name,
+  'data-attr': dataAttr,
   children,
 }: {
   label: string
-  name: string
+  'data-attr': string
   children: ReactNode
 }): JSX.Element => (
   <Collapsible className="group/more flex min-w-0 flex-col">
     <CollapsibleTrigger asChild>
-      <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={name}>
+      <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={dataAttr}>
         <ChevronRight
           className="duration-quick transition-transform ease-out group-data-[state=open]/more:rotate-90 motion-reduce:transition-none"
           aria-hidden

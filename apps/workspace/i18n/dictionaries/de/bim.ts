@@ -130,6 +130,9 @@ export const bim: typeof en.bim = {
     description:
       'Abgeglichen über die IFC-GlobalId: Ein Re-Export, bei dem sich nur die internen Nummern der Datei ändern, meldet daher keine Änderung.',
     against: 'Vergleichen mit',
+    state: 'Stand von {time}',
+    stateBy: 'Stand von {time}, {name}',
+    shape: 'Form oder Lage',
     ranAgainst: 'Verglichen mit {model}',
     sameRevision: 'Beide Namen bezeichnen dieselbe Fassung — es gibt nichts zu vergleichen.',
     none: 'Laden Sie eine zweite Fassung hoch, um zu vergleichen.',
@@ -562,7 +565,7 @@ export const bim: typeof en.bim = {
     earlier: 'Stand vom {day}',
     current: 'aktuell',
     arriving: 'neuer Stand wird gelesen',
-    showNewest: 'Neuen Stand zeigen',
+    unreadable: 'neuer Stand nicht lesbar',
   },
   view: {
     tools: 'Messen, schneiden, begehen und anmerken',

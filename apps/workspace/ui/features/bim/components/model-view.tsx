@@ -42,7 +42,6 @@ import { ModelHintChip } from './model-hint'
 import { ModelRail } from './model-rail'
 import { ModelStoreys } from './model-storeys'
 import { ModelSearch } from './model-search'
-import { useDrawnState } from '../hooks/use-newer-state'
 import { useRoomStamps } from '../hooks/use-room-stamps'
 import { modeOf } from '../lib/plan-mode'
 import { usePlanDownload, type PlanDownload } from '../hooks/use-plan-download'
@@ -64,10 +63,6 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
 }
 
 function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
-  useDrawnState(model.modelId, model.model?.filed?.version ?? null, () => {
-    model.source.reload()
-    model.reloadElements()
-  })
   const camera = model.viewport.camera
   const kind = camera.section?.axis ? 'section' : 'plan'
   const drawn = kind === 'plan' ? [model.storey, model.t('view.plan')] : [model.t('view.section'), model.t(`viewer.view.${camera.view}`)]

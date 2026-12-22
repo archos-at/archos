@@ -16,6 +16,7 @@ export interface Layout {
   readonly more?: boolean
   readonly head?: readonly string[]
   readonly facts?: readonly string[]
+  readonly before?: readonly Section[]
   readonly sections?: readonly Section[]
   readonly notes?: readonly string[]
   readonly aside?: readonly string[]
@@ -489,6 +490,9 @@ const checkedQuotes: Chosen = (body) => {
   return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
 }
 
+const modelSharing: Chosen = (body) =>
+  typeof body.on === 'boolean' ? { noun: 'settings', rows: [body], columns: [column('open models share their state', 'on')] } : null
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-overview-get': overview,
   'classification-evaluate': classification,
@@ -517,5 +521,6 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'organization-model-sharing-get': modelSharing,
   'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

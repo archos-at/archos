@@ -4,6 +4,11 @@ export interface AsyncState<T> {
   error: string | null
 }
 
+/** An answer together with the version of the model it belongs to. */
+export interface Versioned<T> extends AsyncState<T> {
+  readAt: string | null
+}
+
 export const IDLE = { data: null, isLoading: false, error: null } as const
 
 export class RequestError extends Error {

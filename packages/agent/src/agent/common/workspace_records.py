@@ -32,7 +32,9 @@ def _record(message: Any, arguments: dict[str, Any]) -> WorkspaceRecord | None:
     if at_the_door and facts.proposed is not None:
         given = arguments.get("input")
         asked = given if isinstance(given, dict) else {}
-        return WorkspaceRecord(named, "proposed", json.dumps(asked, ensure_ascii=False))
+        request = json.dumps(asked, ensure_ascii=False)
+        text = f"{facts.evidence}\nIt was asked for: {request}" if facts.evidence else request
+        return WorkspaceRecord(named, "proposed", text)
     if not facts.evidence:
         return None
     handle = handle_of(message.name, arguments)

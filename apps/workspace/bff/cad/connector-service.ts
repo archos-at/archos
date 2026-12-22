@@ -7,10 +7,11 @@ import type { CadCall, CadDevice } from '@/lib/db/schema/cad'
 import { forgetBlobs } from '@/lib/files/blobs'
 import { uploadLinkHome } from '@/lib/files/home'
 import { selectorOf } from '@/lib/selector-token/token'
+import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { stageFile } from '@/lib/storage/admission'
 import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, removeDeviceWithCalls, returnUndelivered } from './call-repository'
 import { cadTokens } from './credential'
-import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, type CadBinding } from './device-repository'
+import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync } from './device-repository'
 import { deviceTopic, tellPerson, wakeCaller, type CadOwner } from './live'
 import { finishRelease } from './sweep'
 import { untilAnswered } from './wake'
@@ -68,6 +69,20 @@ async function announce(device: CadDevice, call: CadCall): Promise<void> {
   for (const change of changesOfPurpose(call.purpose)) await tellPerson(ownerOf(device), { kind: 'cad.change', ...change })
 }
 
+/** `share`: the machine may send this model's state. Everything else about sending is asked again as it sends. */
+export interface CadBinding {
+  projectKey: string
+  projectId: string
+  projectName: string
+  share: boolean
+}
+
+async function linkedModels(owner: CadOwner, projectKeys: readonly string[]): Promise<CadBinding[]> {
+  const linked = await bindingsFor(owner, projectKeys)
+  const on = linked.some(({ shared, paused }) => shared && !paused) && (await modelSharingOn(owner.organizationId))
+  return linked.map(({ shared, paused, ...binding }) => ({ ...binding, share: on && shared && !paused }))
+}
+
 export interface SyncAnswer {
   call: { id: string; instanceId: string; kind: string; input: unknown; deadlineAt: string } | null
   bindings: CadBinding[]
@@ -79,7 +94,7 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   if (changes.connection) await tellPerson(owner, { kind: 'cad.connection' })
   if (changes.selection) await tellPerson(owner, { kind: 'cad.selection' })
   if (changes.model) await tellPerson(owner, { kind: 'cad.model' })
-  const bindings = await bindingsFor(owner, report.instances.map((instance) => instance.projectKey))
+  const bindings = await linkedModels(owner, report.instances.map((instance) => instance.projectKey))
   if (report.busy) return { call: null, bindings }
 
   const lost = await failForgottenCalls(device, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), now)

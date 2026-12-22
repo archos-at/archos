@@ -9,7 +9,9 @@ from agent_testing.deep_chat import deep_harness
 from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 
+from agent.common.message_utils import content_to_text
 from agent.core.deep.middleware.open_model import has_changes_in_the_open_model
+from agent.turn import context_client
 
 RENDERED = Path(__file__).parents[5] / "apps/workspace/tests/fixtures/workspace/rendered.json"
 BLOCK = json.loads(RENDERED.read_text(encoding="utf-8"))
@@ -60,3 +62,42 @@ async def test_a_turn_without_an_open_model_or_earlier_changes_is_left_alone(wor
 
 def test_the_words_it_looks_for_are_the_ones_the_workspace_writes() -> None:
     assert has_changes_in_the_open_model(f"{OPEN_MODEL}\n{CHANGES}")
+
+
+async def test_the_call_tool_carries_the_inputs_and_the_page_as_the_workspace_wrote_them() -> None:
+    sent = {
+        "projectContext": None,
+        "projectMemory": None,
+        "orgInstructions": None,
+        "workspace": f"{OPEN_MODEL}\n{BLOCK['oneCallChangesIt']}",
+        "openModelHelp": BLOCK["openModelHelp"],
+    }
+    received = context_client._parse_blocks({"data": sent})
+    model = ScriptedChatModel(script=[preview(), DONE])
+    harness = deep_harness(model, [call_operation])
+    await harness.turn(
+        "Gib allen Wänden AW 38.", workspace_block=received.workspace, open_model_help=received.open_model_help
+    )
+    for offered in model.tool_payloads:
+        described = {tool["function"]["name"]: tool["function"]["description"] for tool in offered}
+        assert BLOCK["openModelHelp"] in described["call_operation"]
+    first = "".join(content_to_text(message.content) for message in model.requests[0])
+    assert BLOCK["oneCallChangesIt"] in first and "description of call_operation" in BLOCK["oneCallChangesIt"]
+    assert "cad-change, act preview." in BLOCK["openModelHelp"] and "Show, then speak." in BLOCK["openModelHelp"]
+
+
+async def test_without_an_open_model_the_call_tool_says_only_what_it_always_says() -> None:
+    model, _ = await asked([DONE], None)
+    described = {tool["function"]["name"]: tool["function"]["description"] for tool in model.tool_payloads[0]}
+    assert described["call_operation"] == "Run one operation."
+
+
+def test_the_largest_block_the_workspace_writes_is_never_cut() -> None:
+    assert BLOCK["largestWorkspaceChars"] <= context_client.WORKSPACE_MAX_CHARS
+
+
+def test_a_cut_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    long = "x" * (context_client.WORKSPACE_MAX_CHARS + 1)
+    data = {"projectContext": None, "projectMemory": None, "orgInstructions": None, "workspace": f"kept\n{long}"}
+    assert context_client._parse_blocks({"data": data}).workspace == "kept"
+    assert "workspace is" in caplog.text

@@ -5808,6 +5808,20 @@
     "cad-unlink"
    ]
   },
+  "cad-change#sharing": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-sharing"
+   ]
+  },
   "mail-get#address": {
    "kind": "variant",
    "domain": "mail",
@@ -6850,6 +6864,23 @@
     "organization-deleted-folder-content-get"
    ]
   },
+  "organization-settings-get#model-sharing": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether open CAD models share their state; a privacy policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-sharing-get"
+   ]
+  },
   "organization-settings-get#widget-token": {
    "kind": "variant",
    "domain": "knowledge",
@@ -7726,6 +7757,23 @@
    "reason": null,
    "routes": [
     "organization-deleted-folder-content-set"
+   ]
+  },
+  "control-change#model-sharing": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether open CAD models share their state; a privacy policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-model-sharing-set"
    ]
   },
   "control-change#download-log-retention": {

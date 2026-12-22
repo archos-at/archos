@@ -73,9 +73,9 @@ export const organizationSettingsGet = mergeOperations({
     'history, `models` the models one agent group may use (`group` from `model-config`); `upload-screening` the office’s ' +
     'policy that screens file names before an upload, `project-upload-screening` what one project (`id`) adds ' +
     'to or removes from it; `confidential-release` whether a member may release a confidential draft into a wider ' +
-    'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `widget-token` a ' +
+    'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `model-sharing` whether open CAD models send their state to their project; `widget-token` a ' +
     'short-lived token for the identity provider’s widgets. Change them with organization-change, and the ' +
-    'screening, confidential-release and deleted-folder-content policies with control-change.',
+    'screening, confidential-release, deleted-folder-content and model-sharing policies with control-change.',
   discriminator: 'view',
   defaultValue: 'settings',
   variants: {
@@ -88,6 +88,7 @@ export const organizationSettingsGet = mergeOperations({
     'project-upload-screening': route(ORGANIZATION_SETTINGS_GET['project-upload-screening']),
     'confidential-release': route(ORGANIZATION_SETTINGS_GET['confidential-release']),
     'deleted-folder-content': route(ORGANIZATION_SETTINGS_GET['deleted-folder-content']),
+    'model-sharing': route(ORGANIZATION_SETTINGS_GET['model-sharing']),
     'widget-token': route(ORGANIZATION_SETTINGS_GET['widget-token']),
   },
 })

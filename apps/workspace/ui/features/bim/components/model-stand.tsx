@@ -1,10 +1,9 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { formatShortDay, formatTimeOfDay, localCalendarDay } from '@/lib/format'
 import type { FiledState } from '@/lib/bim/types'
 import type { Translator } from '@/i18n'
-import { useNewerState } from '../hooks/use-newer-state'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerSurface } from './viewer'
 
@@ -15,29 +14,30 @@ function when({ at, by }: FiledState, t: Translator, locale: string): string {
   return by ? `${words}, ${by}` : words
 }
 
-/** From when the shown model is and by whom, and whether the project has a newer one. */
+interface Drawn {
+  modelId: string
+  filed: FiledState
+}
+
+const NEWS = { reading: 'stand.arriving', failed: 'stand.unreadable' } as const
+
+/** From when the drawn model is and by whom, and whether it is the current one; a newer one counts once it is drawn. */
 export function ModelStand({ model }: { model: ModelViewController }): JSX.Element | null {
-  const { locale, lookup, model: shown, modelId, projectId, t } = model
-  const newer = useNewerState(projectId, shown)
-  const filed = shown?.filed ?? null
+  const { locale, model: listed, modelId, drawnReadAt, t } = model
+  const [held, setHeld] = useState<Drawn | null>(null)
+  const before = held !== null && held.modelId === modelId ? held.filed : null
+  const isDrawn = drawnReadAt === null || drawnReadAt === (listed?.extractedAt ?? null)
+  const listedState = listed?.filed ?? null
+  if (modelId !== null && listedState && isDrawn && before !== listedState) setHeld({ modelId, filed: listedState })
+  const filed = isDrawn ? listedState : (before ?? listedState)
   if (!filed || modelId === null) return null
+  const newer = listed?.newerVersion ?? (isDrawn ? null : 'reading')
   return (
-    <ViewerSurface className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-xs" data-testid="model-stand" data-state={newer ? 'older' : 'current'}>
-      <span className="min-w-0 truncate" role="status">
+    <ViewerSurface className="min-w-0 px-2.5 py-1.5 text-xs" data-testid="model-stand" data-state={newer ? 'older' : 'current'}>
+      <span className="block truncate" role="status">
         {when(filed, t, locale)}
-        <span className="text-muted-foreground">{newer ? (newer.ready ? '' : ` · ${t('stand.arriving')}`) : ` · ${t('stand.current')}`}</span>
+        <span className="text-muted-foreground"> · {t(newer ? NEWS[newer] : 'stand.current')}</span>
       </span>
-      {newer?.ready && (
-        <button
-          type="button"
-          title={when(newer.filed, t, locale)}
-          className="shrink-0 font-medium underline underline-offset-2"
-          data-attr="model-show-newest-state"
-          onClick={lookup.reload}
-        >
-          {t('stand.showNewest')}
-        </button>
-      )}
     </ViewerSurface>
   )
 }

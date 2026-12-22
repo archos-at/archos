@@ -1,6 +1,6 @@
 import time
 
-from cad_simulator import drawing, layout_book, reading, viewing, zones
+from cad_simulator import drawing, layout_book, model_facts, reading, viewing, zones
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
@@ -15,6 +15,15 @@ TAPIR: dict[str, Handler] = {
     "DeselectAll": viewing.deselect_all,
     "ExecuteCommands": execute_commands,
     "FilterElements": viewing.filter_elements,
+    "Get3DGeometryOfElements": model_facts.geometry,
+    "GetBodyMaterialsOfElements": model_facts.body_materials,
+    "GetGeoLocation": model_facts.geo_location,
+    "GetIFCAttributesOfElements": model_facts.ifc_attributes,
+    "GetIFCPropertiesOfElements": model_facts.ifc_properties,
+    "GetIFCSpatialStructure": model_facts.spatial_structure,
+    "GetIFCTypeOfElements": model_facts.ifc_types,
+    "GetQuantitiesOfElements": model_facts.quantities,
+    "GetSurfaces": model_facts.surfaces,
     "Get2DBoundingBoxes": reading.bounding_boxes,
     "GetAddOnVersion": lambda archicad, given: {"version": archicad.tapir_version},
     "GetAllProperties": reading.all_properties,

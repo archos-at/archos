@@ -114,7 +114,7 @@ def _proposals(context: ChatTurnContext) -> str:
     return _section(
         "Decided proposals",
         context.turn.proposal_decisions,
-        "`accepted` is settled, `declined` is raised again only with new evidence.",
+        "`accepted` is settled. `declined` you raise again only with new evidence; when the person asks for it, do it.",
     )
 
 
