@@ -35,7 +35,7 @@ export function PhotoButton({
         aria-label={t(camera ? 'review.photos.take' : 'review.photos.add')}
         title={t(camera ? 'review.photos.take' : 'review.photos.addHint')}
         disabled={!photos.canAdd}
-        data-attr={camera ? 'review-photo-take' : 'review-photo-add'}
+        data-attr={`review-photo-${camera ? 'take' : 'add'}`}
         data-testid={`${testId}-add`}
         onClick={() => input.current?.click()}
       >
