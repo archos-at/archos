@@ -8,15 +8,16 @@ from cad_simulator.properties import PROPERTIES, named_guid
 
 FIRST_DOOR = "A1B2C3D4-0000-4000-8000-000000000001"
 STOREY_HEIGHT = 3.0
-WALL_LAYER, OPENING_LAYER, SLAB_LAYER, ZONE_LAYER, DRAWING_LAYER, HIDDEN_WORK_LAYER = 1, 2, 3, 4, 5, 7
+WALL_LAYER, OPENING_LAYER, SLAB_LAYER, ZONE_LAYER, DRAWING_LAYER = 1, 2, 3, 4, 5
 LAYERS = {
     WALL_LAYER: "Wände",
     OPENING_LAYER: "Öffnungen",
     SLAB_LAYER: "Decken",
     ZONE_LAYER: "Räume",
     DRAWING_LAYER: "Beschriftung",
-    HIDDEN_WORK_LAYER: "Abbruch",
 }
+HIDDEN_WORK_LAYER = 7
+LAYERS |= {HIDDEN_WORK_LAYER: "Abbruch"}
 COMPOSITES = {1: "AW 25 HLZ + 18 WDVS", 2: "AW 38 HLZ + 14 WDVS", 3: "IW 12cm HLZ"}
 COMPOSITE_SKINS = {1: ((3, 0.18), (1, 0.25)), 2: ((3, 0.14), (1, 0.38)), 3: ((1, 0.12),)}
 COMPOSITE_THICKNESS = {index: round(sum(one for _, one in skins), 6) for index, skins in COMPOSITE_SKINS.items()}
