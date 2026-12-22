@@ -115,7 +115,7 @@ const elementClassLiterals = (node, consts) => {
 const literalHolding = (literals, cls) => literals.find((lit) => literalText(lit).split(/\s+/).includes(cls))
 
 function parseUnit(file, text) {
-  const ast = parseSource(text, { sourceType: 'module', plugins: ['jsx', 'typescript'], errorRecovery: true })
+  const ast = parseSource(text, { sourceType: 'module', plugins: file.endsWith('.tsx') ? ['jsx', 'typescript'] : ['typescript'], errorRecovery: true })
   const consts = new Map()
   const collect = (node) => {
     if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) consts.set(node.id.name, node.init)
@@ -126,7 +126,7 @@ function parseUnit(file, text) {
   return { file, ast, consts }
 }
 
-function resolveImportedConsts(units) {
+function topLevelConsts(units) {
   const topLevel = new Map()
   for (const unit of units) {
     for (const stmt of unit.ast.program.body) {
@@ -137,10 +137,16 @@ function resolveImportedConsts(units) {
       }
     }
   }
+  return topLevel
+}
+
+function resolveImportedConsts(units) {
+  const [drawn, plain] = [units.filter((unit) => unit.file.endsWith('.tsx')), units.filter((unit) => !unit.file.endsWith('.tsx'))].map(topLevelConsts)
+  const constOf = (name) => (drawn.has(name) ? drawn.get(name) : plain.get(name))
   for (const unit of units) {
     for (const stmt of unit.ast.program.body.filter((s) => s.type === 'ImportDeclaration')) {
       for (const spec of stmt.specifiers) {
-        const init = topLevel.get(spec.imported?.name ?? spec.local.name)
+        const init = constOf(spec.imported?.name ?? spec.local.name)
         if (init && !unit.consts.has(spec.local.name)) unit.consts.set(spec.local.name, init)
       }
     }
@@ -370,7 +376,7 @@ function readTree(root) {
     !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(full)
-      return /\.tsx$/.test(entry.name) && !/\.spec\.tsx$/.test(entry.name) ? [full] : []
+      return /\.tsx?$/.test(entry.name) && !/\.(spec|d)\.tsx?$/.test(entry.name) ? [full] : []
     })
   const files = SCANNED_DIRS.flatMap((dir) => walk(path.join(root, dir)))
   return {

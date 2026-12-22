@@ -6,7 +6,10 @@ from pathlib import Path
 BYTE_ORDER_MARK = 0xFEFF
 
 FORBIDDEN = {
+    0x0085,  # next line: ends a line in some parsers
     0x200B,  # zero-width space
+    0x2028,  # line separator: ends a JavaScript regex literal
+    0x2029,  # paragraph separator: ends a JavaScript regex literal
     0x2060,  # word joiner
     BYTE_ORDER_MARK,  # zero-width no-break space, allowed only at offset 0
     *range(0x202A, 0x202F),  # bidi embeddings and overrides
