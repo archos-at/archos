@@ -157,8 +157,7 @@ def main() -> int:
     jobs = tier_jobs(workflow, filters)
     touched = {tier for tier, hit in (json.loads(env.get("TIERS") or "{}") or {}).items() if hit == "true"}
     before = tier_jobs(_workflow_at_base(base), filters) if base else jobs
-    rewired = {tier for tier in filters if jobs[tier] != before[tier]}
-    touched |= rewired
+    touched |= {tier for tier in filters if jobs[tier] != before[tier]}
     tested = _tested_commit(event, sha, env.get("HEAD_SHA", ""))
     keys = {tier: "" for tier in filters}
     if tested:
@@ -188,7 +187,6 @@ def main() -> int:
         "reused": "false" if owed[TREE] else "true",
         "rls": outputs["workspace"] if event == "pull_request" else str(whole or "workspace" in touched).lower(),
         "engine": str(whole or bool(touched & {"backend", "packages"})).lower(),
-        "rewired": json.dumps(sorted(rewired)),
         "record": json.dumps({key: gates[tier] for tier, key in record.items()}),
     }
     for tier in owed:
