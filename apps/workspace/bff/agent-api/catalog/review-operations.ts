@@ -165,7 +165,7 @@ export const documentRevisionChange = mergeOperations({
 export const issueGet = mergeOperations({
   name: 'issue-get',
   domain: 'review',
-  summary: 'Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks',
+  summary: 'Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks, or draft one from an answer',
   description:
     'Issues are the annotations (marks, findings, open points) on the pages of a document or on a ' +
     'building model, each with a thread of replies. `view`: `list` (the default) every issue on one document ' +
@@ -174,7 +174,7 @@ export const issueGet = mergeOperations({
     '`cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from ' +
     '(`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found ' +
-    'to show. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
+    'to show; `answer-draft` the annotation an answer would set, drafted but not set. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
     'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',
   discriminator: 'view',
   defaultValue: 'list',

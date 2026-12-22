@@ -113,3 +113,12 @@ class TestLoadSessionRegistry:
 
         assert isinstance(fallback, SourceRegistry)
         assert seen_threads and seen_threads[0] != calling_thread
+
+    async def test_a_resumed_turn_keeps_the_cards_its_first_half_was_handed(self, persisted):
+        async with turn_registries("conv-7", SourceRegistry()) as registries:
+            registries.cards.add({"type": "table", "title": "vor der Frage"})
+        async with turn_registries("conv-7", SourceRegistry(), resumes=True) as registries:
+            assert [card["title"] for card in registries.cards.snapshot()] == ["vor der Frage"]
+        async with turn_registries("conv-7", SourceRegistry()) as registries:
+            assert registries.cards.snapshot() == []
+        await _settle()
