@@ -1,6 +1,6 @@
 lockfile_version: '4'
-generated_at: '2026-12-22T06:44:12.842974+00:00'
-apm_version: 1.0.0
+generated_at: '2026-12-22T05:29:51.947076+00:00'
+apm_version: 0.40.0
 manifest_targets:
 - agent-skills
 - claude
@@ -1069,32 +1069,6 @@ dependencies:
     source: LICENSE
     hash: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
 - repo_url: vercel/next.js
-  name: next-performance
-  host: github.com
-  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
-  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
-  version: unknown
-  virtual_path: skills/next-performance
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/next-performance
-  - .agents/skills/next-performance/SKILL.md
-  - .agents/skills/next-performance/license.md
-  - .claude/skills/next-performance
-  - .claude/skills/next-performance/SKILL.md
-  - .claude/skills/next-performance/license.md
-  deployed_file_hashes:
-    .agents/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
-    .agents/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
-    .claude/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
-    .claude/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
-  content_hash: sha256:f9a547047ebe567ab821729467e9196c8354b901aec5fde809e0d894f08c3b37
-  carried_licenses:
-  - path: license.md
-    source: license.md
-    hash: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
-- repo_url: vercel/next.js
   name: next-bundle-optimizer
   host: github.com
   resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
@@ -1128,6 +1102,32 @@ dependencies:
     .claude/skills/next-bundle-optimizer/references/fix-patterns.md: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
     .claude/skills/next-bundle-optimizer/references/graph-methods.md: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
   content_hash: sha256:4bc3616dc4a8ca9170aa4ce60d2c738e4f8e3c68de42734e2a8a2965abf7f40c
+  carried_licenses:
+  - path: license.md
+    source: license.md
+    hash: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
+- repo_url: vercel/next.js
+  name: next-performance
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-performance
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-performance
+  - .agents/skills/next-performance/SKILL.md
+  - .agents/skills/next-performance/license.md
+  - .claude/skills/next-performance
+  - .claude/skills/next-performance/SKILL.md
+  - .claude/skills/next-performance/license.md
+  deployed_file_hashes:
+    .agents/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+    .agents/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
+    .claude/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+    .claude/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
+  content_hash: sha256:f9a547047ebe567ab821729467e9196c8354b901aec5fde809e0d894f08c3b37
   carried_licenses:
   - path: license.md
     source: license.md
