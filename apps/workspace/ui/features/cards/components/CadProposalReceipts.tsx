@@ -18,6 +18,7 @@ import { useHtmlViewAsk } from '@/features/html-views/view-host'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
@@ -159,7 +160,9 @@ export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps):
         proposal.status === 'dismissed'
           ? tChat('cards.operationProposal.dismissed')
           : proposal.status === 'failed'
-            ? tChat('cards.proposalReceipt.failed')
+            ? proposal.results?.some(({ ok, reason }) => !ok && reason === UNLICENSED_MESSAGE)
+              ? t('problems.unlicensed')
+              : tChat('cards.proposalReceipt.failed')
             : t('work.filed')
       }
     />

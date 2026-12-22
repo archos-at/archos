@@ -45,6 +45,7 @@ const PROBLEMS: Readonly<Record<CadProblem, true>> = {
   archicad: true,
   unavailable: true,
   timeout: true,
+  unlicensed: true,
   internal: true,
 }
 

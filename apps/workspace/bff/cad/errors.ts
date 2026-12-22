@@ -1,6 +1,6 @@
 import 'server-only'
 import { ApiError, ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError } from '@/lib/api/errors'
-import type { CadCallError } from './wire'
+import { UNLICENSED_MESSAGE, type CadCallError } from './wire'
 
 export const noModel = (): ApiError =>
   new ConflictError('No model of this project is open in the CAD program. Open it, and link it to this project if it is new.', { reason: 'no_model' })
@@ -23,6 +23,8 @@ export function callFailure(error: CadCallError): ApiError {
     case 'timeout':
     case 'internal':
       return new ServiceUnavailableError(error.message, details)
+    case 'unlicensed':
+      return new UnprocessableError(UNLICENSED_MESSAGE, details)
     case 'refused':
     case 'invalid':
     case 'archicad':

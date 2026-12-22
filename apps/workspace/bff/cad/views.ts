@@ -1,5 +1,6 @@
 import type { CadChange, CadCheck, CadDevice } from '@/lib/db/schema/cad'
 import { liveSince, type LiveModel } from './device-repository'
+import { readProblems } from './device-problems'
 import type { CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
@@ -24,7 +25,7 @@ export const deviceView = (device: CadDevice, now: Date): CadDeviceView => ({
   connectedAt: (device.connectedAt ?? device.createdAt).toISOString(),
   lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
   live: device.lastSeenAt !== null && device.lastSeenAt > liveSince(now),
-  problem: device.problem,
+  problems: readProblems(device.problem),
 })
 
 export const changeView = (change: CadChange): CadChangeView => ({

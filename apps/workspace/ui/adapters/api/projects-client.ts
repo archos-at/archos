@@ -26,3 +26,16 @@ export const getProjectCollection = async (projectId: string): Promise<ProjectCo
   }
   return (await response.json()) as ProjectCollection
 }
+
+/** A project with nothing but its name; the rest is filled in there. */
+export const createNamedProject = async (name: string): Promise<ProjectListItem> => {
+  const response = await fetch(PROJECTS_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, setup: 'self' }),
+  })
+  if (!response.ok) {
+    throw new ApiRequestError(`Failed to create project: ${response.status}`, response.status)
+  }
+  return (await response.json()) as ProjectListItem
+}

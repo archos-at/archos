@@ -1,10 +1,9 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { KeyRound, Plug } from 'lucide-react'
+import { KeyRound } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
-import { EmptyStateDisc } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -12,20 +11,17 @@ import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatTimeOfDay } from '@/lib/format'
 import { useHostPairing, useOneTimeCode } from '../hooks/use-pairing'
+import { StationPicture } from './station-picture'
 
 /** Inside the add-on: one press, then the CAD program itself asks the person. */
 export function HostPairing({ connected = false }: { connected?: boolean }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { waiting, problem, connect } = useHostPairing(connected)
-  const [pasting, setPasting] = useState(false)
   const [code, setCode] = useState('')
   return (
     <div className="flex w-full flex-col items-start gap-4" data-testid="cad-pairing" data-place="inside">
-      <EmptyStateDisc icon={Plug} />
-      <div className="flex flex-col gap-1.5">
-        <h2 className="text-section">{t('connect.insideTitle')}</h2>
-        <p className="text-muted-foreground text-sm text-pretty">{t('connect.insideBody')}</p>
-      </div>
+      <StationPicture kind="not-connected" />
+      <h2 className="text-section text-pretty">{t('connect.insideTitle')}</h2>
       <BusyButton
         type="button"
         busy={waiting}
@@ -41,7 +37,7 @@ export function HostPairing({ connected = false }: { connected?: boolean }): JSX
           {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
         </p>
       )}
-      {pasting ? (
+      {problem && (
         <form
           className="flex w-full flex-col gap-2"
           onSubmit={(event) => {
@@ -54,7 +50,6 @@ export function HostPairing({ connected = false }: { connected?: boolean }): JSX
           </label>
           <Input
             id="cad-code"
-            autoFocus
             autoComplete="off"
             spellCheck={false}
             value={code}
@@ -72,17 +67,6 @@ export function HostPairing({ connected = false }: { connected?: boolean }): JSX
             {t('connect.pasteAction')}
           </Button>
         </form>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-3.5"
-          onClick={() => setPasting(true)}
-          data-attr="cad-code-paste"
-        >
-          {t('connect.paste')}
-        </Button>
       )}
     </div>
   )

@@ -14,7 +14,7 @@ SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
 
-ErrorCode = Literal["drift", "refused", "invalid", "archicad", "unavailable", "timeout", "internal"]
+ErrorCode = Literal["drift", "refused", "invalid", "archicad", "unavailable", "timeout", "unlicensed", "internal"]
 Changed = Literal["none", "unknown", "all"]
 Kind = Literal[
     "overview",

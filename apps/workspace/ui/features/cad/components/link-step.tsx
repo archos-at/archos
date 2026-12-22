@@ -1,8 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { ArrowRight, ExternalLink, FolderOpen } from 'lucide-react'
-import { listProjects, type ProjectListItem } from '@/adapters/api/projects-client'
+import { ArrowRight, ExternalLink, FolderOpen, Plus } from 'lucide-react'
+import {
+  createNamedProject,
+  listProjects,
+  type ProjectListItem,
+} from '@/adapters/api/projects-client'
+import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { LoadError } from '@/components/ui/load-error'
@@ -21,15 +26,18 @@ import { rankProjects } from '../lib/project-match'
 
 export interface LinkStepProps {
   model: CadModelView
-  onLinked: () => Promise<void>
+  canCreate?: boolean
+  onLinked: (projectId: string) => unknown
   onOpenOutside: (path: string) => void
   loadProjects?: () => Promise<ProjectListItem[]>
 }
 
 const SEARCH_FROM = 6
+const CREATING = 'new'
 
 export function LinkStep({
   model,
+  canCreate = false,
   onLinked,
   onOpenOutside,
   loadProjects = listProjects,
@@ -55,25 +63,51 @@ export function LinkStep({
     }
   }, [loadProjects, round])
 
-  const name = model.projectName || t('connect.untitled')
-  const ranked = useMemo(
-    () => rankProjects(model.projectName, projects ?? [], query),
-    [model.projectName, projects, query]
-  )
+  useEffect(() => {
+    const again = (): void => {
+      if (document.visibilityState === 'visible') setRound((now) => now + 1)
+    }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('focus', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
 
-  const link = async (project: ProjectListItem): Promise<void> => {
+  const name = model.projectName || t('connect.untitled')
+  const ranked = useMemo(() => {
+    const all = projects ?? []
+    const now = query === '' ? all.find((project) => project.id === model.linkedProjectId) : undefined
+    return now
+      ? { likely: now, rest: all.filter((project) => project !== now) }
+      : rankProjects(model.projectName, all, query)
+  }, [model.projectName, model.linkedProjectId, projects, query])
+
+  const linkTo = async (mark: string, find: () => Promise<string>): Promise<void> => {
     if (linking) return
-    setLinking(project.id)
+    setLinking(mark)
     setProblem(null)
     try {
-      await client.link(project.id, model.projectKey)
-      await onLinked()
+      const projectId = await find()
+      await client.link(projectId, model.projectKey)
+      await onLinked(projectId)
     } catch (error) {
       setProblem(problemOf(error))
     } finally {
       setLinking(null)
     }
   }
+
+  const link = (project: ProjectListItem): Promise<void> =>
+    linkTo(project.id, () => Promise.resolve(project.id))
+  /** Made once: a second press after a failed link must not leave two projects of one name. */
+  const create = (): Promise<void> =>
+    linkTo(CREATING, async () => {
+      const made = (await loadProjects()).find((project) => project.name === projectTitle(model.projectName))
+      return (made ?? (await createNamedProject(projectTitle(model.projectName)))).id
+    })
+  const creates = canCreate && projectTitle(model.projectName) !== ''
 
   return (
     <div
@@ -91,7 +125,7 @@ export function LinkStep({
           {t(`problems.${problem}`)}
         </p>
       )}
-      {failed ? (
+      {failed && projects === null ? (
         <LoadError onRetry={() => setRound(round + 1)} />
       ) : projects === null ? (
         <div className="flex flex-col gap-1.5" aria-hidden>
@@ -101,21 +135,23 @@ export function LinkStep({
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm">{t('link.noneAtAll')}</p>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onOpenOutside('/app/projects')}
-            data-attr="cad-projects-open"
-          >
-            <ExternalLink aria-hidden />
-            {t('link.create')}
-          </Button>
+          {!creates && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onOpenOutside('/app/projects')}
+              data-attr="cad-projects-open"
+            >
+              <ExternalLink aria-hidden />
+              {t('link.create')}
+            </Button>
+          )}
         </div>
       ) : (
         <>
           {ranked.likely && (
             <section className="flex flex-col gap-1.5">
-              <SectionLabel as="h3">{t('link.likely')}</SectionLabel>
+              <SectionLabel as="h3">{t(model.linkedProjectId ? 'link.current' : 'link.likely')}</SectionLabel>
               <div className="bg-sheet rounded-control -mx-2 shadow-sm">
                 <ProjectRow project={ranked.likely} busy={linking} onPress={link} />
               </div>
@@ -151,9 +187,30 @@ export function LinkStep({
           </section>
         </>
       )}
+      {creates && projects !== null && (
+        <BusyButton
+          type="button"
+          variant={projects.length === 0 ? 'default' : 'secondary'}
+          className="self-start"
+          busy={linking === CREATING}
+          blocked={linking !== null && linking !== CREATING}
+          busyLabel={t('link.linking')}
+          icon={<Plus aria-hidden />}
+          onClick={() => void create()}
+          data-attr="cad-project-create"
+        >
+          {t('link.createNew')}
+        </BusyButton>
+      )}
     </div>
   )
 }
+
+const projectTitle = (modelName: string): string =>
+  modelName
+    .replace(/\.pl[an]$/i, '')
+    .replace(/_+/g, ' ')
+    .trim()
 
 function ProjectRow({
   project,

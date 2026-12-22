@@ -1,52 +1,17 @@
 import type { CadClient, ChangeOnCard } from '@/features/cad'
+import { ago, device, guid, ifcId, model, PROJECT_ID } from './cad-model'
 import { WALL_SCENE } from './cad-plan'
+import { connection, unlinked, type CadScene } from './cad-scenes'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type {
   CadChangeRow,
   CadChangeState,
   CadCheckRule,
   CadCheckView,
-  CadConnectionView,
-  CadDeviceView,
-  CadModelView,
 } from '@/lib/cad/wire'
 
-export const PROJECT_ID = '3f6b1c1e-5a0e-4a44-9a51-0d6f2f1f7a01'
-const NOW = Date.now()
-const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
-const guid = (index: number): string =>
-  `${index.toString(16).padStart(8, '0')}-1111-4111-8111-111111111111`
-const ifcId = (index: number): string => `2O2Fr$t4X7Zf8NOew3${index.toString().padStart(4, '0')}`
-
-export const device = (over: Partial<CadDeviceView> = {}): CadDeviceView => ({
-  id: 'device-1',
-  name: 'Studio-PC 04',
-  platform: 'windows',
-  connectorVersion: '1.0.0',
-  connectedAt: ago(60 * 24 * 12),
-  lastSeenAt: ago(0),
-  live: true,
-  problem: null,
-  ...over,
-})
-
-const guids = (count: number): string[] =>
-  Array.from({ length: Math.min(count, 50) }, (_, index) => guid(index + 1))
-
-export const model = (over: Partial<CadModelView> = {}): CadModelView => ({
-  deviceId: 'device-1',
-  instanceId: guid(900),
-  deviceName: 'Studio-PC 04',
-  projectKey: 'a'.repeat(64),
-  projectName: 'Lindengasse 12, Einreichung',
-  projectKind: 'teamwork',
-  cadVersion: '28',
-  warning: null,
-  selection: { count: 17, guids: guids(17) },
-  linkedProjectId: PROJECT_ID,
-  linkedProjectName: 'Wohnbau Lindengasse',
-  ...over,
-})
+export { device, model, PROJECT_ID }
+export { isSceneName, SCENES, sceneNamed, type CadScene, type SceneName } from './cad-scenes'
 
 const row = (index: number, over: Partial<CadChangeRow>): CadChangeRow => ({
   guid: guid(index),
@@ -236,41 +201,6 @@ export const check = (over: Partial<CadCheckView> = {}): CadCheckView => ({
   },
   ...over,
 })
-
-const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView => ({
-  devices: [device()],
-  models: [model()],
-  ...over,
-})
-
-export interface CadScene {
-  connection: CadConnectionView | 'loading' | 'failed'
-  host?: string
-  show?: 'missing' | 'failed'
-}
-
-const unlinked = model({
-  linkedProjectId: null,
-  linkedProjectName: null,
-  projectName: 'Lindengasse_12_Wohnbau.pln',
-})
-
-export const SCENES = {
-  linked: { connection: connection() },
-  unlinked: { connection: connection({ models: [unlinked] }) },
-  loading: { connection: 'loading' },
-  failed: { connection: 'failed' },
-  'not-connected': { connection: { devices: [], models: [] } },
-  'not-connected-inside': { connection: { devices: [], models: [] }, host: 'not-connected' },
-  connecting: { connection: { devices: [], models: [] }, host: 'connecting' },
-  away: { connection: { devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
-  'no-model': { connection: { devices: [device()], models: [] } },
-  trouble: { connection: { devices: [device({ problem: 'x' })], models: [] } },
-} satisfies Record<string, CadScene>
-
-export type SceneName = keyof typeof SCENES
-export const isSceneName = (value: string | null): value is SceneName =>
-  value !== null && Object.hasOwn(SCENES, value)
 
 const forever = <T>(): Promise<T> => new Promise<T>(() => undefined)
 const soon = <T>(value: T, wait = 60): Promise<T> =>

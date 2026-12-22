@@ -198,7 +198,7 @@ function DeviceRow({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const state = !device.live ? 'away' : device.problem ? 'trouble' : 'live'
+  const state = !device.live ? 'away' : device.problems.length > 0 ? 'trouble' : 'live'
   return (
     <li className={cn(ROW_HAIRLINE, 'flex min-h-14 items-center gap-3 py-2')} data-state={state}>
       <div className="min-w-0 flex-1">
