@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
 import { IntakeSetup } from './intake-setup'
 
@@ -53,6 +53,56 @@ describe('IntakeSetup', () => {
         cancelUpload: vi.fn(),
         dismissFiles: vi.fn(),
       },
+    })
+  })
+
+  describe('while documents go up (#1100)', () => {
+    const uploads = (extra: Record<string, unknown>, open = false) => {
+      const hook = uploadHook()
+      uploadHook.mockReturnValue({
+        ...hook,
+        shelfUpload: { ...hook.shelfUpload, decision: { ...decision, open } },
+        upload: { ...hook.upload, ...extra },
+      })
+    }
+    const sent = {
+      id: 'up-1',
+      fileName: 'Lageplan.pdf',
+      fileSize: 1000,
+      status: 'uploading',
+      uploadStartedAt: 1,
+      progress: 40,
+      bytesUploaded: 400,
+      collectionName: 'proj_1',
+    }
+
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    it.each(['project', 'filing', 'reading', 'questions', 'profile'])(
+      'shows each file and its progress on the %s step',
+      (step) => {
+        window.history.replaceState(null, '', `/app/projects/p1/setup?setup=${step}`)
+        uploads({ trackedFiles: [sent], isUploading: true })
+        render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
+        expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', step)
+        expect(screen.getByRole('main')).toHaveTextContent('Lageplan.pdf')
+        expect(screen.getByTestId('upload-tray-track')).toHaveAttribute('aria-valuenow', '40')
+      }
+    )
+
+    it('asks where a dropped folder goes on the step it was dropped on', () => {
+      window.history.replaceState(null, '', '/app/projects/p1/setup?setup=reading')
+      uploads({}, true)
+      render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('does not ask for the project folder again while the first files are being read', () => {
+      window.history.replaceState(null, '', '/app/projects/p1/setup?setup=filing')
+      uploads({ trackedFiles: [{ ...sent, status: 'ingesting', progress: 100 }] })
+      render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
+      expect(screen.getByTestId('filing-arrived')).toHaveTextContent('The documents have arrived')
+      expect(screen.queryByTestId('intake-upload-zone')).toBeNull()
     })
   })
 

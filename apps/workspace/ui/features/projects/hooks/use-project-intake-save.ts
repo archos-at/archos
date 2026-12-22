@@ -76,7 +76,7 @@ export function useProjectIntakeSave({
     try {
       await deferredUploads.settled()
       const built = buildIntakeProfile(answers, definition, { projectName, buildings })
-      const profile: ProjectProfile = mergeIntakeProfile(built, initialProfile, definition)
+      const profile: ProjectProfile = mergeIntakeProfile(built, initialProfile, definition, { buildings })
       const res = await fetch(`/api/projects/${projectId}/profile`, {
         method: 'PUT',
         headers: {

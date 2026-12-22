@@ -4,7 +4,7 @@ export const intakeShell: typeof en.intakeShell = {
   head: {
     eyebrow: 'Einrichtung',
     later: 'Später fortsetzen',
-    laterAria: 'Die Einrichtung schließen. {productName} liest weiter, die Einrichtung wartet in der Seitenleiste.',
+    laterAria: 'Die Einrichtung schließen. Die Auswertung läuft weiter, die Einrichtung wartet in der Seitenleiste.',
     stepMenu: 'Schritt {current} von {total}: {step}. Anderen Schritt wählen',
   },
   steps: {
@@ -21,8 +21,8 @@ export const intakeShell: typeof en.intakeShell = {
   },
   notes: {
     documents: '{count, plural, one {# Dokument} other {# Dokumente}}',
-    read: '{count} gelesen',
-    readOf: '{read} von {total}',
+    read: '{count} ausgewertet',
+    readOf: '{read} von {total} ausgewertet',
     failed: 'unterbrochen',
     open: '{count} offen',
     values: '{count, plural, one {# Wert} other {# Werte}}',
@@ -43,11 +43,11 @@ export const intakeShell: typeof en.intakeShell = {
     open: 'Einrichtung noch nicht abgeschlossen',
     openNote: 'Weiter, wo Sie aufgehört haben',
     questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
-    documents: '{read} von {total} Dokumenten gelesen',
+    documents: '{read} von {total} Dokumenten für den Steckbrief ausgewertet',
     continue: 'Fortsetzen',
   },
   overview: {
-    reading: '{productName} liest noch',
+    reading: '{productName} wertet noch aus',
     questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
     review: 'Steckbrief zu prüfen',
   },

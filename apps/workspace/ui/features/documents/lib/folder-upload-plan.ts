@@ -1,5 +1,5 @@
 import type { FileItem, FolderItem } from '../components/project-file-workspace'
-import { folderMatchKey, pathSegments } from '@/lib/projects/folders'
+import { folderMatchKey, folderPathRefusal, pathSegments, type FolderPathRefusal } from '@/lib/projects/folders'
 import { documentNameKey, documentNameMatchKey } from '@/lib/documents/name-match'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
@@ -38,6 +38,8 @@ export interface RevisionChoice {
   targetId?: string
 }
 
+export type PlannedRefusal = UploadRefusal | { code: 'FOLDER_PATH'; reason: FolderPathRefusal }
+
 export interface PlannedFile {
   file: File
   originPath: string
@@ -52,7 +54,7 @@ export interface PlannedFile {
   screening?: NameMatch[]
   screeningReleased?: true
   revisionOf?: PlannedRevision
-  refusal?: UploadRefusal
+  refusal?: PlannedRefusal
 }
 
 export interface PlannedFolder {
@@ -122,6 +124,11 @@ function archivedMark(document: PlanDocument): { existingArchived?: true } {
   return document.lifecycle === 'archived' ? { existingArchived: true } : {}
 }
 
+function pathRefusal(directory: string): PlannedRefusal | null {
+  const reason = folderPathRefusal(directory)
+  return reason && { code: 'FOLDER_PATH', reason }
+}
+
 export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploadPlan {
   const { files, documents, folders, currentFolderId, digests } = input
 
@@ -130,13 +137,6 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     : null
 
   const entries = files.map((file) => ({ file, path: droppedPath(file) }))
-  const refusals = new Map<File, UploadRefusal>()
-  for (const { file } of entries) {
-    const refusal = input.refusalOf?.(file)
-    if (refusal) refusals.set(file, refusal)
-  }
-  const accepted = entries.filter((entry) => !refusals.has(entry.file))
-
   const rootSegments = new Set(
     entries.map((entry) => pathSegments(entry.path)[0]).filter((segment): segment is string => !!segment),
   )
@@ -152,6 +152,13 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     const directories = segments.slice(0, -1)
     return (mergedIntoCurrentFolder ? directories.slice(1) : directories).join('/')
   }
+
+  const refusals = new Map<File, PlannedRefusal>()
+  for (const { file, path } of entries) {
+    const refusal = input.refusalOf?.(file) ?? pathRefusal(relativeDirectory(path))
+    if (refusal) refusals.set(file, refusal)
+  }
+  const accepted = entries.filter((entry) => !refusals.has(entry.file))
 
   const screened = new Map<File, NameMatch[]>()
   if (input.screening) {

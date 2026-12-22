@@ -2,6 +2,7 @@ import PostalMime, { type Address, type Attachment } from 'postal-mime'
 import EmailForwardParser, { type EmailForwardMailbox } from 'email-forward-parser'
 import * as chrono from 'chrono-node'
 import { OFFICE_TIME_ZONE } from '@/lib/format'
+import { wallTimeToInstant } from '@/lib/wall-time'
 
 export interface OriginalMailbox {
   name: string | null
@@ -139,22 +140,6 @@ export function parseForwardDate(text: string, timeZone: string = OFFICE_TIME_ZO
   if (start.isCertain('timezoneOffset')) return validDate(start.date())
   const wall = Date.UTC(start.get('year') ?? 0, (start.get('month') ?? 1) - 1, start.get('day') ?? 1, start.get('hour') ?? 0, start.get('minute') ?? 0, start.get('second') ?? 0)
   return validDate(new Date(wallTimeToInstant(wall, timeZone)))
-}
-
-export function wallTimeToInstant(wallUtcMs: number, timeZone: string): number {
-  let instant = wallUtcMs - offsetMs(wallUtcMs, timeZone)
-  instant = wallUtcMs - offsetMs(instant, timeZone)
-  return instant
-}
-
-function offsetMs(instant: number, timeZone: string): number {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
-    .formatToParts(new Date(instant))
-    .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT'
-  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(name)
-  if (!match) return 0
-  const minutes = Number(match[2]) * 60 + Number(match[3])
-  return (match[1] === '-' ? -minutes : minutes) * 60_000
 }
 
 function validDate(date: Date): Date | null {

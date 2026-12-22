@@ -89,6 +89,8 @@ export function ScheduleWizard({
       : (draft?.grounding ?? EMPTY_GROUNDING),
   )
 
+  const hiddenDocuments = job?.grounding?.hiddenDocuments ?? 0
+
   const [stepIndex, setStepIndex] = useState(0)
   const [furthest, setFurthest] = useState(0)
 
@@ -146,8 +148,8 @@ export function ScheduleWizard({
     [job],
   )
   const minDocuments = template?.minDocuments ?? 0
-  const missingDocuments = Math.max(0, minDocuments - grounding.documents.length)
-  const missingGuideline = template?.guidelineNeed === 'required' && grounding.guidelines.length === 0
+  const missingDocuments = Math.max(0, minDocuments - grounding.documents.length - hiddenDocuments)
+  const missingGuideline = template?.guidelineNeed === 'required' && grounding.guidelines.length + hiddenDocuments === 0
   const groundingBlocked =
     missingDocuments > 0
       ? tTasks('grounding.needsMore', { count: missingDocuments })
@@ -399,10 +401,11 @@ export function ScheduleWizard({
                 minDocuments={template?.minDocuments}
                 guidelineNeed={template?.guidelineNeed}
                 details={documentDetails}
+                hiddenDocuments={hiddenDocuments}
               />
             </div>
 
-            {basisScope(grounding) === 'project' && !groundingBlocked && (
+            {basisScope({ ...grounding, hiddenDocuments }) === 'project' && !groundingBlocked && (
             <Advanced
               label={t('builder.advancedSources')}
               summary={
@@ -517,6 +520,7 @@ export function ScheduleWizard({
               <ReviewStep
                 values={values}
                 grounding={grounding}
+                hiddenDocuments={hiddenDocuments}
                 skillName={template?.skillName ?? null}
                 sourceCount={selectedSources.size}
                 cadence={cadence}

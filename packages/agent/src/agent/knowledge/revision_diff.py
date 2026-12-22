@@ -26,6 +26,7 @@ TITLE_BLOCK_LABELS: tuple[tuple[str, str], ...] = (
 MAX_PAGES_SHOWN = 10
 MAX_LINES_PER_PAGE = 4
 MAX_VALUES_PER_PAGE = 6
+MAX_ANNOTATIONS_PER_PAGE = 8
 MAX_LINE_CHARS = 160
 
 LINE_PAIR_RATIO = 0.5
@@ -71,6 +72,8 @@ class PageChange:
     drawing_values: tuple[ValueChange, ...] = ()
     annotations_added: tuple[str, ...] = ()
     annotations_removed: tuple[str, ...] = ()
+    quantities_added: tuple[str, ...] = ()
+    quantities_removed: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -165,7 +168,7 @@ def _subject_before(line: str, start: int) -> str:
 def _line_values(older: str, newer: str) -> list[ValueChange]:
     old_values = list(_VALUE.finditer(older))
     new_values = list(_VALUE.finditer(newer))
-    if not old_values or len(old_values) != len(new_values):
+    if not old_values or _VALUE.sub("#", older) != _VALUE.sub("#", newer):
         return []
     changes: list[ValueChange] = []
     for old, new in zip(old_values, new_values, strict=True):
@@ -201,33 +204,41 @@ def _compare_text(older: _Page, newer: _Page) -> tuple[list[str], list[str], lis
     return removed, added, values
 
 
-def _compare_drawing(older: _Page, newer: _Page) -> tuple[list[ValueChange], list[str], list[str]]:
-    values = [
+def _quantity_text(key: tuple[str, str], value: str) -> str:
+    return " ".join(part for part in (*key, value) if part)
+
+
+def _only_in(page: _Page, other: _Page) -> tuple[str, ...]:
+    return tuple(
+        _quantity_text(key, value) for key, value in sorted(page.quantities.items()) if key not in other.quantities
+    )
+
+
+def _changed_quantities(older: _Page, newer: _Page) -> tuple[ValueChange, ...]:
+    return tuple(
         ValueChange(subject=" ".join(part for part in key if part), older=older.quantities[key], newer=value)
         for key, value in newer.quantities.items()
         if key in older.quantities and older.quantities[key].casefold() != value.casefold()
-    ]
-    added = sorted(newer.annotations - older.annotations)
-    removed = sorted(older.annotations - newer.annotations)
-    return values, added, removed
+    )
 
 
 def _page_change(older: _Page, newer: _Page) -> PageChange | None:
     removed, added, values = _compare_text(older, newer)
-    drawing_values, annotations_added, annotations_removed = _compare_drawing(older, newer)
-    if not (removed or added or values or drawing_values or annotations_added or annotations_removed):
-        return None
-    return PageChange(
+    change = PageChange(
         kind="changed",
         older_page=older.label,
         newer_page=newer.label,
         removed_lines=tuple(removed),
         added_lines=tuple(added),
         values=tuple(values),
-        drawing_values=tuple(drawing_values),
-        annotations_added=tuple(annotations_added),
-        annotations_removed=tuple(annotations_removed),
+        drawing_values=_changed_quantities(older, newer),
+        annotations_added=tuple(sorted(newer.annotations - older.annotations)),
+        annotations_removed=tuple(sorted(older.annotations - newer.annotations)),
+        quantities_added=_only_in(newer, older),
+        quantities_removed=_only_in(older, newer),
     )
+    same = PageChange(kind="changed", older_page=older.label, newer_page=newer.label)
+    return None if change == same else change
 
 
 def _page_key(page: _Page) -> tuple[str, tuple[Any, ...]]:
@@ -327,29 +338,43 @@ def _page_name(change: PageChange, related: bool) -> str:
     return f"Page {change.newer_page}"
 
 
+def _listed(items: Sequence[str], limit: int, separator: str, noun: str) -> str:
+    more = len(items) - limit
+    return separator.join(items[:limit]) + (f" and {more} more {noun}" if more > 0 else "")
+
+
+def _quoted_lines(lines: Sequence[str]) -> str:
+    return _listed([f"„{_clip(line)}“" for line in lines], MAX_LINES_PER_PAGE, " | ", "lines")
+
+
+def _drawing_parts(change: PageChange, gone: str, come: str) -> list[str]:
+    parts: list[str] = []
+    if change.drawing_values:
+        moved = [_value_text(value) for value in change.drawing_values]
+        parts.append(_listed(moved, MAX_VALUES_PER_PAGE, "; ", "values"))
+    for label, quantities in ((come, change.quantities_added), (gone, change.quantities_removed)):
+        if quantities:
+            parts.append(f"Quantities {label}: " + _listed(quantities, MAX_VALUES_PER_PAGE, ", ", "quantities"))
+    for label, texts in ((come, change.annotations_added), (gone, change.annotations_removed)):
+        if texts:
+            quoted = [f"„{annotation}“" for annotation in texts]
+            parts.append(f"Dimensions/labels {label}: " + _listed(quoted, MAX_ANNOTATIONS_PER_PAGE, ", ", "labels"))
+    return parts
+
+
 def _page_lines(change: PageChange, related: bool) -> list[str]:
     if change.kind != "changed":
         return [f"- {_page_name(change, related)}."]
     gone, come = ("removed", "new") if related else ("only in the first file", "only in the second file")
     parts: list[str] = []
     if change.values:
-        parts.append("Values: " + "; ".join(_value_text(v) for v in change.values[:MAX_VALUES_PER_PAGE]))
+        moved = [_value_text(value) for value in change.values]
+        parts.append("Values: " + _listed(moved, MAX_VALUES_PER_PAGE, "; ", "values"))
     if change.removed_lines:
-        quoted = " | ".join(f"„{_clip(line)}“" for line in change.removed_lines[:MAX_LINES_PER_PAGE])
-        more = len(change.removed_lines) - MAX_LINES_PER_PAGE
-        parts.append(f"{gone}: {quoted}" + (f" and {more} more lines" if more > 0 else ""))
+        parts.append(f"{gone}: {_quoted_lines(change.removed_lines)}")
     if change.added_lines:
-        quoted = " | ".join(f"„{_clip(line)}“" for line in change.added_lines[:MAX_LINES_PER_PAGE])
-        more = len(change.added_lines) - MAX_LINES_PER_PAGE
-        parts.append(f"{come}: {quoted}" + (f" and {more} more lines" if more > 0 else ""))
-    drawing: list[str] = []
-    if change.drawing_values:
-        drawing.append("; ".join(_value_text(v) for v in change.drawing_values[:MAX_VALUES_PER_PAGE]))
-    if change.annotations_added:
-        drawing.append(f"Dimensions/labels {come}: " + ", ".join(f"„{a}“" for a in change.annotations_added[:8]))
-    if change.annotations_removed:
-        drawing.append(f"{gone}: " + ", ".join(f"„{a}“" for a in change.annotations_removed[:8]))
-    if drawing:
+        parts.append(f"{come}: {_quoted_lines(change.added_lines)}")
+    if drawing := _drawing_parts(change, gone, come):
         parts.append(f"according to {PRODUCT_NAME}'s reading of the drawing: " + "; ".join(drawing))
     return [f"- {_page_name(change, related)}: " + ". ".join(parts) + "."]
 

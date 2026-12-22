@@ -4,6 +4,7 @@ import { foldersOperations } from './folders'
 import { mailOperations } from './mail'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
@@ -14,6 +15,7 @@ const ROUTES = [
   ...collaborationOperations,
   ...foldersOperations,
   ...organizationOperations,
+  ...organizationInvitationOperations,
   ...reviewOperations,
   ...reviewGuestOperations,
   ...mailOperations,
@@ -41,7 +43,8 @@ export const accessChange = mergeOperations({
     'someone people-list `of: shares` names; `revoke` takes their access away, or lets the person leave; ' +
     '`visibility` sets who beyond the invited may see it: only them, the project or the whole office. ' +
     '`folder-access` replaces who may open a project folder (`folderId` from folder-list), read first with ' +
-    'people-list `of: folder-access`. The office’s own roles, as people-list `of: roles` lists them: `role-create`, ' +
+    'people-list `of: folder-access`. `invite` mails a colleague (`email`) an invitation to the office, listed until they join by ' +
+    'people-list `of: invitations`. The office’s own roles, as people-list `of: roles` lists them: `role-create`, ' +
     '`role-update`, `role-delete`. On a drawing’s review (`id`, a document id): `guest-revoke` ends a ' +
     'guest’s link from people-list `of: review-guests`. The door marks every act destructive; `member-remove`, ' +
     '`revoke`, `role-delete` and `guest-revoke` take access away.',
@@ -58,6 +61,7 @@ export const accessChange = mergeOperations({
     revoke: route(ACCESS_CHANGE.revoke),
     visibility: route(ACCESS_CHANGE.visibility),
     'folder-access': route(ACCESS_CHANGE['folder-access']),
+    invite: route(ACCESS_CHANGE.invite),
     'role-create': route(ACCESS_CHANGE['role-create']),
     'role-update': route(ACCESS_CHANGE['role-update']),
     'role-delete': route(ACCESS_CHANGE['role-delete']),

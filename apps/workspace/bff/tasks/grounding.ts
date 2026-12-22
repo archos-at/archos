@@ -47,6 +47,7 @@ export interface GroundingDocumentView extends GroundingDocument {
 export interface TaskGroundingView {
   documents: GroundingDocumentView[]
   guidelines: GroundingGuideline[]
+  hiddenDocuments?: number
 }
 
 export interface SnapshotDocument extends GroundingDocument, DocumentVersionRef {}
@@ -65,6 +66,10 @@ export interface GroundingSnapshot {
   documents: SnapshotDocument[]
   guidelines: SnapshotGuideline[]
   pinnedFrom?: PinnedOrigin | null
+}
+
+export interface GroundingSnapshotView extends GroundingSnapshot {
+  hiddenDocuments?: number
 }
 
 const RERUN_MODES = ['latest', 'exact'] as const

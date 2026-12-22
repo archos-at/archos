@@ -16,7 +16,7 @@ from agent.common.source_kinds import Shelf
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import StoredFile
 from agent.knowledge import AvailableDocument
-from agent.knowledge.inventory import set_turn_documents
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.tools.look import resolve
 from agent.tools.look.register import run_look
 

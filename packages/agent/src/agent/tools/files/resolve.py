@@ -10,7 +10,7 @@ from agent.common.document_names import name_key
 from agent.common.document_names import nfc
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
-from agent.knowledge.inventory import get_turn_documents
+from agent.knowledge.turn_inventory import get_turn_documents
 
 DocumentSource = Literal["project", "office"]
 

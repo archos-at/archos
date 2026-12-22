@@ -16,6 +16,7 @@ export interface SessionRow {
   hasCompletedReport: boolean
   contentLocked: boolean
   temporary: boolean
+  startedByAgent: boolean
   projectId: string | null
   shared: boolean
   activity: ConversationActivity | null
@@ -35,6 +36,7 @@ const sameRow = (a: SessionRow, b: SessionRow): boolean =>
   a.hasCompletedReport === b.hasCompletedReport &&
   a.contentLocked === b.contentLocked &&
   a.temporary === b.temporary &&
+  a.startedByAgent === b.startedByAgent &&
   a.projectId === b.projectId &&
   a.shared === b.shared &&
   a.activity === b.activity
@@ -52,6 +54,7 @@ const rowFor = (conversation: Conversation, activity: ConversationActivity | nul
     hasCompletedReport: hasFinishedRun(conversation.messages),
     contentLocked: conversation.contentLocked === true,
     temporary: conversation.temporary === true,
+    startedByAgent: conversation.startedByAgent === true,
     projectId: conversation.projectId ?? null,
     shared: conversation.shared === true,
     activity,

@@ -47,6 +47,7 @@ const PAGES = process.argv.slice(2).length
   : [
       '/app/personal/chat',
       inProject('/chat'),
+      inProject('/chat?session=s_local_measure'),
       inProject('/files'),
       inProject('/files/mail'),
       inProject('/files/open-points'),

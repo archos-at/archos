@@ -1,0 +1,59 @@
+import { useCallback, useRef, useState } from 'react'
+import type { TrackedFile } from '@/features/documents/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
+
+export interface ChatVisit {
+  chatId: string | undefined
+}
+
+export interface HeldMessage {
+  text: string
+  mentions: DraftMention[]
+  fileNames: string[]
+  heldDuring: ChatVisit
+}
+
+export type TextToHold = Pick<HeldMessage, 'text' | 'mentions'>
+
+export const isBeingRead = (file: Pick<TrackedFile, 'status'>): boolean =>
+  file.status === 'uploading' || file.status === 'ingesting'
+
+export function usePerChat<T>(chatId: string | undefined): [T | null, (value: T | null) => void] {
+  const [byChat, setByChat] = useState<Record<string, T>>({})
+  const key = chatId ?? ''
+  const setHere = useCallback(
+    (value: T | null) =>
+      setByChat((current) => {
+        if (value !== null) return { ...current, [key]: value }
+        if (!(key in current)) return current
+        const { [key]: _released, ...rest } = current
+        return rest
+      }),
+    [key]
+  )
+  return [byChat[key] ?? null, setHere]
+}
+
+export function useHeldMessage(chatId: string | undefined, sessionFiles: readonly TrackedFile[]) {
+  const [held, setHeld] = usePerChat<HeldMessage>(chatId)
+  const visit = useRef<ChatVisit>({ chatId })
+  if (visit.current.chatId !== chatId) visit.current = { chatId }
+
+  const holdForUpload = useCallback(
+    (message: TextToHold) =>
+      setHeld({
+        ...message,
+        fileNames: sessionFiles.filter(isBeingRead).map((file) => file.fileName),
+        heldDuring: visit.current,
+      }),
+    [setHeld, sessionFiles]
+  )
+  const release = useCallback(() => setHeld(null), [setHeld])
+
+  const listed = (name: string): boolean => sessionFiles.some((file) => file.fileName === name)
+  const filesKnown = held !== null && (held.heldDuring === visit.current || held.fileNames.every(listed))
+
+  return { held, holdForUpload, release, readyToSend: filesKnown && !sessionFiles.some(isBeingRead) }
+}
+
+export type HeldForUpload = ReturnType<typeof useHeldMessage>

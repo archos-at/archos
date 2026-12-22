@@ -3,6 +3,7 @@ import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../file-types'
 import type { UploadFilesOptions } from '../hooks/use-file-upload'
 import type { DocumentNameMatch, RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
+import type { LiveShelf } from '@/lib/documents/shelf-live-events'
 import type { DocumentLifecyclePermission } from '@/lib/documents/lifecycle-types'
 import type { TrackedFile } from '../types'
 import type { UploadRefusal } from '../validation'
@@ -105,4 +106,10 @@ export const PERSONAL_SHELF_ENDPOINTS: ShelfEndpoints = {
   folders: '/api/personal-shelf/folders',
   search: '/api/search?scope=personal',
   searchBody: SHELF_SEARCH_BODY,
+}
+
+export function liveShelfOf({ source, projectId, currentUserId }: Pick<FileShelf, 'source' | 'projectId' | 'currentUserId'>): LiveShelf | null {
+  if (projectId) return { kind: 'project', projectId }
+  if (source !== 'personal') return { kind: 'office_shelf' }
+  return currentUserId ? { kind: 'personal', userId: currentUserId } : null
 }

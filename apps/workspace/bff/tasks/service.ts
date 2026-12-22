@@ -26,6 +26,7 @@ import { openDraftForRevision } from '@/lib/documents/revision'
 import { endingOfClosedRun } from '@/lib/runs/run-ending'
 import { settleRunLedger } from '@/lib/runs/service'
 import { resolvePeople } from '@/lib/sharing/directory'
+import { readableBasis, sessionBasisReader } from './basis-access'
 import { loadRunSummaries, toTaskRunView } from './list-projection'
 import * as repository from './repository'
 import type { KeysetPage } from './repository'
@@ -271,16 +272,18 @@ export async function listTaskRuns(
 }
 
 export async function toTaskRunViews(
-  organizationId: string,
+  session: AuthorizedSession,
+  projectId: string,
   runs: readonly TaskRun[],
 ): Promise<TaskRunView[]> {
   if (runs.length === 0) return []
-  const [people, summaries] = await Promise.all([
-    resolvePeople(organizationId, [...new Set(runs.map((run) => run.requesterUserId))]),
+  const [people, summaries, readable] = await Promise.all([
+    resolvePeople(session.organizationId, [...new Set(runs.map((run) => run.requesterUserId))]),
     loadRunSummaries(runs),
+    readableBasis(sessionBasisReader(session, projectId), runs.map((run) => run.plan.groundingSnapshot)),
   ])
   return runs.map((run) =>
-    toTaskRunView(run, people.get(run.requesterUserId)?.name ?? null, summaries.get(run.id) ?? null),
+    toTaskRunView(run, people.get(run.requesterUserId)?.name ?? null, summaries.get(run.id) ?? null, readable),
   )
 }
 
@@ -291,7 +294,7 @@ export async function listTaskRunViews(
 ): Promise<TaskRunPage> {
   const page = await listTaskRuns(session, projectId, query)
   return {
-    runs: await toTaskRunViews(session.organizationId, page.rows),
+    runs: await toTaskRunViews(session, projectId, page.rows),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
   }
 }

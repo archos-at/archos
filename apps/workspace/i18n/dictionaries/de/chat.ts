@@ -72,6 +72,7 @@ export const chat: typeof en.chat = {
     choose: 'Welche Datei?',
     showing: '{label} wird angezeigt',
   },
+  messageFiles: 'Dateien zu dieser Nachricht',
   fileReference: {
     openAria: 'Datei öffnen: {name}',
     openAskAria: '{name} öffnen und dazu fragen',
@@ -166,6 +167,26 @@ export const chat: typeof en.chat = {
       law: 'Baurecht & Richtlinien',
       project: 'Projektunterlagen',
       office: 'Bürobibliothek',
+    },
+  },
+  projectStarters: {
+    label: 'Erste Fragen an Ihre Dokumente',
+    reading: 'Ihre Dokumente werden gelesen. Gleich stehen hier Fragen.',
+    short: {
+      decisions: 'Beschlüsse in {document}',
+      conditions: 'Auflagen in {document}',
+      requirements: 'Vorgaben in {document}',
+      agreed: 'Vereinbartes in {document}',
+      shown: 'Räume und Maße in {document}',
+      summary: 'Überblick zu {document}',
+    },
+    questions: {
+      decisions: 'Was wurde laut „{document}“ entschieden, und was ist noch offen?',
+      conditions: 'Welche Auflagen und Fristen enthält „{document}“?',
+      requirements: 'Welche Vorgaben macht „{document}“ für die Planung?',
+      agreed: 'Was ist laut „{document}“ vereinbart, und was ist ausgenommen?',
+      shown: 'Welche Räume, Flächen und Maße stehen in „{document}“?',
+      summary: 'Worum geht es in „{document}“, und was folgt daraus für das Projekt?',
     },
   },
   standing: {
@@ -367,6 +388,7 @@ export const chat: typeof en.chat = {
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
+    renameTitled: '„{title}“ umbenennen',
     renameInputAria: 'Sitzungstitel',
   },
   cards: {
@@ -2209,6 +2231,7 @@ export const chat: typeof en.chat = {
     },
     offered: {
       off: '{productName} schlägt diese Stelle vor',
+      elsewhere: 'Nicht geöffnet, während ein anderer Chat offen war',
       typing: 'Nicht geöffnet, während Sie geschrieben haben',
       leaves: 'Öffnet sich über dem Chat',
       model: 'Öffnet die Modellansicht',

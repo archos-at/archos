@@ -57,6 +57,7 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
 vi.mock('../hooks/use-project-documents', () => ({
   useProjectDocuments: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
+    refusalOf: () => null,
     retryFile: vi.fn(),
     isUploading: false,
     trackedFiles: [],

@@ -8,7 +8,10 @@ from pydantic import Field
 from agent.common.door_operations import FILES_BROWSE_TOOL
 from agent.common.door_operations import listing_arguments
 from agent.common.door_operations import lists_by_filter
+from agent.common.estate_paths import MOUNT_SHELVES
 from agent.common.estate_paths import OFFICE_ROOTS
+from agent.common.estate_paths import PathRefused
+from agent.common.estate_paths import parse_estate_path
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
@@ -16,6 +19,8 @@ from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.common.tool_facts import note_evidence
+from agent.knowledge.unread_shelves import noting_unread
+from agent.knowledge.unread_shelves import with_unread_note
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -143,6 +148,14 @@ SHELF_BY_PATH = (
 )
 
 
+def shelf_of_path(path: str | None) -> str | None:
+    try:
+        mount = parse_estate_path(path, directory=True).mount
+    except PathRefused:
+        return None
+    return MOUNT_SHELVES[mount] if mount else None
+
+
 class FilesBrowseConfig(FunctionBaseConfig, name=FILES_BROWSE_TOOL):
     knowledge_search: FunctionRef = Field(
         default=FunctionRef("knowledge_search"),
@@ -153,6 +166,7 @@ class FilesBrowseConfig(FunctionBaseConfig, name=FILES_BROWSE_TOOL):
 @register_function(config_type=FilesBrowseConfig)
 async def files_browse(config: FilesBrowseConfig, builder: Builder):
     from knowledge_layer.browse import listing
+    from knowledge_layer.browse import unread_here
 
     from .backend import EstateBackend
 
@@ -160,23 +174,30 @@ async def files_browse(config: FilesBrowseConfig, builder: Builder):
     estate = EstateBackend(search_config)
 
     async def _browse(arguments: FilesBrowseInput) -> str:
+        with noting_unread() as unread:
+            text, found = await _answer(arguments)
+        if found and arguments.how == "read":
+            return text
+        return with_unread_note(text, unread_here(unread.values(), shelf_of_path(arguments.path)))
+
+    async def _answer(arguments: FilesBrowseInput) -> tuple[str, bool]:
         given = arguments.model_dump(exclude_none=True)
         if arguments.how == "revisions" and not (arguments.path or "").strip():
-            return NEEDS_PATH.format(how="revisions")
+            return NEEDS_PATH.format(how="revisions"), False
         if arguments.how in LISTED or lists_by_filter(given):
-            return await listing(search_config, **listing_arguments(given))
+            return await listing(search_config, **listing_arguments(given)), True
         if arguments.shelf is not None:
-            return SHELF_BY_PATH
+            return SHELF_BY_PATH, False
         pattern = (arguments.pattern or "").strip()
         if arguments.how == "list":
             output = await estate.ls(arguments.path or "/", depth=arguments.depth or 1)
         elif arguments.how == "glob":
             if not pattern:
-                return NEEDS_PATTERN.format(how="glob")
+                return NEEDS_PATTERN.format(how="glob"), False
             output = await estate.glob(pattern, arguments.path)
         elif arguments.how == "grep":
             if not pattern:
-                return NEEDS_PATTERN.format(how="grep")
+                return NEEDS_PATTERN.format(how="grep"), False
             output = await estate.grep(
                 pattern,
                 path=arguments.path,
@@ -188,7 +209,7 @@ async def files_browse(config: FilesBrowseConfig, builder: Builder):
                 context=arguments.context,
             )
         elif not (arguments.path or "").strip():
-            return NEEDS_PATH.format(how="read")
+            return NEEDS_PATH.format(how="read"), False
         else:
             output = await estate.read_file(
                 arguments.path or "",
@@ -199,6 +220,6 @@ async def files_browse(config: FilesBrowseConfig, builder: Builder):
             )
         if arguments.how in ("list", "glob") and output.status != "error":
             note_evidence(output.text)
-        return output.text
+        return output.text, arguments.how != "read" or output.status != "error"
 
     yield FunctionInfo.from_fn(_browse, input_schema=FilesBrowseInput, description=FILES_BROWSE_DESCRIPTION)

@@ -26,9 +26,9 @@ from agent.common.quoted_lines import one_line
 from agent.common.source_records import SourceVersion
 from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import version_line
+from agent.knowledge.unread_shelves import anything_unread
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
-from knowledge_layer.browse import file_rows
 from knowledge_layer.browse import fold
 
 from .constants import _PAGES_ITEM  # noqa: F401
@@ -485,7 +485,8 @@ class EstateBackend(BackendProtocol):
         except BaseException:
             row.finish("error")
             raise
-        row.finish("ok" if listing.files else "empty", counts={"files": listing.files})
+        nothing = "error" if anything_unread() else "empty"
+        row.finish("ok" if listing.files else nothing, counts={"files": listing.files})
         return ToolOutput(listing.text, status="ok")
 
     async def grep(
@@ -578,19 +579,6 @@ def _entry_shelf(entry: Any) -> str | None:
 
 
 async def _rows_of(entries: Sequence[Any]) -> list[FileRow]:
-    if not entries:
-        return []
-    from agent.knowledge import get_available_documents_async
+    from knowledge_layer.browse import listed_rows
 
-    listings = await asyncio.gather(
-        *(get_available_documents_async(entry.collection) for entry in entries), return_exceptions=True
-    )
-    rows: list[dict[str, Any]] = []
-    for entry, docs in zip(entries, listings, strict=True):
-        if isinstance(docs, BaseException):
-            logger.warning("estate: no rows for a collection (%s)", type(docs).__name__)
-            continue
-        for doc in docs:
-            data = doc.model_dump() if hasattr(doc, "model_dump") else dict(doc)
-            rows.append({**data, "collection": entry.collection, "shelf": _entry_shelf(entry)})
-    return file_rows(rows)
+    return await listed_rows(entries) if entries else []
