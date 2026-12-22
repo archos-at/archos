@@ -548,6 +548,7 @@ export const files: typeof en.files = {
     movedBackHere: '„{name}“ ist wieder, wo es war.',
     movedBack: '„{name}“ ist wieder in „{folder}“.',
     moveRefusedReadOnly: 'Verschoben wurde nichts: Einen der beiden Ordner dürfen Sie nur lesen.',
+    moveUndoMovedSince: 'Nicht zurückgeholt: Die Datei wurde inzwischen in einen anderen Ordner verschoben.',
     moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',
     nameTaken: 'In „{parent}“ gibt es schon einen Ordner „{name}“.',
     allFiles: 'Alle Dateien',

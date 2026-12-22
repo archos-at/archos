@@ -45,24 +45,34 @@ function dueWhere(due: DueRange | null | undefined): SQL[] {
   return [gte(projectIssues.dueOn, due.from), lte(projectIssues.dueOn, due.through)]
 }
 
+type OpenIssueFilter = { assigneeUserId?: string | null; due?: DueRange | null }
+
+const openIssues = (organizationId: string, projectId: string, filter: OpenIssueFilter) =>
+  and(
+    eq(projectIssues.organizationId, organizationId),
+    eq(projectIssues.projectId, projectId),
+    eq(projectIssues.status, 'open'),
+    ...(filter.assigneeUserId ? [eq(projectIssues.assigneeUserId, filter.assigneeUserId)] : []),
+    ...dueWhere(filter.due)
+  )
+
+export async function countOpenProjectIssues(organizationId: string, projectId: string, filter: OpenIssueFilter = {}): Promise<number> {
+  const [row] = await withTenant({ organizationId }, () =>
+    getDb().select({ total: count() }).from(projectIssues).where(openIssues(organizationId, projectId, filter))
+  )
+  return Number(row?.total ?? 0)
+}
+
 export async function listOpenProjectIssues(
   organizationId: string,
   projectId: string,
-  filter: { assigneeUserId?: string | null; due?: DueRange | null } = {}
+  filter: OpenIssueFilter = {}
 ): Promise<ProjectIssueRow[]> {
   return withTenant({ organizationId }, () =>
     getDb()
       .select()
       .from(projectIssues)
-      .where(
-        and(
-          eq(projectIssues.organizationId, organizationId),
-          eq(projectIssues.projectId, projectId),
-          eq(projectIssues.status, 'open'),
-          ...(filter.assigneeUserId ? [eq(projectIssues.assigneeUserId, filter.assigneeUserId)] : []),
-          ...dueWhere(filter.due)
-        )
-      )
+      .where(openIssues(organizationId, projectId, filter))
       .orderBy(sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number))
       .limit(MAX_OPEN_PROJECT_ISSUES)
   )

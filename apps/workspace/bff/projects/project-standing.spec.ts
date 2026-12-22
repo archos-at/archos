@@ -2,78 +2,77 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const listed = vi.hoisted(() => vi.fn())
 const activity = vi.hoisted(() => vi.fn())
-const marks = vi.hoisted(() => vi.fn())
+const counted = vi.hoisted(() => vi.fn())
+const handedOver = vi.hoisted(() => vi.fn())
 const access = vi.hoisted(() => vi.fn(async () => ({})))
+const links = vi.hoisted(() => vi.fn())
+const SEES = vi.hoisted(() => ({ hiddenFolderIds: ['f-closed'], reader: { kind: 'member', userId: 'me' } }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: access }))
 vi.mock('@/lib/conversations/repository', () => ({ lastProjectActivityByUser: activity }))
-vi.mock('@/lib/annotations/project-marks', () => ({ listProjectAnnotations: marks }))
-vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: async () => 'Europe/Vienna' }))
-vi.mock('@/lib/documents/repository', () => ({ listProjectDocuments: listed }))
-vi.mock('./service', () => ({ projectOverviewReader: async () => ({ hiddenFolderIds: ['f-closed'], reader: { kind: 'member', userId: 'me' } }) }))
+vi.mock('@/lib/annotations/project-repository', () => ({ countProjectAnnotations: counted }))
+vi.mock('@/lib/project-issues/repository', () => ({ countOpenProjectIssues: handedOver }))
+vi.mock('@/lib/documents/repository', () => ({ listProjectDocumentsAddedSince: listed }))
+vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: links }))
+vi.mock('./service', () => ({ projectOverviewReader: async () => SEES }))
 
 import { getProjectStanding } from './project-standing'
 
 const session = { organizationId: 'org-1', userId: 'me' } as never
-const NOW = new Date('2026-12-10T10:00:00Z')
-const doc = (id: string, createdBy: string, at: string) => ({ id, filename: `${id}.pdf`, displayName: null, createdBy, createdAt: new Date(at) })
-const mark = (id: string, dueOn: string | null, assigneeUserId: string | null = null) => ({
-  id, documentId: 'd1', documentName: 'Plan', body: id, dueOn, assigneeUserId, assigneeName: assigneeUserId && 'Name',
-})
+const doc = (id: string) => ({ id, filename: `${id}.pdf`, displayName: null })
 
 beforeEach(() => {
-  listed.mockReset().mockResolvedValue([])
   access.mockReset().mockResolvedValue({})
-  activity.mockReset().mockResolvedValue({})
-  marks.mockReset().mockResolvedValue({ marks: [], issues: [] })
+  activity.mockReset().mockResolvedValue({ p1: '2026-12-05T00:00:00.000Z' })
+  listed.mockReset().mockResolvedValue([])
+  links.mockReset().mockResolvedValue(new Map())
+  counted.mockReset().mockResolvedValue(0)
+  handedOver.mockReset().mockResolvedValue(0)
 })
 
-describe('where a project stands for the person who opens it', () => {
-  test('new is what someone else added since this person last wrote here', async () => {
-    activity.mockResolvedValue({ p1: '2026-12-05T00:00:00.000Z' })
-    listed.mockResolvedValue([doc('theirs', 'other', '2026-12-06T00:00:00Z'), doc('mine', 'me', '2026-12-06T00:00:00Z'), doc('old', 'other', '2026-12-01T00:00:00Z')])
-    const standing = await getProjectStanding(session, 'p1', NOW)
-    expect(standing.documents.map((d) => d.isNew)).toEqual([true, false, false])
+describe('what is new and open for the person who opens a project', () => {
+  test('new is what someone else added since this person last wrote here, asked of the database so own uploads crowd nothing out', async () => {
+    listed.mockResolvedValue([doc('theirs')])
+    expect(await getProjectStanding(session, 'p1')).toMatchObject({ newDocuments: [{ id: 'theirs', name: 'theirs.pdf' }], moreNew: false })
+    expect(listed).toHaveBeenCalledWith('p1', 'org-1', { ...SEES, since: new Date('2026-12-05T00:00:00.000Z'), notBy: 'me', limit: 21 })
   })
 
-  test('a person who never wrote here has nothing marked new', async () => {
-    listed.mockResolvedValue([doc('theirs', 'other', '2026-12-06T00:00:00Z')])
-    expect((await getProjectStanding(session, 'p1', NOW)).documents[0]!.isNew).toBe(false)
+  test('a revision that was replaced since is left out, as the Ablage leaves it out', async () => {
+    listed.mockResolvedValue([doc('index-b'), doc('index-a')])
+    links.mockResolvedValue(new Map([['index-a', { supersededBy: { id: 'index-b' } }]]))
+    expect((await getProjectStanding(session, 'p1')).newDocuments.map((d) => d.id)).toEqual(['index-b'])
   })
 
-  test('the points of this person come first, none twice, three at most', async () => {
-    const own = mark('own', '2026-12-20', 'me')
-    marks.mockImplementation(async (_s: unknown, _p: unknown, query: { assignee?: string }) => ({
-      marks: query.assignee ? [own] : [mark('late', '2026-12-09'), mark('today', '2026-12-10'), own, mark('none', null)],
-      issues: [],
-    }))
-    const { points } = await getProjectStanding(session, 'p1', NOW)
-    expect(points.map((p) => p.id)).toEqual(['own', 'late', 'today'])
-    expect(points.map((p) => p.overdue)).toEqual([false, true, false])
-    expect(points[0]!.assignee).toBe('you')
+  test('exactly as many as the menu names is no "more", one beyond it is', async () => {
+    const added = (length: number) => Array.from({ length }, (_, i) => doc(`d${i}`))
+    listed.mockResolvedValue(added(20))
+    expect(await getProjectStanding(session, 'p1')).toMatchObject({ moreNew: false, newDocuments: { length: 20 } })
+    listed.mockResolvedValue(added(21))
+    expect(await getProjectStanding(session, 'p1')).toMatchObject({ moreNew: true, newDocuments: { length: 20 } })
   })
 
-  test('a point handed over from a chat stands among the others by its date, on no document', async () => {
-    const { documentId: _d, documentName: _n, ...issue } = mark('handed', '2026-12-11', 'me')
-    marks.mockImplementation(async (_s: unknown, _p: unknown, query: { assignee?: string }) => ({
-      marks: query.assignee ? [mark('later', '2026-12-20', 'me')] : [mark('none', null)],
-      issues: [issue],
-    }))
-    const { points } = await getProjectStanding(session, 'p1', NOW)
-    expect(points.map((p) => [p.id, p.document?.id ?? null, p.assignee])).toEqual([
-      ['handed', null, 'you'],
-      ['later', 'd1', 'you'],
-      ['none', 'd1', null],
-    ])
+  test('a person who never wrote here has nothing new, and no list is read for it', async () => {
+    activity.mockResolvedValue({})
+    expect((await getProjectStanding(session, 'p1')).newDocuments).toEqual([])
+    expect(listed).not.toHaveBeenCalled()
   })
 
-  test('the documents are the ones the Ablage lists for this person: nothing binned, archived or in a closed folder', async () => {
-    await getProjectStanding(session, 'p1', NOW)
-    expect(listed).toHaveBeenCalledWith('p1', 'org-1', { hiddenFolderIds: ['f-closed'], reader: { kind: 'member', userId: 'me' }, limit: 3 })
+  test('the points are this person’s own open ones, on documents they may see', async () => {
+    counted.mockResolvedValue(2)
+    expect((await getProjectStanding(session, 'p1')).yourPoints).toBe(2)
+    expect(counted).toHaveBeenCalledWith('org-1', 'p1', { ...SEES, statuses: ['open'], assigneeUserId: 'me' })
+  })
+
+  test('answers handed over to this person count beside the points on documents', async () => {
+    counted.mockResolvedValue(2)
+    handedOver.mockResolvedValue(3)
+    expect((await getProjectStanding(session, 'p1')).yourPoints).toBe(5)
+    expect(handedOver).toHaveBeenCalledWith('org-1', 'p1', { assigneeUserId: 'me' })
   })
 
   test('nobody without access to the project reads it', async () => {
     access.mockRejectedValue(new Error('denied'))
-    await expect(getProjectStanding(session, 'p1', NOW)).rejects.toThrow('denied')
-    expect(marks).not.toHaveBeenCalled()
+    await expect(getProjectStanding(session, 'p1')).rejects.toThrow('denied')
+    expect(counted).not.toHaveBeenCalled()
+    expect(handedOver).not.toHaveBeenCalled()
   })
 })

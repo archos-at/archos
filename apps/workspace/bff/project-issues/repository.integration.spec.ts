@@ -71,6 +71,8 @@ describe.skipIf(!url)('project issues against live Postgres', () => {
     expect([...messages]).toEqual([])
     const listed = await as(COLLEAGUE, () => repo.listOpenProjectIssues(ORG, projectId, { assigneeUserId: COLLEAGUE }))
     expect(listed).toHaveLength(3)
+    expect(await as(COLLEAGUE, () => repo.countOpenProjectIssues(ORG, projectId, { assigneeUserId: COLLEAGUE }))).toBe(3)
+    expect(await as(OWNER, () => repo.countOpenProjectIssues(ORG, projectId, { assigneeUserId: OWNER }))).toBe(0)
     expect(listed[0]).toMatchObject({ body: 'b', dueOn: '2026-12-30', answer: { content: 'Der Fluchtweg ist zu lang.' } })
   })
 
@@ -78,6 +80,7 @@ describe.skipIf(!url)('project issues against live Postgres', () => {
     const [issue] = await as(OWNER, () => repo.listOpenProjectIssues(ORG, projectId))
     const stolen = await as(COLLEAGUE, () => db.execute(sql`select id from project_issues where id = ${issue.id}::uuid`), OTHER_ORG)
     expect([...stolen]).toEqual([])
+    expect(await as(COLLEAGUE, () => repo.countOpenProjectIssues(OTHER_ORG, projectId, { assigneeUserId: COLLEAGUE }), OTHER_ORG)).toBe(0)
   })
 
   it('changes an issue only from the status it was read in, and drops it from the open ones', async () => {
@@ -86,6 +89,7 @@ describe.skipIf(!url)('project issues against live Postgres', () => {
     expect(await as(COLLEAGUE, () => repo.updateProjectIssue(ORG, projectId, issue.id, 'open', closed))).toMatchObject({ status: 'resolved' })
     expect(await as(COLLEAGUE, () => repo.updateProjectIssue(ORG, projectId, issue.id, 'open', closed))).toBeNull()
     expect((await as(OWNER, () => repo.listOpenProjectIssues(ORG, projectId))).map((row) => row.id)).not.toContain(issue.id)
+    expect(await as(COLLEAGUE, () => repo.countOpenProjectIssues(ORG, projectId, { assigneeUserId: COLLEAGUE }))).toBe(2)
   })
 
   it('finds the due ones, and keeps an issue with its answer once the chat is deleted', async () => {

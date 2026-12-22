@@ -46,7 +46,7 @@ describe('the server tells the chat whether this side resumes one, so its first 
   const arrivalOf = async (search: Record<string, string>) => {
     elsewhere.mockResolvedValue(null)
     const page = (await ProjectChatPage({ params: Promise.resolve({ id: 'p1' }), searchParams: Promise.resolve(search) })) as {
-      props: { arrival: { resumes: boolean; greetingName: string | null } }
+      props: { arrival: { resumes: boolean; greetingName: string | null; standing?: unknown } }
     }
     return page.props.arrival
   }
@@ -66,5 +66,10 @@ describe('the server tells the chat whether this side resumes one, so its first 
 
   test('a link to a chat: the skeleton', async () => {
     expect((await arrivalOf({ session: 's_a' })).resumes).toBe(true)
+  })
+
+  test('what is new comes with an empty chat, and is not read for a chat that is opened', async () => {
+    expect((await arrivalOf({})).standing).toBeTruthy()
+    expect((await arrivalOf({ session: 's_a' })).standing).toBeUndefined()
   })
 })
