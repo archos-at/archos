@@ -65,11 +65,13 @@ export interface HeaderWarning {
 export function headerWarning(
   status: HeaderStatus,
   worst: WorstFinding | null,
-  calls: { failed: number; open: number; files?: number }
+  calls: { failed: number; open: number; files?: number },
+  besideModelChange = false
 ): HeaderWarning | null {
   if (!isSettledAnswer(status)) return null
   if (worst) return { kind: worst.problem, count: worst.count }
   if (calls.files) return { kind: 'files', count: calls.files }
+  if (besideModelChange) return null
   if (calls.failed > 0) return { kind: 'failed', count: calls.failed }
   if (calls.open > 0) return { kind: 'open', count: calls.open }
   return null

@@ -1,0 +1,80 @@
+import { act, render, screen, waitFor } from '@/test-utils'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { CAD_CHANGE_APPLY } from '@/features/cards/lib/cad-proposal'
+import { resetDecidedProposals, useDecidedProposals } from '@/features/cards/decided-proposals'
+import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
+import type { ProposedChangeView } from '@/lib/proposals/types'
+import type { AnswerCard } from '@/shared/cards/schemas'
+import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
+import type { ChatStoreWithHydration } from '../store'
+import { AgentResponse } from './AgentResponse'
+
+vi.mock('../hooks/use-paced-text', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/use-paced-text')>()
+  return {
+    ...actual,
+    usePacedText: (...[text, streaming, , ...rest]: Parameters<typeof actual.usePacedText>) =>
+      actual.usePacedText(text, streaming, true, ...rest),
+  }
+})
+vi.mock('../store', () => ({
+  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
+    const state: DeepPartial<ChatStoreWithHydration> = { currentConversation: null, projectId: null, patchConversationMessage: vi.fn() }
+    return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
+  }),
+}))
+vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
+vi.mock('@/features/cards/components/AnswerCards', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/cards/components/AnswerCards')>()),
+  AnswerCardItem: ({ card }: { card: AnswerCard }) => <div data-testid="card">{card.type}</div>,
+}))
+vi.mock('@/shared/components/MarkdownRenderer', () => ({
+  MarkdownRenderer: ({ content }: { content: string }) => <span data-testid="prose">{content}</span>,
+}))
+
+const ID = '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11'
+const proposal = (operation: string): AnswerCard => ({ type: 'operation_proposal', title: 'Move walls', operation, input: {}, proposal_id: ID })
+const change = proposal(CAD_CHANGE_APPLY)
+const reported: AnswerMeta = { v: 1, kind: 'work', work: { proposed: [{ text: 'Move ten walls', ref: ID }] } }
+const { answerSources, cards: cardCopy } = chatCopy.messages.en
+
+beforeEach(resetDecidedProposals)
+
+describe('an answer beside a model change', () => {
+  test('does not say that a search found no sources; another proposal still does', () => {
+    const { rerender } = render(<AgentResponse content="Vorbereitet." cards={[change]} lookupFoundNothing />)
+    expect(screen.queryByText(answerSources.lookupFoundNothing)).toBeNull()
+
+    rerender(<AgentResponse content="Vorbereitet." cards={[proposal('folder-rename')]} lookupFoundNothing />)
+    expect(screen.getByText(answerSources.lookupFoundNothing)).toBeInTheDocument()
+  })
+
+  test('does not repeat the proposal its card shows', () => {
+    render(<AgentResponse content="Vorbereitet." cards={[change]} answerMeta={reported} />)
+    expect(screen.getByTestId('card')).toBeInTheDocument()
+    expect(screen.queryByText(cardCopy.workReport.eyebrow)).toBeNull()
+  })
+
+  test('lists a proposal without a card until it is decided', async () => {
+    render(<AgentResponse content="Vorbereitet." answerMeta={reported} />)
+    expect(screen.getByText('Move ten walls')).toBeInTheDocument()
+
+    act(() => useDecidedProposals.getState().record({ id: ID, status: 'applied' } as ProposedChangeView))
+    await waitFor(() => expect(screen.queryByText(cardCopy.workReport.eyebrow)).not.toBeInTheDocument())
+  })
+})
+
+describe('a proposal in a running answer', () => {
+  test('stands from the first moment and stays while the text is still typed', async () => {
+    const sentence = 'Die Karte versetzt die Wände um einen Meter. '.repeat(60)
+    const { rerender } = render(<AgentResponse content="" cards={[change]} isStreaming messageId="m-1" />)
+    const card = screen.getByTestId('card')
+
+    rerender(<AgentResponse content={sentence} cards={[change]} isStreaming messageId="m-1" />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+
+    expect(screen.getByTestId('prose').textContent!.length).toBeLessThan(sentence.length)
+    expect(screen.getByTestId('card')).toBe(card)
+  })
+})

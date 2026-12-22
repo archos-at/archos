@@ -86,6 +86,7 @@ export interface ChatThinkingProps {
   answerId?: string
   escalationReason?: string
   retrievalLedger?: RetrievalLedger
+  besideModelChange?: boolean
   answering?: boolean
   since?: ElapsedSince
   answerDurationMs?: number
@@ -138,6 +139,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   answerId,
   escalationReason,
   retrievalLedger,
+  besideModelChange = false,
   answering = false,
   since,
   answerDurationMs,
@@ -265,10 +267,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     : countParts
       ? `summary:${countParts.before}#${countParts.after}`
       : `summary:${label}`
-  const pill = headerWarning(status, worst, {
-    ...overview,
-    files: works.filter((work) => work.file && work.outcome === 'failed').length,
-  })
+  const filesFailed = works.filter((work) => work.file && work.outcome === 'failed').length
+  const pill = headerWarning(status, worst, { ...overview, files: filesFailed }, besideModelChange)
   const warning = pill && {
     ...pill,
     text: t(`thinking.derivationWarning.${pill.kind}`, { count: pill.count }),

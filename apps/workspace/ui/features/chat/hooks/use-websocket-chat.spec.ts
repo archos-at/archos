@@ -890,6 +890,14 @@ describe('a question the turn ended on (awaiting_input)', () => {
     ofReply(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }),
   ]
   const liveSteps = () => messages()[0]!.thinkingSteps?.map((step) => step.id)
+  const stored = (id: string, messageType: string, content: string, metadata = {}) => ({
+    id,
+    conversationId: 'conv_1',
+    role: messageType === 'user' ? 'user' : 'assistant',
+    content,
+    metadata: { messageType, ...metadata },
+    createdAt: '2026-09-25T09:01:00.000Z',
+  })
 
   it('streams the reply’s steps, card and text live on the question, as in a first turn', () => {
     const { result } = open(thread(storedPrompt))
@@ -928,6 +936,25 @@ describe('a question the turn ended on (awaiting_input)', () => {
 
     deliver(replying)
     expect(socket().options.openTurns()).toEqual([{ turnId: REPLY, lastSeq: 2 }])
+  })
+
+  it('says when the answer to a reply is lost, although the thread holds an earlier answer', async () => {
+    client.listMessages.mockResolvedValue([
+      stored('turn-0', 'user', 'Frühere Frage'),
+      stored('answer-0', 'agent_response', 'Frühere Antwort'),
+      stored('turn-1', 'user', 'Frage'),
+      stored('answer-1', 'prompt', QUESTION.text, { prompt: { promptId: 'int-1' } }),
+    ])
+    const earlier: ChatMessage = { ...storedPrompt, id: 'answer-0', messageType: 'agent_response', promptId: undefined }
+    const { result } = open(conversationOf('conv_1', [questionOf('turn-0'), earlier, questionOf('turn-1'), storedPrompt]))
+    act(() => result.current.respondToInteraction('2'))
+    deliver([...replying, ofReply(3, { type: 'TEXT_MESSAGE_START', message_id: 'answer-2' }), ofReply(4, { type: 'TEXT_MESSAGE_CONTENT', message_id: 'answer-2', delta: 'Halber Satz ' })])
+
+    deliver([eventOf(frameOf(0, { type: 'CUSTOM', name: 'rejected', value: { of: 'attach', code: 'turn_not_found' } }, REPLY))])
+
+    await vi.waitFor(() => expect(messages().at(-1)).toMatchObject({ errorData: { errorCode: 'agent.response_interrupted' } }))
+    expect(messages().find((message) => message.id === 'answer-2')).toMatchObject({ failed: true })
+    client.listMessages.mockResolvedValue([])
   })
 
   it('ends the reply with an error when the server refuses the answer', () => {

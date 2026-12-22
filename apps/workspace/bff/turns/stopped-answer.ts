@@ -34,10 +34,13 @@ export const holdsNoMoreThan = (stored: string, shown: string): boolean =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-export const awaitsDecision = (card: unknown): boolean => {
-  if (!isRecord(card)) return false
-  return Boolean(isRecord(card.card) ? card.card.proposal_id : card.proposal_id)
+export const proposalIdOf = (card: unknown): string | undefined => {
+  if (!isRecord(card)) return undefined
+  const id = isRecord(card.card) ? card.card.proposal_id : card.proposal_id
+  return typeof id === 'string' && id ? id : undefined
 }
+
+export const awaitsDecision = (card: unknown): boolean => proposalIdOf(card) !== undefined
 
 const placedCards = <Card>(cards: readonly (Card | null | undefined)[], text: string): Card[] => {
   const placed = new Set(Array.from(text.matchAll(NUMBERED_CARD_MARKER), (match) => Number(match[1])))
