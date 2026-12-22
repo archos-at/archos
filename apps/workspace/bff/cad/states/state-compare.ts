@@ -1,14 +1,12 @@
 import 'server-only'
 import type { BimComparison } from '@/lib/bim/compare'
-import { compareModels } from '@/lib/bim/compare'
+import { SHAPE_FIELD, compareModels } from '@/lib/bim/compare'
 import { extractIfcModel } from '@/lib/bim/extract'
 import type { BimElement } from '@/lib/bim/types'
 import type { CadModel, CadState } from '@/lib/db/schema/cad'
 import type { CadStateList } from './piece'
 import { ifcOf, loadPieces, placeOf } from './state-service'
 import { ifcIdOfGuid } from './step-writer'
-
-export const SHAPE_FIELD = 'shape'
 
 export interface ListDifference {
   before: CadStateList

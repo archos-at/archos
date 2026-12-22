@@ -1,5 +1,5 @@
 import type { CadClient, ChangeOnCard } from '@/features/cad'
-import { ago, device, guid, ifcId, model, PROJECT_ID } from './cad-model'
+import { ago, device, guid, ifcId, model, PROJECT_ID, sharedModel } from './cad-model'
 import { WALL_SCENE } from './cad-plan'
 import { connection, unlinked, type CadScene } from './cad-scenes'
 import { ApiRequestError } from '@/adapters/api/api-error'
@@ -10,7 +10,7 @@ import type {
   CadCheckView,
 } from '@/lib/cad/wire'
 
-export { device, model, PROJECT_ID }
+export { device, model, PROJECT_ID, sharedModel }
 export { INSTALLERS, isSceneName, SCENES, sceneNamed, type CadScene, type SceneName } from './cad-scenes'
 
 const row = (index: number, over: Partial<CadChangeRow>): CadChangeRow => ({
@@ -217,6 +217,7 @@ const refuse = (reason: string): Promise<never> =>
 export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): CadClient {
   let linked = scene.connection
   let showing = true
+  let shared = scene.shared ?? []
   return {
     live: false,
     connection: () =>
@@ -239,6 +240,12 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
     unlink: () => {
       linked = connection({ models: [unlinked] })
       return soon(undefined)
+    },
+    sharingOn: () => soon(true),
+    models: () => soon(shared),
+    pause: (_project, id, paused) => {
+      shared = shared.map((one) => (one.id === id ? { ...one, sharing: paused ? 'paused' : 'on' } : one))
+      return soon(shared, 300)
     },
     shown: () => soon({ elements: 10, showing, plan: SHOWN_PLAN }),
     show: (_project, { mode }) => {

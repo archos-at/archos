@@ -639,6 +639,15 @@ export const organization: typeof en.organization = {
     open: 'Audit-Logs ansehen',
     error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
   },
+  modelSharing: {
+    title: 'Offene Modelle teilen',
+    description: 'Solange ein verknüpftes Modell offen ist, kommt sein Stand von selbst ins Projekt. Wer das Projekt öffnen darf, sieht ihn dort, auch ohne CAD-Programm.',
+    label: 'Stand offener Modelle im Projekt zeigen',
+    hint: 'Ausgeschaltet wird kein Stand mehr übertragen. Was schon im Projekt liegt, bleibt dort.',
+    saved: 'Gespeichert.',
+    saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+    readOnly: 'Nur Organisations-Admins können das ändern.',
+  },
   confidentialRelease: {
     title: 'Freigabe vertraulicher Inhalte',
     description:

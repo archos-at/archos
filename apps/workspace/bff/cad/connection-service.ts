@@ -47,7 +47,7 @@ async function withoutLostProjects(session: AuthorizedSession, models: LiveModel
   if (linked.length === 0) return models
   const open = new Set((await projectsHolding(session, linked)).map(({ id }) => id))
   return models.map((model) =>
-    model.linkedProjectId === null || open.has(model.linkedProjectId) ? model : { ...model, linkedProjectId: null, linkedProjectName: null, linkedProjectStatus: null }
+    model.linkedProjectId === null || open.has(model.linkedProjectId) ? model : { ...model, linkedProjectId: null, linkedProjectName: null, linkedProjectStatus: null, linkedModelId: null }
   )
 }
 

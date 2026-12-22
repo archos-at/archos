@@ -496,6 +496,7 @@ export interface CadModelView {
   selection: CadSelection | null
   linkedProjectId: string | null
   linkedProjectName: string | null
+  linkedModelId: string | null
 }
 
 export interface CadDeviceView {

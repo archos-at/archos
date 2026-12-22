@@ -21,6 +21,7 @@ import {
   useProjectRuleFacts,
   type BimModelHeaderView,
 } from '../hooks/use-bim-model'
+import { useEarlierStates } from '../hooks/use-earlier-states'
 import { ViewerSurface } from './viewer'
 import {
   IfcElementTable,
@@ -103,6 +104,7 @@ export function ModelAdvancedSheet({
   const profile = useBimProfileSuggestions(opened('overview') ? modelId : null)
 
   const ruleFacts = useProjectRuleFacts(projectId)
+  const earlierStates = useEarlierStates(model, projectId, open && tab === 'revisions')
 
   const series = useMemo(
     () => findRevisionSeries(groupModelRevisions([...models]), model.id),
@@ -361,6 +363,7 @@ export function ModelAdvancedSheet({
           />
           <IfcModelCompare
             modelId={model.id}
+            states={earlierStates}
             candidates={models.filter(
               (candidate) => candidate.id !== model.id && candidate.status === 'ready'
             )}

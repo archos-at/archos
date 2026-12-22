@@ -83,6 +83,26 @@ describe('IfcModelCompare', () => {
     expect(screen.queryByText(/Compared against Haus-A_v1.ifc/)).not.toBeInTheDocument()
   })
 
+  it('compares with an earlier state of the same model, and says a moved element moved without inventing values', async () => {
+    const moved = {
+      globalId: 'g1',
+      ifcType: 'IfcWall',
+      name: 'AW-01',
+      storeyName: null,
+      changes: [{ field: 'shape', before: null, after: null, delta: null }],
+    }
+    const { comparison: found } = comparison(0)
+    fetchMock.mockResolvedValue(ok({ comparison: { ...found, counts: { added: 0, removed: 0, changed: 1 }, changed: [moved] } }))
+    const state = { id: 's1', versionId: 'v1', at: '2026-01-02T10:00:00Z', by: 'Anna', occasion: 'change' as const, message: 'Fire doors' }
+    render(<IfcModelCompare modelId="m-v3" candidates={[]} states={[state]} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: /compare/i }))
+
+    expect(await screen.findByText('Shape or position')).toBeInTheDocument()
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
+    expect(screen.getByText(/Compared against As of .*, Anna · Fire doors/)).toBeInTheDocument()
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ op: 'compare', baseStateId: 's1', limit: 20_000 })
+  })
+
   it('lets the last comparison asked for win, whatever order the answers arrive in', async () => {
     const first = deferred()
     const second = deferred()

@@ -371,6 +371,23 @@ export const cad: typeof en.cad = {
     linkHere: 'Mit diesem Projekt verknüpfen',
     chooseProject: 'Projekt wählen',
   },
+  sharing: {
+    sentence:
+      'Alle Mitglieder des Projekts sehen dann den Stand dieses Modells; anhalten können Sie das jederzeit in den Einstellungen.',
+    state: 'Stand von {time}',
+    stateBy: 'Stand von {time}, {name}',
+    none: 'Noch kein Stand im Projekt',
+    current: 'aktuell',
+    paused: 'angehalten',
+    off: 'vom Büro ausgeschaltet',
+    pause: 'Anhalten',
+    resume: 'Fortsetzen',
+    sameTitle: 'Liegt dieses Modell schon im Projekt?',
+    sameBody: 'Wenn Sie die Datei umbenannt oder verschoben haben, führen Sie hier das vorhandene Modell weiter.',
+    same: 'Ja, es ist „{model}“',
+    another: 'Nein, es ist ein weiteres Modell',
+    back: 'Zurück',
+  },
   connect: {
     models: 'Verknüpfte Modelle',
     unlink: 'Vom Projekt lösen',

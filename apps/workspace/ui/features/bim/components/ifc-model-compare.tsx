@@ -14,18 +14,26 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { compareBimModel } from '@/adapters/api/bim-client'
-import type { BimComparison } from '@/lib/bim/compare'
+import type { CadStateView } from '@/lib/cad/states/state-wire'
+import { SHAPE_FIELD, type BimComparison } from '@/lib/bim/compare'
+import { formatMoment } from '@/lib/format'
 import type { BimModelHeaderView } from '../hooks/use-bim-model'
 import { shortIfcType } from '../lib/model-index'
 
 export interface IfcModelCompareProps {
   modelId: string
   candidates: readonly BimModelHeaderView[]
+  states?: readonly CadStateView[]
   requested?: { baseModelId: string; at: number } | null
 }
+
+const NO_STATES: readonly CadStateView[] = []
+const STATE = 'state:'
+const baseOf = (value: string) =>
+  value.startsWith(STATE) ? { baseStateId: value.slice(STATE.length) } : { baseModelId: value }
 
 const VISIBLE_ROWS = 8
 
@@ -41,13 +49,44 @@ function DiffElided({ shown, total }: { shown: number; total: number }): JSX.Ele
   )
 }
 
+function FieldChange({ change }: { change: BimComparison['changed'][number]['changes'][number] }): JSX.Element {
+  const t = useTranslations(bimCopy)
+  if (change.field === SHAPE_FIELD) return <span className="font-medium">{t('compare.shape')}</span>
+  return (
+    <>
+      <span className="font-medium">{change.field}</span>
+      <span>{String(change.before ?? '—')}</span>
+      <ArrowRight className="size-3" aria-hidden="true" />
+      <span>{String(change.after ?? '—')}</span>
+      {change.delta !== null && (
+        <span className="tabular-nums">
+          ({change.delta > 0 ? '+' : ''}
+          {change.delta})
+        </span>
+      )}
+    </>
+  )
+}
+
 export function IfcModelCompare({
   modelId,
   candidates,
+  states = NO_STATES,
   requested = null,
 }: IfcModelCompareProps): JSX.Element {
   const t = useTranslations(bimCopy)
-  const [baseModelId, setBaseModelId] = useState<string>(candidates[0]?.id ?? '')
+  const { locale } = useLocale()
+  const bases = [
+    ...states.map((state) => ({ value: `${STATE}${state.id}`, label: stateLabel(state) })),
+    ...candidates.map(({ id, filename }) => ({ value: id, label: filename })),
+  ]
+  const [picked, setBaseModelId] = useState<string>('')
+  const baseModelId = picked || (bases[0]?.value ?? '')
+  function stateLabel({ at, by, message }: CadStateView): string {
+    const time = formatMoment(at, locale)
+    const said = by ? t('compare.stateBy', { time, name: by }) : t('compare.state', { time })
+    return message ? `${said} · ${message}` : said
+  }
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
   const [comparison, setComparison] = useState<
     { result: BimComparison; baseModelId: string } | null
@@ -66,8 +105,7 @@ export function IfcModelCompare({
     generation.current += 1
     setComparison(null)
     setState('idle')
-    setBaseModelId(candidates[0]?.id ?? '')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setBaseModelId('')
   }, [modelId])
 
   const run = async (base: string = baseModelId) => {
@@ -77,7 +115,7 @@ export function IfcModelCompare({
     setState('loading')
     setComparison(null)
     try {
-      const result = await compareBimModel(modelId, { baseModelId: base, limit: 20_000 })
+      const result = await compareBimModel(modelId, { ...baseOf(base), limit: 20_000 })
       if (generation.current !== ticket) return
       setComparison(result ? { result, baseModelId: base } : null)
       setState('idle')
@@ -88,7 +126,7 @@ export function IfcModelCompare({
   }
 
   const ranAgainst = comparison
-    ? (candidates.find((candidate) => candidate.id === comparison.baseModelId)?.filename ?? null)
+    ? (bases.find(({ value }) => value === comparison.baseModelId)?.label ?? null)
     : null
 
   useEffect(() => {
@@ -113,7 +151,7 @@ export function IfcModelCompare({
       </h2>
       <p className="text-xs text-muted-foreground">{t('compare.description')}</p>
 
-      {candidates.length === 0 ? (
+      {bases.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('compare.none')}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
@@ -126,9 +164,9 @@ export function IfcModelCompare({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {candidates.map((candidate) => (
-                  <SelectItem key={candidate.id} value={candidate.id}>
-                    {candidate.filename}
+                {bases.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -244,16 +282,7 @@ export function IfcModelCompare({
                   <ul className="ml-5 space-y-0.5 text-xs text-muted-foreground">
                     {entry.changes.slice(0, 4).map((change) => (
                       <li key={change.field} className="flex flex-wrap items-center gap-1">
-                        <span className="font-medium">{change.field}</span>
-                        <span>{String(change.before ?? '—')}</span>
-                        <ArrowRight className="size-3" aria-hidden="true" />
-                        <span>{String(change.after ?? '—')}</span>
-                        {change.delta !== null && (
-                          <span className="tabular-nums">
-                            ({change.delta > 0 ? '+' : ''}
-                            {change.delta})
-                          </span>
-                        )}
+                        <FieldChange change={change} />
                       </li>
                     ))}
                   </ul>
