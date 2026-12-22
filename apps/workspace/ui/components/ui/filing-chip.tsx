@@ -44,7 +44,7 @@ export const FilingChip = forwardRef<HTMLButtonElement, FilingChipProps>(functio
         !mark && 'border-transparent bg-transparent pl-1 hover:border-transparent aria-expanded:border-transparent',
         PRESSABLE,
         'animate-in fade-in-0 motion-reduce:animate-none',
-        'touch-target outline-none',
+        'touch-target',
         FOCUS_RING,
         className
       )}

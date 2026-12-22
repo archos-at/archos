@@ -253,7 +253,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
                     <Link
                       href={reviewFilesHref(projectId, { documentId: group.documentId }, { back: here })}
                       aria-label={t('openPoints.openDocumentOf', { name: group.documentName })}
-                      className="group/head inline-flex max-w-full items-center gap-1 rounded-control outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="group/head inline-flex max-w-full items-center gap-1 rounded-control hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                       <span className="truncate">{group.documentName}</span>
                       <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />

@@ -131,7 +131,7 @@ export function FolderBrief({
               className={cn(
                 'hover:text-foreground focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-surface py-2 text-left text-xs',
                 (open || foundCount === 0) && 'w-full',
-                'transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none pointer-coarse:min-h-11',
+                'transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none pointer-coarse:min-h-11',
                 open ? 'text-foreground px-4' : 'text-muted-foreground px-0' /* folded, its glyph on the listing's edge */
               )}
               data-testid="folder-brief-toggle"
@@ -231,7 +231,7 @@ function ReadStateLegend({ tally, onSelect }: { tally: KnowledgeTally; onSelect:
           key={state}
           type="button"
           onClick={() => onSelect({ kind: 'state', state })}
-          className="text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+          className="text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none"
           title={t('brief.showState', { state: t(`brief.slice.${state}`) })}
           data-testid={`folder-brief-state-${state}`}
         >
@@ -307,7 +307,7 @@ function AboutSection({ brief, onSelect }: { brief: FolderBriefData; onSelect: (
         <button data-attr="folder-brief-photos"
           type="button"
           onClick={() => onSelect({ kind: 'photos' })}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 self-start rounded-control text-left text-xs underline underline-offset-2 decoration-muted-foreground/40 transition-colors duration-quick ease-out hover:decoration-current focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 self-start rounded-control text-left text-xs underline underline-offset-2 decoration-muted-foreground/40 transition-colors duration-quick ease-out hover:decoration-current focus-visible:ring-2 motion-reduce:transition-none"
           data-testid="folder-brief-photos"
         >
           <Camera className="size-3.5 shrink-0" aria-hidden />
@@ -528,7 +528,7 @@ function HotspotSection({
             <button data-attr="files-open-folder"
               type="button"
               onClick={() => onOpenFolder(folder.id)}
-              className="hover:bg-hover focus-visible:ring-ring touch-target group flex w-full min-w-0 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+              className="hover:bg-hover focus-visible:ring-ring touch-target group flex w-full min-w-0 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none"
               data-testid={`folder-brief-hotspot-${folder.id}`}
             >
               <CornerDownRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />

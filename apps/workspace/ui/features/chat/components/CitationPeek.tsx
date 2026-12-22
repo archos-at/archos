@@ -65,7 +65,7 @@ export const sameWords = (a: string | undefined, b: string): boolean =>
   !!a && a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
 
 export const PEEK_ACTION_CLASSES = cn(
-  'inline-flex items-center gap-1 rounded-control text-xs font-medium text-foreground outline-none hover:underline pointer-coarse:min-h-11',
+  'inline-flex items-center gap-1 rounded-control text-xs font-medium text-foreground hover:underline pointer-coarse:min-h-11',
   PRESSABLE,
   FOCUS_RING
 )

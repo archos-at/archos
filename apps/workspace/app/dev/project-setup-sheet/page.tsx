@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AppSidebar } from '@/components/shell/app-sidebar'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
-import { ChatArea } from '@/features/layout/components'
+import { InputArea } from '@/features/layout/components'
 import { useChatStore } from '@/features/chat/store'
 import { ProjectSetupSheet } from '@/features/project-intake/components/setup-sheet'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
@@ -14,6 +14,7 @@ import type { IntakeView } from '@/lib/project-intake/types'
 import { QUESTIONS_READY } from '../_fixtures/project-setup-questions'
 import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { installInboxBadgeFake } from '../_fixtures/inbox-badge'
+import { FloatingThread } from '../_fixtures/floating-thread'
 import { DevRailChats } from '../_fixtures/rail-chats'
 
 installInboxBadgeFake(0)
@@ -83,7 +84,7 @@ export default function ProjectSetupSheetPreview(): JSX.Element {
             />
           </div>
           <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden [container-type:size]">
-            {ready && <ChatArea isAuthenticated />}
+            <FloatingThread ready={ready} composer={<InputArea isAuthenticated connectionMode="sse" />} />
           </main>
           <ProjectSetupSheet
             projectId={PROJECT_ID}

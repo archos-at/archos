@@ -277,7 +277,7 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
       data-attr="dictation-stop"
       aria-label={`${tCapture('dictation.tapToInsert')} (${elapsed})`}
       className={cn(
-        'bg-muted/70 focus-visible:ring-ring/50 pointer-coarse:flex relative mt-2 hidden min-h-12 w-full items-center gap-3 overflow-hidden rounded-lg px-3.5 text-left focus-visible:outline-none focus-visible:ring-2 active:scale-[0.99] motion-reduce:active:scale-100',
+        'bg-muted/70 focus-visible:ring-ring/50 pointer-coarse:flex relative mt-2 hidden min-h-12 w-full items-center gap-3 overflow-hidden rounded-lg px-3.5 text-left focus-visible:ring-2 active:scale-[0.99] motion-reduce:active:scale-100',
         className
       )}
     >

@@ -40,7 +40,7 @@ const FIXTURES = {
     'export default function Page({ flag, id }: { flag: boolean; id: string }) {',
     '  if (flag) { const [x] = useState(0); void x }',
     '  useEffect(() => { void id }, [])',
-    '  return <div className="transition-all"><img src="/x.png" alt="" /><input className="focus-visible:ring-2" /><button className="size-7" /></div>',
+    '  return <div className="transition-all"><img src="/x.png" alt="" /><input className="focus-visible:ring-2" /><button className="size-7 outline-none" /></div>',
     '}',
   ].join('\n'),
   'bff/canary.ts': [
@@ -111,6 +111,7 @@ const EXPECTED = [
   ['app/canary/page.tsx', 'grid(motion-vocabulary)'],
   ['app/canary/page.tsx', 'next(no-img-element)'],
   ['app/canary/page.tsx', 'grid(field-focus-inside)'],
+  ['app/canary/page.tsx', 'grid(dead-class)'],
   ['app/canary/page.tsx', 'grid(touch-target)'],
   ['app/canary/page.tsx', 'grid(click-label)'],
   ['bff/canary.ts', 'grid(require-tenant-cache-key)'],

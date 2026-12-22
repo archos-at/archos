@@ -339,7 +339,7 @@ function SkillRow({
           type="button"
           onClick={onOpen}
           data-attr="skill-open"
-          className="max-w-full truncate rounded-sm text-left font-mono text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2"
+          className="max-w-full truncate rounded-sm text-left font-mono text-sm font-medium hover:underline focus-visible:ring-2"
           aria-label={t('toolbox.actions.openAria', { name: skill.name })}
         >
           <span aria-hidden className="text-muted-foreground">

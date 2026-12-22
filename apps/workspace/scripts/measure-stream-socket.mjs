@@ -71,8 +71,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium, webkit } from 'playwright-core'
-import { chromiumPath } from '../../../scripts/chromium.mjs'
+import { webkit } from 'playwright-core'
+import { launchChromium } from './capture-browser.mjs'
 
 const args = process.argv.slice(2)
 const arg = (name, fallback) => {
@@ -419,7 +419,7 @@ const launch = async () => {
     }
     return webkit.launch({ headless: true })
   }
-  return chromium.launch({ headless: true, executablePath: chromiumPath({ own: chromium.executablePath() }) })
+  return launchChromium()
 }
 
 const main = async () => {

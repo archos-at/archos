@@ -167,11 +167,9 @@ body {
   background-color: color-mix(in oklch, var(--primary) 22%, transparent);
 }
 
-/* Smooth scrolling — only when user has no motion preference */
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
+/* Radix Themes gives its first Theme on a page the window's height, whatever box a widget sits in. */
+:root .radix-themes[data-is-root-theme='true'] {
+  min-height: 0;
 }
 
 /* Reduced motion: framer-motion is handled globally via <MotionConfig

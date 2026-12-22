@@ -9,6 +9,7 @@
 
 import cardTypeScale from './card-type-scale.mjs'
 import clickLabel from './click-label.mjs'
+import deadClass from './dead-class.mjs'
 import fieldFocusInside from './field-focus-inside.mjs'
 import layoutBeforePaint from './layout-before-paint.mjs'
 import motionVocabulary from './motion-vocabulary.mjs'
@@ -25,6 +26,7 @@ export default {
     'require-tenant-cache-key': requireTenantCacheKey,
     'motion-vocabulary': motionVocabulary,
     'card-type-scale': cardTypeScale,
+    'dead-class': deadClass,
     'field-focus-inside': fieldFocusInside,
     'layout-before-paint': layoutBeforePaint,
     'no-restricted-syntax': noRestrictedSyntax,

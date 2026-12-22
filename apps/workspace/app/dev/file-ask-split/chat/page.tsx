@@ -142,7 +142,7 @@ export default function FileAskSplitPreview(): JSX.Element {
           className="bg-sidebar hidden w-[236px] shrink-0 border-r border-border md:block"
           aria-hidden
         />
-        <main className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none">
+        <main className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <div data-testid="file-ask-split-preview" data-variant={variant} className="contents">
             <FilePreviewBridge side={null}>
               {/* The REAL chat surface, not a stand-in. `MainLayout` keeps its

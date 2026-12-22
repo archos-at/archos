@@ -215,7 +215,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
             }
             data-testid="answer-sources-count"
             className={cn(
-              'rounded-control text-muted-foreground duration-quick hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 inline-flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums transition-colors ease-out focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+              'rounded-control text-muted-foreground duration-quick hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 inline-flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums transition-colors ease-out focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
               listOpen && 'bg-hover text-foreground'
             )}
           >
@@ -252,7 +252,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
           onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
           data-testid="answer-sources-more"
-          className="rounded-control text-muted-foreground duration-quick hover:text-foreground focus-visible:ring-ring/60 cursor-pointer text-xs leading-relaxed underline decoration-dotted underline-offset-2 transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
+          className="rounded-control text-muted-foreground duration-quick hover:text-foreground focus-visible:ring-ring/60 cursor-pointer text-xs leading-relaxed underline decoration-dotted underline-offset-2 transition-colors ease-out focus-visible:ring-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
         >
           {expanded ? t('answerSources.less') : t('answerSources.more', { count: hidden })}
         </button>

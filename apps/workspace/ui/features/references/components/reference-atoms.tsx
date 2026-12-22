@@ -21,7 +21,7 @@ export function ReferenceProjectLink({ project }: { project: { id: string; name:
     <Link
       href={`/app/projects/${project.id}`}
       className={cn(
-        'after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60',
+        'after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60',
       )}
     >
       {project.name}
