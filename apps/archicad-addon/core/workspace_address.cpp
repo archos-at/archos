@@ -130,9 +130,9 @@ bool readInstalledOrigin (const std::string& installationJson, std::string& orig
     return readWorkspaceOrigin (object["workspaceUrl"].text, origin);
 }
 
-std::string startAddress (const std::string& origin)
+std::string startAddress (const std::string& origin, Language language)
 {
-    return origin + "/app/cad";
+    return origin + "/app/cad?lang=" + languageTag (language);
 }
 
 bool browserAddress (const std::string& origin, const std::string& path, std::string& address)

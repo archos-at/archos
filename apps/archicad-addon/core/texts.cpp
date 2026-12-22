@@ -83,6 +83,11 @@ Language languageOfArchicad (const std::string& languageCode)
     return code == "GER" || code == "AUT" || code == "CHE" ? Language::German : Language::English;
 }
 
+std::string languageTag (Language language)
+{
+    return language == Language::German ? "de" : "en";
+}
+
 const Texts& textsIn (Language language)
 {
     static const Texts englishTexts = withProductName (english);
