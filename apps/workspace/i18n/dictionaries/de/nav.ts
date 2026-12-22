@@ -94,7 +94,7 @@ export const nav: typeof en.nav = {
   },
   projectSwitcher: {
     select: 'Projekt auswählen',
-    switchCurrent: 'Projekt wechseln (aktuell: {name})',
+    switchCurrent: 'Projekt wechseln, aktuell {name}',
     switchHeading: 'Projekt wechseln',
     projectSettings: 'Projekteinstellungen von {name}',
     projectSettingsTitle: 'Projekteinstellungen',
