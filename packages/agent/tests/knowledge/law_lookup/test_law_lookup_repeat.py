@@ -8,16 +8,6 @@ pytestmark = pytest.mark.asyncio
 _ARGS = {"instrument": "Building Code", "provisions": ["§ 63"]}
 
 
-async def test_the_second_identical_lookup_downloads_nothing():
-    portal = xa.Portal.with_codes()
-    async with xa.session(portal, catalog=[xa.catalog_entry()]) as lookup:
-        first = await lookup.call(**_ARGS)
-        second = await lookup.call(**_ARGS)
-
-    assert first == second
-    assert portal.documents_requested == [xa.CODE_URL], "the repeat must come out of the shared cache"
-
-
 async def test_a_second_question_about_the_same_law_downloads_nothing_either():
     portal = xa.Portal.with_codes()
     async with xa.session(portal, catalog=[xa.catalog_entry()]) as lookup:

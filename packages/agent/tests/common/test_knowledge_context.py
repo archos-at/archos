@@ -17,7 +17,6 @@ from agent.common.law_gate import building_law_block
 from agent.common.law_gate import jurisdiction_note
 from agent.common.law_gate import law_base_update
 from agent.common.law_gate import law_sources_withheld
-from agent.common.law_gate import research_doctrine
 from agent.turn.context_client import _parse_blocks
 
 REPO = Path(__file__).resolve().parents[4]
@@ -295,21 +294,6 @@ def test_the_office_s_default_place_is_never_called_a_project_s_site():
     note = jurisdiction_note() or ""
     assert "the law is read for Wien, the office's default place" in note
     assert "assumption in the project memory" not in note
-
-
-def test_the_research_doctrine_is_the_method_then_the_note_or_the_chain():
-    chain = "Building law at this site, Wien"
-    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", text=chain))
-    assert research_doctrine().endswith(f"<building_law>\n{chain}\n</building_law>")
-    set_turn_knowledge_context(KnowledgeContext(gate="not_entitled", site_country="AT", text=chain))
-    doctrine = research_doctrine()
-    assert "## Building law: AT, not included" in doctrine and "<building_law>" not in doctrine
-
-
-def test_the_research_doctrine_names_no_country():
-    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="DE"))
-    for austrian in ("ÖNORM", "OIB", "Wien", "Bundesland", "MA 37", "Flächenwidmung"):
-        assert austrian not in research_doctrine(), austrian
 
 
 OIB_PASSAGE = {"citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.12", "source_type": "knowledge_layer", "shelf": "base"}

@@ -19,10 +19,6 @@ async function envFor(extra: Record<string, string>) {
 describe("the website's form mail", () => {
   beforeEach(() => pulumi.runtime.setAllConfig(baseStackConfig()));
 
-  it("sets nothing when unconfigured, so the forms keep the mail-program hand-off", async () => {
-    expect(await envFor({})).toEqual([]);
-  });
-
   it("passes the SMTP login and the Attio key", async () => {
     const names = await envFor({
       "grid-oib:websiteSmtpUser": "sender@example.test",

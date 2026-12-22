@@ -5,19 +5,15 @@ import pytest
 from agent.citations.entries import SourceEntry
 from agent.citations.wire import source_entry_to_wire
 from agent.common.legacy_lane_names import LEGACY_AGENT_AUTHORED_LANE
-from agent.common.legacy_lane_names import is_agent_lane
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
 from agent.common.source_kinds import DEFAULT_SOURCE_KIND
 from agent.common.source_kinds import SHELF_QUALIFIERS
-from agent.common.source_kinds import SOURCE_KINDS
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import kind_for_lane
 from agent.common.source_kinds import legacy_shelf_for_collection_name
 from agent.common.source_kinds import parse_shelf
-from agent.common.source_kinds import scope_for_qualifier
 from agent.common.source_kinds import shelf_for_qualifier
 from agent.common.source_kinds import shelf_qualifier
-from agent.common.source_kinds import source_kind
 
 
 class TestKindForLane:
@@ -42,12 +38,6 @@ class TestKindForLane:
     def test_lane_maps_to_coarse_kind(self, lane_key: str, expected: str):
         assert kind_for_lane(lane_key) == expected
 
-    def test_both_spellings_of_the_agent_lane_are_one_lane(self):
-        assert is_agent_lane(AGENT_AUTHORED_LANE)
-        assert is_agent_lane(LEGACY_AGENT_AUTHORED_LANE)
-        assert not is_agent_lane("office")
-        assert not is_agent_lane(None)
-
     def test_unknown_lane_fails_open_to_default(self):
         assert kind_for_lane("something_new") == DEFAULT_SOURCE_KIND
 
@@ -66,16 +56,6 @@ class TestMailLanes:
 
         assert kind_for_lane(MAIL_LANE) == "project"
         assert kind_for_lane(OFFICE_MAIL_LANE) == "office"
-
-
-class TestSourceKindLookup:
-    def test_unknown_kind_fails_open(self):
-        assert source_kind("nope").key == DEFAULT_SOURCE_KIND
-
-    def test_every_kind_is_self_consistent(self):
-        for key, kind in SOURCE_KINDS.items():
-            assert kind.key == key
-            assert kind.label and kind.description and kind.css_token
 
 
 class TestWireKind:
@@ -163,17 +143,10 @@ class TestShelf:
         assert shelf_for_qualifier(None) is None
         assert shelf_for_qualifier("Internal") is None
 
-    def test_legacy_qualifier_keys_still_parse_to_the_old_vocabulary(self):
-        assert scope_for_qualifier("Projektwissen") == "projekt"
-        assert scope_for_qualifier("Bürobibliothek") == "buero"
-        assert scope_for_qualifier("Basiswissen") == "baurecht"
-        assert scope_for_qualifier("Internal") is None
-
     def test_the_shelfs_retired_name_still_parses_and_is_never_written(self):
         assert shelf_qualifier(Shelf.OFFICE_SHELF) == "Bürobibliothek"
         for retired in ("Büroablage", "Büroarchiv"):
             assert shelf_for_qualifier(retired) == Shelf.OFFICE_SHELF
-            assert scope_for_qualifier(retired) == "buero"
             assert retired not in SHELF_QUALIFIERS.values()
 
     @pytest.mark.parametrize("qualifier", ["Bürobibliothek", "Büroablage", "Büroarchiv"])

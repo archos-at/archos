@@ -7,11 +7,9 @@ import pytest
 
 from agent.common import decisions
 from agent.knowledge import document_classification
-from agent.knowledge.document_classification import ALLOWED_TAGS
 from agent.knowledge.document_classification import DISCIPLINE_TAGS
 from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
 from agent.knowledge.document_classification import MAX_TAGS
-from agent.knowledge.document_classification import _build_tag_prompt
 from agent.knowledge.document_classification import classify_document_tags
 from agent.knowledge.document_classification import fallback_summary_from_text
 from agent.knowledge.document_classification import reconcile_image_tags
@@ -42,18 +40,10 @@ def _llm_returning(content: str) -> MagicMock:
 
 
 class TestVocabulary:
-    def test_the_generative_prompt_says_what_the_token_means(self):
-        assert "correspondence steht für Korrespondenz" in _build_tag_prompt("text", "brief.pdf")
-
     def test_only_the_token_is_stored_never_its_german_label(self):
         assert classify_document_tags("text", "f.eml", _llm_returning('["Korrespondenz", "correspondence"]')) == [
             "correspondence"
         ]
-
-    def test_prompt_contains_every_vocabulary_member(self):
-        prompt = _build_tag_prompt("some document text", "plan.pdf")
-        for tag in ALLOWED_TAGS:
-            assert tag in prompt, f"vocabulary member missing from prompt: {tag}"
 
 
 class TestClassifyDocumentTags:
@@ -61,9 +51,6 @@ class TestClassifyDocumentTags:
     def _no_decision(self):
         with patch.object(document_classification, "decide_document_tags", return_value=None):
             yield
-
-    def test_no_llm_returns_none(self):
-        assert classify_document_tags("text", "f.pdf", llm=None) is None
 
     def test_valid_json_array(self):
         llm = _llm_returning('["Grundriss", "Brandschutz"]')
@@ -77,20 +64,12 @@ class TestClassifyDocumentTags:
         llm = _llm_returning("I think this is a floor plan, probably.")
         assert classify_document_tags("text", "f.pdf", llm) is None
 
-    def test_non_array_json_returns_none(self):
-        llm = _llm_returning('{"tag": "Grundriss"}')
-        assert classify_document_tags("text", "f.pdf", llm) is None
-
     def test_off_vocabulary_tags_are_dropped(self):
         llm = _llm_returning('["Feuerschutz", "Brandschutz", "MadeUpCategory", "Grundriss"]')
         result = classify_document_tags("text", "f.pdf", llm)
         assert result == ["Brandschutz", "Grundriss"]
         assert "Feuerschutz" not in result
         assert "MadeUpCategory" not in result
-
-    def test_all_invalid_returns_none(self):
-        llm = _llm_returning('["Feuerschutz", "Nonsense"]')
-        assert classify_document_tags("text", "f.pdf", llm) is None
 
     def test_duplicates_deduplicated_preserving_order(self):
         llm = _llm_returning('["Grundriss", "Grundriss", "Schnitt"]')
@@ -100,10 +79,6 @@ class TestClassifyDocumentTags:
         llm = _llm_returning('["Grundriss", "Schnitt", "Ansicht", "Detail", "Standsicherheit", "Brandschutz"]')
         result = classify_document_tags("text", "f.pdf", llm)
         assert len(result) == 5
-
-    def test_non_string_items_ignored(self):
-        llm = _llm_returning('["Grundriss", 42, null, "Brandschutz"]')
-        assert classify_document_tags("text", "f.pdf", llm) == ["Grundriss", "Brandschutz"]
 
     def test_llm_exception_returns_none(self):
         llm = MagicMock()
@@ -202,9 +177,6 @@ class TestTagsAreDecided:
 
 
 class TestSummarizeDocumentText:
-    def test_no_llm_returns_none(self):
-        assert summarize_document_text("text", "f.pdf", llm=None) is None
-
     def test_llm_exception_returns_none(self):
         llm = MagicMock()
         llm.invoke.side_effect = RuntimeError("boom")

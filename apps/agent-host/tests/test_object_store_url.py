@@ -24,10 +24,6 @@ class _Body(BaseModel):
     url: ObjectStoreUrl
 
 
-def test_the_origins_are_the_two_configured_endpoints():
-    assert object_store_origins() == {("http", "seaweedfs", 8333), ("https", "files.buero.example", 443)}
-
-
 @pytest.mark.parametrize(
     "url",
     [

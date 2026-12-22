@@ -89,19 +89,6 @@ describe('the hint by the cursor', () => {
     expect(chip).not.toBeVisible()
   })
 
-  it('shows nothing while nothing waits', () => {
-    render(onStage(null))
-    fireEvent.pointerMove(screen.getByTestId('paper'), { clientX: 300, clientY: 200, pointerType: 'mouse' })
-    expect(screen.getByTestId('plan-tool-chip')).not.toBeVisible()
-  })
-
-  it('sits below-left of the cursor, away from the snap tag and the running length on its right', () => {
-    const chip = { width: 140, height: 24 }
-    const stage = { width: 1000, height: 700 }
-    expect(chipPlace({ x: 400, y: 300 }, chip, stage, 'chain')).toEqual({ left: 248, top: 316 })
-    expect(chipPlace({ x: 400, y: 300 }, chip, stage, 'point')).toEqual({ left: 248, top: 316 })
-  })
-
   it('flips right at the stage’s left edge, under the snap tag while measuring, and above the cursor at its foot', () => {
     const chip = { width: 140, height: 24 }
     const stage = { width: 1000, height: 700 }

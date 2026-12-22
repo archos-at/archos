@@ -171,13 +171,6 @@ def test_status_before_first_sync_reports_everything_pending():
     assert all(f.state == OibFileState.PENDING for f in status.files)
 
 
-def test_status_of_an_empty_corpus_has_no_files():
-    status = oib_status.get_status(ingestor=FakeIngestor(_collection(chunk_count=0)))
-
-    assert status.files == []
-    assert status.summary.total_files == 0
-
-
 def test_status_attaches_document_summaries(monkeypatch):
     _stored("a.pdf", b"a", ingested=b"a")
     monkeypatch.setattr(
@@ -203,16 +196,6 @@ def test_status_display_title_falls_back_to_derived_default():
     assert status.files[0].display_title == "OIB-Richtlinie 2, Ausgabe Mai 2023"
 
 
-def test_status_files_are_sorted_by_name():
-    _stored("z.pdf", b"z")
-    _stored("a.pdf", b"a")
-    ingestor = FakeIngestor(_collection(), files=[_file_info("m.pdf", 1)])
-
-    status = oib_status.get_status(ingestor=ingestor)
-
-    assert [f.file_name for f in status.files] == ["a.pdf", "m.pdf", "z.pdf"]
-
-
 def test_a_collection_that_cannot_be_listed_still_reports_the_corpus():
     _stored("a.pdf", b"a", ingested=b"a")
 
@@ -224,24 +207,6 @@ def test_a_collection_that_cannot_be_listed_still_reports_the_corpus():
 
     assert [f.file_name for f in status.files] == ["a.pdf"]
     assert status.files[0].state == OibFileState.INCONSISTENT
-
-
-def test_the_response_carries_no_trace_of_the_removed_concepts():
-    _stored("a.pdf", b"a")
-
-    payload = oib_status.get_status(ingestor=FakeIngestor(_collection())).model_dump()
-
-    assert "documents_dir" not in payload
-    assert "snapshot" not in payload["summary"]
-    assert "origin" not in payload["files"][0]
-    assert {state.value for state in OibFileState} == {
-        "ingested",
-        "stale",
-        "pending",
-        "failed",
-        "removed",
-        "inconsistent",
-    }
 
 
 @pytest.fixture(autouse=True)

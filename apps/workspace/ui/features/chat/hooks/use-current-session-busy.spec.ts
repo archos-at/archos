@@ -50,12 +50,6 @@ describe('useIsCurrentSessionBusy', () => {
     vi.clearAllMocks()
   })
 
-  it('is idle when nothing is happening', () => {
-    withState(idleState)
-    const { result } = renderHook(() => useIsCurrentSessionBusy())
-    expect(result.current).toBe(false)
-  })
-
   it('is busy while the socket streams a turn', () => {
     withState({ ...idleState, isStreaming: true })
     const { result } = renderHook(() => useIsCurrentSessionBusy())

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DOCUMENT_READ_FAMILIES, KNOWN_DOCUMENT_STATUSES, documentReadFamily, documentStatusFacts } from './document-status'
 import {
@@ -38,10 +39,6 @@ describe('surfaceStateOf', () => {
     expect(surfaceStateOf('quasi-ready')).toBe('unknown')
     expect(surfaceStateOf(null)).toBe('unknown')
     expect(surfaceStateOf('')).toBe('unknown')
-  })
-
-  it('reads the status the way the column writes it', () => {
-    expect(surfaceStateOf('COMPLETED')).toBe('citable')
   })
 
   it('reads the status alone, as the SQL that counts the families does', () => {

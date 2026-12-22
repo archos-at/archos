@@ -113,6 +113,8 @@ const here = row('d-here', 'Plan-Pläne.pdf', 'f-plans')
 const below = row('d-below', 'Plan-EG.pdf', 'f-eg')
 const beside = row('d-beside', 'Plan-Bescheid.pdf', 'f-notices')
 
+const FINISHED_QUERY = 'Plan'
+
 let reads: URLSearchParams[]
 
 beforeEach(() => {
@@ -123,8 +125,10 @@ beforeEach(() => {
     http.get('/api/documents', ({ request }) => {
       const params = new URL(request.url).searchParams
       reads.push(params)
-      if (!params.get('q')) return HttpResponse.json({ documents: [here], nextCursor: null })
-      const documents = params.get('subtree') === 'true' ? [here, below] : [here, below, beside]
+      const query = params.get('q')
+      if (!query) return HttpResponse.json({ documents: [here], nextCursor: null })
+      const wholeShelf = query === FINISHED_QUERY && params.get('subtree') !== 'true'
+      const documents = wholeShelf ? [here, below, beside] : [here, below]
       return HttpResponse.json({ documents, nextCursor: null })
     }),
     http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: FOLDERS })),

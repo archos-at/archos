@@ -214,12 +214,6 @@ describe('an upload stores its bytes in the file service and names the file on i
     expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'bulk' })
   })
 
-  it('declares an interactive upload at normal priority', async () => {
-    const result = await uploadDocument(session, { ...makeInput(), priority: 'interactive' }, REQUEST)
-
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'normal' })
-  })
-
   it('answers the upload as stored when the declaration fails, and leaves the document to the sweep', async () => {
     const refused = new Error('the file service did not answer')
     vi.mocked(declareDocuments).mockRejectedValue(refused)

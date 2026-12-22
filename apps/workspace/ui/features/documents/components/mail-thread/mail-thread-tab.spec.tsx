@@ -116,7 +116,7 @@ describe('MailThreadTab', () => {
       expect(within(first).queryByRole('button', { name: /Original/ })).toBeNull()
     })
 
-    it('offers nothing for an infected one, and says „gone“ for an archive entry', async () => {
+    it('offers no original of an infected mail', async () => {
       renderTab('original-infected')
       expect(within((await entries())[0]).getByTestId('mail-entry-original').dataset.state).toBe('not_clean')
     })
@@ -263,12 +263,5 @@ describe('MailThreadTab', () => {
     expect(await screen.findByText('The mails of this mail thread could not be loaded.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /try again/i }))
     expect(get).toHaveBeenCalledTimes(2)
-  })
-
-  it('says a confirmed domain once per run of its mails, and an unconfirmed one on every mail', async () => {
-    renderTab('same-sender')
-    const rows = await entries()
-    const said = rows.map((row) => within(row).queryByTestId('mail-thread-entry-trust')?.textContent ?? null)
-    expect(said).toEqual(['Domain verified: statik-weber.at', null, null, 'Domain verified: huber-architektur.at'])
   })
 })

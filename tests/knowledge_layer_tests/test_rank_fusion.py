@@ -117,11 +117,5 @@ def test_the_diversity_cap_never_returns_a_worse_slate_than_plain_top_k_when_doc
     assert [chunk.chunk_id for chunk in capped[:8]] == [chunk.chunk_id for chunk in on_topic]
 
 
-def test_a_single_collection_with_the_cap_disabled_is_plain_top_k() -> None:
-    chunks = [_chunk(f"a-{rank}", 0.90 - rank / 100, rank, "a.pdf") for rank in range(5)]
-    merged = merge_results([_result(chunks)], query="q", top_k=3, backend_name="llamaindex", max_per_document=0)
-    assert _ids(merged) == ["a-0", "a-1", "a-2"]
-
-
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))

@@ -45,16 +45,3 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     expect(screen.queryByText(note)).not.toBeInTheDocument()
   })
 })
-
-test('both locales carry their own sentence', () => {
-  expect(chatCopy.messages.de.answerSources.lookupFoundNothing).not.toBe(
-    chatCopy.messages.en.answerSources.lookupFoundNothing
-  )
-  for (const text of [
-    chatCopy.messages.de.answerSources.lookupFoundNothing,
-    chatCopy.messages.en.answerSources.lookupFoundNothing,
-  ]) {
-    expect(text.trim().length).toBeGreaterThan(20)
-    expect(text).not.toContain('{')
-  }
-})

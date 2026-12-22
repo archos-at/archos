@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { readDocumentLocus } from '@/features/documents/lib/document-locus'
 import { readDocumentBack, readReviewParams } from '@/features/documents/lib/open-review'

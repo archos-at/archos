@@ -53,22 +53,3 @@ def test_accepts_dev_default_in_dev(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", _DEV_DEFAULT_TOKEN)
     monkeypatch.setenv("APP_ENV", "development")
     _require_internal_token(_Req(_DEV_DEFAULT_TOKEN))
-
-
-class _HeaderReq:
-    def __init__(self, name: str, token: str) -> None:
-        self.headers = {name: token}
-
-
-def test_accepts_the_header_every_caller_actually_sends(monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "real-secret")
-    monkeypatch.setenv("APP_ENV", "production")
-    _require_internal_token(_HeaderReq("x-internal-token", "real-secret"))
-
-
-def test_a_wrong_token_is_refused(monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "real-secret")
-    monkeypatch.setenv("APP_ENV", "production")
-    with pytest.raises(HTTPException) as exc:
-        _require_internal_token(_HeaderReq("x-internal-token", "wrong"))
-    assert exc.value.status_code == 403

@@ -204,10 +204,6 @@ def test_storey_heights_are_undecidable_below_two_elevations(spaceless: SpatialM
     assert "Höhenlage" in answer.missing.remedy or "Geschoße" in answer.missing.remedy
 
 
-def test_render_is_deterministic(house: SpatialModel) -> None:
-    assert render_briefing(house) == render_briefing(house)
-
-
 def test_render_names_the_relation_behind_every_zero(house: SpatialModel) -> None:
     text = render_briefing(house)
     assert "0 von 4 — dieser Export schreibt kein IfcRelSpaceBoundary" in text

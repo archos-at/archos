@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { defaultLicence, proposeFromReading, readDesignation, recognizeNorm } from './reading'
 import { AT_SUBDIVISIONS } from '@/lib/project-intake/at-setup.fixtures'

@@ -143,14 +143,6 @@ describe('setProjectStatus', () => {
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Seestadt')
   })
 
-  it('sends nothing when the move lost the race', async () => {
-    setProjectStatusInOrg.mockResolvedValue(null)
-
-    await expect(setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)).rejects.toBeDefined()
-
-    expect(captureServer).not.toHaveBeenCalled()
-  })
-
   it('closes a paused project too, and a project that was not realized says so', async () => {
     findProjectInOrg.mockResolvedValue(makeProject({ id: 'p1', status: 'paused', pausedAt: NOW }))
     setProjectStatusInOrg.mockResolvedValue(makeProject({ id: 'p1', status: 'closed' }))
@@ -238,7 +230,7 @@ describe('setProjectStatus', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
-  it('a move that lost a race (the row moved meanwhile) is a conflict, and writes no audit event', async () => {
+  it('a move that lost a race (the row moved meanwhile) is a conflict: no audit event, no analytics, nothing copied', async () => {
     setProjectStatusInOrg.mockResolvedValue(null)
 
     await expect(setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)).rejects.toMatchObject({
@@ -246,12 +238,7 @@ describe('setProjectStatus', () => {
       details: { reason: 'invalid-transition' },
     })
     expect(recordAuditEvent).not.toHaveBeenCalled()
-  })
-
-  it('copies nothing when the move lost its race', async () => {
-    setProjectStatusInOrg.mockResolvedValue(null)
-
-    await expect(setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)).rejects.toMatchObject({ status: 409 })
+    expect(captureServer).not.toHaveBeenCalled()
     expect(syncProjectFacts).not.toHaveBeenCalled()
   })
 

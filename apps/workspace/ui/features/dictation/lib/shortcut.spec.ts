@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { KeyboardEvent } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createDictationShortcut, isDictationShortcut } from './shortcut'

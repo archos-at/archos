@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiRequestError } from './api-error'
-import { getKnowledgeBase, getRisDocument } from './knowledge-client'
+import { getRisDocument } from './knowledge-client'
 
 const fetchMock = vi.fn()
 
@@ -21,34 +21,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('getKnowledgeBase', () => {
-  it('reads the base corpus status', async () => {
-    const status = { collectionName: 'base', files: [] }
-    fetchMock.mockResolvedValueOnce(Response.json(status))
-
-    await expect(getKnowledgeBase()).resolves.toEqual(status)
-    expect(fetchMock).toHaveBeenCalledWith('/api/knowledge-base')
-  })
-
-  it('throws the typed error with the status when the read fails', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('nope', { status: 503 }))
-
-    const failure = await getKnowledgeBase().catch((error: unknown) => error)
-
-    expect(failure).toBeInstanceOf(ApiRequestError)
-    expect(failure).toMatchObject({ status: 503 })
-  })
-})
-
 describe('getRisDocument', () => {
   const document = { url: 'https://ris', title: 'ABGB', text: 'Text', truncated: false }
-
-  it('asks for the reference alone when there is no passage', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(document))
-
-    await expect(getRisDocument('ref-1')).resolves.toEqual(document)
-    expect(fetchMock).toHaveBeenCalledWith('/api/ris/document?reference=ref-1')
-  })
 
   it('sends the passage with the reference when there is one', async () => {
     fetchMock.mockResolvedValueOnce(Response.json(document))

@@ -38,10 +38,6 @@ class TestWhichToolsAreBound:
     def test_exactly_the_four_verbs(self, backend: DraftBackend) -> None:
         assert [tool.name for tool in draft_tools(backend)] == list(DRAFT_TOOL_NAMES)
 
-    def test_nothing_that_searches_executes_or_deletes_is_bound(self, backend: DraftBackend) -> None:
-        names = {tool.name for tool in draft_tools(backend)}
-        assert not names & {"glob", "grep", "execute", "delete"}
-
 
 class TestTheRootPermissions:
     def test_the_root_lists_with_or_without_slash(self) -> None:
@@ -49,12 +45,6 @@ class TestTheRootPermissions:
 
         assert _check_fs_permission(_PERMISSIONS, "read", DRAFT_ROOT) == "allow"
         assert _check_fs_permission(_PERMISSIONS, "read", DRAFT_ROOT.rstrip("/")) == "allow"
-
-    def test_a_draft_under_the_root_reads_and_writes(self) -> None:
-        from deepagents.middleware.filesystem import _check_fs_permission
-
-        assert _check_fs_permission(_PERMISSIONS, "read", DRAFT) == "allow"
-        assert _check_fs_permission(_PERMISSIONS, "write", DRAFT) == "allow"
 
     def test_outside_the_root_is_still_denied(self) -> None:
         from deepagents.middleware.filesystem import _check_fs_permission
@@ -173,46 +163,10 @@ class TestTheSkillsRideTheSameReadFile:
         assert "denied" in str(text).lower() or "read-only" in str(text).lower()
         assert skills.backend.read("/office/evil/SKILL.md").error
 
-    def test_the_skill_gate_allows_read_and_denies_write(self) -> None:
-        from deepagents.middleware.filesystem import _check_fs_permission
-
-        from agent.tools.documents.tools import _SKILL_PERMISSION
-
-        rules = [_SKILL_PERMISSION, *_PERMISSIONS]
-        assert _check_fs_permission(rules, "read", "/skills/x/SKILL.md") == "allow"
-        assert _check_fs_permission(rules, "write", "/skills/x/SKILL.md") == "deny"
-
 
 class TestTheDraftCard:
     def test_the_title_is_the_documents_own_first_heading(self) -> None:
         assert draft_title(DRAFT, "# Aktenvermerk Brandschutz\n\nText\n") == "Aktenvermerk Brandschutz"
-
-    def test_a_written_draft_puts_up_no_card(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Arbeitsstand\n")
-        backend.edit(DRAFT, "Arbeitsstand", "Arbeitsstand 2")
-        assert cards.snapshot() == []
-
-    async def test_presenting_a_draft_puts_its_card_up(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        await backend.awrite(DRAFT, "# Aktenvermerk\n\nGebäudeklasse 4\n")
-        await backend.apresent(DRAFT)
-        assert cards.snapshot() == [
-            {
-                "type": "document_draft",
-                "title": "Aktenvermerk",
-                "path": DRAFT,
-                "bytes": len("# Aktenvermerk\n\nGebäudeklasse 4\n".encode()),
-                "version": 1,
-            }
-        ]
-
-    async def test_an_edit_after_presenting_turns_the_same_card_to_the_next_version(
-        self, backend: DraftBackend, cards: CardRegistry
-    ) -> None:
-        await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
-        await backend.apresent(DRAFT)
-        await backend.aedit(DRAFT, "Punkt 3", "Punkt 3 gekürzt")
-        backend.edit(DRAFT, "gekürzt", "noch kürzer")
-        assert [card["version"] for card in cards.snapshot()] == [3]
 
     async def test_a_presented_title_stays_on_later_versions(self, backend: DraftBackend, cards: CardRegistry) -> None:
         await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")

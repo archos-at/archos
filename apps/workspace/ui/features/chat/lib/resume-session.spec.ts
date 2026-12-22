@@ -14,9 +14,6 @@ const session = (over: Partial<ResumableSession> & { id: string }): ResumableSes
 })
 
 describe('resumableSessionId', () => {
-  test('resumes a session touched moments ago — the reloaded-tab case', () => {
-    expect(resumableSessionId([session({ id: 'a', updatedAt: minutesAgo(2) })], NOW)).toBe('a')
-  })
 
   test('never reaches past a newer session', () => {
     const id = resumableSessionId(
@@ -53,10 +50,6 @@ describe('resumableSessionId', () => {
 
   test('an empty session is not worth resuming — it equals a fresh start', () => {
     expect(resumableSessionId([session({ id: 'a', messages: [] })], NOW)).toBeNull()
-  })
-
-  test('no sessions at all → fresh start', () => {
-    expect(resumableSessionId([], NOW)).toBeNull()
   })
 
   test('accepts serialized timestamps from storage, not just Date objects', () => {

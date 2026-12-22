@@ -18,7 +18,6 @@ import {
   isProjectKnowledgePageEnabled,
   isSkillsEnabled,
   requireFeature,
-  requireSkillsEnabled,
   type KnownFeatureFlag,
 } from './feature-flags'
 
@@ -66,15 +65,6 @@ describe('the registry', () => {
   })
 })
 
-describe('the switches the cut-over removed (ADR-0175)', () => {
-  const RETIRED = ['knowledge-context', 'building-law-chain', 'time-editions', 'office-base-knowledge', 'platform-base-knowledge']
-
-  it.each(RETIRED)('%s is not in the registry', (slug) => {
-    expect(REGISTRY_FLAG_SLUGS as readonly string[]).not.toContain(slug)
-    expect(Object.keys(FLAG_KINDS)).not.toContain(slug)
-  })
-})
-
 describe('where people sign in (REQUIRE_AUTH=true): WorkOS decides, fail-closed', () => {
   beforeEach(() => {
     vi.stubEnv('REQUIRE_AUTH', 'true')
@@ -100,24 +90,6 @@ describe('where people sign in (REQUIRE_AUTH=true): WorkOS decides, fail-closed'
     expect(isIfcModelsEnabled({ featureFlags: [FEATURE_FLAGS.ifcModels] })).toBe(true)
   })
 
-  it('ignores every retired environment fallback', () => {
-    for (const name of [
-      'SKILLS_ENABLED',
-      'COLLABORATION_ENABLED',
-      'MAIL_IMPORT_ENABLED',
-      'PROJECT_KNOWLEDGE_PAGE_ENABLED',
-    ]) {
-      vi.stubEnv(name, 'true')
-    }
-    vi.stubEnv('IFC_MODELS_ENABLED', 'true')
-    const none = { featureFlags: [] }
-    expect(isSkillsEnabled(none)).toBe(false)
-    expect(isCollaborationEnabled(none)).toBe(false)
-    expect(isMailImportEnabled(none)).toBe(false)
-    expect(isProjectKnowledgePageEnabled(none)).toBe(false)
-    expect(isIfcModelsEnabled(none)).toBe(false)
-  })
-
   it.each(REGISTRY_FLAG_SLUGS)('requireFeature refuses %s with the one feature-disabled problem (RFC 9457)', async (flag) => {
     const res = requireFeature({ featureFlags: [] }, flag)
     expect(res?.status).toBe(403)
@@ -134,13 +106,6 @@ describe('where people sign in (REQUIRE_AUTH=true): WorkOS decides, fail-closed'
     })
     expect(body.detail).toMatch(/switches it on per organization/)
     expect(requireFeature({ featureFlags: [flag] }, flag)).toBeNull()
-  })
-
-  it('requireSkillsEnabled: null when allowed, stable-coded 403 when off', async () => {
-    expect(requireSkillsEnabled({ featureFlags: [FEATURE_FLAGS.skills] })).toBeNull()
-    const res = requireSkillsEnabled({ featureFlags: [] })
-    expect(res?.status).toBe(403)
-    expect(await res?.json()).toMatchObject({ code: 'feature_disabled', feature: 'skills' })
   })
 })
 
@@ -172,12 +137,6 @@ describe('where nobody signs in (REQUIRE_AUTH unset): rollouts on, entitlements 
     expect(isCollaborationEnabled({ featureFlags: null })).toBe(false)
     expect(isMailImportEnabled({ featureFlags: null })).toBe(false)
     expect(isFeatureEnabled({ featureFlags: null }, FEATURE_FLAGS.deepResearch)).toBe(false)
-  })
-
-  it('is not talked into an entitlement by a retired environment variable', () => {
-    vi.stubEnv('SKILLS_ENABLED', 'true')
-    vi.stubEnv('ENFORCE_FEATURE_FLAGS', 'true')
-    expect(isSkillsEnabled({ featureFlags: [FEATURE_FLAGS.skills] })).toBe(false)
   })
 })
 

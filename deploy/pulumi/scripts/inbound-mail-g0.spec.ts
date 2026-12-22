@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { DEFAULT_INBOUND_MAIL_LOCAL_PART } from "../src/config/inbound-mail";
 import {
   apexMxFinding,
   classifyDomainRules,
@@ -9,7 +8,6 @@ import {
   expectedApexMx,
   forwardDestinationFinding,
   g0Findings,
-  localPartFromEnv,
   mxHostsFromDoh,
   receivingMxFinding,
   ruleFindings,
@@ -173,11 +171,6 @@ describe("the test mail", () => {
     expect(paused).toContain("Address does not exist");
     expect(paused).toContain("Unknown address: this message was not delivered.");
     expect(testMailSteps(LOCAL, DOMAIN, false)).toContain("NOT paused");
-  });
-
-  it("defaults the local part to the program's own", () => {
-    expect(localPartFromEnv({})).toBe(DEFAULT_INBOUND_MAIL_LOCAL_PART);
-    expect(localPartFromEnv({ INBOUND_MAIL_LOCAL_PART: " Mail " })).toBe("mail");
   });
 });
 

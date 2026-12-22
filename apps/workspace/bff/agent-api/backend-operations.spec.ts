@@ -161,13 +161,6 @@ describe('the operations', () => {
       expect((schema.required ?? []).includes('projectId')).toBe(measures.includes(op.name))
     }
   })
-
-  it('offer the match modes as an enum; the reads that take the shelf word describe it in words, not as an enum', () => {
-    const properties = (name: string) =>
-      BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { enum?: string[] }>
-    expect(properties('knowledge-search').shelf?.enum).toBeUndefined()
-    expect(properties('knowledge-search').match?.enum).toEqual(['meaning', 'exact', 'regex'])
-  })
 })
 
 describe('the reads a base-corpus hit leads to take the shelf word', () => {
@@ -224,12 +217,6 @@ describe('callBackendOperation', () => {
     expect(every).toMatchObject({ status: 200, ok: true })
     const other = await callBackendOperation('knowledge-search', { query: 'OIB 2', shelf: 'project' }, session, { kind: 'external' })
     expect(other).toMatchObject({ status: 400, ok: false })
-  })
-
-  it('says in its description what the omitted shelf reads, and the door does it', () => {
-    const op = BACKEND_OPERATIONS.find((entry) => entry.name === 'knowledge-search')
-    expect(op?.description).toContain('omitted, every shelf the call can reach is read')
-    expect(op?.inputSchema.required ?? []).not.toContain('projectId')
   })
 
   it('signs the person’s turn context for the project and posts it with the internal token', async () => {
@@ -634,7 +621,6 @@ describe('toMcpContent', () => {
     ])
   })
 })
-
 
 describe('explicit jurisdiction on document and law operations', () => {
   it.each(['knowledge-search', 'passage-read', 'law-lookup'])(

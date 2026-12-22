@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONNECTION_WAIT_NOTE_AFTER_MS } from '@/adapters/api/connection-wait'
 import type { TurnSocket, TurnSocketOptions } from '@/adapters/api/turn-socket'

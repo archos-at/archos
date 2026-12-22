@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { room } from '../components/document-view/plan-rooms.fixtures'
 import { changeWords, placeOf, placedPages } from './change-words'

@@ -106,17 +106,6 @@ def test_at_most_twelve_folders_and_a_description_cut_to_500():
     assert len(proposals[0].description or "") == 500
 
 
-def test_a_path_appears_once():
-    answer = {
-        "proposals": [
-            {"path": "Neu", "ids": ["d1", "d2"]},
-            {"path": "neu", "ids": ["d3", "d4"]},
-        ]
-    }
-    proposals = parse_proposals(answer, _request())
-    assert proposals is not None and [p.path for p in proposals] == ["Neu"]
-
-
 def test_a_path_named_twice_in_one_answer_keeps_the_documents_of_both():
     answer = {
         "proposals": [

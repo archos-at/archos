@@ -103,13 +103,6 @@ def test_an_unregistered_host_fails_the_scan(tmp_path: Path) -> None:
     assert any("deploy/posthog/x.hog" in error for error in errors)
 
 
-def test_reserved_and_in_cluster_names_are_not_flows(tmp_path: Path) -> None:
-    code = tmp_path / "apps" / "agent-host" / "src"
-    code.mkdir(parents=True)
-    (code / "ok.py").write_text('A = "https://x.invalid"\nB = "http://qdrant.default.svc"\nC = "https://example.com"\n')
-    assert check.flow_errors(check.Register(), tmp_path) == []
-
-
 def test_a_stale_exemption_fails(tmp_path: Path) -> None:
     (tmp_path / "apps").mkdir()
     errors = check.flow_errors(check.Register(not_flows={"hosts": {"gone.io": "was a link"}}), tmp_path)

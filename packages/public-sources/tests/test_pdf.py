@@ -406,8 +406,11 @@ def test_no_more_than_the_allowed_readers_run_at_once(monkeypatch):
 
 
 async def test_a_fixture_run_reads_its_pdf_off_the_event_loop(monkeypatch):
+    turned = threading.Event()
+    seen_turning: list[bool] = []
+
     def slow_read(body, **kwargs):
-        time.sleep(0.5)
+        seen_turning.append(turned.wait(10))
         return PdfText(pages=("Allgemeine Vorschriften für Bauflächen und Baugebiete",), page_count=1)
 
     monkeypatch.setattr("public_sources.engines.pdf_document.read_pdf", slow_read)
@@ -419,6 +422,8 @@ async def test_a_fixture_run_reads_its_pdf_off_the_event_loop(monkeypatch):
         nonlocal ticks
         while not done.is_set():
             ticks += 1
+            if ticks == 20:
+                turned.set()
             await asyncio.sleep(0.01)
 
     async def run():
@@ -429,7 +434,7 @@ async def test_a_fixture_run_reads_its_pdf_off_the_event_loop(monkeypatch):
 
     [result], _ = await asyncio.gather(run(), ticker())
     assert result.ok, result.failures
-    assert ticks >= 20  # the loop kept turning while the PDF was read
+    assert seen_turning == [True], "the loop stood still while the PDF was read"
 
 
 async def test_a_monitor_probe_reads_a_pdf_once(monkeypatch):

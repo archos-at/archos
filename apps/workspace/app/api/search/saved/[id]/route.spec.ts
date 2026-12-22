@@ -31,31 +31,15 @@ vi.mock('@/lib/search/saved-search-service', async () => {
   }
 })
 
-import { deleteSavedSearch, updateSavedSearch } from '@/lib/search/saved-search-service'
-import { DELETE, PATCH } from './route'
+import { deleteSavedSearch } from '@/lib/search/saved-search-service'
+import { DELETE } from './route'
 
 const context = (id: string) => ({ params: Promise.resolve({ id }) })
-const patch = (id: string, body: unknown): Promise<Response> =>
-  PATCH(
-    new Request(`http://localhost/api/search/saved/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
-    context(id)
-  )
 const remove = (id: string): Promise<Response> =>
   DELETE(new Request(`http://localhost/api/search/saved/${id}`, { method: 'DELETE' }), context(id))
 
 describe('/api/search/saved/[id]', () => {
   beforeEach(() => vi.clearAllMocks())
-
-  it('PATCH renames the caller’s own, as the caller', async () => {
-    const res = await patch(OWN, { name: 'Neu' })
-    expect(res.status).toBe(200)
-    expect((await res.json()).savedSearch.name).toBe('Neu')
-    expect(updateSavedSearch).toHaveBeenCalledWith({ organizationId: 'org-1', userId: 'user-1' }, OWN, { name: 'Neu' })
-  })
 
   it('DELETE removes the caller’s own with a 204, and answers 404 for a colleague’s', async () => {
     expect((await remove(OWN)).status).toBe(204)

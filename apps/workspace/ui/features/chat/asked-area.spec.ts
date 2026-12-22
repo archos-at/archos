@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { PlanRevision } from '@/shared/cards/answer-places'
 import { dropAskFrame, holdAskFrame, takeAskFrame } from './ask-frame'

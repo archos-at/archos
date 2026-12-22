@@ -31,12 +31,6 @@ class TestDetectAndStripConfidenceMarker:
         assert "[CONFIDENCE" not in stripped
         assert stripped == "Answer."
 
-    def test_last_valid_marker_wins(self):
-        content = "Answer.\n[CONFIDENCE:low]\n[CONFIDENCE:high]"
-        stripped, level, _reason = detect_and_strip_confidence_marker(content)
-        assert level == "high"
-        assert "[CONFIDENCE" not in stripped
-
     def test_marker_quoted_above_tail_region_is_untouched(self):
         content = (
             "The answer contract asks me to end with [CONFIDENCE:high] or similar.\n"

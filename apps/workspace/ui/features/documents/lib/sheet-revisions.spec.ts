@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import type { AnnotationView } from '@/lib/annotations/types'

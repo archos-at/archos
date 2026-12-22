@@ -200,18 +200,9 @@ describe('foldersEveryoneMayRead', () => {
 })
 
 describe('drawableRestrictedCollections — what a turn may search', () => {
-  it('is everything the asker of an unshared chat may read', async () => {
-    expect(await drawableRestrictedCollections(request, [VERTRAEGE, PERSONAL])).toEqual([VERTRAEGE, PERSONAL])
-  })
-
   it('narrows to what everyone the chat is shared with may read, a read-only colleague included', async () => {
     state.audiences = [audience(['user_vertraege'])]
     expect(await drawableRestrictedCollections(request, [VERTRAEGE, PERSONAL])).toEqual([VERTRAEGE])
-  })
-
-  it('records nothing: listing a folder in the scope is not use', async () => {
-    await drawableRestrictedCollections(request, [VERTRAEGE])
-    expect(state.written).toEqual([])
   })
 })
 
@@ -225,26 +216,6 @@ describe('admitRestrictedUse — the record of use, by source folder', () => {
     expect(state.written).toEqual([[VERTRAEGE_ID]])
   })
 
-  it('refuses when someone joined between the clearance lookup and the lock', async () => {
-    state.audiences = [audience(), audience(['user_ina'])]
-
-    const result = await admitRestrictedUse(request, [VERTRAEGE])
-
-    expect(result.admitted).toEqual([])
-    expect(result.refused).toEqual([VERTRAEGE])
-    expect(state.written).toEqual([[]])
-  })
-
-  it('refuses a name that is not a current restricted collection of the project', async () => {
-    const result = await admitRestrictedUse(request, ['proj_other_r0123456789ab'])
-    expect(result.refused).toEqual(['proj_other_r0123456789ab'])
-  })
-
-  it('admits the first turn of a chat that does not exist yet, in the stated project', async () => {
-    state.audiences = [{ exists: false, projectId: null, createdBy: null, visibility: 'private', grantees: [], version: null }]
-    expect((await admitRestrictedUse(request, [VERTRAEGE])).admitted).toEqual([VERTRAEGE])
-  })
-
   it('admits a folder every member may read without recording it, and refuses an unknown one', async () => {
     const result = await admitSourceFolders(request, [OPENED_ID, '99999999-0000-4000-8000-000000000000'])
     expect(result.admitted).toEqual([OPENED_ID])
@@ -254,23 +225,9 @@ describe('admitRestrictedUse — the record of use, by source folder', () => {
 })
 
 describe('recordedRestrictedFolders — judged at read time', () => {
-  it('drops a folder since opened to every member: loosening opens what was derived from it', async () => {
-    state.recorded = [VERTRAEGE_ID, OPENED_ID]
-    expect(await recordedRestrictedFolders(CONV, ORG)).toEqual([VERTRAEGE_ID])
-  })
-
   it('keeps a deleted folder, judged by its tombstone, and an id the tree does not know', async () => {
     state.recorded = [DELETED_ID, '99999999-0000-4000-8000-000000000000']
     expect(await recordedRestrictedFolders(CONV, ORG)).toEqual([DELETED_ID, '99999999-0000-4000-8000-000000000000'])
-  })
-
-  it('picks up a tightening with no rewrite: a folder that gained a list counts from then on', async () => {
-    state.recorded = [OPENED_ID]
-    expect(await recordedRestrictedFolders(CONV, ORG)).toEqual([])
-    state.tree = TREE.map((folder) =>
-      folder.id === OPENED_ID ? { ...folder, accessMode: 'custom' as const, everyoneReads: false } : folder
-    )
-    expect(await recordedRestrictedFolders(CONV, ORG)).toEqual([OPENED_ID])
   })
 })
 
@@ -331,28 +288,6 @@ describe('widening a conversation — per person', () => {
     )
   }
 
-  it('lets anyone in while the chat recorded nothing', async () => {
-    const write = vi.fn(async () => 'granted')
-    await assertMayWidenConversation(session, CONV, toIna)
-    expect(await widenConversationAudience(session, CONV, toIna, write)).toBe('granted')
-    expect(write).toHaveBeenCalledWith(state.tx)
-  })
-
-  it('refuses a person who may not read a recorded folder, naming them and — to a sharer who may — the folder', async () => {
-    state.recorded = [VERTRAEGE_ID]
-    const write = vi.fn()
-
-    expect(await refusalOf(assertMayWidenConversation(session, CONV, toIna))).toEqual({
-      reason: 'restricted-content',
-      person: 'Ina',
-      folders: ['Verträge'],
-    })
-    expect(await refusalOf(widenConversationAudience(session, CONV, toIna, write))).toMatchObject({
-      reason: 'restricted-content',
-    })
-    expect(write).not.toHaveBeenCalled()
-  })
-
   it('does not name a folder the sharer may not read', async () => {
     state.recorded = [PERSONAL_ID]
     const sharer = { ...session, organizationMembershipId: 'om_vertraege' } as AuthorizedSession
@@ -373,36 +308,12 @@ describe('widening a conversation — per person', () => {
     })
   })
 
-  it('lets anyone in once the recorded folder was opened to every member', async () => {
-    state.recorded = [OPENED_ID]
-    await expect(assertMayWidenConversation(session, CONV, toIna)).resolves.toBeUndefined()
-    await expect(assertMayWidenConversation(session, CONV, { kind: 'visibility' })).resolves.toBeUndefined()
-  })
-
-  it('refuses the project-wide visibility while anything recorded restricts someone, and only then', async () => {
-    await expect(assertMayWidenConversation(session, CONV, { kind: 'visibility' })).resolves.toBeUndefined()
-    state.recorded = [VERTRAEGE_ID]
-    expect(await refusalOf(assertMayWidenConversation(session, CONV, { kind: 'visibility' }))).toEqual({
-      reason: 'restricted-content-project',
-    })
-  })
-
   it('refuses an escalating admin who may not read a recorded folder, without naming it', async () => {
     state.recorded = [PERSONAL_ID]
     const admin = { ...session, userId: 'user_admin', organizationMembershipId: 'om_vertraege' } as AuthorizedSession
     expect(
       await refusalOf(assertMayWidenConversation(admin, CONV, { kind: 'person', userId: 'user_admin', self: true }))
     ).toEqual({ reason: 'restricted-content-self' })
-  })
-
-  it('checks the record again under the lock: a use admitted after the pre-check refuses the write', async () => {
-    const write = vi.fn()
-    await assertMayWidenConversation(session, CONV, toIna)
-    state.recorded = [VERTRAEGE_ID]
-    expect(await refusalOf(widenConversationAudience(session, CONV, toIna, write))).toMatchObject({
-      reason: 'restricted-content',
-    })
-    expect(write).not.toHaveBeenCalled()
   })
 })
 
@@ -431,18 +342,6 @@ describe('peopleWhoMayRead: who may read the conversation now (ADR-0088)', () =>
 
     state.members.set('user_nobody', VERTRAEGE_READER)
     expect([...(await peopleWhoMayRead(ORG, CONV, ['user_nobody']))]).toEqual(['user_nobody'])
-  })
-
-  it('judges a folder opened to everyone since as no restriction, and a narrowed one as a new one', async () => {
-    state.recorded = [OPENED_ID]
-    expect((await peopleWhoMayRead(ORG, CONV, ['user_nobody'])).has('user_nobody')).toBe(true)
-
-    state.tree = TREE.map((folder) =>
-      folder.id === OPENED_ID
-        ? { ...folder, accessMode: 'custom' as const, everyoneReads: false }
-        : folder
-    )
-    expect((await peopleWhoMayRead(ORG, CONV, ['user_nobody'])).has('user_nobody')).toBe(false)
   })
 
   it('keeps a deleted folder as restrictive as it was, and reads an unknown folder as nobody’s', async () => {

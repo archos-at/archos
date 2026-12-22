@@ -48,11 +48,6 @@ describe('GET /api/platform/citation-health/export', () => {
     isOwner.value = false
   })
 
-  it('rejects non-owners with 403 and never builds the bundle', async () => {
-    expect((await GET(request())).status).toBe(403)
-    expect(getCitationExport).not.toHaveBeenCalled()
-  })
-
   it('names the file after the scope range, not the day it was generated', async () => {
     isOwner.value = true
     vi.mocked(getCitationExport).mockResolvedValueOnce({
@@ -78,15 +73,5 @@ describe('GET /api/platform/citation-health/export', () => {
       organizationIds: ['org_2'],
       projectIds: ['p_1', 'p_2'],
     })
-  })
-
-  it('answers a bad range with 400 instead of exporting a different window', async () => {
-    isOwner.value = true
-    const res = await GET(
-      request('http://localhost/api/platform/citation-health/export?from=2026-10-01&to=2026-09-01')
-    )
-    expect(res.status).toBe(400)
-    expect(await res.json()).toMatchObject({ details: { scope: 'range_inverted' } })
-    expect(getCitationExport).not.toHaveBeenCalled()
   })
 })

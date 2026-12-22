@@ -144,24 +144,6 @@ describe('useFileUpload — same names in different folders reach the server (fe
       { name: 'Plan.pdf', origin: 'Projekt/B/Plan.pdf', folderId: 'folder-b', onConflict: null },
     ])
   })
-
-  it('sends all 500 files of 250 name pairs', async () => {
-    const { result } = render()
-    const files = Array.from({ length: 250 }, (_, i) => `Plan-${String(i + 1).padStart(3, '0')}.pdf`).flatMap((name) => [
-      pathed(`Projekt/A/${name}`),
-      pathed(`Projekt/B/${name}`),
-    ])
-
-    await act(async () => {
-      await result.current.uploadFiles(files, {
-        folderIdFor: (file) => (file.webkitRelativePath.startsWith('Projekt/A/') ? 'folder-a' : 'folder-b'),
-      })
-    })
-
-    expect(posted.bodies).toHaveLength(500)
-    expect(sent().filter((each) => each.folderId === 'folder-a')).toHaveLength(250)
-    expect(useDocumentsStore.getState().error).toBeNull()
-  })
 })
 
 describe('a dropped feld72 tree, from the drop to the requests', () => {

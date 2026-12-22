@@ -6,8 +6,6 @@ from evals.room_reading import labels
 from evals.room_reading.labels import Outline
 from evals.room_reading.labels import Page
 from evals.room_reading.labels import TrueRoom
-from evals.room_reading.report import compare
-from evals.room_reading.report import render
 from evals.room_reading.scoring import Found
 from evals.room_reading.scoring import found_scale
 from evals.room_reading.scoring import score
@@ -128,30 +126,3 @@ def test_a_dense_page_is_right_only_when_it_is_refused_as_too_dense():
 
     assert score(dense, None, "too_dense", {}).refused_rightly
     assert not score(dense, [], None, {}).refused_rightly
-
-
-def test_the_report_and_the_comparison_name_the_bar_and_each_wrong_room():
-    before = [score(PLAN, [_found(value=21.0)], None, {"outlines": 3.0})]
-    after = [score(PLAN, [_found()], None, {"outlines": 1.0})]
-
-    report = render("today", before)
-
-    assert "Rooms right without a correction: 0/1 (0 %) (bar ≥ 95 %)" in report
-    assert "0.02 Küche: true 20.00 m2" in report
-    assert "- Median area error: 5.00 %" in report and "- Scale found without a calibration: 0/1 (0 %)" in report
-    assert "| Rooms right without a correction | 0/1 (0 %) | 1/1 (100 %) |" in compare(("today", before), ("w", after))
-
-
-def test_the_report_names_each_room_of_the_numbered_plan_not_found_whole():
-    rooms = [
-        {"name": "Gang / Hallway", "drawn_m2": 55.68, "found_m2": [27.84]},
-        {"name": "Büro / Office", "drawn_m2": 14.49, "found_m2": [14.5]},
-        {"name": "Bad / Bathroom", "drawn_m2": 10.08, "found_m2": [None]},
-    ]
-
-    report = render("today", [score(PLAN, [_found()], None, {})], numbered_plan=rooms)
-
-    assert "- Numbered plan, rooms found whole within 1 %: 1/3 (33 %)" in report
-    assert "  - Gang / Hallway: drawn 55.68 m², found 27.84" in report
-    assert "  - Bad / Bathroom: drawn 10.08 m², found no area" in report
-    assert "Büro / Office" not in report

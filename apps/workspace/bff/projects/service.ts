@@ -16,7 +16,8 @@ import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ProjectMemoryConfidence, ProjectMemoryItem, ProjectMemoryKind } from '@/lib/db/schema/project-memory'
 import type { Project } from '@/lib/db/schema/projects'
-import { getProjectOverviewData, type ProjectOverviewReader } from './overview-query'
+import { getProjectOverviewData } from './overview-query'
+import { projectOverviewReader } from './overview-reader'
 import {
   closingProblem,
   canTransition,
@@ -34,17 +35,10 @@ import { projectToDelete } from './project-to-delete'
 import { workosResourceName } from '@/lib/workos/resource-name'
 import type { GeocodeResult } from '@/lib/geocoding/types'
 import { nextOffsetCursor, type OffsetPage } from '@/lib/api/offset-page'
-import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { memberReader } from '@/lib/documents/visibility'
 import { withServedEvidence } from './memory-evidence'
 import { syncProjectFacts } from '@/lib/cross-project/project-facts-mirror'
-import {
-  clearanceOf,
-  customFolderNames,
-  getHiddenFolderIds,
-  purgedFolderDates,
-  readableFolderIdsFor,
-} from '@/lib/authz/folder-access'
+import { clearanceOf, customFolderNames, purgedFolderDates, readableFolderIdsFor } from '@/lib/authz/folder-access'
 import {
   createProjectMemoryItem,
   deleteProjectMemoryItem,
@@ -419,16 +413,6 @@ export async function restoreProject(
     targetId: projectId,
     request,
   })
-}
-
-export async function projectOverviewReader(
-  session: AuthorizedSession,
-  projectId: string
-): Promise<ProjectOverviewReader> {
-  return {
-    hiddenFolderIds: await getHiddenFolderIds(session, projectId),
-    reader: await shelfReaderFor(session, { scope: 'project', projectId }),
-  }
 }
 
 export async function getProjectOverview(session: AuthorizedSession, projectId: string) {

@@ -495,6 +495,8 @@ export const EXPOSURE = {
   'organization-change#model-config-activate': withheld('product-config', 'which models the agent runs on; product configuration'),
   'organization-settings-get#model-config-versions': withheld('product-config', 'the history of which models the agent ran on; product configuration'),
   'organization-settings-get#models': withheld('product-config', 'the model catalog the model configuration picks from; product configuration'),
+  'access-change#invite': SENSITIVE,
+  'people-list#invitations': OFFERED,
   'access-change#role-create': SENSITIVE,
   'access-change#role-delete': SENSITIVE,
   'people-list#roles': OFFERED,

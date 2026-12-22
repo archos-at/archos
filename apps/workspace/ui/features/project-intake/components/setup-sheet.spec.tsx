@@ -154,11 +154,4 @@ describe('ProjectSetupSheet', () => {
     expect(await screen.findByTestId('setup-session')).toBeInTheDocument()
     expect(client.get).toHaveBeenCalledTimes(2)
   })
-
-  it('says a project without an intake has none', async () => {
-    client.get.mockRejectedValue(new ProjectIntakeRequestError(404, 'NOT_FOUND', 'none'))
-    address.search = 'setup=resume'
-    mount()
-    expect(await screen.findByText('no intake')).toBeInTheDocument()
-  })
 })

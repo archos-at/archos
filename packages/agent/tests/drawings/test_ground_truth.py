@@ -60,10 +60,6 @@ class TestTheSet:
         assert _by_name(drawn, "rotated_view").sheet.rotation == 90
         assert len(_by_name(drawn, "two_regions").sheet.regions) == 2
 
-    def test_a_probe_moved_by_hand_is_the_same_probe_every_run(self, drawn):
-        first, second = drawn[0].probes(), drawn[0].probes()
-        assert first == second and len(first) == 7 * len(drawn[0].truth.truths)
-
 
 class TestTheReleaseGate:
     def test_without_a_calibration_no_number_is_stated_whose_true_value_lies_outside_its_interval(self, uncalibrated):

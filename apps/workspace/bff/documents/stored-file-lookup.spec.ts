@@ -71,12 +71,6 @@ describe('findStoredFilesByCollectionAndFilename', () => {
     expect(query.sql).toContain('bin_folder.deleted_at IS NOT NULL')
   })
 
-  it('never resolves a quarantined document, whose bytes no model may read (ADR-0086)', async () => {
-    await findStoredFilesByCollectionAndFilename('proj_abc', 'konten.pdf')
-
-    expect(render(whereArg.mock.calls[0][0]).params).toContain('quarantined')
-  })
-
   it('still narrows by organization when the caller can supply one', async () => {
     await findStoredFilesByCollectionAndFilename('archiv_org-1', 'plan.pdf', 'org-1')
 

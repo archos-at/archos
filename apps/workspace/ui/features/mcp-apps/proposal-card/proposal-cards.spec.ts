@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { AGENT_KIND } from '@/lib/agent-kind'

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import glob_files
-from knowledge_layer.estate import render_glob
 from knowledge_layer_testing.estate_listing import ROWS
 from knowledge_layer_testing.estate_listing import _backend
 from knowledge_layer_testing.estate_listing import _no_in_flight  # noqa: F401 - autouse fixture
@@ -82,9 +81,6 @@ class TestGlob:
         found = await _backend().glob("Vertrag*")
         nothing = await _backend().glob("Vertrxg*")
         assert found.text.replace("Vertrag", "X") == nothing.text.replace("Vertrxg", "X")
-
-    def test_a_miss_says_it_is_about_names(self) -> None:
-        assert "A name says nothing of the content" in render_glob([], "x*", None).text
 
 
 class TestTheFolderCard:

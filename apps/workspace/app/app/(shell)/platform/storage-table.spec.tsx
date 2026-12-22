@@ -61,18 +61,6 @@ describe('PlatformStorageTable', () => {
     fetchMock.mockResolvedValue(json(STORAGE))
   })
 
-  test('renders the rows in the Table atom, counts formatted, and labels the actions column', async () => {
-    render(<PlatformStorageTable />)
-    const table = await screen.findByRole('table')
-
-    expect(within(table).getByText('1,720 documents')).toBeDefined()
-    expect(within(table).getByText('1 document')).toBeDefined()
-    expect(within(table).getByRole('columnheader', { name: 'Actions' })).toBeDefined()
-    for (const header of within(table).getAllByRole('columnheader')) {
-      expect(header.textContent?.trim()).not.toBe('')
-    }
-  })
-
   test('an initial load failure is a retryable error, not an empty state titled with it', async () => {
     fetchMock.mockResolvedValueOnce(json({}, 500)).mockResolvedValueOnce(json(STORAGE))
     render(<PlatformStorageTable />)

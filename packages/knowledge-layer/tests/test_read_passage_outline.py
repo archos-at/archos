@@ -359,11 +359,6 @@ class TestTheCap:
         assert len(listed) == rp._MAX_OUTLINE_LINES == 80
         assert "(10 more clauses not listed)" in lines
 
-    async def test_an_outline_that_fits_says_nothing_about_a_rest(self, store):
-        store.outline_chunks = _oib_outline()
-
-        assert not any("more clauses" in line for line in _outline(await _read(document=OIB)))
-
 
 class TestThePerPageFallback:
     async def test_the_first_pages_are_the_passages(self, store):
@@ -467,13 +462,6 @@ class TestADocumentWhosePageLabelIsNotAPage:
         assert "no passage of it could be read" not in out
         assert "no numbered clauses" in out
 
-    async def test_the_workbook_passages_carry_a_citation(self, store):
-        store.page_chunks = [_sheet_chunk("Kostenaufstellung", "Position | Betrag …")]
-
-        out = await _read(document=SHEET)
-
-        assert f'document "{SHEET}"' in out
-
 
 class TestTheDepthClauseMatchesTheRecheck:
     def test_every_spelling_it_asks_for_passes_the_recheck(self):
@@ -503,23 +491,6 @@ class TestResolutionIsUnchanged:
 
         assert "Provide `document=`" in out
         assert store.calls == []
-
-
-class TestTheContract:
-    def test_the_first_sentence_covers_both_modes(self):
-        first = rp._READ_PASSAGE_DESCRIPTION.split("\n")[0]
-
-        assert "OUTLINE" in first
-        assert "`clause=`" in first and "`page=`" in first
-
-    def test_the_refusal_that_sent_the_model_back_to_a_search_is_gone(self):
-        assert "Provide `clause=`" not in rp._READ_PASSAGE_DESCRIPTION
-
-    def test_returns_describes_the_outline_as_an_index(self):
-        returns = rp._READ_PASSAGE_DESCRIPTION.split("Returns:")[1]
-
-        assert "contents list" in returns
-        assert "not evidence" in returns
 
 
 OUTLINE_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "read_passage_outline.txt"

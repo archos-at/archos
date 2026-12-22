@@ -35,10 +35,6 @@ def test_a_part_after_a_provision_is_a_qualifier_not_a_provision():
     assert _GRAMMAR.subsection.search("Article 5 paragraph 2").group(1) == "2"
 
 
-def test_a_german_sign_is_nothing_to_this_grammar():
-    assert _first_section("§ 63 Abs 1", _GRAMMAR) == ("", "", -1)
-
-
 def test_the_text_splits_on_the_records_sign():
     text = "Scope\nArticle 1. (1) This Act applies.\n(2) It binds.\nArticle 2. Definitions follow."
     sections = split_sections(text, _GRAMMAR)

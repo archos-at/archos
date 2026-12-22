@@ -18,7 +18,6 @@ import {
   type MailThreadRenderEntry,
   type MailThreadRenderInput,
 } from './render'
-import { MAIL_THREAD_RENDER_COPY } from './render-copy'
 
 const at = (iso: string) => new Date(iso)
 
@@ -528,9 +527,5 @@ describe('the rendition', () => {
       { entryId: BERGER.id, heading: BERGER.heading },
       { entryId: HUBER.id, heading: HUBER.heading },
     ])
-  })
-
-  it('has copy for every locale', () => {
-    expect(Object.keys(MAIL_THREAD_RENDER_COPY).sort()).toEqual(['de', 'en'])
   })
 })

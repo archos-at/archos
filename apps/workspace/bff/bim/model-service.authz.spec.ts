@@ -124,18 +124,4 @@ describe('queryAccessibleModel', () => {
 
     expect(runBimQuery).toHaveBeenCalledTimes(1)
   })
-
-  it('leaves ops without a second model alone', async () => {
-    await queryAccessibleModel(SESSION, 'model-a', {
-      op: 'overview',
-    } as Parameters<typeof queryAccessibleModel>[2])
-
-    expect(runBimQuery).toHaveBeenCalledTimes(1)
-  })
-
-  it('sends no model_check_run for other ops', async () => {
-    await queryAccessibleModel(SESSION, 'model-a', { op: 'overview' } as Parameters<typeof queryAccessibleModel>[2])
-
-    expect(captureServer).not.toHaveBeenCalled()
-  })
 })

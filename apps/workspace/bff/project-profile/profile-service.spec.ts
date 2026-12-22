@@ -174,6 +174,7 @@ describe('saveProjectProfile optimistic concurrency (If-Match)', () => {
   it('keeps the legacy in-request check when no version is supplied', async () => {
     await saveProjectProfile(session, 'proj-1', storedProfile)
     expect(updateProjectProfileIfVersion).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(updateProjectProfileIfVersion).mock.calls[0][2]).toBe(5)
   })
 
   it('drops the bindings of removed buildings inside the profile write, not after it', async () => {

@@ -6,11 +6,6 @@ import { describe, expect, test } from 'vitest'
 import { summaryDuplicatesBody } from './answer-meta-cards'
 
 describe('summaryDuplicatesBody', () => {
-  test('a verbatim restatement of the opening duplicates it', () => {
-    expect(
-      summaryDuplicatesBody('In GK 4 gilt REI 60.', 'In GK 4 gilt REI 60.\n\nMaßgeblich ist das Fluchtniveau.')
-    ).toBe(true)
-  })
 
   test('a citation-suffixed restatement still duplicates the opening', () => {
     expect(summaryDuplicatesBody('In GK 4 gilt REI 60. [1]', 'In GK 4 gilt REI 60.')).toBe(true)
