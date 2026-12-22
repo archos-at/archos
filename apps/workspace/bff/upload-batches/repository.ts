@@ -298,6 +298,24 @@ export async function listOpenBatchesBetween(
     .limit(limit)
 }
 
+export async function listOwnOpenBatches(organizationId: string, createdBy: string, createdAfter: Date, limit: number): Promise<UploadBatch[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select()
+      .from(uploadBatches)
+      .where(
+        and(
+          eq(uploadBatches.organizationId, organizationId),
+          eq(uploadBatches.createdBy, createdBy),
+          isNull(uploadBatches.completedAt),
+          gt(uploadBatches.createdAt, createdAfter)
+        )
+      )
+      .orderBy(desc(uploadBatches.createdAt))
+      .limit(limit)
+  )
+}
+
 export async function latestBatchDocumentAt(organizationId: string, batchId: string): Promise<Date | null> {
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>

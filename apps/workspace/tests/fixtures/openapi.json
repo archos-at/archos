@@ -9607,25 +9607,13 @@
         }
       }
     },
-    "/api/upload-batches/{id}": {
+    "/api/upload-batches": {
       "get": {
-        "operationId": "upload-batch-get",
-        "summary": "Read one upload’s summary",
-        "description": "What arrived in one upload, where it was filed, what each file is and what was held back and why. Only the uploader may read it; anyone else is answered as if it did not exist.",
+        "operationId": "upload-arriving-get",
+        "summary": "Read which of the person’s uploads are still being read",
+        "description": "The person’s own uploads of the last two days that are not finished: `arriving`, each with how many files are `expected`, `read`, `failed` and `held`, and whether files are still being sent. A finished one is an `upload.completed` item in the inbox.",
         "tags": [
           "documents"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
-            },
-            "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
-          }
         ],
         "responses": {
           "200": {
@@ -9653,15 +9641,13 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Read one upload’s summary",
+          "title": "Read which of the person’s uploads are still being read",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         }
-      }
-    },
-    "/api/upload-batches": {
+      },
       "post": {
         "operationId": "upload-batch-open",
         "summary": "Open an upload batch",
@@ -9785,6 +9771,60 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/upload-batches/{id}": {
+      "get": {
+        "operationId": "upload-batch-get",
+        "summary": "Read one upload’s summary",
+        "description": "What arrived in one upload, where it was filed, what each file is and what was held back and why. Only the uploader may read it; anyone else is answered as if it did not exist.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
+            },
+            "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one upload’s summary",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
           "openWorldHint": false
         }
       }
@@ -27592,7 +27632,7 @@
       "post": {
         "operationId": "inbox-archive-all",
         "summary": "Empty the inbox",
-        "description": "Marks every inbox item read and archives it, open requests included; the annotations, reviews and threads they point to stay as they are, and new activity on one brings its item back. Send `{ all: true }`. Returns the badge count and `archivedAt`, which `act: restore-all` takes to undo exactly this.",
+        "description": "Marks every inbox item read and archives it, open requests included; the annotations, reviews and threads they point to stay as they are, and new activity on one brings its item back. Send `{ all: true }`, `{ itemIds }` for exactly those, or `{ news: true, upTo }` for the news alone (`upTo`: the `updatedAt` of the newest entry of inbox-get `filter: news`). Returns the badge count and `archivedAt`, which `act: restore-all` takes to undo exactly this.",
         "tags": [
           "collaboration"
         ],
@@ -27601,16 +27641,58 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "all": {
-                    "const": true
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "all": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "all"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "news": {
+                        "const": true,
+                        "description": "Only the news; what waits and what is postponed stay."
+                      },
+                      "upTo": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The `updatedAt` of the newest news seen. What came later stays."
+                      }
+                    },
+                    "required": [
+                      "news",
+                      "upTo"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "itemIds": {
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "description": "Exactly these, such as all of one matter or one project."
+                      }
+                    },
+                    "required": [
+                      "itemIds"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "all"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -27765,7 +27847,7 @@
       "delete": {
         "operationId": "inbox-item-restore",
         "summary": "Take an inbox item out of the archive",
-        "description": "Brings an archived inbox item (id from inbox-get `view: list` with filter `archived`) back into the inbox.",
+        "description": "Brings an inbox item the person put away (id from inbox-get `view: list` with filter `done`) back. One that was settled where it came from stays done.",
         "tags": [
           "collaboration"
         ],
@@ -28052,11 +28134,138 @@
         }
       }
     },
+    "/api/inbox/{id}/snooze": {
+      "post": {
+        "operationId": "inbox-item-snooze",
+        "summary": "Postpone an inbox item",
+        "description": "Takes one inbox item (id from inbox-get `view: list`) out of sight until `until`, when it comes back unread. Anything new on it brings it back sooner. What it asks for stays open meanwhile, and the one who asked sees the moment as the promised day. Send it again to move the moment.",
+        "tags": [
+          "collaboration"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The inbox item id (a UUID), from inbox-get `view: list`."
+            },
+            "description": "The inbox item id (a UUID), from inbox-get `view: list`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "until": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The moment the item comes back, ahead and within a year."
+                  }
+                },
+                "required": [
+                  "until"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Postpone an inbox item",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "delete": {
+        "operationId": "inbox-item-unsnooze",
+        "summary": "Bring a postponed inbox item back now",
+        "description": "Ends the postponement of an inbox item (id from inbox-get `view: list` with filter `later`).",
+        "tags": [
+          "collaboration"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The inbox item id (a UUID), from inbox-get `view: list`."
+            },
+            "description": "The inbox item id (a UUID), from inbox-get `view: list`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Bring a postponed inbox item back now",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/inbox": {
       "get": {
         "operationId": "inbox-list",
         "summary": "List the person’s inbox",
-        "description": "The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.",
+        "description": "The person’s own inbox. Every item is in one place: `requests` (or `pending`) waits on them, `news` only tells them, `later` is postponed until its `snoozedUntil`, `done` (or `archived`) is over. `unread` is what of the first two is unread, `all` (default) everything not over; `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.",
         "tags": [
           "collaboration"
         ],
@@ -28066,18 +28275,20 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits.",
+              "description": "The slice; `all` (all that is not over) is the default. `requests` and `pending` both read what waits, `later` what is postponed, `done` and `archived` what is over.",
               "type": "string",
               "enum": [
                 "pending",
                 "requests",
                 "news",
                 "unread",
+                "later",
+                "done",
                 "all",
                 "archived"
               ]
             },
-            "description": "The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits."
+            "description": "The slice; `all` (all that is not over) is the default. `requests` and `pending` both read what waits, `later` what is postponed, `done` and `archived` what is over."
           },
           {
             "name": "type",
@@ -28135,7 +28346,10 @@
                 "document.fire_rating_changed",
                 "annotation.looks_done",
                 "project.member_added",
-                "project.role_changed"
+                "project.role_changed",
+                "drawing_review.response_requested",
+                "drawing_review.responded",
+                "document.review_decided"
               ]
             },
             "description": "Only this item type."
@@ -28215,7 +28429,7 @@
       "get": {
         "operationId": "inbox-summary-get",
         "summary": "Read the inbox badge count",
-        "description": "Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than `view: list`.",
+        "description": "How many people wait on the person (the agent counts as one) and how much news is unread, as the inbox badge shows it. Cheaper than `view: list`.",
         "tags": [
           "collaboration"
         ],
@@ -28311,6 +28525,102 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/inbox/waiting": {
+      "get": {
+        "operationId": "inbox-waiting-on-get",
+        "summary": "Read what the person asked of others and has no answer to yet",
+        "description": "What the person is waiting for: `waiting`, each with who was asked (`people`, with `promisedFor` where one said when), since when, by which day (`dueOn`) and whether they can be reminded today (`canRemind`). `external` ones were asked of review guests, who are reached by their link.",
+        "tags": [
+          "collaboration"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read what the person asked of others and has no answer to yet",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/inbox/waiting/{id}/remind": {
+      "post": {
+        "operationId": "inbox-waiting-on-remind",
+        "summary": "Remind others of what the person asked them",
+        "description": "Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. Once a day; a second time on the same day is refused.",
+        "tags": [
+          "collaboration"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The id of the entry, from inbox-get `view: waiting-on`."
+            },
+            "description": "The id of the entry, from inbox-get `view: waiting-on`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Remind others of what the person asked them",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }
@@ -29862,8 +30172,8 @@
     "/api/notifications/push/preferences": {
       "get": {
         "operationId": "push-preference-get",
-        "summary": "Read the push notification preferences",
-        "description": "What the person wants pushed (categories requests, results, access, activity, office) and whether the lock screen shows content.",
+        "summary": "Read what arrives in the inbox and what is pushed",
+        "description": "By kind of news: `inbox`, whether it arrives in the person’s inbox at all; `categories`, whether it is pushed as well (categories requests, results, access, activity, office) and whether the lock screen shows content.",
         "tags": [
           "collaboration"
         ],
@@ -29893,7 +30203,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Read the push notification preferences",
+          "title": "Read what arrives in the inbox and what is pushed",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -29902,8 +30212,8 @@
       },
       "put": {
         "operationId": "push-preference-update",
-        "summary": "Change the push notification preferences",
-        "description": "Sets `showContent` and/or any of the `categories` booleans; fields left out stay as they are. Returns the resolved preferences.",
+        "summary": "Change what arrives in the inbox and what is pushed",
+        "description": "Sets `showContent` and/or any of the `inbox` and `categories` booleans. A kind with `inbox` false goes straight to done, read and unpushed; what asks the person for something always arrives. Fields left out stay as they are. Returns the resolved preferences.",
         "tags": [
           "collaboration"
         ],
@@ -29923,6 +30233,25 @@
                       "requests": {
                         "type": "boolean"
                       },
+                      "results": {
+                        "type": "boolean"
+                      },
+                      "access": {
+                        "type": "boolean"
+                      },
+                      "activity": {
+                        "type": "boolean"
+                      },
+                      "office": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "inbox": {
+                    "description": "Which kinds arrive in the inbox. False sends a kind straight to done; what asks the person for something always arrives.",
+                    "type": "object",
+                    "properties": {
                       "results": {
                         "type": "boolean"
                       },
@@ -29970,7 +30299,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Change the push notification preferences",
+          "title": "Change what arrives in the inbox and what is pushed",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,

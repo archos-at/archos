@@ -63,6 +63,21 @@ const UploadHistorySchema = z.object({
   nextCursor: z.string().nullable().default(null),
 })
 
+const ArrivingUploadSchema = z.object({
+  id: z.string(),
+  scope: z.enum(['project', 'office_shelf', 'session', 'personal']),
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
+  createdAt: z.string(),
+  sending: z.boolean(),
+  expected: z.number(),
+  read: z.number(),
+  failed: z.number(),
+  held: z.number(),
+})
+
+export type ArrivingUpload = z.infer<typeof ArrivingUploadSchema>
+
 const ProjectNameSchema = z.object({ name: z.string() })
 
 export type UploadSummary = z.infer<typeof UploadSummarySchema>
@@ -84,6 +99,12 @@ export async function getUploadSummary(batchId: string, signal?: AbortSignal): P
   const response = await fetch(`/api/upload-batches/${encodeURIComponent(batchId)}`, { signal })
   if (!response.ok) throw await requestError(response, 'Failed to load the upload summary')
   return UploadSummarySchema.parse(await response.json())
+}
+
+export async function listArrivingUploads(signal?: AbortSignal): Promise<ArrivingUpload[]> {
+  const response = await fetch('/api/upload-batches', { signal })
+  if (!response.ok) throw await requestError(response, 'Failed to load the uploads still being read')
+  return z.object({ arriving: z.array(ArrivingUploadSchema) }).parse(await response.json()).arriving
 }
 
 export async function listProjectUploads(

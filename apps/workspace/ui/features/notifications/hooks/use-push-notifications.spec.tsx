@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
+import { applyPushPreferencesPatch, DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
 import type { PushClient } from '@/lib/push/client'
 import type { PushDeviceView } from '@/lib/push/types'
 
@@ -64,10 +64,7 @@ function fakeClient(overrides: Partial<PushClient> = {}): PushClient & { devices
       state.devices = state.devices.filter((entry) => entry.id !== id)
     }),
     getPreferences: vi.fn(async () => DEFAULT_PUSH_PREFERENCES),
-    updatePreferences: vi.fn(async (patch) => ({
-      showContent: patch.showContent ?? true,
-      categories: { ...DEFAULT_PUSH_PREFERENCES.categories, ...patch.categories },
-    })),
+    updatePreferences: vi.fn(async (patch) => applyPushPreferencesPatch(DEFAULT_PUSH_PREFERENCES, patch)),
     ...overrides,
   }
   return client

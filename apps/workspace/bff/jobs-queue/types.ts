@@ -23,6 +23,7 @@ export const BFF_JOB_KINDS = [
   'project_intake_read',
   'filing_review',
   'inbox_push',
+  'inbox_return',
   'annotation_due_reminders',
   'revision_changes',
   'revision_told',
@@ -176,6 +177,13 @@ export const inboxPushPayloadSchema = z.object({
   recipientUserId: z.string().min(1),
   stamp: z.string().min(1),
 })
+export const inboxReturnPayloadSchema = z.object({
+  itemId: z.guid(),
+  recipientUserId: z.string().min(1),
+  until: z.iso.datetime(),
+})
+export type InboxReturnPayload = z.infer<typeof inboxReturnPayloadSchema>
+
 export type InboxPushJobPayload = z.infer<typeof inboxPushPayloadSchema>
 
 const dueReminderCountsSchema = z.object({

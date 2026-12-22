@@ -1,10 +1,11 @@
 import 'server-only'
-import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { inboxItems, type InboxItemType } from '@/lib/db/schema/inbox'
+import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
-import { atInstant, isNotTrue, notAfterInstant } from '@/lib/db/predicates'
-import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, typeFilter, waitingPredicate } from './inbox-item-predicates'
+import { isNotTrue, atInstant, notAfterInstant } from '@/lib/db/predicates'
+import { canonicalItem } from './canonical-rows'
+import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, isIn, typeFilter } from './inbox-item-predicates'
 import { storedInboxTypesOf } from './types'
 
 const markReadValues = () => ({ readAt: new Date(), count: 0 })
@@ -67,9 +68,8 @@ export async function markInboxNewsRead(
       and(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
-        isNull(inboxItems.archivedAt),
         isNull(inboxItems.readAt),
-        isNotTrue(waitingPredicate()),
+        isIn('news'),
         notAfterInstant(inboxItems.updatedAt, upTo),
         typeFilter(types),
       ),
@@ -132,6 +132,7 @@ export async function archiveAllInboxItems(
   recipientUserId: string,
   types: InboxTypeScope,
   at: Date,
+  only: { newsUpTo?: Date; itemIds?: readonly string[] } = {},
 ): Promise<number> {
   const db = getDb()
   const rows = await db
@@ -142,11 +143,83 @@ export async function archiveAllInboxItems(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
         isNull(inboxItems.archivedAt),
+        only.newsUpTo ? and(isIn('news'), notAfterInstant(inboxItems.updatedAt, only.newsUpTo)) : undefined,
+        only.itemIds ? inArray(inboxItems.id, [...only.itemIds]) : undefined,
         typeFilter(types),
       ),
     )
     .returning({ id: inboxItems.id })
   return rows.length
+}
+
+export async function snoozeInboxItem(
+  organizationId: string,
+  recipientUserId: string,
+  itemId: string,
+  until: Date,
+  types: InboxTypeScope,
+): Promise<boolean> {
+  const rows = await getDb()
+    .update(inboxItems)
+    .set({ snoozedUntil: until, readAt: sql`coalesce(${inboxItems.readAt}, now())`, count: 0 })
+    .where(
+      and(
+        eq(inboxItems.organizationId, organizationId),
+        eq(inboxItems.recipientUserId, recipientUserId),
+        eq(inboxItems.id, itemId),
+        isNotTrue(isIn('done')),
+        typeFilter(types),
+      ),
+    )
+    .returning({ id: inboxItems.id })
+  return rows.length > 0
+}
+
+export async function unsnoozeInboxItem(
+  organizationId: string,
+  recipientUserId: string,
+  itemId: string,
+  types: InboxTypeScope,
+): Promise<boolean> {
+  const rows = await getDb()
+    .update(inboxItems)
+    .set({ snoozedUntil: null })
+    .where(
+      and(
+        eq(inboxItems.organizationId, organizationId),
+        eq(inboxItems.recipientUserId, recipientUserId),
+        eq(inboxItems.id, itemId),
+        gt(inboxItems.snoozedUntil, sql`now()`),
+        typeFilter(types),
+      ),
+    )
+    .returning({ id: inboxItems.id })
+  return rows.length > 0
+}
+
+/** The postponed item is due again: it comes back as new. Null when it was postponed anew, brought back or finished. */
+export async function returnSnoozedItem(
+  organizationId: string,
+  recipientUserId: string,
+  itemId: string,
+  until: Date,
+): Promise<InboxItem | null> {
+  const [row] = await getDb()
+    .update(inboxItems)
+    .set({ snoozedUntil: null, readAt: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(inboxItems.organizationId, organizationId),
+        eq(inboxItems.recipientUserId, recipientUserId),
+        eq(inboxItems.id, itemId),
+        atInstant(inboxItems.snoozedUntil, until),
+        isNull(inboxItems.archivedAt),
+        isNull(inboxItems.resolvedAt),
+        isNull(inboxItems.inertAt),
+      ),
+    )
+    .returning()
+  return row ? canonicalItem(row) : null
 }
 
 export async function unarchiveInboxItemsArchivedAt(

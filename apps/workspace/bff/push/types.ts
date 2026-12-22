@@ -39,6 +39,12 @@ export type RegisterDeviceResponse = z.infer<typeof registerDeviceResponseSchema
 
 export const pushPreferencesResponseSchema = z.object({
   preferences: z.object({
+    inbox: z.object({
+      results: z.boolean(),
+      access: z.boolean(),
+      activity: z.boolean(),
+      office: z.boolean(),
+    }),
     showContent: z.boolean(),
     categories: z.object({
       requests: z.boolean(),

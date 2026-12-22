@@ -10,6 +10,7 @@ import {
   openRecipientsOfGroup,
   reopenItemsAnchoredOn,
   resolveInboxItemsForTargets,
+  resolveItemsOfMatter,
   resolveOpenItemsAnchoredOn,
   resolveOpenItemsOfType,
   retractOccurrenceAnchoredOn,
@@ -50,6 +51,10 @@ export async function reopenInboxItemsAnchoredOn(input: Parameters<typeof reopen
 
 export async function resolveInboxItemsOfType(input: OpenItemsOfType): Promise<number> {
   return nudgeInbox(await resolveOpenItemsOfType(input))
+}
+
+export async function resolveInboxItemsOfMatter(input: Parameters<typeof resolveItemsOfMatter>[0]): Promise<number> {
+  return nudgeInbox(await resolveItemsOfMatter(input))
 }
 
 export async function nudgeInbox(recipients: readonly string[]): Promise<number> {

@@ -10,6 +10,7 @@ export function pushFixture(overrides: Partial<UsePushNotificationsResult> = {})
     devices: [],
     thisDeviceId: null,
     preferences: DEFAULT_PUSH_PREFERENCES,
+    preferencesKnown: true,
     busy: false,
     error: null,
     enable: noop,

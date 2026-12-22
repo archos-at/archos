@@ -9,9 +9,11 @@ export function encodeInboxCursor(cursor: InboxCursor): string {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+const LISTED_KEY = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}\.\d{6})?$/
+
 export function decodeInboxCursor(cursor: string): InboxCursor {
   const [micros, id, due, ...rest] = Buffer.from(cursor, 'base64url').toString('utf8').split('|')
-  if (rest.length > 0 || !id || !UUID.test(id) || !micros || !/^\d{1,19}$/.test(micros) || (due !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(due))) {
+  if (rest.length > 0 || !id || !UUID.test(id) || !micros || !/^\d{1,19}$/.test(micros) || (due !== undefined && !LISTED_KEY.test(due))) {
     throw new BadRequestError('Invalid inbox cursor')
   }
   return { micros, id, ...(due !== undefined && { due }) }

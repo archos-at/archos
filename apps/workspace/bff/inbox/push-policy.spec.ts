@@ -5,10 +5,17 @@ import { describe, expect, it } from 'vitest'
 import {
   applyPushPreferencesPatch,
   DEFAULT_PUSH_PREFERENCES,
+  INBOX_RULES,
+  inboxRuleOf,
+  inboxRulePatch,
+  isMutable,
+  NOTHING_ARRIVES,
+  PUSH_CATEGORIES,
   PUSH_CATEGORY_DEFAULTS,
   resolvePushPreferences,
 } from './push-categories'
-import { isPushStillDue, isPushWanted, pushCategoryOf, pushPolicyFor, PUSH_TTL_SECONDS } from './push-policy'
+import { INBOX_TYPE_DEFINITIONS } from './registry'
+import { arrivesInInbox, isPushStillDue, isPushWanted, pushCategoryOf, pushPolicyFor, PUSH_TTL_SECONDS } from './push-policy'
 
 const unread = { readAt: null, archivedAt: null, resolvedAt: null, inertAt: null }
 
@@ -71,5 +78,25 @@ describe('an item stops being news when the person dealt with it', () => {
 
   it.each(['readAt', 'archivedAt', 'resolvedAt', 'inertAt'] as const)('is not due once %s is set', (field) => {
     expect(isPushStillDue({ ...unread, type: 'mention.requested', [field]: new Date() })).toBe(false)
+  })
+})
+
+describe('the rule for one kind', () => {
+  it('reads back as it was set, and touches no other kind', () => {
+    for (const category of PUSH_CATEGORIES) {
+      for (const rule of INBOX_RULES.filter((one) => one !== 'off' || isMutable(category))) {
+        const next = applyPushPreferencesPatch(DEFAULT_PUSH_PREFERENCES, inboxRulePatch(category, rule))
+        expect(inboxRuleOf(next, category), `${category} ${rule}`).toBe(rule)
+        for (const other of PUSH_CATEGORIES.filter((one) => one !== category)) expect(inboxRuleOf(next, other)).toBe(inboxRuleOf(DEFAULT_PUSH_PREFERENCES, other))
+      }
+    }
+  })
+
+  it('never keeps out what asks for something', () => {
+    for (const [type, definition] of Object.entries(INBOX_TYPE_DEFINITIONS)) {
+      if (definition.actionable) expect(arrivesInInbox(type, NOTHING_ARRIVES), type).toBe(true)
+    }
+    expect(arrivesInInbox('conversation.activity', NOTHING_ARRIVES)).toBe(false)
+    expect(arrivesInInbox('conversation.activity', DEFAULT_PUSH_PREFERENCES)).toBe(true)
   })
 })
