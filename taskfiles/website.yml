@@ -27,7 +27,7 @@ tasks:
       - task: website:check
       - task: website:test
       - task: website:build
-      - node --test scripts/check_brand_rules.test.mjs
+      - node --test scripts/check_brand_rules.test.mjs scripts/chromium.test.mjs
       - bun scripts/check_brand_rules.mjs --require-build
       - task: website:routes
       - task: website:a11y
@@ -51,7 +51,7 @@ tasks:
     desc: axe-core WCAG 2.2 AA over every built page, DE and EN (needs a build and Playwright's Chromium)
     dir: '{{.WEBSITE}}'
     cmds:
-      - bunx playwright install chromium
+      - bunx playwright install chromium || node ../../scripts/chromium.mjs
       - bun run check:a11y
 
   website:capture:

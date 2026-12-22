@@ -73,8 +73,7 @@ It checks what a bare `next dev` fails on later, and stops with the fix: no
 `node_modules` in a fresh worktree, too little free disk for Turbopack's cache
 (ENOSPC, then every page 500), and the `agentUpgrade: false` that keeps
 `next dev` from exiting under an agent. No `.env.local` is needed: under
-`next dev`, `next.config.ts` fills placeholder AuthKit settings when none are set. Each failure and its string:
-[gotchas.md](../contributing/gotchas.md#tooling-and-environment).
+`next dev`, `next.config.ts` fills placeholder AuthKit settings when none are set.
 
 Ask the agent-browser skill for its own command reference before you improvise —
 it is version-matched to the installed CLI, where these examples are not:
@@ -141,7 +140,7 @@ image shows the real components under a real `:hover`, `:active` and
 
 ```bash
 cd apps/workspace
-CHROMIUM_PATH=/opt/pw-browsers/chromium node scripts/capture-forced-states.mjs \
+node scripts/capture-forced-states.mjs \
   http://localhost:3311/dev/interaction-states ./states            # add --dark for the dark theme
 ```
 
@@ -154,9 +153,8 @@ keys' state goes to ONE control, the target or the first focusable element of
 the cell that is drawn: forced on the cell, the capture showed a square frame
 round the cell and not the control's ring, and forced on everything inside,
 every glyph of a button drew its own outline (both seen 2026-11-11, and the
-first was published as the product's focus ring before it was noticed). The script uses `playwright-core` and needs
-`CHROMIUM_PATH` wherever Playwright has no browser of its own, which is every
-cloud session.
+first was published as the product's focus ring before it was noticed). `scripts/chromium.mjs` finds the browser
+for this script and every other one here; `CHROMIUM_PATH` names another.
 
 A change to how any control answers the pointer is checked on that page, and a
 new kind of control gets a row there: it is where a button that answers with a

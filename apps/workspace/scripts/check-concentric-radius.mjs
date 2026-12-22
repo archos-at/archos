@@ -415,11 +415,12 @@ const measureRenderedNestings = ({ unevenSides }) => {
 
 async function checkRendered(args) {
   const { chromium } = await import('playwright-core')
+  const { chromiumPath } = await import('../../../scripts/chromium.mjs')
   const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
   const named = args.filter((arg) => !arg.startsWith('--'))
   const routes = named.length > 0 ? named : fs.readdirSync(path.join(UI_ROOT, 'app/dev'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_')).map((entry) => `/dev/${entry.name}`)
-  const browser = await chromium.launch({ executablePath: option('chrome') })
+  const browser = await chromium.launch({ executablePath: chromiumPath({ named: option('chrome'), own: chromium.executablePath() }) })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   let total = 0
   let unloaded = 0
