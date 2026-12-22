@@ -20,8 +20,10 @@ function keep(points: readonly IssueOfAnswer[]): void {
   useHandedPoints.setState((state) => ({ byAnswer: { ...state.byAnswer, ...byAnswer } }))
 }
 
-export async function readHandedPoints(projectId: string, conversationId: string): Promise<void> {
-  keep(await listIssuesOfChat(projectId, conversationId))
+export async function readHandedPoints(projectId: string, conversationId: string): Promise<readonly IssueOfAnswer[]> {
+  const points = await listIssuesOfChat(projectId, conversationId)
+  keep(points)
+  return points
 }
 
 export function notePointHandedOver(point: IssueOfAnswer): void {

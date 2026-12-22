@@ -6,7 +6,7 @@ import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { isUuid } from '@/lib/ids'
 import type { DueRange } from '@/lib/annotations/project-repository'
-import { MAX_OPEN_PROJECT_ISSUES, MAX_REPLIES_PER_ISSUE, type ProjectIssueStatus } from './vocabulary'
+import { MAX_OPEN_PROJECT_ISSUES, MAX_REPLIES_PER_ISSUE, sameIssueText, type ProjectIssueStatus } from './vocabulary'
 import type { HandedAnswer } from './wire'
 
 export class TooManyOpenIssuesError extends Error {}
@@ -28,11 +28,22 @@ export async function insertProjectIssue(values: NewProjectIssue, { again }: { a
         .select({
           highest: max(projectIssues.number),
           open: count(sql`CASE WHEN ${projectIssues.status} = 'open' THEN 1 END`),
-          ofThisAnswer: count(sql`CASE WHEN ${projectIssues.answerMessageId} = ${values.answerMessageId}::uuid THEN 1 END`),
         })
         .from(projectIssues)
         .where(and(eq(projectIssues.organizationId, organizationId), eq(projectIssues.projectId, projectId)))
-      if (!again && Number(taken?.ofThisAnswer ?? 0) > 0) throw new AnswerAlreadyHandedOverError()
+      if (!again) {
+        const ofThisAnswer = await tx
+          .select({ body: projectIssues.body })
+          .from(projectIssues)
+          .where(
+            and(
+              eq(projectIssues.organizationId, organizationId),
+              eq(projectIssues.projectId, projectId),
+              eq(projectIssues.answerMessageId, values.answerMessageId)
+            )
+          )
+        if (ofThisAnswer.some((issue) => sameIssueText(issue.body, values.body))) throw new AnswerAlreadyHandedOverError()
+      }
       if (Number(taken?.open ?? 0) >= MAX_OPEN_PROJECT_ISSUES) throw new TooManyOpenIssuesError()
       const [row] = await tx
         .insert(projectIssues)

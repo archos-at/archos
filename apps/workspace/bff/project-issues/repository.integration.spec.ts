@@ -66,11 +66,20 @@ describe.skipIf(!url)('project issues against live Postgres', () => {
     expect(rows.map((row) => row.number).sort()).toEqual([1, 2, 3])
   })
 
-  it('refuses the same answer a second time unless it is meant', async () => {
+  it('refuses the same text of an answer a second time unless it is meant, and takes another finding of it', async () => {
     await expect(handOver('a', null, false)).rejects.toBeInstanceOf(repo.AnswerAlreadyHandedOverError)
     const ofChat = await as(COLLEAGUE, () => repo.listIssuesOfConversation(ORG, projectId, CHAT))
     expect(ofChat.map((row) => [row.number, row.answerMessageId])).toEqual([[1, ANSWER], [2, ANSWER], [3, ANSWER]])
     expect(await as(COLLEAGUE, () => repo.listIssuesOfConversation(OTHER_ORG, projectId, CHAT), OTHER_ORG)).toEqual([])
+  })
+
+  it('sees through line breaks and spaces, and lets only one of two people send the same finding at once', async () => {
+    const both = await Promise.allSettled([handOver('Tür zu schmal', null, false), handOver('  Tür\n zu   schmal ', null, false)])
+    expect(both.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const kept = await as(OWNER, () => repo.listIssuesOfConversation(ORG, projectId, CHAT))
+    const [added] = kept.slice(-1)
+    await as(OWNER, () => db.execute(sql`delete from project_issues where id = ${added.id}::uuid`))
+    expect(kept).toHaveLength(4)
   })
 
   it('keeps replies in order, for this office only, and drops them with the issue', async () => {

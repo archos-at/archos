@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { calendarDaySchema } from '@/lib/calendar-day'
 import { MAX_ISSUE_BODY, PROJECT_ISSUE_STATUSES } from './vocabulary'
 
-export { ISSUE_REFUSAL, MAX_ISSUE_BODY, MAX_OPEN_PROJECT_ISSUES, PROJECT_ISSUE_STATUSES, type ProjectIssueStatus } from './vocabulary'
+export { ISSUE_REFUSAL, MAX_ISSUE_BODY, MAX_OPEN_PROJECT_ISSUES, PROJECT_ISSUE_STATUSES, sameIssueText, type ProjectIssueStatus } from './vocabulary'
 
 const body = z.string().trim().min(1).max(MAX_ISSUE_BODY)
 const assignee = z.string().trim().min(1).max(128).nullable()
@@ -14,7 +14,7 @@ export const createProjectIssueSchema = z
     body: body.optional().describe('What has to be settled, in the person’s words. Omit for the answer’s first paragraph.'),
     assigneeUserId: assignee.optional().describe('Who is to settle it, from people-list `of: issue-assignees`.'),
     dueOn: calendarDaySchema.nullable().optional().describe('By when, as YYYY-MM-DD.'),
-    again: z.boolean().optional().describe('True to hand over an answer that already became a point, once the person said so.'),
+    again: z.boolean().optional().describe('True to hand over the same text of the same answer once more, after the person said so.'),
   })
   .strict()
 export type CreateProjectIssueRequest = z.infer<typeof createProjectIssueSchema>

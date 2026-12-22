@@ -173,7 +173,7 @@ export async function handOverAnswer(
   }
   const row = await insertProjectIssue(values, { again: input.again === true }).catch((error: unknown) => {
     if (error instanceof AnswerAlreadyHandedOverError) {
-      throw new ConflictError('This answer already became an open point. Ask the person, then send `again: true` to hand it over once more.', {
+      throw new ConflictError('This text of this answer is already an open point. Ask the person, then send `again: true` to hand it over once more. Another finding of the same answer needs its own `body`.', {
         reason: ISSUE_REFUSAL.alreadyHandedOver,
       })
     }

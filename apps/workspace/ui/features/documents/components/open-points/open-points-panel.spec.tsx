@@ -194,11 +194,12 @@ describe('OpenPointsPanel', () => {
       createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
     }
     const list = { marks: [], issues: [issue], nextCursor: null }
+    let replyFails = false
     const said = (id: string, body: string, createdByName: string) => ({ id, body, createdBy: createdByName.toLowerCase(), createdByName, byAgent: false, createdAt: issue.createdAt })
     const detail = { issue, canChange: true, replies: [said('r1', 'Welche Tür?', 'Bert')], answer: { content: 'Es sind 43 m.', answeredAt: issue.createdAt, metadata: {} }, answerWithheld: false, chat: null }
     fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
       if (init?.method === 'PATCH') return answer({ issue: { ...issue, status: 'resolved', closedAt: issue.createdAt, closedByName: 'Bert' } })
-      if (path.endsWith('/issues/i1/replies')) return answer({ reply: said('r2', 'Die zum Hof.', 'Anna') }, 201)
+      if (path.endsWith('/issues/i1/replies')) return replyFails ? answer({ error: 'x', code: 'INTERNAL' }, 500) : answer({ reply: said('r2', 'Die zum Hof.', 'Anna') }, 201)
       if (path.endsWith('/issues/i1')) return answer(detail)
       return answer(path.includes('/assignees') ? { people: [], nextCursor: null } : list)
     })
@@ -212,6 +213,15 @@ describe('OpenPointsPanel', () => {
     const thread = screen.getByTestId('issue-replies')
     expect(thread).toHaveTextContent('Welche Tür?')
     await user.type(within(thread).getByRole('textbox'), 'Die zum Hof.')
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
+    expect(within(thread).getByRole('textbox')).toHaveValue('Die zum Hof.')
+
+    replyFails = true
+    await user.click(within(thread).getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() => expect(thread).toHaveTextContent('Could not be sent. Your text is still here.'))
+    expect(within(thread).getByRole('textbox')).toHaveValue('Die zum Hof.')
+    replyFails = false
     await user.click(within(thread).getByRole('button', { name: 'Send' }))
     await vi.waitFor(() => expect(thread).toHaveTextContent(/Welche Tür\?.*Anna.*Die zum Hof\./))
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1/replies', expect.objectContaining({ body: JSON.stringify({ body: 'Die zum Hof.' }) }))

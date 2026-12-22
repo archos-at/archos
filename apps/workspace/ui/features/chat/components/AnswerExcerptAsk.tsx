@@ -48,7 +48,7 @@ export function AnswerExcerptAsk({ conversationId }: { conversationId: string | 
           className="text-foreground gap-1.5 px-2"
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
-            setHanding({ projectId, conversationId, messageId: selected.messageId, text: selected.text })
+            setHanding({ projectId, conversationId, messageId: selected.messageId, text: selected.text, passage: true })
             clear()
           }}
         >
