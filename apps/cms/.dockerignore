@@ -6,6 +6,7 @@ media
 !.env.example
 .git
 *.log
+tests
 *.tsbuildinfo
 Dockerfile
 .dockerignore
