@@ -476,6 +476,10 @@
     "de": "Ein gelöschtes Dokument oder eines, auf das Sie keinen Zugriff mehr haben, sagt das jetzt in der Vorschau, statt einen aussichtslosen neuen Versuch anzubieten. Ein Klick beendet die Frage dazu."
   },
   {
+    "en": "A deleted folder with subfolders can be restored to another place. Before, the restore failed.",
+    "de": "Ein gelöschter Ordner mit Unterordnern kann jetzt an einem anderen Ort wiederhergestellt werden. Bisher ist die Wiederherstellung fehlgeschlagen."
+  },
+  {
     "en": "A design system proposed from your letterhead no longer puts a pale red ground under your highlights when your colour is another: the ground is now a pale tint of your own accent.",
     "de": "Ein anhand Ihres Briefpapiers vorgeschlagenes Designsystem legt keinen hellroten Hintergrund mehr unter Ihre Hervorhebungen, wenn Sie eine andere Akzentfarbe verwenden: Der Hintergrund ist jetzt ein heller Farbton Ihrer Akzentfarbe."
   },
@@ -1140,6 +1144,10 @@
     "de": "Eine neue Fassung eines Plans zeigt direkt auf dem Plan, was sich geändert hat: Ein Chip oben links nennt das Blatt, den Maßstab und die Anzahl der Änderungen oder zeigt „nicht verglichen“ an, wenn sich keine Seite mit der früheren Fassung überlagern ließ; jede Änderung ist dezent markiert, und die Änderungsliste beschreibt sie mit ihrer Position davor und danach."
   },
   {
+    "en": "A new chat keeps what you type while it is still opening. When an answer fails, the message says so in the language of your question instead of always in German.",
+    "de": "Ein neuer Chat speichert Ihre Eingabe, während er noch lädt. Wenn eine Antwort fehlschlägt, erscheint die Meldung in der Sprache Ihrer Frage statt immer auf Deutsch."
+  },
+  {
     "en": "A new chat now appears in „Letzte Chats“ the moment you send its first message, titled by that message's first line in a lighter grey until ARCHOS names it in the same row. You see at once which chat you are in, even before the answer arrives.",
     "de": "Ein neuer Chat erscheint jetzt in „Letzte Chats“, sobald Sie die erste Nachricht senden. Bis ARCHOS ihn in derselben Zeile benennt, wird die erste Zeile dieser Nachricht in hellerem Grau als Titel angezeigt. So sehen Sie sofort, in welchem Chat Sie sich befinden – noch bevor die Antwort eintrifft."
   },
@@ -1576,6 +1584,10 @@
     "de": "Beim Umbenennen in einen Namen, der im Ordner bereits vergeben ist, werden Sie jetzt mit einem Vorschlag aufgefordert, einen anderen Namen zu wählen, statt Auswahlmöglichkeiten anzubieten, die beim Umbenennen nicht verfügbar sind."
   },
   {
+    "en": "A reopened answer shows its sources as they were when it was written: the note about a project in another federal state and which documents a search round found for the first time no longer disappear on a reload.",
+    "de": "Eine erneut geöffnete Antwort zeigt ihre Quellen so an, wie sie beim Verfassen waren: Der Hinweis auf ein Projekt in einem anderen Bundesland und darauf, welche Dokumente ein Suchlauf erstmals gefunden hat, verschwinden nach dem Neuladen nicht mehr."
+  },
+  {
     "en": "A reply that arrived before its first e-mail was filed is now offered the E-Mail-Verlauf that e-mail started, and is appended if you follow it.",
     "de": "Eine Antwort, die eingegangen ist, bevor ihre ursprüngliche E-Mail abgelegt wurde, wird nun im E-Mail-Verlauf angezeigt, den diese E-Mail begonnen hat, und dort angehängt, wenn Sie dem Verlauf folgen."
   },
@@ -1800,6 +1812,10 @@
     "de": "Ein Skill kann jetzt persönlich, für das ganze Büro oder für ein einzelnes Projekt gelten. Sie finden ihn dort, wo er hingehört: Ihren im Profil, den des Büros auf der Seite „Organisation“ und den eines Projekts in dessen Einstellungen. Haben zwei Skills denselben Namen, wird zuerst der des Projekts verwendet, dann Ihr persönlicher und schließlich der des Büros."
   },
   {
+    "en": "A skill packed as a ZIP on a Mac keeps the umlauts of its file names when you import it.",
+    "de": "Ein auf einem Mac als ZIP gepackter Skill behält beim Import die Umlaute in seinen Dateinamen."
+  },
+  {
     "en": "A skill your organization writes may now carry any name; if it shares a name with an offered skill, yours applies.",
     "de": "Ein Skill Ihrer Organisation darf jetzt jeden Namen tragen; heißt er wie ein angebotener Skill, gilt Ihre Fassung."
   },
@@ -1838,6 +1854,10 @@
   {
     "en": "A source that is a reading of a drawing says „Abgelesen, nicht gemessen“ and what was read, instead of a number such as „0,80 (dimension, high)“ and an English „Summary:“ line.",
     "de": "Eine Quelle, bei der ein Wert aus einer Zeichnung abgelesen wird, zeigt „Abgelesen, nicht gemessen“ und den abgelesenen Wert statt einer Zahl wie „0,80 (Maß, hoch)“ sowie einer englischen Zeile „Summary:“."
+  },
+  {
+    "en": "A source under an answer notices at once when its document gets a newer revision, or when its folder is deleted or restored. Until now it showed the old state until the page was loaded again.",
+    "de": "Eine Quelle unter einer Antwort erkennt sofort, wenn ihr Dokument eine neuere Revision erhält oder ihr Ordner gelöscht oder wiederhergestellt wird. Bisher wurde der alte Stand angezeigt, bis die Seite neu geladen wurde."
   },
   {
     "en": "A source under an answer now says its name once, „OIB-Richtlinie 2.1\" rather than „OIB OIB-Richtlinie 2.1\", and shows the whole name wherever the row has room for it.",
@@ -3216,6 +3236,10 @@
     "de": "Die Prüfung des Skills ist jetzt ein Schritt, den Sie vor dem Speichern ausführen. Die Ergebnisse bewerten Sie selbst, und sie verhindern nie das Speichern."
   },
   {
+    "en": "Choosing sources before the first message no longer creates an empty chat. The choice applies to the chat your first message starts.",
+    "de": "Wenn Sie Quellen vor der ersten Nachricht auswählen, wird kein leerer Chat mehr erstellt. Die Auswahl gilt für den Chat, den Sie mit Ihrer ersten Nachricht starten."
+  },
+  {
     "en": "Choosing the passages for an answer is much faster. Before, this step could take ten seconds.",
     "de": "Die Auswahl der Fundstellen für eine Antwort geht deutlich schneller. Bisher konnte dieser Schritt zehn Sekunden dauern."
   },
@@ -3386,6 +3410,10 @@
   {
     "en": "Comparing two versions now shows what changed, line by line: added lines carry a plus and a solid rule, removed lines a minus and a dashed rule. Long unchanged stretches collapse into a gap that shows how many lines it hides.",
     "de": "Wenn Sie zwei Fassungen vergleichen, zeigt Piloti jetzt Zeile für Zeile, was sich geändert hat: Neue Zeilen tragen ein Plus und eine durchgezogene Linie, entfernte ein Minus und eine gestrichelte Linie. Lange unveränderte Stellen klappen zu einer Lücke zusammen, die anzeigt, wie viele Zeilen sie verbirgt."
+  },
+  {
+    "en": "Comparing two versions of a plan could stop part-way while other plans were being read at the same time. It now finishes.",
+    "de": "Der Vergleich zweier Planversionen konnte abbrechen, während gleichzeitig andere Pläne eingelesen wurden. Jetzt wird er vollständig abgeschlossen."
   },
   {
     "en": "Comparison and data tables in chat answers now use normal text size instead of the smallest, and their column headings stand out more clearly.",
@@ -8682,6 +8710,10 @@
   {
     "en": "When an answer finishes without research or after a single lookup, the \"Herleitung\" above it now settles into its final size smoothly, so the answer underneath no longer jumps down at the end.",
     "de": "Wenn eine Antwort ohne Recherche oder nach einer einzigen Suche fertig wird, nimmt die Herleitung darüber jetzt fließend ihre endgültige Größe an, sodass die darunterliegende Antwort am Ende nicht mehr nach unten springt."
+  },
+  {
+    "en": "When an answer finishes, other answers being written at the same moment no longer pause while it is saved.",
+    "de": "Sobald eine Antwort fertig ist, werden andere gleichzeitig verfasste Antworten während des Speicherns nicht mehr pausiert."
   },
   {
     "en": "When an answer names a file, such as „Beginnen Sie mit pd8280-2.pdf“, the name is now a link that opens the document beside the answer, in running text and in tables alike.",

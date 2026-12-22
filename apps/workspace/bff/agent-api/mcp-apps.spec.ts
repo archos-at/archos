@@ -13,7 +13,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     readFile: vi.fn(async (path: unknown, ...rest: unknown[]) =>
-      String(path).endsWith('mcp-app-views/proposal-card.html') ? VIEW_HTML : (actual.readFile as (...args: unknown[]) => unknown)(path, ...rest),
+      /mcp-app-views\/[a-z-]+\.html$/.test(String(path)) ? VIEW_HTML : (actual.readFile as (...args: unknown[]) => unknown)(path, ...rest),
     ),
   }
 })
@@ -40,14 +40,15 @@ import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { getProposal } from '@/lib/proposals/service'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { proposalResponseSchema } from '@/lib/proposals/types'
-import { APP_TOOLS, PROPOSAL_CARD_URI } from './catalog/app-views'
+import { APP_TOOLS, APP_VIEWS, FILE_DROP_URI, operationInputOf, PROPOSAL_CARD_URI, type AppTool, type AppView } from './catalog/app-views'
 import { callOperation } from './dispatch'
 import { isAppToolFor } from './exposure'
 import { createAgentDoorHandler } from './mcp-server'
-import { VIEW_UI_META, declaresMcpApps, runAppTool } from './mcp-apps'
+import { VIEW_UI_META, declaresMcpApps, runAppTool, uiMetaOf } from './mcp-apps'
 import type { AgentPrincipal } from './principal'
 import { readGateFor } from './read-gate'
 import { recordOperationCalled } from './telemetry'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const session = {
@@ -59,7 +60,7 @@ const session = {
   organizationMembershipId: 'om_1',
   role: 'member' as const,
   permissions: [],
-  featureFlags: null,
+  featureFlags: Object.values(FEATURE_FLAGS),
 }
 const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'client_claude', scopes: [], session }
 const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
@@ -91,6 +92,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  vi.stubEnv('REQUIRE_AUTH', 'true')
   vi.mocked(callOperation).mockReset().mockResolvedValue({ status: 200, ok: true, body: { proposal: proposal('proposed') } })
   vi.mocked(recordOperationCalled).mockReset()
 })
@@ -197,6 +199,112 @@ describe('the proposal card resource', () => {
   })
 })
 
+describe('every view', () => {
+  it('loads and reaches nothing, but for the file drop, which reaches this app alone', () => {
+    for (const view of APP_VIEWS as readonly AppView[]) {
+      const { csp } = uiMetaOf(view, 'https://app.example.test')
+      expect(csp, view.name).toEqual({ ...VIEW_UI_META.csp, connectDomains: view.uri === FILE_DROP_URI ? ['https://app.example.test'] : [] })
+    }
+  })
+
+  it('is linked from the operations it draws, each its own tool for a host that renders it', async () => {
+    const listed = await tools(outside)
+    for (const view of APP_VIEWS) {
+      for (const name of view.drawsResultOf) {
+        const tool = listed.find((one) => one.name === name)
+        expect(tool && getToolUiResourceUri(tool), name).toBe(view.uri)
+        expect(tool?.description, name).toContain(view.toolNote)
+      }
+    }
+  })
+})
+
+describe('the tool a view draws', () => {
+  const ID = '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c'
+  const params = { id: ID }
+  const asks = {
+    'proposal-get': { params },
+    'proposal-list': { query: { projectId: ID } },
+    'document-revision-compare': { params, body: { older: ID, page: 1 } },
+    'agent-ask-get': { params },
+    'passage-check': { body: { quotes: [{ documentId: ID, page: 1, quote: 'mindestens 1,20 m' }] } },
+    'project-annotation-list': { params },
+    'project-folder-list': { params },
+    'bim-model-query': { params: { modelId: ID }, body: { op: 'schedule' } },
+    'document-measure': { params, body: { page: 1, operation: 'rooms_detected' } },
+  } satisfies Record<Exclude<(typeof APP_VIEWS)[number]['drawsResultOf'][number], 'dxf-measure'>, object>
+
+  it.each(Object.entries(asks))('%s runs its own route under the name the host calls', async (name, input) => {
+    vi.mocked(callOperation).mockClear()
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
+    const answer = await callTool(outside, name, input as Record<string, unknown>)
+    expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name), JSON.stringify(answer.content)).toEqual([name])
+  })
+})
+
+describe('a view of something the office has not switched on', () => {
+  it('offers neither the tool nor the buttons that need it', async () => {
+    const names = (await tools({ ...outside, session: { ...session, featureFlags: [] } })).map((tool) => tool.name)
+    for (const name of ['document-measure', 'plan-measure-keep-rooms']) expect(names, name).not.toContain(name)
+    expect(names).toContain('document-revision-compare')
+  })
+})
+
+describe('what a button sends', () => {
+  const DOC = '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c'
+  const inputOf = (name: string, args: Record<string, unknown>) => operationInputOf(APP_TOOLS.find((tool) => tool.name === name) as AppTool, args)
+
+  it('lands where the operation reads it', () => {
+    expect(inputOf('plan-compare-page', { id: DOC, page: 3, longSide: 4000 })).toEqual({ params: { id: DOC, page: '3' }, query: { longSide: 4000 } })
+    expect(inputOf('open-points-update', { documentId: DOC, id: 'a-1', status: 'resolved', expectedStatus: 'open', note: 'Done.' })).toEqual({
+      params: { id: DOC, annotationId: 'a-1' },
+      body: { status: 'resolved', expectedStatus: 'open', note: 'Done.' },
+    })
+    expect(inputOf('file-drop-file', { projectId: 'p-1', stagedFileId: 's-1', name: 'EG.pdf' })).toEqual({
+      body: { fields: { projectId: 'p-1', stagedFileId: 's-1', name: 'EG.pdf' } },
+    })
+    expect(inputOf('proposal-card-apply', { id: DOC })).toEqual({ params: { id: DOC }, body: {} })
+  })
+
+  it('is taken by the operation: every button reaches the dispatcher', async () => {
+    const PROJECT = '3d1c2f7a-5b8e-4c1d-9f20-6a7b8c9d0e1f'
+    const presses = {
+      'proposal-card-apply': { id: DOC },
+      'proposal-card-dismiss': { id: DOC },
+      'plan-compare-page': { id: DOC, page: 1 },
+      'answer-evidence-page': { id: DOC, page: 1 },
+      'answer-evidence-place': { quotes: [{ documentId: DOC, page: 1, quote: 'mindestens 1,20 m' }] },
+      'plan-compare-point': { documentId: DOC, page: 1, shape: 'region', x: 0.1, y: 0.1, w: 0.2, h: 0.2, body: 'Neue Wand', proposed: false },
+      'plan-measure-page': { id: DOC, page: 1 },
+      'plan-measure-keep': { documentId: DOC, page: 1, shape: 'line', x: 0.1, y: 0.2, points: [[0.1, 0.2], [0.3, 0.2]], body: 'Lichte Breite', kind: 'hint', proposed: false },
+      'plan-measure-keep-rooms': { documentId: DOC, page: 1, versionId: PROJECT, rooms: [{ index: 0, at: [0.2, 0.3], body: 'Bad' }] },
+      'model-view-shape': { modelId: DOC, part: 1 },
+      'model-view-element': { modelId: DOC, op: 'element', globalId: '3vB2YO$MX4xv5uCqZZG05x' },
+      'open-points-page': { id: DOC, page: 1 },
+      'open-points-update': { documentId: DOC, id: PROJECT, status: 'resolved', expectedStatus: 'open', note: 'Done.' },
+      'file-drop-link': { name: 'EG.pdf', size: 12 },
+      'file-drop-file': { projectId: PROJECT, stagedFileId: DOC, name: 'EG.pdf', onConflict: 'keep_both' },
+    } satisfies Record<(typeof APP_TOOLS)[number]['name'], object>
+    for (const tool of APP_TOOLS) {
+      vi.mocked(callOperation).mockClear()
+      await callTool(outside, tool.name, presses[tool.name])
+      expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name), tool.name).toEqual([tool.operation])
+    }
+  })
+
+  it('records a press on a write alone: drawing a page decides nothing', async () => {
+    await callTool(outside, 'plan-compare-page', { id: DOC, page: 1 })
+    expect(vi.mocked(recordOperationCalled).mock.calls[0]?.[0]).not.toHaveProperty('decisionSource')
+  })
+
+  it('answers a refusal’s details, so a taken name can be put to the person', async () => {
+    const details = { reason: 'name_conflict', name: 'EG.pdf' }
+    vi.mocked(callOperation).mockResolvedValueOnce({ status: 409, ok: false, body: { error: 'Taken', code: 'CONFLICT', details } })
+    const answer = await callTool(outside, 'file-drop-file', { projectId: DOC, stagedFileId: DOC, name: 'EG.pdf' })
+    expect(answer).toMatchObject({ isError: true, structuredContent: { status: 409, details } })
+  })
+})
+
 describe('the tool that draws it', () => {
   it('is no view for the in-product agent: its proposal-get links to nothing', async () => {
     const get = (await tools(inProduct)).find((tool) => tool.name === 'proposal-get')
@@ -211,11 +319,11 @@ describe('the card’s buttons, app-only tools', () => {
       const entry = listed.find((candidate) => candidate.name === tool.name)
       expect(entry, tool.name).toBeDefined()
       expect(isToolVisibilityAppOnly(entry as Listed), tool.name).toBe(true)
-      expect(getToolUiResourceUri(entry as Listed), tool.name).toBe(PROPOSAL_CARD_URI)
+      expect(getToolUiResourceUri(entry as Listed), tool.name).toBe(tool.view)
     }
     const shown = modelTools(listed).map((tool) => tool.name)
     for (const tool of APP_TOOLS) expect(shown).not.toContain(tool.name)
-    expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', 'proposal-get'])
+    expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', ...APP_VIEWS.flatMap((view) => view.drawsResultOf)])
   })
 
   it('are not names the model can find or run through the catalog', async () => {

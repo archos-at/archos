@@ -12,6 +12,7 @@ from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
 from agent.common.stored_file import DOCUMENT_FILE_PATH
 from agent.common.tool_facts import collecting_facts
+from agent.tools.door_records import recording_door_records
 from agent.tools.drawings import register
 from agent.tools.drawings import source
 from agent.tools.drawings.register import DxfMeasureInput
@@ -179,3 +180,12 @@ async def test_the_drawing_is_read_from_the_file_service_as_the_turns_office(sto
     assert (asked.route, asked.path) == ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
     assert asked.headers["x-organization-id"] == "org_stand_in"
     assert store.off_contract == []
+
+
+async def test_an_answer_hands_the_door_the_plan_a_view_draws_and_a_refusal_none(store: StandIn) -> None:
+    with recording_door_records() as recorded:
+        await _run(operation="buildable", parcel="123/4", setback_m=3)
+        assert recorded.records()["plan"]["buildable"]["areaM2"] == 476.0
+    with recording_door_records() as recorded:
+        await _run(operation="parcel", parcel="999")
+        assert "plan" not in recorded.records()

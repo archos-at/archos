@@ -20,6 +20,8 @@ import type { Document } from '@/lib/db/schema/documents'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { buildComplianceBcf, type BcfExport } from './bcf'
+import { partOf } from './model-shape'
+import { modelShape } from './model-shape-store'
 import { modelSourceFile } from './extraction-repository'
 import { attachConfirmations, BIM_RULES, canonicalBimRuleId } from './rules'
 import { ruleBasis } from './rule-basis'
@@ -192,6 +194,16 @@ export async function getModelSource(
   const link = await files.link(session.organizationId, source, { name: document.filename, seconds: MODEL_LINK_SECONDS, inline: true })
   await recordDocumentAccess(session, document, 'model')
   return { url: link.url, filename: document.filename, expiresInSeconds: MODEL_LINK_SECONDS }
+}
+
+/** One part of the model as it is drawn: a caller without the IFC kernel shows the building from these alone. */
+export async function getModelShapePart(session: AuthorizedSession, modelId: string, part: number): Promise<Uint8Array> {
+  const model = await getAccessibleModel(session, modelId)
+  const document = await getAccessibleDocument(session, model.documentId, 'read')
+  const shape = partOf(await modelShape({ modelId: model.id, organizationId: session.organizationId, fileId: fileOf(document) }), part)
+  if (!shape) throw new NotFoundError(`This model has no part ${part} to draw`)
+  if (part === 1) await recordDocumentAccess(session, document, 'model')
+  return shape
 }
 
 async function revisionSiblingIds(

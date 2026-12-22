@@ -1,4 +1,5 @@
 import 'server-only'
+import { drawnCardsOf } from '@/shared/cards/drawn-cards'
 import { randomUUID } from 'node:crypto'
 import { ConflictError, ForbiddenError, isAuthzRefusal, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -32,6 +33,7 @@ import { resolveTurnContext, TurnBudgetExhaustedError } from '@/lib/turns/turn-c
 import { socketTurnHeaders } from '@/lib/turns/turn-headers.js'
 import { projectValuesFor } from '@/lib/conversations/messages-for-agent'
 import { answerEvidence } from './answer-evidence'
+import { licensedCopiesForAgent } from '@/lib/base-knowledge/door-guard'
 import { citationStylesFor } from '@/lib/citations/style'
 import { answerTextForAgent } from './answer-text'
 import {
@@ -48,6 +50,7 @@ import {
   ASK_WAIT_SECONDS,
   DEFAULT_ASK_MAX_SECONDS,
   isTerminalAskState,
+  type AskAnswerEvidence,
   type AskView,
   type CreateAskRequest,
 } from './ask-wire'
@@ -271,6 +274,17 @@ export async function endLostAsks(now: Date = new Date()): Promise<number> {
   return ended
 }
 
+/** A licensed copy's own words stay in the office; its place, and that it was cited, do not. */
+async function withoutLicensedQuotes(session: AuthorizedSession, evidence: AskAnswerEvidence): Promise<AskAnswerEvidence> {
+  const quoted = evidence.sources?.flatMap(({ quote, storedDocumentId }) => (quote && storedDocumentId ? [storedDocumentId] : [])) ?? []
+  if (quoted.length === 0) return evidence
+  const licensed = await licensedCopiesForAgent(session, quoted)
+  return {
+    ...evidence,
+    sources: evidence.sources?.map(({ quote, ...source }) => (quote && !licensed.has(source.storedDocumentId ?? '') ? { ...source, quote } : source)),
+  }
+}
+
 async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<AskView> {
   const conversation = await findConversationInOrg(row.conversationId, row.organizationId)
   if (conversation?.projectId) await requireProjectAccess(session, conversation.projectId, 'project:view', { unavailableWhenUnread: true })
@@ -281,20 +295,24 @@ async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<Ask
     const message = await findMessageInConversation(row.conversationId, messageId)
     if (message) {
       const styles = (await citationStylesFor(row.organizationId)) ?? undefined
-      const evidence = answerEvidence(message, {
-        conversationId: row.conversationId,
-        projectId: conversation?.projectId ?? null,
-        origin: configuredAppOrigin(),
-        styles,
-      })
+      const evidence = await withoutLicensedQuotes(
+        session,
+        answerEvidence(message, {
+          conversationId: row.conversationId,
+          projectId: conversation?.projectId ?? null,
+          origin: configuredAppOrigin(),
+          styles,
+        }),
+      )
       const projectValue = await projectValuesFor(message.content, conversation?.projectId ?? null, row.organizationId)
+      const drawnCards = drawnCardsOf(cardsOf(message.metadata))
       answer = { messageId, text: answerTextForAgent(message.content, {
           projectValue,
           cards: cardsOf(message.metadata),
           citations: citationsOf(message.metadata),
           answeredAt: message.createdAt,
           styles,
-        }), ...evidence }
+        }), ...evidence, ...(drawnCards.length > 0 ? { drawnCards } : {}) }
     }
   }
   return {
