@@ -29,12 +29,15 @@ import { DesignSystemBasics } from './design-system-basics'
 import { DesignSystemMore } from './design-system-more'
 import { DesignSystemSamplePage } from './design-system-sample-page'
 import { DesignSystemPreview } from './design-system-preview'
+import { DesignInChat } from './design-in-chat'
 
 export interface DesignSystemEditorProps {
   /** Omit for the office's own; a project's own otherwise. */
   projectId?: string
   /** `org:design-systems:manage` for the office's, `project:manage` for a project's. */
   canManage: boolean
+  /** Whether the agent can design here: it works from the office-look skill, so the office needs skills. */
+  designsInChat: boolean
 }
 
 interface Draft {
@@ -50,7 +53,7 @@ function draftOf(detail: DesignSystemDetail): Draft {
   return { design: structuredClone(detail.design), readme: detail.readme ?? '' }
 }
 
-export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorProps): JSX.Element {
+export function DesignSystemEditor({ projectId, canManage, designsInChat }: DesignSystemEditorProps): JSX.Element {
   const t = useTranslations(designSystemsCopy)
   const [resolved, setResolved] = useState<ResolvedDesignSystem | null>(null)
   const [detail, setDetail] = useState<DesignSystemDetail | null>(null)
@@ -173,6 +176,8 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
 
   return (
     <div className="flex flex-col gap-6" data-testid="design-system-editor">
+      {canManage && designsInChat ? <DesignInChat projectId={projectId} own={own} /> : null}
+
       {!own ? (
         <Card>
           <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -182,6 +187,7 @@ export function DesignSystemEditor({ projectId, canManage }: DesignSystemEditorP
             {canManage ? (
               <BusyButton
                 data-attr="appearance-system-create"
+                variant="secondary"
                 busy={busy === 'create'}
                 busyLabel={t('inUse.creating')}
                 onClick={() => void create()}

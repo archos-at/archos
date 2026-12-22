@@ -60,10 +60,10 @@ function office(
   return calls
 }
 
-const renderEditor = (props: { canManage: boolean; projectId?: string }) =>
+const renderEditor = (props: { canManage: boolean; projectId?: string; designsInChat?: boolean }) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
-      <DesignSystemEditor {...props} />
+      <DesignSystemEditor designsInChat {...props} />
     </I18nProvider>
   )
 
@@ -163,9 +163,48 @@ describe('DesignSystemEditor', () => {
     renderEditor({ canManage: true })
     expect(await screen.findByText(/Standard-Erscheinungsbild/)).toBeTruthy()
     expect(textRow().hasAttribute('readonly')).toBe(true)
-    await userEvent.click(screen.getByRole('button', { name: 'Eigenes Erscheinungsbild anlegen' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Von Hand anlegen' }))
     await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true))
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ from: 'platform-default' })
+  })
+
+  it('sends a manager to a new chat with the request written, the office’s and a project’s each to its own', async () => {
+    office('platform')
+    const { unmount } = renderEditor({ canManage: true })
+    const link = async (name: string) =>
+      new URL((await screen.findByRole('link', { name })).getAttribute('href') ?? '', 'https://grid.test')
+    const fresh = await link('Im Chat gestalten')
+    expect(fresh.pathname).toBe('/app/personal/chat')
+    expect(fresh.searchParams.get('new')).toBe('1')
+    expect(fresh.searchParams.get('ask')).toMatch(/^Gestalte das Erscheinungsbild unseres Büros/)
+    unmount()
+
+    office('organization')
+    renderEditor({ canManage: true, projectId: PROJECT })
+    const project = await link('Im Chat gestalten')
+    expect(project.pathname).toBe(`/app/projects/${PROJECT}/chat`)
+    expect(project.searchParams.get('ask')).toMatch(/^Gestalte ein eigenes Erscheinungsbild für dieses Projekt/)
+  })
+
+  it('asks for a change where the office already has its own, and offers a reader no chat', async () => {
+    office('organization')
+    const { unmount } = renderEditor({ canManage: true })
+    const link = await screen.findByRole('link', { name: 'Im Chat ändern' })
+    expect(new URL(link.getAttribute('href') ?? '', 'https://grid.test').searchParams.get('ask')).toMatch(
+      /^Überarbeite das Erscheinungsbild unseres Büros/
+    )
+    unmount()
+    office('organization')
+    renderEditor({ canManage: false })
+    await screen.findByDisplayValue('Büro Berger')
+    expect(screen.queryByTestId('design-in-chat')).toBeNull()
+  })
+
+  it('offers no chat to an office whose agent works without skills', async () => {
+    office('organization')
+    renderEditor({ canManage: true, designsInChat: false })
+    await screen.findByDisplayValue('Büro Berger')
+    expect(screen.queryByTestId('design-in-chat')).toBeNull()
   })
 
   it('reads a project’s own system through resolve with its projectId', async () => {

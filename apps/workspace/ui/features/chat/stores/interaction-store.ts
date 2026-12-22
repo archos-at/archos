@@ -5,11 +5,14 @@ export type InteractionSlice = {
   pendingInteraction: PendingInteraction | null
   respondToInteractionFn: ((response: string) => void) | null
   setRespondToInteractionFn: (fn: ((response: string) => void) | null) => void
+  filesToAttach: readonly File[]
+  attachFiles: (files: readonly File[]) => void
 }
 
 export const initialInteractionState = {
   pendingInteraction: null as PendingInteraction | null,
   respondToInteractionFn: null as ((response: string) => void) | null,
+  filesToAttach: [] as readonly File[],
 }
 
 export const createInteractionSlice: StateCreator<
@@ -23,4 +26,5 @@ export const createInteractionSlice: StateCreator<
   setRespondToInteractionFn: (fn) => {
     set({ respondToInteractionFn: fn }, false, 'setRespondToInteractionFn')
   },
+  attachFiles: (files) => set({ filesToAttach: files }, false, 'attachFiles'),
 })

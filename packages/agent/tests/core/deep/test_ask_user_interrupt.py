@@ -38,9 +38,8 @@ class TestTheQuestionReachesThePerson:
         values = await run_turn(outer_agent(model, [deep_ask_user_tool]), QUESTION, person=person)
 
         prompt = person.prompts[0]
-        assert prompt.input == "choice"
         assert prompt.text == ASK["question"]
-        assert [option.label for option in prompt.options] == ASK["options"]
+        assert [option.label for option in prompt.questions[0].options] == ASK["options"]
         assert "Castle.ifc" in _reply(values)
         assert values["messages"][-1].content == ANSWER.content
 
@@ -64,7 +63,7 @@ class TestTheQuestionReachesThePerson:
 
         await run_turn(outer_agent(model, [deep_ask_user_tool]), QUESTION, person=person)
 
-        assert [option.label for option in person.prompts[0].options] == ["A.ifc", "B.ifc"]
+        assert [option.label for option in person.prompts[0].questions[0].options] == ["A.ifc", "B.ifc"]
 
 
 class TestAnUnansweredQuestionStaysOpen:
@@ -81,7 +80,7 @@ class TestRefusalsAskNobody:
     async def test_bad_arguments(self):
         for args, expected in (
             ({"question": "Welches?", "options": ["A.ifc"]}, "at least 2 options"),
-            ({"question": "Welches?", "options": [f"{i}.ifc" for i in range(7)]}, "at most 6 options"),
+            ({"question": "Welches?", "options": [f"{i}.ifc" for i in range(7)]}, "at most 6 items"),
             ({"question": "   ", "options": ["A", "B"]}, "empty"),
         ):
             person = Person()
@@ -93,15 +92,6 @@ class TestRefusalsAskNobody:
             )
             assert person.prompts == []
             assert expected in _reply(values)
-
-    async def test_only_one_question_per_turn_across_rounds(self):
-        person = Person("Castle.ifc")
-        model = scripted(_asking("a1"), _asking("a2", question="Und welches Geschoss?", options=["EG", "OG"]), ANSWER)
-
-        values = await run_turn(outer_agent(model, [deep_ask_user_tool]), QUESTION, person=person)
-
-        assert len(person.prompts) == 1
-        assert "already asked the user once this turn" in _reply(values, "a2")
 
     async def test_only_one_of_two_parallel_questions_is_asked(self):
         person = Person("Castle.ifc")

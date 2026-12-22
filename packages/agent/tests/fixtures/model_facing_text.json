@@ -11845,29 +11845,88 @@
     }
   },
   "tool:chat:ask_user": {
-    "description": "Ask the person one multiple-choice question in the middle of your answer, wait for their pick, and continue this same turn with what they chose. They see the question with the options as buttons.\n\nUse it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options that lead to different work: the two IFC models in the project, the three Bundesländer the question could mean, two document versions that both match, or readings of an ambiguous question that need different lookups. If you cannot list the options, this is not the tool.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. One ask_user per turn; a second call returns an instruction to answer with a stated assumption. In a turn an event woke, nobody is watching and it is refused: answer with a stated assumption instead.\n\n`question`: the whole question in the person's language, with its framing sentence; it stands above the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"). The person may also type an answer or decline; you get back what they said and continue from there.",
+    "description": "Ask the person up to 4 multiple-choice questions in the middle of your answer, wait for their answers, and continue this same turn with what they chose. They see one card per question with the options as buttons, can always write their own answer or leave a question to you, and send all answers together.\n\nTwo occasions. A choice only the person can make and no assumption is safe: the two IFC models in the project, two document versions that both match, readings of an ambiguous question that need different lookups. Or a piece of work that is theirs to shape, such as a look, a brief or a concept: then interview them before you start, two to four questions, each option something concrete you would really do, taken from what you read in their files.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. Put everything you need into one call; a second call in the same turn is only for what the answers opened, and a third is refused. In a turn an event woke, nobody is watching and it is refused: answer with a stated assumption instead.\n\nEach of `questions`: `question`, one short sentence in the person's language, without what you found so far, which belongs in your text before the call; `header`, a word or two naming its subject; `options`, 2 to 6, each a `label` of a few words (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"), a `description` of what it leads to where the label does not say it, and `colors`, hex values shown as swatches, on every option that stands for a look or a colour. `multi_select` when several may hold. `takes_file` when a file answers it best, such as their own Word letterhead: they can upload it right there, and the question may then have no options. Never offer \"other\" or \"you decide\" as an option: both are always there.",
     "schema": {
       "properties": {
-        "options": {
-          "anyOf": [
-            {
-              "items": {
+        "questions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "header": {
+                "anyOf": [
+                  {
+                    "maxLength": 24,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "multi_select": {
+                "default": false,
+                "type": "boolean"
+              },
+              "options": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "colors": {
+                      "items": {
+                        "pattern": "^#[0-9a-fA-F]{6}$",
+                        "type": "string"
+                      },
+                      "maxItems": 6,
+                      "type": "array"
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
+                    "label": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "question": {
+                "minLength": 1,
                 "type": "string"
               },
-              "type": "array"
+              "takes_file": {
+                "default": false,
+                "type": "boolean"
+              }
             },
-            {
-              "type": "string"
-            }
-          ]
-        },
-        "question": {
-          "type": "string"
+            "required": [
+              "question"
+            ],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array"
         }
       },
       "required": [
-        "question",
-        "options"
+        "questions"
       ],
       "type": "object"
     }

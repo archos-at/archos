@@ -1,0 +1,257 @@
+'use client'
+
+import { type JSX, type KeyboardEvent, useEffect, useRef } from 'react'
+import { Check, ChevronLeft, ChevronRight, FileUp, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import type { StoredQuestion, StoredQuestionOption } from '@/lib/conversations/message-prompt'
+import type { OpenQuestions } from '../hooks/use-agent-questions'
+import { answersFromReply } from '../lib/question-reply'
+
+const LOOK_FILES = '.docx,.pptx,.pdf'
+const ANSWERS = '[data-answer]'
+
+interface QuestionPanelProps {
+  questions: OpenQuestions
+  onPick: (option: string) => void
+  onGoTo: (index: number) => void
+  onSkipRest: () => void
+  onFiles: (files: File[]) => void
+}
+
+const typesElsewhere = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]') !== null
+
+/** The agent's open question on top of the composer, whose field takes the answer in the person's own words. */
+export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }: QuestionPanelProps): JSX.Element {
+  const t = useTranslations(chatCopy)
+  const { asked, at, total, draft, files } = questions
+  const answers = useRef<HTMLDivElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const field = document.activeElement
+    const free = field === document.body || (field instanceof HTMLTextAreaElement && field.value === '')
+    if (free && window.matchMedia?.('(pointer: fine)').matches) {
+      answers.current?.querySelector<HTMLElement>(ANSWERS)?.focus({ preventScroll: true })
+    }
+  }, [questions.id, at])
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+      if (!/^[1-9]$/.test(event.key) || typesElsewhere(event.target)) return
+      const answer = answers.current?.querySelectorAll<HTMLElement>(ANSWERS)[Number(event.key) - 1]
+      if (!answer) return
+      event.preventDefault()
+      answer.click()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const walk = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const rows = Array.from(answers.current?.querySelectorAll<HTMLElement>(ANSWERS) ?? [])
+    const row = rows[rows.indexOf(document.activeElement as HTMLElement) + (event.key === 'ArrowDown' ? 1 : -1)]
+    if (!row) return
+    event.preventDefault()
+    row.focus()
+  }
+
+  return (
+    <section
+      aria-label={t('agentPrompt.needsInput')}
+      data-testid="agent-questions"
+      className="border-border -mx-3 -mt-2.5 mb-2 border-b px-2 pt-2 pb-2 @min-[40rem]/chat:-mx-4"
+    >
+      <header className="flex items-start gap-2 pl-2">
+        <div className="min-w-0 flex-1 py-1.5" aria-live="polite">
+          {asked.header ? <p className="text-muted-foreground text-xs">{asked.header}</p> : null}
+          <h3 className="text-sm font-medium text-pretty">{asked.question}</h3>
+        </div>
+        <div className="text-muted-foreground flex shrink-0 items-center">
+          {total > 1 ? (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                data-attr="chat-question-back"
+                aria-label={t('agentPrompt.questions.back')}
+                disabled={at === 0}
+                onClick={() => onGoTo(at - 1)}
+              >
+                <ChevronLeft className="size-4" aria-hidden />
+              </Button>
+              <span className="text-xs tabular-nums">
+                {t('agentPrompt.questions.progress', { current: at + 1, total })}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                data-attr="chat-question-forward"
+                aria-label={t('agentPrompt.questions.next')}
+                disabled={at + 1 === total}
+                onClick={() => onGoTo(at + 1)}
+              >
+                <ChevronRight className="size-4" aria-hidden />
+              </Button>
+            </>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon"
+            data-attr="chat-question-dismiss"
+            aria-label={t('agentPrompt.questions.skipRest')}
+            title={t('agentPrompt.questions.skipRest')}
+            onClick={onSkipRest}
+          >
+            <X className="size-4" aria-hidden />
+          </Button>
+        </div>
+      </header>
+      <div
+        ref={answers}
+        role="group"
+        aria-label={asked.question}
+        onKeyDown={walk}
+        className="max-h-[45dvh] overflow-y-auto overscroll-contain"
+      >
+        {asked.options.map((option, index) => (
+          <AnswerRow
+            key={option.label}
+            place={index + 1}
+            several={asked.multiSelect}
+            picked={draft.picked.includes(option.label)}
+            option={option}
+            onChoose={() => onPick(option.label)}
+          />
+        ))}
+        {asked.takesFile ? (
+          <>
+            <AnswerRow
+              place={asked.options.length + 1}
+              picked={files.length > 0}
+              option={{
+                label: t('agentPrompt.questions.upload'),
+                description: files.join(', ') || t('agentPrompt.questions.uploadHint'),
+              }}
+              icon={<FileUp className="size-3.5" aria-hidden />}
+              onChoose={() => fileInput.current?.click()}
+            />
+            <input
+              ref={fileInput}
+              type="file"
+              hidden
+              aria-label={t('agentPrompt.questions.upload')}
+              accept={LOOK_FILES}
+              multiple
+              onChange={(event) => {
+                const picked = Array.from(event.target.files ?? [])
+                event.target.value = ''
+                if (picked.length > 0) onFiles(picked)
+              }}
+            />
+          </>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+function AnswerRow({
+  place,
+  several = false,
+  picked,
+  option,
+  icon,
+  onChoose,
+}: {
+  place: number
+  several?: boolean
+  picked: boolean
+  option: StoredQuestionOption
+  icon?: JSX.Element
+  onChoose: () => void
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      data-answer
+      data-attr="chat-question-choose"
+      aria-pressed={picked}
+      aria-keyshortcuts={place < 10 ? String(place) : undefined}
+      onClick={onChoose}
+      className={cn(
+        'hover:bg-hover focus-visible:bg-hover focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none! focus-visible:ring-2 focus-visible:ring-inset',
+        picked && 'bg-hover'
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center border text-xs tabular-nums',
+          several ? 'rounded-inline' : 'rounded-md',
+          picked ? 'bg-primary text-primary-foreground border-primary' : 'text-muted-foreground border-border'
+        )}
+      >
+        {picked ? <Check className="size-3.5" /> : (icon ?? (several ? null : place))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm">{option.label}</span>
+        {option.description ? (
+          <span className="text-muted-foreground block text-xs text-pretty">{option.description}</span>
+        ) : null}
+      </span>
+      {option.colors ? (
+        <span className="flex shrink-0 -space-x-1" aria-hidden>
+          {option.colors.map((color, index) => (
+            <span
+              key={index}
+              className="ring-card size-5 rounded-full border border-black/10 ring-2"
+              style={{ backgroundColor: color }}
+            />
+          ))}
+        </span>
+      ) : null}
+    </button>
+  )
+}
+
+/** What the thread keeps of the questions: the answers once given, or whom they wait for. */
+export function AskedQuestions({
+  questions,
+  answers,
+  isAddressee,
+  addresseeName,
+}: {
+  questions: readonly StoredQuestion[]
+  answers?: string
+  isAddressee: boolean
+  addresseeName?: string | null
+}): JSX.Element | null {
+  const t = useTranslations(chatCopy)
+  if (answers === undefined && isAddressee) return null
+  const rows =
+    answers === undefined ? questions.map(({ question }) => ({ question, answer: '' })) : answersFromReply(answers)
+  return (
+    <div className="flex w-full max-w-xl flex-col gap-2" data-testid="asked-questions">
+      <dl className="border-border flex flex-col gap-2 border-l-2 pl-3">
+        {rows.map(({ question, answer }, index) => (
+          <div key={index}>
+            <dt className="text-muted-foreground text-xs">{question}</dt>
+            {answer ? <dd className="text-sm break-words">{answer}</dd> : null}
+          </div>
+        ))}
+      </dl>
+      {answers === undefined ? (
+        <p className="text-muted-foreground text-xs">
+          {addresseeName ? t('agentPrompt.awaitingOther', { name: addresseeName }) : t('agentPrompt.awaitingSomeone')}
+        </p>
+      ) : null}
+    </div>
+  )
+}

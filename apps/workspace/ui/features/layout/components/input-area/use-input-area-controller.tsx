@@ -17,6 +17,7 @@ import {
   useMotionToken,
 } from '@/components/motion'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
+import { useAgentQuestions } from '@/features/chat/agent-questions'
 import { useChatStore } from '@/features/chat/store'
 import { excerptFor } from '@/features/chat/answer-excerpt'
 import { useAskFrame } from '@/features/chat/ask-frame'
@@ -195,7 +196,14 @@ export function useInputAreaController({
 
   const isStreaming = useChatStore((s) => s.isStreaming)
 
-  const isResponseMode = !!pendingInteraction
+  const { user, isLoading: authLoading } = useAuth()
+  const questions = useAgentQuestions({
+    viewerId: user?.id,
+    respond: respondToInteraction,
+    skipped: tChat('agentPrompt.questions.skipped'),
+    isAttached: (name) => sessionFiles.some((file) => file.fileName === name && file.status !== 'failed'),
+  })
+  const isResponseMode = !!pendingInteraction || questions !== null
 
   const showStop = isStreaming && !isResponseMode
   const sendGlyph: 'stop' | 'sending' | 'send' = showStop ? 'stop' : isLoading ? 'sending' : 'send'
@@ -233,7 +241,6 @@ export function useInputAreaController({
   })
 
   const isDisabledByAuth = !isAuthenticated
-  const { isLoading: authLoading } = useAuth()
   const isViewerInSharedThread = capabilities.deniedBy === 'read-only-role'
   const cannotChatInProject = capabilities.deniedBy === 'no-project-chat-permission'
   const cannotContribute = !capabilities.canContribute
@@ -275,6 +282,7 @@ export function useInputAreaController({
 
   const getPlaceholder = (): string => {
     if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
+    if (questions) return tChat('agentPrompt.questions.own')
     if (isResponseMode) return t('inputArea.typeResponse')
     if (steering) return t('inputArea.steer')
     if (typingAhead) return t('inputArea.typeAhead')
@@ -331,6 +339,21 @@ export function useInputAreaController({
     },
     composerText
   )
+
+  const showQuestionText = (own: string | null): void => {
+    handleValueChange(own ?? '')
+    if (own === null) textareaRef.current?.focus()
+  }
+  const questionPanel = questions && {
+    questions,
+    onPick: (option: string) => showQuestionText(questions.pick(option, message)),
+    onGoTo: (index: number) => showQuestionText(questions.goTo(index, message)),
+    onSkip: () => showQuestionText(questions.skip()),
+    onSkipRest: () => {
+      questions.skipRest(message)
+      showQuestionText(null)
+    },
+  }
 
   const handleMentionSomeone = useCallback(() => {
     if (cannotContribute || !canMention) return
@@ -481,6 +504,7 @@ export function useInputAreaController({
     disabled,
     steering,
     isResponseMode,
+    questions,
     showStop,
     pendingCount,
     heldForUpload,
@@ -528,6 +552,7 @@ export function useInputAreaController({
     cannotContribute,
     isBusy,
     isResponseMode,
+    questions,
     upload,
     setComposerNote,
   })
@@ -592,6 +617,10 @@ export function useInputAreaController({
     knowledgeLayerAvailable,
     projectId,
     isResponseMode,
+    questionPanel,
+    canSend: questions
+      ? questions.isAnswered(message) && !isUploading
+      : message.trim() !== '',
     showStop,
     sendGlyph,
     glyphEnter,

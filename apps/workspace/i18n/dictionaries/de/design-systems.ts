@@ -5,14 +5,42 @@ export const designSystems = {
       'So sieht jede Datei aus, die für das Büro entsteht: Farben, Schrift, Seite, Logo und Vorlagen.',
     project: 'So sehen die Dateien dieses Projekts aus, wenn sie vom Büro abweichen sollen.',
   },
+  chat: {
+    fromFile: {
+      action: 'Eigene Datei verwenden',
+      ask: 'Übernimm unser Aussehen aus der angehängten Datei: Farben, Schrift, Seite und Logo. Zeig mir einen Entwurf.',
+    },
+    create: {
+      title: 'Im Chat gestalten',
+      description:
+        '{productName} liest Ihr Briefpapier, Ihre Vorlagen und frühere Berichte, entwirft ein Erscheinungsbild, prüft es an Musterseiten und zeigt es Ihnen. Sagen Sie, was anders sein soll, bis es passt.',
+      action: 'Im Chat gestalten',
+      ask: {
+        office:
+          'Gestalte das Erscheinungsbild unseres Büros aus unseren eigenen Dateien. Such unser Briefpapier, unsere Vorlagen und frühere Berichte und zeig mir einen Entwurf.',
+        project:
+          'Gestalte ein eigenes Erscheinungsbild für dieses Projekt aus seinen Dateien und zeig mir einen Entwurf.',
+      },
+    },
+    change: {
+      title: 'Im Chat ändern',
+      description:
+        'Sagen Sie, was Sie stört, oder hängen Sie ein neues Briefpapier an. {productName} entwirft die Änderung, prüft sie an Musterseiten und zeigt sie, bevor etwas gespeichert wird.',
+      action: 'Im Chat ändern',
+      ask: {
+        office: 'Überarbeite das Erscheinungsbild unseres Büros: ',
+        project: 'Überarbeite das Erscheinungsbild dieses Projekts: ',
+      },
+    },
+  },
   inUse: {
     platform:
-      'Ihr Büro verwendet vorerst das Standard-Erscheinungsbild. Legen Sie ein eigenes an, um Logo und Farben einzutragen.',
+      'Ihr Büro verwendet vorerst das Standard-Erscheinungsbild. Sie können ihm ein eigenes geben, mit Logo und Farben Ihres Büros.',
     office:
       'Dieses Projekt verwendet das Erscheinungsbild des Büros. Ein eigenes braucht es nur, wenn es anders aussehen soll.',
     create: {
-      office: 'Eigenes Erscheinungsbild anlegen',
-      project: 'Eigenes für das Projekt anlegen',
+      office: 'Von Hand anlegen',
+      project: 'Von Hand anlegen',
     },
     creating: 'Wird angelegt …',
     created: 'Das Erscheinungsbild gehört jetzt Ihnen und lässt sich ändern.',
@@ -197,6 +225,8 @@ export const designSystems = {
     footer: 'Seite 1 von 1',
   },
   proposal: {
+    createdTitle: 'Neues Erscheinungsbild: {name}',
+    updatedTitle: 'Geändertes Erscheinungsbild: {name}',
     eyebrow: 'Erscheinungsbild',
     changes: 'Was sich ändert',
     created: 'Gegenüber dem bisherigen Erscheinungsbild',
@@ -205,6 +235,12 @@ export const designSystems = {
     face: '{slot}: {before} wird {after}',
     name: 'Name: {name}',
     other: 'Auch Größen, Seite oder Dateien ändern sich.',
+    files: 'Aus Ihren Dateien übernommen: {files}.',
+    fileKinds: { logo: 'Logo', fonts: 'Schriften', templates: 'Vorlagen' },
+    revise: 'Änderung verlangen',
+    revisePrompt: 'Ändere den Entwurf: ',
+    earlier: 'Ein früherer Entwurf. Weiter unten folgt ein neuerer.',
+    showEarlier: 'Trotzdem zeigen',
     readme: 'Die Hinweise für {productName} ändern sich.',
     showDetails: 'Alle Details zeigen',
     hideDetails: 'Details ausblenden',

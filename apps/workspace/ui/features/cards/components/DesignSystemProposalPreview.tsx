@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, MessageSquare } from 'lucide-react'
 import {
   getDesignSystem,
   type DesignJson,
@@ -12,10 +12,13 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   DesignSystemSamplePage,
+  DesignSystemSampleSlide,
   changesBetween,
+  followedByNewerDraft,
   proposedDesignOf,
   type DesignChange,
 } from '@/features/design-systems'
+import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 import { followAccent } from '@/shared/document-design/compiler/accent-ground.mjs'
@@ -91,6 +94,23 @@ function ChangeRow({ change }: { change: DesignChange }): JSX.Element {
   return <li className="text-sm">{t('proposal.other')}</li>
 }
 
+const TAKEN_KINDS = [
+  ['assets/', 'logo'],
+  ['fonts/', 'fonts'],
+  ['templates/', 'templates'],
+] as const
+
+function TakenFiles({ paths }: { paths: readonly string[] }): JSX.Element | null {
+  const t = useTranslations(designSystemsCopy)
+  const kinds = TAKEN_KINDS.filter(([folder]) => paths.some((path) => path.startsWith(folder)))
+  if (kinds.length === 0) return null
+  return (
+    <p className="text-sm" data-testid="design-system-proposal-files">
+      {t('proposal.files', { files: kinds.map(([, kind]) => t(`proposal.fileKinds.${kind}`)).join(', ') })}
+    </p>
+  )
+}
+
 /** A proposed design-system-create or design-system-update, shown as the look it makes and what changes. */
 export function DesignSystemProposalReceipt({
   proposalId,
@@ -112,9 +132,18 @@ export function DesignSystemProposalReceipt({
     () => proposedDesignOf(shownOperation, shownInput),
     [shownOperation, shownInput]
   )
+  const shownTitle = proposed?.design
+    ? t(proposed.updatedId ? 'proposal.updatedTitle' : 'proposal.createdTitle', { name: proposed.design.name })
+    : (proposal?.payload.summary ?? title)
   const beforeId = proposed?.updatedId ?? proposed?.from ?? null
   const [before, setBefore] = useState<Before>({ status: 'reading' })
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const setComposerPrefill = useChatStore((state) => state.setComposerPrefill)
+  const inChat = useChatStore((state) => state.currentConversation !== null)
+  const earlier = useChatStore((state) =>
+    followedByNewerDraft(state.currentConversation?.messages ?? [], proposalId)
+  )
+  const [earlierOpen, setEarlierOpen] = useState(false)
 
   useEffect(() => {
     if (!beforeId) return
@@ -143,16 +172,39 @@ export function DesignSystemProposalReceipt({
     changes.some((change) => change.kind === 'other') ||
     before.status === 'unreadable'
 
+  if (earlier && !earlierOpen && (proposal?.status ?? 'proposed') === 'proposed') {
+    return (
+      <div
+        className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+        data-testid="design-system-earlier-draft"
+      >
+        <span>{t('proposal.earlier')}</span>
+        <Button
+          data-attr="appearance-proposal-earlier"
+          variant="link"
+          size="sm"
+          className="h-auto p-0"
+          onClick={() => setEarlierOpen(true)}
+        >
+          {t('proposal.showEarlier')}
+        </Button>
+      </div>
+    )
+  }
+
   return (
     <ProposalReceipt
       server={server}
       eyebrow={<SectionLabel>{t('proposal.eyebrow')}</SectionLabel>}
-      title={proposal?.payload.summary ?? title}
+      title={shownTitle}
       open={
         <div className="flex flex-col gap-4 sm:flex-row" data-testid="design-system-proposal">
-          <div className="w-full max-w-56 shrink-0">
+          <div className="flex w-full max-w-56 shrink-0 flex-col gap-3">
             {after ? (
-              <DesignSystemSamplePage design={after} />
+              <>
+                <DesignSystemSamplePage design={after} />
+                <DesignSystemSampleSlide design={after} />
+              </>
             ) : (
               <Skeleton className="aspect-[210/297] w-full" />
             )}
@@ -174,6 +226,7 @@ export function DesignSystemProposalReceipt({
             ) : (
               <p className="text-muted-foreground text-sm">{t('proposal.sameLook')}</p>
             )}
+            <TakenFiles paths={proposed?.takenPaths ?? []} />
             {readmeChanges ? <p className="text-sm">{t('proposal.readme')}</p> : null}
             {needsDetails ? (
               <div className="flex flex-col gap-2">
@@ -202,6 +255,19 @@ export function DesignSystemProposalReceipt({
                       .join('\n\n')}
                   </pre>
                 ) : null}
+              </div>
+            ) : null}
+            {inChat ? (
+              <div>
+                <Button
+                  data-attr="appearance-proposal-revise"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setComposerPrefill(t('proposal.revisePrompt'))}
+                >
+                  <MessageSquare className="size-4" aria-hidden />
+                  {t('proposal.revise')}
+                </Button>
               </div>
             ) : null}
           </div>

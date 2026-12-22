@@ -13,7 +13,7 @@ import type { QuoteStamp } from '@/lib/conversations/message-quote-stamps'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { RunLedger } from '@/lib/runs/run-ledger-types'
 import type { MessageStages } from '@/lib/conversations/message-stages'
-import type { StoredPromptOption } from '@/lib/conversations/message-prompt'
+import type { StoredQuestion, StoredPromptOption } from '@/lib/conversations/message-prompt'
 import type { MessagesSlice } from './stores/messages-store'
 import type { SessionsSlice } from './stores/sessions-store'
 import type { InteractionSlice } from './stores/interaction-store'
@@ -98,6 +98,7 @@ export interface ChatMessage {
   promptParentId?: string
   promptInputType?: 'text' | 'choice'
   promptOptions?: StoredPromptOption[]
+  promptQuestions?: StoredQuestion[]
   promptPlaceholder?: string
   promptResponse?: string
   isPromptResponded?: boolean

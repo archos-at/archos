@@ -309,7 +309,7 @@ export default function SettingsDevPage({
               canEditLimit={admin}
             />
           )}
-          {current === 'design' && <DesignSystemEditor projectId={PROJECT_ID} canManage={admin} />}
+          {current === 'design' && <DesignSystemEditor projectId={PROJECT_ID} canManage={admin} designsInChat />}
           {current === 'references' && <SimilarProjects projectId={PROJECT_ID} page={SIMILAR_PAGE} />}
           {current === 'documents' && (
             <DocumentsSettings

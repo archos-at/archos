@@ -2,6 +2,7 @@ import { useCallback, useEffect, type KeyboardEvent, type RefObject } from 'reac
 import { toast } from 'sonner'
 import type { useWebSocketChat } from '@/features/chat'
 import { useChatStore } from '@/features/chat/store'
+import type { OpenQuestions } from '@/features/chat/agent-questions'
 import { excerptFor } from '@/features/chat/answer-excerpt'
 import { resolveAddressee, sendMessageOptions } from '@/features/collaboration/lib/composer-routing'
 import { joinTexts } from '@/features/chat/waiting-text'
@@ -34,6 +35,7 @@ interface ComposerSubmitInput {
   disabled: boolean
   steering: boolean
   isResponseMode: boolean
+  questions: OpenQuestions | null
   showStop: boolean
   pendingCount: number
   heldForUpload: HeldForUpload
@@ -77,6 +79,7 @@ export function useComposerSubmit({
   disabled,
   steering,
   isResponseMode,
+  questions,
   showStop,
   pendingCount,
   heldForUpload,
@@ -109,7 +112,8 @@ export function useComposerSubmit({
   const handleSubmit = useCallback(
     async (heldMessage?: TextToHold, maskedText?: string) => {
       const source = maskedText ?? heldMessage?.text ?? message
-      if (!source.trim() || arriving || (disabled && !steering)) return
+      const answersByPick = questions !== null && maskedText === undefined && questions.isAnswered(source)
+      if ((!source.trim() && !answersByPick) || arriving || (disabled && !steering)) return
       noteSendIntent()
       const currentMessage = source.trim()
 
@@ -128,6 +132,16 @@ export function useComposerSubmit({
         setMentionQuery(null)
         onStoppedTyping()
         if (submittingSessionId) clearComposerDraft(submittingSessionId)
+        return
+      }
+
+      if (questions) {
+        const own = questions.answer(currentMessage)
+        setMessage(own ?? '')
+        setMentionQuery(null)
+        onStoppedTyping()
+        if (submittingSessionId) clearComposerDraft(submittingSessionId)
+        if (own === null) releaseSoftKeyboard(textareaRef.current)
         return
       }
 
@@ -203,6 +217,7 @@ export function useComposerSubmit({
       steer,
       pendingCount,
       isResponseMode,
+      questions,
       respondToInteraction,
       sendMessage,
       noteSendIntent,

@@ -162,6 +162,18 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               channel={controller.dictationChannel}
             />
 
+            {controller.questionPanel && (
+              <Button
+                variant="ghost"
+                size="sm"
+                data-attr="chat-question-skip"
+                disabled={controller.disabled}
+                onClick={controller.questionPanel.onSkip}
+              >
+                {controller.tChat('agentPrompt.questions.skip')}
+              </Button>
+            )}
+
             {/* Send and Stop are ONE control whose glyph morphs. They used to be
                     two buttons swapped by a ternary, so the press target vanished
                     under the pointer the moment a turn started, keyboard focus was
@@ -185,7 +197,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               disabled={
                 controller.showStop
                   ? controller.cannotContribute
-                  : !controller.message.trim() || controller.disabled
+                  : !controller.canSend || controller.disabled
               }
               onClick={controller.handleSendControlClick}
               onKeyDown={controller.handleSendControlKeyDown}

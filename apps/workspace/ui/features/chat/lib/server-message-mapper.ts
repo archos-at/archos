@@ -13,7 +13,7 @@ import { sanitizeRetrievalLedger } from '@/lib/conversations/message-retrieval-l
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
 import { gradeMayStillLand } from '@/lib/conversations/confidence-check'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
-import { sanitizePromptOptions } from '@/lib/conversations/message-prompt'
+import { sanitizeQuestions, sanitizePromptOptions } from '@/lib/conversations/message-prompt'
 import { sanitizeRunLedger, sanitizeRunTitle } from '@/lib/runs/run-ledger'
 
 import type { ChatMessage, ErrorCardData, FileCardData, MessageType } from '../types'
@@ -164,6 +164,8 @@ const restorePrompt = (prompt: unknown, promptState: unknown): Partial<ChatMessa
     }
     const options = sanitizePromptOptions(detail.promptOptions)
     if (options) out.promptOptions = options
+    const questions = sanitizeQuestions(detail.promptQuestions)
+    if (questions) out.promptQuestions = questions
     if (typeof detail.promptPlaceholder === 'string') {
       out.promptPlaceholder = detail.promptPlaceholder
     }

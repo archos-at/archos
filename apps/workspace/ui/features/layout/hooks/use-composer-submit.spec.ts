@@ -26,6 +26,7 @@ function composer(overrides: Partial<Input> = {}, typed = '') {
     disabled: false,
     steering: false,
     isResponseMode: false,
+    questions: null,
     showStop: false,
     pendingCount: 0,
     heldForUpload: { held: null, holdForUpload: vi.fn(), release: vi.fn(), readyToSend: false } as unknown as Input['heldForUpload'],

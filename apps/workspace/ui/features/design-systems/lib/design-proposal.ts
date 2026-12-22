@@ -1,17 +1,26 @@
 import type { ColorSlot, DesignJson, FaceSlot } from '@/adapters/api/design-systems-client'
+import type { AnswerCard } from '@/shared/cards/schemas'
 import { COLOR_SLOTS, FACE_SLOTS } from '@/shared/document-design/compiler/slots.mjs'
 
-const DRAWN = new Set(['design-system-update', 'design-system-create'])
+type DrawnWrite = 'create' | 'update'
 
-/** A proposed write the chat shows as the look it makes, not as its JSON. */
-const isDesignSystemProposal = (operation: string): boolean => DRAWN.has(operation)
+function drawnWrite(operation: string, input: Record<string, unknown>): DrawnWrite | null {
+  if (operation === 'design-system-create') return 'create'
+  if (operation === 'design-system-update') return 'update'
+  if (operation !== 'design-system-change') return null
+  return input.act === 'create' || input.act === 'update' ? input.act : null
+}
+
+export const isDrawnDesign = (operation: string, input: Record<string, unknown>): boolean =>
+  drawnWrite(operation, input) !== null
 
 export interface ProposedDesign {
   readonly updatedId: string | null
-  /** What a new system starts from (`from`, the brand default when absent). */
   readonly from: string
   readonly design: DesignJson | null
   readonly readme: string | null
+  /** Where in the design system the files it takes out of stored documents go. */
+  readonly takenPaths: readonly string[]
 }
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -23,18 +32,53 @@ export function proposedDesignOf(
   operation: string,
   input: Record<string, unknown>
 ): ProposedDesign | null {
-  if (!isDesignSystemProposal(operation)) return null
+  const write = drawnWrite(operation, input)
+  if (write === null) return null
   const body = record(input.body)
   const params = record(input.params)
   const design = record(body.design)
   return {
     updatedId:
-      operation === 'design-system-update' && typeof params.id === 'string' ? params.id : null,
+      write === 'update' && typeof params.id === 'string' ? params.id : null,
     from: typeof body.from === 'string' ? body.from : 'platform-default',
     design:
       typeof design.name === 'string' && design.color ? (design as unknown as DesignJson) : null,
     readme: typeof body.readme === 'string' ? body.readme : null,
+    takenPaths: (Array.isArray(body.fromDocuments) ? body.fromDocuments : [])
+      .map((taken) => record(taken).path)
+      .filter((path): path is string => typeof path === 'string'),
   }
+}
+
+const targetOf = (operation: string, input: Record<string, unknown>): string => {
+  const { updatedId } = proposedDesignOf(operation, input) ?? {}
+  if (updatedId) return updatedId
+  const { projectId } = record(input.body)
+  return typeof projectId === 'string' ? `new:${projectId}` : 'new:office'
+}
+
+interface AnswerWithCards {
+  readonly cards?: readonly (AnswerCard | undefined)[]
+}
+
+/** Whether the conversation holds a later draft of the same design system, so this one is an earlier version. */
+export function followedByNewerDraft(
+  messages: readonly AnswerWithCards[],
+  proposalId: string
+): boolean {
+  const drafts = messages
+    .flatMap((message) => message.cards ?? [])
+    .filter((card) => card?.type === 'operation_proposal')
+    .filter((card) => isDrawnDesign(card.operation, card.input ?? {}))
+  const at = drafts.findIndex((card) => card.proposal_id === proposalId)
+  if (at === -1) return false
+  const target = targetOf(drafts[at].operation, drafts[at].input ?? {})
+  return drafts
+    .slice(at + 1)
+    .some(
+      (card) =>
+        card.proposal_id !== proposalId && targetOf(card.operation, card.input ?? {}) === target
+    )
 }
 
 export type DesignChange =

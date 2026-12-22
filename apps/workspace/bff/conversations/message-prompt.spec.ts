@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { sanitizePromptDetail, sanitizePromptState } from './message-prompt'
+import { sanitizePromptDetail, sanitizePromptState, sanitizeQuestions } from './message-prompt'
 
 describe('sanitizePromptDetail', () => {
   it('drops unknown keys, unknown input shapes and bare-string options, and caps the list', () => {
@@ -24,6 +24,31 @@ describe('sanitizePromptDetail', () => {
     expect(sanitizePromptDetail({})).toBeNull()
     expect(sanitizePromptDetail([])).toBeNull()
     expect(sanitizePromptDetail({ promptOptions: [] })).toBeNull()
+  })
+})
+
+describe('sanitizeQuestions', () => {
+  it('reads the wire’s shape, keeps it on a second pass, and lets no style through as a colour', () => {
+    const stored = sanitizeQuestions([
+      {
+        question: 'Which colour?',
+        header: 'Colour',
+        multi_select: true,
+        takes_file: true,
+        options: [{ label: 'Navy', description: 'Calm', colors: ['#1d2b3a', 'url(https://x)'] }, 'bare'],
+      },
+      { options: [] },
+    ])
+    expect(stored).toEqual([
+      {
+        question: 'Which colour?',
+        header: 'Colour',
+        multiSelect: true,
+        takesFile: true,
+        options: [{ label: 'Navy', description: 'Calm', colors: ['#1d2b3a'] }],
+      },
+    ])
+    expect(sanitizeQuestions(stored)).toEqual(stored)
   })
 })
 

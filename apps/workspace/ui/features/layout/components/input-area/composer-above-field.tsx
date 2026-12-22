@@ -5,6 +5,7 @@ import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerFrameChip } from '@/features/documents/composer-frame-chip'
+import { QuestionPanel } from '@/features/chat/agent-questions'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
 import { toast } from 'sonner'
 import { openSubjectFile } from '@/features/documents/chat-card-parts'
@@ -22,6 +23,9 @@ function showSubjectFile(controller: InputAreaController): void {
 export function ComposerAboveField({ controller }: { controller: InputAreaController }) {
   return (
     <>
+      {controller.questionPanel && !controller.cannotContribute && (
+        <QuestionPanel {...controller.questionPanel} onFiles={(files) => void controller.handleFilesSelected(files)} />
+      )}
       <ComposerSubjectBar
         subject={controller.composerSubject}
         projectId={controller.projectId}

@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { type Metadata } from 'next'
 import { withPageSession } from '@/lib/auth/require-auth'
+import { isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { PageHeader } from '@/components/ui/page-header'
 import { DesignSystemEditor } from '@/features/design-systems'
@@ -20,6 +21,7 @@ export default async function OrganizationDesignPage(): Promise<JSX.Element> {
         <PageHeader title={t('title')} subtitle={t('subtitle.office')} />
         <DesignSystemEditor
           canManage={hasPermission(session, ORG_PERMISSIONS.designSystemsManage)}
+          designsInChat={isSkillsEnabled(session)}
         />
       </div>
     )

@@ -4,14 +4,42 @@ export const designSystems = {
     office: 'The look of every file made for the office: colours, type, page, logo and templates.',
     project: 'The look of this project’s files, if it should differ from the office’s.',
   },
+  chat: {
+    fromFile: {
+      action: 'Use one of our files',
+      ask: 'Take our look from the attached file: colours, type, page and logo. Show me a draft.',
+    },
+    create: {
+      title: 'Design it in the chat',
+      description:
+        '{productName} reads your letterhead, templates and past reports, drafts a look, checks it on sample pages and shows it to you. Say what to change until it fits.',
+      action: 'Design in chat',
+      ask: {
+        office:
+          'Design our office’s look from our own files. Look for our letterhead, templates and past reports, and show me a draft.',
+        project:
+          'Design a look of its own for this project from its files, and show me a draft.',
+      },
+    },
+    change: {
+      title: 'Change it in the chat',
+      description:
+        'Say what bothers you or attach a new letterhead. {productName} drafts the change, checks it on sample pages and shows it before anything is saved.',
+      action: 'Change in chat',
+      ask: {
+        office: 'Revise our office’s look: ',
+        project: 'Revise this project’s look: ',
+      },
+    },
+  },
   inUse: {
     platform:
-      'Your office uses the standard look for now. Make it your own to add your logo and colours.',
+      'Your office uses the standard look for now. You can give it its own, with your logo and colours.',
     office:
       'This project uses the office’s look. Give it its own only if it should look different.',
     create: {
-      office: 'Make it our own',
-      project: 'Give the project its own',
+      office: 'Set up by hand',
+      project: 'Set up by hand',
     },
     creating: 'Setting up…',
     created: 'The appearance is now the office’s own to change.',
@@ -195,6 +223,8 @@ export const designSystems = {
     footer: 'Page 1 of 1',
   },
   proposal: {
+    createdTitle: 'New look: {name}',
+    updatedTitle: 'Changed look: {name}',
     eyebrow: 'Appearance',
     changes: 'What changes',
     created: 'Compared with the look in use now',
@@ -203,6 +233,12 @@ export const designSystems = {
     face: '{slot}: {before} becomes {after}',
     name: 'Name: {name}',
     other: 'Sizes, page or files change too.',
+    files: 'Taken from your files: {files}.',
+    fileKinds: { logo: 'logo', fonts: 'fonts', templates: 'templates' },
+    revise: 'Ask for a change',
+    revisePrompt: 'Change the draft: ',
+    earlier: 'An earlier draft. A newer one follows below.',
+    showEarlier: 'Show it anyway',
     readme: 'The guidance for {productName} changes.',
     showDetails: 'Show every detail',
     hideDetails: 'Hide the details',

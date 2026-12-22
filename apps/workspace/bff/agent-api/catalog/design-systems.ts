@@ -1,6 +1,7 @@
 import {
   designSystemCheckSchema,
   designSystemCreateSchema,
+  designSystemDraftPreviewSchema,
   designSystemFileParamsSchema,
   designSystemGetQuerySchema,
   designSystemImportSchema,
@@ -70,7 +71,7 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Check a proposed design system without saving it',
     description:
-      'Compiles a proposed `design` with the files of `from` (design-system-get `view: list`) and saves nothing. Returns `accepted`, ' +
+      'Compiles a proposed `design` with the files of `from` (design-system-get `view: list`) and those `fromDocuments` takes, and saves nothing. Returns `accepted`, ' +
       '`problems` (such as text under 4.5:1) and `lifted`. Then design-system-change `act: create` or `update`.',
     method: 'POST',
     path: '/api/design-systems/check',
@@ -85,8 +86,8 @@ export const designSystemOperations = [
     description:
       'Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves ' +
       'nothing. Returns `design` and `readme` over the brand default’s, `sources` (each slot’s origin; null: the default), ' +
-      '`lifted` colours, `faces` and `files` found, with a `path` for design-system-change `act: file-put`. Then design-system-get `view: check`, ' +
-      'then design-system-change `act: create`.',
+      '`lifted` colours, `faces` and `files` found. A file of a stored document has its `documentId`: name both in `fromDocuments` and its `path` in the ' +
+      '`slot`; one sent comes back as `contentBase64` for design-system-change `act: file-put`. Then design-system-get `view: check`, then `view: draft-preview`.',
     method: 'POST',
     path: '/api/design-systems/import',
     body: designSystemImportSchema,
@@ -98,7 +99,7 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Create the office’s or a project’s design system',
     description:
-      'Starts from `from` (default the brand default), taking `design`, `readme` and `name` where given. With ' +
+      'Starts from `from` (default the brand default), taking `design`, `readme`, `name` and files `fromDocuments` where given. With ' +
       '`projectId` (project-list) the project’s own, else the office’s; one each (409). ' +
       SAVED,
     method: 'POST',
@@ -112,7 +113,7 @@ export const designSystemOperations = [
     summary: 'Change a design system’s slots or rules',
     description:
       'Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new ' +
-      '`color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. Put a new face with ' +
+      '`color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. A new face comes `fromDocuments`, or with ' +
       'design-system-change `act: file-put` first. ' +
       SAVED,
     method: 'PATCH',
@@ -165,6 +166,20 @@ export const designSystemOperations = [
     readOnly: true,
     binaryResponse: Object.values(DESIGN_SAMPLE_MEDIA_TYPES),
     load: () => import('@/app/api/design-systems/[id]/preview/route'),
+  },
+  {
+    name: 'design-system-draft-preview',
+    domain: 'organization',
+    summary: 'Make a sample file in a design system nobody has saved yet',
+    description:
+      'Makes the `format` sample in a proposed `design`, with `from` and `fromDocuments` as design-system-get `view: check` takes them, before ' +
+      'anything is saved. Returns `sample`: a link valid an hour (`url`) and a `stagedFileId`; look at its pages with document-look ' +
+      '`run_file`, correct the draft, then design-system-change `act: create` or `update`. A refused draft is a 422 with `details.problems`.',
+    method: 'POST',
+    path: '/api/design-systems/preview',
+    body: designSystemDraftPreviewSchema,
+    readOnly: true,
+    load: () => import('@/app/api/design-systems/preview/route'),
   },
   {
     name: 'project-design-system-set',

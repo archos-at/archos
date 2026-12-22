@@ -37,7 +37,20 @@ const ROUTES: Record<string, RouteDisposition> = {
   'platform/citation-health/export/route.ts': { exempt: 'platform citation statistics export; no tenant document.' },
   'platform/skills/[skillId]/export/route.ts': { exempt: 'a platform skill folder as a zip for the platform owner; no tenant document.' },
   'design-systems/[id]/route.ts': {
-    exempt: 'a file of a design system (compiled styles, an embeddable face); the office’s look, never a stored document.',
+    exempt:
+      'a file of a design system (compiled styles, an embeddable face), never a stored document; a save takes a logo, face or template out of one through storedDocument, which asks getAccessibleDocument and records the download, and answers no bytes of it.',
+  },
+  'design-systems/route.ts': {
+    exempt:
+      'answers the saved system’s name and revision; a logo, face or template it takes out of a stored document goes through storedDocument, which asks getAccessibleDocument and records the download.',
+  },
+  'design-systems/check/route.ts': {
+    exempt:
+      'answers the compiler’s verdict; a logo, face or template it takes out of a stored document goes through storedDocument, which asks getAccessibleDocument and records the download.',
+  },
+  'design-systems/preview/route.ts': {
+    exempt:
+      'answers a sample with invented content in the proposed look; a logo, face or template it takes out of a stored document goes through storedDocument, which asks getAccessibleDocument and records the download.',
   },
   'design-systems/import/route.ts': {
     exempt:

@@ -26,9 +26,11 @@ import {
   type DesignSystemCreateInput,
   type DesignSystemListQuery,
   type DesignSystemUpdateInput,
+  type TakenFile,
   type ProjectDesignSystemSetInput,
 } from './design-system-wire'
-import { localRevision } from './folder'
+import { localRevision, localised, type LocalisedDesignSystem } from './folder'
+import { takenFiles } from './import/service'
 import {
   deleteDesignSystemRow,
   findDesignSystemRow,
@@ -39,7 +41,7 @@ import {
   type DesignSystemWrite,
 } from './repository'
 import { organizationLocale, platformDesignSystem } from './resolve'
-import { isStoredId, storedSystem } from './stored'
+import { folderOfSource, isStoredId, storedSystem } from './stored'
 
 export interface DesignSystemListEntry {
   readonly id: string
@@ -110,6 +112,17 @@ async function baseSource(session: AuthorizedSession, from: string): Promise<Des
   return { design: row.design as DesignJson, readme: row.readme, files: source }
 }
 
+async function takenBy(session: AuthorizedSession, taken: readonly TakenFile[] | undefined): Promise<Map<string, Uint8Array>> {
+  return taken ? takenFiles(session, taken) : new Map()
+}
+
+async function draftSource(session: AuthorizedSession, input: Omit<DesignSystemCreateInput, 'projectId'>): Promise<DesignSource> {
+  const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
+  const design = { ...followed(base.design, input.design), ...(input.name ? { name: input.name } : {}) }
+  const files = new Map([...base.files, ...(await takenBy(session, input.fromDocuments))])
+  return { design, readme: input.readme ?? base.readme, files }
+}
+
 function followed(before: DesignJson, design: DesignJson | undefined): DesignJson {
   return design ? (followAccent(before, design) as DesignJson) : before
 }
@@ -170,10 +183,15 @@ export async function checkDesignSystem(
   session: AuthorizedSession,
   input: DesignSystemCheckInput,
 ): Promise<{ accepted: boolean; problems: string[]; lifted: unknown[] }> {
-  const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const design = followed(base.design, input.design)
-  const outcome = await compiled({ design, readme: input.readme ?? base.readme, files: base.files }, 'organization')
+  const outcome = await compiled(await draftSource(session, input), 'organization')
   return outcome.ok ? { accepted: true, problems: [], lifted: outcome.lifted } : { accepted: false, problems: outcome.problems, lifted: [] }
+}
+
+/** An unsaved draft as a run would mount it once saved; refused as a save would refuse it. */
+export async function draftDesignSystem(session: AuthorizedSession, input: DesignSystemCheckInput): Promise<LocalisedDesignSystem> {
+  const source = await draftSource(session, input)
+  const outcome = await accepted(source, 'organization')
+  return localised(folderOfSource('draft', source, outcome.compiled.files, null), await organizationLocale(session.organizationId))
 }
 
 export async function createDesignSystem(
@@ -182,9 +200,8 @@ export async function createDesignSystem(
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const projectId = input.projectId ?? null
   await requireManage(session, projectId)
-  const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const design = { ...followed(base.design, input.design), ...(input.name ? { name: input.name } : {}) }
-  const source = { design, readme: input.readme ?? base.readme, files: base.files }
+  const source = await draftSource(session, input)
+  const { design } = source
   const scope: CompiledScope = projectId ? 'project' : 'organization'
   const outcome = await accepted(source, scope)
   const row = await insertDesignSystem(
@@ -218,8 +235,13 @@ export async function updateDesignSystemById(
   input: DesignSystemUpdateInput,
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const { row, source } = await storedSystem(await managedRow(session, id))
-  const next = { design: followed(row.design as DesignJson, input.design), readme: input.readme ?? row.readme, files: source }
-  return recompile(session, row, next, (outcome) => ({ source: new Map(), compiled: outcome.compiled.files }))
+  const taken = await takenBy(session, input.fromDocuments)
+  const next = {
+    design: followed(row.design as DesignJson, input.design),
+    readme: input.readme ?? row.readme,
+    files: new Map([...source, ...taken]),
+  }
+  return recompile(session, row, next, (outcome) => ({ source: taken, compiled: outcome.compiled.files }))
 }
 
 function sourcePathOf(path: string): string {
