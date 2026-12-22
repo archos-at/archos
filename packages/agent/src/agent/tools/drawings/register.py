@@ -124,6 +124,7 @@ async def run_dxf_measure(arguments: DxfMeasureInput) -> str:
             outcome.failed = True
             outcome.settle(row)
             return loaded
+        outcome.placed = {"target": loaded.file_name}
         result = answer(loaded.site, arguments)
         record_lane_hit(loaded.file_name, detail=" · ".join(filter(None, (arguments.operation, arguments.parcel))))
         outcome.failed = not result.decidable

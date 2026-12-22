@@ -2,12 +2,36 @@
   "version": "0.1.0",
   "defaultWorkspaceUrl": "https://app.archos.tech",
   "devkits": {
-    "25": { "release": "25.3002", "sha256": "7ff2badc7a81961803357dd5d5edc54b830a878ee5c05955705e795d51cb39c5" },
-    "26": { "release": "26.3000", "sha256": "d1e96b647596a0976e337b085059e1b2708ea6ee477409de67ef74ca302c5d61" },
-    "27": { "release": "27.3001", "sha256": "32dddacd2255c01759e80a7430176afc1d9cc6f327436cbacb1aecf175567686" },
-    "28": { "release": "28.3001", "sha256": "1f3a6c84e64c570ae3b84b9b5b286719a29d47380049a91852dbd25618c89970" },
-    "29": { "release": "29.3000", "sha256": "f1265fb6dd00da7236091902d8809fcca1fa4d4e92773d55282f9dba06c18f9b" },
-    "30": { "release": "30.3000", "sha256": "4bff20da39614970426e5a88fb49bb74c742abd56592c94ca76406ed1d831b73" }
+    "25": {
+      "release": "25.3002",
+      "sha256": "7ff2badc7a81961803357dd5d5edc54b830a878ee5c05955705e795d51cb39c5",
+      "macosSha256": "b040f18fde46fd2a336b2ff89882dc6d57fa22999b2c6aed7a989d8740b162ae"
+    },
+    "26": {
+      "release": "26.3000",
+      "sha256": "d1e96b647596a0976e337b085059e1b2708ea6ee477409de67ef74ca302c5d61",
+      "macosSha256": "5100a5e091255ceb59466f8055492a61849c3f210c42f2bd9731ab41712292a9"
+    },
+    "27": {
+      "release": "27.3001",
+      "sha256": "32dddacd2255c01759e80a7430176afc1d9cc6f327436cbacb1aecf175567686",
+      "macosSha256": "ce31ecafbe91173d5aae37055ee3d755ae1d5e9d03ffaa29453a47c6a672117a"
+    },
+    "28": {
+      "release": "28.3001",
+      "sha256": "1f3a6c84e64c570ae3b84b9b5b286719a29d47380049a91852dbd25618c89970",
+      "macosSha256": "ba03951ef4e95f368b8d08965396c492d7d7be9cfebdbdf9116bc40db6f9c0da"
+    },
+    "29": {
+      "release": "29.3000",
+      "sha256": "f1265fb6dd00da7236091902d8809fcca1fa4d4e92773d55282f9dba06c18f9b",
+      "macosSha256": "928c5ada5ff107a893220be969cf75ec6f0b6e70a87fc6a16d023afdb5b020ac"
+    },
+    "30": {
+      "release": "30.3000",
+      "sha256": "4bff20da39614970426e5a88fb49bb74c742abd56592c94ca76406ed1d831b73",
+      "macosSha256": "d62b0233b9bb442673cc50c79465e749d210487e856e10a3f2e352771d39066c"
+    }
   },
   "tapir": {
     "version": "3.0.0",
@@ -18,6 +42,14 @@
       "28": "d0d915620d098ae6f1bffcb61f17dd4465db8f9a82bdda15d9d55dd1c570a8e5",
       "29": "11c39a417175045f71a39f401718fd8cbe93bce63102d50b94bafd14d1d79a21",
       "30": "43fccab5d0f7b9b75bac281795998dc2b67654778ad83c93fe929af6a5b9dae6"
+    },
+    "macosSha256": {
+      "25": "4217adf596d1885444fe4ba3679ee4d782792b9c82060caed5c376ddac6b00a7",
+      "26": "ba98306a5e0d2eddc685466f78b8b1a6dc73ba5181e4a86e7301b467c80a1c6a",
+      "27": "d1e021168bfe453ba14613fd7fcc0f3456ed43ba465e7bf48a3e7fc98fdd21d8",
+      "28": "ddbf4dc3937ae72acff0875fe780a112bd0c9d59c94526b018338523ad102742",
+      "29": "bdb64d270fc752cd6f0155d4b043afb20a8ba1caba61504c03f3f9fea1db62b5",
+      "30": "533035452c485375cd1938854c3caf7524b0708441770b2fe8e12eedadb4cf6b"
     }
   }
 }

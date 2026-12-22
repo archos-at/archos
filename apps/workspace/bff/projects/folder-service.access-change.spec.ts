@@ -28,6 +28,7 @@
  *   Statik/               everyone reads, gf: write
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AccessFolder, FolderGrantLevel } from '@/lib/authz/folder-access'
@@ -154,7 +155,7 @@ vi.mock('@/lib/db', () => {
   }
 })
 
-const { createProjectFolder, updateProjectFolder } = await import('./folder-service')
+const { createProjectFolder, requirePersonForAccessChange, updateProjectFolder } = await import('./folder-service')
 const { recordAuditEvent } = await import('@/lib/audit/service')
 
 const session = {
@@ -213,6 +214,44 @@ describe('moving a folder', () => {
         metadata: { folderId: TREE.old.id, grants: '', roles: '', documentsMoved: 3 },
       })
     )
+  })
+
+  describe('by an agent', () => {
+    const asAgent = <T>(run: () => Promise<T>, decisionSource?: 'elicitation') => runAsActingSession(session, run, 'agent', { decisionSource })
+    const openUp = () => updateProjectFolder({ projectId: 'proj-1', folderId: TREE.old.id, parentId: TREE.officeShelf.id }, session)
+
+    beforeEach(() => {
+      state.granted = new Set(MANAGER)
+      reads(TREE.old, TREE.officeShelf)
+    })
+
+    it('waits for the person when other people could open the folder afterwards, and writes nothing until then', async () => {
+      await expect(asAgent(openUp)).rejects.toMatchObject({ status: 403, code: 'PERSON_DECISION_REQUIRED' })
+      expect(state.transactions).toBe(0)
+      reads(TREE.old, TREE.officeShelf)
+      expect((await asAgent(openUp, 'elicitation')).ok).toBe(true)
+    })
+
+    it('waits for the person in the job an agent queued, where no call is acting any more', async () => {
+      await expect(
+        updateProjectFolder({ projectId: 'proj-1', folderId: TREE.old.id, parentId: TREE.officeShelf.id, byAgent: true }, session)
+      ).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+      expect(state.transactions).toBe(0)
+    })
+
+    it('runs at once between open folders', async () => {
+      reads(TREE.projectFolder, TREE.officeShelf)
+      const move = () => updateProjectFolder({ projectId: 'proj-1', folderId: TREE.projectFolder.id, parentId: TREE.officeShelf.id }, session)
+      expect((await asAgent(move)).ok).toBe(true)
+    })
+
+    it('waits in a bulk move and its undo when one of the folders changes hands', async () => {
+      const open = { folderId: TREE.projectFolder.id, to: TREE.officeShelf.id }
+      const opened = { folderId: TREE.old.id, to: TREE.officeShelf.id }
+      const check = (moves: (typeof open)[]) => asAgent(() => requirePersonForAccessChange('org-1', 'proj-1', moves))
+      await expect(check([open])).resolves.toBeUndefined()
+      await expect(check([open, opened])).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+    })
   })
 
   it('needs project:manage to put a folder under a restriction, and records what now governs it', async () => {

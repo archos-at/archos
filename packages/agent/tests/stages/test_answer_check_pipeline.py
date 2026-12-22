@@ -229,7 +229,7 @@ async def test_no_judge_at_all_is_the_same_unavailable_turn():
 
 
 async def test_the_unavailable_reason_reaches_the_stored_turn_through_the_wire_model():
-    from agent.common.wire_v2 import ConfidenceCheck
+    from agent.common.wire_confidence import ConfidenceCheck
 
     reason = Unavailable("unparseable", finish_reason="length", truncated=True, elapsed_ms=9_100, answer_chars=40)
     messages = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage(ANSWER_ENVELOPE.format(prose="3."))]

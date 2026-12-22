@@ -16,6 +16,7 @@ def main() -> None:
     parser.add_argument("--workspace", default="https://app.example.com")
     args = parser.parse_args()
     command = [args.connector, "run", "--parent", "addon", "--workspace", args.workspace]
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args  # noqa: E501
     child = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     overdue = threading.Timer(STATUS_WITHIN_SECONDS, child.kill)
     overdue.start()

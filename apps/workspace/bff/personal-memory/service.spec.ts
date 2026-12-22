@@ -13,6 +13,7 @@ vi.mock('./repository', () => ({
   insertPersonalMemory: vi.fn(),
   touchPersonalMemory: vi.fn(),
   updatePersonalMemory: vi.fn(),
+  correctPersonalMemory: vi.fn(),
   deletePersonalMemory: vi.fn(),
   deleteAllPersonalMemory: vi.fn(),
 }))
@@ -28,6 +29,7 @@ import type { PersonalMemoryItem } from '@/lib/db/schema/personal-memory'
 import { maskChatText } from '@/lib/upload-screening/service'
 import {
   deleteAllPersonalMemory,
+  correctPersonalMemory,
   deletePersonalMemory,
   findPersonalMemoryByContentKey,
   insertPersonalMemory,
@@ -120,6 +122,31 @@ describe('createPersonalMemoryItem', () => {
 
     expect(kept.item.sourceMessageId).toBe(answer)
     expect(insertPersonalMemory).toHaveBeenLastCalledWith(expect.objectContaining({ sourceMessageId: answer }))
+  })
+
+  describe('that corrects another', () => {
+    const correction = { kind: 'preference' as const, content: 'Answers in one paragraph.', provenanceType: 'agent' as const, supersedesContent: 'Answers in short paragraphs.' }
+
+    it.each([
+      ['replaced', true],
+      ['merged', false],
+    ] as const)('hands the whole correction to one transaction; %s', async (outcome, created) => {
+      const item = note({ content: correction.content })
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ outcome, item })
+      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item, created })
+      const [, quoted, patch] = vi.mocked(correctPersonalMemory).mock.calls[0]!
+      expect([quoted, patch.contentKey]).toEqual(['answers in short paragraphs', 'answers in one paragraph'])
+      expect(patch).not.toHaveProperty('supersedesContent')
+      expect(insertPersonalMemory).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['missing', 404],
+      ['curated', 409],
+    ] as const)('refuses a note that is %s with %i', async (outcome, status) => {
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ outcome })
+      await expect(createPersonalMemoryItem(OWNER, correction)).rejects.toMatchObject({ status })
+    })
   })
 
   it('leaves a restated note under the answer it was first saved under', async () => {

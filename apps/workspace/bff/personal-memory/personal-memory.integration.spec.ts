@@ -171,6 +171,36 @@ describe.skipIf(!url)('personal memory against live Postgres', () => {
     expect(await visibleTo(A)).toEqual(['Wants answers in short paragraphs.'])
   })
 
+  describe('a correction', () => {
+    const asC = { organizationId: ORG, userId: `user_corrects_${STAMP}` }
+    const keep = (content: string, provenanceType: 'agent' | 'user' = 'agent', pinned = false) =>
+      as(asC, () => service.createPersonalMemoryItem(asC, { kind: 'preference', content, provenanceType, pinned }))
+    const correct = (supersedesContent: string, content: string, provenanceType: 'agent' | 'user' = 'agent') =>
+      as(asC, () => service.createPersonalMemoryItem(asC, { kind: 'preference', content, provenanceType, supersedesContent }))
+    const clear = () => as(asC, () => service.clearPersonalMemory(asC))
+
+    it('keeps one of two notes that correct each other at the same time', async () => {
+      for (let round = 0; round < 8; round += 1) {
+        await clear()
+        await keep('Prefers tables.')
+        await keep('Prefers lists.')
+        await Promise.allSettled([correct('Prefers tables.', 'Prefers lists.'), correct('Prefers lists.', 'Prefers tables.')])
+        expect(await visibleTo(asC)).toHaveLength(1)
+      }
+    })
+
+    it('leaves the note that remains as protected as the one it replaces', async () => {
+      await clear()
+      await keep('Prefers tables.', 'user', true)
+      await keep('Prefers lists.')
+      const { item } = await correct('Prefers tables.', 'Prefers lists.', 'user')
+      expect(item).toMatchObject({ content: 'Prefers lists.', pinned: true, provenanceType: 'user' })
+      expect(await visibleTo(asC)).toEqual(['Prefers lists.'])
+      await expect(correct('Prefers lists.', 'Prefers prose.')).rejects.toMatchObject({ status: 409 })
+      await clear()
+    })
+  })
+
   it('keeps one row per person and normalized text, and lets a colleague hold the same sentence', async () => {
     const again = await as(A, () =>
       service.createPersonalMemoryItem(A, {

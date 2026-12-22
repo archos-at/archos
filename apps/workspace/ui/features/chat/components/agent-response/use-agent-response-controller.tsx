@@ -102,6 +102,7 @@ export function useAgentResponseController({
   quoteStamps,
   projectProfile,
   stopped = false,
+  interrupted = false,
   failed = false,
 }: AgentResponseProps) {
   const t = useTranslations(chatCopy)
@@ -557,7 +558,7 @@ export function useAgentResponseController({
         )}
         data-testid="answer-stopped"
       >
-        {t('answerStoppedMarker')}
+        {t(interrupted ? 'thinking.interrupted' : 'answerStoppedMarker')}
       </p>
     ) : null
 

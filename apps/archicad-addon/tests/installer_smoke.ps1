@@ -25,7 +25,7 @@ function Install([string[]] $More = @()) {
 }
 
 function Uninstall {
-    $program = (Get-ItemProperty $uninstallKey).UninstallString.Trim('"')
+    $program = (Get-ItemProperty $uninstallKey).UninstallString.Split('"')[1]
     $code = (Start-Process $program -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -Wait -PassThru).ExitCode
     for ($try = 0; $code -eq 0 -and (Test-Path $program) -and $try -lt 50; $try++) { Start-Sleep -Milliseconds 200 }
     $code

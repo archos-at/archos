@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="${3%/}"
+. "$here/settings.sh"
+. "$here/archicad.sh"
+
+if [ -f "$workspace_file" ] && ! is_workspace_address "$(given_workspace)"; then
+    tell_person "The address in $workspace_file is not valid. Use an address such as https://office.example.com, without a path." \
+        "Die Adresse in $workspace_file ist ungültig. Verwenden Sie eine Adresse wie https://office.example.com, ohne Pfad."
+    exit 1
+fi
+find_archicads
+if [ "${#folders[@]}" -eq 0 ]; then
+    tell_person "No Archicad from $first_archicad to $last_archicad was found on this computer." \
+        "Auf diesem Computer wurde kein Archicad von $first_archicad bis $last_archicad gefunden."
+    exit 1
+fi
+if is_any_archicad_running; then
+    tell_person "Archicad is running. Save your work, close Archicad and start the installation again." \
+        "Archicad ist geöffnet. Speichern Sie Ihre Arbeit, schließen Sie Archicad und starten Sie die Installation erneut."
+    exit 1
+fi

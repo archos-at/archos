@@ -73,10 +73,11 @@ async function moveFolder(
   session: AuthorizedSession,
   run: DocumentMoveRun,
   folderId: string,
-  parentId: string | null
+  parentId: string | null,
+  byAgent: boolean
 ): Promise<MoveRefusalReason | null> {
   try {
-    const outcome = await folderMoveOf(session, run, folderId, parentId)
+    const outcome = await folderMoveOf(session, run, folderId, parentId, byAgent)
     return outcome.ok ? null : folderRefusalOf(outcome.error)
   } catch (error) {
     const reason = refusalOf(error)
@@ -89,11 +90,12 @@ async function folderMoveOf(
   session: AuthorizedSession,
   run: DocumentMoveRun,
   folderId: string,
-  parentId: string | null
+  parentId: string | null,
+  byAgent: boolean
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (run.scope === 'project' && run.projectId) {
     const { updateProjectFolder } = await import('@/lib/projects/folder-service')
-    return updateProjectFolder({ projectId: run.projectId, folderId, parentId }, session)
+    return updateProjectFolder({ projectId: run.projectId, folderId, parentId, ...(byAgent ? { byAgent } : {}) }, session)
   }
   if (run.scope === 'office_shelf') {
     const { updateOfficeShelfFolder } = await import('@/lib/office-shelf/folder-service')
@@ -150,7 +152,7 @@ export async function runMoveItemsSlice(
   const slice = sliceOf(run.items, run.cursor)
   for (let item = slice.take(); item !== undefined; item = slice.take()) {
     if (item.kind === 'folder') {
-      const reason = await moveFolder(session, run, item.id, run.targetFolderId)
+      const reason = await moveFolder(session, run, item.id, run.targetFolderId, payload.byAgent === true)
       if (reason) refusals.push({ kind: 'folder', id: item.id, reason })
       else moved.push({ kind: 'folder', id: item.id, from: item.from })
       continue
@@ -189,7 +191,7 @@ export async function runReturnMovedItemsSlice(
   for (let item = slice.take(); item !== undefined; item = slice.take()) {
     if (item.replacedInto) continue
     if (item.kind === 'folder') {
-      const reason = await moveFolder(session, run, item.id, item.from)
+      const reason = await moveFolder(session, run, item.id, item.from, payload.byAgent === true)
       if (reason) returnFailures.push({ kind: 'folder', id: item.id, reason })
       else returned.push(item)
       continue

@@ -55,6 +55,7 @@ export function useTurnStatus({
         answer && (answer.content.trim() || answer.answerMeta || answer.cards?.some(Boolean))
       ),
       stopped: answer?.stopped === true,
+      interrupted: answer?.interrupted === true,
       failed: answer?.failed === true,
       gist: answer ? answerGist(answer) : '',
     }
@@ -82,7 +83,8 @@ export function useTurnStatus({
             m.messageType === 'error' && m.errorData?.errorCode !== 'agent.response_interrupted'
         )
       const ending = turnEnding(view, currentTurn.messages, failed)
-      if (currentTurn.stopped) text = t('chatArea.status.stopped')
+      if (currentTurn.interrupted || view?.result?.interrupted) text = t('chatArea.status.interrupted')
+      else if (currentTurn.stopped) text = t('chatArea.status.stopped')
       else if (ending === 'failed') text = t('chatArea.status.failed')
       else if (ending === 'handed_off') text = t('chatArea.status.handedOff')
       else if (ending === 'refused') text = t('chatArea.status.refused')

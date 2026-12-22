@@ -19,6 +19,7 @@ const middleware = authkitMiddleware({
       '/auth/error',
       '/api/internal/(.*)',
       '/api/mcp',
+      '/api/mcp/server-card',
       '/api/a2a',
       '/api/platform/mcp',
       '/api/webhooks/posthog-support',

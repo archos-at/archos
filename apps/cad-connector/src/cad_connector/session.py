@@ -38,6 +38,7 @@ class Session:
     bindings: tuple[Binding, ...] = ()
     calls: asyncio.Queue[tuple[Synced, Credential]] = field(default_factory=asyncio.Queue)
     open_calls: int = 0
+    unanswered: set[str] = field(default_factory=set)
     received: set[str] = field(default_factory=set)
     wake: asyncio.Event = field(default_factory=asyncio.Event)
     failures: int = 0
@@ -91,51 +92,82 @@ class Session:
 
     async def _sync(self, credential: Credential) -> Synced | None:
         self.wake.clear()
+        waits = 0 if self.busy or self.status.state != "connected" else WAIT_SECONDS
+        request = self._report(busy=self.busy, wait_seconds=waits)
+        asking = asyncio.create_task(self.workspace.sync(credential.token, request))
+        woken = asyncio.create_task(self.wake.wait())
+        telling = asyncio.create_task(self._tell_news(credential))
+        try:
+            await asyncio.wait(
+                {asking} if request.busy else {asking, woken, telling}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if not asking.done() and telling.done():
+                await telling
+            return await asking if asking.done() else None
+        finally:
+            for one in (asking, woken, telling):
+                one.cancel()
+            await asyncio.wait({asking, woken, telling})
+
+    async def _tell_news(self, credential: Credential) -> None:
+        while True:
+            await self.watch.news.wait()
+            told = await self.workspace.sync(credential.token, self._report(busy=True, wait_seconds=0))
+            self._connected(told, credential)
+
+    def _report(self, *, busy: bool, wait_seconds: int) -> SyncRequest:
         self.watch.news.clear()
         request = SyncRequest(
             connector_version=CONNECTOR_VERSION,
-            busy=self.busy,
-            wait_seconds=0 if self.busy or self.status.state != "connected" else WAIT_SECONDS,
+            busy=busy,
+            working_on=sorted(self.unanswered),
+            wait_seconds=wait_seconds,
             instances=self.watch.open_instances.reports(),
             problems=self.watch.open_instances.problems(),
         )
         self.watch.reported_problems = request.problems
-        asking = asyncio.create_task(self.workspace.sync(credential.token, request))
-        news = [asyncio.create_task(one.wait()) for one in (self.watch.news, self.wake)]
-        try:
-            await asyncio.wait({asking} if request.busy else {asking, *news}, return_when=asyncio.FIRST_COMPLETED)
-            return await asking if asking.done() else None
-        finally:
-            for one in (asking, *news):
-                one.cancel()
-            await asyncio.wait({asking, *news})
+        return request
+
+    def _connected(self, synced: Synced, credential: Credential) -> None:
+        self.bindings = tuple(synced.response.bindings)
+        self._show(self._status("connected", credential))
 
     async def _take(self, synced: Synced | None, credential: Credential) -> None:
         if synced is None:
             return
-        self.bindings = tuple(synced.response.bindings)
-        self._show(self._status("connected", credential))
+        self._connected(synced, credential)
         call = synced.response.call
         if call is not None and call.id not in self.received:
             self.received.add(call.id)
+            self.unanswered.add(call.id)
             self.open_calls += 1
             self.calls.put_nowait((synced, credential))
         if self.busy:
             await self._rest(HEARTBEAT_SECONDS)
 
     async def _work(self) -> None:
-        while True:
-            synced, credential = await self.calls.get()
-            call = synced.response.call
-            token = credential.token
+        async with asyncio.TaskGroup() as tasks:
+            while True:
+                synced, credential = await self.calls.get()
+                archicad_is_free = asyncio.Event()
+                tasks.create_task(self._work_on(synced, credential.token, archicad_is_free))
+                await archicad_is_free.wait()
+                self.open_calls -= 1
+                self.wake.set()
 
-            async def send_file(data: bytes, token: str = token, call_id: str = call.id) -> None:
-                await self._send_file(token, call_id, data)
+    async def _work_on(self, synced: Synced, token: str, archicad_is_free: asyncio.Event) -> None:
+        call = synced.response.call
 
+        async def send_file(data: bytes) -> None:
+            archicad_is_free.set()
+            await self._send_file(token, call.id, data)
+
+        try:
             outcome = await run_call(call, synced.call_seconds, self.watch.open_instances, send_file)
             await self._answer(token, call.id, outcome)
-            self.open_calls -= 1
-            self.wake.set()
+        finally:
+            self.unanswered.discard(call.id)
+            archicad_is_free.set()
 
     async def _send_file(self, token: str, call_id: str, data: bytes) -> None:
         try:

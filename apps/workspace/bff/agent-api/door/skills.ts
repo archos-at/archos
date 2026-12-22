@@ -1,4 +1,3 @@
-import type { McpServer } from '@modelcontextprotocol/server'
 import { type Skill, type SkillReadResult, type SkillSource, SkillsExtension } from '@modelcontextprotocol/server/ext/skills'
 import { isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { SKILL_MD, skillMdFields } from '@/lib/skills/folder'
@@ -125,7 +124,6 @@ export function offersNativeSkills(ctx: McpCallContext): boolean {
   )
 }
 
-export function registerSkills(server: McpServer, ctx: McpCallContext): void {
-  if (!offersNativeSkills(ctx)) return
-  new SkillsExtension({ source: sourceFor(ctx), cacheHint: PERSON_SURFACE }).attach(server)
+export function officeSkills(ctx: McpCallContext): SkillsExtension {
+  return new SkillsExtension({ source: sourceFor(ctx), cacheHint: PERSON_SURFACE })
 }

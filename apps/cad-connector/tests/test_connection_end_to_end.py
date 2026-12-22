@@ -1,5 +1,6 @@
 import os
 import signal
+import threading
 import time
 from pathlib import Path
 
@@ -29,6 +30,11 @@ def is_alive(pid: int) -> bool:
     return True
 
 
+def wait_for_a_quiet_long_poll(office) -> None:
+    wait_until(lambda: any(one.request.wait_seconds == 25 for one in office.workspace.syncs))
+    office.workspace.wait_for(lambda request: request.instances[0].model_revision)
+
+
 def test_a_sync_reports_the_open_project(office):
     office.workspace.wait_for(lambda request: request.instances and request.instances[0].model_revision)
     seen = office.workspace.instance()
@@ -39,13 +45,24 @@ def test_a_sync_reports_the_open_project(office):
 
 
 def test_a_changed_selection_leaves_within_a_second(office):
-    office.workspace.wait_for(lambda request: request.wait_seconds == 25 and request.instances[0].model_revision)
+    wait_for_a_quiet_long_poll(office)
     time.sleep(1)
     started = time.monotonic()
     office.archicad.person_selects(FIRST_DOOR)
     seen = office.workspace.wait_for(lambda request: request.instances[0].selection.count == 1)
     assert seen.at - started < 1.0
     assert seen.request.instances[0].selection.guids == [FIRST_DOOR]
+
+
+def test_a_call_on_its_way_survives_a_changed_selection(office):
+    wait_for_a_quiet_long_poll(office)
+
+    def select_and_be_heard() -> None:
+        office.archicad.person_selects(FIRST_DOOR)
+        office.workspace.wait_for(lambda request: request.instances[0].selection.count == 1)
+
+    office.workspace.before_delivery = select_and_be_heard
+    assert "stories" in office.workspace.result("overview")
 
 
 def test_the_revision_moves_when_the_model_does(office):
@@ -98,6 +115,20 @@ def test_a_file_is_sent_again_until_it_is_taken(office):
     call = office.workspace.place("publish", {"fileName": "x.ifc", "translator": None})
     assert call.done.wait(30)
     assert call.outcome["result"]["bytes"] == len(call.file)
+
+
+def test_a_file_on_its_way_does_not_hold_up_the_next_call(office):
+    arriving = threading.Event()
+    office.workspace.before_file = arriving.wait
+    call = office.workspace.place("publish", {"fileName": "x.ifc", "translator": None})
+    try:
+        office.workspace.wait_for(lambda request: request.working_on and not request.busy)
+        assert "stories" in office.workspace.result("overview")
+        assert not call.done.is_set()
+    finally:
+        arriving.set()
+    assert call.done.wait(30)
+    assert call.outcome["outcome"] == "completed"
 
 
 def test_a_file_the_workspace_refuses_is_a_fault_of_the_connector(office):

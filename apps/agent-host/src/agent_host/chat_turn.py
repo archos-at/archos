@@ -78,15 +78,21 @@ async def persist_turn_result(
 ) -> bool:
     finished_at = datetime.now(UTC).isoformat()
     metadata = turn_row_metadata(finished)
-    if metadata is None:
+    if metadata is None and not finished.result.interrupted:
         return False
-    if turn_tagged(LICENSED_TRACE_TAG):  # read licensed text: the distiller takes no vote on it (E44, ADR-0164)
-        metadata["licensed_text"] = True
     try:
         check_write(guard)
     except TurnFenced:
         logger.warning("Turn %s lost its conversation: its outcome is not persisted", finished.result.message_id)
         return False
+    if metadata is None:
+        if turn_id:
+            in_background(
+                post_internal_turn_steps(conversation_id, organization_id, turn_id, step_frames, interrupted=True)
+            )
+        return False
+    if turn_tagged(LICENSED_TRACE_TAG):  # read licensed text: the distiller takes no vote on it (E44, ADR-0164)
+        metadata["licensed_text"] = True
     steps = TurnSteps(turn_id, step_frames) if turn_id and step_frames else None
 
     def keep_for_later(write: MessageWrite, outcome: SaveOutcome) -> None:
@@ -226,6 +232,7 @@ class RunningTurn:
     envelope: SignedEnvelope | None = None
     envelope_user_id: str | None = None
     persisting: asyncio.Task[Any] | None = None
+    interrupted: bool = False
     origin: answer_finished.TurnOrigin = answer_finished.TYPED_IN_CHAT
     reply: Reply | None = None
     started_at: float = field(default_factory=time.monotonic)
@@ -331,9 +338,13 @@ class RunningTurn:
         self.stop()
         return None
 
-    def stop(self) -> None:
-        if self.task is not None and not self.task.done() and not self.task.cancelling():
-            self.task.cancel()
+    def interrupt(self) -> None:
+        self.interrupted = self.stop() or self.interrupted
+
+    def stop(self) -> bool:
+        if self.task is None or self.task.done() or self.task.cancelling():
+            return False
+        return self.task.cancel()
 
     async def finish_cancelled(self) -> None:
         kept = self.fold.stopped(self.shown)
@@ -344,5 +355,6 @@ class RunningTurn:
             cards=kept.cards,
             answer_meta=kept.answer_meta,
             reasoning_effort=self.reasoning_effort,
+            interrupted=self.interrupted,
         )
         await self.finish(RunFinishedBody(outcome="cancelled", result=result))

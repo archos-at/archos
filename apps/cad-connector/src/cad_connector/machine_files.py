@@ -20,6 +20,8 @@ def data_folder() -> Path:
         base = Path(folder)
     elif sys.platform == "win32":
         base = Path(os.environ["LOCALAPPDATA"]) / PRODUCT_NAME / "Connector"
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / PRODUCT_NAME / "Connector"
     else:
         state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
         base = Path(state) / "cad-connector"

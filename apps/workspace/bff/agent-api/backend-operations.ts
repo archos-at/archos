@@ -297,7 +297,9 @@ const ENTRIES = [
       'annotation-create (shape `line`, `path` or `polygon`) on the points answered. No number and undecidable are answers: ' +
       'report the reason and the remedy as given, never work a length out from a printed scale, and quote every number with ' +
       'its interval and provenance. In a script-run `read` holds the document, the page and the measured shape (points, ' +
-      'value, unit, basis, scale); `counts` the places a count found, as regions of the page.',
+      'value, unit, basis, scale); `data.content` holds every row of `rooms_detected` (`rooms`: `name`, `stamp`, `printedArea`, ' +
+      '`points` and the `measurement` with value, low, high, provenance and `printedCheck`), `figures`, `rooms` and `count`; ' +
+      '`counts` the places a count found, as regions of the page.',
     reads: 'project',
     answersWithRecords: true,
   },

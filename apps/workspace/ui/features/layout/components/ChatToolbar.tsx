@@ -41,7 +41,6 @@ import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal
 import { formatCalendarDate } from '@/lib/format'
 import { PhonePlaceOfShell } from '@/components/shell/phone-floating-bar'
 
-const MENU_FOCUS_GUARD_MS = 250
 
 const foldedAway = (element: HTMLElement | null): boolean => element !== null && getComputedStyle(element).display === 'none'
 
@@ -127,12 +126,20 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
     setIsEditingTitle(true)
   }, [canRename, sessionTitle])
 
-  const focusGuardUntilRef = useRef(0)
+  const menuHoldsFocusRef = useRef(false)
 
   const startEditingTitleFromMenu = useCallback(() => {
-    focusGuardUntilRef.current = Date.now() + MENU_FOCUS_GUARD_MS
+    menuHoldsFocusRef.current = canRename
     startEditingTitle()
-  }, [startEditingTitle])
+  }, [canRename, startEditingTitle])
+
+  const handleMenuClosed = useCallback((event: Event) => {
+    if (!menuHoldsFocusRef.current) return
+    event.preventDefault()
+    menuHoldsFocusRef.current = false
+    titleInputRef.current?.focus()
+    titleInputRef.current?.select()
+  }, [])
 
   const commitTitle = useCallback(() => {
     if (editResolvedRef.current) return
@@ -145,11 +152,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   }, [editedTitle, sessionTitle, currentSessionId, updateConversationTitle])
 
   const handleTitleBlur = useCallback(() => {
-    if (Date.now() < focusGuardUntilRef.current) {
-      setTimeout(() => titleInputRef.current?.focus(), 0)
-      return
-    }
-    commitTitle()
+    if (!menuHoldsFocusRef.current) commitTitle()
   }, [commitTitle])
 
   const cancelTitleEdit = useCallback(() => {
@@ -218,10 +221,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                     <input
                       ref={titleInputRef}
                       value={editedTitle}
-                      onChange={(e) => {
-                        focusGuardUntilRef.current = 0
-                        setEditedTitle(e.target.value)
-                      }}
+                      onChange={(e) => setEditedTitle(e.target.value)}
                       onKeyDown={handleTitleKeyDown}
                       onBlur={handleTitleBlur}
                       aria-label={tChat('breadcrumb.renameInputAria')}
@@ -278,7 +278,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       <MoreHorizontal className="size-4" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-56">
+                  <DropdownMenuContent align="start" className="w-56" onCloseAutoFocus={handleMenuClosed}>
                     <DropdownMenuItem
                       onSelect={handleNewSessionClick}
                       disabled={!isAuthenticated}

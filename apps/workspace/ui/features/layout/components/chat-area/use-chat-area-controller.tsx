@@ -18,6 +18,7 @@ import type { Variants } from 'motion/react'
 import { useAuth } from '@/adapters/auth'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { useShowReasoningSkills } from '@/lib/user-preferences/use-show-reasoning-skills'
@@ -72,8 +73,10 @@ export function useChatAreaController({
   const activeProjectId = useChatStore((s) => s.projectId)
   const dismissErrorCard = useChatStore((s) => s.dismissErrorCard)
   const retryLastUserMessage = useChatStore((s) => s.retryLastUserMessage)
+  const sendOrPrefill = useChatStore((s) => s.sendOrPrefill)
   const t = useTranslations(researchCopy)
   const tCollaboration = useTranslations(collaborationCopy)
+  const tChat = useTranslations(chatCopy)
   const { user } = useAuth()
   const currentUserId = user?.id ?? null
   const { showReasoningSkills } = useShowReasoningSkills()
@@ -349,6 +352,8 @@ export function useChatAreaController({
     fitAnchorSpacer,
   })
 
+  const handleContinue = useCallback(() => sendOrPrefill(tChat('thinking.continuePrompt')), [sendOrPrefill, tChat])
+
   const handleErrorRetry = useCallback(
     (messageId: string) => {
       instantExitIdsRef.current.add(messageId)
@@ -442,6 +447,7 @@ export function useChatAreaController({
     anchorId,
     handleScrollToLatest,
     handleErrorRetry,
+    handleContinue,
     showTypingPlaceholder,
   }
 }

@@ -22,6 +22,7 @@ from agent.knowledge.project_memory import VALID_CONFIDENCES
 from agent.knowledge.project_memory import looks_like_personal_data
 from agent.knowledge.project_memory import looks_like_secret
 from agent.knowledge.project_memory import memory_topic
+from agent.memory.notes import NoteRefused
 from agent.memory.notes import forget_personal_memory_item
 from agent.memory.notes import insert_memory_item
 from agent.memory.notes import insert_personal_memory_item
@@ -273,25 +274,32 @@ def _sanitize_findings(
 
 
 async def _write_personal_finding(finding: _ReflectionFinding, *, envelope: SignedEnvelope) -> dict[str, str] | None:
-    if finding.supersedes:
-        forgot = await asyncio.to_thread(forget_personal_memory_item, envelope=envelope, content=finding.supersedes)
-        if forgot.removed_id is None:
-            logger.info("Memory reflection: a personal correction was not written; its note was %s", forgot.refused)
-            return None
-        logger.info("Memory reflection: removed personal note %s", forgot.removed_id)
     if not finding.content:
+        await _forget_personal_note(finding.supersedes, envelope=envelope)
         return None
-    written = await asyncio.to_thread(
-        insert_personal_memory_item,
-        envelope=envelope,
-        kind=finding.kind,
-        content=finding.content,
-        provenance_type="distillation",
-        topic=finding.topic,
-    )
+    try:
+        written = await asyncio.to_thread(
+            insert_personal_memory_item,
+            envelope=envelope,
+            kind=finding.kind,
+            content=finding.content,
+            provenance_type="distillation",
+            topic=finding.topic,
+            supersedes_content=finding.supersedes or None,
+        )
+    except NoteRefused as refused:
+        if not finding.supersedes or refused.status not in (404, 409):
+            raise
+        logger.info("Memory reflection: a personal correction was not written; its note cannot be replaced")
+        return None
     if written is None:
         return None
     return {"id": written.id, "kind": finding.kind, "content": finding.content, "about": "person"}
+
+
+async def _forget_personal_note(quoted: str, *, envelope: SignedEnvelope) -> None:
+    forgot = await asyncio.to_thread(forget_personal_memory_item, envelope=envelope, content=quoted)
+    logger.info("Memory reflection: personal note %s", forgot.removed_id or f"kept, {forgot.refused}")
 
 
 async def _write_finding(

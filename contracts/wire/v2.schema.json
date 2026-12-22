@@ -4099,6 +4099,12 @@
           "default": null,
           "title": "Escalation Reason"
         },
+        "interrupted": {
+          "default": false,
+          "description": "On cancelled: the platform ended the turn, nobody stopped it.",
+          "title": "Interrupted",
+          "type": "boolean"
+        },
         "job_admission_rejected": {
           "default": false,
           "title": "Job Admission Rejected",
