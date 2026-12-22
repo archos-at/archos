@@ -144,7 +144,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   }, [deleteAllConversations, chatSide, clearSessionUrl, deleteFeedback])
 
   const content = (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden">
+    <div className="arrives flex h-full min-w-0 flex-col overflow-hidden">
       {/* Main Content Area - using explicit widths instead of flex for smoother animation */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Center Content: Chat + Input - Responsive to research panel. The

@@ -38,6 +38,7 @@ const chipVariants = cva(
       },
     },
     compoundVariants: [
+      { interactive: true, size: 'md', className: 'pointer-coarse:h-8 pointer-coarse:px-3' },
       { interactive: true, variant: 'default', className: 'hover:bg-primary/15' },
       { interactive: true, variant: 'secondary', className: 'hover:bg-selected' },
       { interactive: true, variant: 'outline', className: 'hover:bg-hover' },

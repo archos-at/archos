@@ -82,6 +82,7 @@ export function DocumentObjectMenu({
   const trigger = live ? (
     <ActionMenu
       mode="dropdown"
+      subject={name}
       entries={entries}
       open={dropdownOpen}
       onOpenChange={setDropdownOpen}
@@ -113,7 +114,7 @@ export function DocumentObjectMenu({
 
   return (
     <TriggerContext.Provider value={trigger}>
-      <ActionMenu mode="context" entries={contextEntries} asChild={asChild} keepHost onOpenChange={onContextOpenChange}>
+      <ActionMenu mode="context" subject={selectionMenu.entries ? undefined : name} entries={contextEntries} asChild={asChild} keepHost onOpenChange={onContextOpenChange}>
         {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
       {dialogs}

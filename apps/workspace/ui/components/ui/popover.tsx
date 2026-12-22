@@ -5,6 +5,7 @@ import * as PopoverPrimitive from '@radix-ui/react-popover'
 
 import { cn } from '@/lib/utils'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
+import { phoneSheet } from '@/components/ui/phone-sheet'
 
 const Popover = PopoverPrimitive.Root
 
@@ -14,12 +15,22 @@ const PopoverAnchor = PopoverPrimitive.Anchor
 
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
->(({ className, align = 'center', sideOffset = 4, collisionPadding = 8, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & {
+    /** Stays beside its anchor on a phone: it completes a field being typed in, or explains a mark on the page. */
+    anchoredOnPhone?: boolean
+  }
+>(({ className, align = 'center', sideOffset = 4, collisionPadding = 8, anchoredOnPhone = false, onTouchStart, ...props }, ref) => (
+  <>
+  {!anchoredOnPhone && (
+    <PopoverPrimitive.Portal>
+      <div aria-hidden data-slot="popover-backdrop" className="pointer-events-auto fixed inset-0 z-50 hidden phone:block" />
+    </PopoverPrimitive.Portal>
+  )}
   <PopoverPrimitive.Portal>
     <PopoverPrimitive.Content
       ref={ref}
       data-slot="popover-content"
+      {...(anchoredOnPhone ? { onTouchStart } : phoneSheet(onTouchStart))}
       align={align}
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
@@ -31,6 +42,7 @@ const PopoverContent = React.forwardRef<
       {...props}
     />
   </PopoverPrimitive.Portal>
+  </>
 ))
 PopoverContent.displayName = PopoverPrimitive.Content.displayName
 

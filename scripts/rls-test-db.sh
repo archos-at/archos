@@ -20,10 +20,13 @@ PARTS="$REPO_ROOT/scripts/rls-test-db"
 # TCP on 127.0.0.1 rather than the unix socket alone, because the integration suites
 # below connect to 127.0.0.1:$PORT. The OS picks an ephemeral port and the
 # probe releases it; the window before `pg_ctl` binds it again is milliseconds.
-PORT="${RLS_TEST_PORT:-$(node -e '
-  const server = require("net").createServer();
-  server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });
-')}"
+free_port() {
+  node -e '
+    const server = require("net").createServer();
+    server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });
+  '
+}
+PORT="${RLS_TEST_PORT:-$(free_port)}"
 # `|| true` matters: under `set -e` a glob that matches nothing makes the
 # substitution non-zero and kills the script here, so the friendly "install
 # postgresql, or set PGBIN" message below would never be the thing an operator
@@ -34,7 +37,6 @@ if [ -z "${PGBIN:-}" ] && [ -x "/usr/lib/postgresql/$PRODUCTION_MAJOR/bin/initdb
 fi
 PGBIN="${PGBIN:-$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin 2>/dev/null | sort -V | tail -1 || true)}"
 WORKDIR="$(mktemp -d)"
-PGDATA="$WORKDIR/pgdata"
 RUNTIME_PASSWORD="rls_test_pw"  # pragma: allowlist secret (throwaway cluster, destroyed on exit)
 
 if [ "${1:-}" = "--can-run" ]; then
@@ -54,11 +56,11 @@ cleanup() {
   # the data directory out from under a server that kept running. (CI is
   # unprivileged, which is why it never showed there.) run_pg is defined after
   # this trap is armed, so the early exits above it fall back to the direct call.
-  if declare -F run_pg >/dev/null; then
-    run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -m immediate stop" >/dev/null 2>&1 || true
-  else
-    "$PGBIN/pg_ctl" -D "$PGDATA" -m immediate stop >/dev/null 2>&1 || true
-  fi
+  local data stop
+  for data in "$WORKDIR"/pgdata*/; do
+    stop="'$PGBIN/pg_ctl' -D '$data' -m immediate stop"
+    if declare -F run_pg >/dev/null; then run_pg "$stop"; else sh -c "$stop"; fi >/dev/null 2>&1 || true
+  done
   rm -rf "$WORKDIR"
 }
 trap cleanup EXIT
@@ -70,9 +72,8 @@ if [ "$(id -u)" = "0" ]; then
   if id postgres >/dev/null 2>&1; then
     RUNAS="postgres"
     # The unix socket is created in WORKDIR (-k), so that directory has to be
-    # writable by the dropped-to user too, not just PGDATA.
-    mkdir -p "$PGDATA"
-    chown "$RUNAS" "$WORKDIR" "$PGDATA"
+    # writable by the dropped-to user too, not just the data directory.
+    chown "$RUNAS" "$WORKDIR"
     chmod 755 "$WORKDIR"
   else
     echo "error: running as root and no 'postgres' user exists to drop to." >&2
@@ -82,15 +83,20 @@ fi
 run_pg() { if [ -n "$RUNAS" ]; then su "$RUNAS" -c "$1"; else sh -c "$1"; fi; }
 
 echo "==> $("$PGBIN/postgres" --version)"
-echo "==> initialising a throwaway cluster on port $PORT"
-run_pg "'$PGBIN/initdb' -D '$PGDATA' -U postgres --auth=trust --encoding=UTF8 --locale=C" >/dev/null
-# max_connections: the batch's parallel files each pool up to DB_POOL_MAX (10);
-# past the default 100 a late file dies with 53300 "remaining connection slots".
-run_pg "'$PGBIN/pg_ctl' -D '$PGDATA' -o '-p $PORT -k $WORKDIR -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -l '$PGDATA/server.log' -w start" >/dev/null
-
 # NOTICEs from the idempotent DROP ... IF EXISTS guards are expected noise.
 export PGOPTIONS="-c client_min_messages=warning"
-PSQL="$PGBIN/psql -h $WORKDIR -p $PORT -U postgres"
+
+# A cluster of its own on $PORT, which $PSQL then reaches.
+# max_connections: the batch's parallel files each pool up to DB_POOL_MAX (10);
+# past the default 100 a late file dies with 53300 "remaining connection slots".
+start_cluster() {
+  local data="$WORKDIR/pgdata-$PORT"
+  echo "==> initialising a throwaway cluster on port $PORT"
+  run_pg "'$PGBIN/initdb' -D '$data' -U postgres --auth=trust --encoding=UTF8 --locale=C" >/dev/null
+  run_pg "'$PGBIN/pg_ctl' -D '$data' -o '-p $PORT -k $WORKDIR -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off' -l '$data/server.log' -w start" >/dev/null
+  PSQL="$PGBIN/psql -h $WORKDIR -p $PORT -U postgres"
+}
+start_cluster
 
 # `--exec <command…>`: the same throwaway cluster, without the migration chain or
 # the suites below, for the Python suites whose Postgres branch would otherwise
@@ -109,13 +115,16 @@ fi
 # exactly what CloudNativePG hands the app. Running this chain as `postgres`
 # instead is why an earlier version of the migration shipped a CREATE ROLE that
 # could never have executed on Kubernetes.
-echo "==> provisioning roles (a deployment concern, not a migration one)"
-$PSQL -q -v ON_ERROR_STOP=1 \
-  -c "CREATE ROLE grid_app_owner LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB;" \
-  -c "CREATE ROLE grid_app_platform NOLOGIN BYPASSRLS;" \
-  -c "CREATE ROLE grid_app_rw LOGIN NOINHERIT PASSWORD '$RUNTIME_PASSWORD';" \
-  -c "GRANT grid_app_platform TO grid_app_rw;" \
-  -c "CREATE DATABASE grid_app OWNER grid_app_owner;"
+provision_roles() {
+  echo "==> provisioning roles (a deployment concern, not a migration one)"
+  $PSQL -q -v ON_ERROR_STOP=1 \
+    -c "CREATE ROLE grid_app_owner LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB;" \
+    -c "CREATE ROLE grid_app_platform NOLOGIN BYPASSRLS;" \
+    -c "CREATE ROLE grid_app_rw LOGIN NOINHERIT PASSWORD '$RUNTIME_PASSWORD';" \
+    -c "GRANT grid_app_platform TO grid_app_rw;"
+}
+provision_roles
+$PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE grid_app OWNER grid_app_owner;"
 
 echo "==> applying the migration chain as grid_app_owner (no CREATEROLE, no BYPASSRLS)"
 cd "$UI_DIR"
@@ -212,6 +221,13 @@ fi
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
 mapfile -t specs < <(awk '$1 == "run" { print $2 }' "$PARTS/suites.txt")
+# RLS_CHANGED: a JSON list of changed files (ci/pr_selection.py), for the suites whose imports reach
+# one. The suites of bff/db/ prove the isolation itself and always run.
+if [ -n "${RLS_CHANGED:-}" ]; then
+  reached="$(node scripts/related-specs.mjs --changed "$RLS_CHANGED" "${specs[@]}")"
+  echo "==> the change reaches $(grep -c . <<<"$reached" || true) of ${#specs[@]} suites; every push to develop runs them all"
+  mapfile -t specs < <({ echo "$reached"; printf '%s\n' "${specs[@]}" | grep '^bff/db/'; } | grep . | sort -u)
+fi
 echo "==> running ${#specs[@]} suites as app_rw, each in its own copy of the database"
 run_specs --parallel "${specs[@]}"
 
@@ -220,7 +236,7 @@ run_specs --parallel "${specs[@]}"
 # Everything below re-proves one migration of the chain at a time: a database
 # migrated to just before it, seeded with the old shapes, checked row by row,
 # then taken down. Those claims read nothing but apps/workspace/migrations/ and this
-# script, and they are ~60% of this script's time. CI's Plan sets
+# script. CI's Plan sets
 # RLS_MIGRATION_CHECKS=0 when neither changed (the `migrations` tier in
 # .github/filters.yml); unset, as locally, they run.
 echo "==> the old role names again, for the migrations replayed below"

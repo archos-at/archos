@@ -65,7 +65,7 @@ def fixture_steps() -> list[Step]:
         str(Path(path).relative_to("apps/workspace"))
         for path in _users(SPEC_HELPER, "apps/workspace/**/*.spec.ts", "apps/workspace/**/*.spec.tsx")
     ]
-    tests = [path for path in _users(TEST_HELPER, "*.py") if not path.endswith("agent_testing/generated.py")]
+    tests = _users(TEST_HELPER, "**/test_*.py")
     update = {"UPDATE_FIXTURES": "1", "TZ": "UTC"}
     steps = []
     if specs:
@@ -77,10 +77,8 @@ def fixture_steps() -> list[Step]:
                 env=update,
             )
         )
-    if tests:
-        argv = [PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests]
-        steps.append(Step(f"{len(tests)} Python tests", argv, env=update))
-    return steps
+    pytest = [PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    return steps + [Step(test, [*pytest, test], env=update) for test in tests]
 
 
 def lock_steps() -> list[Step]:

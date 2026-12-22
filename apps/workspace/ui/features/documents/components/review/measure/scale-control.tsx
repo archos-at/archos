@@ -330,6 +330,7 @@ export function ScaleControl({
         </PopoverTrigger>
         {anchor.shown && <PopoverAnchor virtualRef={anchor.virtualRef} />}
         <PopoverContent
+          anchoredOnPhone
           side={anchor.shown ? anchor.side : 'bottom'}
           align={anchor.shown && anchor.side !== 'bottom' ? 'start' : 'center'}
           sideOffset={anchor.shown ? 16 : 8}

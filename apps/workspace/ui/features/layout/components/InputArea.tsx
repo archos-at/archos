@@ -83,6 +83,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             nothing but placement and width. Focus must NOT move here: the user is
             typing, and the textarea forwards the navigation keys. */}
         <PopoverContent
+          anchoredOnPhone
           side="top"
           align="start"
           sideOffset={8}
@@ -136,9 +137,8 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         className={cn(
           'text-muted-foreground mt-1.5 px-2 text-center text-xs leading-snug',
           'transition-opacity duration-quick ease-out motion-reduce:transition-none',
-          !chatStarted && 'opacity-0'
+          !chatStarted && 'opacity-0 max-md:opacity-100'
         )}
-        aria-hidden={chatStarted ? undefined : true}
         data-testid="ai-disclosure"
         data-shown={chatStarted || undefined}
       >

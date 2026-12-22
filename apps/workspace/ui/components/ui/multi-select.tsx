@@ -160,6 +160,7 @@ function MultiSelect({
         </div>
       </PopoverAnchor>
       <PopoverContent
+        anchoredOnPhone
         align="start"
         className="w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-2rem)] rounded-surface p-0"
         collisionPadding={16}

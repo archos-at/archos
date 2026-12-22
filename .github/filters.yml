@@ -445,6 +445,17 @@ files:
   - '.github/workflows/ci.yml'
   - '.github/filters.yml'
   - '.github/actions/setup-task/**'
+  - '.github/actions/setup-rust/**'
+files_memory:
+  - 'apps/files/memory/**'
+  - 'apps/files/reader/**'
+  - 'apps/files/testing/**'
+  - 'apps/files/Cargo.toml'
+  - 'apps/files/Cargo.lock'
+  - 'apps/files/rust-toolchain.toml'
+  - 'apps/files/.cargo/**'
+  - 'taskfiles/files.yml'
+  - '.github/actions/setup-rust/**'
 runner_e2e:
   - 'apps/code-runner/**'
   - 'packages/agent/src/agent/tools/execute/**'
