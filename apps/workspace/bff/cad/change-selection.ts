@@ -56,7 +56,7 @@ export function withoutElements(input: CadChangeInput, guids: ReadonlySet<string
 const inOrder = (_: string, value: unknown): unknown =>
   isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value
 const place = (row: CadChangeRow): string => JSON.stringify([row.guid && guidKey(row.guid), row.action, row.field, row.guid ? null : [row.type, row.elementId]])
-const whole = (row: CadChangeRow): string => JSON.stringify([place(row), row.type, row.elementId, row.story, row.before, row.after, row.beforeCalculated ?? false], inOrder)
+const whole = (row: CadChangeRow): string => JSON.stringify([place(row), row.type, row.elementId, row.story, row.before, row.after, row.beforeStatus ?? null], inOrder)
 
 function notIn(rows: readonly CadChangeRow[], others: readonly CadChangeRow[]): CadChangeRow[] {
   const left = new Map<string, number>()

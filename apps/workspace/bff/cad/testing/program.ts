@@ -7,8 +7,8 @@ export interface ModelElement {
   type: string
   elementId: string
   properties: Record<string, string | null>
-  /** Properties the program works out by itself until somebody fixes their value. */
-  calculated?: Set<string>
+  formulas?: Record<string, string>
+  overwritten?: Set<string>
   details: Fields
 }
 
@@ -95,13 +95,15 @@ export class FakeProgram {
       after: null,
       ...over,
     })
-    for (const { guid, property, value, calculated = false } of change.properties) {
+    for (const { guid, property, value, useDefault = false } of change.properties) {
       const element = this.elements.get(guid)
       if (!element) return `No element ${guid}`
       const before = element.properties[property] ?? null
-      const beforeCalculated = element.calculated?.has(property) ?? false
-      const said = this.speaksOldAnswers ? {} : { beforeCalculated }
-      if (before !== value || beforeCalculated !== calculated) rows.push(row(guid, element, { field: property, before, after: value, ...said }))
+      const formula = element.formulas?.[property]
+      const wasCalculated = formula !== undefined && !element.overwritten?.has(property)
+      const said = this.speaksOldAnswers ? {} : { beforeStatus: wasCalculated ? ('calculated' as const) : ('own' as const) }
+      const after = useDefault ? formula : value
+      if (before !== after || wasCalculated !== useDefault) rows.push(row(guid, element, { field: property, before, after, ...said }))
     }
     for (const step of change.steps) {
       for (const item of this.itemsOf(step)) {
@@ -131,12 +133,12 @@ export class FakeProgram {
   }
 
   private write(change: CadChangeInput, rows: CadChangeRow[]): CadChangeRow[] {
-    for (const { guid, property, value, calculated } of change.properties) {
+    for (const { guid, property, value, useDefault } of change.properties) {
       const element = this.elements.get(guid)
       if (!element) continue
-      element.properties[property] = String(value)
-      if (calculated) element.calculated?.add(property)
-      else element.calculated?.delete(property)
+      element.properties[property] = useDefault ? (element.formulas?.[property] ?? null) : String(value)
+      if (useDefault) element.overwritten?.delete(property)
+      else (element.overwritten ??= new Set()).add(property)
     }
     const made: string[] = []
     for (const step of change.steps) {

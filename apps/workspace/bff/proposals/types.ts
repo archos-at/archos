@@ -172,6 +172,7 @@ export const proposedChangeResultSchema = z.object({
   reason: z.string().optional(),
   conflict: proposedNameConflictSchema.optional(),
   itemId: z.string().optional(),
+  answer: z.record(z.string(), z.unknown()).optional(),
   scope: z.enum(MEMORY_SCOPES).optional(),
 })
 export type ProposedChangeResult = z.infer<typeof proposedChangeResultSchema>

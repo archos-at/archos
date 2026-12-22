@@ -60,6 +60,7 @@ export interface AgentOperation {
   readonly onlyAskerDecides?: true
   readonly endsProposal?: (result: OperationResult) => ProposalEnd
   readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>
+  readonly keepsAnswerOnProposal?: true
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true

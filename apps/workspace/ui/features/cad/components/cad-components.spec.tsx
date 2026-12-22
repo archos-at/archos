@@ -37,6 +37,7 @@ const change = (over: Partial<CadChangeView> = {}): CadChangeView => ({
   finishedAt: null,
   picture: null,
   rehearsed: true,
+  outdatedZones: [],
   reason: null,
   leftOut: [],
   leftOutByPerson: [],

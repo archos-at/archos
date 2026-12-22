@@ -45,11 +45,12 @@ describe('inverseOf', () => {
     expect(inverseOf(applied())).toMatchObject({ input: { title: '↩ Abbruch', properties: [{ guid: A, property: 'Status', value: 'Bestand' }], steps: [] } })
   })
 
-  it('gives a calculated value back to its formula, also when it was empty', () => {
-    const change = applied({ changes: [row({ before: 'T2.01', beforeCalculated: true }), row({ field: 'Nummer', before: null, beforeCalculated: true })] })
+  it('gives a calculated or default value back to where it came from, also when it was empty', () => {
+    const change = applied({ changes: [row({ before: 'T2.01', beforeStatus: 'calculated' }), row({ field: 'Nummer', before: null, beforeStatus: 'default' })] })
     expect(inverseOf(change)).toMatchObject({
-      input: { properties: [{ guid: A, property: 'Status', value: 'T2.01', calculated: true }, { guid: A, property: 'Nummer', value: '', calculated: true }] },
+      input: { properties: [{ guid: A, property: 'Status', useDefault: true }, { guid: A, property: 'Nummer', useDefault: true }] },
     })
+    expect(inverseOf(applied({ changes: [row({ beforeStatus: 'own' })] }))).toMatchObject({ input: { properties: [{ value: 'Bestand' }] } })
   })
 
   it('deletes what the change created', () => {

@@ -863,6 +863,10 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "answer": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -1241,6 +1245,10 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "answer": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -1480,6 +1488,10 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "answer": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -1705,6 +1717,10 @@
                       },
                       "itemId": {
                         "type": "string"
+                      },
+                      "answer": {
+                        "type": "object",
+                        "additionalProperties": {}
                       },
                       "scope": {
                         "type": "string",
@@ -1955,6 +1971,10 @@
                       "itemId": {
                         "type": "string"
                       },
+                      "answer": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
                       "scope": {
                         "type": "string",
                         "enum": [
@@ -2204,6 +2224,10 @@
                           },
                           "itemId": {
                             "type": "string"
+                          },
+                          "answer": {
+                            "type": "object",
+                            "additionalProperties": {}
                           },
                           "scope": {
                             "type": "string",
@@ -2583,6 +2607,10 @@
                           "itemId": {
                             "type": "string"
                           },
+                          "answer": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
                           "scope": {
                             "type": "string",
                             "enum": [
@@ -2822,6 +2850,10 @@
                           "itemId": {
                             "type": "string"
                           },
+                          "answer": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
                           "scope": {
                             "type": "string",
                             "enum": [
@@ -3047,6 +3079,10 @@
                           },
                           "itemId": {
                             "type": "string"
+                          },
+                          "answer": {
+                            "type": "object",
+                            "additionalProperties": {}
                           },
                           "scope": {
                             "type": "string",
@@ -3296,6 +3332,10 @@
                           },
                           "itemId": {
                             "type": "string"
+                          },
+                          "answer": {
+                            "type": "object",
+                            "additionalProperties": {}
                           },
                           "scope": {
                             "type": "string",

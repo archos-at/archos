@@ -20,12 +20,14 @@ const MISSED_SHOWN = 5
 const nameOf = (rows: readonly CadChangeRow[], guid: string | null): string => namesOf(rows.filter((row) => row.guid === guid).slice(0, 1)) || 'an element'
 
 function appliedWords({ changes, outcome, leftOutRows }: DecidedChange): string[] {
-  const { verified, unverified, alsoChanged = [], missed = [] } = outcome ?? {}
+  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [] } = outcome ?? {}
   const words = [`applied by the person to ${elementsIn(changes)} element(s)`]
   if (verified !== undefined) words.push(`${verified} of ${verified + (unverified ?? 0)} value(s) read back as asked`)
   if (missed.length > 0) words.push(`NOT written: ${missed.slice(0, MISSED_SHOWN).map(({ guid, message }) => `${nameOf(changes, guid)} (${message})`).join(', ')}`)
+  if (notConfirmed.length > 0) words.push(`NOT as asked when read back: ${namesOf(oncePerElement(notConfirmed))}`)
   if (leftOutRows.length > 0) words.push(`left out by the person and NOT changed: ${namesOf(oncePerElement(leftOutRows))}`)
   if (alsoChanged.length > 0) words.push(`changed along with it, unannounced: ${namesOf(oncePerElement(alsoChanged))}`)
+  if (outdatedZones.length > 0) words.push(`${outdatedZones.length} zone(s) still have their old outline until the person updates zones`)
   return words
 }
 

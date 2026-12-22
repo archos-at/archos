@@ -13,6 +13,8 @@ ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "picture" jsonb;
 --> statement-breakpoint
 ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "rehearsed" boolean DEFAULT true NOT NULL;
 --> statement-breakpoint
+ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "outdated_zones" jsonb DEFAULT '[]'::jsonb NOT NULL;
+--> statement-breakpoint
 ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "inverse_steps" jsonb;
 --> statement-breakpoint
 ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "reason" text;

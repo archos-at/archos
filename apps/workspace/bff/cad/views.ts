@@ -52,6 +52,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange): CadChan
   changes: change.changes,
   picture: actingReaderIsAgent() ? null : change.picture,
   rehearsed: change.rehearsed,
+  outdatedZones: change.outdatedZones,
   outcome: change.outcome,
   createdAt: change.createdAt.toISOString(),
   finishedAt: change.finishedAt?.toISOString() ?? null,

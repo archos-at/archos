@@ -171,13 +171,13 @@ export function inverseOf(change: AppliedChange): Inverse | NotRevertible {
   if ([...rows, ...(change.outcome?.alsoChanged ?? [])].some((row) => row.action === 'delete')) return 'deleted_elements'
   const properties = rows
     .filter((row) => row.action === 'set')
-    .map(({ guid, field, before, beforeCalculated }) => {
-      const value = cadSettableSchema.safeParse(written(before)).data
-      return beforeCalculated ? { guid, property: field, value: value ?? '', calculated: true as const } : { guid, property: field, value }
+    .map(({ guid, field, before, beforeStatus }) => {
+      if (beforeStatus && beforeStatus !== 'own') return { guid, property: field, useDefault: true as const }
+      return { guid, property: field, value: cadSettableSchema.safeParse(written(before)).data }
     })
   const created = rows.filter((row) => row.action === 'create').map((row) => row.guid)
   if (properties.length > 0 && change.input.properties.length === 0) return 'former_values_unknown'
-  if (created.includes(null) || properties.some((one) => !one.guid || !one.property || one.value === undefined)) return 'former_values_unknown'
+  if (created.includes(null) || properties.some((one) => !one.guid || !one.property || (!('useDefault' in one) && one.value === undefined))) return 'former_values_unknown'
   const leftOut = guidSet(change.leftOutRows.flatMap((row) => row.guid ?? []))
   const applied = withoutElements(change.input, leftOut)
   if (applied === 'inseparable') return 'former_values_unknown'

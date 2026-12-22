@@ -37675,15 +37675,14 @@
                             }
                           ]
                         },
-                        "calculated": {
-                          "description": "Let Archicad calculate the value again by its definition, instead of fixing it to `value`.",
+                        "useDefault": {
+                          "description": "Instead of `value`: gives the property back to its formula or default.",
                           "const": true
                         }
                       },
                       "required": [
                         "guid",
-                        "property",
-                        "value"
+                        "property"
                       ],
                       "additionalProperties": false
                     }

@@ -201,12 +201,14 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
 
     it('passes the drawing to the person, never to the agent, and does without one it cannot read', async () => {
       await open()
-      const plan = { story: 0, storyName: 'EG', shapes: [{ guid: W1, type: 'Wall', points: [[0, 0], [4, 0]], closed: false, role: 'changed' }] }
+      const plan = { story: 0, storyName: 'EG', shapes: [{ guid: W1, type: 'Wall', points: [[0, 0], [4, 0]], closed: false, role: 'changed', name: 'Stiegenhaus' }] }
+      const outdatedZones = [{ guid: W3, elementId: 'R-01', story: 0, name: 'Zimmer', number: '01' }]
       const composites = { 'STB 20': { thickness: 0.2, layers: [{ name: 'Beton', thickness: 0.2, core: true }] } }
-      program.picture = { plan, composites }
+      program.picture = { plan, composites, outdatedZones }
       const { view } = await ask(fire([W1]))
       expect(view.picture).toBeNull()
-      expect((await look(view.id)).picture).toEqual({ plan, composites })
+      expect(await look(view.id)).toMatchObject({ outdatedZones, rehearsed: true })
+      expect((await look(view.id)).picture).toEqual({ plan, plans: [plan], composites })
       expect((await connection.getProjectCad(ANNA, projectId)).changes[0]).not.toHaveProperty('picture')
       program.picture = { plan: { story: 'EG' } }
       expect((await look((await ask(fire([W2]))).view.id)).picture).toBeNull()
@@ -525,22 +527,22 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('lets the program calculate again what it had calculated, instead of fixing the text', async () => {
       await open()
       const door = program.elements.get(W1)
-      if (door) door.calculated = new Set([FIRE])
+      if (door) door.formulas = { [FIRE]: 'EI 60' }
       const view = await applied(fire([W1, W2]))
-      expect(view.changes.map(({ beforeCalculated }) => beforeCalculated)).toEqual([true, false])
-      expect(door?.calculated?.has(FIRE)).toBe(false)
+      expect(view.changes.map(({ beforeStatus }) => beforeStatus)).toEqual(['calculated', 'own'])
+      expect(door?.overwritten?.has(FIRE)).toBe(true)
       expect(await revert(view.id)).toMatchObject({ status: 'applied' })
-      expect([fireOf(W1), door?.calculated?.has(FIRE), fireOf(W2)]).toEqual(['EI 60', true, 'EI 60'])
+      expect([fireOf(W1), door?.overwritten?.has(FIRE), fireOf(W2)]).toEqual(['EI 60', false, 'EI 60'])
     })
 
     it('restores the formula even when the fixed text says the same as the formula does', async () => {
       await open()
       const door = program.elements.get(W1)
-      if (door) door.calculated = new Set([FIRE])
+      if (door) door.formulas = { [FIRE]: 'EI 60' }
       const view = await applied(fire([W1], 'EI 60'))
       expect(await revert(view.id)).toMatchObject({ status: 'applied' })
       expect(program.writes).toHaveLength(2)
-      expect(door?.calculated?.has(FIRE)).toBe(true)
+      expect(door?.overwritten?.has(FIRE)).toBe(false)
     })
 
     it('leaves alone what the person had left out', async () => {

@@ -147,6 +147,7 @@ export const cadOperations = [
     path: '/api/projects/[id]/cad/publish',
     params,
     body: cadPublishInputSchema,
+    keepsAnswerOnProposal: true,
     load: () => import('@/app/api/projects/[id]/cad/publish/route'),
   },
   {

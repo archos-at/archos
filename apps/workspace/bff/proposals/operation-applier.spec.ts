@@ -76,6 +76,14 @@ describe('an accepted card reaches its route as that card', () => {
     expect(vi.mocked(callOperation).mock.calls[0]?.slice(3)).toEqual(['person', { proposalId: 'prop-1' }])
   })
 
+  it('keeps the answer only for an operation that says so', async () => {
+    const body = { status: 'filed', document: { complete: false } }
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body })
+    const filed = await applyOperation(payload('cad-publish'), { session: SESSION })
+    expect(filed).toEqual([{ label: payload('cad-publish').summary, ok: true, answer: body }])
+    expect((await applyOperation(payload('project-rename'), { session: SESSION }))[0]).not.toHaveProperty('answer')
+  })
+
   it('leaves out a field the operation never took, which a card filed before that was refused may still carry', async () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
     const filed = { ...payload('project-rename'), input: { ...payload('project-rename').input, body: { name: 'Haus Linde', colour: 'red' } } }

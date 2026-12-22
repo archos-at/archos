@@ -169,9 +169,9 @@ export const cadChangeInputSchema = z
         z.strictObject({
           guid,
           property: column,
-          value: cadSettableSchema,
-          calculated: z.literal(true).optional().describe('Let Archicad calculate the value again by its definition, instead of fixing it to `value`.'),
-        })
+          value: cadSettableSchema.optional(),
+          useDefault: z.literal(true).optional().describe('Instead of `value`: gives the property back to its formula or default.'),
+        }).refine((one) => (one.value === undefined) === (one.useDefault === true), 'Give either `value` or `useDefault: true`.')
       )
       .max(CAD_LIMITS.propertyValues)
       .default([])
@@ -229,6 +229,10 @@ export const cadShowInputSchema = z.strictObject({
 })
 export type CadShowInput = z.infer<typeof cadShowInputSchema>
 
+/** `calculated`: a formula of the property gives the value, until somebody writes one of their own over it. */
+const valueStatus = z.enum(['own', 'default', 'calculated'])
+const wallSection = z.object({ thickness: z.number(), outerFace: z.number().optional(), innerFace: z.number().optional() })
+
 export const cadChangeRowSchema = z.object({
   guid: z.string().nullable(),
   type: z.string().nullable(),
@@ -238,22 +242,29 @@ export const cadChangeRowSchema = z.object({
   field: z.string().nullable(),
   before: z.unknown(),
   after: z.unknown(),
-  /** Archicad calculated `before` by the property's definition: fixing a value replaces that formula. Absent where the machine does not say. */
-  beforeCalculated: z.boolean().optional(),
+  beforeStatus: valueStatus.optional(),
+  afterStatus: valueStatus.optional(),
+  section: z.object({ before: wallSection.optional(), after: wallSection.optional() }).optional(),
 })
 export type CadChangeRow = z.infer<typeof cadChangeRowSchema>
+
+const outdatedZones = z
+  .array(z.object({ guid: z.string(), elementId: z.string().nullish(), story: z.number().int().nullish(), name: z.string().nullish(), number: z.string().nullish() }))
+  .max(5000)
+export type CadOutdatedZone = z.infer<typeof outdatedZones>[number]
 
 export const cadRehearsalSchema = z.object({
   basis: z.string().regex(/^[0-9a-f]{64}$/),
   changes: z.array(cadChangeRowSchema).max(5000),
   unchanged: z.number().int().min(0),
   rehearsed: z.boolean().default(true),
+  outdatedZones: outdatedZones.optional(),
   plan: z.unknown().optional(),
+  plans: z.unknown().optional(),
   composites: z.unknown().optional(),
 })
 
 const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000) })
-export type CadMissed = z.infer<typeof cadMissedSchema>
 
 export const cadAppliedSchema = z.object({
   changes: z.array(cadChangeRowSchema).max(5000),
@@ -261,6 +272,10 @@ export const cadAppliedSchema = z.object({
   unverified: z.number().int().min(0),
   undoName: z.string().max(300),
   alsoChanged: z.array(cadChangeRowSchema).max(5000).default([]),
+  elements: z.number().int().min(0).optional(),
+  confirmedElements: z.number().int().min(0).optional(),
+  notConfirmed: z.array(cadChangeRowSchema.extend({ found: z.unknown() })).max(5000).optional(),
+  outdatedZones: outdatedZones.optional(),
   missed: z.array(cadMissedSchema).max(5000).optional(),
   inverse: z.array(step).max(5000).optional(),
 })
@@ -274,12 +289,9 @@ export interface CadConflict {
   now: unknown
 }
 
-export interface CadChangeOutcome {
-  verified?: number
-  unverified?: number
-  undoName?: string
-  alsoChanged?: CadChangeRow[]
-  missed?: CadMissed[]
+type CadApplied = Omit<z.infer<typeof cadAppliedSchema>, 'changes' | 'inverse'>
+
+export interface CadChangeOutcome extends Partial<CadApplied> {
   error?: CadCallError
   conflicts?: CadConflict[]
 }
@@ -299,6 +311,7 @@ export interface CadChangeView {
   /** For the person's eyes: null where the machine sent none, and always null for an agent. */
   picture: CadPicture | null
   rehearsed: boolean
+  outdatedZones: CadOutdatedZone[]
   outcome: CadChangeOutcome | null
   createdAt: string
   finishedAt: string | null

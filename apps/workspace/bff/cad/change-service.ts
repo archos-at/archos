@@ -59,8 +59,8 @@ const timeLeft = (endsAt: number, most = Number.POSITIVE_INFINITY): number => Ma
 async function rehearse(owner: CadOwner, model: LiveModel, input: CadChangeInput, timeoutMs: number, signal?: AbortSignal) {
   const rehearsal = cadRehearsalSchema.safeParse(await ask(owner, model, { kind: 'rehearse', input, timeoutMs }, signal))
   if (!rehearsal.success) throw new UpstreamError('The CAD program sent a preview that could not be read.')
-  const { plan, composites, ...answer } = rehearsal.data
-  return { ...answer, picture: pictureOf({ plan, composites }) }
+  const { plan, plans, composites, outdatedZones = [], ...answer } = rehearsal.data
+  return { ...answer, outdatedZones, picture: pictureOf({ plan, plans, composites }) }
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -121,7 +121,7 @@ export async function previewChange(
   const owner = personOf(session)
   await requireReplaceable(owner, projectId, replaces)
   const model = await modelOf(owner, projectId, projectKey)
-  const { basis, changes, picture, rehearsed } = await rehearse(owner, model, input, REHEARSE_MS, signal)
+  const { basis, changes, picture, rehearsed, outdatedZones } = await rehearse(owner, model, input, REHEARSE_MS, signal)
   const { change, superseded } = await insertChange(owner, {
     projectId,
     projectKey: model.instance.projectKey,
@@ -131,6 +131,7 @@ export async function previewChange(
     changes,
     picture,
     rehearsed,
+    outdatedZones,
     undoSteps: rehearsed && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
     reason: reason ?? null,
     leftOut,
@@ -291,7 +292,8 @@ async function requireUntouched(
   const now = stepsNow(inverse.applied, inverse.undo, await readStates(owner, model, guids, timeLeft(endsAt, READ_MS)))
   const conflicts = editedSince(change, inverse, wouldChange, now)
   if (conflicts.length > 0) throw editedMeanwhile(namesOf(conflicts), conflicts)
-  return { alreadyFormer: now.allFormer && inverse.created.length === 0 && !wouldChange.some((row) => row.action === 'set') }
+  const knownFormer = inverse.undo.length > 0 && now.allFormer && inverse.created.length === 0 && !wouldChange.some((row) => row.action === 'set')
+  return { alreadyFormer: wouldChange.length === 0 || knownFormer }
 }
 
 export async function revertChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {

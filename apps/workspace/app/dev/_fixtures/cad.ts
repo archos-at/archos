@@ -123,6 +123,7 @@ export const change = (
   finishedAt: status === 'previewed' || status === 'applying' ? null : ago(4),
   picture: null,
   rehearsed: true,
+  outdatedZones: [],
   reason: null,
   leftOut: [],
   leftOutByPerson: [],

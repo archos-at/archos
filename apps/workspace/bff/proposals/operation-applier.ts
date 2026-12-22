@@ -2,6 +2,7 @@ import 'server-only'
 import { ApiError, UnprocessableError } from '@/lib/api/errors'
 import { callOperation, checkedInput, OperationInputError, type OperationResult, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
+import { isRecord } from '@/lib/agent-api/json-record'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { annotationsOf, type AgentOperation, type ProposalEnd } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
@@ -94,7 +95,8 @@ export async function applyOperation(
     const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
     const end = endOf(found.op, result)
     if (end.as === 'waiting') throw new ProposalWaitsError(result.status, result.body)
-    return end.as === 'done' ? [{ label, ok: true }] : failed(label, end.reason)
+    const answer = found.op.keepsAnswerOnProposal && isRecord(result.body) ? { answer: result.body } : {}
+    return end.as === 'done' ? [{ label, ok: true, ...answer }] : failed(label, end.reason)
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)
     throw error
