@@ -471,12 +471,18 @@ export const bim = {
         'Only the picture is missing. The model and everything read from it are fine, and the figures beside it still hold.',
       cause: {
         expired: 'The download link has expired. Load again fetches a new one.',
-        download: 'The model file could not be downloaded.',
+        download: 'The model file cannot be reached right now. Try again in a few minutes.',
         gpu: "This device's graphics card could not be started.",
         'device-lost':
           'The graphics card stopped drawing, for example because the tab was in the background.',
         unknown: 'Something went wrong while building the model.',
       },
+    },
+    noGraphics: {
+      title: 'No 3D picture can be drawn here',
+      description:
+        'This browser cannot reach the graphics of the computer, often with remote access or on a virtual machine. The model is fine: on another computer you see it in 3D, and its rooms and elements here too.',
+      action: 'See rooms and elements',
     },
     unsupported: {
       title: '3D view not available in this browser',
@@ -559,7 +565,9 @@ export const bim = {
   stand: {
     today: 'As of {time}',
     earlier: 'As of {day}',
-    current: 'current',
+    sameAsOpen: 'same as open in Archicad now',
+    changedSince: 'changed in Archicad since',
+    newestCopy: 'newest copy from Archicad',
     arriving: 'reading a newer state',
     unreadable: 'newer state could not be read',
   },
@@ -586,7 +594,7 @@ export const bim = {
     structure: 'Structure',
     tables: 'Tables',
     check: 'Check model',
-    bcf: 'BCF',
+    bcf: 'Exchange with other BIM programs',
   },
   marks: {
     title: 'Annotations',
@@ -608,7 +616,7 @@ export const bim = {
     dismiss: 'Dismiss',
     pin: 'Annotation {number}',
     bcf: {
-      menu: 'BCF',
+      menu: 'BCF file',
       menuLabel: 'Exchange the annotations as BCF',
       download: 'Download',
       scopeOpen: 'Open annotations ({count})',

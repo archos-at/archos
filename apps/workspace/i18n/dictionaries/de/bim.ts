@@ -475,12 +475,18 @@ export const bim: typeof en.bim = {
         'Es fehlt nur das Bild. Das Modell und alles daraus Gelesene sind in Ordnung, die Zahlen daneben gelten weiter.',
       cause: {
         expired: 'Der Download-Link ist abgelaufen. Erneut laden holt einen neuen.',
-        download: 'Die Modelldatei konnte nicht heruntergeladen werden.',
+        download: 'Die Modelldatei ist gerade nicht erreichbar. Versuchen Sie es in ein paar Minuten noch einmal.',
         gpu: 'Die Grafikkarte dieses Geräts konnte nicht gestartet werden.',
         'device-lost':
           'Die Grafikkarte hat die Darstellung abgebrochen, etwa weil der Tab im Hintergrund lag.',
         unknown: 'Beim Aufbau des Modells ist ein Fehler aufgetreten.',
       },
+    },
+    noGraphics: {
+      title: 'Hier lässt sich kein 3D-Bild zeichnen',
+      description:
+        'Dieser Browser kommt nicht an die Grafik des Computers, oft bei Fernzugriff oder in einem virtuellen Rechner. Das Modell ist in Ordnung: An einem anderen Computer sehen Sie es in 3D, Räume und Bauteile auch hier.',
+      action: 'Räume und Bauteile ansehen',
     },
     unsupported: {
       title: '3D-Ansicht in diesem Browser nicht verfügbar',
@@ -563,7 +569,9 @@ export const bim: typeof en.bim = {
   stand: {
     today: 'Stand von {time}',
     earlier: 'Stand vom {day}',
-    current: 'aktuell',
+    sameAsOpen: 'so wie jetzt in Archicad offen',
+    changedSince: 'in Archicad seither geändert',
+    newestCopy: 'neueste Kopie aus Archicad',
     arriving: 'neuer Stand wird gelesen',
     unreadable: 'neuer Stand nicht lesbar',
   },
@@ -590,7 +598,7 @@ export const bim: typeof en.bim = {
     structure: 'Struktur',
     tables: 'Tabellen',
     check: 'Modell prüfen',
-    bcf: 'BCF',
+    bcf: 'Mit anderen BIM-Programmen austauschen',
   },
   marks: {
     title: 'Anmerkungen',
@@ -612,7 +620,7 @@ export const bim: typeof en.bim = {
     dismiss: 'Ausblenden',
     pin: 'Anmerkung {number}',
     bcf: {
-      menu: 'BCF',
+      menu: 'BCF-Datei',
       menuLabel: 'Anmerkungen als BCF austauschen',
       download: 'Herunterladen',
       scopeOpen: 'Offene Anmerkungen ({count})',

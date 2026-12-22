@@ -90,6 +90,10 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
     'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
+  'lib/documents/model-facts.ts#modelsRead|bimModels':
+    'Whether the building of a file the listing or `getAccessibleDocument` read for this person is read. Document ids it already has, no fact.',
+  'lib/documents/repository/shelf-reads.ts#modelRead|bimModels':
+    'A correlated check on the rows the folder tally lets through `listingWhere`. It moves a file between two counts, no fact.',
   'lib/bim/model-bounds.ts#boundsState|bimModels':
     "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag and a file id, no fact.",
   'lib/bim/extraction-repository.ts#startBimModel|bimModels':

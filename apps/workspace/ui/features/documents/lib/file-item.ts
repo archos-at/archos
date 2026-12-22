@@ -31,6 +31,7 @@ type OptionalWireField =
   | 'lifecycle'
   | 'sourceDeletedAt'
   | 'marks'
+  | 'modelCopy'
   | 'baseKnowledgeEntryId'
   | 'mailThread'
 
@@ -68,6 +69,7 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     lifecycle: row.lifecycle ?? 'active',
     sourceDeletedAt: row.sourceDeletedAt ?? null,
     marks: row.marks ?? null,
+    modelCopy: row.modelCopy ?? null,
     baseKnowledgeEntryId: row.baseKnowledgeEntryId ?? null,
     mailThread: row.mailThread ?? null,
     retryable: row.retryable ?? true,

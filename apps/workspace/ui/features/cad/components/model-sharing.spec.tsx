@@ -35,6 +35,7 @@ const shared = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => (
   sharing: 'on',
   newest: { at: new Date().toISOString(), by: 'Anna', message: null },
   current: true,
+  fileShowsNewest: true,
   ...over,
 })
 const SENTENCE = /Alle Mitglieder des Projekts können sie öffnen/
@@ -114,7 +115,7 @@ describe('a linked model', () => {
       Promise.resolve([shared({ sharing: paused ? 'paused' : 'on' })])
     )
     draw(row, { models: () => Promise.resolve([shared()]), pause })
-    expect(await screen.findByText(/Letzte Kopie \d\d:\d\d, Anna · aktuell/)).toBeInTheDocument()
+    expect(await screen.findByText(/Letzte Kopie \d\d:\d\d, Anna · so wie jetzt offen/)).toBeInTheDocument()
     const copying = screen.getByRole('switch', { name: '„Haus B neu.pln“ ins Projekt kopieren' })
     expect(copying).toBeChecked()
     fireEvent.click(copying)
@@ -124,9 +125,24 @@ describe('a linked model', () => {
     await waitFor(() => expect(pause).toHaveBeenLastCalledWith('p1', 'm1', false))
   })
 
+  it('says when copies come and who sees them, and what stays to be seen without', async () => {
+    const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([shared({ sharing: 'paused' })]))
+    draw(row, { models: () => Promise.resolve([shared()]), pause })
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/von selbst als Kopie ins Projekt, für alle dort sichtbar/)
+    fireEvent.click(screen.getByRole('switch'))
+    await waitFor(() =>
+      expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Kopie ins Projekt\. Die letzte \(.+\) sehen dort weiterhin alle/)
+    )
+  })
+
+  it('says that the office sees nothing where no copy was made before it was switched off', async () => {
+    draw(row, { models: () => Promise.resolve([shared({ sharing: 'paused', newest: null })]) })
+    expect(await screen.findByText(/Das Büro sieht von diesem Modell nichts/)).toBeInTheDocument()
+  })
+
   it('claims to be current only where that was found out', async () => {
     draw(row, { models: () => Promise.resolve([shared({ current: null })]) })
-    expect(await screen.findByText(/Letzte Kopie/)).not.toHaveTextContent('aktuell')
+    expect(await screen.findByText(/Letzte Kopie/)).not.toHaveTextContent('jetzt offen')
   })
 
   it('asks before it takes the model off its project, and says what stays', async () => {

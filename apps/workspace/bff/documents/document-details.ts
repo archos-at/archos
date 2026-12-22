@@ -4,6 +4,7 @@ import { internalServiceHeaders } from '@/lib/internal-auth'
 import { NotFoundError } from '@/lib/api/errors'
 import { normalizeDrawingStructured, type DrawingStructured } from './drawing-structured'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { withModelFacts } from './model-facts'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { loadShownRevisionLinks } from './shown-revision-links'
 import { withComparedChange, type ComparedChange } from './revision-links'
@@ -85,7 +86,7 @@ function comparedChange(compared: ComparedRevision): ComparedChange | null {
 export async function getDocumentStatus(session: AuthorizedSession, documentId: string) {
   const doc = await getAccessibleDocument(session, documentId)
 
-  const [reconciled] = await reconcileDocumentStatuses([doc], session.organizationId, 'read')
+  const [reconciled] = await withModelFacts(session.organizationId, await reconcileDocumentStatuses([doc], session.organizationId, 'read'))
   if (!hasPassedScreening(reconciled) && !(await maySeeHeld(session, reconciled))) throw new NotFoundError()
   const reader = await shelfReaderFor(session, reconciled)
   const [openVersion, [versionSummary], mappedDrawings, links, issued, compared] = await Promise.all([
@@ -131,6 +132,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
       askAgainInSeconds: compared.askAgainInSeconds,
     },
     inFlight: reconciled.inFlight ?? null,
+    modelCopy: reconciled.modelCopy,
     authoredBy: reconciled.authoredBy,
     openVersion: openVersion ? { id: openVersion.id, state: versionStanding(openVersion, openRound) } : null,
     versionCount: versionSummary?.versionCount ?? null,

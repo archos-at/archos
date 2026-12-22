@@ -14,7 +14,8 @@ export function useComputerSaid(): (computer: Pick<CadDeviceView, 'model' | 'pla
   const t = useTranslations(cadCopy)
   return ({ model, platform, name }) => {
     const system = platform === 'windows' || platform === 'macos' ? t(`install.system.${platform}`) : null
-    const title = model ?? name ?? t('connect.device')
-    return { title, beside: [system, name === title ? null : name].filter(Boolean).join(' · ') }
+    const kind = platform === 'windows' || platform === 'macos' ? t(`connect.deviceOf.${platform}`) : t('connect.device')
+    const network = name && t('connect.networkName', { name })
+    return { title: model ?? kind, beside: [model && system, network].filter(Boolean).join(' · ') }
   }
 }

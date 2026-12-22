@@ -17,6 +17,7 @@ import { isSitePhoto } from '@/lib/annotations/site-photo-subject'
 import { inferDocumentKind, namedAsDrawing } from '../../document-kind'
 import type { OpenMarksAtApproval } from '../document-review-controls'
 import { useDocumentActions } from '../document-actions'
+import { isModelRead } from '../../lib/in-flight-wording'
 import { isCitable, isCitableStatus, isNeverIndexed, isSettlingStatus } from '../document-status'
 import { useFileFacts } from '../../hooks/use-file-facts'
 import { useFilePreviewStore } from '../../stores/file-preview-store'
@@ -120,7 +121,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       : null
   const showIndexedSection = showMetadataPanel && !isNeverIndexed(file)
   const indexedReady = showIndexedSection && isCitableStatus(file.status)
-  const indexedPending = showIndexedSection && isSettlingStatus(file.status)
+  const indexedPending = showIndexedSection && isSettlingStatus(file.status) && !isModelRead(file.inFlight)
   const showIndexedHeading = indexedReady || indexedPending
   const discussHint =
     file.authoredBy && file.authoredBy !== 'user' && isNeverIndexed(file) ? t('authorship.notInKnowledge') : undefined

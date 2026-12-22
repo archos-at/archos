@@ -25,7 +25,7 @@ describe('what the office sends its IT', () => {
     for (const answer of [
       `setup.exe /VERYSILENT /WORKSPACE=${window.location.origin}`,
       'Archicad 25 bis 30 ist installiert und geschlossen',
-      'Administratorrechte sind nötig. Einmal je Rechner',
+      'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner',
       'noch nicht signiert',
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',

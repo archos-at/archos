@@ -202,9 +202,10 @@ describe('listOfficeShelf', () => {
 
   it('strips the internal metadata jsonb from every returned row', async () => {
     vi.mocked(listOfficeShelfDocumentLevel).mockResolvedValue({ rows: [], nextCursor: null })
-    const reconciled: Array<ReconcilableDocument & DocumentMetadata> = [
+    const reconciled: Array<ReconcilableDocument & DocumentMetadata & { filename: string }> = [
       {
         id: 'd1',
+        filename: 'Grundriss.pdf',
         status: 'completed',
         summary: 's',
       },

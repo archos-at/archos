@@ -1,6 +1,8 @@
 'use client'
 
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
+import { ModelCopyNote } from './model-copy-note'
+import { isModelRead } from '../lib/in-flight-wording'
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Mail } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
@@ -348,7 +350,7 @@ const FileListRowItem = memo(function FileListRowItem({
               {/* A Verlauf's mails beside its name at desk width; a narrow list says them on its second line. */}
               {file.mailThread ? <MailThreadFileFacts file={file} className="hidden shrink-0 font-normal @xl/filelist:inline" /> : <RevisionCount file={file} />}
               <BaseKnowledgeChip file={file} className="self-center" />
-              {file.status && !isCitableStatus(file.status) && (
+              {file.status && !isCitableStatus(file.status) && !isModelRead(file.inFlight) && (
                 <DocumentStatusBadge status={file.status} inFlight={file.inFlight} className="h-5 shrink-0 self-center px-2 py-0" /* 20px, the open-marks chip's: a 22px badge made its row 42 */ />
               )}
               {/* What is still open on its pages; a press opens the review, not the row. */}
@@ -367,6 +369,7 @@ const FileListRowItem = memo(function FileListRowItem({
               </span>
               {(file.assignees?.length ?? 0) > 0 && <AssignmentFaces assignees={file.assignees} size="xs" className="shrink-0" />}
             </span>
+            {file.modelCopy && <ModelCopyNote copy={file.modelCopy} />}
             {file.sourceDeletedAt && <SourceDeletedNote at={file.sourceDeletedAt} />}
             {/* In a ranked result the second line is WHY this row is here: the snippet answers the query, and a
                 search result that hides it asks the reader to take the ranking on trust. */}

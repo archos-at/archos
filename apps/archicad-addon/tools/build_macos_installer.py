@@ -119,8 +119,9 @@ def main() -> None:
         return
     title = f"{identity['name']} for Archicad"
     write_pages(folder / "resources", identity["name"], title)
-    name = "-".join(["workspace-panel-setup", pins["version"], *marks]) + ".pkg"
-    build(folder, args.out / name, title, settings, pins["version"], args.signing_identity)
+    target = args.out / "-".join(marks) / f"workspace-panel-setup-{pins['version']}.pkg"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    build(folder, target, title, settings, pins["version"], args.signing_identity)
 
 
 if __name__ == "__main__":

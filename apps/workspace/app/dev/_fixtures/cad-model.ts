@@ -32,6 +32,7 @@ export const sharedModel = (over: Partial<CadSharedModelView> = {}): CadSharedMo
   sharing: 'on',
   newest: { at: ago(4), by: 'Anna Berger', message: null },
   current: true,
+  fileShowsNewest: true,
   ...over,
 })
 

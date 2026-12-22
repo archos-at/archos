@@ -13,6 +13,7 @@ import { useCadClient } from '../hooks/client-context'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { problemOf, type CadProblem } from '../lib/client'
 import { CopySwitch } from './copy-switch'
+import { CopyingSentence } from './copying-sentence'
 import { ShareOpenModel, useCopySaid } from './model-sharing'
 
 /** One open model: its project, how far the copy there is, and the switch that stops the copying. */
@@ -78,6 +79,7 @@ export function LinkedModelRow({
       </div>
       {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
       {shared && shared.sharing !== 'off' && <CopySwitch model={name} on={shared.sharing === 'on'} onChange={copy} />}
+      {shared && <CopyingSentence shared={shared} />}
       <ConfirmDialog
         open={wrong}
         onOpenChange={setWrong}

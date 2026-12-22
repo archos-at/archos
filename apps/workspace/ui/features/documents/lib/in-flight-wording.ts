@@ -9,6 +9,8 @@ export function inFlightLabel(inFlight: InFlight | null | undefined, t: Translat
       return t('status.waiting', { reason: t(`status.waitingFor.${inFlight.waitingFor}`) })
     case 'reading':
       return inFlight.findable ? t('status.findable') : null
+    case 'model-read':
+      return t('status.modelRead')
     default:
       return null
   }
@@ -16,6 +18,11 @@ export function inFlightLabel(inFlight: InFlight | null | undefined, t: Translat
 
 export function isFindable(inFlight: InFlight | null | undefined): boolean {
   return inFlight?.stage === 'reading' && inFlight.findable
+}
+
+/** The building can be opened and asked about; only its text is not searchable yet, which asks nothing of anybody. */
+export function isModelRead(inFlight: InFlight | null | undefined): boolean {
+  return inFlight?.stage === 'model-read'
 }
 
 export function waitsItsTurn(inFlight: InFlight | null | undefined): boolean {

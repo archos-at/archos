@@ -13,7 +13,7 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
 import type { CadStation } from '../hooks/use-cad-station'
-import { isDesk, useThisComputer } from '../hooks/use-this-computer'
+import { useThisComputer } from '../hooks/use-this-computer'
 import { openOutside } from '../lib/host'
 import { DEVICES_PATH, type CadOffice } from '../lib/office'
 import { isWaiting, type Station } from '../lib/station'
@@ -64,6 +64,11 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
       {asks && <h1 className="sr-only">{t('setup.title')}</h1>}
       <div data-testid="cad-setup" data-state={getsFile ? 'file' : station.kind} className="flex min-w-0 flex-col gap-5">
         {getsFile && <InstallerOffer installers={installers} />}
+        {getsFile && known.sharesModels && (
+          <p className="text-meta text-muted-foreground text-pretty" data-testid="cad-setup-copies">
+            {t('setup.copies')}
+          </p>
+        )}
         {asks && station.kind === 'several' ? (
           <ModelPicker
             models={station.models}
@@ -84,7 +89,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
             className="flex-none overflow-visible px-0 py-0 sm:max-w-none"
           />
         ) : (
-          <Live station={station} office={office} getsFile={getsFile} waits={!isDesk(computer) || installers.some(({ system }) => system === computer)} onProject={onProject} />
+          <Live station={station} office={office} getsFile={getsFile} waits={computer === 'other' || installers.some(({ system }) => system === computer)} onProject={onProject} />
         )}
       </div>
       {known !== null && (
