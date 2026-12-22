@@ -89,17 +89,17 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
       {known !== null && (
         <div className="flex min-w-0 flex-col gap-1">
           {!getsFile && installers.length > 0 && (
-            <MoreInPlace label={t('setup.again')} name="cad-setup-again">
+            <MoreInPlace label={t('setup.again')} data-attr="cad-setup-again">
               <InstallerOffer installers={installers} />
             </MoreInPlace>
           )}
           {!asks && (
-            <MoreInPlace label={t('connect.codeNeeded')} name="cad-code-toggle">
+            <MoreInPlace label={t('connect.codeNeeded')} data-attr="cad-code-toggle">
               <OneTimeCode />
             </MoreInPlace>
           )}
           {office.managesOffice && installers.length > 0 && (
-            <MoreInPlace label={t('install.office.toggle')} name="cad-rollout-toggle">
+            <MoreInPlace label={t('install.office.toggle')} data-attr="cad-rollout-toggle">
               <OfficeRollout installers={installers} />
             </MoreInPlace>
           )}
