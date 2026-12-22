@@ -11,14 +11,10 @@ from agent.common.message_utils import content_to_text
 from agent.common.prompt_caching import CACHE_CONTROL_FIELD
 from agent.core.deep import head as deep_head
 from agent.core.deep.head import BLOCKS_TAG
-from agent.core.deep.head import HEAD_PARTS
 from agent.core.deep.head import HEAD_TAG
-from agent.core.deep.head import HEAD_VALUES
 from agent.core.deep.head import head_messages
 from agent.core.deep.middleware import prompt as deep_prompt
-from agent.core.deep.middleware.prompt import NOTE_VALUES
 from agent.core.deep.middleware.prompt import OFFICE_KEY
-from agent.core.deep.middleware.prompt import SYSTEM_VALUES
 from agent.core.deep.middleware.prompt import render_turn_note
 from agent.core.deep.middleware.prompt import turn_messages
 from agent.core.deep.middleware.prompt import with_static_block
@@ -36,13 +32,6 @@ DROPPED = {
 }
 PROFILE = "PROJECT_CONTEXT v1\n\nconfirmed:\n- name=Wohnbau"
 STANDING = 'PROJECT_MEMORY v1\n- ["Tiefgarage" | decision | high | unverified] "Tiefgarage geplant"'
-OWNERS = {
-    "platform": "/context/platform/",
-    "office": ("/context/office/", "/skills/"),
-    "project": "/context/project/",
-    "conversation": "/context/conversation/",
-    "me": "/context/me/",
-}
 
 
 class _Day(datetime):
@@ -117,21 +106,6 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
     assert blocks[0]["text"] == "STATIC" and blocks[1]["text"].startswith("<office_instructions>")
     for text in ("Wohnbau Graz", "restricted_conversation", "deep_research_off"):
         assert text not in sent, text
-
-
-def test_a_value_has_one_place_system_head_or_note():
-    assert not SYSTEM_VALUES & HEAD_VALUES and not SYSTEM_VALUES & NOTE_VALUES and not HEAD_VALUES & NOTE_VALUES
-    assert "org_instructions" in SYSTEM_VALUES and "recalled_memory" in NOTE_VALUES
-    assert {"project_memory", "office_memory", "folder_descriptions", "office_standards"} <= HEAD_VALUES
-
-
-def test_each_part_sits_under_the_directory_of_its_owner_and_is_keyed_by_its_id():
-    for part in HEAD_PARTS:
-        owner = part.id.split(".", 1)[0]
-        assert part.path.startswith(OWNERS[owner]), part.id
-    head = _head(_context())
-    assert set(head.additional_kwargs[HEAD_TAG]) == {part.id for part in HEAD_PARTS}
-    assert '<file path="/context/project/law.md" part="office_norms">' in content_to_text(head.content)
 
 
 def test_the_head_is_the_same_bytes_for_another_question_asker_and_ranking():

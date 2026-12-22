@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { TapeRooms } from '@/lib/drawing-tape/wire'
 import { sheetReadingOf } from './sheet-reading'

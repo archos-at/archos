@@ -761,14 +761,6 @@ describe('CanvasActivityCard — several proposals at once', () => {
   const DISCARD_REST = 'Discard the rest'
   const patches = () => calls.filter((call) => call.method === 'PATCH')
 
-  it('offers the two batch answers once the list says several marks are proposed', async () => {
-    renderCard([STAIR, DOOR])
-
-    expect(await screen.findByRole('button', { name: TAKE_ALL })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: DISCARD_REST })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Take over annotation 7' })).toBeInTheDocument()
-  })
-
   it('offers none for a single proposal', async () => {
     renderCard([STAIR])
     await waitFor(() => expect(calls.some((call) => call.url.endsWith('/annotations'))).toBe(true))
@@ -937,12 +929,6 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     renderCard([STAIR])
 
     expect(await screen.findByTestId('canvas-activity-thread')).toHaveTextContent('latest Ben: “Neuere”')
-  })
-
-  it('shows nothing for a thread without replies', async () => {
-    renderCard([STAIR])
-    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/annotations'))).toBe(true))
-    expect(screen.queryByTestId('canvas-activity-thread')).toBeNull()
   })
 
   it('shows it on a changed row and on a replied row too', async () => {

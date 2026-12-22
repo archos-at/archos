@@ -116,20 +116,6 @@ describe('project profile cache invalidation (Fix 1)', () => {
     vi.clearAllMocks()
   })
 
-  it('appends the document-roles block to the stored view', async () => {
-    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
-    rolesSection = 'documents:\n- Bebauungsplan: bplan.pdf'
-
-    const view = await loadProjectPromptView('proj-1', 'org-1')
-    expect(view).toBe('PROJECT_CONTEXT v1\n\ndocuments:\n- Bebauungsplan: bplan.pdf')
-    rolesSection = ''
-  })
-
-  it('returns the stored view unchanged when a project has no document roles', async () => {
-    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
-    expect(await loadProjectPromptView('proj-1', 'org-1')).toBe('PROJECT_CONTEXT v1')
-  })
-
   it('caches both the prompt view and the structured bundesland under their own keys', async () => {
     dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
 
@@ -140,17 +126,14 @@ describe('project profile cache invalidation (Fix 1)', () => {
     expect(store.map.has('promptview-v2:org-1:proj-1')).toBe(true)
   })
 
-  it('reproduces the bug: prompt-view-only invalidation leaves bundesland stale', async () => {
+  it('invalidateProjectPromptViewCache makes the next read load the view that is stored now', async () => {
     dbRows = rowFor('vienna', 'PROJECT_CONTEXT v1')
-    await loadProjectFederalState('proj-1', 'org-1')
     await loadProjectPromptView('proj-1', 'org-1')
-
-    dbRows = rowFor('tyrol', 'PROJECT_CONTEXT v2')
+    dbRows = rowFor('vienna', 'PROJECT_CONTEXT v2')
 
     await invalidateProjectPromptViewCache('proj-1', 'org-1')
 
     expect(await loadProjectPromptView('proj-1', 'org-1')).toBe('PROJECT_CONTEXT v2')
-    expect(await loadProjectFederalState('proj-1', 'org-1')).toBe('vienna') // stale — the bug
   })
 
   it('the fix: invalidateProjectProfileCaches drops BOTH keys so neither goes stale', async () => {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { TrackedFile } from '../types'
 import { isPresentInSession, staleEntriesFor } from './tracked-presence'

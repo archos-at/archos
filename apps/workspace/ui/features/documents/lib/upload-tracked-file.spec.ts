@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sent = vi.hoisted(() => ({ bodies: [] as FormData[], refusal: null as null | { status: number; body: unknown } }))

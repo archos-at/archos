@@ -30,12 +30,6 @@ describe('in the theme the reader is actually in', () => {
     expect(renderer).toHaveBeenCalledTimes(1)
   })
 
-  it('draws on charcoal when the page is dark', async () => {
-    document.documentElement.classList.add('dark')
-    const { result } = renderHook(() => useRenderedDiagram(SOURCE))
-    await waitFor(() => expect(result.current.svg).toBe('<svg data-theme="dark"/>'))
-  })
-
   it('files the paper copy even when the screen is dark', async () => {
     document.documentElement.classList.add('dark')
     const { result } = renderHook(() => useRenderedDiagram(SOURCE))

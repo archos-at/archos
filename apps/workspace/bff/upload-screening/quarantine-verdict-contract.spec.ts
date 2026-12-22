@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../tests/fixtures/quarantine_verdict_cases.json
 
 import { readFileSync } from 'node:fs'

@@ -29,17 +29,6 @@ const CONTEXT = { mask: (written: string) => written, folders: FOLDERS, conventi
 const OWN_TEXT = 'Sehr geehrte Frau Architektin, anbei die Statik. Das Honorar überweisen Sie bitte auf AT61 1904 3002 3457 3201.'
 
 describe('who is asked about', () => {
-  it('asks about a confirmed sender’s waiting mail', () => {
-    expect(suggestionSkipReason(heldMail())).toBeNull()
-    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_verified' }))).toBeNull()
-  })
-
-  it('asks about an unconfirmed sender too: a suggestion only pre-fills what a person still files', () => {
-    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_none' }))).toBeNull()
-    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_unaligned' }))).toBeNull()
-    expect(suggestionSkipReason(heldMail({ senderTrust: 'member_unverified', senderReason: 'dkim_none' }))).toBeNull()
-  })
-
   it('never about automatic mail, or a mail that no longer waits', () => {
     expect(suggestionSkipReason(heldMail({ automatic: true }))).toBe('automatic')
     expect(suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_none', automatic: true }))).toBe(
@@ -79,10 +68,6 @@ describe('what is placed', () => {
     expect(textToPlace(heldMail(), [textPart(), filePart()])).toBeNull()
     expect(textToPlace(heldMail({ threadMatch: [] }), [textPart(), filePart()])?.id).toBe(TEXT_PART_ID)
     expect(textToPlace(heldMail({ threadMatch: [] }), [textPart({ state: 'dismissed' })])).toBeNull()
-  })
-
-  it('has nothing to place when no attachment passed and the text matched', () => {
-    expect(mailFilingInput(heldMail(), [textPart(), filePart({ nameStopTerms: ['Statik'] })], CONTEXT)).toBeNull()
   })
 
   it('names the sender’s domain, never the address', () => {

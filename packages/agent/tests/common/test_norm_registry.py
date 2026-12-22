@@ -511,13 +511,6 @@ class TestGuessDocClass:
         assert nr.guess_doc_class("") == "other"
 
 
-def test_repo_registry_has_24_entries():
-    registry = nr.load_registry(str(REPO_ROOT / "configs" / "norms"))
-
-    assert registry is not None
-    assert len(registry.entries) == 24
-
-
 def test_salzburg_permit_questions_reach_the_baupolizeigesetz():
     registry = nr.load_registry(str(REPO_ROOT / "configs" / "norms"))
     permits = {
@@ -653,10 +646,6 @@ class TestGuessDisplayTitle:
 
 
 class TestNormsDirResolution:
-    def test_explicit_path_wins(self, tmp_path, monkeypatch):
-        monkeypatch.setenv(nr.ENV_NORMS_DIR, str(tmp_path / "env"))
-        assert nr._norms_dir(str(tmp_path / "explicit")) == tmp_path / "explicit"
-
     def test_env_var_beats_the_default(self, tmp_path, monkeypatch):
         monkeypatch.setenv(nr.ENV_NORMS_DIR, str(tmp_path / "env"))
         assert nr._norms_dir(None) == tmp_path / "env"

@@ -1801,7 +1801,6 @@ export const files = {
         you: '{name} (you)',
         dueOn: 'Due',
         peopleFailed: 'The people could not be loaded.',
-        date: { day: 'DD', month: 'MM', year: 'YYYY' },
       },
       status: { open: 'Open', resolved: 'Resolved', dismissed: 'Dismissed' },
       closed: '{status} by {name} on {date}',

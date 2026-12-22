@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { createDraftedAnnotation } from '@/lib/annotations/answer-annotation-client'
 import { AnnotationRequestError } from '@/lib/annotations/client'

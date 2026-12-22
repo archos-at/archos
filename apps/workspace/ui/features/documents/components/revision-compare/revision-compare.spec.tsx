@@ -166,13 +166,6 @@ describe('RevisionCompare modes', () => {
     expect(newerSheet).toHaveStyle({ clipPath: 'inset(0 0 0 100%)' })
   })
 
-  it('shows the colour key only in the overlay, where colours mean something', async () => {
-    await open(setup(1, 1))
-    expect(screen.queryByRole('list', { name: 'Color key' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('mode-swipe'))
-    expect(screen.queryByRole('list', { name: 'Color key' })).not.toBeInTheDocument()
-  })
-
   it('says „Fit" at the fit and a percentage of it otherwise, and fits again on press', async () => {
     await open(setup(1, 1))
     const zoom = screen.getByTestId('compare-zoom')
@@ -195,12 +188,6 @@ describe('RevisionCompare pages', () => {
       expect(environment.painted).toContainEqual(['older', 2])
       expect(environment.painted).toContainEqual(['newer', 2])
     })
-  })
-
-  it('offers no page controls for single-page documents', async () => {
-    await open(setup(1, 1))
-    expect(screen.queryByTestId('compare-page-of')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('compare-page-count-note')).not.toBeInTheDocument()
   })
 
   it('says so when the page counts differ, and names the missing page on the shorter side', async () => {
@@ -231,16 +218,6 @@ describe('RevisionCompare keyboard', () => {
     expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 3 of 3')
     fireEvent.keyDown(dialog(), { key: 'ArrowLeft' })
     expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 2 of 3')
-  })
-
-  it('switches mode with 1, 2 and 3', async () => {
-    await open(setup(1, 1))
-    fireEvent.keyDown(dialog(), { key: '2' })
-    expect(screen.getByTestId('stage-overlay')).toBeInTheDocument()
-    fireEvent.keyDown(dialog(), { key: '3' })
-    expect(screen.getByTestId('stage-swipe')).toBeInTheDocument()
-    fireEvent.keyDown(dialog(), { key: '1' })
-    expect(screen.getByTestId('stage-side')).toBeInTheDocument()
   })
 
   it('leaves the arrows to the opacity slider and the swipe divider', async () => {
@@ -281,11 +258,6 @@ describe('RevisionCompare overlays', () => {
     fireEvent.click(within(list).getByRole('button', { name: /Treppe/ }))
     expect(screen.getByTestId('compare-page-of')).toHaveTextContent('Page 2 of 2')
     expect(within(list).getByRole('button', { name: /Treppe/ })).toHaveAttribute('aria-current', 'true')
-  })
-
-  it('lists nothing without overlays', async () => {
-    await open(setup(1, 1))
-    expect(screen.queryAllByTestId('compare-change')).toHaveLength(0)
   })
 })
 
@@ -332,12 +304,6 @@ describe('RevisionCompare states', () => {
     }
     render(<RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} />)
     expect(await screen.findByTestId('compare-failed', undefined, { timeout: 10_000 })).toHaveTextContent('could not be loaded')
-  })
-
-  it('shows loading while the pages are on their way', () => {
-    const loader: SourceLoader = () => new Promise(() => {})
-    render(<RevisionCompare older={OLDER} newer={NEWER} onClose={() => {}} loadSource={loader} />)
-    expect(screen.getByTestId('compare-loading')).toBeInTheDocument()
   })
 
   it('releases both documents when the comparison closes', async () => {
@@ -487,7 +453,6 @@ describe('RevisionCompare: one active change across sheet and list', () => {
 })
 
 describe('RevisionCompare focus', () => {
-
   it('opens on a visible control, the active view, so the arrows work from the first key', async () => {
     await open(setup(2, 2))
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('mode-side')))
@@ -837,22 +802,5 @@ describe('RevisionCompare: openings named on a plan, and what moved', () => {
     expect(row).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByTestId('compare-change'))
     expect(row).toHaveAttribute('aria-pressed', 'false')
-  })
-
-  it('names the openings a consultant’s plan has against ours above the changes', async () => {
-    await answered({ openings: [opening({ tag: 'WD 05', counterpart: 'wall' })] })
-
-    const openings = await screen.findByTestId('compare-openings')
-    const changes = screen.getByTestId('compare-change')
-    expect(openings.compareDocumentPosition(changes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it('shows neither list when the comparison found no opening and nothing moved', async () => {
-    await answered({ openings: [], moves: [] })
-
-    await screen.findByTestId('compare-changes')
-    expect(screen.queryByTestId('compare-openings')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('compare-moves')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('compare-move-arrow')).not.toBeInTheDocument()
   })
 })

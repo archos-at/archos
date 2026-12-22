@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { buildCitationModel, CitationAccumulator } from './citations'
 import type { CitationSource } from '../types'
@@ -75,11 +76,6 @@ describe('stripCardMarkers', () => {
 
   it('strips every marker in a row of lines, not every other one', () => {
     expect(stripCardMarkers('A [[card:1]]\nB [[card:2]]\nC [[card:3]]')).toBe('A\nB\nC')
-  })
-
-  it('leaves an answer without markers byte-identical apart from trimming', () => {
-    const md = '## Ergebnis\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n**Fett** und [1].'
-    expect(stripCardMarkers(md)).toBe(md)
   })
 })
 

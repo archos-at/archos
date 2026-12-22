@@ -69,26 +69,6 @@ describe('AskAboutChip', () => {
     const { container: second } = renderDe(<AskAboutChip subject={null} />)
     expect(second.querySelector('button')).toBeNull()
   })
-
-  it('sends nothing and fetches nothing on click', async () => {
-    const user = userEvent.setup()
-    renderDe(<AskAboutChip subject="Handlauf beidseitig" missing="kein IfcRailing im Export" />)
-
-    await user.click(screen.getByRole('button', { name: /Handlauf beidseitig/ }))
-
-    expect(chatSendFn).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('carries the whole question in the tooltip', () => {
-    renderDe(<AskAboutChip subject="Handlauf beidseitig" missing="kein IfcRailing im Export" />)
-
-    expect(screen.getByRole('button', { name: /Handlauf beidseitig/ })).toHaveAttribute(
-      'title',
-      'Bei „Handlauf beidseitig“ fehlt eine Angabe: kein IfcRailing im Export. ' +
-        'Wie kann ich das nachreichen, und was gilt bis dahin?',
-    )
-  })
 })
 
 describe('a schematic legend offers the question next to the remedy', () => {

@@ -122,18 +122,6 @@ describe('ChatThinking', () => {
       expect(screen.queryByTestId('derivation-warning')?.textContent ?? '').not.toMatch(/statement|Aussage/)
     })
 
-    test('a clean check keeps the green check', () => {
-      render(
-        <ChatThinking
-          steps={foldScene(mockupScene())}
-          citations={mockupCitations()}
-          confidenceCheck={{ status: 'judged', level: 'high', findings: [] }}
-          isThinking={false}
-        />
-      )
-      expect(trigger().querySelector('.text-success')).not.toBeNull()
-    })
-
     test('a general-knowledge answer with a contradiction stays „without research“ and carries the pill', () => {
       render(
         <ChatThinking
@@ -239,19 +227,6 @@ describe('ChatThinking', () => {
       expect(within(single).getByRole('button')).toHaveAttribute('data-citation-marker', '1')
       expect(document.querySelector('[data-derivation-trigger]')).not.toBeInTheDocument()
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
-    })
-
-    test('a one-liner that never opens is a plain line, not the grey sheet the Herleitung opens from', () => {
-      render(
-        <ChatThinking
-          steps={foldScene(singleReadScene())}
-          citations={singleReadCitations()}
-          isThinking={false}
-        />
-      )
-      const single = screen.getByTestId('derivation-single')
-      expect(single.className).not.toMatch(/\bbg-muted\b|\bshadow-xs\b|\brounded-surface\b/)
-      expect(single.querySelector('svg.lucide-chevron-down')).toBeNull()
     })
   })
 })

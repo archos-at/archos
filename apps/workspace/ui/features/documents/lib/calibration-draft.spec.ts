@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { calibrationView } from '@/test-utils/calibration-sheet'
 import {

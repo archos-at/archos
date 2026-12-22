@@ -55,7 +55,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
   return {
     items,
     pending: items.length,
-    counts: { requests: 0, unread: 0 },
+    counts: { requests: 0, news: 0, unread: 0 },
     loading: false,
     error: false,
     mutationError: false,
@@ -82,7 +82,7 @@ const waiting = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, index) => row(id, { upda
 beforeEach(() => {
   page.pathname = '/app/projects/p1/chat'
   vi.mocked(useInboxBadge).mockReturnValue({ pending: 6, connected: true, refresh: vi.fn() })
-  vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, unread: 9 } }))
+  vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 3, unread: 9 } }))
 })
 afterEach(() => vi.clearAllMocks())
 
@@ -94,7 +94,7 @@ describe('InboxBell', () => {
     expect(useInboxList).toHaveBeenCalledWith(true, 'requests')
     expect(screen.getByTestId('inbox-glance-count')).toHaveTextContent('6')
     expect(within(glance).getAllByTestId('inbox-entry').map((entry) => entry.getAttribute('data-item-id'))).toEqual(['f', 'e', 'd', 'c'])
-    expect(screen.getByTestId('inbox-glance-news')).toHaveTextContent('9 news items')
+    expect(screen.getByTestId('inbox-glance-news')).toHaveTextContent('3 news items')
     expect(within(glance).getByRole('link', { name: 'Open inbox' })).toHaveAttribute('href', '/app/inbox')
     expect(router.push).not.toHaveBeenCalled()
   })

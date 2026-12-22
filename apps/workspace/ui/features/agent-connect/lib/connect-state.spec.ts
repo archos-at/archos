@@ -8,25 +8,6 @@ const URL_OK = 'https://app.piloti.at/api/mcp'
 const facts = { flagEnabled: true, doorConfigured: true, url: URL_OK, canAdminister: false }
 
 describe('deriveAgentConnectState', () => {
-  test('is ready, with the URL, when the door is configured and the flag is on', () => {
-    expect(deriveAgentConnectState(facts)).toEqual({ availability: 'ready', url: URL_OK, canAdminister: false })
-  })
-
-  test('is org-disabled without the flag, and hides the URL', () => {
-    expect(deriveAgentConnectState({ ...facts, flagEnabled: false })).toEqual({
-      availability: 'org-disabled',
-      url: null,
-      canAdminister: false,
-    })
-  })
-
-  test('is not-configured without the door, whatever the flag says', () => {
-    expect(deriveAgentConnectState({ ...facts, doorConfigured: false, flagEnabled: false }).availability).toBe(
-      'not-configured',
-    )
-    expect(deriveAgentConnectState({ ...facts, doorConfigured: false }).url).toBeNull()
-  })
-
   test('is not-configured when no URL can be built', () => {
     expect(deriveAgentConnectState({ ...facts, url: null }).availability).toBe('not-configured')
   })

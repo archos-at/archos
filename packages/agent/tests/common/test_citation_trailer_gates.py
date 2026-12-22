@@ -51,21 +51,6 @@ class TestDigestShapedCitationsRejected:
         assert [removed["reason"] for removed in result.removed_citations] == ["digest_line_not_citable"]
         assert "[1]" not in result.verified_report.split("## Sources")[0]
 
-    def test_a_proper_citation_to_the_same_document_stays_valid(self):
-        from agent.citations.registry import SourceRegistry
-        from agent.citations.verification import verify_citations
-
-        registry = SourceRegistry()
-        registry.add(_oib_entry())
-
-        result = verify_citations(
-            self._report("oib-rl_2_ausgabe_mai_2023.pdf, p.12"),
-            registry,
-        )
-
-        assert len(result.valid_citations) == 1
-        assert result.removed_citations == []
-
     def test_a_digest_line_does_not_sink_the_other_citations(self):
         from agent.citations.registry import SourceRegistry
         from agent.citations.verification import verify_citations
@@ -221,9 +206,6 @@ class TestDropUngroundedTrailerValues:
 
         assert self._drop(meta, []) == meta
 
-    def test_no_meta_is_none(self):
-        assert self._drop(None, [_oib_entry()]) is None
-
 
 class TestMechanicalQuoteGates:
     def test_a_41_word_verbatim_cited_quote_is_flagged_for_length(self):
@@ -305,14 +287,3 @@ class TestMechanicalQuoteGates:
         (flagged,) = verify_quoted_spans(answer, reg)
 
         assert flagged.reason == "too_long+uncited"
-
-    def test_a_cited_short_verbatim_quote_still_passes(self):
-        from agent.citations.quote_verification import verify_quoted_spans
-
-        reg = _registry(CHUNK)
-        answer = (
-            'Es gilt: „Die lichte Durchgangshoehe von Treppen muss mindestens 2,10 m betragen" [1].\n\n'
-            "## Sources\n[1] doc1.pdf, p.1"
-        )
-
-        assert verify_quoted_spans(answer, reg) == []

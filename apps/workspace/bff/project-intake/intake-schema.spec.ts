@@ -5,7 +5,7 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
-import { INTAKE_WIRE_SCHEMAS, projectIntakeJsonSchema } from './intake-schema'
+import { projectIntakeJsonSchema } from './intake-schema'
 import {
   INTAKE_NEED_TYPES,
   internalIntakeRequestSchema,
@@ -21,10 +21,6 @@ describe('project intake JSON Schema', () => {
   it('matches the committed fixture the Python tier loads', () => {
     const generated = `${JSON.stringify(projectIntakeJsonSchema(), null, 2)}\n`
     expectGenerated(FIXTURE, generated)
-  })
-
-  it('exports every schema the contract map names, and only those', () => {
-    expect(Object.keys(defs()).sort()).toEqual(Object.keys(INTAKE_WIRE_SCHEMAS).sort())
   })
 
   it('closes every op: the project is the envelope’s, and every op names its reading', () => {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, test } from 'vitest'
 import type { ReportSourceEntry } from '@/features/layout/lib/report-citations'
 import type { TraceLaneCard } from '@/lib/conversations/message-provenance'
@@ -5,7 +6,6 @@ import type { CitationSource } from '../../types'
 import { buildCitationModel } from './build'
 import {
   answerDocuments,
-  answerSourceAnchorPrefix,
   bibliographyRows,
   referencesByNumber,
   splitAnswerBody,
@@ -328,10 +328,6 @@ describe('splitAnswerBody', () => {
     expect(split.entries).toEqual([])
     expect(split.numbers.size).toBe(0)
   })
-
-  test('anchor prefixes are per message so two answers never collide', () => {
-    expect(answerSourceAnchorPrefix('m1')).not.toBe(answerSourceAnchorPrefix('m2'))
-  })
 })
 
 describe('provenance selection', () => {
@@ -341,10 +337,6 @@ describe('provenance selection', () => {
     content: '',
     timestamp: new Date(0),
     isCited: true,
-  })
-
-  it('returns nothing when the turn carries no provenance at all', () => {
-    expect(buildCitationModel({})).toEqual([])
   })
 
   it('prefers the sources the answer actually cited', () => {

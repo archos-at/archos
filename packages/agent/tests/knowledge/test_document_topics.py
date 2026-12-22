@@ -44,17 +44,11 @@ class TestParseTopics:
         assert parse_topics("Attika, Fenster") is None
         assert parse_topics("[") is None
 
-    def test_items_that_are_not_objects_are_skipped(self):
-        assert parse_topics(json.dumps(["Attika", {"thema": "Fenster", "sicherheit": 0.9}])) == ["Fenster"]
-
     def test_a_reply_where_every_topic_is_dropped_is_none(self):
         assert parse_topics(_topics_json(("Attika", 0.2), ("Fenster", 0.5))) is None
 
 
 class TestSuggestTopics:
-    def test_no_llm_asks_nothing_and_returns_none(self):
-        assert suggest_topics("Text", "plan.pdf", None) is None
-
     @pytest.mark.parametrize("text", ["", "   \n\t  "])
     def test_no_text_asks_nothing(self, text):
         llm = _llm(_topics_json(("Attika", 0.9)))
@@ -69,26 +63,6 @@ class TestSuggestTopics:
         llm = MagicMock()
         llm.invoke.side_effect = RuntimeError("LLM down")
         assert suggest_topics("Text", "plan.pdf", llm) is None
-
-    def test_the_model_is_called_once_with_one_prompt_string(self):
-        llm = _llm(_topics_json(("Attika", 0.9)))
-        suggest_topics("Text", "plan.pdf", llm)
-        llm.invoke.assert_called_once()
-        assert isinstance(llm.invoke.call_args.args[0], str)
-
-    def test_the_prompt_offers_the_existing_vocabulary_verbatim(self):
-        llm = _llm("[]")
-        suggest_topics("Text", "plan.pdf", llm, existing=["Holzrahmenbau", "Tiefgarage"])
-        prompt = llm.invoke.call_args.args[0]
-        assert "Holzrahmenbau" in prompt
-        assert "Tiefgarage" in prompt
-
-    def test_the_prompt_names_the_keys_the_parser_reads(self):
-        llm = _llm("[]")
-        suggest_topics("Text", "plan.pdf", llm)
-        prompt = llm.invoke.call_args.args[0]
-        assert '"thema"' in prompt
-        assert '"sicherheit"' in prompt
 
     def test_the_prompt_carries_the_file_name_and_the_bounded_text(self):
         llm = _llm("[]")

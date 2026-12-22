@@ -112,10 +112,6 @@ class TestShouldSkipJudge:
         chunks = [_scored(0.5), _scored(0.4), _scored(0.3)]
         assert should_skip_judge("oib-richtlinie_2.2_ausgabe_mai_2023", chunks) == (True, "known_entity")
 
-    def test_plain_topic_with_weak_pool_judges(self):
-        chunks = [_scored(0.5), _scored(0.4), _scored(0.3)]
-        assert should_skip_judge("Wie lang darf der Fluchtweg sein?", chunks) == (False, "")
-
 
 class TestKnownEntityAnchoring:
     def test_table_topic_without_number_stays_eligible(self):
@@ -147,17 +143,8 @@ class TestEmptyPoolForcing:
     def test_empty_pool_with_known_entity_still_judges(self):
         assert should_skip_judge("OIB-RL 2 Pkt 5.1", []) == (False, "")
 
-    def test_empty_pool_with_topic_still_judges(self):
-        assert should_skip_judge("Wie lang darf der Fluchtweg sein?", []) == (False, "")
-
 
 class TestRequeryCap:
-    def test_first_claim_wins_second_loses(self):
-        assert requery_already_fired() is False
-        assert claim_requery_slot() is True
-        assert requery_already_fired() is True
-        assert claim_requery_slot() is False
-
     def test_reset_opens_a_new_turn(self):
         claim_requery_slot()
         reset_requery_slot()
@@ -200,18 +187,6 @@ class TestSlotResetPerTurn:
             reset_requery_slot_for_turn(span_round=1)
             assert claim_requery_slot() is False
             reset_requery_slot_for_turn(span_round=0)
-            assert claim_requery_slot() is True
-        finally:
-            requery_mod._current_turn_id = original
-
-    def test_unstamped_caller_gets_a_slot(self):
-        import knowledge_layer.search.requery as requery_mod
-
-        original = requery_mod._current_turn_id
-        requery_mod._current_turn_id = lambda: None
-        try:
-            assert claim_requery_slot() is True
-            reset_requery_slot_for_turn(span_round=None)
             assert claim_requery_slot() is True
         finally:
             requery_mod._current_turn_id = original

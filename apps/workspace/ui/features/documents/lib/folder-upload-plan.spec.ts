@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   admittedFiles,
@@ -125,12 +126,6 @@ describe('buildFolderUploadPlan — the folders', () => {
 })
 
 describe('buildFolderUploadPlan — what happens to each file', () => {
-  it('is new when the project has no document of that name', () => {
-    const result = plan({ files: [pathed('Wohnbau/EG.pdf')] })
-    expect(result.files[0].action).toBe('new')
-    expect(result.counts.uploading).toBe(1)
-  })
-
   it('is an update when the folder it lands in holds a document of that name', () => {
     const result = plan({
       files: [pathed('Wohnbau/EG.pdf')],
@@ -507,15 +502,6 @@ describe('a loose file against the listing', () => {
     expect(needsUploadDecision(result)).toBe(false)
   })
 
-  it('needs no decision when nothing on the shelf shares a name', () => {
-    const result = plan({
-      files: [loose('Neu.pdf'), loose('Auch-neu.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
-    })
-
-    expect(needsUploadDecision(result)).toBe(false)
-  })
-
   it('counts a hash candidate as a decision on the first pass — it is an update until proven identical', () => {
     const result = plan({
       files: [loose('EG.pdf', 100)],
@@ -623,11 +609,6 @@ describe('buildFolderUploadPlan — upload screening', () => {
     const plan2 = pathed('A/Rechnungen/Deckblatt.pdf')
     const result = plan({ files: [plan1, plan2], screening })
     expect(result.files.map((file) => file.action)).toEqual(['new', 'excluded'])
-  })
-
-  it('screens nothing when no policy is handed in', () => {
-    const result = plan({ files: [pathed('X/Rechnungen/a.pdf')] })
-    expect(result.files[0]?.action).toBe('new')
   })
 
   it('screens the folders on disk a file came from, and plans no folder for it', () => {

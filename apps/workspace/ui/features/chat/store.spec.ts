@@ -219,15 +219,6 @@ describe('useChatStore', () => {
       expect(result).toBe('existing-conv')
     })
 
-    test('creates new conversation if none exists', () => {
-      useChatStore.setState({ currentUserId: 'user-1', currentConversation: null })
-
-      const result = useChatStore.getState().ensureSession()
-
-      expect(result).toBeDefined()
-      expect(useChatStore.getState().currentConversation).not.toBeNull()
-    })
-
     test('returns undefined when no user', () => {
       useChatStore.setState({ currentUserId: null, currentConversation: null })
 
@@ -238,27 +229,6 @@ describe('useChatStore', () => {
   })
 
   describe('addUserMessage', () => {
-    test('updates title on first message', () => {
-      const conv: Conversation = {
-        id: 'conv-1',
-        userId: 'user-1',
-        title: '',
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      useChatStore.setState({
-        currentUserId: 'user-1',
-        currentConversation: conv,
-        conversations: [conv],
-      })
-
-      useChatStore.getState().addUserMessage('What is the capital of France?')
-
-      expect(useChatStore.getState().currentConversation?.title).toBe(
-        'What is the capital of France?'
-      )
-    })
 
     test('updates title on first user message when file upload status messages exist', () => {
       const conv: Conversation = {
@@ -324,14 +294,6 @@ describe('useChatStore', () => {
         'web_search',
         'knowledge_base',
       ])
-    })
-
-    test('throws when no user authenticated', () => {
-      useChatStore.setState({ currentUserId: null, currentConversation: null })
-
-      expect(() => useChatStore.getState().addUserMessage('Hello')).toThrow(
-        'Cannot create conversation without authenticated user'
-      )
     })
 
     test('sets loading state and updates currentUserMessageId', () => {

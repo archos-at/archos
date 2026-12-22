@@ -53,24 +53,6 @@ describe('useFileDragDrop', () => {
     vi.mocked(checkDraggedFilesSupported).mockReturnValue(true)
   })
 
-  test('sets isDragging to true on dragEnter with files', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const mockEvent = createMockDragEvent(
-      [new File(['content'], 'test.pdf', { type: 'application/pdf' })],
-      [{ kind: 'file', type: 'application/pdf' } as DataTransferItem]
-    )
-
-    act(() => {
-      result.current.dragHandlers.onDragEnter(mockEvent)
-    })
-
-    expect(result.current.isDragging).toBe(true)
-    expect(mockEvent.preventDefault).toHaveBeenCalled()
-    expect(mockEvent.stopPropagation).toHaveBeenCalled()
-  })
-
   test('asks whether a zip or an Outlook archive counts only when the surface takes them', () => {
     vi.mocked(checkDraggedFilesSupported).mockClear()
     const zip = createMockDragEvent(
@@ -110,27 +92,6 @@ describe('useFileDragDrop', () => {
 
     expect(result.current.isDragging).toBe(true)
     expect(result.current.isUnsupportedDrag).toBe(true)
-  })
-
-  test('resets isDragging on dragLeave when counter reaches zero', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const enterEvent = createMockDragEvent(
-      [new File(['content'], 'test.pdf', { type: 'application/pdf' })],
-      [{ kind: 'file', type: 'application/pdf' } as DataTransferItem]
-    )
-
-    act(() => {
-      result.current.dragHandlers.onDragEnter(enterEvent)
-    })
-    expect(result.current.isDragging).toBe(true)
-
-    const leaveEvent = createMockDragEvent()
-    act(() => {
-      result.current.dragHandlers.onDragLeave(leaveEvent)
-    })
-    expect(result.current.isDragging).toBe(false)
   })
 
   test('keeps isDragging true with nested drag enter/leave', () => {

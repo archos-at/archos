@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useFilePreviewStore } from './stores/file-preview-store'
 import { draftAnswerAsAnnotation, openAnswerAnnotation, useHeldAnswerDraft } from './answer-draft'

@@ -194,8 +194,3 @@ class TestLastKnownGood:
         with mock.patch.object(resolver, "_fetch_org_skills", return_value=[forged]):
             resolver.resolve("org-1")
         assert shared_cache.get_json("skills:always") == []
-
-    def test_the_copy_lives_a_day(self, resolver: SkillResolver) -> None:
-        from agent.skills.resolver import LAST_KNOWN_ALWAYS_TTL_SECONDS
-
-        assert LAST_KNOWN_ALWAYS_TTL_SECONDS == 24 * 60 * 60

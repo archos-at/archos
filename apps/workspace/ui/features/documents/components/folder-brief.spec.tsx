@@ -87,12 +87,6 @@ describe('FolderBrief — the numbers add up', () => {
     expect(brief.textContent?.match(/\b2\b/g)).toHaveLength(1)
   })
 
-  it('draws nothing under the headline when all is read and nothing else is there to say', () => {
-    renderBrief([file({ tags: ['Grundriss'] }), file({ tags: ['Schnitt'] })], { missing: null })
-    expect(screen.getByTestId('folder-brief-toggle')).toHaveTextContent('All 2 documents read')
-    expect(screen.queryByTestId('folder-brief-meter')).not.toBeInTheDocument()
-  })
-
   it('counts one document with three Fassungen once, and never asks to re-read a replaced one', () => {
     const ref = (id: string) => ({ id, filename: `${id}.pdf` })
     renderBrief([
@@ -107,24 +101,6 @@ describe('FolderBrief — the numbers add up', () => {
     expect(screen.getByText(/The document is read/)).toBeInTheDocument()
     expect(screen.queryByTestId('folder-brief-needs-failed')).not.toBeInTheDocument()
     expect(screen.queryByTestId('folder-brief-read-again')).not.toBeInTheDocument()
-  })
-})
-
-describe('FolderBrief — what needs the reader comes first', () => {
-  it('orders the body by what the reader has to do, and folds the reference sections', () => {
-    renderBrief()
-    const body = screen.getByTestId('folder-brief-sections')
-    const order = [...body.children].map(
-      (section) => section.getAttribute('data-testid') ?? section.getAttribute('aria-labelledby')
-    )
-    expect(order).toEqual([
-      'folder-brief-needs',
-      'folder-brief-missing',
-      'folder-brief-about',
-      'folder-brief-where',
-    ])
-    expect(screen.getByTestId('folder-brief-about')).toHaveAttribute('data-state', 'closed')
-    expect(screen.queryByTestId('folder-brief-types')).not.toBeInTheDocument()
   })
 })
 

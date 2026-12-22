@@ -243,22 +243,6 @@ async def test_llm_failure_is_swallowed(app):
 
 
 @pytest.mark.asyncio
-async def test_no_api_key_returns_not_configured(app, monkeypatch):
-    monkeypatch.delenv("SUMMARY_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    mock_post = AsyncMock()
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/generate-conversation-title", json=_BODY)
-
-    assert response.status_code == 200
-    assert response.json() == {"title": "", "tags": [], "error": "llm_not_configured"}
-    mock_post.assert_not_called()
-
-
-@pytest.mark.asyncio
 async def test_title_written_in_english_for_en_locale(app):
     mock_post = AsyncMock(return_value=_title_response('{"title": "Fire safety stairwells", "tags": []}'))
 

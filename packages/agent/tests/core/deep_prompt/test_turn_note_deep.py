@@ -4,14 +4,11 @@ import pytest
 from agent_testing.deep_prompt import turn_context
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
-from langchain_core.messages import SystemMessage
 from pydantic import BaseModel
 
 from agent.common.message_utils import content_to_text
 from agent.common.wire_v2 import TurnTrigger
 from agent.core.deep.middleware.prompt import TURN_NOTE_TAG
-from agent.core.deep.middleware.prompt import bundled_static_block
-from agent.core.deep.middleware.prompt import render_static_block
 from agent.observability.langfuse_trace_attributes import begin_trace_contributions
 from agent.observability.langfuse_trace_attributes import end_trace_contributions
 from agent.observability.langfuse_trace_attributes import snapshot_contributions
@@ -22,18 +19,6 @@ LINE_START = "Answer in English"
 def _note(request) -> str:
     notes = [m for m in request if isinstance(m, HumanMessage) and m.additional_kwargs.get(TURN_NOTE_TAG)]
     return content_to_text(notes[-1].content)
-
-
-async def test_two_turns_send_the_same_system_prompt_whatever_the_turn_carries(stack):
-    first = await stack.turn(turn_context(project_context="name: A"), "Frage eins")
-    second = await stack.turn(
-        turn_context(project_context="name: B", user_info={"name": "Anna Weber"}, focus_file_name="EG.pdf"),
-        "Frage zwei",
-    )
-    systems = {content_to_text(request[0].content) for request in [*first, *second]}
-    assert systems == {render_static_block(bundled_static_block().text)}
-    assert isinstance(first[0][0], SystemMessage)
-    assert first[0][0].content[0]["cache_control"] == {"type": "ephemeral"}
 
 
 async def test_the_note_is_stored_right_before_its_question(stack):

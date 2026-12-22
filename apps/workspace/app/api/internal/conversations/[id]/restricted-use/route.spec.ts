@@ -117,18 +117,6 @@ describe('POST /api/internal/conversations/[id]/restricted-use', () => {
     expect(admitRestrictedUse).toHaveBeenCalledWith({ ...REQUEST, answerMessageId: ANSWER_ID }, [CONTRACTS])
   })
 
-  it('no longer answers the turn-start pre-check: a call with candidates and nothing to admit is refused', async () => {
-    const response = await ask({ organizationId: ORG_ID, userId: ASKER, projectId: 'proj-1', candidates: [CONTRACTS] })
-    expect(response.status).toBe(400)
-    expect(admitRestrictedUse).not.toHaveBeenCalled()
-  })
-
-  it('refuses a caller without the internal token, and asks nothing', async () => {
-    const response = await ask({ organizationId: ORG_ID, userId: ASKER, admit: [CONTRACTS] }, 'wrong-token')
-    expect(response.status).toBe(403)
-    expect(admitRestrictedUse).not.toHaveBeenCalled()
-  })
-
   it('refuses an asker it was not told, and an id too long to record', async () => {
     expect((await ask({ organizationId: ORG_ID, admit: [CONTRACTS] })).status).toBe(400)
     const longId = 's_'.padEnd(129, 'x')

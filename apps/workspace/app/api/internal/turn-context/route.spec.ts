@@ -476,17 +476,6 @@ describe('POST /api/internal/turn-context', () => {
     expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
   })
 
-  it('checks the service token independently of a valid signed capsule', async () => {
-    expect((await call({}, { ...signedHeaders(), 'x-internal-token': 'wrong' })).status).toBe(403)
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-  })
-
-  it('fails closed without a configured token', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-    expect((await call()).status).toBe(503)
-    expect(loadProjectPromptView).not.toHaveBeenCalled()
-  })
-
   it('refuses unsigned, tampered, expired and anonymous capsules', async () => {
     for (const headers of [
       {},

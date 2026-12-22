@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from './api-error'
 import { detachMailThreadEntry, followMailThread, unfollowMailThread } from './mail-thread-client'

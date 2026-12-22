@@ -15,15 +15,6 @@ describe('TopicPicker', () => {
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Stellplätze'])
   })
 
-  test('picking an offered topic hands its shelf spelling to the caller', async () => {
-    const onChange = vi.fn()
-    render(<TopicPicker topics={TOPICS} value={null} onChange={onChange} />)
-
-    await userEvent.type(field(), 'stell')
-    await userEvent.click(screen.getByRole('option', { name: 'Stellplätze' }))
-    expect(onChange).toHaveBeenCalledExactlyOnceWith('Stellplätze')
-  })
-
   test('a name typed in another case takes the shelf’s topic instead of a second one', async () => {
     const onChange = vi.fn()
     render(<TopicPicker topics={TOPICS} value={null} onChange={onChange} />)

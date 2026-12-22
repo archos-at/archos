@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { BADGE_TEXT_TONE_SHARE, HTML_VIEW_BADGE_TONES } from './kit'
 import { contrastRatio, HTML_VIEW_DEFAULT_COLORS, HTML_VIEW_DEFAULT_THEMES, readableOn } from './theme'

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { addActRecords, actKeyOf, relationKey } from './law-map-add'
 import { citationProblems } from './validate'

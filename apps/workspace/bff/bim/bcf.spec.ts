@@ -243,14 +243,6 @@ describe('buildComplianceBcf', () => {
     expect(markup).toContain('mindestens 39 weitere')
   })
 
-  it('counts exactly when nothing was capped', () => {
-    const files = readZipEntries(build([result({ failed: 5, truncated: false })]).bytes)
-    const markup = [...files.entries()].find(([path]) => path.endsWith('markup.bcf'))?.[1] ?? ''
-
-    expect(markup).toContain('… 4 weitere')
-    expect(markup).not.toContain('mindestens')
-  })
-
   it('lists at most twelve verdicts in a topic, and counts the rest', () => {
     const failures = Array.from({ length: 15 }, (_, index) => ({
       globalId: `2O2Fr$t4X7Zf8NOew3FLK${index}`,

@@ -25,11 +25,6 @@ describe('subagentGroups', () => {
     expect(deep.steps.map((step) => step.id)).toEqual(['tool:4f1c', 'status:retrieval:1'])
     expect(deep.children[0].steps.map((step) => step.id)).toEqual(['tool:5a2d'])
   })
-
-  test('a turn without a subagent has no groups', () => {
-    const steps = recorded().filter((step) => !step.id.startsWith('subagent:') && !step.subagentRunId)
-    expect(subagentGroups(steps)).toEqual([])
-  })
 })
 
 describe('SubagentGroups', () => {

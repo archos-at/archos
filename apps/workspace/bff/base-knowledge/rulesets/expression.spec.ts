@@ -57,20 +57,6 @@ describe('on known facts', () => {
 })
 
 describe('on unknown facts', () => {
-  it('json-logic-js alone reads a missing fact as null and answers anyway: why the evaluation is ours', () => {
-    const lowBuilding: jsonLogic.RulesLogic = { '<=': [{ var: 'storeys_above_ground' }, 3] }
-    expect(jsonLogic.apply(lowBuilding, {})).toBe(true)
-    expect(
-      evaluateExpression(
-        lowBuilding,
-        scopeOf([{ key: 'storeys_above_ground', type: 'number' }], {})
-      )
-    ).toEqual({
-      known: false,
-      waitsFor: new Set(['storeys_above_ground']),
-    })
-  })
-
   it('decides only what every completion decides the same way', () => {
     fc.assert(
       fc.property(

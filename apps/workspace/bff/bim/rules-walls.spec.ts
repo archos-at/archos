@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { missingPropertyShoppingList } from './rules'
 import { runBimRules, element, ruleOf } from './rules.fixtures'

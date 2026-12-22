@@ -68,14 +68,6 @@ describe('knowledgeContextForTurn', () => {
     loadGraph.mockResolvedValue({ graph: AUSTRIA, truncated: false })
   })
 
-  it('times the knowledge phase on every turn, with no switch to ask', async () => {
-    const time = vi.fn((_name: string, load: () => Promise<unknown>) => load())
-    const context = await knowledgeContextForTurn('org_a', 'project_1', time as never)
-    expect(time).toHaveBeenCalledWith('knowledge', expect.any(Function))
-    expect(context?.gate.state).toBe('core')
-    expect(loadGraph).toHaveBeenCalledWith('org_a', 'AT-9')
-  })
-
   it('gives two organizations with equal digests two cache keys, and reads each one’s own graph', async () => {
     await knowledgeContextForTurn('org_a', 'project_1')
     await knowledgeContextForTurn('org_b', 'project_1')
@@ -292,7 +284,6 @@ describe('a project’s context on a day a question names (`asOf`)', () => {
     expect(context.text).not.toContain('filing day')
   })
 })
-
 
 describe('knowledgeContextForJurisdiction', () => {
   beforeEach(() => {

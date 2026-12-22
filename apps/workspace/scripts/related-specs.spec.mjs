@@ -1,3 +1,4 @@
+// @vitest-environment node
 // A spec runs when its imports reach a changed file; a selection that misses one lets a break merge green.
 import { describe, expect, it } from 'vitest'
 import { specsReaching } from './related-specs.mjs'

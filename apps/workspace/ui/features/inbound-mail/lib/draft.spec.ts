@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { fileInboundMailsBodySchema } from '@/lib/inbound-mail/inbound-mail-wire'
 import { validateDocumentName } from '@/lib/documents/display-name'

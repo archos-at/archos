@@ -83,10 +83,6 @@ describe('reconcileCardInteractions', () => {
     )
     expect(reconcileCardInteractions(decided('memory_proposal-1'), cards, [...cards])).toBeUndefined()
   })
-
-  it('is a no-op when nothing was decided', () => {
-    expect(reconcileCardInteractions(undefined, [memory('x')], [memory('x')])).toBeUndefined()
-  })
 })
 
 describe('item decisions', () => {

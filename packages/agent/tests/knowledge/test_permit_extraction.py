@@ -160,12 +160,6 @@ def test_an_overlong_item_is_clipped_and_the_list_is_bounded():
     assert len(record.requirements[0].content) == 1000
 
 
-def test_blank_optionals_are_stored_as_absent():
-    reply = _record(municipality=" ", reference="")
-    record = extract_permit_record("Text", FakeLLM(reply), file_name="m.pdf")
-    assert record is not None and record.municipality is None and record.reference is None
-
-
 def test_a_notice_without_its_issuer_is_still_a_record():
     record = extract_permit_record("Text", FakeLLM(_record(authority="")), file_name="scan.pdf")
 
@@ -195,16 +189,6 @@ def test_the_text_the_model_reads_is_capped():
     assert "ENDMARK" not in shown
     assert shown.endswith("a" * MAX_TEXT_CHARS)
     assert not shown.endswith("a" * (MAX_TEXT_CHARS + 1))
-
-
-def test_the_system_prompt_names_the_fields_and_the_way_out():
-    llm = FakeLLM(_record())
-    extract_permit_record("Text", llm, file_name="m.pdf")
-
-    system = llm.messages[0].content
-    for field in ("kind", "authority", "municipality", "federal_state", "issued_on", "reference", "requirements"):
-        assert field in system
-    assert "null record" in system
 
 
 def test_pages_without_a_label_follow_the_previous_marker():

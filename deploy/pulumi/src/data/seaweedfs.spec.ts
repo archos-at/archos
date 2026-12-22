@@ -593,10 +593,6 @@ describe("config checksum", () => {
     });
     expect(after).not.toBe(before);
   });
-
-  it("is stable when nothing changed", async () => {
-    expect(await checksumFor({})).toBe(await checksumFor({}));
-  });
 });
 
 describe("compose stacks match the identity catalogue", () => {

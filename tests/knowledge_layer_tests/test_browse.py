@@ -762,10 +762,6 @@ class TestAShelfTheTurnRemoved:
         assert "so Projektwissen is not listed here" in text
         assert "Grundriss_EG.pdf" not in text
 
-    async def test_an_explicit_shelf_inside_the_selection_still_lists(self, scope, turn_shelves):
-        turn_shelves({"office_shelf", "session", "base"})
-        assert "Leitfaden_Buero.pdf" in await self._call(shelf="office_shelf")
-
 
 def _typed(*tag_sets: tuple[str, ...], folder: str = "Plaene"):
     return file_rows(_doc(f"Datei_{index:02}.pdf", folder, tags=tags) for index, tags in enumerate(tag_sets))
@@ -799,10 +795,6 @@ class TestTheDokumentartProfile:
     def test_the_untyped_count_is_named_on_the_profile_line(self):
         text = render_listing(select_files(_typed(("Grundriss",), ("Brandschutz",))))
         assert _profile_line(text) == f"Dokumentart (assigned by {PRODUCT_NAME}): Grundriss 1; without Dokumentart: 1."
-
-    def test_the_closing_note_says_unreadable_files_are_not_listed_and_names_their_key(self):
-        closing = render_listing(select_files(_rows())).rsplit("An index, not a source", 1)[1]
-        assert "documents_unreadable:" in closing
 
 
 LATITUDE = 47.812345

@@ -216,4 +216,14 @@ describe('API authorization coverage', () => {
 
     expect(offenders).toEqual([])
   })
+
+  it('internal routes go through internalApiRoute, which refuses a caller without the service token', () => {
+    const internal = ROUTES.filter((route) => route.file.startsWith('internal/'))
+    const offenders = internal
+      .filter((route) => route.factory !== 'internalApiRoute' && !(route.file in HAND_ROLLED))
+      .map((route) => `${route.file} [${route.method}] uses ${route.factory}`)
+
+    expect(internal.length).toBeGreaterThan(20)
+    expect(offenders).toEqual([])
+  })
 })

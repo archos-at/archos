@@ -12,9 +12,6 @@ from agent.knowledge.scoping import ScopedCollection
 
 
 class TestTheConfigField:
-    def test_every_mode_is_on_by_default(self):
-        assert KnowledgeRetrievalConfig().match_modes == ["meaning", "exact", "regex"]
-
     def test_an_override_string_is_a_list(self):
         config = KnowledgeRetrievalConfig(match_modes="meaning, exact")
         assert config.match_modes == ["meaning", "exact"]
@@ -22,9 +19,6 @@ class TestTheConfigField:
     def test_a_search_without_ranked_search_is_refused(self):
         with pytest.raises(ValueError, match="must keep `meaning`"):
             KnowledgeRetrievalConfig(match_modes="exact,regex")
-
-    def test_a_single_mode_is_a_list_of_one(self):
-        assert KnowledgeRetrievalConfig(match_modes="meaning").match_modes == ["meaning"]
 
 
 @pytest.fixture

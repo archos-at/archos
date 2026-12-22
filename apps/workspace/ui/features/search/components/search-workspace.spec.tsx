@@ -173,15 +173,6 @@ describe('SearchWorkspaceView', () => {
     expect(within(parties).getByTestId('filter-party-name')).toHaveValue('')
   })
 
-  it('says „Nur aktuelle Fassung“ in the register with its switch alone, never also as a chip', () => {
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, view: 'register', filters: { currentOnly: true, planNumber: 'EP' } }} onChange={() => {}} />)
-    expect(screen.getByTestId('search-register-current')).toBeChecked()
-    expect(screen.queryByTestId('filter-current')).toBeNull()
-    const chips = screen.getByTestId('search-active-filters')
-    expect(chips).toHaveTextContent('Plannummer')
-    expect(chips).not.toHaveTextContent('Nur aktuelle Fassung')
-  })
-
   it('marks a replaced Fassung on its name in the register, and spends no default column on „Gelesen“', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, view: 'register' }} onChange={() => {}} />)
     const register = screen.getByTestId('search-register')

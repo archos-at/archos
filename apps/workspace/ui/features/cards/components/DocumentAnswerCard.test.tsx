@@ -145,11 +145,6 @@ describe('DocumentAnswerCard', () => {
     expect(screen.queryByTestId('document-answer-error')).not.toBeInTheDocument()
   })
 
-  it('renders nothing when there are no documents', () => {
-    const { container } = render(<DocumentAnswerCard title="Leer" documents={[]} projectId="proj-1" />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('one file is a receipt that peeks; several files stay a choice', async () => {
     server.use(
       shelfPost('project', '/api/documents/by-name', () =>

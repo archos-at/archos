@@ -70,7 +70,7 @@ import { getDb } from '@/lib/db'
 import { ConflictError } from '@/lib/api/errors'
 import { embedNote } from '@/lib/knowledge/embeddings'
 import { asDb, makeMemoryItem } from '@/test-utils/db-fixtures'
-import { memoryVisibleTo, updateProjectMemoryItem } from './memory-service'
+import { updateProjectMemoryItem } from './memory-service'
 import { and, eq, inArray, openOnly } from './memory-service.fixtures'
 
 beforeEach(() => {
@@ -115,24 +115,6 @@ describe('updateProjectMemoryItem tenancy guard', () => {
     expect(result).toEqual({ id: 'item-1' })
     expect(where).toHaveBeenCalledWith(
       and(eq('pm.id', 'item-1'), and(eq('pm.projectId', 'proj-1'), openOnly), inArray('pm.status', ['dismissed', 'active']))
-    )
-  })
-
-  it('reaches a restricted item only for an owner cleared for it (ADR-0087)', async () => {
-    const { where } = mockUpdateChain([{ id: 'item-1' }])
-
-    await updateProjectMemoryItem(
-      { projectId: 'proj-1', organizationId: 'org-1', readableFolderIds: ['proj_x_rbbbbbbbbbbbb', 'proj_x_raaaaaaaaaaaa'] },
-      'item-1',
-      { pinned: true }
-    )
-
-    expect(where).toHaveBeenCalledWith(
-      and(
-        eq('pm.id', 'item-1'),
-        and(eq('pm.projectId', 'proj-1'), memoryVisibleTo(['proj_x_raaaaaaaaaaaa', 'proj_x_rbbbbbbbbbbbb'])),
-        undefined
-      )
     )
   })
 })

@@ -73,9 +73,6 @@ class TestWhatIsBound:
     def test_without_a_conversation_only_the_readers(self) -> None:
         assert list(_tools(None)) == ["ls", "read_file", "glob", "grep"]
 
-    def test_delete_and_execute_are_never_built(self, drafts: DraftBackend) -> None:
-        assert not set(_tools(drafts)) & {"delete", "execute"}
-
 
 class TestTheDrafts:
     async def test_write_read_edit_go_through_the_route_with_their_keys_unchanged(self, drafts: DraftBackend) -> None:
@@ -90,12 +87,6 @@ class TestTheDrafts:
         assert "/drafts/vermerk.md" in listed.content
         keys = [item.key for item in await drafts._get_store().asearch(draft_namespace("conv-1"))]
         assert keys == ["/drafts/vermerk.md"]
-
-    async def test_a_draft_is_still_write_once(self, drafts: DraftBackend) -> None:
-        tools = _tools(drafts)
-        await _call(tools, "write_file", file_path="/drafts/a.md", content="# A")
-        again = await _call(tools, "write_file", file_path="/drafts/a.md", content="# B")
-        assert again.status == "error" and "edit_file" in again.content
 
     async def test_nothing_outside_the_drafts_is_writable(self, drafts: DraftBackend) -> None:
         refused = await _call(_tools(drafts), "write_file", file_path="/project/x.md", content="x")

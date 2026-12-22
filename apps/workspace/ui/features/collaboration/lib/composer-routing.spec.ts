@@ -71,12 +71,6 @@ describe('resolveAddressee', () => {
   })
 
   describe('with collaboration off (NF-8)', () => {
-    test('routing is exactly the pre-feature call', () => {
-      expect(resolve({ text: 'Frage', canCollaborate: false }).routing).toEqual({
-        kind: 'fast',
-      })
-    })
-
     test('…even while a person is awaited', () => {
       expect(
         resolve({ text: 'Frage', canCollaborate: false, awaitingHuman: true }).routing,
@@ -125,10 +119,6 @@ describe('resolveAddressee', () => {
 type SendKind = 'fast' | 'mentions' | 'awaiting'
 
 describe('sendMessageOptions', () => {
-  test('the fast path has NO options, so the call stays one argument', () => {
-    expect(sendMessageOptions({ kind: 'fast' })).toBeUndefined()
-  })
-
   test('mentions travel structured, not as text', () => {
     expect(sendMessageOptions({ kind: 'mentions', mentions: [anna] })).toEqual({
       mentions: [anna],

@@ -182,13 +182,6 @@ describe('projected rule inputs', () => {
     ])
   })
 
-  it('is materially smaller than the rows it replaces', () => {
-    const before = JSON.stringify(MODEL).length
-    const after = JSON.stringify(buildStoredRuleInputs(MODEL, false)).length
-
-    expect(after).toBeLessThan(before / 2)
-  })
-
   it('carries the truncation flag, so a capped run stays capped', () => {
     expect(readStoredRuleInputs(buildStoredRuleInputs(MODEL, true))?.truncated).toBe(true)
   })

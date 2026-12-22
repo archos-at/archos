@@ -87,17 +87,6 @@ describe('POST /api/internal/bim/source', () => {
     vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ userId: 'user-1' } as AuthorizedSession)
   })
 
-  it('rejects a request without the service token', async () => {
-    const denied = await POST(
-      new Request('http://localhost/api/internal/bim/source', {
-        method: 'POST',
-        body: JSON.stringify({ organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' }),
-      })
-    )
-    expect(denied.status).toBe(403)
-    expect(findDocumentInOrg).not.toHaveBeenCalled()
-  })
-
   describe('the signed request context', () => {
     const named = { organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' }
 

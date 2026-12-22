@@ -47,24 +47,6 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/conversations/[id]/messages', () => {
-  it('returns 503 when the internal token is not configured', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', '')
-
-    const response = await POST(makeRequest(validPayload, REAL_TOKEN), routeContext)
-
-    expect(response.status).toBe(503)
-    expect(persistInternalConversationMessages).not.toHaveBeenCalled()
-  })
-
-  it('returns 403 for a wrong token', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-
-    const response = await POST(makeRequest(validPayload, 'wrong-token'), routeContext)
-
-    expect(response.status).toBe(403)
-    expect(persistInternalConversationMessages).not.toHaveBeenCalled()
-  })
-
   it('refuses the well-known dev default token outside dev environments (503)', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', DEV_DEFAULT_TOKEN)
     vi.stubEnv('APP_ENV', 'production')

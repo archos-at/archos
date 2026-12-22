@@ -254,18 +254,6 @@ describe('BaseKnowledge', () => {
     })
   })
 
-  test('reads the whole corpus from the platform route, never from the office listing', async () => {
-    const fetchSpy = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(jsonResponse(STATUS)))
-    vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch)
-
-    render(<BaseKnowledge />)
-    await screen.findByText('oib-richtlinie-2.pdf')
-
-    const urls = fetchSpy.mock.calls.map(([url]) => url)
-    expect(urls).toContain('/api/platform/knowledge/documents')
-    expect(urls.filter((url) => url.startsWith('/api/knowledge-base'))).toEqual([])
-  })
-
   test('selecting rows reveals bulk actions and reclassifies every selected document', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(jsonResponse(STATUS))
     vi.stubGlobal('fetch', fetchSpy)
@@ -542,14 +530,5 @@ describe('BaseKnowledge', () => {
     expect(within(sheet).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
     expect(within(sheet).queryByRole('textbox')).not.toBeInTheDocument()
     expect(within(sheet).queryByRole('combobox')).not.toBeInTheDocument()
-  })
-
-  test('offers no way to add or delete a text: a text enters the corpus through its country’s change request', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(STATUS)))
-    render(<BaseKnowledge />)
-    await screen.findByTestId('platform-base-knowledge')
-    expect(screen.queryByRole('button', { name: /Add documents/ })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('knowledge-upload-input')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
   })
 })

@@ -70,7 +70,7 @@ export interface UseInboxListResult {
 }
 
 const NO_ITEMS: InboxItemView[] = []
-const NO_COUNTS: InboxListResponse['counts'] = { requests: 0, unread: 0 }
+const NO_COUNTS: InboxListResponse['counts'] = { requests: 0, news: 0, unread: 0 }
 
 export function useInboxList(
   enabled: boolean,

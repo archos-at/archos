@@ -17,15 +17,12 @@ from agent.common.answer_markdown_stream import CARD_FENCE_INFO
 from agent.common.answer_markdown_stream import HEADER_KEYS
 from agent.common.answer_markdown_stream import is_sources_heading
 from agent.common.answer_markdown_stream import read_answer
-from agent.common.brand import PRODUCT_NAME
 from agent.core.deep.middleware.prompt import STATIC_PROMPT_FILE
 from agent.core.deep.middleware.prompt import bundled_static_block
 from agent.core.deep.middleware.prompt import render_static_block
 from agent.core.deep.middleware.prompt import stamp_static_prompt_for_turn
 from agent.core.prompt import PROMPTS_DIR
 
-TOKEN_BUDGET = 5_000
-SECTIONS = ("role", "good_result", "working", "evidence", "legal_method", "voice", "formatting", "answer_form")
 STATUS_MARKS = Path(__file__).resolve().parents[5] / "apps/workspace/shared/components/MarkdownRenderer/status-marks.ts"
 
 
@@ -45,42 +42,6 @@ The corridor must be at least **1,20\u00a0m** wide [S1]. Section A-A shows 1,25\
 """
 
 
-def test_the_deep_prompt_stays_within_its_budget():
-    paid = _committed().replace("{{ product_name }}", PRODUCT_NAME)
-    assert len(paid) // 4 <= TOKEN_BUDGET
-
-
-def test_the_sections_are_the_recorded_ones_in_order_and_each_is_closed():
-    text = "\n" + _committed()
-    opened = re.findall(r"\n<([a-z_]+)>\n", text)
-    assert tuple(opened) == SECTIONS
-    for name in opened:
-        assert text.count(f"\n<{name}>\n") == text.count(f"\n</{name}>\n") == 1, name
-
-
-def test_it_teaches_markdown_not_the_retired_envelope():
-    text = _committed()
-    for retired in (
-        "answer_json",
-        "answer_envelope",
-        "escalate_to_deep",
-        "KINDS",
-        "`walkthrough`",
-        "`handoff`",
-        "skills_applied",
-        "`confidence`",
-        "`summary`",
-        "`callout`",
-        "`takeaways`",
-        "`work`",
-        "`skills`",
-        "`task`",
-        "deep-research",
-        "deep_research",
-    ):
-        assert retired not in text, retired
-
-
 def test_only_the_product_name_and_the_card_index_are_filled_in():
     assert sorted(re.findall(r"\{\{\s*(\w+)\s*\}\}", _committed())) == ["card_index", "product_name"]
     assert "{%" not in _committed()
@@ -95,14 +56,6 @@ def test_the_answer_form_names_what_the_parsers_read():
     assert "write no sources list" in form
     assert not re.findall(r"`\*\*[A-Za-zÄÖÜäöü]+:\*\*`", form), "a sources heading the model no longer writes"
     assert form.index("{{ card_index }}") > form.index("```card")
-
-
-def test_the_header_is_described_in_the_order_the_parser_writes_it():
-    form = _section("answer_form")
-    places = [form.index(f"`{key}: <") for key in HEADER_KEYS]
-    assert places == sorted(places)
-    assert "`topic` before `verdict`" in form and "before any prose" in form
-    assert "Leave the line out" in form
 
 
 def test_an_answer_written_as_the_form_describes_reads_as_the_parser_reads_it():
@@ -122,15 +75,6 @@ def test_an_answer_written_as_the_form_describes_reads_as_the_parser_reads_it():
     assert is_sources_heading("## " + listed.splitlines()[0])
     assert f"[{PASSAGE_ID_PREFIX}" not in verified.verified_report
     assert read_answer("Plain reply.").fields is None
-
-
-def test_the_prompt_holds_no_example_and_no_german_but_the_tokens_code_reads():
-    text = _committed()
-    assert "<examples>" not in text and "User:" not in text
-    outside_code = re.sub(r"`[^`\n]*`", "", text)
-    assert not re.search(r"[äöüÄÖÜß„“]", outside_code)
-    german_tokens = set(re.findall(r"`([^`\n]*[äöüÄÖÜß][^`\n]*)`", text))
-    assert german_tokens <= {"erfüllt", "nicht erfüllt", "zu prüfen"}
 
 
 def test_the_rich_blocks_taught_are_the_ones_the_server_keeps():

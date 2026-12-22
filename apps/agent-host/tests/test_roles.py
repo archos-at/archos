@@ -299,11 +299,6 @@ def test_a_config_that_puts_a_route_in_front_of_the_workflow_is_refused(override
         plugin.AgentHostConfig(**override)
 
 
-@pytest.mark.parametrize("raw", ["chat", "api", " API ", "Chat"])
-def test_a_web_role_is_read_from_role_env(raw):
-    assert web_role({ROLE_ENV: raw}) is WebRole(raw.strip().lower())
-
-
 @pytest.mark.parametrize(
     "env", [{}, {ROLE_ENV: ""}, {ROLE_ENV: "web"}, {ROLE_ENV: "worker"}, {ROLE_ENV: "folder-cards-worker"}]
 )

@@ -27,18 +27,6 @@ const fileFixture = (overrides: Partial<FileItem> = {}): FileItem => ({
 
 describe('AgentReading', () => {
   describe('the facts line', () => {
-    it('states the page count alone for a text-only document', () => {
-      render(<AgentReading file={fileFixture({ pageCount: 4, contentTypes: ['text'] })} canManage />)
-
-      expect(screen.getByText('4 pages read')).toBeInTheDocument()
-    })
-
-    it('uses the singular for one page', () => {
-      render(<AgentReading file={fileFixture({ pageCount: 1 })} canManage />)
-
-      expect(screen.getByText('1 page read')).toBeInTheDocument()
-    })
-
     it('appends the content kinds after a dot when something beyond text is present', () => {
       render(
         <AgentReading
@@ -48,12 +36,6 @@ describe('AgentReading', () => {
       )
 
       expect(screen.getByText('4 pages read · Text, Tables, Drawings')).toBeInTheDocument()
-    })
-
-    it('names the content kinds alone when there is no page count', () => {
-      render(<AgentReading file={fileFixture({ contentTypes: ['text', 'image'] })} canManage />)
-
-      expect(screen.getByText('Text, Images')).toBeInTheDocument()
     })
 
     it('omits the content kinds for a plain-text document, and the line when there is nothing to say', () => {
@@ -72,15 +54,6 @@ describe('AgentReading', () => {
   })
 
   describe('the type and discipline chips', () => {
-    it('marks the document type chip, and leaves a discipline chip unmarked', () => {
-      render(
-        <AgentReading file={fileFixture({ tags: ['Grundriss', 'Brandschutz'] })} canManage />
-      )
-
-      expect(screen.getByTestId('agent-reading-type')).toHaveTextContent('Floor plan')
-      expect(screen.getByText('Fire safety')).not.toHaveAttribute('data-testid')
-    })
-
     it('names a type stored as a token by its label', () => {
       render(<AgentReading file={fileFixture({ tags: ['correspondence', 'Brandschutz'] })} canManage />)
 

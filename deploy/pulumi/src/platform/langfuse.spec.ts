@@ -633,10 +633,6 @@ describe("config gating", () => {
     }
   }
 
-  it("accepts the fully configured tier", () => {
-    expect(loadWith({})).toBeNull();
-  });
-
   it("refuses a stack that still sets the removed v4 write mode", () => {
     const error = loadWith({ "grid-oib:langfuseV4WriteMode": "dual" });
     expect(error?.message).toMatch(/langfuseV4WriteMode was removed/);

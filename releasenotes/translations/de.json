@@ -908,6 +908,10 @@
     "de": "Ein fertiger Recherchebericht wird jetzt als Entwurf abgelegt und Ihnen zur Freigabe vorgelegt, statt wie eine geprüfte Datei im Projekt zu stehen."
   },
   {
+    "en": "A finished setup says how many questions are still open and takes the answers. Before, it hid them.",
+    "de": "Ein abgeschlossenes Setup zeigt an, wie viele Fragen noch offen sind, und nimmt Antworten entgegen. Bisher wurden diese ausgeblendet."
+  },
+  {
     "en": "A finished task becomes a schedule with one click on Als Zeitplan speichern, with its request already filled in.",
     "de": "Aus einer erledigten Aufgabe wird mit einem Klick auf „Als Zeitplan speichern“ ein Zeitplan, der Auftrag steht schon darin."
   },
@@ -2208,6 +2212,10 @@
     "de": "Nach einer Bewertung mit dem Daumen nach unten können Sie jetzt angeben, was eine gute Antwort hätte enthalten sollen, zum Beispiel den Wert und die Richtlinie, aus der er stammt. Das Feld ist optional."
   },
   {
+    "en": "After an upload, the start of a project offers up to three short buttons with a question about your own documents. One click puts the whole question into the message field.",
+    "de": "Nach einem Upload werden beim Projektstart bis zu drei kurze Fragen zu Ihren eigenen Dokumenten als Buttons angezeigt. Ein Klick übernimmt die vollständige Frage in das Nachrichtenfeld."
+  },
+  {
     "en": "After counting a symbol on a plan, such as every door, Mark all as findings turns each place found into its own finding in one step: choose deviation, undecidable, met or not read, and undo it within a few seconds if you picked the wrong one. The agent can do the same for you as one proposal.",
     "de": "Nachdem Sie ein Symbol im Plan gezählt haben, etwa alle Türen, macht „Alle als Befunde markieren“ jede Fundstelle in einem Schritt zu einem eigenen Befund: Wählen Sie Abweichung, nicht beurteilbar, erfüllt oder nicht gelesen. Falls Sie die falsche Option gewählt haben, können Sie die Aktion innerhalb weniger Sekunden rückgängig machen. Der Agent kann Ihnen dasselbe als einen einzigen Vorschlag unterbreiten."
   },
@@ -2702,6 +2710,10 @@
   {
     "en": "An office can now give the files ARCHOS makes its own look, with its colours, fonts, logo and templates, and give a project a client's look of its own. So far this is done by asking an assistant, ARCHOS or your own; admins hold the new permission \"Manage design systems\", and project admins choose a project's look.",
     "de": "Ein Büro kann den von ARCHOS erstellten Dateien jetzt mit eigenen Farben, Schriftarten, Logo und Vorlagen ein eigenes Erscheinungsbild geben und Projekten ein eigenes Erscheinungsbild im Stil des jeweiligen Kunden verleihen. Bisher erledigt das eine Assistenzkraft von ARCHOS oder aus dem eigenen Büro. Admins verfügen über die neue Berechtigung „Manage design systems“, und Projekt-Admins wählen das Erscheinungsbild eines Projekts."
+  },
+  {
+    "en": "An office without a project now sees the three steps to a first result instead of a tour, and the setup of a project moves on to the reading by itself.",
+    "de": "Ein Büro ohne Projekt sieht jetzt statt einer Tour die drei Schritte bis zum ersten Ergebnis, und nach der Projekteinrichtung wird automatisch mit dem Einlesen begonnen."
   },
   {
     "en": "An office's base knowledge entry keeps who proposed it after it is confirmed, and names who confirmed it.",
@@ -4954,6 +4966,10 @@
   {
     "en": "Interactive views that ARCHOS builds in the chat draw on the latest icon set, so newer icons are available in them.",
     "de": "Interaktive Ansichten, die ARCHOS im Chat erstellt, verwenden das neueste Icon-Set, sodass darin auch neuere Icons verfügbar sind."
+  },
+  {
+    "en": "Invite colleagues to the office in your own language, under People & access or directly from the members of a project. Open invitations are listed there.",
+    "de": "Laden Sie Kolleginnen und Kollegen in Ihrer eigenen Sprache ins Büro ein – unter People & access oder direkt bei den Projektmitgliedern. Offene Einladungen werden dort aufgelistet."
   },
   {
     "en": "It also reads the law sources your office is entitled to, as ARCHOS does, and its description says how to ask and how to retry once after a miss.",
@@ -7756,6 +7772,10 @@
     "de": "Die Messleiste summiert Ihre Messungen, zum Beispiel zu „Summe 33,08 m²“ über zwei Räume. Auf einem Touchscreen schließt ein Tippen innerhalb einer Fingerbreite zum ersten Punkt eine Fläche. Bei geöffnetem Schnittregler steht die Leiste jetzt daneben statt darunter."
   },
   {
+    "en": "The members of a project showed people who manage the office as having no access, although every project is open to them.",
+    "de": "In der Projektmitgliederliste erscheinen Personen, die das Büro verwalten, ohne Zugriff, obwohl sie auf alle Projekte zugreifen können."
+  },
+  {
     "en": "The message box at the bottom of a chat now has a thin grey outline, so it is easier to see where the typing area begins when a long conversation scrolls behind it.",
     "de": "Das Nachrichtenfeld am unteren Rand eines Chats hat jetzt eine dünne graue Umrandung, damit Sie leichter erkennen, wo der Eingabebereich beginnt, wenn eine lange Unterhaltung dahinter weitergescrollt wird."
   },
@@ -8086,6 +8106,10 @@
   {
     "en": "The settings overview of a project whose intake was never completed no longer shows an error. Its similar closed projects load again.",
     "de": "Die Einstellungsübersicht eines Projekts, dessen Erfassung nie abgeschlossen wurde, zeigt keinen Fehler mehr. Ähnliche abgeschlossene Projekte werden wieder geladen."
+  },
+  {
+    "en": "The setup now says how many documents were evaluated for the profile, and beside the open sidebar the chat no longer repeats the unfinished setup.",
+    "de": "Das Setup zeigt jetzt an, wie viele Dokumente für das Profil ausgewertet wurden, und bei geöffneter Seitenleiste wiederholt der Chat das unvollständige Setup nicht mehr."
   },
   {
     "en": "The setup remembers the step you were on, for everyone in the project and on every device. While it is unfinished, the sidebar shows how far it has come and the chat's start screen offers to continue where you left off.",

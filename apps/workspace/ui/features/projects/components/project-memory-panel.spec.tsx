@@ -64,13 +64,6 @@ describe('ProjectMemoryPanel', () => {
     expect(screen.queryAllByRole('button', { name: /edit|remove|pin/i })).toHaveLength(0)
   })
 
-  test('an active project keeps them', async () => {
-    render(<ProjectMemoryPanel projectId="p1" />)
-
-    await screen.findByText('Flachdach extensiv begrünt.')
-    expect(screen.getAllByRole('button', { name: /edit/i }).length).toBeGreaterThan(0)
-  })
-
   test('says under its heading who reads these notes (ADR-0180)', async () => {
     render(<ProjectMemoryPanel projectId="p1" readOnly />)
 

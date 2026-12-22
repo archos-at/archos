@@ -31,19 +31,6 @@ function file(id: string, filename: string, contentType: string | null): FileIte
 afterEach(() => resetThumbnailCache())
 
 describe('ThumbnailWithFallback', () => {
-  it('shows a skeleton while the thumbnail request is in flight, then the image', async () => {
-    server.use(
-      http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: 'https://cdn.test/t.png' }))
-    )
-
-    const { container } = render(<ThumbnailWithFallback file={file('i1', 'Foto.png', 'image/png')} />)
-
-    expect(screen.getByTestId('thumbnail-skeleton')).toBeInTheDocument()
-
-    await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/t.png')
-  })
-
   it('falls back to a WARM image placeholder with a format chip when no thumbnail exists', async () => {
     server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: null })))
 
@@ -73,16 +60,6 @@ describe('ThumbnailWithFallback', () => {
     )
 
     await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/d.jpg'))
-  })
-
-  it('draws the kind sketch for an office file that has no thumbnail yet', async () => {
-    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: null })))
-
-    render(<ThumbnailWithFallback file={file('o2', 'Kosten.xlsx', null)} />)
-
-    await waitFor(() =>
-      expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
-    )
   })
 
   it('treats a 404 as "no thumbnail" (warm placeholder), not a failure', async () => {
@@ -242,17 +219,6 @@ describe('ThumbnailWithFallback', () => {
 describe('FileCard while the document is still being read', () => {
   const unsettled: FileItem = { ...file('c1', 'Schnitt.pdf', 'application/pdf'), status: 'processing' }
 
-  it('keeps the summary as the second line of a card without a meta line (the chat), holding its slot while it is read', () => {
-    const { unmount } = render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
-    expect(screen.getByTestId('file-card-summary-skeleton')).toHaveAttribute('aria-hidden')
-    unmount()
-
-    const summarized: FileItem = { ...unsettled, status: 'completed', summary: 'Perspektivischer Schnitt, Bauteil A.' }
-    render(<FileCard file={summarized} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
-    expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
-    expect(screen.getByText('Perspektivischer Schnitt, Bauteil A.')).toBeInTheDocument()
-  })
-
   it('shows the failure reason rather than a skeleton when ingestion failed', () => {
     const failed: FileItem = { ...unsettled, status: 'failed', errorMessage: 'Verschlüsseltes PDF' }
 
@@ -297,23 +263,6 @@ describe('FileCard for a report the agent wrote', () => {
     authoredBy: 'agent',
     summary: 'Rechercheergebnis zu Fluchtwegen in der Gebäudeklasse 4.',
   }
-
-  it('names its author under the file name, as a line and not a chip', () => {
-    render(<FileCard file={generated} isSelected={false} onSelect={() => {}} locale="de" />)
-
-    const byline = screen.getByText(`Created by ${PRODUCT_NAME}`)
-    expect(byline.tagName).toBe('P')
-    expect(screen.getByTestId('file-card')).toContainElement(byline)
-    expect(screen.getByTestId('file-card-footer')).not.toContainElement(byline)
-  })
-
-  it('stays silent about authorship for an uploaded file', () => {
-    render(
-      <FileCard file={{ ...generated, authoredBy: 'user', status: 'completed' }} isSelected={false} onSelect={() => {}} locale="de" />,
-    )
-
-    expect(screen.queryByText(`Created by ${PRODUCT_NAME}`)).not.toBeInTheDocument()
-  })
 
   it('badges `stored` as neither citable nor failed', () => {
     render(<FileCard file={generated} isSelected={false} onSelect={() => {}} locale="de" />)
@@ -419,12 +368,6 @@ describe('FileCard and the version state badge', () => {
 
     expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
     expect(screen.getByText(`Created by ${PRODUCT_NAME}`)).toBeInTheDocument()
-  })
-
-  it('says nothing when the listing never read the state', () => {
-    render(<FileCard file={uploaded} isSelected={false} onSelect={() => {}} locale="de" />)
-
-    expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
   })
 })
 

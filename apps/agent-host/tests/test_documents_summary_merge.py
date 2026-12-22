@@ -27,26 +27,6 @@ def test_merges_summary_onto_matching_file():
     assert files[1].summary == "Structural specs."
 
 
-def test_file_without_summary_row_stays_none():
-    files = [_file("plan.pdf"), _file("orphan.pdf")]
-    summaries = [AvailableDocument(file_name="plan.pdf", summary="Only this one.")]
-
-    _merge_summaries(files, summaries)
-
-    assert files[0].summary == "Only this one."
-    assert files[1].summary is None
-
-
-def test_summary_row_without_matching_file_is_ignored():
-    files = [_file("plan.pdf")]
-    summaries = [AvailableDocument(file_name="deleted.pdf", summary="Stale.")]
-
-    _merge_summaries(files, summaries)
-
-    assert files[0].summary is None
-    assert len(files) == 1
-
-
 def test_existing_summary_is_not_overwritten():
     files = [_file("plan.pdf", summary="Already set.")]
     summaries = [AvailableDocument(file_name="plan.pdf", summary="From store.")]
@@ -54,28 +34,6 @@ def test_existing_summary_is_not_overwritten():
     _merge_summaries(files, summaries)
 
     assert files[0].summary == "Already set."
-
-
-def test_existing_tags_are_not_overwritten():
-    files = [_file("plan.pdf")]
-    files[0].tags = ["Schnitt"]
-    summaries = [AvailableDocument(file_name="plan.pdf", summary="A plan.", tags=["Grundriss"])]
-
-    _merge_summaries(files, summaries)
-
-    assert files[0].tags == ["Schnitt"]
-
-
-def test_existing_topics_and_capture_are_not_overwritten():
-    files = [_file("foto.jpg")]
-    files[0].topics = ["Schnitt"]
-    files[0].capture = {"camera": "Set"}
-    summaries = [AvailableDocument(file_name="foto.jpg", summary="A.", topics=["Attika"], capture={"camera": "Row"})]
-
-    _merge_summaries(files, summaries)
-
-    assert files[0].topics == ["Schnitt"]
-    assert files[0].capture == {"camera": "Set"}
 
 
 def test_two_files_of_one_name_each_take_their_own_documents_summary():

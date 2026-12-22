@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { MAX_SNAPSHOT_BYTES } from '@/lib/annotations/viewpoint-wire'
 import { downsizeSnapshot, fitWithin, type Raster } from './snapshot'

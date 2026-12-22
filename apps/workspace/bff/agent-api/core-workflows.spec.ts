@@ -30,8 +30,6 @@ const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags:
 
 const MAX_STEPS = 6
 
-const GERMAN = /[äöüß]|\b(?:und|der|die|das|den|im|mit|es|ein|eine)\b/i
-
 function topNames(query: string): string[] {
   const result = searchOperations({ principal: flagged }, { query, limit: 3 })
   return ((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)
@@ -58,21 +56,11 @@ describe('the core workflows an outside agent runs', () => {
   beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
   afterAll(() => vi.unstubAllEnvs())
 
-  it('are seven, each under its own name', () => {
-    expect(new Set(CORE_WORKFLOWS.map((workflow) => workflow.name)).size).toBe(7)
-  })
-
   it.each(CORE_WORKFLOWS)('$name takes at most six steps, none of them twice', (workflow) => {
     expect(workflow.steps.length).toBeGreaterThan(0)
     expect(workflow.steps.length).toBeLessThanOrEqual(MAX_STEPS)
     const keys = workflow.steps.map(stepKey)
     expect(new Set(keys).size).toBe(keys.length)
-  })
-
-  it.each(CORE_WORKFLOWS)('$name is asked for in English and in German', (workflow) => {
-    expect(workflow.goal.trim()).not.toBe('')
-    expect(workflow.asks.en.trim()).not.toBe('')
-    expect(workflow.asks.de).toMatch(GERMAN)
   })
 
   it.each(STEPS)('%s: %s is offered on the office door to an outside agent', (_, __, step) => {

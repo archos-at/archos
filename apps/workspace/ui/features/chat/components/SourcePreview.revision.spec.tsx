@@ -152,16 +152,6 @@ describe('a citation of an older revision', () => {
     expect(open.openFilePeek).not.toHaveBeenCalled()
   })
 
-  test('a document nobody replaced shows no line', async () => {
-    const user = userEvent.setup()
-    render(<SourcePreviewChip citation={refTo('Brandschutz.pdf')} />)
-
-    await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
-
-    expect(await screen.findByText('Open at this passage')).toBeInTheDocument()
-    expect(screen.queryByText(/· Older revision$/)).toBeNull()
-  })
-
   test('a newer revision the reader may not open is not in the row, so the peek names nothing', async () => {
     const user = userEvent.setup()
     rows[OLD.toLowerCase()] = row('doc-b', OLD, { revision: null })

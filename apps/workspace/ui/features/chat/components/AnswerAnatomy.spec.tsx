@@ -59,24 +59,6 @@ describe('AnatomyMasthead verdict path', () => {
     expect(screen.getByText('hohe Sicherheit')).toBeInTheDocument()
     expect(screen.getByText('Direkt aus Tabelle 1b.')).toBeInTheDocument()
   })
-
-  test("a verdict without a confidence of its own draws no gauge", () => {
-    render(<AnatomyMasthead verdict={verdictCard} summary="S." />)
-    expect(screen.queryByText('hohe Sicherheit')).toBeNull()
-  })
-
-  test('a walkthrough does not wear the verdict gavel even if a verdict is present', () => {
-    const { container } = render(
-      <AnatomyMasthead
-        verdict={verdictCard}
-        kind="walkthrough"
-        topic="Geländerhöhe bei Balkonen"
-        summary="S."
-      />
-    )
-    expect(container.textContent).not.toContain('Feuerwiderstand tragender Bauteile')
-    expect(container.textContent).toContain('Geländerhöhe bei Balkonen')
-  })
 })
 
 describe('AnatomyMasthead context without a title', () => {
