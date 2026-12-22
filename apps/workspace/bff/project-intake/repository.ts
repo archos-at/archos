@@ -1,12 +1,11 @@
 import 'server-only'
-import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { projectIntakes, type NewProjectIntakeRow, type ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
 import { withTenant } from '@/lib/db/tenant-context'
 import { geocodeResultSchema } from '@/lib/geocoding/types'
-import { readingMayStart, readingRuns, takesLaterFiles, unlessFinished } from './reading-state'
 import {
   buildingProposalSchema,
   closingIntentSchema,
@@ -18,6 +17,7 @@ import {
   type DismissedValue,
   type DocumentRead,
   type IntakeCounts,
+  type IntakeStatus,
   type SetupStep,
 } from './types'
 
@@ -26,6 +26,23 @@ export type { NewProjectIntakeRow, ProjectIntakeRow }
 export const MAX_OPEN_INTAKE_LOOKUP = 100
 
 export const MAX_DISMISSED_VALUES = 500
+
+const { status, mode, jobId, finishedAt } = projectIntakes
+
+const finishedButWorking = and(eq(status, 'completed'), eq(mode, 'active'))
+
+/** A finished setup stays finished: a later reading of a working project shows only in its job, which has not ended. */
+const readingRuns = or(eq(status, 'reading'), and(finishedButWorking, isNotNull(jobId), isNull(finishedAt)))
+
+const readingMayStart = or(
+  inArray(status, ['waiting', 'ready', 'failed']),
+  and(finishedButWorking, or(isNull(jobId), isNotNull(finishedAt)))
+)
+
+const takesLaterFiles = or(ne(status, 'completed'), eq(mode, 'active'))
+
+const unlessFinished = (next: Exclude<IntakeStatus, 'completed'>) =>
+  sql<IntakeStatus>`CASE WHEN ${status} = 'completed' THEN ${status} ELSE ${next} END`
 
 const lenientArray = <T extends z.ZodType>(item: T) =>
   z
