@@ -105,7 +105,7 @@ export async function getModelForDocument(
   return findBimModelByDocument(documentId, session.organizationId, internalRead('reloaded'))
 }
 
-async function modelListReader(session: AuthorizedSession, projectId: string): Promise<DocumentReader> {
+export async function modelListReader(session: AuthorizedSession, projectId: string): Promise<DocumentReader> {
   const [project, officeShelf] = await Promise.all([
     shelfReaderFor(session, { scope: 'project', projectId }),
     shelfReaderFor(session, { scope: 'office_shelf', projectId: null }),

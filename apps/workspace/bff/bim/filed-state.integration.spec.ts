@@ -53,6 +53,8 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
     )
   }
 
+  const reader = { kind: 'member', userId: 'user_filed_Anna' } as const
+  const scanned = () => execute(sql`UPDATE documents SET status = 'completed' WHERE organization_id = ${ORG}`)
   const current = (documentId: string) => ({ documentId, extractedAt: new Date(), newerVersion: null })
 
   beforeAll(async () => {
@@ -85,19 +87,27 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
     )
     expect(versions).toMatchObject([{ version_number: 1, state: 'superseded' }, { version_number: 2, state: 'published' }])
     expect(await execute(sql`SELECT id FROM document_annotations WHERE document_id = ${first.documentId}::uuid`)).toHaveLength(1)
-    expect((await states.filedStates(ORG, [current(first.documentId)])).get(first.documentId)).toMatchObject({ version: 2, by: 'Ben' })
+    await scanned()
+    expect((await states.filedStates(ORG, reader, [current(first.documentId)])).get(first.documentId)).toMatchObject({ version: 2, by: 'Ben' })
 
     const stillShown = { documentId: first.documentId, extractedAt: readFirst, newerVersion: 'reading' as const }
-    expect((await states.filedStates(ORG, [stillShown])).get(first.documentId)).toMatchObject({ version: 1, by: 'Anna' })
+    expect((await states.filedStates(ORG, reader, [stillShown])).get(first.documentId)).toMatchObject({ version: 1, by: 'Anna' })
   })
 
   it('adds no version for the same bytes once they were read', async () => {
-    await execute(sql`UPDATE documents SET status = 'completed' WHERE organization_id = ${ORG}`)
+    await scanned()
     expect(await fileModel('Anna', 'b')).toMatchObject({ unchanged: true })
+  })
+
+  it('says nothing of a file held back from the reader', async () => {
+    const { documentId } = await fileModel('Ben', 'e', 'Held.ifc')
+    const seen = async (userId: string) => (await states.filedStates(ORG, { kind: 'member', userId }, [current(documentId)])).size
+    expect(await seen('user_filed_Ben')).toBe(1)
+    expect(await seen('user_filed_Anna')).toBe(0)
   })
 
   it('tells another organization nothing', async () => {
     const [{ id }] = await execute<{ id: string }>(sql`SELECT id FROM documents WHERE organization_id = ${ORG} LIMIT 1`)
-    expect((await states.filedStates(`${ORG}_other`, [current(id)])).size).toBe(0)
+    expect((await states.filedStates(`${ORG}_other`, reader, [current(id)])).size).toBe(0)
   })
 })

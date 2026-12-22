@@ -20,7 +20,7 @@ export async function filedModelsForTurn(
   if (!isCadConnectorEnabled(session) || !isIfcModelsEnabled(session)) return []
   const listed = await listAccessibleModels(session, projectId, { limit: LOOKED_THROUGH })
   const own = listed.filter((model) => model.projectId === projectId && model.status === 'ready').slice(0, TOLD)
-  const [models, timeZone] = await Promise.all([withFiledState(session.organizationId, own), officeTimeZone(session.organizationId)])
+  const [models, timeZone] = await Promise.all([withFiledState(session, projectId, own), officeTimeZone(session.organizationId)])
   return models.flatMap(({ displayName, filename, filed }) => {
     if (!filed) return []
     const at = new Date(filed.at)

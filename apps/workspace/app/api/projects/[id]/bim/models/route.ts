@@ -12,7 +12,7 @@ export const GET = apiRoute<Params>(
     const page = offsetPageOf(query)
     const fetched = await listAccessibleModels(session, params.id, { limit: page.limit + 1, offset: page.offset })
     const models = listedModels(fetched.slice(0, page.limit), query.detail)
-    return { models: await withFiledState(session.organizationId, models), nextCursor: nextOffsetCursor(page, fetched.length) }
+    return { models: await withFiledState(session, params.id, models), nextCursor: nextOffsetCursor(page, fetched.length) }
   },
   {
     authz: {

@@ -42,7 +42,7 @@ describe('the IFC of a state', () => {
     expect(element).toMatchObject({ name: "Außenwand d'Or", tag: WALL, storeyName: 'Erdgeschoss', materials: ['Stahlbeton', 'Dämmung'] })
     expect(element?.properties).toMatchObject({
       Pset_WallCommon: { IsExternal: true, Status: 'NEW' },
-      Brandschutz: { Feuerwiderstand: 'REI 90' },
+      'Brandschutz': { Feuerwiderstand: 'REI 90' },
       Bauphysik: { 'U-Wert': 0.18 },
     })
     expect(model.elements.find((one) => one.ifcType === 'IfcSpace')?.storeyName).toBe('1. Obergeschoss')

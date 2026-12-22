@@ -8,7 +8,7 @@ const listAccessibleModels = vi.fn()
 vi.mock('@/lib/bim/model-service', () => ({ listAccessibleModels }))
 vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 vi.mock('@/lib/bim/filed-state', () => ({
-  withFiledState: vi.fn(async (_organizationId: string, models: object[]) =>
+  withFiledState: vi.fn(async (_session: object, _projectId: string, models: object[]) =>
     models.map((model) => ({ ...model, filed: { version: 2, at: '2026-12-22T15:05:00.000Z', by: 'Anna Berger' } }))
   ),
 }))
