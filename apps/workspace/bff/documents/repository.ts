@@ -2,7 +2,7 @@ import 'server-only'
 
 export { DOCUMENT_LIST_LIMIT, outsideHiddenFolders, documentListColumns, listProjectDocuments, afterDocumentListCursor, readDocumentListPage, cursorCreatedAtColumn, listDocumentPage, listProjectDocumentPage } from './repository/list'
 export type { DocumentListRow, ListProjectDocumentsOptions, DocumentListPage } from './repository/list'
-export { afterDocumentLevelCursor, nameContains, readFamilyWhere, readDocumentLevelPage, listDocumentLevelPage } from './repository/levels'
+export { afterDocumentLevelCursor, nameContains, nameWordsOf, readFamilyWhere, readDocumentLevelPage, listDocumentLevelPage } from './repository/levels'
 export type { ShelfReadFilters, DocumentLevelPage } from './repository/levels'
 export { findShelfDocumentListRow, summarizeShelfFolders, listShelfFailedDocuments, filenameLookupWhere, findDocumentsByFilenames, findProjectDocumentsByFilenames, findDocumentsByIds, findProjectDocumentsByIds } from './repository/shelf-reads'
 export { findRevisionCounterparts, documentNameMatchColumns, probeDocumentNames, findDocumentsByNames, findProjectDocumentsByNames } from './repository/name-lookup'

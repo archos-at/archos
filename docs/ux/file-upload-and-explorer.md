@@ -1468,7 +1468,11 @@ never drains the shelf for the default view.
   case-folded by Postgres). The search field narrows the loaded rows at every
   keystroke and asks the server 250 ms after the last one, across the whole
   shelf (`q`, without a folder) or, kept to the open folder, across it and its
-  subfolders (`folderId=&subtree=true`); it matches file names and renames, and the
+  subfolders (`folderId=&subtree=true`); it matches file names and renames the
+  way the browser does: `_`, `-`, `.` and spaces read as one space and ä ö ü ß as
+  ae oe ue ss, so „Floor Plan GF“ finds `Floor_Plan_GF_Index_C.pdf`
+  (`nameContains` and `nameKey`, the same key `POST /api/search` matches names
+  by). The
   empty result says so and points to Enter for the semantic search over the
   content. The status filter is `state=` (read-state families). „Von {productName}“
   and „auch archivierte“ were already server filters.
