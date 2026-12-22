@@ -1,4 +1,5 @@
-import { isWaitingForSignIn, waitForSignIn } from './sign-in-wait'
+import { actBehindARequest, watchActs } from './person-acts'
+import { mayAskToSignIn, waitForSignIn } from './sign-in-wait'
 import { SIGNED_OUT_HEADER } from './signed-out-answer'
 import { pageHoldsTypedText, watchTypedText } from './typed-text'
 
@@ -30,11 +31,12 @@ const personIsActing = (): boolean => navigator.userActivation?.isActive ?? fals
 function holding(send: Fetch): Fetch {
   return async function fetchOnceSignedIn(input, init) {
     if (opensAPage(input, init)) return send(input, init)
+    const actedAt = actBehindARequest()
     const acting = personIsActing()
     for (;;) {
       const answer = await send(input instanceof Request ? input.clone() : input, init)
       if (!answer.headers.has(SIGNED_OUT_HEADER)) return answer
-      if (!acting && !pageHoldsTypedText() && !isWaitingForSignIn()) return unheld(input, answer)
+      if (!mayAskToSignIn({ actedAt, unlessPostponed: acting || pageHoldsTypedText() })) return unheld(input, answer)
       if ((await waitForSignIn()) === 'postponed') return unheld(input, answer)
     }
   }
@@ -45,9 +47,9 @@ export function holdSignedOutRequests(): () => void {
   sendUnheld = original.bind(window)
   const held = holding(sendUnheld)
   window.fetch = held
-  const unwatch = watchTypedText()
+  const unwatch = [watchTypedText(), watchActs()]
   return () => {
-    unwatch()
+    for (const stop of unwatch) stop()
     sendUnheld = null
     if (window.fetch === held) window.fetch = original
   }

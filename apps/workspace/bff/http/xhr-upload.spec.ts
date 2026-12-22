@@ -236,5 +236,10 @@ describe('xhrUpload over a link that drops or stops', () => {
     await vi.advanceTimersByTimeAsync(0)
     endSignInWait('postponed')
     expect(await outcome).toMatchObject({ status: 401 })
+
+    const nextInTheBatch = upload().catch((error: unknown) => error)
+    xhr.last().respond(401, 'Failed to fetch', { [SIGNED_OUT_HEADER]: '1' })
+    expect(await nextInTheBatch).toMatchObject({ status: 401 })
+    endSignInWait('signed-in')
   })
 })

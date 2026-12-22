@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useSyncExternalStore, type JSX } from 'react'
+import { useEffect, useLayoutEffect, type JSX } from 'react'
 import { useAuth } from '@/adapters/auth'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,7 +14,8 @@ import {
 import { useTranslations } from '@/i18n'
 import { presenceCopy } from '@/i18n/namespaces/presence'
 import { fetchUnheld, holdSignedOutRequests } from '@/shared/session/hold-signed-out-requests'
-import { endSignInWait, isWaitingForSignIn, subscribeToSignInWait } from '@/shared/session/sign-in-wait'
+import { endSignInWait, signInWait } from '@/shared/session/sign-in-wait'
+import { useSignInWait } from '@/shared/hooks/use-sign-in-wait'
 import { SIGNED_IN_CHANNEL, SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
 
 const SESSION_URL = '/api/user/session'
@@ -29,18 +30,19 @@ async function whoIsSignedIn(): Promise<Identity | 'other' | 'nobody'> {
 
 export function SignedOutDialog(): JSX.Element {
   const t = useTranslations(presenceCopy)
-  const open = useSyncExternalStore(subscribeToSignInWait, isWaitingForSignIn, () => false)
+  const wait = useSignInWait()
+  const signedOut = wait !== 'none'
   const { user, organizationId } = useAuth()
   const userId = user?.id
 
   useLayoutEffect(holdSignedOutRequests, [])
 
   useEffect(() => {
-    if (!open) return
+    if (!signedOut) return
     const check = async (): Promise<void> => {
       if (document.visibilityState !== 'visible') return
       const now = await whoIsSignedIn()
-      if (now === 'nobody' || !isWaitingForSignIn()) return
+      if (now === 'nobody' || signInWait() === 'none') return
       const samePerson = now !== 'other' && now.userId === userId && now.organizationId === (organizationId ?? null)
       if (samePerson) endSignInWait('signed-in')
       else window.location.reload()
@@ -55,10 +57,10 @@ export function SignedOutDialog(): JSX.Element {
       window.removeEventListener('focus', checkNow)
       document.removeEventListener('visibilitychange', checkNow)
     }
-  }, [open, userId, organizationId])
+  }, [signedOut, userId, organizationId])
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && endSignInWait('postponed')}>
+    <Dialog open={wait === 'asking'} onOpenChange={(next) => !next && endSignInWait('postponed')}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('signedOut.title')}</DialogTitle>

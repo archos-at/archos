@@ -5,12 +5,14 @@ export const presence: typeof en.presence = {
     connected: 'Verbunden',
     reconnecting: 'Verbindung unterbrochen',
     offline: 'Keine Verbindung',
+    signedOut: 'Sie sind abgemeldet',
   },
   retry: 'Erneut versuchen',
   tooltip: {
     connected: 'Sie sind verbunden. Alles ist auf dem aktuellen Stand.',
     reconnecting: 'Der Server antwortet gerade nicht. Es wird laufend von selbst erneut versucht.',
     offline: 'Dieses Gerät hat kein Netz. Sobald es wieder da ist, verbindet sich die Seite von selbst.',
+    signedOut: 'Ihre Anmeldung ist abgelaufen. Änderungen werden erst nach der Anmeldung gespeichert.',
   },
   signedOut: {
     title: 'Sie sind abgemeldet',

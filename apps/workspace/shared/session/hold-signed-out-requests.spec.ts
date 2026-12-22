@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { holdSignedOutRequests } from './hold-signed-out-requests'
-import { endSignInWait, isWaitingForSignIn } from './sign-in-wait'
+import { endSignInWait, signInWait } from './sign-in-wait'
 import { SIGNED_OUT_HEADER } from './signed-out-answer'
 
 const refusal = () => new Response('Failed to fetch', { status: 401, headers: { [SIGNED_OUT_HEADER]: '1' } })
+
+const isAsking = (): boolean => signInWait() === 'asking'
 
 let signedIn: boolean
 let release: () => void
@@ -24,7 +26,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  endSignInWait('postponed')
+  endSignInWait('signed-in')
   release()
   document.body.replaceChildren()
   vi.unstubAllGlobals()
@@ -33,7 +35,7 @@ afterEach(() => {
 it('holds what a person saves while signed out, and sends the same request once they are signed in again', async () => {
   act(true)
   const saving = window.fetch('/app/projects', { method: 'POST', body: 'Wohnhaus' })
-  await vi.waitFor(() => expect(isWaitingForSignIn()).toBe(true))
+  await vi.waitFor(() => expect(isAsking()).toBe(true))
 
   signedIn = true
   endSignInWait('signed-in')
@@ -45,10 +47,10 @@ it('holds what a person saves while signed out, and sends the same request once 
 it('asks again when the sign-in did not bring the session back', async () => {
   act(true)
   const saving = window.fetch('/app/projects', { method: 'POST' })
-  await vi.waitFor(() => expect(isWaitingForSignIn()).toBe(true))
+  await vi.waitFor(() => expect(isAsking()).toBe(true))
   endSignInWait('signed-in')
   await vi.waitFor(() => expect(server).toHaveBeenCalledTimes(2))
-  await vi.waitFor(() => expect(isWaitingForSignIn()).toBe(true))
+  await vi.waitFor(() => expect(isAsking()).toBe(true))
   endSignInWait('postponed')
   expect((await saving).status).toBe(401)
 })
@@ -58,7 +60,7 @@ it('hands a page’s save its refusal, and an API call the network error it had 
   const page = window.fetch('/app/projects', { method: 'POST' })
   const api = window.fetch('/api/projects/p1', { method: 'PATCH' })
   const failed = expect(api).rejects.toThrow('Failed to fetch')
-  await vi.waitFor(() => expect(isWaitingForSignIn()).toBe(true))
+  await vi.waitFor(() => expect(isAsking()).toBe(true))
   await vi.waitFor(() => expect(server).toHaveBeenCalledTimes(2))
   endSignInWait('postponed')
   expect((await page).status).toBe(401)
@@ -69,7 +71,7 @@ it('leaves background requests alone, so they never interrupt anybody', async ()
   act(false)
   await expect(window.fetch('/api/inbox')).rejects.toThrow('Failed to fetch')
   expect((await window.fetch('/app/projects', { method: 'POST' })).status).toBe(401)
-  expect(isWaitingForSignIn()).toBe(false)
+  expect(isAsking()).toBe(false)
 })
 
 it('asks before anything reloads a page that holds typed text, and not once that text is gone', async () => {
@@ -77,17 +79,60 @@ it('asks before anything reloads a page that holds typed text, and not once that
   const field = document.body.appendChild(document.createElement('input'))
   typeInto(field, 'Wohnhaus')
   const check = window.fetch('/app/projects', { method: 'POST' })
-  await vi.waitFor(() => expect(isWaitingForSignIn()).toBe(true))
+  await vi.waitFor(() => expect(isAsking()).toBe(true))
   endSignInWait('postponed')
   await check
 
   field.remove()
   await window.fetch('/app/projects', { method: 'POST' })
-  expect(isWaitingForSignIn()).toBe(false)
+  expect(isAsking()).toBe(false)
 })
 
 it('lets the router open the sign-in for a jump to another page', async () => {
   act(true)
   expect((await window.fetch('/app/inbox', { headers: { rsc: '1' } })).status).toBe(401)
-  expect(isWaitingForSignIn()).toBe(false)
+  expect(isAsking()).toBe(false)
+})
+
+function draft(): HTMLInputElement {
+  const field = document.body.appendChild(document.createElement('input'))
+  typeInto(field, 'Wohnhaus')
+  return field
+}
+
+it('stays postponed for every background poll, though text is typed on meanwhile', async () => {
+  const field = draft()
+  let asked = 0
+  for (let poll = 0; poll < 5; poll++) {
+    act(poll > 0)
+    typeInto(field, `Wohnhaus ${poll}`)
+    field.click()
+    const answered = window.fetch('/api/inbox').catch(() => null)
+    await Promise.race([answered, vi.waitFor(() => expect(isAsking()).toBe(true))])
+    if (isAsking()) {
+      asked++
+      endSignInWait('postponed')
+    }
+    await answered
+  }
+  expect(asked).toBe(1)
+  expect(signInWait()).toBe('postponed')
+})
+
+it('asks again when the person presses a control after postponing, but not for the press that postponed', async () => {
+  draft()
+  const button = document.body.appendChild(document.createElement('button'))
+  button.addEventListener('click', () => endSignInWait('postponed'), { once: true })
+  button.click()
+  await window.fetch('/api/inbox').catch(() => null)
+  expect(isAsking()).toBe(false)
+
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  button.click()
+  const saving = window.fetch('/app/projects', { method: 'POST' })
+  await vi.waitFor(() => expect(isAsking()).toBe(true))
+  signedIn = true
+  endSignInWait('signed-in')
+  expect((await saving).status).toBe(200)
+  expect(signInWait()).toBe('none')
 })

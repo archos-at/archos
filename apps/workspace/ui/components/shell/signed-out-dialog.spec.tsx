@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { endSignInWait, waitForSignIn } from '@/shared/session/sign-in-wait'
+import { endSignInWait, signInWait, waitForSignIn } from '@/shared/session/sign-in-wait'
 import { SignedOutDialog } from './signed-out-dialog'
 
 vi.mock('@/adapters/auth', () => ({
@@ -18,7 +18,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  act(() => endSignInWait('postponed'))
+  act(() => endSignInWait('signed-in'))
   vi.unstubAllGlobals()
 })
 
@@ -72,4 +72,14 @@ it('gives the refusal back when the person postpones', async () => {
   const outcome = signedOut()
   await userEvent.click(screen.getByRole('button', { name: /Later|Später/ }))
   expect(await outcome).toBe('postponed')
+})
+
+it('notices the sign-in after the person postponed it, without asking again', async () => {
+  void signedOut()
+  await userEvent.click(screen.getByRole('button', { name: /Later|Später/ }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(signInWait()).toBe('postponed')
+  session.mockResolvedValueOnce(Response.json({ userId: 'anna', organizationId: 'office' }))
+  comeBack()
+  await waitFor(() => expect(signInWait()).toBe('none'))
 })

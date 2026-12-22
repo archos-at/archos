@@ -3,12 +3,14 @@ export const presence = {
     connected: 'Connected',
     reconnecting: 'Connection interrupted',
     offline: 'No connection',
+    signedOut: 'You are signed out',
   },
   retry: 'Try again',
   tooltip: {
     connected: 'You are connected. Everything is up to date.',
     reconnecting: 'The server is not answering right now. Retrying on its own.',
     offline: 'This device has no network. The page reconnects on its own once it is back.',
+    signedOut: 'Your sign-in has expired. Changes are saved only after you sign in again.',
   },
   signedOut: {
     title: 'You are signed out',
