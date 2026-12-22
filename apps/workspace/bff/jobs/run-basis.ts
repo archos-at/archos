@@ -16,6 +16,7 @@ export function runTitle(title: string, basis: GroundingSnapshot | null): string
 export interface PinnedBasis {
   snapshot: GroundingSnapshot | null
   newer: NewerVersion[]
+  filesChosen: boolean
 }
 
 export async function pinnedBasis(definition: TaskDefinition, fromRunId: string | undefined): Promise<PinnedBasis> {
@@ -23,10 +24,10 @@ export async function pinnedBasis(definition: TaskDefinition, fromRunId: string 
   const from = await repository.findRunInProject(fromRunId, definition.projectId, definition.organizationId)
   if (!from || from.definitionId !== definition.id) throw new NotFoundError('Run not found.')
   const read = from.plan.groundingSnapshot ?? null
-  if (!read) return { snapshot: null, newer: [] }
+  if (!read) return { snapshot: null, newer: [], filesChosen: false }
   const readable = await readableFor(definition.organizationId, definition.requesterUserId, [read])
   const snapshot = pinnedSnapshot(read, readable, { runId: from.id, runAt: from.createdAt.toISOString() })
-  return { snapshot, newer: newerThanSnapshot(snapshot, readable) }
+  return { snapshot, newer: newerThanSnapshot(snapshot, readable), filesChosen: read.documents.length > 0 }
 }
 
 export async function currentBasis(definition: TaskDefinition): Promise<GroundingSnapshot | null> {

@@ -1,5 +1,5 @@
 # The north-star set (`task be:eval:answer-suite -- --set north-star`): one row per exemplar of
-# docs/architecture/north-star-answers.md, asked in the fixture projects the office-file and visual sets
+# evals/turn_census/north-star-answers.md, asked in the fixture projects the office-file and visual sets
 # already seed. The document is the bar; these rows are the part of it a run can check. Change both
 # together: `tests/test_north_star_rows.py` fails when an exemplar has no row or a row no exemplar.
 #

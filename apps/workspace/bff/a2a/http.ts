@@ -26,7 +26,15 @@ export const jsonRpcErrorResponse = (code: number, message: string): Response =>
 const isAsyncIterable = (value: unknown): value is AsyncGenerator<unknown, void, undefined> =>
   typeof value === 'object' && value !== null && Symbol.asyncIterator in value
 
-export function jsonRpcResponse(result: unknown, id: unknown = null): Response {
+type ProtocolVersion = NonNullable<ReturnType<typeof protocolVersionOf>>
+
+function failureOf(error: unknown, version: ProtocolVersion): { code: number; message: string } {
+  if (!(error instanceof A2AError)) return STREAM_BROKE_OFF
+  const failure = toJsonRpcError(error)
+  return version === '0.3' ? { code: failure.code, message: failure.message } : failure
+}
+
+export function jsonRpcResponse(result: unknown, version: ProtocolVersion, id: unknown = null): Response {
   if (!isAsyncIterable(result)) return Response.json(result)
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
@@ -40,8 +48,7 @@ export function jsonRpcResponse(result: unknown, id: unknown = null): Response {
         controller.enqueue(encoder.encode(formatSSEEvent(next.value)))
       } catch (error) {
         console.error('[a2a] the stream failed:', error)
-        const failure = error instanceof A2AError ? toJsonRpcError(error) : STREAM_BROKE_OFF
-        controller.enqueue(encoder.encode(formatSSEEvent({ jsonrpc: '2.0', id, error: failure })))
+        controller.enqueue(encoder.encode(formatSSEEvent({ jsonrpc: '2.0', id, error: failureOf(error, version) })))
         controller.close()
       }
     },

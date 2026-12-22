@@ -496,6 +496,14 @@ describe('getAsk and cancelAsk', () => {
     expect(view.state).toBe('canceled')
   })
 
+  it('confirms the stop to an asker who may no longer see the project', async () => {
+    row = askRow({ state: 'working' })
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'not_running' })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    expect(await cancelAsk(SESSION, row.id)).toMatchObject({ state: 'canceled', answer: null, question: null })
+  })
+
   it('ends a submitted ask before it sends the stop, so a start under way sends no turn', async () => {
     row = askRow({ state: 'submitted' })
     let stateAtStop: string | null = null

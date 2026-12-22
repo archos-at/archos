@@ -31,12 +31,12 @@ describe('DocumentView', () => {
   it('keeps the name and every control inside a view down to 280 px, on touch too: the name truncates, never the controls', () => {
     render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" onClose={() => {}} onExpand={() => {}} />)
 
-    expect(screen.getByTestId('document-view-header')).toHaveClass('@max-sm:pl-3', '@max-xs:pr-1', 'pointer-coarse:@max-sm:gap-1.5')
+    expect(screen.getByTestId('document-view-header')).toHaveClass('@max-sm:pl-3', '@max-xs:pr-1', 'pointer-coarse:@max-md:gap-1.5')
     expect(screen.getByTestId('document-view-title')).toHaveClass('min-w-20', 'flex-1', '@max-sm:min-w-12')
     expect(screen.getByTestId('document-view-name')).toHaveClass('min-w-0', 'truncate')
     const details = screen.getByRole('button', { name: 'Details' })
-    expect(details).toHaveClass('shrink-0', '@max-sm:w-8', 'pointer-coarse:@max-sm:w-11')
-    expect(within(details).getByText('Details')).toHaveClass('@max-sm:sr-only')
+    expect(details).toHaveClass('shrink-0', '@max-md:w-8', 'pointer-coarse:@max-md:w-11')
+    expect(within(details).getByText('Details')).toHaveClass('@max-md:sr-only')
     for (const control of ['document-actions-trigger', 'document-view-expand', 'document-view-close']) {
       expect(screen.getByTestId(control), control).toHaveClass('shrink-0', 'pointer-coarse:size-11')
     }

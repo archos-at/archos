@@ -2,7 +2,7 @@
 /**
  * @vitest-environment node
  *
- * design-system-import through the door (docs/design/file-design-system.md, slice 7):
+ * design-system-import through the door:
  * an outside agent sends the office's own letterhead, template and a past PDF, built
  * here, or names the documents the office keeps them as, and gets a proposal that
  * design-system-check accepts as it is and design-system-create saves unchanged. The

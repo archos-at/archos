@@ -144,13 +144,17 @@ class ChatRegistry(ConversationFencing):
             await outlet.deliver(envelope.payload)
 
     def running(self, conversation_id: str, turn_id: str | None = None) -> RunningTurn | None:
+        turn = self._registered(conversation_id, turn_id)
+        return None if turn is None or turn.wire.finished else turn
+
+    def _registered(self, conversation_id: str, turn_id: str | None = None) -> RunningTurn | None:
         turn = self._turns.get(conversation_id)
         if turn is None or (turn_id is not None and turn.wire.turn_id != turn_id):
             return None
         return turn
 
     async def claim_turn(self, conversation_id: str, turn_id: str) -> bool:
-        if self.running(conversation_id, turn_id) is not None:
+        if self._registered(conversation_id, turn_id) is not None:
             return False
         try:
             return await self.bus().claim_turn(conversation_id, turn_id)
@@ -197,7 +201,7 @@ class ChatRegistry(ConversationFencing):
         return len(pending)
 
     def _supersede_local(self, conversation_id: str, newer_turn_id: str) -> None:
-        stale = self._turns.get(conversation_id)
+        stale = self.running(conversation_id)
         if stale is None or stale.wire.turn_id == newer_turn_id or stale.task is None or stale.task.done():
             return
         logger.info("Superseding turn %s in conversation %s", stale.wire.turn_id, conversation_id)
@@ -221,7 +225,7 @@ class ChatRegistry(ConversationFencing):
         self._finished[(conversation_id, turn.wire.turn_id)] = (turn.wire, now + STAGE_WIRE_TTL_S)
 
     def wire(self, conversation_id: str, turn_id: str) -> TurnWire | None:
-        turn = self.running(conversation_id, turn_id)
+        turn = self._registered(conversation_id, turn_id)
         if turn is not None:
             return turn.wire
         wire, expires = self._finished.get((conversation_id, turn_id), (None, 0.0))

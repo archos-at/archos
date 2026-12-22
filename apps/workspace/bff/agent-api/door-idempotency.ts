@@ -39,7 +39,6 @@ function fingerprintsOf(input: OperationInput, prefix: string): { current: strin
   return { current, known: new Set([current, ...unsorted]) }
 }
 
-const CLAIM_TTL_MS = 10 * 60 * 1000
 const KEEP_ATTEMPTS = 3
 
 const DETERMINISTIC_REFUSALS: ReadonlySet<number> = new Set([400, 404, 422])
@@ -64,7 +63,7 @@ async function keepResult(cacheKey: string, kept: Kept): Promise<boolean> {
 const readKept = (cacheKey: string) => getCachedOrRefuse<Kept | null>(cacheKey, DOOR_IDEMPOTENCY_TTL_MS, async () => null, () => false)
 
 async function runClaimed(cacheKey: string, claimKey: string, run: () => Promise<Kept>): Promise<{ kept: Kept | null; ran: boolean }> {
-  const place = await incrementCounter(claimKey, 1, CLAIM_TTL_MS)
+  const place = await incrementCounter(claimKey, 1, DOOR_IDEMPOTENCY_TTL_MS)
   if (place === null) throw new CacheUnavailableError(claimKey, 'no claim')
   if (place > 1) return { kept: await readKept(cacheKey), ran: false }
   let release = true
@@ -114,7 +113,7 @@ export async function oncePerKey(
     return refusal(
       409,
       'IDEMPOTENCY_IN_PROGRESS',
-      `The first call with this ${IDEMPOTENCY_HEADER} is still running, so nothing was run twice. Repeat it with the same key in a moment for its result.`,
+      `The first call with this ${IDEMPOTENCY_HEADER} is still running, or ended without a result to repeat. Nothing was run twice. Repeat it with the same key in a moment; if this answer stays, read whether the change was made before you use a new key.`,
     )
   }
   if (!known.has(kept.fingerprint)) {

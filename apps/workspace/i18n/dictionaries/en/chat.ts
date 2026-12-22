@@ -164,6 +164,13 @@ export const chat = {
       office: 'Office library',
     },
   },
+  standing: {
+    label: 'New and open in this project',
+    oneDocument: '1 new document',
+    documents: '{count} new documents',
+    onePoint: '1 open point for you',
+    points: '{count} open points for you',
+  },
   greeting: {
     morning: 'Good morning',
     afternoon: 'Good afternoon',
@@ -326,6 +333,7 @@ export const chat = {
     openCurrentVersion: 'v{number} is current, open this version',
     draftVersion: 'Draft',
     draftVersionNote: 'not signed off',
+    versionUnchecked: 'Could not check whether this version is still current',
   },
   viewAsk: {
     replaceTitle: 'Replace your draft?',

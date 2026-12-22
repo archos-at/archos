@@ -54,8 +54,8 @@ export function conflictListText(paths: readonly string[]): string {
   return paths.join('\n')
 }
 
-export function movePatchBody(folderId: string | null, onConflict?: SentConflictChoice): string {
-  return JSON.stringify(onConflict ? { folderId, onConflict } : { folderId })
+export function movePatchBody(folderId: string | null, onConflict?: SentConflictChoice, expectedFolderId?: string | null): string {
+  return JSON.stringify({ folderId, onConflict, expectedFolderId })
 }
 
 export function uploadConflictRow(file: { key: string; path: string; name: string }, conflict: NameConflict): ConflictRow {

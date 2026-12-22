@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { type CacheStore, setCacheStore } from '@/lib/cache'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { oncePerKey } from './door-idempotency'
+import { DOOR_IDEMPOTENCY_TTL_MS, oncePerKey } from './door-idempotency'
 import type { OperationResult } from './dispatch'
 import type { AgentOperation } from './operation'
 
@@ -134,15 +134,17 @@ describe('oncePerKey', () => {
 
   it('does not run a write again when its result could not be stored', async () => {
     const store = memory()
-    setCacheStore({
-      ...store,
-      set: async () => {
-        throw new Error('cache full')
-      },
-    })
+    const claims: number[] = []
+    const increment = store.increment?.bind(store)
+    store.increment = async (key, by, ttlMs) => {
+      claims.push(ttlMs)
+      return increment ? increment(key, by, ttlMs) : null
+    }
+    setCacheStore({ ...store, set: async () => { throw new Error('cache full') } })
     const run = vi.fn(async () => created('cr_1'))
     const input = { body: { title: 'Wien' }, idempotencyKey: 'k-1' }
     expect(await oncePerKey(op, input, session, false, run)).toEqual(created('cr_1'))
+    expect(claims).toEqual([DOOR_IDEMPOTENCY_TTL_MS])
     expect(await oncePerKey(op, input, session, false, run)).toMatchObject({ status: 409, body: { code: 'IDEMPOTENCY_IN_PROGRESS' } })
     expect(run).toHaveBeenCalledTimes(1)
   })

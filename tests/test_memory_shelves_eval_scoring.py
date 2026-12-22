@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from scripts.memory_shelves_eval import scoring
+from evals.memory_shelves import scoring
 
 CASES = Path(__file__).parent / "fixtures" / "memory_shelves" / "cases.yaml"
 

@@ -55,7 +55,7 @@ export const members = {
   },
   roster: {
     title: 'Members',
-    counts: '{active} with access · {total} in organization',
+    counts: '{active} with a role in this project · {total} in the organization. Whoever manages the office always has access.',
     searchPlaceholder: 'Search by name or email',
     searchAria: 'Search project members',
     saving: 'saving',

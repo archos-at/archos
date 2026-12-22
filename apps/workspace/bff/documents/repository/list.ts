@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { projectShelf, shelfDocumentWhere, type DocumentShelf } from '../shelf'
@@ -125,6 +125,33 @@ export async function listProjectDocuments(
       .orderBy(desc(documents.createdAt), asc(documents.id))
       .limit(boundedLimit)
       .offset(boundedOffset),
+  )
+}
+
+export async function listProjectDocumentsAddedSince(
+  projectId: string,
+  organizationId: string,
+  {
+    since,
+    notBy,
+    hiddenFolderIds,
+    reader,
+    limit,
+  }: Pick<ListProjectDocumentsOptions, 'hiddenFolderIds' | 'reader'> & { since: Date; notBy: string; limit: number },
+): Promise<DocumentListRow[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select(documentListColumns)
+      .from(documents)
+      .where(
+        and(
+          listingWhere(projectShelf(projectId), organizationId, { hiddenFolderIds, reader }),
+          gt(documents.createdAt, since),
+          ne(documents.createdBy, notBy),
+        ),
+      )
+      .orderBy(desc(documents.createdAt), asc(documents.id))
+      .limit(boundListLimit(limit)),
   )
 }
 

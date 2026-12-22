@@ -147,7 +147,7 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
       other: 'Gestrichelt = Auslegung oder Information',
     },
     gate: {
-      organization_unplaced: 'Ihr Büro hat noch kein Land, daher nennt {productName} hier kein Recht. Das Land legen Sie in den Einstellungen des Büros fest.',
+      organization_unplaced: '{productName} nennt hier erst dann das geltende Recht, wenn für Ihr Büro ein Land festgelegt ist. Das geht in den Einstellungen des Büros.',
       site_unknown: 'Der Standort fehlt noch. Sobald er bestätigt ist, steht hier, welches Recht gilt.',
       not_entitled: 'Das Recht dieses Landes ist für Ihr Büro nicht freigeschaltet. Eigene Dokumente und Normen des Büros gelten weiter.',
       knowledge_unavailable: 'Das geltende Recht konnte gerade nicht gelesen werden. Versuchen Sie es später erneut.',

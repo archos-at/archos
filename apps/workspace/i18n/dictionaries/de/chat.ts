@@ -168,6 +168,13 @@ export const chat: typeof en.chat = {
       office: 'Bürobibliothek',
     },
   },
+  standing: {
+    label: 'Neu und offen in diesem Projekt',
+    oneDocument: '1 neues Dokument',
+    documents: '{count} neue Dokumente',
+    onePoint: '1 offener Punkt für Sie',
+    points: '{count} offene Punkte für Sie',
+  },
   greeting: {
     morning: 'Guten Morgen',
     afternoon: 'Guten Tag',
@@ -331,6 +338,7 @@ export const chat: typeof en.chat = {
     openCurrentVersion: 'v{number} ist aktuell, Fassung öffnen',
     draftVersion: 'Entwurf',
     draftVersionNote: 'nicht freigegeben',
+    versionUnchecked: 'Ob diese Fassung noch aktuell ist, ließ sich nicht prüfen',
   },
   viewAsk: {
     replaceTitle: 'Entwurf ersetzen?',

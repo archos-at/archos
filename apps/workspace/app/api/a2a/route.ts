@@ -60,7 +60,7 @@ export const POST = tenantSlotRoute(async (request: Request): Promise<Response> 
   const context = new ServerCallContext({ requestedVersion: version })
   const transport =
     version === '1.0' ? new JsonRpcTransportHandler(handler) : new LegacyJsonRpcTransportHandler(handler)
-  return jsonRpcResponse(await transport.handle(body, context), (message as { id?: unknown }).id ?? null)
+  return jsonRpcResponse(await transport.handle(body, context), version, (message as { id?: unknown }).id ?? null)
 })
 
 function parsed(text: string): unknown {

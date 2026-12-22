@@ -263,7 +263,7 @@ describe('notifyNewRevision — a confirmed link', () => {
     expect(emitted()[0].payload).toMatchObject({ related: 'EG Index C' })
   })
 
-  it('queues the comparison of the replacing document with the one it replaces (ADR-0215)', async () => {
+  it('queues the comparison of the replacing document with the one it replaces (ADR-0218)', async () => {
     assignedTo('anna')
 
     await notifyNewRevision(link)
@@ -522,7 +522,7 @@ describe('notifyNewRevision — a same-name version', () => {
     expect(items[0].payload).not.toHaveProperty('related')
   })
 
-  it('queues the comparison of the new version with the one before it, with the claim (ADR-0215)', async () => {
+  it('queues the comparison of the new version with the one before it, with the claim (ADR-0218)', async () => {
     await notifyNewRevision(sameName)
 
     expect(insertRevisionChanges).toHaveBeenCalledWith(

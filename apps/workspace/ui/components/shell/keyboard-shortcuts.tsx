@@ -9,6 +9,7 @@ import { useShellOverlays } from './shell-overlays'
 import { ShortcutsCheatsheet } from './shortcuts-cheatsheet'
 import {
   isModifierKey,
+  jumpTargets,
   LEADER_KEY,
   LEADER_TIMEOUT_MS,
   resolveJump,
@@ -83,6 +84,8 @@ export function KeyboardShortcuts({
     ],
   )
 
+  const destinations = React.useMemo(() => jumpTargets(flags), [flags])
+
   const projectIdRef = React.useRef<string | null>(null)
   projectIdRef.current = projectIdFromPathname(pathname)
 
@@ -140,7 +143,7 @@ export function KeyboardShortcuts({
     <>
       {/* Mounted whether or not shortcuts are on: turning the keys off must
           not take the search button's palette with them. */}
-      <CommandPalette open={paletteOpen} instant={paletteSummon === 'keyboard'} onOpenChange={setPaletteOpen} authRequired={authRequired} canViewOrganization={canViewOrganization} />
+      <CommandPalette open={paletteOpen} instant={paletteSummon === 'keyboard'} onOpenChange={setPaletteOpen} authRequired={authRequired} canViewOrganization={canViewOrganization} destinations={destinations} projectId={projectIdFromPathname(pathname)} />
       {/* Only `?` opens the cheatsheet, so it only ever opens for someone at a
           keyboard; with shortcuts off it is not mounted at all. */}
       {enabled && (

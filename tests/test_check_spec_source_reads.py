@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def checker():
     spec = importlib.util.spec_from_file_location(
-        "check_spec_source_reads", ROOT / "scripts" / "check_spec_source_reads.py"
+        "check_spec_source_reads", ROOT / "ci" / "checks" / "check_spec_source_reads.py"
     )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None

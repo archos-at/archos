@@ -1,8 +1,7 @@
 {
   "files": {
     "packages/agent/src/agent/common/wire_v2.py": 819,
-    "packages/agent/src/agent/tokenomics/report/_report_template_single.py": 760,
-    "packages/ris-adapter/src/ris_adapter/register.py": 636
+    "packages/ris-adapter/src/ris_adapter/register.py": 610
   },
   "functions": {
     "apps/agent-host/src/agent_host/internal_api.py::post_internal_conversation_message": 63,
@@ -28,6 +27,7 @@
     "apps/agent-host/src/agent_host/routes/skill_review.py::add_skill_review_routes": 94,
     "apps/agent-host/src/agent_host/routes/skill_review.py::add_skill_review_routes.skill_review": 80,
     "apps/agent-host/start_web.py::main": 74,
+    "evals/decisions/office.py::evaluate_hits": 62,
     "evals/oib-retrieval/src/oib_retrieval/chunking/clause_chunking.py::clause_documents": 72,
     "evals/oib-retrieval/src/oib_retrieval/overview.py::load_golden": 62,
     "evals/oib-retrieval/src/oib_retrieval/overview.py::run": 67,
@@ -40,10 +40,6 @@
     "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 110,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,
     "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 93,
-    "packages/agent/src/agent/tokenomics/nat_adapter.py::_parse_request": 121,
-    "packages/agent/src/agent/tokenomics/report/__init__.py::generate_report": 64,
-    "packages/agent/src/agent/tokenomics/report/_report_builders.py::_build_comparison_data": 77,
-    "packages/agent/src/agent/tokenomics/report/_report_builders.py::_build_report_data": 256,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_approach.py::clear_approach": 66,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_balustrade.py::balustrade_check": 142,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_fall.py::_fall_through": 70,
@@ -77,9 +73,8 @@
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_ramp.py::ramp_slope": 135,
     "packages/ifc-spatial-py/src/ifc_spatial/stairs_treads.py::_measure_run": 109,
     "packages/knowledge-layer/src/knowledge_layer/browse/rows.py::select_files": 66,
-    "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 73,
-    "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 223,
-    "packages/knowledge-layer/src/knowledge_layer/register.py::knowledge_retrieval": 65,
+    "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 72,
+    "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 207,
     "packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py::resolve_cross_encoder": 63,
     "packages/knowledge-layer/src/knowledge_layer/vector_store/rebuild.py::copy_collection": 66,
     "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document": 72,
@@ -87,7 +82,6 @@
     "packages/ris-adapter/src/ris_adapter/register.py::ris_search": 177,
     "packages/ris-adapter/src/ris_adapter/register.py::ris_search._ris_search": 146,
     "packages/tavily-web-search/src/tavily_web_search/register.py::tavily_web_search": 137,
-    "packages/tavily-web-search/src/tavily_web_search/register.py::tavily_web_search._search": 73,
-    "scripts/decision_eval_office.py::evaluate_hits": 62
+    "packages/tavily-web-search/src/tavily_web_search/register.py::tavily_web_search._search": 73
   }
 }

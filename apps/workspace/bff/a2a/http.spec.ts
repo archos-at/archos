@@ -10,8 +10,8 @@ async function* breaksWith(error: Error) {
   throw error
 }
 
-const lastEvent = async (error: Error) => {
-  const text = await jsonRpcResponse(breaksWith(error), 7).text()
+const lastEvent = async (error: Error, version: '1.0' | '0.3' = '1.0') => {
+  const text = await jsonRpcResponse(breaksWith(error), version, 7).text()
   const data = text.split('\n').filter((line) => line.startsWith('data:'))
   return JSON.parse(data[data.length - 1].slice(5))
 }
@@ -22,6 +22,11 @@ describe('an A2A stream that breaks off', () => {
       id: 7,
       error: { code: -32001, message: 'You are no longer a member of this organization.' },
     })
+  })
+
+  it('gives a 0.3 client the error without the data its version does not know', async () => {
+    const { error } = await lastEvent(new TaskNotFoundError('Gone.'), '0.3')
+    expect(error).toEqual({ code: -32001, message: 'Gone.' })
   })
 
   it('says how to go on after any other failure, without its own words', async () => {

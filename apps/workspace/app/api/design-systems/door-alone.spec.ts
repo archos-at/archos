@@ -2,8 +2,7 @@
 /**
  * @vitest-environment node
  *
- * The door-alone test of docs/design/file-design-system.md ("Every part is an
- * operation"): an outside agent with no screen gives the office a design system,
+ * An outside agent with no screen gives the office a design system,
  * has a proposal refused with the compiler's reasons, changes it, puts a face,
  * gives a project its own, and sees a door read and a run take one revision,
  * through callOperation only. The tables are an in-memory stand-in for the

@@ -40,9 +40,9 @@
 
 | Service | Endpoint | Purpose | User content sent? | Required | Env var | Evidence |
 |---|---|---|---|---|---|---|
-| **OpenRouter** | `openrouter.ai/api/v1` | All LLM inference (6 agent groups), embeddings + VLM in prod config, model catalog for admin picker, summary generation | **Yes** — full prompts, chat history, project context/memory (via context headers → prompt), RAG chunks of uploaded docs, web results; embeddings = raw chunk text; VLM = page images | Yes (reference config) | `OPENROUTER_API_KEY` (backend + frontend) | `configs/config_oib_openrouter.yml:51-150`; `lib/model-config/openrouter.ts` |
+| **OpenRouter** | `openrouter.ai/api/v1` | All LLM inference (6 agent groups), embeddings + VLM in prod config, model catalog for admin picker, summary generation | **Yes** — full prompts, chat history, project context/memory (via context headers → prompt), RAG chunks of uploaded docs, web results; embeddings = raw chunk text; VLM = page images | Yes (reference config) | `OPENROUTER_API_KEY` (backend + frontend) | `configs/config_oib_openrouter.yml:51-150`; `apps/workspace/bff/model-config/openrouter.ts` |
 | **Upstream model providers** (via OpenRouter — dynamic) | varies | Actual inference of the org-selected model | Yes — OpenRouter forwards the full request | Implicit | none (runtime admin choice) | see statement above; `server.js:342` (`X-Model-Overrides`) |
-| **WorkOS** | `api.workos.com` + hosted AuthKit | AuthN/AuthZ (SSO, MFA, RBAC, FGA), org lifecycle, feature flags, **entire audit trail** | Personal data: accounts, memberships, sessions; audit events carry actor email, client IP, user agent, doc filenames | Prod: yes (`REQUIRE_AUTH=true`) | `WORKOS_CLIENT_ID/API_KEY/COOKIE_PASSWORD` | `lib/audit/service.ts:57-62`; `lib/documents/service.ts:196-205` |
+| **WorkOS** | `api.workos.com` + hosted AuthKit | AuthN/AuthZ (SSO, MFA, RBAC, FGA), org lifecycle, feature flags, **entire audit trail** | Personal data: accounts, memberships, sessions; audit events carry actor email, client IP, user agent, doc filenames | Prod: yes (`REQUIRE_AUTH=true`) | `WORKOS_CLIENT_ID/API_KEY/COOKIE_PASSWORD` | `apps/workspace/bff/audit/service.ts`; `lib/documents/service.ts:196-205` |
 | **Tavily** | `api.tavily.com` | Primary web/news search | Search queries (LLM-derived from prompts); results flow back into prompts | Yes (all configs) | `TAVILY_API_KEY` | `packages/tavily-web-search/src/tavily_web_search/register.py:103-108` |
 | **OpenAI direct** | `api.openai.com` | summary fallback only | Yes | Optional | `OPENAI_API_KEY` | `apps/agent-host/.../generate_summary.py:52-58` |
 | **Serper.dev / Exa / DuckDuckGo / Polymarket** | various | Optional search plugins | Prompt-derived queries | Optional | `SERPER_API_KEY`, `EXA_API_KEY`, none, none | `packages/*/src/register.py` |
@@ -53,7 +53,7 @@
 | **Cloudflare** | `api.cloudflare.com` (Pulumi, deploy time) + the zone's authoritative nameservers | DNS operator for `example.org` (`dnsEnabled` on dev and prod). Every app host, the apex included, is DNS-only (not proxied); only `www.example.org` is proxied, so Cloudflare's edge can redirect it to the apex. **With project mail** (`inboundMailDomain`, ADR-0138): Email Routing is the apex MX, and an Email Worker signs each mail to a project address and posts it to the BFF | DNS: no. DNS lookups for every host; for `www` requests only, the visitor's IP and URL. **Project mail: yes**: every message sent to a project address passes through Cloudflare (sender, recipients, the whole message), kept in Email Routing's activity log as metadata; the Worker logs one line per mail to Workers Logs (outcome, the BFF's status and verdict, its request id; no address, subject or body: invocation logs off, no Logpush) | Yes (dev, prod) | `cloudflareApiToken`, `dnsZoneId` (Pulumi) | `deploy/pulumi/src/platform/dns.ts` (`proxied: false` on host records, `wwwProxied`); `Pulumi.prod.yaml` (`dnsZoneBaseline`) |
 | **ClamAV signature mirror** (Cisco Talos) | `database.clamav.net` (CDN) | freshclam downloads the malware signatures the in-cluster scanner uses, twelve checks a day (ADR-0157). Only where `malwareScanEnabled` is on (Pulumi) or the Compose `malware-scan` profile runs | No. Nothing is uploaded: the cluster's egress IP and freshclam's version string reach the CDN, and signatures come back | Optional, off; required once the scanner is on (signatures older than 48 h make every scan fail) | `malwareScanEnabled` (Pulumi); none in the app | `deploy/compose/clamav/freshclam.conf`; `deploy/pulumi/src/app/clamav.ts` |
 | **Google Fonts** | fonts.googleapis.com | **Build-time only** (`next/font` self-hosts at runtime); Next telemetry disabled in image | No | Build only | — | `app/layout.tsx:13`; `apps/workspace/deploy/Dockerfile:104,119` |
-| **Build/CI**: PyPI, npm, Debian/nodesource, `nvcr.io`, GitHub Actions, Semgrep + gitleaks images (run in-CI, no source upload), OSV-Scanner (queries package names/versions against osv.dev) | — | provisioning/CI | Source code stays in CI; only dependency identifiers leave (OSV) | Build/CI | — | `.github/workflows/*` |
+| **Build/CI**: PyPI, npm, Debian, `nvcr.io`, GitHub Actions, Semgrep + gitleaks images (run in-CI, no source upload), OSV-Scanner (queries package names/versions against osv.dev) | — | provisioning/CI | Source code stays in CI; only dependency identifiers leave (OSV) | Build/CI | — | `.github/workflows/*` |
 
 Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
 `cost_tracking.py:359-371`); web content arrives via search APIs.
@@ -116,8 +116,7 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
   advisory in the weekly
   [`.github/workflows/security.yml`](../../.github/workflows/security.yml); no clean-as-you-code
   smell gate (CodeQL + Sonar removed — code smells now via ruff/oxlint + coverage
-  gate); actions tag-pinned not SHA-pinned (one `@main`); dev image pipes
-  nodesource script to bash (dev only).
+  gate); actions tag-pinned not SHA-pinned (one `@main`).
 
 ## Risk summary
 
@@ -136,7 +135,7 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
 8. No malware scanning of uploads: no antivirus step exists. An upload is
    admitted by extension allowlist (`assertUploadTypeAllowed`), size and the
    content-term screen (ADR-0086); a mail-import attachment passes the same
-   gates (`lib/mail-import/filing.ts`). LibreOffice parses office files inside
+   gates (`apps/workspace/bff/mail-import/filing.ts`). LibreOffice parses office files inside
    Gotenberg, isolated and without egress (ADR-0070). A customer who needs
    scanning does it upstream today (mail gateway, endpoint). An in-cluster
    ClamAV now exists for what strangers send (ADR-0157, off by default, fail

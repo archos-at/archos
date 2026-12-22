@@ -10,7 +10,7 @@ import { projectFolders } from '@/lib/db/schema/project-folders'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { squashDrawingNumber } from '@/lib/documents/findings'
-import { nameContains, readFamilyWhere } from '@/lib/documents/repository'
+import { nameContains, nameWordsOf, readFamilyWhere } from '@/lib/documents/repository'
 import { documentVisibleTo } from '@/lib/documents/visibility'
 import { likeContains } from '@/lib/text/like-pattern'
 import { factToken } from './facets'
@@ -83,7 +83,7 @@ function contentKeyMatch(text: TextMatch): SQL | undefined {
   return keysMatch(text.contentKeys)
 }
 
-const NAME_HAYSTACK = sql`regexp_replace(fold_german(${documents.filename} || ' ' || coalesce(${documents.displayName}, '')), '[[:space:]_.-]+', ' ', 'g')`
+const NAME_HAYSTACK = nameWordsOf(sql`${documents.filename} || ' ' || coalesce(${documents.displayName}, '')`)
 
 const nameHolds = (term: string): SQL => sql`strpos(${NAME_HAYSTACK}, ${nameKey(term)}) > 0`
 

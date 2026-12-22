@@ -380,7 +380,7 @@ export async function askAgent(
   }
 }
 
-async function receiptOf(row: AgentAskRow, projectId: string | null, question: string, error: unknown): Promise<AskView> {
+async function receiptOf(row: AgentAskRow, projectId: string | null, question: string | null, error: unknown): Promise<AskView> {
   console.error('[agent-ask] the ask ran, its answer could not be read:', error)
   const refused = isAuthzRefusal(error)
   if (refused && !isTerminalAskState(row.state)) await stopTurn(row)
@@ -436,7 +436,11 @@ export async function cancelAsk(session: AuthorizedSession, id: string): Promise
   if (!isTerminalAskState(settled.state)) {
     settled = (await endAsk(row.organizationId, row.id, { state: 'canceled' })) ?? (await findAsk(row.organizationId, row.id)) ?? settled
   }
-  return viewOf(session, settled)
+  try {
+    return await viewOf(session, settled)
+  } catch (error) {
+    return receiptOf(settled, null, null, error)
+  }
 }
 
 export function askEndOf(request: Pick<TurnOutcomeRequest, 'outcome' | 'reason'>): AskEnd {

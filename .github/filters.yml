@@ -24,7 +24,7 @@
 # env names a Python module reads, a backend test reading a BFF constant) must
 # run when that file changes. The block at the end of each tier, between "Read
 # as source by this tier's tests" and "End of the files this tier's tests read",
-# lists those files and is written by `python scripts/check_ci_filter_reads.py
+# lists those files and is written by `python ci/checks/check_ci_filter_reads.py
 # --fix`; tests/test_ci_filter_reads.py fails when it differs from what the
 # tests read. Edit the lines above each block by hand, never the block.
 
@@ -67,7 +67,7 @@ backend:
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-workspace/**'
   - '.github/actions/setup-bun/**'
-  # What scripts/intake_eval/gate.ts loads: the intake route's TypeScript and the packages it imports
+  # What evals/intake/gate.ts loads: the intake route's TypeScript and the packages it imports
   # (DISK_INPUTS in tests/test_intake_eval_scoring.py; its test fails when this list falls behind).
   - 'apps/workspace/bun.lock'
   - 'apps/workspace/bff/project-intake/**'
@@ -83,9 +83,11 @@ backend:
   - 'packages/document-design/**'
   # Read by packages/agent/tests/testing/agent_testing/door_catalog.py, a test helper.
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
-  # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
+  # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
   - '.github/filters.yml'
   - 'apps/code-runner/README.md'
+  - 'apps/files/AGENTS.md'
+  - 'apps/files/CLAUDE.md'
   - 'apps/files/openapi.json'
   - 'apps/files/passages/src/lib.rs'
   - 'apps/files/service/src/observe/meters.rs'
@@ -113,6 +115,7 @@ backend:
   - 'apps/workspace/bff/documents/retry-policy.ts'
   - 'apps/workspace/bff/documents/semantic-search.ts'
   - 'apps/workspace/bff/documents/tag-vocabulary.ts'
+  - 'apps/workspace/bff/feedback/export-columns.ts'
   - 'apps/workspace/bff/html-views/bootstrap.ts'
   - 'apps/workspace/bff/html-views/kit.ts'
   - 'apps/workspace/bff/html-views/theme.ts'
@@ -176,11 +179,23 @@ backend:
   - 'apps/workspace/ui/features/cards/lib/formula-cases.json'
   - 'apps/workspace/ui/features/chat/lib/executed-steps.ts'
   - 'apps/workspace/ui/features/layout/components/InputArea.tsx'
-  - 'apps/workspace/workers/job-queue.js'
   - 'apps/workspace/workers/jobs/index.js'
-  - 'ci/agent_docs_baseline.json'
   - 'ci/ast_guard_specs.txt'
   - 'ci/brand_names_baseline.json'
+  - 'ci/checks/check_brand_names.py'
+  - 'ci/checks/check_comments.py'
+  - 'ci/checks/check_coverage_copy.py'
+  - 'ci/checks/check_docs.py'
+  - 'ci/checks/check_domain_language.py'
+  - 'ci/checks/check_file_size.py'
+  - 'ci/checks/check_hidden_unicode.py'
+  - 'ci/checks/check_legacy_expiry.py'
+  - 'ci/checks/check_nesting.py'
+  - 'ci/checks/check_package_surfaces.py'
+  - 'ci/checks/check_patched_dependencies.py'
+  - 'ci/checks/check_spec_env_writes.py'
+  - 'ci/checks/check_spec_source_reads.py'
+  - 'ci/checks/validate_skills.py'
   - 'ci/comment_baseline.json'
   - 'ci/domain_language_baseline.json'
   - 'ci/english_names_baseline_py.json'
@@ -198,15 +213,10 @@ backend:
   - 'deploy/pulumi/src/app/config.ts'
   - 'deploy/pulumi/src/app/public-source-fetcher.ts'
   - 'docs/README.md'
-  - 'docs/adr/README.md'
-  - 'docs/architecture/agent-capabilities.md'
-  - 'docs/architecture/north-star-answers.md'
-  - 'docs/architecture/where-is-what.md'
-  - 'docs/audit/qdrant-gates-2026-10.md'
+  - 'docs/compliance/vendor-audit-2026-11.md'
   - 'docs/database/schema.md'
-  - 'docs/observability/langfuse.md'
-  - 'docs/observability/posthog-events.md'
-  - 'docs/technical-reference/answer-feedback-export.md'
+  - 'docs/decisions.md'
+  - 'docs/deployment/rollback.md'
   - 'packages/brand/build-brand-assets.mjs'
   - 'packages/brand/identity.json'
   - 'packages/brand/mark.svg'
@@ -298,12 +308,11 @@ workspace:
   - 'contracts/public-site.json'
   # workers/housekeeping-clock.spec.mjs holds the Compose clock to the housekeeping routes.
   - 'contracts/housekeeping-routes.json'
-  # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
+  # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
   - 'contracts/inbound-address.json'
   - 'contracts/inbound-mail-contract.json'
   - 'contracts/inbound-mail-signature.json'
   - 'contracts/thread-index.json'
-  - 'docs/technical-reference/answer-feedback-export.md'
   - 'tests/fixtures/base-knowledge/turn_law_austria.json'
   - 'tests/fixtures/golden/scoring_parity.json'
   # End of the files this tier's tests read.
@@ -330,8 +339,8 @@ site:
   # src/i18n/public-site.test.ts holds the route table to the pages text outside the site links to.
   - 'contracts/public-site.json'
   # The brand rules the website's `bun run check` and `task website:verify` run.
-  - 'scripts/check_brand_rules.mjs'
-  - 'scripts/check_brand_rules.test.mjs'
+  - 'ci/checks/check_brand_rules.mjs'
+  - 'ci/checks/check_brand_rules.test.mjs'
   - 'apps/workspace/app/icon.svg'
   # The app's inline copy of the mark's path, held by the same --check.
   - 'apps/workspace/bff/brand.ts'
@@ -383,7 +392,7 @@ infra:
   - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
-  # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
+  # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
   - 'apps/workspace/config/knowledge-releases/manifest.json'
   - 'apps/workspace/deploy/Dockerfile'
   - 'apps/workspace/scripts/build-jobs-bundle.ts'

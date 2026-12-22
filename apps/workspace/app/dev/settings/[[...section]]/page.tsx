@@ -270,7 +270,7 @@ export default function SettingsDevPage({
             pillId="dev-settings-pill"
             orientation="tabs"
             track
-            compactOnPhone
+            wordsOnPhone
           />
         </ProjectSectionTabs>
         <div className="min-w-0">

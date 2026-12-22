@@ -323,7 +323,7 @@ export const search = {
     allResultsCount: 'Open all {count} results with filters',
     continueInSearch: 'Open search with filters',
     noHits: 'Nothing found',
-    noHitsFor: 'Nothing found for “{text}”',
+    noHitsFor: 'No content found for “{text}”',
     noHitsHint: 'Try another spelling or fewer words, or open the search with filters.',
     retry: 'Try again',
     retryHint: 'A second try is usually enough; otherwise check the connection.',
