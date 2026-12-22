@@ -123,6 +123,7 @@ export function useSearchResults(scope: SearchScopeQuery, body: SearchBody, onAn
         totalIsLowerBound: section.totalIsLowerBound,
         nextCursor: page ? page.nextCursor : section.nextCursor,
         ...(section.similar !== undefined ? { similar: section.similar } : {}),
+        ...(section.olderHidden ? { olderHidden: true } : {}),
         loadingMore: page?.loading ?? false,
         loadMoreFailed: page?.failed ?? false,
       }

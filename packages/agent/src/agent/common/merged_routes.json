@@ -512,7 +512,8 @@
         "remind": "annotation-remind",
         "send-done": "annotation-send-done",
         "site-photo-check": "site-photo-check",
-        "site-photo-decide": "site-photo-proposal-decide"
+        "site-photo-decide": "site-photo-proposal-decide",
+        "project-update": "project-issue-update"
       }
     },
     "issue-comment-change": {
@@ -548,7 +549,8 @@
         "recheck": "annotation-recheck",
         "site-photo-check": "site-photo-check-get",
         "answer-draft": "answer-annotation-draft",
-        "unread-anchors": "inbox-unread-anchor-list"
+        "unread-anchors": "inbox-unread-anchor-list",
+        "project-one": "project-issue-get"
       }
     },
     "issue-import": {
@@ -557,7 +559,8 @@
       "routes": {
         "list": "annotation-batch-create",
         "bcf": "model-marks-bcf-import",
-        "answer": "answer-annotation-create"
+        "answer": "answer-annotation-create",
+        "answer-to-project": "project-issue-create"
       }
     },
     "knowledge-get": {
@@ -708,7 +711,8 @@
         "invitations": "organization-invitation-list",
         "roles": "organization-role-list",
         "reviewers": "document-version-reviewer-list",
-        "review-guests": "review-guest-link-list"
+        "review-guests": "review-guest-link-list",
+        "issue-assignees": "project-issue-assignee-list"
       }
     },
     "personal-memory-change": {
@@ -2328,6 +2332,25 @@
         "format"
       ]
     },
+    "project-issue-create": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "project-issue-get": {
+      "params": [
+        "id",
+        "issueId"
+      ]
+    },
+    "project-issue-update": {
+      "params": [
+        "id",
+        "issueId"
+      ],
+      "body": true
+    },
     "quarantine-decide": {
       "body": true
     },
@@ -2777,6 +2800,15 @@
         "itemId"
       ],
       "body": true
+    },
+    "project-issue-assignee-list": {
+      "params": [
+        "id"
+      ],
+      "query": [
+        "limit",
+        "cursor"
+      ]
     },
     "proposal-apply": {
       "params": [
@@ -3380,6 +3412,9 @@
     "organization-budget-set": {
       "body": true
     },
+    "organization-colleague-invite": {
+      "body": true
+    },
     "organization-confidential-release-get": {},
     "organization-confidential-release-set": {
       "body": true
@@ -3409,9 +3444,6 @@
       "body": true
     },
     "organization-invitation-list": {},
-    "organization-colleague-invite": {
-      "body": true
-    },
     "organization-llm-credential-create": {
       "body": true
     },

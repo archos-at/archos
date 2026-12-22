@@ -8,6 +8,8 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { getLocale, getTranslations } from '@/i18n/server'
 import type { Translator } from '@/i18n/translate'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { formatCalendarDay } from '@/lib/format'
+import type { ProjectIssueView } from '@/lib/project-issues/wire'
 import type { CoverFact } from '@/lib/pdf/branding'
 import { protocolFileNameOf } from './export-request'
 import {
@@ -25,6 +27,7 @@ import {
   ASSIGNEE_ME,
   MAX_PROJECT_MARKS_PAGE,
   PROJECT_PROTOCOL_MAX_MARKS,
+  type ProjectMarksResponse,
   type ProjectMarkView,
   type ProjectProtocolQuery,
 } from './project-types'
@@ -58,9 +61,22 @@ export function buildProjectProtocol(
   header: ProjectProtocolHeader,
   groups: readonly ProjectProtocolGroup[],
   t: Translator,
-  locale: string
+  locale: string,
+  issues: readonly ProjectIssueView[]
 ): Protocol {
   const f = formatters(locale, header.exportedAt)
+  const issueBlocks: DocBlock[] =
+    issues.length === 0
+      ? []
+      : [
+          { kind: 'heading', level: 2, text: t('openPoints.fromChats') },
+          ...issues.flatMap((issue): DocBlock[] => [
+            { kind: 'heading', level: 3, text: t('openPoints.export.issue', { number: issue.number }) },
+            ...(issue.assigneeName ? [paragraph(t('openPoints.export.assignee', { name: issue.assigneeName }), 'meta')] : []),
+            ...(issue.dueOn ? [paragraph(t('openPoints.export.dueOn', { date: formatCalendarDay(issue.dueOn, locale) }), 'meta')] : []),
+            paragraph(issue.body),
+          ]),
+        ]
   const documentBlocks = (group: ProjectProtocolGroup): DocBlock[] => [
     { kind: 'heading', level: 2, text: group.documentName },
     ...group.selection.marks.flatMap((annotation) => entryBlocks(annotation, t, f)),
@@ -82,8 +98,8 @@ export function buildProjectProtocol(
   return {
     title: t('openPoints.export.title', { name: header.projectName }),
     facts,
-    body: groups.length > 0 ? groups.flatMap(documentBlocks) : [paragraph(t('review.export.document.none'))],
-    aiProvenance: groups.some((group) => holdsAgentText(group.selection)) ? { composite: true } : null,
+    body: groups.length + issues.length > 0 ? [...issueBlocks, ...groups.flatMap(documentBlocks)] : [paragraph(t('review.export.document.none'))],
+    aiProvenance: issues.length > 0 || groups.some((group) => holdsAgentText(group.selection)) ? { composite: true } : null,
   }
 }
 
@@ -104,8 +120,9 @@ async function gatherMarks(
   projectId: string,
   query: ProjectProtocolQuery,
   now: Date
-): Promise<ProjectMarkView[]> {
+): Promise<Pick<ProjectMarksResponse, 'marks' | 'issues'>> {
   const marks: ProjectMarkView[] = []
+  const issues: ProjectIssueView[] = []
   let cursor: string | undefined
   do {
     const page = await listProjectAnnotations(
@@ -115,7 +132,8 @@ async function gatherMarks(
       now
     )
     marks.push(...page.marks)
-    if (marks.length > PROJECT_PROTOCOL_MAX_MARKS) {
+    issues.push(...page.issues)
+    if (marks.length + issues.length > PROJECT_PROTOCOL_MAX_MARKS) {
       throw new UnprocessableError(
         `A project Protokoll carries at most ${PROJECT_PROTOCOL_MAX_MARKS} Anmerkungen; narrow it with a filter.`,
         { reason: 'too-many-marks' }
@@ -123,7 +141,7 @@ async function gatherMarks(
     }
     cursor = page.nextCursor ?? undefined
   } while (cursor)
-  return marks
+  return { marks, issues }
 }
 
 export async function exportProjectProtocol(
@@ -133,7 +151,7 @@ export async function exportProjectProtocol(
   request?: Request
 ): Promise<ExportedProtocol> {
   const now = new Date()
-  const marks = await gatherMarks(session, projectId, query, now)
+  const { marks, issues } = await gatherMarks(session, projectId, query, now)
   const [project, locale, t] = await Promise.all([
     findProjectInOrg(projectId, session.organizationId),
     getLocale(),
@@ -142,13 +160,14 @@ export async function exportProjectProtocol(
   const projectName = project?.name ?? ''
   const exportedBy = session.name ?? session.email
   const assigneeName =
-    query.assignee === ASSIGNEE_ME ? exportedBy : (marks.find((mark) => mark.assigneeName)?.assigneeName ?? null)
+    query.assignee === ASSIGNEE_ME ? exportedBy : ([...issues, ...marks].find((point) => point.assigneeName)?.assigneeName ?? null)
   const groups = groupByDocument(marks)
   const protocol = buildProjectProtocol(
     { projectName, selection: selectionLine(query, assigneeName, t), exportedAt: now, exportedBy },
     groups,
     t,
-    locale
+    locale,
+    issues
   )
   const file = await renderProtocol(protocol, query.format)
 
@@ -166,6 +185,7 @@ export async function exportProjectProtocol(
       documentCount: groups.length,
       markCount: groups.reduce((sum, group) => sum + group.selection.marks.length, 0),
       proposalCount: groups.reduce((sum, group) => sum + group.selection.proposals.length, 0),
+      issueCount: issues.length,
     },
     request,
   })

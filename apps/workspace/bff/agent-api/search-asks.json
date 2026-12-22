@@ -1593,6 +1593,14 @@
         "Anmerkung löschen"
       ]
     },
+    "issue-change#project-update": {
+      "en": [
+        "resolve an open point handed over from an answer"
+      ],
+      "de": [
+        "übergebenen offenen Punkt erledigen"
+      ]
+    },
     "issue-change#remind": {
       "en": [
         "remind whoever holds an item"
@@ -1769,6 +1777,14 @@
         "offene Punkte des Projekts"
       ]
     },
+    "issue-get#project-one": {
+      "en": [
+        "open point with the answer it came from"
+      ],
+      "de": [
+        "übergebenen offenen Punkt lesen"
+      ]
+    },
     "issue-get#recheck": {
       "en": [
         "recheck open marks of an older revision"
@@ -1791,6 +1807,14 @@
       ],
       "de": [
         "Antwort auf dem Dokument als Anmerkung setzen"
+      ]
+    },
+    "issue-import#answer-to-project": {
+      "en": [
+        "hand an answer over as an open point"
+      ],
+      "de": [
+        "Antwort als offenen Punkt übergeben"
       ]
     },
     "issue-import#bcf": {
@@ -2199,6 +2223,14 @@
       ],
       "de": [
         "Zugriff auf einen Ordner anzeigen"
+      ]
+    },
+    "people-list#issue-assignees": {
+      "en": [
+        "who can settle an open point"
+      ],
+      "de": [
+        "Zuständige für einen offenen Punkt"
       ]
     },
     "people-list#mention-candidates": {

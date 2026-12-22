@@ -91,6 +91,13 @@ describe('refreshStaleShelves', () => {
     })
   })
 
+  it('does not call an empty shelf unfinished', async () => {
+    repository.shelfSourceFingerprints.mockResolvedValue(new Map([[`project:${PROJECT}`, '0']]))
+    repository.readShelfSyncStates.mockResolvedValue([])
+    repository.claimShelfRefresh.mockResolvedValue(true)
+    expect(await refreshStaleShelves('org-1', [{ kind: 'project', projectId: PROJECT }], now)).toEqual({ building: [] })
+  })
+
   it('queues nothing when another search already claimed the refresh', async () => {
     repository.shelfSourceFingerprints.mockResolvedValue(new Map([['office_shelf', '1@y']]))
     repository.readShelfSyncStates.mockResolvedValue([])

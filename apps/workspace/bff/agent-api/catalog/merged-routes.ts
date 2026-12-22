@@ -127,6 +127,7 @@ export const MERGED_ROUTES = {
     recheck: 'annotation-recheck',
     'site-photo-check': 'site-photo-check-get',
     'answer-draft': 'answer-annotation-draft',
+    'project-one': 'project-issue-get',
     'unread-anchors': 'inbox-unread-anchor-list',
   },
   'issue-file-get': {
@@ -146,11 +147,13 @@ export const MERGED_ROUTES = {
     'send-done': 'annotation-send-done',
     'site-photo-check': 'site-photo-check',
     'site-photo-decide': 'site-photo-proposal-decide',
+    'project-update': 'project-issue-update',
   },
   'issue-import': {
     list: 'annotation-batch-create',
     bcf: 'model-marks-bcf-import',
     answer: 'answer-annotation-create',
+    'answer-to-project': 'project-issue-create',
   },
   'issue-comment-change': {
     add: 'annotation-reply-create',
@@ -337,6 +340,7 @@ export const MERGED_ROUTES = {
     roles: 'organization-role-list',
     reviewers: 'document-version-reviewer-list',
     'review-guests': 'review-guest-link-list',
+    'issue-assignees': 'project-issue-assignee-list',
   },
   'assignment-change': {
     add: 'assignment-add',

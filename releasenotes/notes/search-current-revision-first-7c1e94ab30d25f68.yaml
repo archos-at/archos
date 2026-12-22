@@ -1,0 +1,23 @@
+---
+# area: search
+# date: 2026-12-22
+improvements:
+  - >
+    Search shows only the current revision of a plan. When older revisions match
+    too, it says so and shows them with one click.
+  - >
+    Search inside a project puts that project's hits first and still finds
+    everything in the office.
+  - >
+    Before you type, the search window lists the documents you opened last and
+    where to go next.
+fixes:
+  - >
+    Search reported documents as not read although they were. It now says which
+    details are still missing.
+  - >
+    Enter in the search window opened a page of the app ahead of matching files,
+    „Büro“ for example. Files now come first unless you type the page's name.
+  - >
+    The project overview counted archived and deleted files. It now counts what
+    the files page lists.

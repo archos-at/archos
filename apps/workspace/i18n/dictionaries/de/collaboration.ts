@@ -602,6 +602,34 @@ export const collaboration: typeof en.collaboration = {
         body: 'Sie sind dafür zuständig. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
         bodyDue: 'Sie sind dafür zuständig, bis {due}. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
         variants: {
+          issue: {
+            title: '{actor} hat Ihnen einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_agent: {
+            title: '{productName} hat Ihnen für {actor} einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_redated: {
+            title: '{actor} hat die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_redated_agent: {
+            title: '{productName} hat für {actor} die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_due_soon: {
+            title: 'Ein offener Punkt ist am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}.',
+          },
+          issue_overdue: {
+            title: 'Ein offener Punkt war am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, und die Frist ist abgelaufen. Erledigen Sie ihn oder vereinbaren Sie eine neue Frist.',
+          },
           piloti: {
             title: '{productName} hat Ihnen für {actor} eine Anmerkung zugewiesen',
             titleRelated: '{productName} hat Ihnen für {actor} Anmerkung {related} in „{subject}“ zugewiesen',
@@ -676,6 +704,9 @@ export const collaboration: typeof en.collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} neue Antworten zu Anmerkung {related}',
         titleRelatedNoSubjectNone: 'Antworten zu Anmerkung {related}',
         variants: {
+          issue_closed: {
+            title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
+          },
           resolved: {
             title: '{actor} hat eine Anmerkung erledigt',
             titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ erledigt',

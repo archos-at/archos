@@ -1,5 +1,5 @@
 import type { DocumentFilters, FactFilter } from '@/lib/search/search-wire'
-import { compactFilters, type SearchUrlState } from './search-url'
+import { compactFilters, EMPTY_SEARCH_STATE, withOlderRevisions, type SearchUrlState } from './search-url'
 
 export type ActiveFilterValue =
   | { kind: 'text'; text: string }
@@ -47,7 +47,9 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
     out.push({ id: 'planDate', labelKey: 'filters.planDate', value: { kind: 'range', from: f.planDate.from ?? null, to: f.planDate.to ?? null }, next: without({ planDate: undefined }) })
   }
   each(f.scale, 'scale', 'filters.scale', text, same)
-  if (f.currentOnly) out.push({ id: 'currentOnly', labelKey: 'filters.currentOnly', value: { kind: 'flag' }, next: without({ currentOnly: undefined }) })
+  if (!f.currentOnly && state.view === 'list') {
+    out.push({ id: 'olderRevisions', labelKey: 'filters.olderRevisions', value: { kind: 'flag' }, next: withOlderRevisions(state, false) })
+  }
   each(f.parties, 'parties', 'filters.parties', (party) => ({ kind: 'partyRole', role: party.role ?? null, name: party.name ?? null }), (party) => `${party.role ?? ''}:${party.name ?? ''}`)
   if (f.place) out.push({ id: 'place', labelKey: 'filters.place', value: text(f.place), next: without({ place: undefined }) })
   each(f.facts, 'facts', 'filters.fact', (fact) => ({ kind: 'fact', fact }), (fact) => `${fact.key}:${fact.equals ?? ''}:${fact.min ?? ''}:${fact.max ?? ''}`)
@@ -69,7 +71,7 @@ export function activeFilters(state: SearchUrlState): ActiveFilter[] {
 }
 
 export function clearFilters(state: SearchUrlState): SearchUrlState {
-  return { ...state, filters: {}, projectId: null }
+  return { ...state, filters: EMPTY_SEARCH_STATE.filters, projectId: null }
 }
 
 export function splitList(value: string): string[] {

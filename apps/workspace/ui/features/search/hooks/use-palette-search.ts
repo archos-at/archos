@@ -32,13 +32,15 @@ export function usePaletteSearch(
   text: string,
   scope: SearchScopeQuery,
   enabled: boolean,
-  options: { kinds?: readonly SearchKind[]; limit?: number } = {}
+  options: { kinds?: readonly SearchKind[]; limit?: number; currentOnly?: boolean; nearProjectId?: string | null } = {}
 ): PaletteSearchHandle {
   const [state, setState] = useState<Asked>(IDLE)
   const words = text.trim()
   const scopeKey = JSON.stringify(scope)
   const kindsKey = options.kinds ? options.kinds.join(',') : ''
   const limit = options.limit ?? PALETTE_HITS_PER_KIND
+  const currentOnly = options.currentOnly === true
+  const nearProjectId = options.nearProjectId ?? null
   const tracker = useSearchTracker('palette')
   const [attempt, setAttempt] = useState(0)
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
@@ -57,7 +59,14 @@ export function usePaletteSearch(
     const timer = window.setTimeout(() => {
       const asked = JSON.parse(scopeKey) as SearchScopeQuery
       const kinds = kindsKey ? (kindsKey.split(',') as SearchKind[]) : undefined
-      const body: SearchBody = { text: words, limit, facets: false, ...(kinds ? { kinds } : {}) }
+      const body: SearchBody = {
+        text: words,
+        limit,
+        facets: false,
+        ...(kinds ? { kinds } : {}),
+        ...(currentOnly ? { filters: { currentOnly } } : {}),
+        ...(nearProjectId ? { nearProjectId } : {}),
+      }
       const started = performance.now()
       let serverTiming: string | null = null
       postSearch(asked, body, controller.signal, (header) => {
@@ -83,7 +92,7 @@ export function usePaletteSearch(
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [words, scopeKey, enabled, tracker, kindsKey, limit, attempt])
+  }, [words, scopeKey, enabled, tracker, kindsKey, limit, currentOnly, nearProjectId, attempt])
 
   const current = state.asked === kindsKey
   const response = current ? state.response : null
