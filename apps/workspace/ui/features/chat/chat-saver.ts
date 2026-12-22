@@ -22,7 +22,7 @@ const NO_ACCESS_NOW = new Set([403, 404])
 export interface SaverActions {
   ensure: (conversationId: string, chat: NewChat) => Promise<void>
   lock: (conversationId: string) => void
-  gone: (conversationId: string) => void
+  gone: (conversationId: string, unsavedQuestion: string | null) => void
 }
 
 const running = new Map<string, Promise<void>>()
@@ -46,6 +46,13 @@ async function send(conversationId: string, write: ChatWrite): Promise<void> {
     case 'stopped':
       await client.cutStoppedAnswer(conversationId, write.messageId, { turnId: write.turnId, shown: write.shown })
   }
+}
+
+function lastUnsavedQuestion(conversationId: string): string | null {
+  const questions = (unsavedChat(conversationId)?.writes ?? []).flatMap((write) =>
+    write.kind === 'message' && write.message.role === 'user' ? [write.message.content] : []
+  )
+  return questions.at(-1) ?? null
 }
 
 function retryLater(conversationId: string, actions: SaverActions): void {
@@ -102,8 +109,9 @@ async function saveInOrder(conversationId: string, actions: SaverActions): Promi
     retries.delete(conversationId)
   } catch (error) {
     if ((isGone(error) || isRightsLost(error)) && (await ownerIsSignedIn(conversationId))) {
+      const question = lastUnsavedQuestion(conversationId)
       forgetUnsaved(conversationId)
-      if (isGone(error)) actions.gone(conversationId)
+      if (isGone(error)) actions.gone(conversationId, question)
       else actions.lock(conversationId)
       return
     }

@@ -2080,6 +2080,7 @@ export const chat = {
   connection: {
     restoring: 'Restoring the connection …',
     unsaved: 'Not saved yet, visible only here.',
+    chatDeleted: 'This chat was deleted.',
     messageLost: 'A message could not be saved.',
   },
   error: {
@@ -2115,6 +2116,11 @@ export const chat = {
     sessionExpired: {
       title: 'Session Expired',
       message: 'Your session has expired. Please sign in again.',
+    },
+    accessLost: {
+      title: 'No access any more',
+      message:
+        'Your question was not answered. You no longer have access to this chat, or it was deleted. Your access to the office or the project may have changed.',
     },
     unauthorized: {
       title: 'Unauthorized',

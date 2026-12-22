@@ -64,6 +64,7 @@ from agent.tools.workspace import client
 from agent.turn import annotation_reply
 from agent.turn.annotation_reply import note_thread_post
 from agent.turn.annotation_reply import settle_thread_reply
+from agent.turn.context_client import TurnContextError
 from agent.turn.response import answer_message_id
 from agent_host import after_terminal_writes
 from agent_host import chat_fencing
@@ -600,7 +601,15 @@ async def test_a_second_stop_keeps_what_the_first_one_was_saving(harness, persis
 
 @pytest.mark.parametrize(
     ("raised", "code"),
-    [(RuntimeError("upstream model timed out"), "workflow_error"), (AuthError("token_expired", "gone"), "auth_error")],
+    [
+        (RuntimeError("upstream model timed out"), "workflow_error"),
+        (AuthError("token_expired", "gone"), "auth_error"),
+        (TurnContextError("refused", status=403), "access_lost"),
+        (TurnContextError("refused", status=404), "access_lost"),
+        (TurnContextError("refused", status=500), "workflow_error"),
+        (TurnContextError("refused", status=503), "workflow_error"),
+        (TurnContextError("unreachable"), "workflow_error"),
+    ],
 )
 async def test_a_failed_turn_ends_with_run_error_and_is_not_persisted(harness, persisted, raised, code):
     async def failing(request, ask):

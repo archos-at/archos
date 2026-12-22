@@ -9,7 +9,7 @@ vi.mock('@/lib/workos/client', () => ({
   getWorkOS: () => ({ authorization: { listOrganizationRoles } }),
 }))
 
-import { rolePermissions, rolesHoldPermission, ROLE_CACHE_TTL_MS } from './org-role-permissions'
+import { lookupRolePermissions, rolePermissions, rolesHoldPermission, ROLE_CACHE_TTL_MS } from './org-role-permissions'
 import { setCacheStore, type CacheStore } from '@/lib/cache'
 
 class TestStore implements CacheStore {
@@ -80,6 +80,14 @@ describe('rolePermissions', () => {
 
     await rolePermissions('org_2', ['admin'])
     expect(listOrganizationRoles).toHaveBeenCalledWith('org_2')
+  })
+})
+
+describe('lookupRolePermissions', () => {
+  it('throws when WorkOS could not be asked, so a caller does not act on "holds nothing"', async () => {
+    listOrganizationRoles.mockRejectedValueOnce(new Error('WorkOS down'))
+    await expect(lookupRolePermissions(ORG, ['admin'])).rejects.toThrow('WorkOS down')
+    expect(await lookupRolePermissions(ORG, ['admin'])).toEqual(new Set(['org:settings:manage', 'org:projects:administer']))
   })
 })
 
