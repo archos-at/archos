@@ -39,6 +39,7 @@ export const bimModels = pgTable(
     indexFileId: uuid('index_file_id'),
     sourceFileId: uuid('source_file_id'),
     digestFileId: uuid('digest_file_id'),
+    shapeFileId: uuid('shape_file_id'),
     summary: jsonb('summary').$type<BimModelSummary>(),
     elementCount: integer('element_count').notNull().default(0),
     ruleInputs: jsonb('rule_inputs').$type<StoredRuleInputs>(),

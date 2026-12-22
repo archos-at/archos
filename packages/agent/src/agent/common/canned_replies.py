@@ -1,6 +1,7 @@
 GENERIC_ERROR_MESSAGE = (
     "Bei der Recherche zu Ihrer Frage ist ein Fehler aufgetreten. Bitte versuchen Sie es noch einmal."
 )
+GENERIC_ERROR_MESSAGE_EN = "Something went wrong while researching your question. Please try again."
 
 NO_SOURCES_MESSAGE = (
     "Ich habe die verfügbaren Quellen durchsucht, aber nichts gefunden, worauf sich "
@@ -25,14 +26,21 @@ ZDR_MODEL_REFUSED_MESSAGE = (
     "Administratorin oder ein Administrator muss unter Organisation → Modelle ein Modell mit "
     "Zero-Data-Retention-Anbieter wählen."
 )
+ZDR_MODEL_REFUSED_MESSAGE_EN = (
+    "This question could not be answered: your organization's data policy requires zero data retention, "
+    "and the selected model has no provider that offers it. An administrator has to choose a model with "
+    "a zero data retention provider under Organization → Models."
+)
 
 NO_RESPONSE_TEXT = "Es wurde keine Antwort erzeugt."
 
 NON_ANSWER_PREFIXES: tuple[str, ...] = (
     NO_RESPONSE_TEXT,
     GENERIC_ERROR_MESSAGE,
+    GENERIC_ERROR_MESSAGE_EN,
     NO_SOURCES_MESSAGE,
     SCOPED_NO_SOURCES_MESSAGE,
     TOOLS_UNAVAILABLE_MESSAGE,
     ZDR_MODEL_REFUSED_MESSAGE,
+    ZDR_MODEL_REFUSED_MESSAGE_EN,
 )

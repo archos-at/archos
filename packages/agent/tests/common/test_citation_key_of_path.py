@@ -23,7 +23,7 @@ class TestThePath:
             ["Brandschutzkonzept.pdf", "Brandschutzkonzept.pdf.md"],
             Shelf.PROJECT,
         )
-        assert citation_key_of_path("/law/oib/oib-rl_2.pdf.md")[1] is Shelf.BASE
+        assert citation_key_of_path("/law/oib/oib-rl_2.pdf.md")[1] == Shelf.BASE
         assert citation_key_of_path("/office/Notiz.md") == (["Notiz.md", "Notiz"], Shelf.OFFICE_SHELF)
 
     def test_no_path_no_mapping(self):

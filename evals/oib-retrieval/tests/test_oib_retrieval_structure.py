@@ -3,8 +3,6 @@ from oib_retrieval import corpus
 from oib_retrieval import dense
 from oib_retrieval import lexical
 
-pytest.importorskip("llama_index.core", reason="the chunking arms are llama-index Documents")
-
 FILE_NAME = "oib-rl_9_ausgabe_mai_2023.pdf"
 HEADER = "Österreichisches Institut für Bautechnik OIB-330.9-001/23 OIB-Richtlinie 9"
 FOOTER = "OIB-Richtlinie 9 Ausgabe Mai 2023 Seite {page} von 2"

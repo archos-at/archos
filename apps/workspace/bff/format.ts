@@ -53,6 +53,7 @@ export const formatDayRange = (
   const start = new Date(`${from}T00:00:00Z`)
   const end = new Date(`${to}T00:00:00Z`)
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${from} – ${to}`
+  // oxlint-disable-next-line grid/no-restricted-syntax -- the one range whose spaces are made plain
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' })
     .formatRange(start, end)
     .replace(ICU_RANGE_SPACES, ' ')

@@ -2,6 +2,7 @@ import dataclasses
 import json
 
 import pytest
+import tiktoken
 from pydantic import ValidationError
 
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
@@ -199,7 +200,6 @@ class TestCostCeiling:
 
     @staticmethod
     def _encoding():
-        tiktoken = pytest.importorskip("tiktoken")
         return tiktoken.get_encoding("cl100k_base")
 
     def test_the_fixed_prompt_stays_under_its_ceiling(self):

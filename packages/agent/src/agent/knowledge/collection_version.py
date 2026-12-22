@@ -81,8 +81,8 @@ def _observe(collection: str, version: int) -> None:
 def _log_unknown(collection: str) -> None:
     now = time.monotonic()
     with _lock:
-        last = _unknown_logged_at.get(collection, 0.0)
-        if last and now - last < _UNKNOWN_LOG_INTERVAL_SECONDS:
+        last = _unknown_logged_at.get(collection)
+        if last is not None and now - last < _UNKNOWN_LOG_INTERVAL_SECONDS:
             return
         _unknown_logged_at[collection] = now
     logger.warning(

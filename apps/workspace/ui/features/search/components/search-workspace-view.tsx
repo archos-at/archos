@@ -195,6 +195,8 @@ export function SearchWorkspaceView({
   const documents = sections.document as SectionView<DocumentHit> | undefined
   const placeholder = phone ? t('field.placeholderShort') : t(`field.placeholder.${surface.kind}`)
   const building = response?.building.length ?? 0
+  const stillReading = response?.stillReading ?? 0
+  const suggestion = response?.suggestion ?? null
   const oneKind = state.view === 'list' && state.kinds?.length === 1 ? state.kinds[0] : null
   const setAside = state.view === 'list' ? (response?.setAside ?? {}) : {}
   const kindTabs = SEARCH_KINDS.filter((kind) => officeWide || kind !== 'project')
@@ -217,7 +219,11 @@ export function SearchWorkspaceView({
           ? `${t('total', { count: total - similar })} · ${t('similar.status', { count: similar })}`
           : t('total', { count: total })
   const buildingNote = filtersByReading(state) && !phone ? 'notes.buildingFiltered' : 'notes.buildingShort'
-  const statusLine = status && building > 0 && anyHits && !loading ? `${status} · ${t(buildingNote, { count: building })}` : status
+  const waiting = [
+    building > 0 ? t(buildingNote, { count: building }) : null,
+    stillReading > 0 ? t('stillReading.short', { count: stillReading }) : null,
+  ].filter(Boolean)
+  const statusLine = status && anyHits && !loading ? [status, ...waiting].join(' · ') : status
 
   const rail = (
     <>
@@ -235,6 +241,11 @@ export function SearchWorkspaceView({
   )
 
   const emptyActions = [
+    suggestion ? (
+      <Button key="suggestion" type="button" size="sm" onClick={() => onStateChange({ ...state, text: suggestion })} data-testid="search-empty-suggestion">
+        {t('suggestion.search', { text: suggestion })}
+      </Button>
+    ) : null,
     olderHidden ? (
       <Button key="older" type="button" variant="secondary" size="sm" onClick={showOlder} data-testid="search-empty-older">
         {t('older.show')}
@@ -271,8 +282,13 @@ export function SearchWorkspaceView({
     ),
   ].filter(Boolean)
   const understoodEmpty = understoodNone(t, response?.understood, !officeWide, locale)
-  const emptyDescription = olderHidden
+  const readingEmpty = stillReading > 0 ? t('stillReading.none', { count: stillReading }) : null
+  const emptyDescription = suggestion
+    ? [t('suggestion.ask', { text: suggestion }), readingEmpty].filter(Boolean).join(' ')
+    : olderHidden
     ? t('older.onlyOlder')
+    : readingEmpty
+    ? readingEmpty
     : building > 0
       ? t('empty.reading', { count: building })
       : understoodEmpty
@@ -434,8 +450,8 @@ export function SearchWorkspaceView({
         loading ? <ResultsSkeleton /> : null
       ) : !anyHits ? (
         <EmptyState
-          icon={building > 0 ? Hourglass : SearchX}
-          title={building > 0 ? t('empty.readingTitle') : t('empty.title')}
+          icon={building + stillReading > 0 ? Hourglass : SearchX}
+          title={building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
           description={emptyDescription}
           action={emptyActions.length > 0 ? <EmptyActions>{emptyActions}</EmptyActions> : undefined}
           variant="bare"

@@ -76,7 +76,7 @@ export const OpenPassageButton: FC<{ onOpen: () => void }> = ({ onOpen }) => {
       type="button"
       data-testid="open-passage"
       onClick={onOpen}
-      className="card-meta inline-flex items-center gap-1 rounded text-brand underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 touch-target print:hidden"
+      className="card-meta inline-flex items-center gap-1 rounded text-brand underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 touch-target print:hidden"
     >
       <ExternalLink aria-hidden="true" className="size-3" />
       {t('markdown.stamp.open')}

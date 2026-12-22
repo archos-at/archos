@@ -68,6 +68,14 @@ export const search = {
       '{count, plural, one {one shelf still being prepared, the filters may miss documents there} other {# shelves still being prepared, the filters may miss documents there}}',
     contentPartial: 'The search through what the documents say covered only part of this scope.',
   },
+  stillReading: {
+    short: '{count, plural, one {one file is still being read} other {# files are still being read}}',
+    none: '{count, plural, one {One file is still being read. What it says can be found once it is done.} other {# files are still being read. What they say can be found once they are done.}}',
+  },
+  suggestion: {
+    ask: 'Did you mean “{text}”?',
+    search: 'Search for “{text}”',
+  },
   older: {
     hidden: 'Older revisions match too and are hidden.',
     onlyOlder: 'Only an older revision that has been replaced matches.',

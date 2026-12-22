@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0340: docx back to the folder 0339 seeded. An edit made in
 -- Platform -> Skills after 0340 is overwritten.
 

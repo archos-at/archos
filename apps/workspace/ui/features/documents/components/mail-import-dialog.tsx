@@ -146,7 +146,7 @@ export function MailImportDialogView({
         </Alert>
 
         {state.sending ? (
-          <div ref={sendingRef} tabIndex={-1} className="space-y-2 outline-none" data-testid="mail-import-sending">
+          <div ref={sendingRef} tabIndex={-1} className="space-y-2" data-testid="mail-import-sending">
             <div className="flex items-baseline justify-between gap-3">
               <p className="min-w-0 text-sm font-medium">
                 <MiddleTruncate text={state.sending.filename} />

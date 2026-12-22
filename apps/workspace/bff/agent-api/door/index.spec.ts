@@ -6,7 +6,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { BACKEND_OPERATIONS } from '../backend-operations'
 import { AGENT_OPERATIONS } from '../catalog'
-import { isOfferedTo, isOnDoor } from '../exposure'
+import { isAnyValueOfferedTo, isOnDoor } from '../exposure'
 import { buildMcpServer } from '../mcp-server'
 import type { AgentPrincipal } from '../principal'
 import { DOOR_DOCS } from './docs.generated'
@@ -50,7 +50,7 @@ describe('resources for an outside agent', () => {
     const { result } = await rpc(outside, 'resources/read', { uri: CATALOG_URI })
     const text = (result?.contents as { text: string }[])[0].text
     expect(text).toContain('`project-list` (read)')
-    const withheld = AGENT_OPERATIONS.find((op) => !isOfferedTo('person', op.name))
+    const withheld = AGENT_OPERATIONS.find((op) => !isAnyValueOfferedTo('person', op.name))
     if (withheld) expect(text).not.toContain(`\`${withheld.name}\``)
   })
 })
@@ -65,7 +65,7 @@ describe('the door docs', () => {
   it('names only operations its door offers (ADR-0131, rule 8): the office guide an outside agent’s, the platform guide the platform door’s', () => {
     const names = new Set([...AGENT_OPERATIONS, ...BACKEND_OPERATIONS].map((op) => op.name))
     for (const [doc, text] of Object.entries(DOOR_DOCS)) {
-      const offered = (name: string) => (doc.startsWith('platform/') ? isOnDoor(name, 'platform') : isOfferedTo('person', name))
+      const offered = (name: string) => (doc.startsWith('platform/') ? isOnDoor(name, 'platform') : isAnyValueOfferedTo('person', name))
       for (const [, name] of text.matchAll(/`([a-z][a-z0-9]*(?:-[a-z0-9]+)+)`/g)) {
         if (names.has(name)) expect({ doc, name, offered: offered(name) }).toEqual({ doc, name, offered: true })
       }

@@ -581,7 +581,7 @@ def lane_for_hit(
         return (AGENT_AUTHORED_LANE, AGENT_AUTHORED_LANE_LABEL)
     known_shelf = parse_shelf(shelf) or legacy_shelf_for_collection_name(collection)
     if source_format == MAIL_SOURCE_FORMAT:
-        return (OFFICE_MAIL_LANE if known_shelf is Shelf.OFFICE_SHELF else MAIL_LANE, MAIL_LANE_LABEL)
+        return (OFFICE_MAIL_LANE if known_shelf == Shelf.OFFICE_SHELF else MAIL_LANE, MAIL_LANE_LABEL)
     if doc_class and known_shelf not in USERS_SHELF_LANES:
         from agent.knowledge.document_classification import DOCUMENT_CLASS_LANES
         from agent.knowledge.document_classification import canonical_doc_class

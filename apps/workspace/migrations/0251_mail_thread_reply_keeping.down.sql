@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0251. ORDER: roll the frontend back first; the newer build writes
 -- the entry columns and ends follows `thread_full`.
 --

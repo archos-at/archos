@@ -142,7 +142,7 @@ export function GroupToggle({ by, onBy }: { by: BulkBy; onBy: (by: BulkBy) => vo
       onClick={() => onBy(value)}
       data-attr={`review-note-by-${value}-pick`}
       className={cn(
-        'rounded-inline focus-visible:ring-ring/60 min-h-5 outline-none focus-visible:ring-2 pointer-coarse:min-h-11',
+        'rounded-inline focus-visible:ring-ring/60 min-h-5 focus-visible:ring-2 pointer-coarse:min-h-11',
         by === value ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'
       )}
     >
@@ -188,7 +188,7 @@ export function ChangeGroups<T extends Change>({
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? null : group.key)}
                 data-attr="review-change-group-toggle"
-                className="hover:bg-hover focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 items-center gap-2 pl-4 text-left text-[13px] outline-none focus-visible:ring-2"
+                className="hover:bg-hover focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 items-center gap-2 pl-4 text-left text-[13px] focus-visible:ring-2"
               >
                 <ChevronRight className={cn('text-muted-foreground size-4 shrink-0 transition-transform', expanded && 'rotate-90')} aria-hidden />
                 <span className="truncate font-medium">{label}</span>

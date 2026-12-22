@@ -41,6 +41,7 @@ class ToolFacts:
     elements: list[str] = field(default_factory=list)
     measured: bool = False
     collections: list[str] = field(default_factory=list)
+    plan: dict[str, Any] | None = None
 
 
 _collected: ContextVar[ToolFacts | None] = ContextVar("tool_facts", default=None)
@@ -69,6 +70,10 @@ def note_evidence(text: str) -> str:
     return text
 
 
+def note_plan(plan: dict[str, Any] | None) -> None:
+    noted_facts().plan = plan
+
+
 def note_proposed(summary: str, proposal_id: str | None = None) -> str:
     noted_facts().proposed = Proposed(summary, proposal_id)
     return summary
@@ -82,7 +87,9 @@ def citations_artifact(hits: Iterable[GroundingHit]) -> dict[str, Any] | None:
 def with_facts(artifact: Any, facts: ToolFacts) -> Any:
     if facts == ToolFacts():
         return artifact
-    stated = {key: value for key, value in asdict(replace(facts, hits=[])).items() if key != "hits"}
+    stated = {
+        key: value for key, value in asdict(replace(facts, hits=[], plan=None)).items() if key not in ("hits", "plan")
+    }
     carried = artifact if isinstance(artifact, Mapping) else {}
     cited = {ARTIFACT_KEY: list(facts.hits)} if facts.from_door else {}
     return {**carried, **cited, FACTS_KEY: stated}

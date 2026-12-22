@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.background_posts import background_posts_inline  # noqa: F401 - autouse
 
 from agent.common.llm_provider import LLMProvider
 from tests.conftest import _isolate_shared_cache  # noqa: F401

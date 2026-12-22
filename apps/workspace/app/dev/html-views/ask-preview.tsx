@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useEffect } from 'react'
 import { ViewDraftCard } from '@/features/cards/components/ViewDraftCard'
 import { useChatStore } from '@/features/chat/store'
@@ -18,8 +19,8 @@ export function AskPreview({ conversationId, frame }: { conversationId: string; 
   useEffect(() => {
     if (!hasHydrated) return
     useChatStore.setState({
-      currentUserId: 'default-user',
-      currentConversation: { id: conversationId, userId: 'default-user', projectId: 'proj-demo', messages: [] } as unknown as Conversation,
+      currentUserId: NO_SIGN_IN_USER_ID,
+      currentConversation: { id: conversationId, userId: NO_SIGN_IN_USER_ID, projectId: 'proj-demo', messages: [] } as unknown as Conversation,
     })
   }, [hasHydrated, conversationId])
   return (

@@ -129,11 +129,8 @@ def _schedule_one(
     llms: Mapping[str, Any] | None,
 ) -> asyncio.Task | None:
     outcome = _pre_run_outcome(spec, facts)
-    llm: Any = None
-    if outcome is None and spec.agent_group is not None:
-        llm = _resolve_llm(spec, llms)
-        if llm is None:
-            outcome = StageOutcome(stage_id=spec.id, status="disabled", reason="no_llm")
+    if outcome is None and spec.agent_group is not None and (llms or {}).get(spec.id) is None:
+        outcome = _no_llm(spec)
     if outcome is None and len(_handler_tasks) >= _MAX_PENDING:
         outcome = StageOutcome(stage_id=spec.id, status="skipped", reason="pending_cap")
     if outcome is None and not _claim(spec, facts):
@@ -142,7 +139,20 @@ def _schedule_one(
     if outcome is not None:
         return _track(loop.create_task(_record_only(spec, facts, outcome)), handler=False)
 
-    return _track(loop.create_task(_run_stage(spec, StageContext(facts=facts, llm=llm))), handler=True)
+    return _track(loop.create_task(_resolve_and_run(spec, facts, llms)), handler=True)
+
+
+def _no_llm(spec: StageSpec) -> StageOutcome:
+    return StageOutcome(stage_id=spec.id, status="disabled", reason="no_llm")
+
+
+async def _resolve_and_run(spec: StageSpec, facts: TurnFacts, llms: Mapping[str, Any] | None) -> StageOutcome:
+    llm: Any = None
+    if spec.agent_group is not None:
+        llm = await asyncio.to_thread(_resolve_llm, spec, llms)
+        if llm is None:
+            return await _record_only(spec, facts, _no_llm(spec))
+    return await _run_stage(spec, StageContext(facts=facts, llm=llm))
 
 
 def _track(task: asyncio.Task, *, handler: bool) -> asyncio.Task:

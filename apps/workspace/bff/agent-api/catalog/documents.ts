@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { pagePictureParamsSchema, pagePictureQuerySchema } from '@/lib/documents/page-picture-wire'
 import { archiveRequestSchema } from '@/lib/documents/lifecycle-types'
 import { byNameRequestSchema } from '@/lib/documents/by-name-types'
 import {
@@ -503,6 +504,21 @@ export const documentsOperations = [
     query: documentFileQuerySchema,
     binaryResponse: ['application/pdf', 'application/octet-stream', 'image/*'],
     load: () => import('@/app/api/documents/[id]/file/route'),
+  },
+  {
+    name: 'document-page-picture-get',
+    domain: 'documents',
+    summary: 'Read one page of a document as a picture',
+    description:
+      'One page of the current file (`page`, from 1), drawn as a JPEG, as an attached resource (base64 `blob`): for a caller that ' +
+      'shows the page. `longSide` is its longer side in pixels. 404 for a page the file does not have or that cannot be drawn. ' +
+      'Records the access.',
+    method: 'GET',
+    path: '/api/documents/[id]/pages/[page]/picture',
+    params: pagePictureParamsSchema,
+    query: pagePictureQuerySchema,
+    binaryResponse: ['image/jpeg'],
+    load: () => import('@/app/api/documents/[id]/pages/[page]/picture/route'),
   },
   {
     name: 'run-file-rendition-get',

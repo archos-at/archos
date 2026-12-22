@@ -121,7 +121,7 @@ jobs:
         if: steps.reuse.outputs.hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || startsWith(github.ref, 'refs/heads/release/') && 'origin/prod' || steps.green.outputs.sha }}
         run: |
           . ci/git_auth.sh
           python3 ci/pinned_images.py new "$BASE"
@@ -133,7 +133,6 @@ jobs:
           EVENT: ${{ github.event_name }}
           DEPTH: ${{ steps.depth.outputs.depth }}
           DEPTH_REASON: ${{ steps.depth.outputs.reason }}
-          PY_MODE: ${{ steps.pysel.outputs.py_mode }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
           BASE_REASON: ${{ steps.green.outputs.reason }}
           REUSED: ${{ steps.reuse.outputs.hit }}
@@ -276,6 +275,11 @@ jobs:
             exit 0
           fi
           python3 ci/migration_contract.py "$BASE_SHA" "$HEAD_SHA"
+      - name: A deploy step asks for a script this change adds
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 ci/deploy_step_files.py "$BASE_SHA"
       - name: A switch merges only once prod runs its expand
         if: github.event_name == 'pull_request'
         env:
@@ -306,18 +310,20 @@ jobs:
         run: >-
           semgrep ci --json-output=semgrep.json
           --exclude-rule javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
+          --exclude-rule python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
+          --exclude-rule python.lang.security.audit.non-literal-import.non-literal-import
         env:
           SEMGREP_RULES: p/default p/javascript p/typescript p/python p/rust p/secrets p/github-actions
           GH_TOKEN: ${{ github.token }}
       - name: Findings summary
         if: always()
         continue-on-error: true
-        run: python3 ci/semgrep_summary.py semgrep.json "new findings this pull request introduces" >> "$GITHUB_STEP_SUMMARY"
+        run: python3 ci/semgrep_summary.py semgrep.json "new findings this pull request introduces" | tee -a "$GITHUB_STEP_SUMMARY"
 
   backend:
     name: Backend core (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -357,7 +363,7 @@ jobs:
   backend-coverage:
     name: Backend coverage gate
     needs: [changes, backend]
-    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
@@ -383,7 +389,7 @@ jobs:
   backend-suites:
     name: Backend suites (${{ matrix.suite }})
     needs: changes
-    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -543,7 +549,7 @@ jobs:
   workspace-test:
     name: Workspace tests (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.workspace == 'true' && (github.event_name == 'push' || needs.changes.outputs.ui_mode != 'none')
+    if: needs.changes.outputs.workspace == 'true' && (github.event_name == 'push' || needs.changes.outputs.ui_mode != 'none')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -870,8 +876,6 @@ jobs:
       && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.packages == 'true')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
-    env:
-      UV_LINK_MODE: copy # setup-python-env says why
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

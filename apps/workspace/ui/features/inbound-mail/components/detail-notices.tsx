@@ -52,7 +52,7 @@ export function DetailNotices({ notices }: { notices: Notice[] }): JSX.Element |
         type="button"
         aria-expanded={false}
         onClick={() => setOpen(true)}
-        className="bg-card hover:bg-sheet-hover flex min-h-10 w-full items-center gap-2.5 rounded-surface border px-3 py-2 text-left text-sm outline-none transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
+        className="bg-card hover:bg-sheet-hover flex min-h-10 w-full items-center gap-2.5 rounded-surface border px-3 py-2 text-left text-sm transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
         data-testid="detail-notices-unfold"
       >
         <Icon className={cn('size-4 shrink-0', first.iconClass)} aria-hidden />

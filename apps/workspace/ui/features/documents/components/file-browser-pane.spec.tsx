@@ -594,7 +594,9 @@ describe('FileBrowserPane — a filter emptied the level', () => {
     onClear: vi.fn(),
   }
 
-  beforeEach(() => notice.onClear.mockClear())
+  beforeEach(() => {
+    notice.onClear.mockClear()
+  })
 
   it('offers the way out that actually applies — widen the filter, not upload', async () => {
     const user = userEvent.setup()

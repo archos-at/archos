@@ -88,7 +88,7 @@ export function FolderRow({
       data-state={selection?.checked ? 'selected' : undefined}
       aria-selected={selection ? selection.checked : undefined}
       data-drop-over={drop.isOver ? '' : undefined}
-      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selection?.checked ? 'bg-selected hover:bg-selected data-[state=selected]:bg-selected' : 'hover:bg-hover', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
+      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selection?.checked ? 'bg-selected hover:bg-selected data-[state=selected]:bg-selected' : 'hover:bg-hover', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
       {...dragProps}
       {...drop.dropProps}
     >
@@ -138,7 +138,7 @@ export function FolderRow({
               tabIndex={roving ? -1 : undefined}
               aria-label={openLabel}
               title={title}
-              className="focus-visible:ring-ring absolute inset-0 rounded-control focus-visible:outline-none focus-visible:ring-2"
+              className="focus-visible:ring-ring absolute inset-0 rounded-control focus-visible:ring-2"
             />
           </div>
         )}

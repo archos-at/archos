@@ -21,6 +21,7 @@ import { EVIDENCE_KEY, evidenceOf } from './evidence-record'
 import { isRecord } from './json-record'
 import { withLinks } from './links'
 import { type AgentOperation, annotationsOf } from './operation'
+import { RECORDS_META_KEY } from './records-meta'
 import { type Asked, type Receipt, callOfRoute, printAnswer, printReceipt, printText } from './print'
 
 type Structured = Record<string, unknown>
@@ -121,13 +122,11 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
-export const RECORDS_META_KEY = 'workspace/records'
-
 export function withRecords(answer: CallToolResult, records: Records): CallToolResult {
   return { ...answer, _meta: { ...answer._meta, [RECORDS_META_KEY]: records } }
 }
 
-export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', EVIDENCE_KEY] as const
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', 'plan', EVIDENCE_KEY] as const
 
 const SIGNED_TURN_KEYS = ['collections', 'spans'] as const
 

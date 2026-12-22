@@ -890,6 +890,7 @@ export const chat: typeof en.chat = {
       decideInAgent: 'Dieser Vorschlag ändert den Projektkontext. Öffnen Sie das Projekt in {productName}, um ihn mit den aktuellen Werten zu vergleichen und zu entscheiden.',
       unreadable: 'Dieser Vorschlag konnte nicht angezeigt werden.',
       waiting: 'Der Vorschlag wird geladen …',
+      none: 'Keine offenen Vorschläge.',
     },
     canvasActivity: {
       headline: {

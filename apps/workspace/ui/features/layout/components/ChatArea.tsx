@@ -184,7 +184,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
                   className={cn(
                     PRESSABLE,
                     FOCUS_RING,
-                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control outline-none shadow-md'
+                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control shadow-md'
                   )}
                 >
                   <ArrowDown className="size-4" aria-hidden="true" />

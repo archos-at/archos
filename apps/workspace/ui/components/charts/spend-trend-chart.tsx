@@ -61,7 +61,7 @@ export const SpendTrendChart: FC<SpendTrendChartProps> = ({
           <button
             key={point.day}
             aria-label={readout(point)}
-            className="flex h-full min-w-0 flex-1 cursor-default items-end rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 data-[selected=true]:bg-muted"
+            className="flex h-full min-w-0 flex-1 cursor-default items-end rounded-sm focus-visible:ring-2 focus-visible:ring-ring/60 data-[selected=true]:bg-muted"
             {...columnProps(index)}
           >
             {point.value > 0 ? (

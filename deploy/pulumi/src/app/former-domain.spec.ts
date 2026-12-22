@@ -120,7 +120,7 @@ describe("a stack with formerBaseDomain set", () => {
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
     const cfg = loadConfig();
     const routes = installHttpRoutes(cfg, provider, objectName("namespace"), []);
-    const { gateway } = installGatewayResources(cfg, provider, objectName("namespace"), "issuer", []);
+    const { gateway } = installGatewayResources(cfg, provider, objectName("namespace"), "issuer", [], []);
     await Promise.all([...Object.values(routes), gateway].map((r) => new Promise((resolve) => r.id.apply(resolve))));
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
