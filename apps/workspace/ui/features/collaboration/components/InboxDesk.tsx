@@ -35,7 +35,7 @@ function Part({ id, title, action, children }: { id: string; title: string; acti
   return (
     <section aria-labelledby={id} className="border-base flex flex-col gap-3 border-t pt-5" data-testid={id}>
       <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 id={id} className="text-lg font-medium tracking-tight">
+        <h2 id={id} className="text-lg font-medium">
           {title}
         </h2>
         {action}

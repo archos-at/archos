@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import type { ArrivingUpload } from '@/adapters/api/upload-batches-client'
 import { Button } from '@/components/ui/button'
+import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { InboxItemView } from '@/lib/inbox/types'
@@ -212,7 +213,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
               {t('inbox.title')}
             </Button>
           )}
-          <h1 className="text-3xl font-medium leading-tight tracking-tight text-balance" data-testid="inbox-standing">
+          <h1 className={cn('text-balance', PAGE_TITLE_CLASS)} data-testid="inbox-standing">
             {headline()}
           </h1>
           {!shelf && askers.length > 0 && cameIn && (
@@ -263,7 +264,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
         )}
         {upload ? (
           <div className="max-w-3xl px-5 py-6 md:px-10 md:py-10">
-            <h2 className="pb-2 text-2xl font-medium leading-snug tracking-tight">
+            <h2 className="pb-2 text-xl font-medium leading-snug">
               {arriving.filter((one) => one.id === upload).map((one) => t(one.sending ? 'inbox.arriving.sending' : 'inbox.arriving.reading', { count: one.expected }))}
             </h2>
             <UploadPane key={upload} batchId={upload} />

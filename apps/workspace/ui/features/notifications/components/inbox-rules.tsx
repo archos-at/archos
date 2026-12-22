@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useTranslations } from '@/i18n'
 import { notificationsCopy } from '@/i18n/namespaces/notifications'
 import { INBOX_PLACES } from '@/lib/inbox/inbox-state'
-import { INBOX_RULES_PARAM } from '@/features/collaboration/lib/inbox-tabs'
+import { INBOX_RULES_PARAM } from '@/shared/navigation/inbox-rules-link'
 import { usePushNotifications, type UsePushNotificationsResult } from '../hooks/use-push-notifications'
 import { InboxRuleRows } from './inbox-rule-rows'
 

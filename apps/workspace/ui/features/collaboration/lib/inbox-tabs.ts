@@ -11,5 +11,3 @@ const FORMER_NAMES: Readonly<Record<string, InboxShelf>> = { later: 'later', don
 export function inboxShelfOf(value: string | null | undefined): InboxShelf | null {
   return FORMER_NAMES[value ?? ''] ?? null
 }
-
-export const INBOX_RULES_PARAM = 'rules'

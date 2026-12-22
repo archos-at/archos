@@ -129,7 +129,7 @@ export function InboxOpened({
               {steps}
             </span>
           </div>
-          <h2 className="whitespace-pre-line wrap-anywhere text-pretty text-2xl font-medium leading-snug tracking-tight" data-testid="inbox-opened-title">
+          <h2 className="whitespace-pre-line wrap-anywhere text-pretty text-xl font-medium leading-snug" data-testid="inbox-opened-title">
             {headline}
           </h2>
           <p className="text-muted-foreground">

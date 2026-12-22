@@ -6,7 +6,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { notificationsCopy } from '@/i18n/namespaces/notifications'
 import { INBOX_SETTLED_BY, placeOfItem } from '@/lib/inbox/inbox-state'
 import type { InboxItemType, InboxItemView } from '@/lib/inbox/types'
-import { INBOX_RULES_PARAM } from '../lib/inbox-tabs'
+import { INBOX_RULES_PARAM } from '@/shared/navigation/inbox-rules-link'
 
 /** Which kind an item is, what takes it off the list, and the way to the rule that let it in. */
 export function InboxWhy({ item }: { item: InboxItemView }): JSX.Element | null {
