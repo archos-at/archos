@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { redirect } from 'next/navigation'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createProject } from '@/app/app/(shell)/projects/actions'
 import { takeDroppedFiles } from '@/features/documents/lib/dropped-file-handover'
@@ -437,6 +438,26 @@ describe('CreateProjectForm', () => {
       expect(takeDroppedFiles(DROP_KEY)).toEqual(files)
       await user.click(screen.getByRole('button', { name: 'Remove the folder' }))
       expect(screen.queryByTestId('create-project-dropped')).toBeNull()
+    })
+
+    test('says when a file of the dropped folder could not be taken', async () => {
+      const warning = vi.spyOn(toast, 'warning')
+      render(<CreateProjectForm />)
+      const unreadable = { isFile: true, isDirectory: false, name: 'Mail.msg', file: (_done: unknown, fail: () => void) => fail() }
+      const batches = [[unreadable], []]
+      const root = {
+        isFile: false,
+        isDirectory: true,
+        name: 'Wohnbau Nord',
+        createReader: () => ({ readEntries: (done: (entries: unknown[]) => void) => done(batches.shift() ?? []) }),
+      }
+      fireEvent.drop(screen.getByTestId('create-project-drop'), {
+        dataTransfer: { types: ['Files'], files: [], items: [{ kind: 'file', webkitGetAsEntry: () => root }] },
+      })
+
+      await waitFor(() => expect(warning).toHaveBeenCalledWith(expect.stringContaining('could not be read')))
+      expect(screen.queryByTestId('create-project-dropped')).toBeNull()
+      warning.mockRestore()
     })
 
     test('a folder chosen in the picker is held the same way as a dropped one', async () => {

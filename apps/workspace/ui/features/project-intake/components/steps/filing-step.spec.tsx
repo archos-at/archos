@@ -125,6 +125,49 @@ describe('when the reading of the upload starts', () => {
   })
 })
 
+describe('a dropped folder that did not come in whole', () => {
+  type Entry = { isFile: boolean; isDirectory: boolean; name: string }
+  const fileEntry = (name: string): Entry =>
+    ({ isFile: true, isDirectory: false, name, file: (done: (file: File) => void) => done(new File(['a'], name)) }) as Entry
+  const folderEntry = (name: string, children: Entry[]): Entry =>
+    ({
+      isFile: false,
+      isDirectory: true,
+      name,
+      createReader: () => {
+        const batches = [children, []]
+        return { readEntries: (done: (entries: Entry[]) => void) => done(batches.shift() ?? []) }
+      },
+    }) as Entry
+  const drop = (root: Entry): void => {
+    fireEvent.drop(within(screen.getByTestId('intake-upload-zone')).getAllByRole('button')[0], {
+      dataTransfer: { types: ['Files'], files: [], items: [{ kind: 'file', webkitGetAsEntry: () => root }] },
+    })
+  }
+  const nested = (levels: number): Entry =>
+    levels === 0 ? fileEntry('Tief.pdf') : folderEntry(`Ebene ${levels}`, [nested(levels - 1)])
+
+  it('says how many files were taken and stays until another folder is chosen', async () => {
+    const user = userEvent.setup()
+    setup(INTAKE_WAITING)
+    drop(folderEntry('Wohnbau Nord', [fileEntry('Lageplan.pdf'), nested(14)]))
+
+    expect(await screen.findByTestId('filing-incomplete')).toHaveTextContent(
+      'The dropped folder was too large or too deeply nested. 1 file was taken; upload the rest in a second step.'
+    )
+    await user.click(screen.getByRole('button', { name: 'Choose another folder' }))
+    expect(screen.queryByTestId('filing-incomplete')).toBeNull()
+  })
+
+  it('says nothing about a folder that came in whole', async () => {
+    setup(INTAKE_WAITING)
+    drop(folderEntry('Wohnbau Nord', [fileEntry('Lageplan.pdf')]))
+
+    expect(await screen.findByTestId('filing-summary')).toBeInTheDocument()
+    expect(screen.queryByTestId('filing-incomplete')).toBeNull()
+  })
+})
+
 describe('going on without documents', () => {
   it('skips the reading step, which has nothing to read, and asks the questions', () => {
     setup({ ...INTAKE_WAITING, counts: { ...INTAKE_WAITING.counts, documentsRead: 0, unreadDocuments: 0 } })
@@ -153,7 +196,7 @@ describe('FilingStep', () => {
       setup(INTAKE_WAITING)
       const loose = new File(['x'], 'Lageplan.pdf', { type: 'application/pdf' })
       fireEvent.change(screen.getByTestId('project-upload-input'), { target: { files: [loose] } })
-      await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([loose]))
+      await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([loose], undefined))
       expect(screen.queryByTestId('filing-choice')).toBeNull()
     })
   })

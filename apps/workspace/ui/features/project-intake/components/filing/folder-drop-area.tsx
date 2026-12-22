@@ -3,7 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import { FolderUp } from 'lucide-react'
 import { FileDropOverlay } from '@/features/documents/components/file-drop-overlay'
-import { useFileDragDrop } from '@/features/documents/hooks/use-file-drag-drop'
+import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { useTranslations } from '@/i18n'
 import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
 import { cn } from '@/lib/utils'
@@ -14,16 +14,14 @@ export function FolderDropTarget({
   className,
   children,
 }: {
-  onFiles: (files: File[]) => void
+  onFiles: (files: File[], info: DropInfo) => void
   disabled?: boolean
   className?: string
   children: ReactNode
 }): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
-    onDrop: (files) => {
-      if (files.length > 0) onFiles(files)
-    },
+    onDrop: onFiles,
     disabled,
     acceptZip: true,
   })
@@ -47,7 +45,7 @@ export function FolderDropArea({
   onPickFiles,
   disabled,
 }: {
-  onFiles: (files: File[]) => void
+  onFiles: (files: File[], info: DropInfo) => void
   onPickFolder: () => void
   onPickFiles: () => void
   disabled: boolean

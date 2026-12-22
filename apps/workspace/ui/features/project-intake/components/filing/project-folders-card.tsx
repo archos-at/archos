@@ -8,6 +8,7 @@ import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
 import { cn } from '@/lib/utils'
 import type { AccessRow } from './access-panel'
 import { FilingCard } from './filing-atoms'
+import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { FolderDropTarget } from './folder-drop-area'
 
 const ROW = 'border-border/60 flex min-h-11 items-center gap-2.5 border-t px-4 text-sm md:min-h-[42px]'
@@ -21,7 +22,7 @@ export function ProjectFoldersCard({
   rows: readonly AccessRow[]
   documents: number
   onAddMore?: () => void
-  onFiles: (files: File[]) => void
+  onFiles: (files: File[], info: DropInfo) => void
 }): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
   return (

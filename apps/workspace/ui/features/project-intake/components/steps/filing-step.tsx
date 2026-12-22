@@ -2,13 +2,15 @@
 
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { FolderUp, Upload } from 'lucide-react'
+import { FolderUp, TriangleAlert, Upload } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-upload'
+import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { isFolderUpload } from '@/features/documents/lib/folder-upload-plan'
 import type { FilingFolderSuggestion } from '@/features/documents/lib/filing-suggestions'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
 import { formatBytes } from '@/lib/format'
 import { FilingSection } from '../filing-section'
@@ -62,9 +64,11 @@ export function FilingStep({
   uploadsFailed = false,
 }: FilingStepProps): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
+  const tFiles = useTranslations(filesCopy)
   const { locale } = useLocale()
   const setup = useFilingSetup({ projectId, client, initialChoice })
   const [sent, setSent] = useState(false)
+  const [dropInfo, setDropInfo] = useState<DropInfo | null>(null)
   const pickFolder = useRef<(() => void) | null>(null)
   const pickFiles = useRef<(() => void) | null>(null)
   const finished = view.status === 'completed'
@@ -85,12 +89,13 @@ export function FilingStep({
   }
   const mode: Mode = choice ? 'chosen' : withoutChoice()
 
-  const choose = (files: File[]): void => {
+  const choose = (files: File[], info?: DropInfo): void => {
     setSent(false)
     if (!isFolderUpload(files)) {
-      onFiles(files)
+      onFiles(files, info)
       return
     }
+    setDropInfo(info ?? null)
     setup.choose(files)
   }
 
@@ -153,7 +158,7 @@ export function FilingStep({
       <div hidden>
         <ProjectUppyUpload
           projectId={projectId}
-          onUpload={choose}
+          onUpload={(files) => choose(files)}
           isUploading={uploading}
           allowFolders
           pickFolderRef={pickFolder}
@@ -198,6 +203,15 @@ export function FilingStep({
               {t('head.other')}
             </Button>
           </FilingHead>
+          {dropInfo && (dropInfo.truncated || dropInfo.unreadable > 0) && (
+            <div className="text-warning flex items-start gap-2 text-[13px]" role="status" data-testid="filing-incomplete">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <div className="space-y-1">
+                {dropInfo.truncated && <p>{tFiles('workspace.dropTruncated', { count: choice.summary.totalFiles })}</p>}
+                {dropInfo.unreadable > 0 && <p>{tFiles('workspace.dropUnreadable', { count: dropInfo.unreadable })}</p>}
+              </div>
+            </div>
+          )}
           <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6">
             <FolderChoiceTree
               tree={choice.tree}

@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 import { FolderUp, Plus, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { z } from 'zod'
 import { useAppForm } from '@/components/form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -22,7 +23,7 @@ import {
   FileDropOverlay,
   useWindowDragGuard,
 } from '@/features/documents/components/file-drop-overlay'
-import { useFileDragDrop } from '@/features/documents/hooks/use-file-drag-drop'
+import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import {
   discardDroppedFiles,
   handOverDroppedFiles,
@@ -163,7 +164,9 @@ export function CreateProjectForm({
   const nameValid = values.name.trim().length > 0 && values.name.trim().length <= 255
   const ready = nameValid && (!closed || (values.outcome !== '' && abschlussError === null))
 
-  const takeDrop = (files: File[]): void => {
+  const takeDrop = (files: File[], info?: DropInfo): void => {
+    if (info?.truncated) toast.warning(tFiles('workspace.dropTruncated', { count: files.length }))
+    if (info && info.unreadable > 0) toast.warning(tFiles('workspace.dropUnreadable', { count: info.unreadable }))
     if (files.length === 0) return
     const folder = folderNameOf(files)
     handOverDroppedFiles(dropKey, files)
