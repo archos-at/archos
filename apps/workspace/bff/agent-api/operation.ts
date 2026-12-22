@@ -2,7 +2,7 @@ import type { GeneratedContent } from './ai-generated-meta'
 import type { z } from 'zod'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { OperationInput } from './dispatch'
+import type { OperationInput, OperationResult } from './dispatch'
 
 export type BodyEncoding = 'json' | 'multipart' | 'raw'
 
@@ -56,6 +56,10 @@ export interface AgentOperation {
   readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
   /** The same thing proposed twice in a conversation is one proposal. */
   readonly proposedOnceAs?: (input: OperationInput) => string | undefined
+  readonly takesWithout?: true
+  readonly onlyAskerDecides?: true
+  readonly endsProposal?: (result: OperationResult) => ProposalEnd
+  readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true
@@ -73,6 +77,9 @@ export interface AgentOperation {
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
 }
+
+/** `waiting`: nothing was done, and the person may accept the same proposal again. */
+export type ProposalEnd = { as: 'done' } | { as: 'failed'; reason: string } | { as: 'waiting' }
 
 export interface PreparedWrite {
   readonly operation: string

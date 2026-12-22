@@ -101,6 +101,8 @@
       "routes": {
         "preview": "cad-change-preview",
         "apply": "cad-change-apply",
+        "revert": "cad-change-revert",
+        "withdraw": "cad-change-withdraw",
         "check": "cad-check",
         "show": "cad-show",
         "publish": "cad-publish",
@@ -3387,13 +3389,26 @@
       "params": [
         "id",
         "changeId"
-      ]
+      ],
+      "body": true
     },
     "cad-change-preview": {
       "params": [
         "id"
       ],
       "body": true
+    },
+    "cad-change-revert": {
+      "params": [
+        "id",
+        "changeId"
+      ]
+    },
+    "cad-change-withdraw": {
+      "params": [
+        "id",
+        "changeId"
+      ]
     },
     "cad-check": {
       "params": [

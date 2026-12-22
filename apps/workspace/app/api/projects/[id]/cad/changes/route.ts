@@ -1,5 +1,5 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
-import { previewChange } from '@/lib/cad/model-service'
+import { previewChange } from '@/lib/cad/change-service'
 import { cadChangeRequestSchema } from '@/lib/cad/wire'
 import { CAD_CALL_LIMIT } from '@/lib/limits/catalog'
 

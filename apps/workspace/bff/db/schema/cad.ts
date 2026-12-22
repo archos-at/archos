@@ -1,6 +1,18 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import type { CadCallError, CadCallPurpose, CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadSelection, CadWorkDone } from '@/lib/cad/wire'
+import { bigint, boolean, check, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import type {
+  CadCallError,
+  CadCallPurpose,
+  CadChangeInput,
+  CadChangeOutcome,
+  CadChangeRow,
+  CadCheckReport,
+  CadLeftOut,
+  CadSelection,
+  CadStoredState,
+  CadWorkDone,
+} from '@/lib/cad/wire'
+import type { CadPicture } from '@/lib/cad/picture'
 import { projects } from './projects'
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
@@ -112,8 +124,20 @@ export const cadChanges = pgTable(
     input: jsonb('input').$type<CadChangeInput>().notNull(),
     basis: text('basis').notNull(),
     changes: jsonb('changes').$type<CadChangeRow[]>().notNull(),
-    status: text('status').$type<'previewed' | 'applying' | 'applied' | 'refused' | 'unknown'>().notNull().default('previewed'),
+    status: text('status').$type<CadStoredState>().notNull().default('previewed'),
     outcome: jsonb('outcome').$type<CadChangeOutcome>(),
+    picture: jsonb('picture').$type<CadPicture>(),
+    rehearsed: boolean('rehearsed').notNull().default(true),
+    reason: text('reason'),
+    leftOut: jsonb('left_out').$type<CadLeftOut[]>().notNull().default([]),
+    leftOutRows: jsonb('left_out_rows').$type<CadChangeRow[]>().notNull().default([]),
+    inverseSteps: jsonb('inverse_steps').$type<CadChangeInput['steps']>(),
+    undoSteps: jsonb('undo_steps').$type<CadChangeInput['steps']>(),
+    conversationId: text('conversation_id'),
+    supersededBy: uuid('superseded_by'),
+    dismissedAt: at('dismissed_at'),
+    withdrawnAt: at('withdrawn_at'),
+    revertOf: uuid('revert_of'),
     createdAt: at('created_at').notNull().defaultNow(),
     decidedAt: at('decided_at'),
     finishedAt: at('finished_at'),

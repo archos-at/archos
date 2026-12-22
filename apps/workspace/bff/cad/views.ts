@@ -1,6 +1,9 @@
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import type { CadChange, CadCheck, CadDevice } from '@/lib/db/schema/cad'
+import { standsAsRevert } from './change-repository'
+import { inverseOf } from './change-undo'
 import { liveSince, type LiveModel } from './device-repository'
-import type { CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
+import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   deviceId: instance.deviceId,
@@ -27,17 +30,44 @@ export const deviceView = (device: CadDevice, now: Date): CadDeviceView => ({
   problem: device.problem,
 })
 
-export const changeView = (change: CadChange): CadChangeView => ({
+export const isRevertible = (change: CadChange, latestRevert: CadChange | undefined): boolean =>
+  change.status === 'applied' &&
+  change.revertOf === null &&
+  !standsAsRevert(latestRevert) &&
+  typeof inverseOf(change) !== 'string'
+
+export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dismissedAt' | 'withdrawnAt'>): CadChangeState {
+  if (change.status !== 'previewed') return change.status
+  if (change.supersededBy) return 'superseded'
+  if (change.dismissedAt) return 'dismissed'
+  return change.withdrawnAt ? 'withdrawn' : 'previewed'
+}
+
+export const changeView = (change: CadChange, latestRevert?: CadChange): CadChangeView => ({
   id: change.id,
   projectId: change.projectId,
   cadProjectName: change.cadProjectName,
   title: change.title,
-  status: change.status,
+  status: stateOf(change),
   changes: change.changes,
+  picture: actingReaderIsAgent() ? null : change.picture,
+  rehearsed: change.rehearsed,
   outcome: change.outcome,
   createdAt: change.createdAt.toISOString(),
   finishedAt: change.finishedAt?.toISOString() ?? null,
+  reason: change.reason,
+  leftOut: change.leftOut,
+  leftOutByPerson: [...new Set(change.leftOutRows.flatMap((row) => row.guid ?? []))],
+  revertible: isRevertible(change, latestRevert),
+  revertOf: change.revertOf,
+  revertedBy: latestRevert?.status === 'applied' ? latestRevert.id : null,
+  supersededBy: change.supersededBy,
 })
+
+export function listedChangeView(change: CadChange, latestRevert?: CadChange): Omit<CadChangeView, 'picture'> {
+  const { picture: _picture, ...listed } = changeView(change, latestRevert)
+  return listed
+}
 
 export function checkView(check: CadCheck, models: readonly LiveModel[]): CadCheckView {
   const open = models.find(({ instance }) => instance.projectKey === check.projectKey)?.instance

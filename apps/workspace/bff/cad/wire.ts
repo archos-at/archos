@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { CadPicture } from './picture'
 
 export const CAD_PROTOCOL = 1
 export const CAD_LIMITS = {
@@ -18,6 +19,7 @@ export const CAD_CALL_KINDS = [
   'command',
   'call',
   'image',
+  'drawing',
   'rehearse',
   'apply',
   'show',
@@ -33,7 +35,7 @@ const guid = z.guid()
 const ifcGlobalId = z.string().regex(/^[0-9A-Za-z_$]{22}$/)
 const projectKey = z.string().regex(/^[0-9a-f]{64}$/)
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()])
-const settable = z.union([z.string().max(4000), z.number(), z.boolean(), z.array(z.string().max(400)).max(100)])
+export const cadSettableSchema = z.union([z.string().max(4000), z.number(), z.boolean(), z.array(z.string().max(400)).max(100)])
 
 const NOT_STORABLE = /\u0000/g
 
@@ -136,22 +138,79 @@ export const cadCallInputSchema = z.strictObject({
   pageToken: z.string().max(400).nullable().default(null).describe('`nextPageToken` of the page before.'),
 })
 
+export const CAD_DRAWING_FINDINGS = [
+  'labelWithoutElement',
+  'labelTextTyped',
+  'dimensionPointLoose',
+  'dimensionTextTyped',
+  'textsOverlap',
+  'elementWithoutLabel',
+  'zoneWithoutName',
+  'zoneNumberTwice',
+  'zoneStampInOtherZone',
+  'layoutNameOffPattern',
+  'layoutNumberTwice',
+] as const
+
+export const cadDrawingInputSchema = z.strictObject({
+  stories: z.array(z.number().int()).max(100).default([]).describe('Story indexes from `view: overview`; none means all.'),
+  layers: z.array(text(200)).max(50).default([]).describe('Layer names; none means all.'),
+  kinds: z.array(z.enum(CAD_DRAWING_FINDINGS)).max(CAD_DRAWING_FINDINGS.length).default([]).describe('Findings to look for; none means all.'),
+  limit: z.number().int().min(1).max(CAD_LIMITS.rows).default(200),
+})
+
+const step = z.strictObject({ command: text(200), params: z.record(z.string(), z.unknown()) })
+
 export const cadChangeInputSchema = z
   .strictObject({
     title: text(100).describe('What the change does, in the person’s language: it names the step in Archicad’s undo list.'),
     properties: z
-      .array(z.strictObject({ guid, property: column, value: settable }))
+      .array(
+        z.strictObject({
+          guid,
+          property: column,
+          value: cadSettableSchema,
+          calculated: z.literal(true).optional().describe('Let Archicad calculate the value again by its definition, instead of fixing it to `value`.'),
+        })
+      )
       .max(CAD_LIMITS.propertyValues)
       .default([])
       .describe('Property values to set, one element and property each. Only properties `view: properties` calls editable.'),
     steps: z
-      .array(z.strictObject({ command: text(200), params: z.record(z.string(), z.unknown()) }))
+      .array(step)
       .max(CAD_LIMITS.steps)
       .default([])
       .describe('Archicad commands with access `change`, run in order, each with the params `view: command` shows.'),
   })
   .refine((change) => change.properties.length + change.steps.length > 0, 'Name at least one property value or one step.')
 export type CadChangeInput = z.infer<typeof cadChangeInputSchema>
+
+const leftOutSchema = z.strictObject({
+  guid: guid.optional().describe('Its Archicad GUID, when it is one element.'),
+  what: text(200).describe('The element or group, as the person names it.'),
+  why: text(200).describe('Why it is not part of the change.'),
+})
+export type CadLeftOut = z.infer<typeof leftOutSchema>
+
+export const cadChangeProposalSchema = cadChangeInputSchema.safeExtend({
+  reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
+  leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person might expect in the change and is not in it, with the reason.'),
+  replaces: z
+    .array(guid)
+    .max(20)
+    .default([])
+    .describe('Ids of earlier previews this one corrects. They are closed and point to this one; every other open preview stays open.'),
+})
+export type CadChangeProposal = z.infer<typeof cadChangeProposalSchema>
+
+export const cadApplyRequestSchema = z.strictObject({
+  without: z
+    .array(guid)
+    .max(5000)
+    .default([])
+    .describe('Archicad GUIDs of previewed elements the person takes out. The rest is applied exactly as previewed.'),
+})
+export type CadApplyRequest = z.infer<typeof cadApplyRequestSchema>
 
 export const cadShowInputSchema = z.strictObject({
   mode: z.enum(['highlight', 'select', 'clear']).default('highlight'),
@@ -179,6 +238,8 @@ export const cadChangeRowSchema = z.object({
   field: z.string().nullable(),
   before: z.unknown(),
   after: z.unknown(),
+  /** Archicad calculated `before` by the property's definition: fixing a value replaces that formula. Absent where the machine does not say. */
+  beforeCalculated: z.boolean().optional(),
 })
 export type CadChangeRow = z.infer<typeof cadChangeRowSchema>
 
@@ -186,24 +247,47 @@ export const cadRehearsalSchema = z.object({
   basis: z.string().regex(/^[0-9a-f]{64}$/),
   changes: z.array(cadChangeRowSchema).max(5000),
   unchanged: z.number().int().min(0),
+  rehearsed: z.boolean().default(true),
+  plan: z.unknown().optional(),
+  composites: z.unknown().optional(),
 })
+
+const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000) })
+export type CadMissed = z.infer<typeof cadMissedSchema>
 
 export const cadAppliedSchema = z.object({
   changes: z.array(cadChangeRowSchema).max(5000),
   verified: z.number().int().min(0),
   unverified: z.number().int().min(0),
   undoName: z.string().max(300),
+  alsoChanged: z.array(cadChangeRowSchema).max(5000).default([]),
+  missed: z.array(cadMissedSchema).max(5000).optional(),
+  inverse: z.array(step).max(5000).optional(),
 })
+
+export interface CadConflict {
+  guid: string | null
+  type: string | null
+  elementId: string | null
+  field: string | null
+  seen: unknown
+  now: unknown
+}
 
 export interface CadChangeOutcome {
   verified?: number
   unverified?: number
   undoName?: string
+  alsoChanged?: CadChangeRow[]
+  missed?: CadMissed[]
   error?: CadCallError
+  conflicts?: CadConflict[]
 }
 
 export const CAD_CHANGE_STATES = ['previewed', 'applying', 'applied', 'refused', 'unknown'] as const
-export type CadChangeState = (typeof CAD_CHANGE_STATES)[number]
+export const CAD_CLOSED_STATES = ['superseded', 'dismissed', 'withdrawn'] as const
+export type CadStoredState = (typeof CAD_CHANGE_STATES)[number]
+export type CadChangeState = CadStoredState | (typeof CAD_CLOSED_STATES)[number]
 
 export interface CadChangeView {
   id: string
@@ -212,9 +296,19 @@ export interface CadChangeView {
   title: string
   status: CadChangeState
   changes: CadChangeRow[]
+  /** For the person's eyes: null where the machine sent none, and always null for an agent. */
+  picture: CadPicture | null
+  rehearsed: boolean
   outcome: CadChangeOutcome | null
   createdAt: string
   finishedAt: string | null
+  reason: string | null
+  leftOut: CadLeftOut[]
+  leftOutByPerson: string[]
+  revertible: boolean
+  revertOf: string | null
+  revertedBy: string | null
+  supersededBy: string | null
 }
 
 export interface CadFinding {
@@ -259,7 +353,7 @@ export const CAD_FILE_USES = ['check', 'file'] as const
 export type CadFileUse = (typeof CAD_FILE_USES)[number]
 
 export type CadCallPurpose =
-  | { use: 'change'; changeId: string; projectId: string }
+  | { use: 'change'; changeId: string; projectId: string; revertOf?: string }
   | {
       use: CadFileUse
       projectId: string
@@ -322,7 +416,7 @@ export interface CadProjectView {
   models: CadModelView[]
   unlinked: CadModelView[]
   check: CadCheckView | null
-  changes: CadChangeView[]
+  changes: Omit<CadChangeView, 'picture'>[]
 }
 
 export interface CadPending {
@@ -373,6 +467,7 @@ export const cadReadInputSchema = z.discriminatedUnion('view', [
   cadCommandsInputSchema.extend({ view: z.literal('commands'), ...model }),
   cadCommandInputSchema.extend({ view: z.literal('command'), ...model }),
   cadCallInputSchema.extend({ view: z.literal('call'), ...model }),
+  cadDrawingInputSchema.extend({ view: z.literal('drawing'), ...model }),
   z.strictObject({ view: z.literal('status') }),
   z.strictObject({ view: z.literal('change'), changeId: guid.describe('A change from cad-change `act: preview`.') }),
   z.strictObject({ view: z.literal('work'), callId: guid.describe('The `callId` a check or a filing still running answered with.') }),
@@ -381,5 +476,5 @@ type CadRead = z.output<typeof cadReadInputSchema>
 export type CadModelRead = Exclude<CadRead, { view: 'status' | 'change' | 'work' }>
 export type CadReadInput = z.input<typeof cadReadInputSchema>
 
-export const cadChangeRequestSchema = cadChangeInputSchema.safeExtend(model)
+export const cadChangeRequestSchema = cadChangeProposalSchema.safeExtend(model)
 export const cadShowRequestSchema = cadShowInputSchema.extend(model)

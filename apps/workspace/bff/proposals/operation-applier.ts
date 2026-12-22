@@ -1,11 +1,12 @@
 import 'server-only'
-import { UnprocessableError } from '@/lib/api/errors'
-import { callOperation, checkedInput, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
+import { ApiError, UnprocessableError } from '@/lib/api/errors'
+import { callOperation, checkedInput, OperationInputError, type OperationResult, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
+import { annotationsOf, type AgentOperation, type ProposalEnd } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { applierOrigin, type AppliedProposal } from './applier-origin'
 import type { OperationPayload, ProposedChangeResult } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -58,16 +59,42 @@ function routeMessage(status: number, body: unknown): string {
   return `The operation failed (${status})`
 }
 
+/** The proposal stays open, so the person can accept it again. Never 409: that would say somebody decided it meanwhile. */
+export class ProposalWaitsError extends ApiError {
+  constructor(status: number, body: unknown) {
+    const { code, details } = (typeof body === 'object' && body !== null ? body : {}) as { code?: unknown; details?: unknown }
+    const reason = (details as { reason?: unknown } | null | undefined)?.reason
+    const named = [reason, code].find((one): one is string => typeof one === 'string')
+    super(status === 409 ? 503 : status, (named ?? 'PROPOSAL_WAITS').toUpperCase(), routeMessage(status, body), details)
+  }
+}
+
+export const takesWithout = (payload: OperationPayload): boolean => findOperation(payload.operation)?.takesWithout === true
+export const onlyAskerDecides = (payload: OperationPayload): boolean => findOperation(payload.operation)?.onlyAskerDecides === true
+
+export async function dismissOperation(payload: OperationPayload, session: AuthorizedSession): Promise<void> {
+  await findOperation(payload.operation)?.onDismissed?.(session, payload.input)
+}
+
+const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
+  op.endsProposal?.(result) ?? (result.ok ? { as: 'done' } : { as: 'failed', reason: routeMessage(result.status, result.body) })
+
 const failed = (label: string, reason: string): ProposedChangeResult[] => [{ label, ok: false, reason }]
 
-export async function applyOperation(payload: OperationPayload, context: AppliedProposal): Promise<ProposedChangeResult[]> {
+export async function applyOperation(
+  payload: OperationPayload,
+  context: AppliedProposal & { without?: readonly string[] }
+): Promise<ProposedChangeResult[]> {
   const label = payload.summary
   const found = usableOperation(payload.operation)
   if ('reason' in found) return failed(label, found.reason)
   try {
-    const input = withoutUnknownFields(found.op, checkedInput(found.op, payload.input))
+    const proposed = withoutUnknownFields(found.op, checkedInput(found.op, payload.input))
+    const input = found.op.takesWithout ? { ...proposed, body: { without: context.without ?? [] } } : proposed
     const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
-    return result.ok ? [{ label, ok: true }] : failed(label, routeMessage(result.status, result.body))
+    const end = endOf(found.op, result)
+    if (end.as === 'waiting') throw new ProposalWaitsError(result.status, result.body)
+    return end.as === 'done' ? [{ label, ok: true }] : failed(label, end.reason)
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)
     throw error

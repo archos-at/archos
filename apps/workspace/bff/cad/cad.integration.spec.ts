@@ -36,6 +36,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   let connection: typeof import('./connection-service')
   let connector: typeof import('./connector-service')
   let model: typeof import('./model-service')
+  let changing: typeof import('./change-service')
   let exports: typeof import('./export-service')
   let sweep: typeof import('./sweep')
   let calls: typeof import('./call-repository')
@@ -88,12 +89,12 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   }
 
   const completed = (result: Record<string, unknown>): CadResult => ({ outcome: 'completed', result })
-  const change = { title: 'Türen EG auf EI2 30-C', properties: [{ guid: DOOR, property: 'Brandschutz/Feuerwiderstand', value: 'EI2 30-C' }], steps: [] }
+  const change = { title: 'Türen EG auf EI2 30-C', properties: [{ guid: DOOR, property: 'Brandschutz/Feuerwiderstand', value: 'EI2 30-C' }], steps: [], leftOut: [], replaces: [] }
   const row = { guid: DOOR, type: 'Door', elementId: 'T-01', story: 0, action: 'set', field: 'Brandschutz/Feuerwiderstand', before: null, after: 'EI2 30-C' }
 
   async function previewed(machine: Awaited<ReturnType<typeof machineOf>>) {
     const [preview] = await Promise.all([
-      model.previewChange(ANNA, projectId, change),
+      changing.previewChange(ANNA, projectId, change),
       machine.work(() => completed({ basis: BASIS, changes: [row], unchanged: 0 })),
     ])
     return preview
@@ -107,6 +108,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     connection = await import('./connection-service')
     connector = await import('./connector-service')
     model = await import('./model-service')
+    changing = await import('./change-service')
     exports = await import('./export-service')
     sweep = await import('./sweep')
     calls = await import('./call-repository')
@@ -193,14 +195,14 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(preview).toMatchObject({ status: 'previewed', changes: [{ after: 'EI2 30-C' }] })
 
     const [first, second, call] = await Promise.all([
-      model.applyChange(ANNA, projectId, preview.id),
-      model.applyChange(ANNA, projectId, preview.id),
+      changing.applyChange(ANNA, projectId, preview.id),
+      changing.applyChange(ANNA, projectId, preview.id),
       machine.work(() => completed({ changes: [row], verified: 1, unverified: 0, undoName: 'Türen' })),
     ])
     expect(call).toMatchObject({ kind: 'apply', input: { basis: BASIS, title: change.title } })
     expect([first.status, second.status].sort()).toContain('applied')
     expect((await machine.sync()).call).toBeNull()
-    expect(await model.applyChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applied', outcome: { verified: 1, undoName: 'Türen' } })
+    expect(await changing.applyChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applied', outcome: { verified: 1, undoName: 'Türen' } })
   })
 
   it('says a drifted change was refused and wrote nothing', async () => {
@@ -208,17 +210,19 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     await connection.linkModel(ANNA, projectId, KEY)
     const preview = await previewed(machine)
     const [settled] = await Promise.all([
-      model.applyChange(ANNA, projectId, preview.id),
-      machine.work(() => ({ outcome: 'failed', error: { code: 'drift', message: '1 value changed.', changed: 'none' } })),
+      changing.applyChange(ANNA, projectId, preview.id),
+      machine.work(() => ({ outcome: 'failed', error: { code: 'drift', message: '1 value changed.', changed: 'none' } })).then(() =>
+        machine.work(() => completed({ basis: KEY, changes: [{ ...row, before: 'EI 30' }], unchanged: 0 }))
+      ),
     ])
-    expect(settled).toMatchObject({ status: 'refused', outcome: { error: { code: 'drift' } } })
+    expect(settled).toMatchObject({ status: 'refused', outcome: { error: { code: 'drift' }, conflicts: [{ elementId: 'T-01', now: 'EI 30' }] } })
   })
 
   it('calls an apply unknown when the machine lost it, and never sends it again', async () => {
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY)
     const preview = await previewed(machine)
-    const applying = model.applyChange(ANNA, projectId, preview.id)
+    const applying = changing.applyChange(ANNA, projectId, preview.id)
     const { call } = await machine.sync({ waitSeconds: 10 })
     expect(call?.kind).toBe('apply')
     await execute(ANNA, sql`UPDATE cad_calls SET started_at = now() - interval '1 minute'`)
@@ -285,11 +289,11 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY)
     const preview = await previewed(machine)
-    const applying = model.applyChange(ANNA, projectId, preview.id)
+    const applying = expect(changing.applyChange(ANNA, projectId, preview.id)).rejects.toMatchObject({ status: 503, details: { changed: 'none' } })
     await vi.waitFor(async () => expect(await execute(ANNA, sql`SELECT id FROM cad_calls`)).toHaveLength(1))
     const { devices } = await connection.getConnection(ANNA)
     await connection.disconnectDevice(ANNA, devices[0].id)
-    expect(await model.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'previewed' })
+    expect(await changing.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'previewed' })
     await applying
   })
 
@@ -324,10 +328,10 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY)
     const preview = await previewed(machine)
-    const applying = model.applyChange(ANNA, projectId, preview.id)
+    const applying = changing.applyChange(ANNA, projectId, preview.id)
     expect((await machine.sync({ waitSeconds: 10 })).call?.kind).toBe('apply')
     await sweep.sweepCadCalls()
-    expect(await model.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applying' })
+    expect(await changing.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applying' })
     await age(600)
     await sweep.sweepCadCalls()
     expect(await applying).toMatchObject({ status: 'unknown' })
@@ -340,8 +344,8 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       await connection.linkModel(ANNA, projectId, KEY)
       const preview = await previewed(machine)
       const { devices } = await connection.getConnection(ANNA)
-      await Promise.allSettled([model.applyChange(ANNA, projectId, preview.id), connection.disconnectDevice(ANNA, devices[0].id)])
-      expect((await model.getChange(ANNA, projectId, preview.id)).status).toBe('previewed')
+      await Promise.allSettled([changing.applyChange(ANNA, projectId, preview.id), connection.disconnectDevice(ANNA, devices[0].id)])
+      expect((await changing.getChange(ANNA, projectId, preview.id)).status).toBe('previewed')
     }
   })
 

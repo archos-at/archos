@@ -2514,6 +2514,13 @@
       "when": 1797576180000,
       "tag": "0358_cad_connection",
       "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1797576240000,
+      "tag": "0359_cad_change_decisions",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ run          bff/bim/extraction-repository.integration.spec.ts
 run          bff/bim/model-shelf.integration.spec.ts
 run          bff/bim/model-kinds-repository.integration.spec.ts
 run          bff/cad/cad.integration.spec.ts
+run          bff/cad/change-approval.integration.spec.ts
 run          bff/projects/memory-service.integration.spec.ts
 run          bff/projects/memory-restricted.integration.spec.ts
 run          bff/personal-memory/personal-memory.integration.spec.ts

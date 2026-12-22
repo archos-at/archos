@@ -35,6 +35,15 @@ const change = (over: Partial<CadChangeView> = {}): CadChangeView => ({
   outcome: null,
   createdAt: '2026-12-22T10:00:00Z',
   finishedAt: null,
+  picture: null,
+  rehearsed: true,
+  reason: null,
+  leftOut: [],
+  leftOutByPerson: [],
+  revertible: false,
+  revertOf: null,
+  revertedBy: null,
+  supersededBy: null,
   ...over,
 })
 

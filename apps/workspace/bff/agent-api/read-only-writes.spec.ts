@@ -10,6 +10,7 @@ const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
   'cad-show': 'showInModel paints or selects elements on the person’s own screen; the model is not changed, and its queue row goes with the answer.',
   'cad-check':
     'exportModel judges a temporary export and keeps the person’s own copy of the report, which no other member can read. It answers with the model’s content, so the read gate must judge it.',
+  'cad-change-withdraw': 'withdrawChange closes the asker’s own preview that nobody applied; the model is not touched, and the agent’s own offer goes with it.',
   'cad-change-preview':
     'previewChange has the CAD program run the change and roll it back, and keeps the person’s own copy of that answer. Model and project stay as they are, and it answers with the model’s content, so the read gate must judge it.',
   'bim-model-query': 'queryAccessibleModel answers a query over the stored model; the POST carries the query.',

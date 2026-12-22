@@ -4,8 +4,18 @@ import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { cadCalls, cadChanges, cadDevices, cadInstances, type CadCall, type CadDevice } from '@/lib/db/schema/cad'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
+import { awaitsDecision } from './change-repository'
 import type { CadOwner } from './live'
-import { cadAppliedSchema, type CadCallError, type CadCallKind, type CadCallPurpose, type CadResult, type CadWorkDone } from './wire'
+import {
+  cadAppliedSchema,
+  type CadCallError,
+  type CadCallKind,
+  type CadCallPurpose,
+  type CadChangeOutcome,
+  type CadChangeRow,
+  type CadResult,
+  type CadWorkDone,
+} from './wire'
 
 const callsOf = (owner: CadOwner) => and(eq(cadCalls.organizationId, owner.organizationId), eq(cadCalls.userId, owner.userId))
 const ownerOf = (device: Pick<CadDevice, 'organizationId' | 'userId'>): CadOwner => ({
@@ -23,11 +33,23 @@ export interface NewCall {
   kind: CadCallKind
   input: unknown
   purpose: CadCallPurpose | null
+  leftOutRows?: CadChangeRow[]
   deadlineAt: Date
 }
 
+const LIVE_REVERT = ['applying', 'applied'] as const
+
+async function isTakenBack(tx: DbTransaction, owner: CadOwner, changeId: string): Promise<boolean> {
+  await tx.select({ id: cadChanges.id }).from(cadChanges).where(eq(cadChanges.id, changeId)).for('update')
+  const live = await tx
+    .select({ id: cadChanges.id })
+    .from(cadChanges)
+    .where(and(eq(cadChanges.revertOf, changeId), eq(cadChanges.userId, owner.userId), inArray(cadChanges.status, [...LIVE_REVERT])))
+  return live.length > 0
+}
+
 /** A change's own row turns to `applying` with its call, so no second apply of it can be asked for. */
-export async function insertCall(owner: CadOwner, call: NewCall, maxWaiting: number): Promise<CadCall | 'too_many' | 'change_taken' | 'no_device'> {
+export async function insertCall(owner: CadOwner, { leftOutRows = [], ...call }: NewCall, maxWaiting: number): Promise<CadCall | 'too_many' | 'change_taken' | 'no_device'> {
   return withTenant(owner, () =>
     getDb().transaction(async (tx) => {
       await lockQueue(tx, call.deviceId)
@@ -39,10 +61,11 @@ export async function insertCall(owner: CadOwner, call: NewCall, maxWaiting: num
         .where(and(callsOf(owner), eq(cadCalls.deviceId, call.deviceId), eq(cadCalls.status, 'queued'), gt(cadCalls.deadlineAt, new Date())))
       if (Number(waiting?.n ?? 0) >= maxWaiting) return 'too_many' as const
       if (call.purpose?.use === 'change') {
+        if (call.purpose.revertOf && (await isTakenBack(tx, owner, call.purpose.revertOf))) return 'change_taken' as const
         const taken = await tx
           .update(cadChanges)
-          .set({ status: 'applying', decidedAt: new Date() })
-          .where(and(eq(cadChanges.id, call.purpose.changeId), eq(cadChanges.userId, owner.userId), eq(cadChanges.status, 'previewed')))
+          .set({ status: 'applying', decidedAt: new Date(), outcome: null, leftOutRows })
+          .where(and(eq(cadChanges.id, call.purpose.changeId), eq(cadChanges.userId, owner.userId), awaitsDecision()))
           .returning({ id: cadChanges.id })
         if (taken.length === 0) return 'change_taken' as const
       }
@@ -93,6 +116,22 @@ export async function returnUndelivered(device: CadDevice, callId: string): Prom
   )
 }
 
+const applyingChange = (owner: CadOwner, changeId: string) =>
+  and(eq(cadChanges.id, changeId), eq(cadChanges.userId, owner.userId), eq(cadChanges.status, 'applying'))
+
+const reopened = (now: Date, outcome: CadChangeOutcome) => ({
+  status: sql`CASE WHEN ${cadChanges.revertOf} IS NULL THEN 'previewed' ELSE 'refused' END`,
+  decidedAt: sql`CASE WHEN ${cadChanges.revertOf} IS NULL THEN NULL ELSE ${cadChanges.decidedAt} END`,
+  finishedAt: sql`CASE WHEN ${cadChanges.revertOf} IS NULL THEN NULL ELSE ${now.toISOString()}::timestamptz END`,
+  leftOutRows: [],
+  outcome,
+})
+const NOT_REACHED: CadChangeOutcome = {
+  error: { code: 'unavailable', message: 'The CAD program did not take the change. Nothing was changed.', changed: 'none' },
+}
+const TRY_AGAIN_ERRORS: readonly CadCallError['code'][] = ['unavailable', 'timeout', 'archicad']
+const mayTryAgain = (error: CadCallError): boolean => error.changed === 'none' && TRY_AGAIN_ERRORS.includes(error.code)
+
 async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string, result: CadResult, now: Date): Promise<void> {
   const applied = result.outcome === 'completed' ? cadAppliedSchema.safeParse(result.result) : null
   const error: CadCallError | null =
@@ -101,18 +140,22 @@ async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string
       : applied?.success
         ? null
         : { code: 'internal', message: 'The answer about the change could not be read.', changed: 'unknown' }
-  const outcome = applied?.success
-    ? { verified: applied.data.verified, unverified: applied.data.unverified, undoName: applied.data.undoName }
-    : { error: error ?? undefined }
+  if (error && mayTryAgain(error)) {
+    await tx.update(cadChanges).set(reopened(now, { error })).where(applyingChange(owner, changeId))
+    return
+  }
+  const { changes: rows = [], inverse, ...measured } = applied?.success ? applied.data : {}
+  const outcome: CadChangeOutcome = error ? { error } : measured
   await tx
     .update(cadChanges)
     .set({
       status: error === null || error.changed === 'all' ? 'applied' : error.changed === 'none' ? 'refused' : 'unknown',
       outcome,
-      ...(applied?.success && applied.data.changes.length > 0 ? { changes: applied.data.changes } : {}),
+      ...(rows.length > 0 ? { changes: rows } : {}),
+      inverseSteps: inverse ?? null,
       finishedAt: now,
     })
-    .where(and(eq(cadChanges.id, changeId), eq(cadChanges.userId, owner.userId), eq(cadChanges.status, 'applying')))
+    .where(applyingChange(owner, changeId))
 }
 
 export async function finishCall(device: CadDevice, callId: string, result: CadResult, now: Date): Promise<CadCall | null> {
@@ -214,8 +257,8 @@ export async function withdrawQueuedCall(owner: CadOwner, callId: string): Promi
       if (row?.purpose?.use === 'change') {
         await tx
           .update(cadChanges)
-          .set({ status: 'previewed', decidedAt: null })
-          .where(and(eq(cadChanges.id, row.purpose.changeId), eq(cadChanges.userId, owner.userId), eq(cadChanges.status, 'applying')))
+          .set(reopened(new Date(), NOT_REACHED))
+          .where(applyingChange(owner, row.purpose.changeId))
       }
       return row ?? null
     })
@@ -240,6 +283,9 @@ export interface Released {
   files: { callId: string; fileId: string }[]
 }
 
+export const changesOfPurpose = ({ changeId, projectId, revertOf }: Extract<CadCallPurpose, { use: 'change' }>): Released['changes'] =>
+  [changeId, revertOf].flatMap((id) => (id ? [{ changeId: id, projectId }] : []))
+
 async function release(tx: DbTransaction, owner: CadOwner, which: SQL | undefined, now: Date): Promise<Released> {
   const gone = await tx.delete(cadCalls).where(and(callsOf(owner), which, isNull(cadCalls.fileId))).returning()
   const holding = await tx
@@ -251,14 +297,14 @@ async function release(tx: DbTransaction, owner: CadOwner, which: SQL | undefine
     if (purpose?.use !== 'change') continue
     const settled =
       status === 'queued'
-        ? ({ status: 'previewed', decidedAt: null } as const)
+        ? reopened(now, NOT_REACHED)
         : ({ status: 'unknown', finishedAt: now, outcome: { error: lostError('apply') } } as const)
     const moved = await tx
       .update(cadChanges)
       .set(settled)
-      .where(and(eq(cadChanges.id, purpose.changeId), eq(cadChanges.userId, owner.userId), eq(cadChanges.status, 'applying')))
+      .where(applyingChange(owner, purpose.changeId))
       .returning({ id: cadChanges.id })
-    if (moved.length > 0) changes.push({ changeId: purpose.changeId, projectId: purpose.projectId })
+    if (moved.length > 0) changes.push(...changesOfPurpose(purpose))
   }
   return { changes, files: holding.flatMap(({ callId, fileId }) => (fileId ? [{ callId, fileId }] : [])) }
 }

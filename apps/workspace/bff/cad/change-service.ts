@@ -1,0 +1,363 @@
+import 'server-only'
+import { requirePersonDecision } from '@/lib/agent-api/person-decision'
+import { actingTurn } from '@/lib/agent-api/acting-session'
+import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { CadChange } from '@/lib/db/schema/cad'
+import { withdrawOperationProposals } from '@/lib/proposals/service'
+import { ask, awaitCall, modelOf, personOf, place } from './ask'
+import { withdrawQueuedCall } from './call-repository'
+import {
+  closePreview,
+  dropUnsent,
+  findChange,
+  findChanges,
+  insertChange,
+  latestReverts,
+  saveOutcome,
+  settleUnsent,
+  standsAsRevert,
+} from './change-repository'
+import { conflictsOf, differenceOf, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
+import { editedSince, elementsToRemember, inverseOf, stepsNow, undoStepsFor, type ElementStates, type Inverse } from './change-undo'
+import { requireCadProject } from './connection-service'
+import { listLiveModels, type LiveModel } from './device-repository'
+import {
+  callFailure,
+  alreadyDecided,
+  changeDismissed,
+  changeSuperseded,
+  changeWithdrawn,
+  editedMeanwhile,
+  noAnswer,
+  notInPreview,
+  notRevertible,
+  nothingLeft,
+  nothingToReplace,
+  otherModelOpen,
+  tiedTogether,
+} from './errors'
+import { tellPerson, type CadOwner } from './live'
+import { pictureOf } from './picture'
+import { releaseCalls } from './sweep'
+import { changeView } from './views'
+import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView } from './wire'
+
+export const APPLY_OPERATION = 'cad-change-apply'
+
+const REHEARSE_MS = 90_000
+const READ_MS = 45_000
+const APPLY_MS = 180_000
+const DECISION_WAIT_MS = 100_000
+const LEAST_WAIT_MS = 10_000
+const EXPLAIN_MS = 20_000
+const ELEMENTS_PER_READ = 200
+const MOST_ELEMENTS_REMEMBERED = 1_000
+
+const timeLeft = (endsAt: number, most = Number.POSITIVE_INFINITY): number => Math.min(most, Math.max(LEAST_WAIT_MS, endsAt - Date.now()))
+
+async function rehearse(owner: CadOwner, model: LiveModel, input: CadChangeInput, timeoutMs: number, signal?: AbortSignal) {
+  const rehearsal = cadRehearsalSchema.safeParse(await ask(owner, model, { kind: 'rehearse', input, timeoutMs }, signal))
+  if (!rehearsal.success) throw new UpstreamError('The CAD program sent a preview that could not be read.')
+  const { plan, composites, ...answer } = rehearsal.data
+  return { ...answer, picture: pictureOf({ plan, composites }) }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+async function readStates(owner: CadOwner, model: LiveModel, guids: readonly string[], timeoutMs: number, signal?: AbortSignal): Promise<ElementStates> {
+  const states = new Map<string, Record<string, unknown>>()
+  for (let start = 0; start < guids.length; start += ELEMENTS_PER_READ) {
+    const asked = guids.slice(start, start + ELEMENTS_PER_READ)
+    const params = { elements: asked.map((guid) => ({ elementId: { guid } })), fields: ['id', 'floorIndex', 'layerIndex', 'drawIndex', 'details'] }
+    const input = { name: 'elements_get_details_of_elements', params, pageToken: null }
+    const { answer } = await ask(owner, model, { kind: 'call', input, timeoutMs }, signal)
+    const found: unknown[] = isRecord(answer) && Array.isArray(answer.detailsOfElements) ? answer.detailsOfElements : []
+    if (found.length !== asked.length) throw new UpstreamError('The CAD program described other elements than it was asked about.')
+    asked.forEach((guid, at) => {
+      const state = found[at]
+      if (isRecord(state)) states.set(guidKey(guid), state)
+    })
+  }
+  return states
+}
+
+async function rememberFormer(owner: CadOwner, model: LiveModel, { steps }: CadChangeInput, signal?: AbortSignal): Promise<CadChangeInput['steps'] | null> {
+  const guids = elementsToRemember(steps)
+  if (!guids || guids.length > MOST_ELEMENTS_REMEMBERED) return null
+  if (guids.length === 0) return []
+  try {
+    return undoStepsFor(steps, await readStates(owner, model, guids, READ_MS, signal))
+  } catch (error) {
+    if (error instanceof ApiError) return null
+    throw error
+  }
+}
+
+const tellChange = (owner: CadOwner, { id, projectId }: Pick<CadChange, 'id' | 'projectId'>) =>
+  tellPerson(owner, { kind: 'cad.change', projectId, changeId: id })
+
+const withdrawProposalsOf = (owner: CadOwner, changeIds: readonly string[]): Promise<void> =>
+  withdrawOperationProposals(owner, { operation: APPLY_OPERATION, param: 'changeId', values: changeIds })
+
+const WRITTEN: readonly CadChange['status'][] = ['applying', 'applied', 'unknown']
+
+async function requireReplaceable(owner: CadOwner, projectId: string, replaces: readonly string[]): Promise<void> {
+  const found = await findChanges(owner, projectId, replaces)
+  const known = guidSet(found.map((change) => change.id))
+  const missing = replaces.filter((id) => !known.has(guidKey(id)))
+  if (missing.length > 0) throw nothingToReplace(missing)
+  const written = found.find((change) => WRITTEN.includes(change.status))
+  if (written) throw alreadyDecided(written.title)
+}
+
+export async function previewChange(
+  session: AuthorizedSession,
+  projectId: string,
+  { projectKey, reason, leftOut, replaces, ...input }: CadChangeProposal & { projectKey?: string },
+  signal?: AbortSignal
+): Promise<CadChangeView> {
+  await requireCadProject(session, projectId, 'project:edit')
+  const owner = personOf(session)
+  await requireReplaceable(owner, projectId, replaces)
+  const model = await modelOf(owner, projectId, projectKey)
+  const { basis, changes, picture, rehearsed } = await rehearse(owner, model, input, REHEARSE_MS, signal)
+  const { change, superseded } = await insertChange(owner, {
+    projectId,
+    projectKey: model.instance.projectKey,
+    cadProjectName: model.instance.projectName,
+    input,
+    basis,
+    changes,
+    picture,
+    rehearsed,
+    undoSteps: rehearsed && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
+    reason: reason ?? null,
+    leftOut,
+    conversationId: actingTurn()?.conversationId ?? null,
+  }, replaces)
+  await withdrawProposalsOf(owner, superseded)
+  for (const id of [...superseded, change.id]) await tellChange(owner, { id, projectId })
+  return changeView(change)
+}
+
+async function changeOf(owner: CadOwner, projectId: string, changeId: string): Promise<CadChange> {
+  const change = await findChange(owner, projectId, changeId)
+  if (!change) throw new NotFoundError('Change not found')
+  return change
+}
+
+async function viewOf(owner: CadOwner, change: CadChange): Promise<CadChangeView> {
+  return changeView(change, (await latestReverts(owner, [change.id])).get(change.id))
+}
+
+export async function getChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
+  await requireCadProject(session, projectId, 'project:view')
+  const owner = personOf(session)
+  return viewOf(owner, await changeOf(owner, projectId, changeId))
+}
+
+async function modelOfChange(owner: CadOwner, change: CadChange): Promise<LiveModel> {
+  const models = await listLiveModels(owner, new Date())
+  const isOpen = models.some((model) => model.instance.projectKey === change.projectKey && model.linkedProjectId === change.projectId)
+  if (!isOpen) {
+    const others = models.filter((model) => model.instance.projectKey !== change.projectKey)
+    throw otherModelOpen(change.cadProjectName, [...new Set(others.map((model) => model.instance.projectName))])
+  }
+  return modelOf(owner, change.projectId, change.projectKey)
+}
+
+interface Writing {
+  input: CadChangeInput
+  basis: string
+  leftOutRows: CadChangeRow[]
+}
+
+async function write(owner: CadOwner, model: LiveModel, change: CadChange, { input, basis, leftOutRows }: Writing, endsAt: number): Promise<void> {
+  const revertOf = change.revertOf ?? undefined
+  const announce = async () => {
+    for (const id of [change.id, revertOf]) if (id) await tellChange(owner, { id, projectId: change.projectId })
+  }
+  const call = await place(owner, model, {
+    kind: 'apply',
+    input: { ...input, basis },
+    purpose: { use: 'change', changeId: change.id, projectId: change.projectId, ...(revertOf ? { revertOf } : {}) },
+    leftOutRows,
+    timeoutMs: APPLY_MS,
+  })
+  if (call === 'change_taken') return
+  await announce()
+  const finished = await awaitCall(owner, call.id, timeLeft(endsAt))
+  if (finished || !(await withdrawQueuedCall(owner, call.id))) return
+  await announce()
+  throw noAnswer()
+}
+
+const drifted = (names: string): CadCallError => ({
+  code: 'drift',
+  message: `The model changed since the preview${names ? `: ${names}` : ''}. Nothing was changed.`,
+  changed: 'none',
+})
+
+/** Rows that say an element is modified and not which value: they cannot show that it changed since. */
+const saysNoValue = (row: CadChangeRow): boolean => row.action === 'modify' && row.field === null
+
+/** The rest of the change after the person took elements out, rehearsed anew. Null when the model changed since the preview. */
+async function selectionOf(owner: CadOwner, model: LiveModel, change: CadChange, without: readonly string[], endsAt: number): Promise<Writing | null> {
+  const guids = guidSet(without)
+  const leftOutRows = change.changes.filter((row) => isTouched(row, guids))
+  const previewed = guidSet(change.changes.flatMap((row) => row.guid ?? []))
+  const strangers = [...guids].filter((guid) => !previewed.has(guid))
+  if (strangers.length > 0) throw notInPreview(strangers)
+  const seen = change.changes.filter((row) => !isTouched(row, guids))
+  if (seen.length === 0) throw nothingLeft()
+  const input = withoutElements(change.input, guids)
+  if (input === 'inseparable') throw tiedTogether('', [])
+  if (seen.some(saysNoValue)) {
+    const whole = await rehearse(owner, model, change.input, timeLeft(endsAt, REHEARSE_MS))
+    if (whole.basis !== change.basis) return refuseDrifted(owner, change, conflictsOf(differenceOf(change.changes, whole.changes)), leftOutRows)
+  }
+  const rest = await rehearse(owner, model, input, timeLeft(endsAt, REHEARSE_MS))
+  const difference = differenceOf(seen, rest.changes)
+  if (difference.gone.length + difference.fresh.length === 0) return { input, basis: rest.basis, leftOutRows }
+  const conflicts = conflictsOf(difference)
+  if (isTiedTogether(difference, input, guids)) throw tiedTogether(namesOf(conflicts), conflicts)
+  return refuseDrifted(owner, change, conflicts, leftOutRows)
+}
+
+async function refuseDrifted(owner: CadOwner, change: CadChange, conflicts: ReturnType<typeof conflictsOf>, leftOutRows: CadChangeRow[]): Promise<null> {
+  await settleUnsent(owner, change.id, { status: 'refused', outcome: { error: drifted(namesOf(conflicts)), conflicts }, leftOutRows })
+  await tellChange(owner, change)
+  return null
+}
+
+/** The machine only says that something changed. Rehearsing once more says what; failing at it costs the names, nothing else. */
+async function explainDrift(owner: CadOwner, model: LiveModel, change: CadChange, { input, leftOutRows }: Writing, endsAt: number): Promise<void> {
+  const leftOut = guidSet(leftOutRows.flatMap((row) => row.guid ?? []))
+  const seen = change.changes.filter((row) => !isTouched(row, leftOut))
+  try {
+    const now = await rehearse(owner, model, input, timeLeft(endsAt, EXPLAIN_MS))
+    const conflicts = conflictsOf(differenceOf(seen, now.changes))
+    if (conflicts.length === 0) return
+    await saveOutcome(owner, change.id, { error: drifted(namesOf(conflicts)), conflicts })
+    await tellChange(owner, change)
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+  }
+}
+
+function requireOpen(change: CadChange): void {
+  if (change.supersededBy) throw changeSuperseded(change.supersededBy)
+  if (change.dismissedAt) throw changeDismissed()
+  if (change.withdrawnAt) throw changeWithdrawn()
+}
+
+export async function applyChange(
+  session: AuthorizedSession,
+  projectId: string,
+  changeId: string,
+  { without }: CadApplyRequest = { without: [] }
+): Promise<CadChangeView> {
+  requirePersonDecision('applying a change to the open model')
+  await requireCadProject(session, projectId, 'project:edit')
+  const owner = personOf(session)
+  const endsAt = Date.now() + DECISION_WAIT_MS
+  await releaseCalls(owner, new Date())
+  const change = await changeOf(owner, projectId, changeId)
+  if (change.status !== 'previewed') return viewOf(owner, change)
+  requireOpen(change)
+  const model = await modelOfChange(owner, change)
+  const writing =
+    without.length > 0 ? await selectionOf(owner, model, change, without, endsAt) : { input: change.input, basis: change.basis, leftOutRows: [] }
+  if (writing) await write(owner, model, change, writing, endsAt)
+  const settled = await changeOf(owner, projectId, changeId)
+  if (settled.status === 'previewed') {
+    requireOpen(settled)
+    if (settled.outcome?.error) throw callFailure(settled.outcome.error)
+  }
+  if (writing && settled.outcome?.error?.code === 'drift' && !settled.outcome.conflicts) await explainDrift(owner, model, change, writing, endsAt)
+  return getChange(session, projectId, changeId)
+}
+
+async function requireUntouched(
+  owner: CadOwner,
+  model: LiveModel,
+  change: CadChange,
+  inverse: Inverse,
+  wouldChange: readonly CadChangeRow[],
+  endsAt: number
+): Promise<{ alreadyFormer: boolean }> {
+  const guids = elementsToRemember(inverse.undo) ?? []
+  const now = stepsNow(inverse.applied, inverse.undo, await readStates(owner, model, guids, timeLeft(endsAt, READ_MS)))
+  const conflicts = editedSince(change, inverse, wouldChange, now)
+  if (conflicts.length > 0) throw editedMeanwhile(namesOf(conflicts), conflicts)
+  return { alreadyFormer: now.allFormer && inverse.created.length === 0 && !wouldChange.some((row) => row.action === 'set') }
+}
+
+export async function revertChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
+  requirePersonDecision('taking back a change in the open model')
+  await requireCadProject(session, projectId, 'project:edit')
+  const owner = personOf(session)
+  const endsAt = Date.now() + DECISION_WAIT_MS
+  await releaseCalls(owner, new Date())
+  const change = await changeOf(owner, projectId, changeId)
+  const standing = await standingRevert(owner, changeId)
+  if (standing) return changeView(standing)
+  if (change.status !== 'applied' || change.revertOf) throw notRevertible('not_applied')
+  const inverse = inverseOf(change)
+  if (typeof inverse === 'string') throw notRevertible(inverse)
+  const model = await modelOfChange(owner, change)
+  const { basis, changes, picture, rehearsed } = await rehearse(owner, model, inverse.input, timeLeft(endsAt, REHEARSE_MS))
+  const { alreadyFormer } = await requireUntouched(owner, model, change, inverse, changes, endsAt)
+  const { change: revert } = await insertChange(owner, {
+    projectId,
+    projectKey: change.projectKey,
+    cadProjectName: change.cadProjectName,
+    input: inverse.input,
+    basis,
+    changes: alreadyFormer ? [] : changes,
+    picture,
+    rehearsed,
+    conversationId: change.conversationId,
+    revertOf: change.id,
+  })
+  if (alreadyFormer) {
+    await settleUnsent(owner, revert.id, { status: 'applied', outcome: { verified: 0, unverified: 0, alsoChanged: [] } })
+    for (const id of [revert.id, change.id]) await tellChange(owner, { id, projectId })
+    return getChange(session, projectId, revert.id)
+  }
+  try {
+    await write(owner, model, revert, { input: inverse.input, basis, leftOutRows: [] }, endsAt)
+  } catch (error) {
+    await dropUnsent(owner, revert.id)
+    throw error
+  }
+  const settled = await changeOf(owner, projectId, revert.id)
+  if (settled.status !== 'previewed') return changeView(settled)
+  await dropUnsent(owner, revert.id)
+  const other = await standingRevert(owner, changeId)
+  if (!other) throw noAnswer()
+  return changeView(other)
+}
+
+async function standingRevert(owner: CadOwner, changeId: string): Promise<CadChange | null> {
+  const latest = (await latestReverts(owner, [changeId])).get(changeId)
+  return standsAsRevert(latest) ? latest : null
+}
+
+export async function dismissChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<void> {
+  const owner = personOf(session)
+  if (await closePreview(owner, projectId, changeId, 'dismissedAt')) await tellChange(owner, { id: changeId, projectId })
+}
+
+export async function withdrawChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
+  await requireCadProject(session, projectId, 'project:edit')
+  const owner = personOf(session)
+  if (await closePreview(owner, projectId, changeId, 'withdrawnAt')) {
+    await withdrawProposalsOf(owner, [changeId])
+    await tellChange(owner, { id: changeId, projectId })
+  }
+  const change = await changeOf(owner, projectId, changeId)
+  if (WRITTEN.includes(change.status)) throw alreadyDecided(change.title)
+  return viewOf(owner, change)
+}
