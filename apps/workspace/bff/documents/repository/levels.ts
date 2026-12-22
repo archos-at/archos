@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -9,6 +9,7 @@ import { type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
+import { nameKey } from '@/lib/search/query-syntax'
 import { boundListLimit, cursorCreatedAtColumn, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 
 export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 'includeArchived' | 'hiddenFolderIds' | 'reader'>
@@ -58,16 +59,16 @@ export function afterDocumentLevelCursor(cursor: DocumentLevelCursor): SQL {
   return sql`(${past} OR (${key} = ${bound} AND ${documents.id} > ${cursor.id}::uuid))`
 }
 
-const NAME_BREAKS = /[\s_.-]+/g
-
-const spokenName = (name: SQL): SQL => sql`regexp_replace(fold_german(${name}), '[[:space:]_.-]+', ' ', 'g')`
+export const nameWordsOf = (name: SQL | AnyColumn): SQL =>
+  sql`regexp_replace(fold_german(${name}), '[[:space:]_.-]+', ' ', 'g')`
 
 export function nameContains(q: string | undefined): SQL | undefined {
-  const needle = (q ?? '').replace(NAME_BREAKS, ' ').trim()
-  if (needle === '') return q?.trim() ? sql`false` : undefined
+  if ((q?.trim() ?? '') === '') return undefined
+  const needle = nameKey(q ?? '')
+  if (needle === '') return sql`false`
   return or(
-    sql`strpos(${spokenName(sql`${documents.filename}`)}, fold_german(${needle})) > 0`,
-    sql`strpos(${spokenName(sql`coalesce(${documents.displayName}, '')`)}, fold_german(${needle})) > 0`,
+    sql`strpos(${nameWordsOf(documents.filename)}, ${needle}) > 0`,
+    sql`strpos(${nameWordsOf(sql`coalesce(${documents.displayName}, '')`)}, ${needle}) > 0`,
   )
 }
 

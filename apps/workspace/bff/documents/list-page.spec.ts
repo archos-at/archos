@@ -329,16 +329,21 @@ describe('listDocumentLevelPage', () => {
     await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ folderId: undefined, q: 'Grundriss' }) })
     const { sql } = onlyQuery()
     expect(sql).not.toMatch(/"folder_id" (=|is null)/)
-    expect(sql).toMatch(/strpos\(regexp_replace\(fold_german\((?:"documents"\.)?"filename"\), [^)]+\), fold_german\(\$\d+\)\) > 0/)
-    expect(sql).toMatch(/strpos\(regexp_replace\(fold_german\(coalesce\((?:"documents"\.)?"display_name", ''\)\), [^)]+\), fold_german\(\$\d+\)\) > 0/)
+    expect(sql).toMatch(/strpos\(regexp_replace\(fold_german\((?:"documents"\.)?"filename"\), '\[\[:space:\]_\.-\]\+', ' ', 'g'\), \$\d+\) > 0/)
+    expect(sql).toMatch(/strpos\(regexp_replace\(fold_german\(coalesce\((?:"documents"\.)?"display_name", ''\)\), '\[\[:space:\]_\.-\]\+', ' ', 'g'\), \$\d+\) > 0/)
   })
 
-  it('folds the name and what was typed alike in SQL (Unicode form, umlaut spelling), with no wildcard', async () => {
+  it('folds the name and what was typed alike (Unicode form, umlaut spelling, separators as one space), with no wildcard', async () => {
     const decomposed = 'Übersicht'.normalize('NFD')
-    await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ q: `  ${decomposed} 50%_ ` }) })
+    await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ q: `  ${decomposed}_Plan-GF.50%_ ` }) })
     const { sql, params } = onlyQuery()
     expect(sql).not.toMatch(/ like /i)
-    expect(params).toEqual(expect.arrayContaining([`${decomposed} 50%`]))
+    expect(params).toEqual(expect.arrayContaining(['uebersicht plan gf 50%']))
+  })
+
+  it('finds nothing for a search of separators alone, as the browser does', async () => {
+    await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ q: ' _-. ' }) })
+    expect(onlyQuery().sql).toMatch(/\bfalse\b/)
   })
 
   it('orders by the shown name in natural order („Plan 2“ before „Plan 10“) and reads the cursor by the same name', async () => {
