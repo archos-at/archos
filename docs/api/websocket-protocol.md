@@ -41,9 +41,7 @@ ws://<host>/websocket?v=2&projectId=<uuid>&conversationId=<session_id>
   the one optional message type, `steer`, by its bare name; the
   client sends such a field only to a server whose hello names it (see
   "Client → server" below). Free strings: a hello naming one this
-  page does not know is still a hello. `accepts`, like
-  `RUN_FINISHED.result.reasoning_effort`, is sent only while
-  `WIRE_V2_ADDITIVE_FIELDS` is on, its default; `off` is the rollback
+  page does not know is still a hello
   ([chat-wire-v2.md](../design/chat-wire-v2.md#compatibility-additive-changes-are-safe)). It is the
   other half of the version gate: `4426` tells an old page it is old, `hello`
   tells a current page the server is current. A server that predates this wire
@@ -266,7 +264,7 @@ narration.
 | `confidence_pending` | `boolean` | `true` when the answer is graded after the terminal frame: no level is on it, and the `confidence` stage frame brings the level, its cap and `confidence_check` (ADR-0139, amendment of 2026-12-01). Off with `confidence_check_in_series`, which puts them on the terminal as before. Persisted into message provenance as `confidencePending`; the stored stage result lives in `stages.confidence`. |
 | `answer_confidence_version` | `1 \| 2` | Which rule computed `answer_confidence`: `2` a checked answer (ADR-0139; told apart from a stored per-sentence turn of ADR-0125 by `confidence_check`), `1` the answer-level floors. Absent when no level is surfaced. |
 | `lookup_found_nothing` | `boolean` (default `false`) | A search ran and found nothing; the answer is shown with a note that it rests on general knowledge. A `ruling` in that case is refused instead. |
-| `reasoning_effort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | The thinking level the answering call ran at, resolved server-side (`reasoning_settings.effort_of` on the turn's model: the asker's `user_message.reasoning_effort`, else the platform's level for the group, else the configured one). On a Stopped turn it is the level the asker stated. Not on the frame when `WIRE_V2_ADDITIVE_FIELDS` is set off, the rollback (the row keeps it). Absent when no answering call ran or the model sends no level. The client prefers it over the level it recorded when it asked, so an observer and a turn the asker never saw finish carry it too; "Gründlicher neu beantworten" steps up from it. Persisted into message metadata under the same key, restored as `provenance.reasoningEffort` (a `none` is not a dial level and is dropped there). |
+| `reasoning_effort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | The thinking level the answering call ran at, resolved server-side (`reasoning_settings.effort_of` on the turn's model: the asker's `user_message.reasoning_effort`, else the platform's level for the group, else the configured one). On a Stopped turn it is the level the asker stated. Absent when no answering call ran or the model sends no level. The client prefers it over the level it recorded when it asked, so an observer and a turn the asker never saw finish carry it too; "Gründlicher neu beantworten" steps up from it. Persisted into message metadata under the same key, restored as `provenance.reasoningEffort` (a `none` is not a dial level and is dropped there). |
 
 ```typescript
 /** One announced retrieval round, as the backend recorded it. */
@@ -678,11 +676,6 @@ sends `focus_document_id`, which the canvas tools act on when the model names
 no document. Both fields are on the turn's trace as `turn_surface`
 ([`langfuse.md`](../observability/langfuse.md)).
 
-Because `accepts` is itself withheld while `WIRE_V2_ADDITIVE_FIELDS` is
-off, a page sends neither field with that flag off. It is on by default; `off`
-is the rollback, and with it off a canvas question reaches the agent without its
-box and no reply lands in its thread.
-
 ### An element of the model (`focus_element`)
 
 „Fragen“ on an element picked in a model sends the next question with that
@@ -757,10 +750,6 @@ turn, not into a new one (`common/steering.py`, the steering research of
   canvas: the working card takes a note, and a frame drawn while the agent works is
   sent as the note's `focus_region`, its outline staged as a question's is.
 
-Like every optional entry, `steer` is in `accepts` only while
-`WIRE_V2_ADDITIVE_FIELDS` is on, its default; with it set off, the composer keeps its
-type-ahead behaviour and the canvas says the agent is busy.
-
 ### A turn an event woke (`trigger` / `if_idle`)
 
 Two `user_message` fields a turn carries when no person typed it: the BFF's
@@ -789,7 +778,7 @@ a server whose hello lists it (`user_message.trigger`, `user_message.if_idle`).
   headless socket, and `server.js` strips both from a browser's upgrade.
 - **Before sending,** read the hello: `accepts` must hold
   `user_message.trigger` and `user_message.if_idle`. A server without them
-  (or `WIRE_V2_ADDITIVE_FIELDS` set off) would supersede a typed turn; do not
+  would supersede a typed turn; do not
   send, retry later.
 - **The message.** `{"v":2,"type":"user_message","conversation_id":…,
   "message_id":uuid5(<reply id>),"text":<the reply, masked server-side>,
@@ -845,6 +834,4 @@ when there is none. The server stamps it as trace metadata `$posthog_session_id`
 when `TRACE_IDENTITY_ATTRIBUTES` is on and the value is a UUIDv7, so
 Langfuse's PostHog export can put the turn on the session's replay
 ([`langfuse.md`](../observability/langfuse.md#posthog-export)). A value that is
-not a UUIDv7 is dropped silently and the turn runs. Because `accepts` is itself
-withheld while `WIRE_V2_ADDITIVE_FIELDS` is off, the link flows only
-with that flag on, its default.
+not a UUIDv7 is dropped silently and the turn runs.

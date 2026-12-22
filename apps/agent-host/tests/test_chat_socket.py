@@ -337,7 +337,6 @@ async def test_any_other_wire_version_is_closed_4426(harness, query):
 
 async def test_the_first_frame_is_hello_before_any_client_message(harness, monkeypatch):
     monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "on")
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -1620,17 +1619,7 @@ def test_the_row_is_the_typed_result_in_wire_spelling():
     }
 
 
-async def test_the_hello_names_nothing_it_accepts_while_the_additive_fields_are_off(harness, monkeypatch):
-    monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "off")
-    sock = harness().connect()
-    await until(lambda: sock.frames)
-
-    assert sock.frames[0]["value"] == {"build": "abc1234"}
-
-
-async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch):
-    monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
+async def test_the_hello_names_the_canvas_fields(harness):
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -1640,12 +1629,7 @@ async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch
     assert "steer" in accepts
 
 
-@pytest.mark.parametrize(("flag", "sent"), [(None, True), ("off", False), ("on", True), ("1", True)])
-async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(persisted, monkeypatch, flag, sent):
-    if flag is None:
-        monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
-    else:
-        monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", flag)
+async def test_the_level_the_turn_ran_at_reaches_the_frame(persisted):
     published: list[dict] = []
 
     async def publish(_conversation_id: str, frame: dict) -> bool:
@@ -1656,7 +1640,7 @@ async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(pers
     await wire.send(RunFinishedBody(outcome="answered", result=_result(text="Fertig.", reasoning_effort="low")))
 
     [frame] = published
-    assert ("reasoning_effort" in frame["result"]) is sent
+    assert frame["result"]["reasoning_effort"] == "low"
     assert wire.replay() == published
 
 
