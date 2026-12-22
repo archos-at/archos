@@ -1,8 +1,13 @@
 import { z } from 'zod'
 import type { OperationName } from './index'
+import type { OperationInput } from '../dispatch'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 export const PROPOSAL_CARD_URI = 'ui://workspace/proposal-card'
+export const PLAN_COMPARE_URI = 'ui://workspace/plan-compare'
+export const ANSWER_EVIDENCE_URI = 'ui://workspace/answer-evidence'
+export const OPEN_POINTS_URI = 'ui://workspace/open-points'
+export const FILE_DROP_URI = 'ui://workspace/file-drop'
 
 export interface AppView {
   readonly uri: string
@@ -11,6 +16,8 @@ export interface AppView {
   readonly description: string
   readonly file: string
   readonly drawsResultOf: readonly OperationName[]
+  readonly toolNote: string
+  readonly sendsFilesToTheApp?: true
 }
 
 export const APP_VIEWS = [
@@ -19,13 +26,56 @@ export const APP_VIEWS = [
     name: 'proposal-card',
     title: PRODUCT_NAME + ' proposal',
     description:
-      PRODUCT_NAME + '’s card for one proposed change, drawn from the proposal-get result: what it would do, and Apply and Discard for the person.',
+      PRODUCT_NAME + '’s card for each proposed change, drawn from the proposal-get or proposal-list result: what it would do, and Apply and Discard for the person.',
     file: 'proposal-card.html',
-    drawsResultOf: ['proposal-get'],
+    drawsResultOf: ['proposal-get', 'proposal-list'],
+    toolNote: 'shows each proposal as ' + PRODUCT_NAME + '’s card, where the person applies or discards it.',
+  },
+  {
+    uri: PLAN_COMPARE_URI,
+    name: 'plan-compare',
+    title: 'Plan comparison',
+    description: 'Two revisions of a sheet laid over each other, drawn from the document-revision-compare result, with each change marked.',
+    file: 'plan-compare.html',
+    drawsResultOf: ['document-revision-compare'],
+    toolNote: 'lays both sheets over each other with the changes marked; the person swipes between them, zooms into a change and turns the page.',
+  },
+  {
+    uri: ANSWER_EVIDENCE_URI,
+    name: 'answer-evidence',
+    title: PRODUCT_NAME + ' answer: sources and drawings',
+    description:
+      'What an answer of ' + PRODUCT_NAME + ' rests on, drawn from the agent-ask-get result: its confidence, its sources with their pages, its diagrams and calculations.',
+    file: 'answer-evidence.html',
+    drawsResultOf: ['agent-ask-get'],
+    toolNote:
+      'shows the answer’s sources, confidence, diagrams and calculations. Wait for the answer with call-operation; call this tool once, after it is "completed".',
+  },
+  {
+    uri: OPEN_POINTS_URI,
+    name: 'open-points',
+    title: 'Open points',
+    description: 'A project’s open points, drawn from the project-annotation-list result, each with the decisions the person may take on it.',
+    file: 'open-points.html',
+    drawsResultOf: ['project-annotation-list'],
+    toolNote: 'shows the points as a list, where the person settles, accepts, dismisses or reopens each.',
+  },
+  {
+    uri: FILE_DROP_URI,
+    name: 'file-drop',
+    title: 'File into the project',
+    description: 'A project’s folders, drawn from the project-folder-list result, where the person drops files from their computer to file them.',
+    file: 'file-drop.html',
+    drawsResultOf: ['project-folder-list'],
+    toolNote: 'lets the person drop files from their own computer into one of the folders. Call it when they want to bring files in.',
+    sendsFilesToTheApp: true,
   },
 ] as const satisfies readonly AppView[]
 
-const proposalIdArgument = z.guid().describe('The proposal id, from the proposal-get result the card shows.')
+export type AppViewName = (typeof APP_VIEWS)[number]['name']
+
+const proposalIdArgument = z.guid().describe('The proposal id, from the result the card shows.')
+const documentIdArgument = z.guid().describe('The document id, from the result the view shows.')
 
 export interface AppTool {
   readonly name: string
@@ -34,7 +84,8 @@ export interface AppTool {
   readonly title: string
   readonly description: string
   readonly input: z.ZodObject
-  readonly sendsBody: boolean
+  readonly places: Readonly<Record<string, `params.${string}` | `query.${string}` | `body.${string}`>>
+  readonly sendsBody?: true
 }
 
 export const APP_TOOLS = [
@@ -51,6 +102,7 @@ export const APP_TOOLS = [
         memoryScope: z.enum(['project']).optional().describe('A note: keep it in the project memory only.'),
       })
       .strict(),
+    places: { id: 'params.id', memoryScope: 'body.memoryScope' },
     sendsBody: true,
   },
   {
@@ -61,13 +113,104 @@ export const APP_TOOLS = [
     description:
       'Pressed by the person on the proposal card. Discards the proposal, as proposal-change `act: dismiss` does; nothing in the workspace changes.',
     input: z.object({ id: proposalIdArgument }).strict(),
-    sendsBody: false,
+    places: { id: 'params.id' },
+  },
+  {
+    name: 'plan-compare-page',
+    view: PLAN_COMPARE_URI,
+    operation: 'document-page-picture-get',
+    title: 'Draw one page of a compared sheet',
+    description: 'Read by the plan comparison to draw a page, as document-get `view: page-picture` does.',
+    input: z
+      .object({
+        id: documentIdArgument,
+        page: z.number().int().min(1),
+        longSide: z.number().int().optional(),
+      })
+      .strict(),
+    places: { id: 'params.id', page: 'params.page', longSide: 'query.longSide' },
+  },
+  {
+    name: 'open-points-update',
+    view: OPEN_POINTS_URI,
+    operation: 'annotation-update',
+    title: 'Decide a point from the list',
+    description: 'Pressed by the person on the list of open points. Changes the point’s status with their note, as issue-change `act: update` does.',
+    input: z
+      .object({
+        documentId: documentIdArgument,
+        id: z.guid().describe('The annotation id, from the list.'),
+        status: z.enum(['open', 'resolved', 'dismissed']),
+        expectedStatus: z.enum(['proposed', 'open', 'resolved', 'dismissed']),
+        note: z.string().trim().min(1),
+      })
+      .strict(),
+    places: {
+      documentId: 'params.id',
+      id: 'params.annotationId',
+      status: 'body.status',
+      expectedStatus: 'body.expectedStatus',
+      note: 'body.note',
+    },
+  },
+  {
+    name: 'file-drop-link',
+    view: FILE_DROP_URI,
+    operation: 'document-upload-link',
+    title: 'Get the link a dropped file is sent to',
+    description: 'Asked by the file drop for a file the person dropped, as document-upload `as: link` does.',
+    input: z
+      .object({
+        name: z.string().trim().min(1).max(255),
+        size: z.number().int().positive(),
+        mimeType: z.string().trim().max(255).optional(),
+      })
+      .strict(),
+    places: { name: 'body.name', size: 'body.size', mimeType: 'body.mimeType' },
+  },
+  {
+    name: 'file-drop-file',
+    view: FILE_DROP_URI,
+    operation: 'document-upload',
+    title: 'File a dropped file into the folder',
+    description: 'Runs once a dropped file has been sent. Files it into the project folder the person chose, as document-upload `as: file` does.',
+    input: z
+      .object({
+        projectId: z.guid(),
+        folderId: z.guid().optional(),
+        stagedFileId: z.guid(),
+        name: z.string().trim().min(1).max(255),
+        onConflict: z.enum(['replace', 'keep_both']).optional(),
+      })
+      .strict(),
+    places: {
+      projectId: 'body.fields.projectId',
+      folderId: 'body.fields.folderId',
+      stagedFileId: 'body.fields.stagedFileId',
+      name: 'body.fields.name',
+      onConflict: 'body.fields.onConflict',
+    },
   },
 ] as const satisfies readonly AppTool[]
 
 export type AppToolName = (typeof APP_TOOLS)[number]['name']
 
+export function operationInputOf(tool: AppTool, args: Readonly<Record<string, unknown>>): OperationInput {
+  const input: Record<string, unknown> = tool.sendsBody ? { body: {} } : {}
+  for (const [argument, place] of Object.entries(tool.places)) {
+    const value = args[argument]
+    if (value === undefined) continue
+    const path = place.split('.')
+    const field = path.pop() as string
+    let at = input
+    for (const part of path) at = (at[part] ??= {}) as Record<string, unknown>
+    at[field] = path[0] === 'params' ? String(value) : value
+  }
+  return input as OperationInput
+}
+
 export interface AppToolRefusal {
   readonly status: number
   readonly code?: string
+  readonly details?: Readonly<Record<string, unknown>>
 }

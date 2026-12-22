@@ -266,7 +266,7 @@ Born as `active`. Final: `superseded`, `withdrawn`.
 
 A question another agent put to the agent, as an A2A task.
 
-Stored in `agent_asks.state`. Declared in [`bff/agent-asks/ask-wire.ts`](../../apps/workspace/bff/agent-asks/ask-wire.ts).
+Stored in `agent_asks.state`. Declared in [`bff/agent-asks/ask-states.ts`](../../apps/workspace/bff/agent-asks/ask-states.ts).
 
 ```mermaid
 stateDiagram-v2

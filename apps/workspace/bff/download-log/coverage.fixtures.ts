@@ -17,6 +17,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
+  'lib/documents/page-picture.ts::pagePicture': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },

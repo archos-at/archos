@@ -35,6 +35,7 @@ const inlineStyle = (css: string): string => css.replace(/<\/style/gi, '<\\/styl
 
 const STAND_INS: ReadonlyArray<{ filter: RegExp; path: string }> = [
   { filter: /MarkdownRenderer\/MarkdownRenderer$/, path: 'ui/features/mcp-apps/markdown-stand-in.tsx' },
+  { filter: /\/(AskAboutChip|pdf-viewer-dialog|use-corpus-files)$/, path: 'ui/features/mcp-apps/office-stand-ins.ts' },
 ]
 
 const standIns: BunPlugin = {

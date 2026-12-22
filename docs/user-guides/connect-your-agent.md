@@ -125,6 +125,12 @@ what ARCHOS proposes for the Lindengasse project“.
 - **One kind is decided in ARCHOS.** A change to the project context (its
   facts) is compared with the current values, which only ARCHOS can show. The
   card says so; open the project in ARCHOS to decide it.
+- **More than proposals.** The same assistants show four more views, when you ask
+  for what they draw. Two versions of a plan, laid over each other, with each
+  change marked. What an answer from ARCHOS rests on: its drawings, how sure it
+  is, its sources. The open points of a project, which you accept, settle or
+  dismiss with a note. And a place to drop files from your computer into a
+  project folder: they go straight to ARCHOS, not through the assistant.
 - **A colleague was faster.** If someone decided the proposal in the meantime,
   the card shows who decided and when instead of an error.
 

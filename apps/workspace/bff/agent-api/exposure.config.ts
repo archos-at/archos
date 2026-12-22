@@ -142,6 +142,10 @@ export const EXPOSURE = {
   'document-list#summary': OFFERED,
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
+  'document-get#page-picture': {
+    needs: NO_TURN,
+    reason: 'a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks',
+  },
   'document-get#thumbnail': {
     withheld: {
       category: 'ui-state',
@@ -519,6 +523,10 @@ export const EXPOSURE = {
 
   'proposal-card-apply': APP_ONLY,
   'proposal-card-dismiss': APP_ONLY,
+  'plan-compare-page': APP_ONLY,
+  'open-points-update': APP_ONLY,
+  'file-drop-link': APP_ONLY,
+  'file-drop-file': APP_ONLY,
 } as const satisfies Record<Exclude<DoorOperationName, MergedOperationName> | VariantKey | BackendOperationName | AppToolName, Exposure>
 
 export type ExposedName = keyof typeof EXPOSURE

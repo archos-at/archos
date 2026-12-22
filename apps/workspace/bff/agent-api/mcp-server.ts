@@ -49,7 +49,7 @@ import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { TASKS_EXTENSION, askCreateInputOf, offersAskTasks, registerAskTasks, runAskCreate } from './ask-calls'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
-import { UI_EXTENSION, VIEW_TOOL_NOTE, appHostOf, offersAppViews, registerAppViews, viewMetaOf } from './mcp-apps'
+import { UI_EXTENSION, appHostOf, offersAppViews, registerAppViews, viewMetaOf, viewToolNoteOf } from './mcp-apps'
 import type { McpCallContext, McpProtocol } from './telemetry'
 
 import { IDEMPOTENCY_KEY_DESCRIPTION } from './door-idempotency'
@@ -165,7 +165,7 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
   const view = viewMetaOf(ctx, op.name)
   const config = {
     title: op.summary,
-    description: view ? op.description + VIEW_TOOL_NOTE : op.description,
+    description: view ? op.description + viewToolNoteOf(op.name) : op.description,
     inputSchema: operationSchema(op),
     annotations: listedAnnotations(annotationsOf(op)),
     ...(view ? { _meta: view } : {}),

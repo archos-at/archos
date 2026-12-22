@@ -65,3 +65,95 @@ export const HOST_STYLES: McpUiStyles = {
   '--font-sans': "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
   '--border-radius-lg': '10px',
 } as McpUiStyles
+
+const wall = 'fill="none" stroke="#1a1a1a" stroke-width="9"'
+const thin = 'fill="none" stroke="#1a1a1a" stroke-width="2"'
+const word = (x: number, y: number, text: string) => `<text x="${x}" y="${y}" font-family="sans-serif" font-size="24" fill="#1a1a1a">${text}</text>`
+
+const sheetOf = (drawing: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1414" height="1000" viewBox="0 0 1414 1000"><rect width="1414" height="1000" fill="#fff"/>${drawing}</svg>`
+
+const SHELL = `<path ${wall} d="M150 150H1200V800H150Z M600 150V800 M600 470H1200"/>${word(180, 200, 'Wohnen 38,4 m²')}${word(640, 520, 'Schlafen 19,8 m²')}`
+
+export const olderSheet = (): string =>
+  sheetOf(`${SHELL}<path ${thin} d="M600 300H680V380 M900 470V390H980"/>${word(640, 200, 'Küche 17,9 m²')}<path ${thin} d="M250 800V812H450V800"/>`)
+
+export const newerSheet = (): string =>
+  sheetOf(
+    `<g transform="translate(21 0)">${SHELL}<path ${wall} d="M900 150V470"/><path ${thin} d="M600 300H680V380 M720 470V390H800"/>${word(625, 200, 'Küche 9,6 m²')}${word(925, 200, 'Bad 8,1 m²')}<path ${thin} d="M250 800V812H550V800"/></g>`,
+  )
+
+export const COMPARE = {
+  newer: 'b1c2d3e4-5f60-4a7b-8c9d-0e1f2a3b4c5d',
+  older: 'a0b1c2d3-4e5f-4a6b-9c8d-1e2f3a4b5c6d',
+  result: {
+    older_name: 'Grundriss OG1 Index B.pdf',
+    newer_name: 'Grundriss OG1 Index C.pdf',
+    method: 'geometry',
+    alignment: [1, 0, 0, 1, 0.0149, 0],
+    summary: ['3 changes on page 1.'],
+    regions: [
+      { page: 1, x: 0.64, y: 0.145, w: 0.025, h: 0.33, label: 'New wall between kitchen and bathroom' },
+      { page: 1, x: 0.52, y: 0.38, w: 0.2, h: 0.1, label: 'Door to the bedroom moved 1.80 m to the left' },
+      { page: 1, x: 0.185, y: 0.79, w: 0.23, h: 0.035, label: 'Window in the living room widened from 2.00 m to 3.00 m' },
+    ],
+  },
+}
+
+export const ANSWERED_ASK = {
+  id: '6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a9b',
+  state: 'completed',
+  url: 'https://app.example.test/chat/6e7f8a9b',
+  question: 'Ist die Treppe in Haus B als Haupttreppe zulässig?',
+  answer: {
+    text: 'Nein. Die nutzbare Laufbreite von 110 cm liegt unter den geforderten 120 cm.',
+    confidence: { level: 'medium', reason: 'Die Laufbreite ist aus dem Plan abgelesen, nicht vor Ort gemessen.' },
+    sources: [
+      { name: 'OIB-Richtlinie 4', clause: 'Pkt. 2.4.3', page: 6, url: 'https://app.example.test/passage/1', binding: 'Verbindlich in Wien' },
+      { name: 'Schnitt A-A Index C.pdf', page: 1, url: 'https://app.example.test/passage/2' },
+    ],
+    drawnCards: [
+      {
+        type: 'stair_diagram',
+        title: 'Treppenlauf Haus B',
+        riser_count: 17,
+        riser_height: { label: 'Steigung', value: 17.6, required: 18, unit: 'cm', comparator: '<=', status: 'pass' },
+        tread_depth: { label: 'Auftritt', value: 28, required: 28, unit: 'cm', comparator: '>=', status: 'pass' },
+        width: { label: 'Nutzbare Laufbreite', value: 110, required: 120, unit: 'cm', comparator: '>=', status: 'fail' },
+        reference: { document: 'OIB-Richtlinie 4', section: 'Pkt. 2.4.3', edition: 'Ausgabe Mai 2023' },
+      },
+    ],
+  },
+}
+
+const point = (number: number, fields: object) => ({
+  id: `00000000-0000-4000-8000-00000000000${number}`,
+  documentId: COMPARE.newer,
+  documentName: 'Grundriss OG1 Index C.pdf',
+  number,
+  page: 1,
+  title: null,
+  assigneeName: null,
+  dueOn: null,
+  canEdit: true,
+  status: 'open',
+  ...fields,
+})
+
+export const OPEN_POINTS = [
+  point(1, { body: 'Türbreite Bad auf 90 cm ändern, barrierefrei.', assigneeName: 'Anna Berger', dueOn: '2027-01-15' }),
+  point(2, { body: 'Brandabschnitt zum Stiegenhaus: Tür als EI2 30-C kennzeichnen.', title: 'Brandschutz', status: 'proposed' }),
+  point(3, { body: 'Maßkette im Wohnraum fehlt.', status: 'resolved' }),
+]
+
+const folder = (id: string, name: string, parentId: string | null, access = 'write') => ({ id, name, parentId, access })
+
+export const PROJECT_FOLDERS = {
+  rootAccess: 'write',
+  folders: [
+    folder('f-1', 'Einreichung', null),
+    folder('f-2', 'Grundrisse', 'f-1'),
+    folder('f-3', 'Schnitte', 'f-1'),
+    folder('f-4', 'Verträge', null, 'read'),
+  ],
+}

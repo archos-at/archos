@@ -1,0 +1,72 @@
+import type { CallToolResult } from '@modelcontextprotocol/client'
+import type { ProposedChangeView } from '@/lib/proposals/types'
+import { NAME_CONFLICT_REASON } from '@/lib/documents/name-conflict-wire'
+import { newerSheet, olderSheet, OPEN_POINTS } from './fixtures'
+
+export type Door = (name: string, args: Record<string, unknown>) => CallToolResult
+
+export const answered = (structuredContent: Record<string, unknown>): CallToolResult => ({
+  content: [{ type: 'text', text: JSON.stringify(structuredContent) }],
+  structuredContent,
+})
+
+const refused = (status: number, code: string, details?: object): CallToolResult => ({
+  isError: true,
+  content: [{ type: 'text', text: `Refused. (HTTP ${status}, ${code})` }],
+  structuredContent: { status, code, ...(details ? { details } : {}) },
+})
+
+const unknownTool = refused(404, 'NOT_FOUND')
+
+export function proposalDoor(start: ProposedChangeView): Door {
+  let proposal = start
+  return (name) => {
+    if (name === 'proposal-get') return answered({ proposal })
+    if (name !== 'proposal-card-apply' && name !== 'proposal-card-dismiss') return unknownTool
+    if (proposal.status !== 'proposed') return refused(409, 'CONFLICT')
+    const applied = name === 'proposal-card-apply'
+    proposal = {
+      ...proposal,
+      status: applied ? 'applied' : 'dismissed',
+      canDecide: false,
+      decidedBy: 'user_dev',
+      decidedByName: 'Anna Berger',
+      decidedAt: new Date().toISOString(),
+      results: applied ? [{ label: 'folder-rename', ok: true }] : null,
+    } as ProposedChangeView
+    return answered({ proposal })
+  }
+}
+
+const picture = (svg: string): CallToolResult => ({
+  content: [{ type: 'resource', resource: { uri: 'workspace://operation/document-page-picture-get/page', mimeType: 'image/svg+xml', blob: btoa(String.fromCharCode(...new TextEncoder().encode(svg))) } }],
+})
+
+export const planDoor =
+  (olderId: string): Door =>
+  (name, args) => {
+    if (name === 'plan-compare-page') return picture(args.id === olderId ? olderSheet() : newerSheet())
+    return refused(404, 'NOT_FOUND')
+  }
+
+export const pointsDoor: Door = (name, args) => {
+  if (name !== 'open-points-update') return unknownTool
+  const point = OPEN_POINTS.find((one) => one.id === args.id)
+  return point ? answered({ annotation: { ...point, status: args.status } }) : unknownTool
+}
+
+export function fileDoor(): Door {
+  const names = new Set(['Grundriss EG.pdf'])
+  let staged = 0
+  return (name, args) => {
+    if (name === 'file-drop-link') {
+      staged += 1
+      return answered({ stagedFileId: `staged-${staged}`, put: { method: 'PUT', url: `${window.location.origin}/api/documents/upload-links/preview`, headers: {} } })
+    }
+    if (name !== 'file-drop-file') return unknownTool
+    const file = String(args.name)
+    if (names.has(file) && !args.onConflict) return refused(409, 'CONFLICT', { reason: NAME_CONFLICT_REASON, name: file, existingDocumentId: 'd-1', existingName: file, suggestedName: file.replace('.', ' (2).') })
+    names.add(file)
+    return answered({ document: { id: `d-${names.size}` } })
+  }
+}

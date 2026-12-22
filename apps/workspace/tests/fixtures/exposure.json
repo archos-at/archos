@@ -1753,6 +1753,21 @@
     "document-file-get"
    ]
   },
+  "document-get#page-picture": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "turn": "never",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks",
+   "routes": [
+    "document-page-picture-get"
+   ]
+  },
   "document-get#thumbnail": {
    "kind": "variant",
    "domain": "documents",
@@ -7653,13 +7668,37 @@
    "view": "ui://workspace/proposal-card",
    "operation": "proposal-apply",
    "app": true,
-   "reason": "pressed by the person on the agent’s card inside their own assistant (an MCP App); listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
   },
   "proposal-card-dismiss": {
    "view": "ui://workspace/proposal-card",
    "operation": "proposal-dismiss",
    "app": true,
-   "reason": "pressed by the person on the agent’s card inside their own assistant (an MCP App); listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+  },
+  "plan-compare-page": {
+   "view": "ui://workspace/plan-compare",
+   "operation": "document-page-picture-get",
+   "app": true,
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+  },
+  "open-points-update": {
+   "view": "ui://workspace/open-points",
+   "operation": "annotation-update",
+   "app": true,
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+  },
+  "file-drop-link": {
+   "view": "ui://workspace/file-drop",
+   "operation": "document-upload-link",
+   "app": true,
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+  },
+  "file-drop-file": {
+   "view": "ui://workspace/file-drop",
+   "operation": "document-upload",
+   "app": true,
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
   }
  }
 }

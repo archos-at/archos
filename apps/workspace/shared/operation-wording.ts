@@ -135,6 +135,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'document-move-run-start': { step: 'documents', phrase: 'filesMove', card: 'operation_proposal' },
   'document-move-run-undo': { step: 'documents', phrase: 'fileRunUndo', card: 'operation_proposal' },
   'document-name-match': { step: 'documents', phrase: 'documentsFind', card: null },
+  'document-page-picture-get': { step: 'documents', phrase: 'documentRead', card: null },
   'document-preview-get': { step: 'documents', phrase: 'documentLink', card: null },
   'document-quarantine-allow-request': { step: 'documents', phrase: 'allowRequest', card: 'operation_proposal' },
   'document-quarantine-get': { step: 'documents', phrase: 'heldRead', card: null },

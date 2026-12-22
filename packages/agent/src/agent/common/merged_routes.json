@@ -201,6 +201,7 @@
         "download": "document-download",
         "preview": "document-preview-get",
         "file": "document-file-get",
+        "page-picture": "document-page-picture-get",
         "thumbnail": "document-thumbnail-get",
         "quarantine": "document-quarantine-get",
         "run-file": "run-file-rendition-get"
@@ -1332,6 +1333,15 @@
     },
     "document-name-match": {
       "body": true
+    },
+    "document-page-picture-get": {
+      "params": [
+        "id",
+        "page"
+      ],
+      "query": [
+        "longSide"
+      ]
     },
     "document-preview-get": {
       "params": [

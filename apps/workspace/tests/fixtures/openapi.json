@@ -7570,6 +7570,92 @@
         }
       }
     },
+    "/api/documents/{id}/pages/{page}/picture": {
+      "get": {
+        "operationId": "document-page-picture-get",
+        "summary": "Read one page of a document as a picture",
+        "description": "One page of the current file (`page`, from 1), drawn as a JPEG, as an attached resource (base64 `blob`): for a caller that shows the page. `longSide` is its longer side in pixels. 404 for a page the file does not have or that cannot be drawn. Records the access.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from document-list or workspace-search."
+            },
+            "description": "The document id, from document-list or workspace-search."
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The page, from 1."
+            },
+            "description": "The page, from 1."
+          },
+          {
+            "name": "longSide",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The picture’s longer side in pixels, 400 to 4000 (default 1600).",
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 4000
+            },
+            "description": "The picture’s longer side in pixels, 400 to 4000 (default 1600)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one page of a document as a picture",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/preview": {
       "get": {
         "operationId": "document-preview-get",

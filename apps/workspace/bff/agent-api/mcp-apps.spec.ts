@@ -13,7 +13,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     readFile: vi.fn(async (path: unknown, ...rest: unknown[]) =>
-      String(path).endsWith('mcp-app-views/proposal-card.html') ? VIEW_HTML : (actual.readFile as (...args: unknown[]) => unknown)(path, ...rest),
+      /mcp-app-views\/[a-z-]+\.html$/.test(String(path)) ? VIEW_HTML : (actual.readFile as (...args: unknown[]) => unknown)(path, ...rest),
     ),
   }
 })
@@ -40,11 +40,11 @@ import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { getProposal } from '@/lib/proposals/service'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { proposalResponseSchema } from '@/lib/proposals/types'
-import { APP_TOOLS, PROPOSAL_CARD_URI } from './catalog/app-views'
+import { APP_TOOLS, APP_VIEWS, FILE_DROP_URI, operationInputOf, PROPOSAL_CARD_URI, type AppTool, type AppView } from './catalog/app-views'
 import { callOperation } from './dispatch'
 import { isAppToolFor } from './exposure'
 import { createAgentDoorHandler } from './mcp-server'
-import { VIEW_UI_META, declaresMcpApps, runAppTool } from './mcp-apps'
+import { VIEW_UI_META, declaresMcpApps, runAppTool, uiMetaOf } from './mcp-apps'
 import type { AgentPrincipal } from './principal'
 import { readGateFor } from './read-gate'
 import { recordOperationCalled } from './telemetry'
@@ -197,6 +197,72 @@ describe('the proposal card resource', () => {
   })
 })
 
+describe('every view', () => {
+  it('loads and reaches nothing, but for the file drop, which reaches this app alone', () => {
+    for (const view of APP_VIEWS as readonly AppView[]) {
+      const { csp } = uiMetaOf(view, 'https://app.example.test')
+      expect(csp, view.name).toEqual({ ...VIEW_UI_META.csp, connectDomains: view.uri === FILE_DROP_URI ? ['https://app.example.test'] : [] })
+    }
+  })
+
+  it('is linked from the operations it draws, each its own tool for a host that renders it', async () => {
+    const listed = await tools(outside)
+    for (const view of APP_VIEWS) {
+      for (const name of view.drawsResultOf) {
+        const tool = listed.find((one) => one.name === name)
+        expect(tool && getToolUiResourceUri(tool), name).toBe(view.uri)
+        expect(tool?.description, name).toContain(view.toolNote)
+      }
+    }
+  })
+})
+
+describe('what a button sends', () => {
+  const DOC = '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c'
+  const inputOf = (name: string, args: Record<string, unknown>) => operationInputOf(APP_TOOLS.find((tool) => tool.name === name) as AppTool, args)
+
+  it('lands where the operation reads it', () => {
+    expect(inputOf('plan-compare-page', { id: DOC, page: 3, longSide: 4000 })).toEqual({ params: { id: DOC, page: '3' }, query: { longSide: 4000 } })
+    expect(inputOf('open-points-update', { documentId: DOC, id: 'a-1', status: 'resolved', expectedStatus: 'open', note: 'Done.' })).toEqual({
+      params: { id: DOC, annotationId: 'a-1' },
+      body: { status: 'resolved', expectedStatus: 'open', note: 'Done.' },
+    })
+    expect(inputOf('file-drop-file', { projectId: 'p-1', stagedFileId: 's-1', name: 'EG.pdf' })).toEqual({
+      body: { fields: { projectId: 'p-1', stagedFileId: 's-1', name: 'EG.pdf' } },
+    })
+    expect(inputOf('proposal-card-apply', { id: DOC })).toEqual({ params: { id: DOC }, body: {} })
+  })
+
+  it('is taken by the operation: every button reaches the dispatcher', async () => {
+    const PROJECT = '3d1c2f7a-5b8e-4c1d-9f20-6a7b8c9d0e1f'
+    const presses = {
+      'proposal-card-apply': { id: DOC },
+      'proposal-card-dismiss': { id: DOC },
+      'plan-compare-page': { id: DOC, page: 1 },
+      'open-points-update': { documentId: DOC, id: PROJECT, status: 'resolved', expectedStatus: 'open', note: 'Done.' },
+      'file-drop-link': { name: 'EG.pdf', size: 12 },
+      'file-drop-file': { projectId: PROJECT, stagedFileId: DOC, name: 'EG.pdf', onConflict: 'keep_both' },
+    } satisfies Record<(typeof APP_TOOLS)[number]['name'], object>
+    for (const tool of APP_TOOLS) {
+      vi.mocked(callOperation).mockClear()
+      await callTool(outside, tool.name, presses[tool.name])
+      expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name), tool.name).toEqual([tool.operation])
+    }
+  })
+
+  it('records a press on a write alone: drawing a page decides nothing', async () => {
+    await callTool(outside, 'plan-compare-page', { id: DOC, page: 1 })
+    expect(vi.mocked(recordOperationCalled).mock.calls[0]?.[0]).not.toHaveProperty('decisionSource')
+  })
+
+  it('answers a refusal’s details, so a taken name can be put to the person', async () => {
+    const details = { reason: 'name_conflict', name: 'EG.pdf' }
+    vi.mocked(callOperation).mockResolvedValueOnce({ status: 409, ok: false, body: { error: 'Taken', code: 'CONFLICT', details } })
+    const answer = await callTool(outside, 'file-drop-file', { projectId: DOC, stagedFileId: DOC, name: 'EG.pdf' })
+    expect(answer).toMatchObject({ isError: true, structuredContent: { status: 409, details } })
+  })
+})
+
 describe('the tool that draws it', () => {
   it('is no view for the in-product agent: its proposal-get links to nothing', async () => {
     const get = (await tools(inProduct)).find((tool) => tool.name === 'proposal-get')
@@ -211,11 +277,11 @@ describe('the card’s buttons, app-only tools', () => {
       const entry = listed.find((candidate) => candidate.name === tool.name)
       expect(entry, tool.name).toBeDefined()
       expect(isToolVisibilityAppOnly(entry as Listed), tool.name).toBe(true)
-      expect(getToolUiResourceUri(entry as Listed), tool.name).toBe(PROPOSAL_CARD_URI)
+      expect(getToolUiResourceUri(entry as Listed), tool.name).toBe(tool.view)
     }
     const shown = modelTools(listed).map((tool) => tool.name)
     for (const tool of APP_TOOLS) expect(shown).not.toContain(tool.name)
-    expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', 'proposal-get'])
+    expect(shown).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation', ...APP_VIEWS.flatMap((view) => view.drawsResultOf)])
   })
 
   it('are not names the model can find or run through the catalog', async () => {

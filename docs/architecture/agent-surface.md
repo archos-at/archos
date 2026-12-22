@@ -1239,7 +1239,7 @@ Claude, ChatGPT, VS Code, Goose, Postman; Cursor since 2.6) draws the agent's
 proposal card in the person's own chat, from a tool result, in a sandboxed
 iframe the host owns. Code: `lib/agent-api/mcp-apps.ts` (the door's side),
 `lib/agent-api/catalog/app-views.ts` (what is offered),
-`features/mcp-apps/proposal-card/` (the view), through the SDK
+`features/mcp-apps/` (the views, one folder each, over the shell in `host/`), through the SDK
 `@modelcontextprotocol/ext-apps` (pinned 2.0.3).
 
 ```mermaid
@@ -1264,24 +1264,31 @@ sequenceDiagram
 
 | Piece | What | Where |
 |---|---|---|
-| The resource | One HTML document, the same for every office: script and styles inline, CSP declared empty (no origin to load, connect to or frame), no permission, `prefersBorder: false`. Listed in `resources/list` and read with `text/html;profile=mcp-app` | built by `scripts/build-mcp-app-views.ts` into `apps/workspace/mcp-app-views/` (`bun run build:mcp-apps`; `build` and `dev:next` run it; gitignored; copied into the image) |
-| The link | `proposal-get` carries `_meta.ui.resourceUri` (and the deprecated flat `ui/resourceUri`). In `search` mode it is listed beside the meta-tools: a host links a view to a tool, and `call-operation` runs every operation | `drawsResultOf` in `APP_VIEWS` |
-| The buttons | `proposal-card-apply`, `proposal-card-dismiss`: `_meta.ui.visibility: ["app"]`, not catalog operations (no search hit, `call-operation` answers unknown). Each runs the operation it names (`proposal-apply`, `proposal-dismiss`) through `executeOperation`, so the route's `authz`, rate limit and schema decide; a refusal carries `{ status, code }` | `APP_TOOLS`; exposure `app: true` |
+| The resource | One HTML document, the same for every office: script and styles inline, CSP declared empty (no origin to load, connect to or frame; `file-drop` alone connects to this app's origin, to send the person's files to their upload link), no permission, `prefersBorder: false`. Listed in `resources/list` and read with `text/html;profile=mcp-app` | built by `scripts/build-mcp-app-views.ts` into `apps/workspace/mcp-app-views/` (`bun run build:mcp-apps`; `build` and `dev:next` run it; gitignored; copied into the image) |
+| The views | `proposal-card` (`proposal-get`, `proposal-list`), `plan-compare` (`document-revision-compare`), `answer-evidence` (`agent-ask-get`), `open-points` (`project-annotation-list`), `file-drop` (`project-folder-list`). Which operation earns one, and which were declined: [ADR-0228](../adr/0228-a-view-is-built-where-a-picture-or-a-press-says-more-than-text.md) | `APP_VIEWS` |
+| The link | Each operation a view draws, `proposal-get` for one, carries `_meta.ui.resourceUri` (and the deprecated flat `ui/resourceUri`). In `search` mode it is listed beside the meta-tools: a host links a view to a tool, and `call-operation` runs every operation | `drawsResultOf` in `APP_VIEWS` |
+| The buttons | `proposal-card-apply`, `proposal-card-dismiss`: `_meta.ui.visibility: ["app"]`, not catalog operations (no search hit, `call-operation` answers unknown). The other views have theirs: `plan-compare-page`, `open-points-update`, `file-drop-link`, `file-drop-file`. Each runs the operation it names, its arguments placed by `places`, through `executeOperation`, so the route's `authz`, rate limit and schema decide; a refusal carries `{ status, code, details }` | `APP_TOOLS`; exposure `app: true` |
 | Who gets it | An outside agent on an office door whose client can draw it: on the 2026-07-28 era, one whose request capabilities name `io.modelcontextprotocol/ui` with `text/html;profile=mcp-app` (read off each request's `_meta` before the SDK serves it); on the 2025 era, which carries no capabilities, every outside client, as before. Not the agent (it draws its own cards and never decides a proposal), not the platform door | `declaresMcpApps`, `appHostOf`, `offersAppViews`, `isAppToolFor` |
 | A model's own decision | `proposal-apply` and `proposal-dismiss` carry `personDecides`: an outside agent's call is put to the person first through elicitation, like a destructive write, on a 2026-07-28 client that declares form elicitation; elsewhere it runs as before | `confirmation.ts` |
 | Telemetry | A press is `agent_operation_called` / `agent-tool-call` with `decision_source: app` from a client that declared MCP Apps, `app-unverified` from one that declared nothing (the 2025 era); either is the host's word, not a signed answer like `elicitation`. The decision is the proposal's (`piloti.proposal.decided`, the decider the person) | `telemetry.ts` |
 | The view's data | `structuredContent` of `proposal-get`, called as its own tool, and of the buttons. `call-operation` answers the same host with text alone | `registerOperationTool` in `mcp-server.ts`, `runAppTool` in `mcp-apps.ts` |
 
-**The view** draws the catalog card for the proposal's kind (`operation`,
+**The proposal card** draws the catalog card for the proposal's kind (`operation`,
 `file_operation`, `memory`) through `A2uiCard` with the chat's own receipts;
 only the transport differs (`ProposalTransport`: `tools/call` through the host,
 no realtime channel). A `project_profile` proposal says to decide it in the app:
 its card needs the live profile. The host's theme maps onto the agent's tokens
 where the host gives a variable (`host-theme.ts`, the table in ADR-0142), and
-`hostContext.locale` picks the language. The bundle leaves out the Markdown
-renderer (a view draws no `Text` leaf) and every dictionary namespace but
-`chat`, `common` and `nav`; it is about 1.7 MB, held under 2 MiB by
-`view-build.spec.ts`.
+`hostContext.locale` picks the language. A bundle
+leaves out the Markdown renderer (a view draws no `Text` leaf) and what works
+only inside the office, the composer's chip and the PDF viewer (`STAND_INS` in
+`scripts/build-mcp-app-views.ts`); `view-build.spec.ts` fails when one comes
+back. The five are 0.9 to 2.2 MiB.
+
+**What a view may not count on.** The host's sandbox: no form submission (use a
+button and the Enter key), no cookie, no request but the file drop's. A person's
+act is told to the assistant with `tellAssistant`, or its next words start from
+the old state.
 
 **What the server cannot tell.** A view's `tools/call` and a model's look the
 same on the wire; the host enforces visibility. The buttons grant nothing an
@@ -1296,17 +1303,18 @@ realtime channel in the frame, an open card re-reads the proposal once
 is told to the model in one line ("is applied; it is no longer open; do not
 apply or dismiss it").
 
-**See it.** `/dev/mcp-apps` draws the built document in five host frames with
+**See it.** `/dev/mcp-apps` draws the built documents in host frames with
 the SDK's own `AppBridge`: host theme light and dark, no host styles, a German
-host, read only; a press shows the app-only call and the context line in the
+host, read only, and each other view in German and in dark; a press shows the app-only call and the context line in the
 frame's log. **Test it in a real host**: the SDK's
 [testing guide](https://github.com/modelcontextprotocol/ext-apps/blob/main/docs/testing-mcp-apps.md)
 (`examples/basic-host` with `SERVERS='["https://<app-host>/api/mcp"]'` needs a
 bearer token; Claude's custom connector is the simpler probe).
 
-**Adding a view** (the read cards are next): an `APP_VIEWS` entry naming the
-operations whose result it draws, an entry in `scripts/build-mcp-app-views.ts`,
-a view under `features/mcp-apps/` drawing the catalog card through `A2uiCard`,
+**Adding a view**: check it against ADR-0228, then an `APP_VIEWS` entry naming the
+operations whose result it draws (the build reads that list), a folder of its
+name under `features/mcp-apps/` with `main.tsx` (`mountView`) and `view.css`, a
+scene in `/dev/mcp-apps`,
 and, for a control, an `APP_TOOLS` entry with its `exposure.config.ts` line
 (`app: true`) naming the operation it runs. Never a route of its own.
 

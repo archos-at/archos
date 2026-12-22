@@ -94,6 +94,8 @@ export interface InternalRouteOptions extends FixedAuthzRouteOptions {
 
 interface PublicRouteOptions extends FixedAuthzRouteOptions {
   readonly why: string
+  /** A page of any origin may call it and read the answer; the browser sends it no cookies. */
+  readonly anyOrigin?: true
 }
 
 export type NextRouteContext = { params?: Promise<Record<string, string | string[]>> }
@@ -319,13 +321,17 @@ export function publicApiRoute<TParams = Record<string, string | string[]>>(
   return async (request: Request, context?: NextRouteContext): Promise<Response> => {
     await connection()
     return runWithTenantSlot(async () => {
-      try {
-        const params = (await resolveParams(context)) as TParams
-        const result = await handler({ request, params })
-        return successResponse(result, options.status ?? 200)
-      } catch (error) {
-        return errorResponse(error, request)
+      const answer = async (): Promise<Response> => {
+        try {
+          const params = (await resolveParams(context)) as TParams
+          return successResponse(await handler({ request, params }), options.status ?? 200)
+        } catch (error) {
+          return errorResponse(error, request)
+        }
       }
+      const response = await answer()
+      if (options.anyOrigin) response.headers.set('Access-Control-Allow-Origin', '*')
+      return response
     })
   }
 }

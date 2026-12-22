@@ -182,13 +182,14 @@ describe('the exposure config', () => {
     }
   })
 
-  it('names a turn need only where a row is one credential’s alone: an ask, a decision on a card, a turn’s own record, a link a turn must not mint', () => {
+  it('names a turn need only where a row is one credential’s alone: an ask, a decision on a card, a turn’s own record, a link a turn must not mint, a page drawn for a view', () => {
     const needs = Object.entries(entries).filter(([, exposure]) => exposure.needs?.turn).map(([name, exposure]) => `${name} ${exposure.needs?.turn}`)
     expect(needs.sort()).toEqual(
       [
         'agent-ask#ask never',
         'agent-ask#cancel never',
         'agent-ask-get never',
+        'document-get#page-picture never',
         'document-upload#link never',
         'project-get#intake-needs only',
         'project-intake-change#reading-propose only',

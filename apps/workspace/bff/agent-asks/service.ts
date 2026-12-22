@@ -1,4 +1,5 @@
 import 'server-only'
+import { drawnCardsOf } from '@/shared/cards/drawn-cards'
 import { randomUUID } from 'node:crypto'
 import { ConflictError, ForbiddenError, isAuthzRefusal, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -286,13 +287,14 @@ async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<Ask
         styles,
       })
       const projectValue = await projectValuesFor(message.content, conversation?.projectId ?? null, row.organizationId)
+      const drawnCards = drawnCardsOf(cardsOf(message.metadata))
       answer = { messageId, text: answerTextForAgent(message.content, {
           projectValue,
           cards: cardsOf(message.metadata),
           citations: citationsOf(message.metadata),
           answeredAt: message.createdAt,
           styles,
-        }), ...evidence }
+        }), ...evidence, ...(drawnCards.length > 0 ? { drawnCards } : {}) }
     }
   }
   return {

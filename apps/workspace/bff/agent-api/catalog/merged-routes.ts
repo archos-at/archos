@@ -32,6 +32,7 @@ export const MERGED_ROUTES = {
     download: 'document-download',
     preview: 'document-preview-get',
     file: 'document-file-get',
+    'page-picture': 'document-page-picture-get',
     thumbnail: 'document-thumbnail-get',
     quarantine: 'document-quarantine-get',
     'run-file': 'run-file-rendition-get',
