@@ -396,21 +396,7 @@
         "answer": {},
         "nextPageToken": null
       },
-      "note": "Only access `read`; anything else is `refused`."
-    },
-    "image": {
-      "writes": false,
-      "input": {
-        "guid": null,
-        "width": 1024
-      },
-      "result": {
-        "mimeType": "image/png",
-        "base64": "iVBORw0KGgo=",
-        "width": 1024,
-        "height": 768
-      },
-      "note": "The 3D window as it stands, or one element's preview when `guid` is given."
+      "note": "Access `read` and `screen`; anything else is `refused`. A list comes whole, up to what may be sent; `nextPageToken` then asks for the rest. Pictures are `images` in the answer, each a `mimeType` and its `base64`."
     },
     "drawing": {
       "writes": false,

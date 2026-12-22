@@ -1,13 +1,19 @@
+import asyncio
+import json
 import re
+from collections.abc import Mapping
+from typing import Any
 
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.instances import Instance
-from cad_connector.official_server import ToolRefused
+from cad_connector.official_server import ToolAnswer, ToolRefused
+from cad_connector.sent_pictures import fitted
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
 ENOUGH_COMMANDS = 12
 DESCRIPTION_CHARACTERS = 240
+JOINED_BYTES = RESULT_BYTES * 3 // 4
 schemas: dict[str, dict] = {}
 
 
@@ -76,16 +82,41 @@ def _resolved(params: dict, whole: dict) -> dict:
 
 
 async def call_command(instance: Instance, wanted: CallInput) -> dict:
-    command_policy().allowed(wanted.name, ("read", "screen"), instance.version)
+    command = command_policy().allowed(wanted.name, ("read", "screen"), instance.version)
     schema = await reviewed_schema(instance, wanted.name)
     params = wanted.params if "params" in schema["properties"] else None
     if params is None and wanted.params:
         raise CallFailed("invalid", f"{wanted.name} takes no parameters.")
-    found = await instance.archicad.answer(wanted.name, params, wanted.page_token)
-    answer = {key: value for key, value in found.content.items() if key != "next_page_token"}
+    found, more = await _joined(instance, command, params, wanted.page_token)
+    answer = dict(found.content)
     if found.images:
-        answer["images"] = [dict(one) for one in found.images]
-    return {"answer": answer, "nextPageToken": found.content.get("next_page_token")}
+        answer["images"] = await asyncio.to_thread(fitted, found.images)
+    return {"answer": answer, "nextPageToken": more}
+
+
+async def _joined(
+    instance: Instance, command: Command, params: dict | None, token: str | None
+) -> tuple[ToolAnswer, str | None]:
+    """The official server answers a list in short pages: here they are one list, as long as it can be sent."""
+    first = await instance.archicad.answer(command.name, params, token)
+    whole, token = dict(first.content), first.content.get("next_page_token")
+    size = _bytes(whole)
+    while token and not first.images:
+        page = (await instance.archicad.answer(command.name, params, token)).content
+        size += _bytes(page)
+        if size > JOINED_BYTES:
+            break
+        whole[command.pages] = [*whole[command.pages], *page[command.pages]]
+        token = page.get("next_page_token")
+    whole.pop("next_page_token", None)
+    if "pagination" in whole:
+        returned = len(whole[command.pages])
+        whole["pagination"] = {**whole["pagination"], "returned": returned, "truncated": token is not None}
+    return ToolAnswer(whole, first.images), token
+
+
+def _bytes(content: Mapping[str, Any]) -> int:
+    return len(json.dumps(content, ensure_ascii=False).encode())
 
 
 def too_large(size: int) -> CallFailed:

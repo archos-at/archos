@@ -3,7 +3,7 @@ import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema } from '@/lib/cad/wire'
 import { cadShowRequestSchema } from '@/lib/cad/show-wire'
 import { cadCopiesDeleteSchema, cadLinkSchema, cadModelLinkSchema, cadSharingSchema } from '@/lib/cad/link-wire'
-import type { AgentOperation, ProposalEnd } from '../operation'
+import type { AgentOperation, PicturedAnswer, ProposalEnd } from '../operation'
 import type { OperationResult } from '../dispatch'
 import { isRecord } from '../json-record'
 import { mergeOperations } from '../variants'
@@ -29,6 +29,15 @@ function endOfChange({ ok, status, body }: OperationResult): ProposalEnd {
   return { as: 'failed', reason: String(error ?? 'Nothing was changed.') }
 }
 
+const isPicture = (value: unknown): value is PicturedAnswer['pictures'][number] =>
+  isRecord(value) && typeof value.mimeType === 'string' && value.mimeType.startsWith('image/') && typeof value.base64 === 'string'
+
+export function picturesOfCall(body: unknown): PicturedAnswer {
+  if (!isRecord(body) || !isRecord(body.answer) || !Array.isArray(body.answer.images)) return { pictures: [], rest: body }
+  const { images, ...answer } = body.answer
+  return { pictures: images.filter(isPicture), rest: { ...body, answer } }
+}
+
 export const cadOperations = [
   {
     ...cad,
@@ -48,6 +57,7 @@ export const cadOperations = [
     params,
     body: cadReadInputSchema,
     readOnly: true,
+    picturesIn: picturesOfCall,
     load: () => import('@/app/api/projects/[id]/cad/read/route'),
   },
   {

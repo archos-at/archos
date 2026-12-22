@@ -19,7 +19,6 @@ export const CAD_CALL_KINDS = [
   'commands',
   'command',
   'call',
-  'image',
   'drawing',
   'rehearse',
   'apply',

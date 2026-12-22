@@ -165,37 +165,27 @@ def test_a_command_shows_the_schema_of_one_step(shared_office):
     assert "elementsWithMoveVectors" in found["schema"]["properties"]
 
 
-def test_a_read_command_runs_and_pages(shared_office):
+def test_a_read_command_answers_its_whole_list_at_once(shared_office):
     ask = shared_office.workspace.result
     assert len(ask("call", {"name": "project_get_stories"})["answer"]["stories"]) == 4
-    twice = [{"elementId": {"guid": one}} for one in shared_office.archicad.elements] * 2
-    asked = {"name": "elements_get_details_of_elements", "params": {"elements": twice, "fields": ["id"]}}
-    first = ask("call", asked)
-    second = ask("call", {**asked, "pageToken": first["nextPageToken"]})
-    assert len(first["answer"]["detailsOfElements"]) == 100
-    assert len(second["answer"]["detailsOfElements"]) == len(twice) - 100
-    assert second["nextPageToken"] is None
-    assert "next_page_token" not in first["answer"]
+    given = [{"elementId": {"guid": one}} for one in shared_office.archicad.elements]
+    many = (given * (450 // len(given) + 1))[:450]
+    found = ask("call", {"name": "elements_get_details_of_elements", "params": {"elements": many, "fields": ["id"]}})
+    known = [shared_office.archicad.elements[one["elementId"]["guid"]].element_id for one in many]
+    assert [one.get("id") for one in found["answer"]["detailsOfElements"]] == known
+    assert found["answer"]["pagination"] == {"total": 450, "returned": 450, "truncated": False}
+    assert found["nextPageToken"] is None
+    assert "next_page_token" not in found["answer"]
 
 
-@pytest.mark.parametrize("asked", [{"width": 320}, {"guid": FIRST_DOOR, "width": 200}])
-def test_an_image_is_one_that_opens(shared_office, asked):
-    found = shared_office.workspace.result("image", asked)
-    with Image.open(io.BytesIO(base64.b64decode(found["base64"]))) as image:
-        assert (image.width, image.height) == (found["width"], found["height"])
-    assert found["width"] == asked["width"]
-    assert found["mimeType"] == "image/png"
-
-
-def test_below_archicad_30_the_3d_window_must_be_in_front(shared_office):
-    shared_office.archicad.window = "FloorPlan"
-    outcome = shared_office.workspace.ask("image", {"width": 300})
-    shared_office.archicad.window = "3DModel"
-    if shared_office.archicad.version == 30:
-        assert outcome["outcome"] == "completed"
-        return
-    assert outcome["error"]["code"] == "archicad"
-    assert "Open the 3D window" in outcome["error"]["message"]
+def test_a_picture_comes_as_one_and_no_larger_than_it_can_be_looked_at(shared_office):
+    asked = {"elementId": {"guid": FIRST_DOOR}, "imageType": "3D", "width": 3000, "height": 2000}
+    found = shared_office.workspace.result("call", {"name": "elements_get_element_preview_image", "params": asked})
+    [picture] = found["answer"]["images"]
+    with Image.open(io.BytesIO(base64.b64decode(picture["base64"]))) as image:
+        assert image.size == (1600, 1067)
+    assert picture["mimeType"] == "image/png"
+    assert found["answer"]["previewImage"] == "returned as MCP image content #1"
 
 
 def test_showing_highlights_selects_and_clears(shared_office):
@@ -289,7 +279,6 @@ def test_the_general_translator_is_taken_whatever_the_office_added():
         ("call", {"name": "app_quit_archicad"}, "refused", "app_quit_archicad"),
         ("call", {"name": "archicad_call_tool"}, "refused", "not a reviewed"),
         ("command", {"name": "app_execute_commands"}, "refused", "runs batches"),
-        ("image", {"guid": NOWHERE}, "archicad", "does not exist"),
     ],
 )
 def test_what_does_not_fit_is_said_plainly(shared_office, kind, asked, code, said):

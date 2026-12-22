@@ -26,7 +26,6 @@ Kind = Literal[
     "commands",
     "command",
     "call",
-    "image",
     "drawing",
     "rehearse",
     "apply",
@@ -197,11 +196,6 @@ class CallInput(Wire):
     name: str
     params: dict[str, Any] = {}
     page_token: str | None = None
-
-
-class ImageInput(Wire):
-    guid: Guid | None = None
-    width: int = Field(1024, ge=64, le=4096)
 
 
 class PropertyValue(Wire):
