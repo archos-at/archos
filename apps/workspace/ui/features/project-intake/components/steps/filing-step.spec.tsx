@@ -108,6 +108,11 @@ describe('when the reading of the upload starts', () => {
     expect(onGoTo).toHaveBeenCalledWith('reading')
   })
 
+  it('goes on as soon as the files have arrived, before the reading of them starts', () => {
+    change({ ...INTAKE_WAITING, counts: { ...INTAKE_WAITING.counts, unreadDocuments: 4 } })
+    expect(onGoTo).toHaveBeenCalledWith('reading')
+  })
+
   it('stays when a file failed, so the person sees which', () => {
     change(INTAKE_READING, { uploadsFailed: true })
     expect(onGoTo).not.toHaveBeenCalled()

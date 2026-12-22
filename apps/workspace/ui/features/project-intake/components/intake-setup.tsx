@@ -18,6 +18,7 @@ import { useIntake, type UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
 import type { SetupStepId } from './steps/types'
+import { withArrivedFiles } from '../lib/arrived-files'
 
 export interface IntakeSetupProps {
   projectId: string
@@ -120,7 +121,7 @@ export function IntakeSetupSession({
 
   return (
     <IntakeSetupView
-      view={view}
+      view={withArrivedFiles(view, files)}
       projectId={projectId}
       projectName={projectName}
       busy={intake.busy}

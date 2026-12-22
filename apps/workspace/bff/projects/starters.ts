@@ -1,6 +1,6 @@
 import type { DossierDocumentType } from '@/lib/documents/dossier'
 import { documentDisplayName } from '@/lib/documents/display-name'
-import type { Starter, StarterKind } from './first-findings-types'
+import type { Starter, StarterKind } from './project-starters-types'
 
 export const STARTER_COUNT = 3
 

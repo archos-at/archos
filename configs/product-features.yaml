@@ -69,7 +69,7 @@ features:
       - /app/personal/chat
       - '/app/projects/[id]/chat'
       - '/app/projects/[id]/history'
-    clicks: [effort-dial-trigger]
+    clicks: [effort-dial-trigger, project-starter-ask]
   - id: chat.sources
     capability: Chat and answers
     label: Quellen öffnen und im Viewer zeigen

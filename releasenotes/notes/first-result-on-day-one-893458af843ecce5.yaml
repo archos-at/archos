@@ -3,9 +3,9 @@
 # date: 2026-12-22
 features:
   - >
-    After an upload, the start of a project says in one line what is in each
-    new file and offers three questions about your own documents. One click
-    puts a question into the message field.
+    After an upload, the start of a project offers up to three short buttons
+    with a question about your own documents. One click puts the whole question
+    into the message field.
   - >
     Invite colleagues to the office in your own language, under People &
     access or directly from the members of a project. Open invitations are

@@ -52,7 +52,6 @@ export const members: typeof en.members = {
       sending: 'Wird gesendet',
       sent: 'Einladung an {email} gesendet. Sobald die Person beigetreten ist, geben Sie ihr hier eine Rolle im Projekt.',
       alreadyInvited: '{email} ist schon eingeladen, aber noch nicht beigetreten.',
-      failed: 'Die Einladung wurde nicht gesendet. Bitte versuchen Sie es erneut.',
     },
     roleLabel: 'Rolle',
     submit: 'Mitglied hinzufügen',

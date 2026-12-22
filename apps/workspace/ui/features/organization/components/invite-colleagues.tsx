@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type JSX } from 'react'
 import { UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { ApiRequestError } from '@/adapters/api/api-error'
+import { invitationRefusalOf } from '@/adapters/api/invitation-refusal'
 import { listInvitations, sendInvitation } from '@/adapters/api/invitations-client'
 import { useAppForm } from '@/components/form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,21 +12,14 @@ import { FieldError } from '@/components/ui/field'
 import { Item, ItemContent, ItemDescription, ItemList, ItemTitle } from '@/components/ui/item'
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatDate } from '@/lib/format'
 import { officeRoleName } from '../lib/office-role-name'
 import {
   DEFAULT_INVITATION_ROLE,
-  INVITATION_REFUSALS,
   type InvitationList,
-  type InvitationRefusal,
 } from '@/lib/organizations/invitation-wire'
-
-export function invitationError(error: unknown, t: Translator): string {
-  const reason = error instanceof ApiRequestError ? error.reason : null
-  return INVITATION_REFUSALS.includes(reason as InvitationRefusal) ? t(`invite.errors.${reason}`) : t('invite.errors.failed')
-}
 
 export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string }): JSX.Element {
   const t = useTranslations(organizationCopy)
@@ -50,7 +43,7 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
         formApi.reset({ email: '', roleSlug: DEFAULT_INVITATION_ROLE })
         await load()
       } catch (cause) {
-        setError(invitationError(cause, t))
+        setError(t(`invite.errors.${invitationRefusalOf(cause)}`))
       }
     },
   })

@@ -1,19 +1,41 @@
-import { expect, test } from 'vitest'
-import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { fireEvent } from '@testing-library/react'
 import { useChatStore } from '@/features/chat/store'
 import { render, screen } from '@/test-utils'
+import type { Starter } from '@/lib/projects/project-starters-types'
 import { ProjectStarters } from './ProjectStarters'
 
-test('a question about a file of this project goes into the message field, not off to the agent', async () => {
-  render(<ProjectStarters starters={[{ kind: 'decisions', documentName: 'Protokoll 3.pdf' }]} />)
-  expect(screen.getByText('First questions for your documents')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: /Protokoll 3\.pdf/ }))
+const refresh = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
+beforeEach(() => refresh.mockClear())
+afterEach(() => vi.useRealTimers())
+
+const DECISIONS: Starter = { kind: 'decisions', documentName: 'Protokoll 3.pdf' }
+
+test('a short button names the file, and its whole question goes into the message field', () => {
+  render(<ProjectStarters starters={[DECISIONS]} reading />)
+  const button = screen.getByRole('button', { name: 'Decisions in Protokoll 3.pdf' })
+  fireEvent.click(button)
   expect(useChatStore.getState().consumeComposerPrefill()?.text).toBe(
     'What does “Protokoll 3.pdf” say was decided, and what is still open?'
   )
+  expect(screen.queryByRole('status')).toBeNull()
 })
 
-test('nothing stands where there is nothing to ask about', () => {
-  render(<ProjectStarters starters={[]} />)
-  expect(screen.queryByRole('group')).toBeNull()
+test('while nothing can be asked yet, one line says so and asks again, once for both layouts', () => {
+  vi.useFakeTimers()
+  const page = (starters: Starter[]) => (
+    <>
+      <ProjectStarters starters={starters} reading />
+      <ProjectStarters starters={starters} reading />
+    </>
+  )
+  const { rerender } = render(page([]))
+  expect(screen.getAllByRole('status')).toHaveLength(2)
+  expect(screen.queryByRole('button')).toBeNull()
+  vi.advanceTimersByTime(8000)
+  expect(refresh).toHaveBeenCalledTimes(1)
+  rerender(page([DECISIONS]))
+  vi.advanceTimersByTime(60_000)
+  expect(refresh).toHaveBeenCalledTimes(1)
 })

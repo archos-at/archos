@@ -48,7 +48,6 @@ export const members = {
       sending: 'Sending',
       sent: 'Invitation sent to {email}. Once they have joined, give them a role in this project here.',
       alreadyInvited: '{email} is already invited but has not joined yet.',
-      failed: 'The invitation was not sent. Try again.',
     },
     roleLabel: 'Role',
     submit: 'Add member',

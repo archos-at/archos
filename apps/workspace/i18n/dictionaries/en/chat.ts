@@ -164,11 +164,18 @@ export const chat = {
       office: 'Office library',
     },
   },
-  firstFindings: {
-    documents: 'What your newest documents say',
-    reading: 'being read',
-    starters: {
-      label: 'First questions for your documents',
+  projectStarters: {
+    label: 'First questions for your documents',
+    reading: 'Your documents are being read. Questions follow here shortly.',
+    short: {
+      decisions: 'Decisions in {document}',
+      conditions: 'Conditions in {document}',
+      requirements: 'Requirements in {document}',
+      agreed: 'Terms in {document}',
+      shown: 'Rooms and sizes in {document}',
+      summary: 'Overview of {document}',
+    },
+    questions: {
       decisions: 'What does “{document}” say was decided, and what is still open?',
       conditions: 'Which conditions and deadlines does “{document}” set?',
       requirements: 'What does “{document}” require of the design?',

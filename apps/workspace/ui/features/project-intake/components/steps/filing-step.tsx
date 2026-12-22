@@ -71,12 +71,13 @@ export function FilingStep({
   const documents = view.counts.documentsRead + view.counts.unreadDocuments
   const taking = canUpload && !finished
   const { choice } = setup
-  const statusBefore = useRef(view.status)
+  const underway = view.status === 'reading' || (view.status === 'waiting' && documents > 0)
+  const wasUnderway = useRef(underway)
   useEffect(() => {
-    const started = statusBefore.current !== 'reading' && view.status === 'reading'
-    statusBefore.current = view.status
+    const started = !wasUnderway.current && underway
+    wasUnderway.current = underway
     if (started && !choice && !uploadsFailed) onGoTo('reading')
-  }, [choice, onGoTo, uploadsFailed, view.status])
+  }, [choice, onGoTo, underway, uploadsFailed])
   const mode: Mode = choice ? 'chosen' : uploading ? 'uploading' : documents === 0 && taking ? 'empty' : 'project'
 
   const choose = (files: File[]): void => {
