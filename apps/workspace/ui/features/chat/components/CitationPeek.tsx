@@ -207,7 +207,7 @@ const SourceMeta: FC<{
   supersededBy: RevisionRef | null | undefined
 }> = ({ citation, standing, supersededBy }) => {
   const t = useTranslations(chatCopy)
-  const { cited, newerThanCited, draftCited, citedNumber } = standing
+  const { cited, newerThanCited, draftCited, citedNumber, unchecked } = standing
   const also = [
     cited &&
       citedNumber !== null &&
@@ -215,6 +215,7 @@ const SourceMeta: FC<{
       t('citationPeek.citedVersion', { number: citedNumber }),
     supersededBy && draftCited && t('citationPeek.draftVersion'),
     supersededBy && t('citationPeek.olderRevision'),
+    unchecked && !supersededBy && t('citationPeek.versionUnchecked'),
   ]
     .filter(Boolean)
     .join(' · ')

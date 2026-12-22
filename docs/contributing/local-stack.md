@@ -199,6 +199,24 @@ through it. Separating Bombadil's own artifacts from real bugs is in the
 `verify-locally` skill
 ([`skills/verify-locally/SKILL.md`](../../skills/verify-locally/SKILL.md#explore)).
 
+## Measuring it
+
+```bash
+LOCAL_STACK_UI_MODE=production task local:up
+task local:measure                    # thirteen pages on a desktop and a phone, about 5 min
+task local:measure -- /app/inbox      # one page
+```
+
+[`measure.cjs`](../../scripts/local-stack/measure.cjs) opens each page cold as
+anna with the processor slowed four times, in an office
+[the seed](../../scripts/local-stack/seed-office.sql) fills once, and
+prints layout shift (CLS), the largest paint (LCP), serious and critical axe
+findings, sideways overflow and uncaught errors. It fails when a page is over
+the budget at the top of the file and names the elements that moved. LCP is
+printed and not budgeted: it follows the machine. What offices see is in
+PostHog, and the scores a person gives are in
+[the UX scorecard](../ux/ux-scorecard.md).
+
 ## What is deliberately missing
 
 - **Sign-in, sign-out and token refresh.** A session is minted, not signed

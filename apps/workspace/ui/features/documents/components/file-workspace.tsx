@@ -447,6 +447,7 @@ function ShelfListing({
           ) : (
             <FileBrowserPane
               files={levelFiles}
+              shelfSource={shelf.source}
               searchFiles={filteredFiles}
               showOlderRevisions={filters.showOlderRevisions}
               selectedFileId={channel.openId}

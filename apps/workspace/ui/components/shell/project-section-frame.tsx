@@ -48,6 +48,12 @@ const PROJECT_SECTION_KEY_SET: ReadonlySet<string> = new Set(PROJECT_SECTION_KEY
 
 const FILL_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['files', 'automation'])
 
+/** Sections with places of their own (`ProjectSectionTabs`): the slot holds their height before they arrive. */
+const TABBED_SECTIONS: ReadonlyMap<string, string> = new Map([
+  ['automation', 'min-h-10 pointer-coarse:min-h-11'],
+  ['settings', 'min-h-10 pointer-coarse:min-h-14'],
+])
+
 const SUBTITLE_SECTIONS: ReadonlySet<ProjectChromeSection> = new Set(['knowledge', 'intake', 'setup'])
 
 const BARE_SECTIONS: ReadonlySet<string> = new Set(['setup', 'checks'])
@@ -186,7 +192,7 @@ function FilesTabs({ projectId, inboundMail, pathname }: { projectId: string; in
       orientation="tabs"
       pathname={pathname}
       words
-      compactOnPhone
+      wordsOnPhone
       data-testid="files-tabs"
     />
   )
@@ -287,7 +293,7 @@ export function ProjectSectionFrame({
             action={actions}
           />
           {/* Another section's own places (`ProjectSectionTabs`), where Dateien's stand; nothing where it has none. */}
-          <div ref={setTabsSlot} className="-mb-2 mt-6 min-w-0 empty:hidden phone:mt-4" data-testid="section-tabs-slot" />
+          <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 phone:mt-4', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
         </div>
         )}
         <div className={cn('min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>
