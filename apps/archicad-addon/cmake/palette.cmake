@@ -62,6 +62,6 @@ target_include_directories (palette PRIVATE palette)
 target_include_directories (palette SYSTEM PRIVATE ${AC_API_DEVKIT_DIR}/Inc ${devkitModules})
 target_compile_definitions (palette PRIVATE
     UNICODE _UNICODE ACExtension _CRT_SECURE_NO_WARNINGS "DEFAULT_WORKSPACE_URL=\"${DEFAULT_WORKSPACE_URL}\"")
-target_compile_options (palette PRIVATE ${STRICT_WARNINGS} /Zc:wchar_t- /wd4499)
+target_compile_options (palette PRIVATE ${STRICT_WARNINGS} /Zc:wchar_t- /wd4499 /wd4828)
 target_link_options (palette PRIVATE /export:GetExportedFuncAddrs,@1 /export:SetImportedFuncAddrs,@2)
 target_link_libraries (palette PRIVATE core platform ${devkitLibrary} ${devkitModuleLibraries})
