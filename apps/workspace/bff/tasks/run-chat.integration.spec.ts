@@ -104,7 +104,16 @@ describe.skipIf(!url)('the chat of a run against live Postgres', () => {
     expect((await asMe(() => conversations.findConversationInOrg(runChatId(run), ORG)))?.jobId).toBe(definition)
     await asMe(() => db.execute(sql`update conversations set job_id = null where id = ${runChatId(run)}`))
     expect(await listed()).toEqual([typed])
-    expect(await asMe(() => chat.buildConversationRunBlock(runChatId(run)))).toContain('Drei Pläne.')
+    expect(await asMe(() => chat.buildConversationRunBlock(runChatId(run), ORG))).toContain('Drei Pläne.')
+    expect(await asMe(() => chat.buildConversationRunBlock(runChatId(run), 'org_other'))).toBeNull()
+  })
+
+  it('stays out of the chat list after retention removed its run', async () => {
+    const run = await asScheduler(() => ran('Alt.', 400))
+    await asMe(() => db.execute(sql`delete from task_runs where id = ${run}::uuid`))
+    const rows = await asMe(() => conversations.listVisibleConversations(ORG, ME, { projectId: project, place: 'project' }))
+
+    expect(rows.map((row) => row.id)).not.toContain(runChatId(run))
   })
 
   it('hands a scheduled run the newest result nobody rejected', async () => {

@@ -200,7 +200,7 @@ export async function loadTurnContext(
       ? timed('reviews', () => part('reviewDecisions', 'load review decisions', () => buildReviewDecisionsBlock(conversationId, organizationId)))
       : Promise.resolve(null),
     conversationId && !decided.closed
-      ? timed('conversation-run', () => part('conversationRun', 'load the run of this chat', () => buildConversationRunBlock(conversationId)))
+      ? timed('conversation-run', () => part('conversationRun', 'load the run of this chat', () => buildConversationRunBlock(conversationId, organizationId)))
       : Promise.resolve(null),
     conversationId ? timed('cross-project', () => drewOnOtherProjects(conversationId, organizationId)) : Promise.resolve(false),
     decided.closed

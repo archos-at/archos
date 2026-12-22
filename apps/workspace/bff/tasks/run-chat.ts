@@ -2,10 +2,10 @@ import 'server-only'
 
 import {
   deleteConversationInOrg,
-  findMessageInConversation,
   insertConversation,
   insertMessages,
 } from '@/lib/conversations/repository'
+import { findRunChatMessages } from '@/lib/conversations/run-chat-rows'
 import { SENT_AUTOMATICALLY } from '@/lib/conversations/sent-automatically'
 import { stripCardMarkers } from '@/lib/text/card-markers'
 import { RUN_REPORT_MAX_CHARS } from './task-wire'
@@ -57,19 +57,19 @@ export async function discardRunChat(runId: string, organizationId: string): Pro
 export const CONVERSATION_RUN_HEADER = 'CONVERSATION_RUN v1'
 export const RUN_ASSIGNMENT_MAX_CHARS = 4_000
 
-export async function buildConversationRunBlock(conversationId: string): Promise<string | null> {
+export async function buildConversationRunBlock(conversationId: string, organizationId: string): Promise<string | null> {
   const runId = runIdNamedBy(conversationId)
   if (!runId) return null
-  const answer = await findMessageInConversation(conversationId, runMessageId(runId))
-  if (!answer) return null
-  const assignment = await findMessageInConversation(conversationId, runAssignmentMessageId(runId))
-  const report = stripCardMarkers(answer.content ?? '').trim()
+  const [asked, answered] = [runAssignmentMessageId(runId), runMessageId(runId)]
+  const contents = await findRunChatMessages(organizationId, conversationId, [asked, answered])
+  const answer = contents.get(answered)
+  if (answer === undefined) return null
   return [
     CONVERSATION_RUN_HEADER,
     'assignment:',
-    (assignment?.content ?? '').trim().slice(0, RUN_ASSIGNMENT_MAX_CHARS) || '(not recorded)',
+    (contents.get(asked) ?? '').trim().slice(0, RUN_ASSIGNMENT_MAX_CHARS) || '(not recorded)',
     '',
     'result:',
-    report.slice(0, RUN_REPORT_MAX_CHARS) || '(no result so far)',
+    stripCardMarkers(answer).trim().slice(0, RUN_REPORT_MAX_CHARS) || '(no result so far)',
   ].join('\n')
 }

@@ -776,6 +776,16 @@ describe('fireJob', () => {
     expect(run.error).toBe('backend unreachable')
   })
 
+  it('keeps the chat of a run that was submitted, even when recording the run fails', async () => {
+    vi.mocked(deleteConversationInOrg).mockClear()
+    vi.mocked(repository.insertRun).mockRejectedValueOnce(new Error('db gone'))
+
+    await expect(fireJob(definitionRow(), 'schedule', 'scheduler')).rejects.toThrow('db gone')
+
+    expect(deleteConversationInOrg).not.toHaveBeenCalled()
+    expect(repository.insertRun).toHaveBeenCalledTimes(1)
+  })
+
   it('turns an unexpected context failure into an error run rather than a throw', async () => {
     vi.mocked(previousDecisionsBlock).mockRejectedValue(new Error('db gone'))
 

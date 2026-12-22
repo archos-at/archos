@@ -145,6 +145,13 @@ def test_the_breakpoint_follows_the_parts_that_hold_across_conversations_of_the_
     ]
 
 
+def test_a_chat_no_run_opened_gets_the_head_without_a_word_about_runs():
+    with_run, without = _head(_context()), _head(_context(conversation_run=None))
+    ids = with_run.additional_kwargs[BLOCKS_TAG]
+    kept = [block["text"] for part, block in zip(ids, with_run.content, strict=True) if part != "conversation.run"]
+    assert [block["text"] for block in without.content] == kept
+
+
 def test_a_part_that_failed_to_load_sends_nothing_and_one_that_emptied_says_so():
     delivered = [_head(_context())]
     failed = _context(folder_descriptions=None, context_unavailable=["folder_descriptions"])
