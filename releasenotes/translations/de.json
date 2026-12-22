@@ -1740,6 +1740,10 @@
     "de": "Das kleine Signaturlogo eines Absenders wird nicht mehr bei jeder E-Mail zur Ablage angeboten, sondern stattdessen als eingebettet aufgeführt. Fotos, die beispielsweise von einem iPhone aus in den Text eingefügt werden, werden weiterhin angeboten."
   },
   {
+    "en": "A shared chat no longer says that only you see it when the office has collaboration switched off.",
+    "de": "Ein geteilter Chat weist nicht mehr darauf hin, dass nur Sie ihn sehen können, wenn die Zusammenarbeit im Büro deaktiviert ist."
+  },
+  {
     "en": "A shared conversation you have left is no longer marked as read afterwards.",
     "de": "Eine geteilte Konversation, die Sie verlassen haben, wird danach nicht mehr als gelesen markiert."
   },
@@ -2354,6 +2358,10 @@
   {
     "en": "An answer containing a drawing or code block no longer shows up as raw text.",
     "de": "Eine Antwort mit Zeichnung oder Codeblock erscheint nicht mehr als roher Text."
+  },
+  {
+    "en": "An answer in a project's chat, or one finding in it, can be handed to a colleague as an open point with a due date. They find it in their inbox, among the open points and on the project's start, with the answer and its sources.",
+    "de": "Eine Antwort im Chat eines Projekts oder eine daraus gewonnene Erkenntnis lässt sich einer Kollegin oder einem Kollegen als offener Punkt mit Fälligkeitsdatum übergeben. Der Punkt erscheint im Posteingang, unter den offenen Punkten und auf der Projektstartseite – samt Antwort und Quellen."
   },
   {
     "en": "An answer no longer carries \"Input\" and \"Result\" tags, and labels in an answer drop the icons that repeated them. The explanation under a looked-at passage is folded away and opens on click.",
@@ -3018,6 +3026,10 @@
   {
     "en": "Before you file an e-mail whose sender cannot be verified, the last step of „Einordnen“ says that filing confirms the e-mail is genuine. An encrypted attachment there says that ARCHOS cannot read its content.",
     "de": "Bevor Sie eine E-Mail ablegen, deren Absender nicht verifiziert werden kann, weist der letzte Schritt von „Einordnen“ darauf hin, dass Sie mit dem Ablegen bestätigen, dass die E-Mail echt ist. Bei einem verschlüsselten Anhang wird dort angezeigt, dass ARCHOS dessen Inhalt nicht lesen kann."
+  },
+  {
+    "en": "Before you type, the search window lists the documents you opened last and where to go next.",
+    "de": "Bevor Sie tippen, zeigt das Suchfenster die zuletzt geöffneten Dokumente und wohin Sie als Nächstes wechseln können."
   },
   {
     "en": "Before you upload a folder, the preview now counts the files that will be skipped, such as an unsupported file type or a file over the size limit, and lists them by name. They no longer count as new documents, and no folder is created that would hold only them.",
@@ -3842,6 +3854,10 @@
   {
     "en": "Einpassen now resets the zoom in the Grundriss and the elevations, which it used to keep. It also frames the model beside the storey list, the tool rail and an open panel instead of underneath them.",
     "de": "Einpassen setzt jetzt den Zoom im Grundriss und in den Ansichten zurück, den es bisher beibehalten hat. Außerdem passt es das Modell im Bereich neben der Geschossliste, der Werkzeugleiste und einem geöffneten Panel ein, statt darunter."
+  },
+  {
+    "en": "Enter in the search window opened a page of the app ahead of matching files, „Büro“ for example. Files now come first unless you type the page's name.",
+    "de": "Bei der Suche nach „Büro“ wurde bisher eine App-Seite vor passenden Dateien angezeigt. Jetzt erscheinen Dateien zuerst, außer Sie geben den Namen der Seite ein."
   },
   {
     "en": "Escape in the empty chat beside a plan no longer throws away an Anmerkung you have started writing. Opening an older Fassung with „Fragen“ in hand now puts it down, so a frame drawn there no longer starts a question that would be refused.",
@@ -6180,6 +6196,18 @@
     "de": "Die Dateisuche findet „Bodengutachten 3“ auch dann, wenn die Datei Bodengutachten_3.pdf heißt. Eine Verschiebung über das Menü lässt sich rückgängig machen, und mit Escape schließen Sie ein geöffnetes Dokument."
   },
   {
+    "en": "Search inside a project puts that project's hits first and still finds everything in the office.",
+    "de": "Die Suche innerhalb eines Projekts zeigt dessen Treffer zuerst an und findet weiterhin alles im Büro."
+  },
+  {
+    "en": "Search reported documents as not read although they were. It now says which details are still missing.",
+    "de": "Die Suche zeigt gelesene Dokumente als ungelesen an. Jetzt zeigt sie an, welche Angaben noch fehlen."
+  },
+  {
+    "en": "Search shows only the current revision of a plan. When older revisions match too, it says so and shows them with one click.",
+    "de": "Die Suche zeigt nur die aktuelle Planrevision. Wenn auch ältere Revisionen passen, weist sie darauf hin und zeigt diese mit einem Klick an."
+  },
+  {
     "en": "Searches and passage reads take explicit state, edition, document and place arguments, return only publisher-marked changes, and compare two documents verbatim.",
     "de": "Suchanfragen und Passagenabrufe benötigen explizite Angaben zu Status, Ausgabe, Dokument und Fundstelle, geben nur vom Herausgeber gekennzeichnete Änderungen zurück und vergleichen zwei Dokumente wortgetreu."
   },
@@ -6988,6 +7016,10 @@
     "de": "Der Button für ein Gespräch über ein Dokument heißt jetzt „Mit Piloti besprechen“ und macht damit klar, dass sich ein Chat mit Piloti und nicht mit einer Kollegin oder einem Kollegen öffnet."
   },
   {
+    "en": "The buttons for new documents and open points now also show when you start a new chat from an open one, and count only the current version of a document.",
+    "de": "Die Schaltflächen für neue Dokumente und offene Punkte werden jetzt auch angezeigt, wenn Sie aus einem offenen Chat heraus einen neuen Chat starten, und berücksichtigen bei der Zählung nur die aktuelle Version eines Dokuments."
+  },
+  {
     "en": "The buttons in the derivation, for folding levels and opening a source, respond to clicks and taps again. On the first question of a new chat the page no longer scrolls along with the growing derivation.",
     "de": "Die Schaltflächen in der Herleitung, zum Ein- und Ausklappen der Ebenen und zum Öffnen einer Quelle, reagieren wieder auf Klicks und Antippen. Bei der ersten Frage in einem neuen Chat scrollt die Seite nicht mehr mit der wachsenden Herleitung mit."
   },
@@ -7650,6 +7682,10 @@
   {
     "en": "The project list that opens from the project's name is as wide as the sidebar's button instead of running past its edge.",
     "de": "Die über den Projektnamen geöffnete Projektliste ist nun so breit wie die Schaltfläche in der Seitenleiste und ragt nicht mehr über deren Rand hinaus."
+  },
+  {
+    "en": "The project overview counted archived and deleted files. It now counts what the files page lists.",
+    "de": "Die Projektübersicht zählt archivierte und gelöschte Dateien mit. Jetzt zählt sie die Dateien, die auf der Dateiseite aufgelistet sind."
   },
   {
     "en": "The project overview no longer jumps in size as your projects appear: while it loads, it already shows three rows of cards.",
@@ -9270,6 +9306,10 @@
   {
     "en": "With the keyboard, Tab leaves a folder after two presses, whatever its length. It used to stop at the menu of every single file.",
     "de": "Mit der Tab-Taste verlassen Sie einen Ordner nach zweimaligem Drücken, unabhängig von der Anzahl der Dateien. Bisher hielt sie bei jedem einzelnen Dateimenü an."
+  },
+  {
+    "en": "Without a connection, the switch between „Persönlich“ and „Projekt“ and a jump from the search window keep the open page too. The page you chose opens by itself once the connection is back.",
+    "de": "Ohne Verbindung bleibt die geöffnete Seite auch beim Wechsel zwischen „Persönlich“ und „Projekt“ sowie beim Sprung aus dem Suchfenster erhalten. Die ausgewählte Seite öffnet sich automatisch, sobald die Verbindung wieder besteht."
   },
   {
     "en": "Without a known site, a question about a limit or a distance is answered with a question for the site, and no longer with a figure from a guideline.",
