@@ -16,11 +16,11 @@ export const members = {
   },
   roleDescriptions: {
     'project-viewer':
-      'Can read project content, files, and conversations. Cannot change anything or ask {productName}.',
+      'Cannot ask {productName} or change anything. Can read project content, files, and conversations.',
     'project-contributor':
-      'Can also ask {productName} in this project, but not change its documents or memory.',
-    'project-editor': 'Can also edit documents and update the project profile and memory.',
-    'project-admin': 'Can also manage project settings, members, and roles.',
+      'Can read and ask {productName} in this project, but not change its documents or memory.',
+    'project-editor': 'Can read, ask {productName}, edit documents, and update the project profile and memory. Cannot manage members.',
+    'project-admin': 'Can do everything in the project, including managing its settings, members, and roles.',
   },
   validation: {
     emailRequired: 'Email is required',

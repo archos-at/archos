@@ -60,6 +60,9 @@ export const onboarding = {
     invite: 'Invite colleagues',
     waiting: {
       title: 'You are not in a project yet',
+      ask: 'Your office already works on projects. Ask someone who manages the office to add you.',
+      askNamed: 'Your office already works on projects. Ask {names} to add you.',
+      createOwn: 'Create your own project',
       body: 'Projects appear here as soon as a colleague adds you. Until then you can ask {productName} anything that needs no project.',
     },
   },

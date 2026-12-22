@@ -31,9 +31,9 @@ export const projects: typeof en.projects = {
       clear: 'Suche löschen',
     },
     empty: {
-      title: 'Starten Sie Ihr erstes Projekt',
+      title: 'Sie sind noch in keinem Projekt',
       description:
-        '{productName} ist der Arbeitsbereich, in dem ein Planungsbüro ein Bauprojekt führt. Legen Sie ein Projekt an, um Dateien, Mitglieder und Chat zusammenzubringen. {productName} arbeitet darin und zitiert jede Quelle.',
+        'Projekte stehen hier, sobald Kolleginnen oder Kollegen Sie hinzufügen oder Sie selbst eines anlegen.',
       action: 'Erstellen Sie Ihr erstes Projekt',
     },
     filter: {

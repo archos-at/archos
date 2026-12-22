@@ -27886,7 +27886,9 @@
                 "inbound_mail.fraud_reported",
                 "base_knowledge.new_edition",
                 "document.fire_rating_changed",
-                "annotation.looks_done"
+                "annotation.looks_done",
+                "project.member_added",
+                "project.role_changed"
               ]
             },
             "description": "Only this item type."
