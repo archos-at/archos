@@ -71,11 +71,17 @@ function nextSuchDay(month: number, day: number, today: string): string | null {
   return null
 }
 
+const SELF_ORDERED_WRITINGS: ReadonlyArray<{ written: RegExp; order: Part[] }> = [
+  { written: /^\d{4}-\d{1,2}-\d{1,2}$/, order: ['year', 'month', 'day'] },
+  { written: /^\d{1,2}\.\d{1,2}(\.\d*)?$/, order: ['day', 'month', 'year'] },
+]
+
+const writtenOrder = (text: string): Part[] | null => SELF_ORDERED_WRITINGS.find(({ written }) => written.test(text))?.order ?? null
+
 export function readDateText(text: string, locale: string, { year: rule = 'required', today = localCalendarDay() }: { year?: YearRule; today?: string } = {}): DateReading {
   const trimmed = text.trim()
   if (trimmed === '') return { day: '' }
-  const iso = /^\d{4}-\d{1,2}-\d{1,2}$/.test(trimmed)
-  const order: Part[] = iso ? ['year', 'month', 'day'] : datePattern(locale).order
+  const order = writtenOrder(trimmed) ?? datePattern(locale).order
   if (/[^\d\s./-]/.test(trimmed)) return { problem: 'notADate' }
   const numbers = splitDigitsOnly(trimmed, order) ?? trimmed.split(/\D+/).filter(Boolean)
   const yearless = numbers.length === 2
@@ -112,10 +118,15 @@ function splitDigitsOnly(text: string, order: Part[]): string[] | null {
   })
 }
 
+const DATE_SEPARATORS = ['.', '-', '/']
+
+const onlyDigitsAndSeparator = (text: string, separator: string): boolean => text.split(separator).every((part) => /^\d*$/.test(part))
+
 export function maskDateDraft(previous: string, next: string, { order, separator }: Pattern): string {
   if (next.length !== previous.length + 1 || !next.startsWith(previous)) return next
   const typed = next.slice(-1)
   if (typed === separator) return previous.endsWith(separator) || previous === '' ? previous : next
+  if (DATE_SEPARATORS.includes(typed)) return onlyDigitsAndSeparator(previous, separator) ? `${previous.replaceAll(separator, '')}${typed}` : next
   if (!/\d/.test(typed)) return next
   const parts = previous.split(separator)
   const index = parts.length - 1

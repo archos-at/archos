@@ -47,11 +47,11 @@ describe('handing an answer over', () => {
   })
 
   it.each([
-    ['2026-12-24', '2026-12-24', '12/24/2026'],
-    ['24.12.2026', '2026-12-24', '12/24/2026'],
-    ['24.12.', '2026-12-24', '12/24/2026'],
-    ['12/24', '2026-12-24', '12/24/2026'],
-  ])('takes %s as it was typed and sends it', async (typed, dueOn, shown) => {
+    ['2026-12-24', '2026-12-24', '2026-12-24', '12/24/2026'],
+    ['24.12.2026', '24.12.2026', '2026-12-24', '12/24/2026'],
+    ['24.12.', '24.12.', '2026-12-24', '12/24/2026'],
+    ['12/24', '12/24/', '2026-12-24', '12/24/2026'],
+  ])('takes %s as it was typed and sends it', async (typed, kept, dueOn, shown) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00') })
     try {
       fetchMock.mockImplementation(async (_path: string, init?: RequestInit) => (init?.method === 'POST' ? reply({ issue: ISSUE }, 201) : reply(PEOPLE)))
@@ -60,7 +60,7 @@ describe('handing an answer over', () => {
       render(<HandOverDialog from={FROM} onClose={onClose} />)
       const field = screen.getByTestId('issue-due')
       await user.type(field, typed)
-      expect(field).toHaveValue(typed)
+      expect(field).toHaveValue(kept)
       await user.tab()
       expect(field).toHaveValue(shown)
       await user.click(screen.getByTestId('hand-over-submit'))
