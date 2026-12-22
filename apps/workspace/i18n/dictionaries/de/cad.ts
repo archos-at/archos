@@ -20,6 +20,17 @@ const problems = {
   timeout:
     'Archicad hat nicht rechtzeitig geantwortet. Schließen Sie dort offene Dialoge und versuchen Sie es erneut.',
   internal: 'Das hat nicht geklappt. Versuchen Sie es gleich noch einmal.',
+  superseded: 'Ein neuerer Vorschlag hat diesen ersetzt.',
+  dismissed: 'Dieser Vorschlag wurde verworfen.',
+  withdrawn: 'Dieser Vorschlag wurde zurückgezogen.',
+  already_applied: 'Diese Änderung ist schon übernommen oder wird es gerade.',
+  inseparable:
+    'Diese Elemente lassen sich nur gemeinsam ändern. Nehmen Sie die ausgelassenen wieder dazu.',
+  not_in_preview:
+    'Die Auswahl passt nicht zu diesem Vorschlag. Nehmen Sie alle Elemente wieder dazu und wählen Sie neu.',
+  nothing_left: 'Es ist kein Element mehr dabei. Nehmen Sie mindestens eines wieder dazu.',
+  not_revertible: 'Das lässt sich von hier aus nicht zurücknehmen.',
+  unnamed: 'Das ist so nicht möglich. Fragen Sie im Chat nach, woran es liegt.',
 }
 
 export const cad: typeof en.cad = {
@@ -36,6 +47,7 @@ export const cad: typeof en.cad = {
     labelLayer: 'Ebene der Beschriftung',
     dimensionText: 'Maßtext',
     dimensionChain: 'Maßkette',
+    revealDepthFromSide: 'Leibungstiefe',
     layoutName: 'Name des Layouts',
     layoutNumber: 'Nummer des Layouts',
   },
@@ -85,6 +97,30 @@ export const cad: typeof en.cad = {
     Railing: '{count, plural, one {# Geländer} other {{shown} Geländer}}',
     Opening: '{count, plural, one {# Öffnung} other {{shown} Öffnungen}}',
   },
+  parts: {
+    Label: '{part} von {count, plural, one {# Etikett} other {{shown} Etiketten}}',
+    Dimension: '{part} von {count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
+    Layout: '{part} von {count, plural, one {# Layout} other {{shown} Layouts}}',
+    Wall: '{part} von {count, plural, one {# Wand} other {{shown} Wänden}}',
+    Column: '{part} von {count, plural, one {# Stütze} other {{shown} Stützen}}',
+    Beam: '{part} von {count, plural, one {# Unterzug} other {{shown} Unterzügen}}',
+    Window: '{part} von {count, plural, one {# Fenster} other {{shown} Fenstern}}',
+    Door: '{part} von {count, plural, one {# Tür} other {{shown} Türen}}',
+    Object: '{part} von {count, plural, one {# Objekt} other {{shown} Objekten}}',
+    Lamp: '{part} von {count, plural, one {# Lampe} other {{shown} Lampen}}',
+    Slab: '{part} von {count, plural, one {# Decke} other {{shown} Decken}}',
+    Roof: '{part} von {count, plural, one {# Dach} other {{shown} Dächern}}',
+    Mesh: '{part} von {count, plural, one {# Freifläche} other {{shown} Freiflächen}}',
+    Zone: '{part} von {count, plural, one {# Raum} other {{shown} Räumen}}',
+    CurtainWall: '{part} von {count, plural, one {# Fassade} other {{shown} Fassaden}}',
+    Shell: '{part} von {count, plural, one {# Schale} other {{shown} Schalen}}',
+    Skylight: '{part} von {count, plural, one {# Dachfenster} other {{shown} Dachfenstern}}',
+    Morph: '{part} von {count, plural, one {# Morph} other {{shown} Morphs}}',
+    Stair: '{part} von {count, plural, one {# Treppe} other {{shown} Treppen}}',
+    Railing: '{part} von {count, plural, one {# Geländer} other {{shown} Geländern}}',
+    Opening: '{part} von {count, plural, one {# Öffnung} other {{shown} Öffnungen}}',
+    elements: '{part} von {count, plural, one {# Element} other {{shown} Elementen}}',
+  },
   change: {
     replacesFormula:
       '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
@@ -107,7 +143,6 @@ export const cad: typeof en.cad = {
       '{count, plural, one {# Wert ließ sich nicht bestätigen. Sehen Sie ihn in Archicad an.} other {# Werte ließen sich nicht bestätigen. Sehen Sie sie in Archicad an.}}',
     details: 'Details',
     done: 'Fertig, {elements}',
-    partlyDone: 'Fertig, {confirmed} von {elements}',
     undo: 'Rückgängig in Archicad mit {keys}',
     undoName: 'Schritt in der Rückgängig-Liste: „{name}“',
     alsoChangedHead: 'Außerdem geändert',
@@ -135,8 +170,9 @@ export const cad: typeof en.cad = {
     takeAllIn: 'Alle wieder aufnehmen',
     withdrawn: 'Zurückgezogen. Das Modell bleibt, wie es ist.',
     superseded: 'Ein neuerer Vorschlag hat diesen ersetzt.',
-    alsoChanged:
-      '{count, plural, one {Außerdem hat sich # Element geändert, das nicht angekündigt war.} other {Außerdem haben sich {shown} Elemente geändert, die nicht angekündigt waren.}}',
+    alsoChanged: 'Nicht angekündigt, aber auch geändert: {elements}',
+    followed:
+      '{count, plural, one {{elements} ist mitgegangen} other {{elements} sind mitgegangen}}',
     takeBack: 'Zurücknehmen',
     takingBack: 'Wird zurückgenommen',
     takenBack: 'Zurückgenommen',
@@ -163,6 +199,8 @@ export const cad: typeof en.cad = {
     whole: 'Ganzes Geschoss',
     stays: '{count, plural, one {# bleibt} other {# bleiben}}',
     takeIn: 'Dazunehmen',
+    unlike: '{count, plural, one {# sieht anders aus} other {# sehen anders aus}}',
+    leaveOut: 'Weglassen',
     deleted: 'wird gelöscht',
     demolished: 'Abbruch',
     added: 'Neu',
@@ -288,5 +326,10 @@ export const cad: typeof en.cad = {
   },
   work: {
     filed: 'IFC im Projekt abgelegt',
+    incomplete: 'IFC abgelegt, aber nicht vollständig',
+    running: 'Archicad schreibt die IFC noch',
+    failed: 'Die IFC wurde nicht abgelegt',
+    unsure: 'Ob die IFC fertig wurde, sehen Sie in den Dokumenten des Projekts.',
+    moreMissing: '{count, plural, one {und # weitere Art} other {und # weitere Arten}}',
   },
 }

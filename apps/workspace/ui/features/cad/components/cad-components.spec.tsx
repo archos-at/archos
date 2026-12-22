@@ -99,12 +99,12 @@ describe('a change', () => {
     expect(screen.queryByTestId('cad-change-table')).toBeNull()
   })
 
-  it('says the number once, whether or not the sentence begins with it', () => {
+  it('sets the number large where the sentence begins with it, and adds none of its own', () => {
     const { unmount } = draw(<ChangeBody change={change({ title: '3 Trennwände auf EI 90' })} />)
     expect(screen.getByRole('status').textContent).toBe('3Trennwände auf EI 90')
     unmount()
     draw(<ChangeBody change={change()} />)
-    expect(screen.getByRole('status').textContent).toBe('3WändeTrennwände auf EI 90')
+    expect(screen.getByRole('status').textContent).toBe('Trennwände auf EI 90')
   })
 
   it('shows every element of the change with one press, and ends it with the same button', async () => {
@@ -237,9 +237,17 @@ describe('the decision about a change', () => {
   it('shows what changed without being announced, and names the undo step where it cannot take it back', () => {
     const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged: rows(2) }
     draw(<Opened change={change({ status: 'applied', outcome })} onChanged={vi.fn()} />)
-    expect(screen.getByText(/2 Elemente geändert, die nicht angekündigt waren/)).toBeTruthy()
+    expect(screen.getByText('Nicht angekündigt, aber auch geändert: 2 Wände')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Zurücknehmen/ })).toBeNull()
     expect(screen.getByText(/„Schritt X“/)).toBeTruthy()
+  })
+
+  it('tells calmly, by kind, which openings went along with their wall', () => {
+    const along = rows(3).map((row, index) => ({ ...row, action: 'modify' as const, type: index < 2 ? 'Window' : 'Door' }))
+    const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged: along }
+    draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
+    expect(screen.getByTestId('cad-followed').textContent).toBe('2 Fenster und 1 Tür sind mitgegangen')
+    expect(screen.queryByTestId('cad-also-changed')).toBeNull()
   })
 
   it('says before the button what a value overwrites, and that nothing was rehearsed', () => {

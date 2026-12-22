@@ -133,6 +133,7 @@ function ReceiptFixture(): ReactElement {
     proposal: memoryProposal(),
     problem: null,
     refusalCode: null,
+    failure: null,
     busy: null,
     overtaken: false,
     decide: async () => {},

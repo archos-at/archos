@@ -1,5 +1,7 @@
 import type { ProposalTransport } from '@/features/cards/hooks/proposal-transport'
 import type { ChangeOnCard } from '@/features/cad'
+import type { CadFiledView, CadWorkView } from '@/lib/cad/wire'
+import { ProposalRequestError } from '@/lib/proposals/client'
 import type { ProposedChangeStatus, ProposedChangeView } from '@/lib/proposals/types'
 import { PROJECT_ID } from './cad'
 
@@ -27,6 +29,43 @@ const proposalOf = ({ change: { id, title }, decided }: DecidedChange): Proposed
     decidedByName: decided === 'proposed' ? null : 'Anna Berger',
   }) as unknown as ProposedChangeView
 
+const COUNTED: CadFiledView['coverage'] = [
+  { type: 'Wall', inModel: 255, inFile: 255 },
+  { type: 'Door', inModel: 83, inFile: 83 },
+  { type: 'Slab', inModel: 24, inFile: 24 },
+  { type: 'Zone', inModel: 61, inFile: 61 },
+]
+const SHORT: CadFiledView['coverage'] = COUNTED.map((one) =>
+  one.type === 'Wall' ? { ...one, inFile: 238 } : one.type === 'Zone' ? { ...one, inFile: 0 } : one
+)
+const filed = (complete: boolean | null, coverage: CadFiledView['coverage']): CadWorkView => ({
+  status: 'filed',
+  document: { documentId: 'doc-1', filename: 'Lindengasse 12.ifc', complete, coverage },
+})
+
+export const FILINGS: Readonly<Record<string, CadWorkView>> = {
+  'filed-complete': filed(true, COUNTED),
+  'filed-incomplete': filed(false, SHORT),
+  'filed-uncounted': filed(null, null),
+  'filed-running': { status: 'running', callId: 'call-1' },
+}
+
+export const filingProposal = (id: string, answer: CadWorkView): ProposedChangeView =>
+  ({
+    id,
+    kind: 'operation',
+    projectId: PROJECT_ID,
+    status: 'applied',
+    canDecide: false,
+    payload: { operation: 'cad-publish', input: { params: { id: PROJECT_ID } }, summary: 'IFC' },
+    results: [{ label: 'IFC', ok: true, answer }],
+    decidedAt: new Date().toISOString(),
+    decidedByName: 'Anna Berger',
+  }) as unknown as ProposedChangeView
+
+export const refusedAs = (status: number, reason: string): ProposalRequestError =>
+  new ProposalRequestError(status, reason.toUpperCase(), 'dev', { reason })
+
 function applyTo(changes: ChangeOnCard[], changeId: string, without: readonly string[]): void {
   const at = changes.findIndex(({ id }) => id === changeId)
   const found = changes[at]
@@ -47,6 +86,7 @@ export function transportFor(
   changes: ChangeOnCard[] = []
 ): ProposalTransport {
   const held = new Map(shown.map((entry) => [proposalIdOf(entry.change), proposalOf(entry)]))
+  for (const [id, answer] of Object.entries(FILINGS)) held.set(id, filingProposal(id, answer))
   const decide = (id: string, status: ProposedChangeStatus) => {
     const proposal = {
       ...held.get(id),
@@ -61,8 +101,13 @@ export function transportFor(
   }
   return {
     live: false,
-    get: (id) => Promise.resolve({ proposal: held.get(id) as ProposedChangeView }),
+    get: async (id) => {
+      const proposal = held.get(id)
+      if (!proposal || id === 'proposal-replaced') throw new ProposalRequestError(404, 'NOT_FOUND', 'dev')
+      return { proposal }
+    },
     apply: async (id, body) => {
+      if (id === 'proposal-together') throw refusedAs(422, 'inseparable')
       const answer = await decide(id, 'applied')
       applyTo(changes, id.replace('proposal-', ''), body?.without ?? [])
       return answer

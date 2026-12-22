@@ -6,7 +6,6 @@ import type { CadChangeRow } from '@/lib/cad/wire'
 import {
   canTakeOut,
   keptRows,
-  staysAtFirst,
   type ChangeOnCard,
 } from '../lib/change-decision'
 import { summarize } from '../lib/change-table'
@@ -33,8 +32,7 @@ export function useChangeSelection(
   change: ChangeOnCard | null
 ): ChangeSelection {
   const rows = change?.changes ?? NO_ROWS
-  const atFirst = useMemo(() => (change ? staysAtFirst(change) : NONE), [change])
-  const out = useTakenOutStore((state) => state.byChange[changeId]) ?? atFirst
+  const out = useTakenOutStore((state) => state.byChange[changeId]) ?? NONE
   const write = useCallback(
     (next: readonly string[]) =>
       useTakenOutStore.setState(({ byChange }) => ({
@@ -51,7 +49,7 @@ export function useChangeSelection(
       elements: summarize(kept).elements,
       takenOut: without.size,
       set: (chosen, ticked) => {
-        const next = new Set(useTakenOutStore.getState().byChange[changeId] ?? atFirst)
+        const next = new Set(useTakenOutStore.getState().byChange[changeId] ?? NONE)
         for (const { guid } of chosen.filter(canTakeOut)) {
           if (ticked) next.delete(guid)
           else next.add(guid)
@@ -60,5 +58,5 @@ export function useChangeSelection(
       },
       restore: () => write(NONE),
     }
-  }, [atFirst, changeId, out, rows, write])
+  }, [changeId, out, rows, write])
 }
