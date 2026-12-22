@@ -71,6 +71,7 @@ export const chat = {
     choose: 'Which file?',
     showing: 'Showing {label}',
   },
+  messageFiles: 'Files with this message',
   fileReference: {
     openAria: 'Open file: {name}',
     openAskAria: 'Open {name} and ask about it',

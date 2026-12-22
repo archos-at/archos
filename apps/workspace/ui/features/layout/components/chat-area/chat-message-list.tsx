@@ -219,6 +219,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           message={message}
                           conversationId={controller.currentConversation?.id}
                           projectId={controller.activeProjectId}
+                          files={controller.filesByMessage.get(message.id)}
                           previousFindings={
                             message.runLedger
                               ? previousRunFindings(controller.messages ?? [], message.id)

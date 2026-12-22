@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, useState } from 'react'
+import { type FC, type ReactNode, useState } from 'react'
 import { Copy, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
@@ -37,6 +37,7 @@ export interface UserMessageProps {
   currentUserId?: string | null
   side?: 'end' | 'start'
   answerExcerpt?: string
+  files?: ReactNode
 }
 
 export const UserMessage: FC<UserMessageProps> = ({
@@ -48,6 +49,7 @@ export const UserMessage: FC<UserMessageProps> = ({
   currentUserId,
   side,
   answerExcerpt,
+  files,
 }) => {
   const t = useTranslations(chatCopy)
   const swap = useIconSwapTransition()
@@ -70,7 +72,7 @@ export const UserMessage: FC<UserMessageProps> = ({
     ) : (
       <MarkdownRenderer content={content} compact />
     )
-  const body = answerExcerpt ? (
+  const quoted = answerExcerpt ? (
     <>
       <blockquote
         className="text-muted-foreground mb-2 border-l-2 pl-2.5 text-xs leading-snug"
@@ -83,6 +85,12 @@ export const UserMessage: FC<UserMessageProps> = ({
     </>
   ) : (
     text
+  )
+  const body = (
+    <>
+      {files}
+      {quoted}
+    </>
   )
 
   if (!author) {

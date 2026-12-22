@@ -72,6 +72,7 @@ export const chat: typeof en.chat = {
     choose: 'Welche Datei?',
     showing: '{label} wird angezeigt',
   },
+  messageFiles: 'Dateien zu dieser Nachricht',
   fileReference: {
     openAria: 'Datei öffnen: {name}',
     openAskAria: '{name} öffnen und dazu fragen',
