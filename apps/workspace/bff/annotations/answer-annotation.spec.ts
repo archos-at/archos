@@ -143,6 +143,18 @@ describe('the answer’s point', () => {
     expect(answerPoint(ANSWER_TEXT, CARDS, new Set())).toBe('Die Tür bei (A) ist mit 90 cm lichter Breite zu schmal für den Fluchtweg.')
   })
 
+  it('keeps the underscores of file names, plain or in code, and drops only the marks around them (QA: „FloorPlanGFIndexB.pdf“)', () => {
+    const files = '- `Floor_Plan_GF_Index_B.pdf` und Floor_Plan_GF_Index_C.pdf\n- **Site_photo_study_door.png**, *neu*, _alt_ und __fett__ mit snake_case_name'
+
+    expect(answerPoint(files, [], new Set())).toBe(
+      'Floor_Plan_GF_Index_B.pdf und Floor_Plan_GF_Index_C.pdf Site_photo_study_door.png, neu, alt und fett mit snake_case_name'
+    )
+  })
+
+  it('reads an escaped mark as the character it stands for', () => {
+    expect(answerPoint('Datei Haus\\_Sonne\\*.pdf und `a*b`', [], new Set())).toBe('Datei Haus_Sonne*.pdf und a*b')
+  })
+
   it('ends at a sentence when the paragraph is long', () => {
     const long = `${'Ein Satz über die Tür. '.repeat(40)}Ende`
     const point = answerPoint(long, [], new Set())
