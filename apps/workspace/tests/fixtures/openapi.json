@@ -37872,7 +37872,7 @@
                   },
                   "numbering": {
                     "default": [],
-                    "description": "Numbers every element that matches in one line, shaft and parapet walls as well: which ones, the first number and where the walk starts.",
+                    "description": "Numbers every element that matches in one line: which ones, the first number and where the walk starts.",
                     "maxItems": 20,
                     "type": "array",
                     "items": {
@@ -37977,7 +37977,7 @@
                           "type": "object",
                           "properties": {
                             "startRoom": {
-                              "description": "The name of the room the walk starts at on each story, the stairwell when the person names no start, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
+                              "description": "The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 200
@@ -38764,7 +38764,7 @@
                         "type": "object",
                         "properties": {
                           "startRoom": {
-                            "description": "The name of the room the walk starts at on each story, the stairwell when the person names no start, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
+                            "description": "The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200

@@ -56,8 +56,10 @@ describe('the card of a change', () => {
 
   it('is done without a number where nothing in the model was touched, and says what only Archicad knows', () => {
     const outcome = { verified: 0, unverified: 0, undoName: '', answered: 1 }
-    draw(<ChangeBody change={change('applied', { id: 'folder', changes: UNREHEARSED_ROWS.slice(-1), rehearsed: false, unrehearsed: UNREHEARSED_STEPS.slice(-1), outcome })} />)
+    const title = 'Die Einreichung bekommt einen Ordner'
+    draw(<ChangeBody change={change('applied', { id: 'folder', title, changes: UNREHEARSED_ROWS.slice(-1), rehearsed: false, unrehearsed: UNREHEARSED_STEPS.slice(-1), outcome })} />)
     expect(document.body.textContent).toContain('Fertig')
+    expect(document.body.textContent).toContain(title)
     expect(document.body.textContent).not.toMatch(/\d+ Element/)
     expect(screen.getByTestId('cad-answered').textContent).toContain('1 Schritt hat Archicad bestätigt')
   })

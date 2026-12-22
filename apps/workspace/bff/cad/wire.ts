@@ -127,7 +127,7 @@ const rowsPage = {
 }
 
 export const cadWalkSchema = z.strictObject({
-  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, the stairwell when the person names no start, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.'),
+  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.'),
   startAt: guid.optional().describe('Instead of `startRoom`: the element the walk starts at, such as the entrance door.'),
   direction: z.enum(['clockwise', 'counterclockwise']).default('clockwise'),
 }).refine((walk) => (walk.startRoom === undefined) !== (walk.startAt === undefined), 'Give either `startRoom` or `startAt`.')
@@ -265,7 +265,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(cadNumberingSchema)
     .max(20)
     .default([])
-    .describe('Numbers every element that matches in one line, shaft and parapet walls as well: which ones, the first number and where the walk starts.'),
+    .describe('Numbers every element that matches in one line: which ones, the first number and where the walk starts.'),
   reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
   leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person excluded or might expect and is not in the change, with the reason. Matches of `sets` and `numbering` named here by guid stay as they are.'),
   replaces: z
