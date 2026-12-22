@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0233. ORDER: roll the frontend back first, or unset
 -- KNOWLEDGE_SINGLE_OPERATOR: this build sets `knowledge.single_operator`, and
 -- the functions it restores no longer read it, so four eyes holds again on

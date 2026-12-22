@@ -9,11 +9,13 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.tool_facts import note_evidence
+from agent.common.tool_facts import note_plan
 from agent.common.turn_status import record_lane_hit
 from agent.drawings import site_ops
 from agent.drawings import site_reading
 from agent.drawings.site import Site
 from agent.drawings.site_ops import SiteAnswer
+from agent.drawings.site_plan import plan_of
 from agent.tools.measuring_rows import dxf_row
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -125,6 +127,8 @@ async def run_dxf_measure(arguments: DxfMeasureInput) -> str:
         result = answer(loaded.site, arguments)
         record_lane_hit(loaded.file_name, detail=" · ".join(filter(None, (arguments.operation, arguments.parcel))))
         outcome.failed = not result.decidable
+        if result.decidable:
+            note_plan(plan_of(loaded.site, **arguments.model_dump()))
         outcome.settle(row)
         return _rendered(loaded, result)
     except BaseException:

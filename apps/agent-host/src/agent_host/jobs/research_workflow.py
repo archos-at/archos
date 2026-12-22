@@ -232,13 +232,11 @@ def run_worker() -> None:
     orchestrator_tracing.instrument(getattr(hatchet, "config", None))
     slots = _int_env("RESEARCH_WORKERS", 1, floor=1)
     workflows = [research_run(hatchet)]
-    orchestrator_client.register_workflows(workflows)
-    hatchet_worker = hatchet.worker(
+    logger.info("Research worker on Hatchet starts (slots=%s, per-org cap=%s)", slots, max_active_per_org())
+    orchestrator_client.start_worker(
         f"{WORKER_NAME}-{socket.gethostname()}",
+        workflows,
+        before_start=BootClock("research-worker").ready,
         slots=slots,
-        workflows=workflows,
         lifespan=_liveness,
     )
-    logger.info("Research worker on Hatchet started (slots=%s, per-org cap=%s)", slots, max_active_per_org())
-    BootClock("research-worker").ready()
-    hatchet_worker.start()

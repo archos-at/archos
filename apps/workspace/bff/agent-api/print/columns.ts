@@ -433,6 +433,21 @@ const classification: Chosen = (body) => {
   }
 }
 
+const QUOTE_COLUMNS = [
+  column('cited as', 'numbers', (row) => (Array.isArray(row.numbers) ? row.numbers.join(', ') : undefined)),
+  column('verdict'),
+  column('page'),
+  column('quote'),
+  column('document', 'name'),
+  column('documentId'),
+  column('link', 'url'),
+]
+
+const checkedQuotes: Chosen = (body) => {
+  const rows = recordsIn(at(body.answer, 'sources'))
+  return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
+}
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-overview-get': overview,
   'classification-evaluate': classification,
@@ -443,6 +458,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   ),
   'document-list': list('documents', 'documents', DOCUMENT_COLUMNS),
   'workspace-search': search,
+  'passage-check': checkedQuotes,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
   'knowledge-base-get': list('files', 'files', CORPUS_COLUMNS, (body) => factLine('In the shared knowledge', counted(body.summary))),
   'norm-list': list('norms', 'norms', NORM_COLUMNS),

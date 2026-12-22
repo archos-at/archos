@@ -1,4 +1,5 @@
 import pytest
+import tiktoken
 
 from agent.cards.card_doctrine import _CARD_HONESTY
 from agent.cards.card_doctrine import _CARD_RESTRAINT
@@ -136,7 +137,6 @@ class TestTheDoctrineStaysCalibrated:
         return invitation, restraint
 
     def test_the_doctrine_sits_inside_its_calibration_band(self):
-        pytest.importorskip("tiktoken")
         invitation, restraint = self._polarity()
         ratio = restraint / invitation
 
@@ -246,7 +246,6 @@ class TestTheDescriptionStaysAffordable:
     MAX_TOKENS = 2_900
 
     def test_the_tool_description_stays_under_the_ceiling(self):
-        tiktoken = pytest.importorskip("tiktoken")
         encoding = tiktoken.get_encoding("cl100k_base")
 
         cost = len(encoding.encode(_build_tool_description()))

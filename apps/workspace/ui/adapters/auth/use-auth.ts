@@ -8,8 +8,11 @@ import { forgetThisDevice } from '@/lib/push/browser'
 import { pushClient } from '@/lib/push/client'
 import type { AuthContext } from './types'
 
+/** Who a page without sign-in belongs to; a chat of anyone else is not shown there. */
+export const NO_SIGN_IN_USER_ID = 'default-user'
+
 const DEFAULT_USER = {
-  id: 'default-user',
+  id: NO_SIGN_IN_USER_ID,
   name: 'Default User',
   email: null,
   image: null,

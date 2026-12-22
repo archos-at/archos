@@ -137,6 +137,13 @@ describe("the hatchet-ha release", () => {
     expect(values().sharedConfig.image.tag).toBe("v0.114.2");
   });
 
+  it("keeps the chart's finished Jobs longer than Helm waits for them", () => {
+    const { timeout } = find(RELEASE, "hatchet").inputs;
+    for (const key of ["api", "grpc", "controllers", "scheduler"]) {
+      expect(values()[key].jobTTLSecondsAfterFinished, key).toBeGreaterThan(timeout);
+    }
+  });
+
   it("keeps the dashboard's URL on localhost, which no client dials: each is given the in-cluster API", async () => {
     expect(values().sharedConfig.serverUrl).toBe("http://localhost:8080");
     const { HATCHET_API_URL } = await import("./src/platform/hatchet");

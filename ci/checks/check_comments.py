@@ -8,7 +8,6 @@ import ast
 import functools
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -19,6 +18,7 @@ import yaml  # noqa: E402
 from check_file_size import comment_lines  # noqa: E402
 from release_notes_areas import AREA_LINE  # noqa: E402
 from release_notes_areas import DATE_LINE  # noqa: E402
+from repo_files import repo_files  # noqa: E402
 from tree_sitter import Language  # noqa: E402
 from tree_sitter import Node  # noqa: E402
 from tree_sitter import Parser  # noqa: E402
@@ -72,8 +72,7 @@ def is_checked(path: str) -> bool:
 
 
 def tracked_sources(root: Path) -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.splitlines() if is_checked(path) and (root / path).is_file()]
+    return [path for path in repo_files(root) if is_checked(path)]
 
 
 def script_metadata_lines(source: str) -> set[int]:

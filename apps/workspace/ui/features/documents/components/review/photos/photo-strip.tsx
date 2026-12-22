@@ -36,7 +36,7 @@ export function PhotoStrip({
         <li key={photo.key} className="relative w-42 max-w-full" data-testid={`${testId}-item`}>
           <button
             type="button"
-            className="bg-muted ring-border focus-visible:ring-ring block h-19.5 w-full overflow-hidden rounded-control ring-1 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default"
+            className="bg-muted ring-border focus-visible:ring-ring block h-19.5 w-full overflow-hidden rounded-control ring-1 focus-visible:ring-2 disabled:cursor-default"
             aria-label={t('review.photos.open', { position: index + 1, count: photos.length })}
             disabled={!photo.src || !onOpen}
             data-attr="review-photo-open"

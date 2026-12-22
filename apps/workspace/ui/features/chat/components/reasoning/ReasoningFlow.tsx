@@ -178,7 +178,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
           }}
           style={{ marginLeft: SHEET_EDGE + GUTTER }}
           className={cn(
-            'text-muted-foreground hover:text-foreground -mx-1 inline-flex min-h-8 w-fit items-center gap-1.5 rounded-control px-1 text-xs outline-none transition-colors duration-snap ease-out pointer-coarse:min-h-11 motion-reduce:transition-none',
+            'text-muted-foreground hover:text-foreground -mx-1 inline-flex min-h-8 w-fit items-center gap-1.5 rounded-control px-1 text-xs transition-colors duration-snap ease-out pointer-coarse:min-h-11 motion-reduce:transition-none',
             FOCUS_RING
           )}
         >

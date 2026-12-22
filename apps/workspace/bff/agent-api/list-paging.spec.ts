@@ -53,6 +53,10 @@ const BASELINE: readonly string[] = [
 
 describe('list operations page', () => {
   it('take limit and cursor, except the shrinking baseline', () => {
-    expect(unpaged()).toEqual([...BASELINE].sort())
+    expect(
+      unpaged(),
+      'A `-list` operation takes `limit` and `cursor`. Add both to its query, or name it `-get` when it answers one ' +
+        'bounded object. BASELINE only shrinks: delete a name that is paged now, never add one.',
+    ).toEqual([...BASELINE].sort())
   })
 })

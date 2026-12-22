@@ -61,10 +61,9 @@ EXPLICIT_FIELDS = (
 )
 
 
-def test_no_model_facing_text_comes_from_a_docstring() -> None:
-    stored = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+def test_no_model_facing_text_comes_from_a_docstring(entries: dict) -> None:
     stripped = live(without_docstrings=True)
-    assert stored == stripped, f"{EXPLICIT_FIELDS}\n\n{_diff(stored, stripped)}"
+    assert entries == stripped, f"{EXPLICIT_FIELDS}\n\n{_diff(entries, stripped)}"
 
 
 def test_every_mechanism_is_enumerated(entries: dict) -> None:

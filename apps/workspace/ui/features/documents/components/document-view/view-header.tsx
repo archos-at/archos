@@ -83,7 +83,7 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
               tabIndex={0}
               aria-label={state.presenceSentence}
               data-testid="file-preview-presence"
-              className="flex h-8 shrink-0 items-center rounded-full outline-none focus-visible:ring-2"
+              className="flex h-8 shrink-0 items-center rounded-full focus-visible:ring-2"
             >
               <Presence review={state.review} compact />
             </span>

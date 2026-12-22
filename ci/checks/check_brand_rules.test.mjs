@@ -52,6 +52,12 @@ test('CSS: colour literals, shadows, app tokens and unknown tokens', () => {
   assert.ok(cssFindings('.a { padding: var(--space-5); }', defined).some((m) => m.includes('not a token')))
 })
 
+test('a scroll-driven animation is refused, because the built site drops it', () => {
+  const [finding] = cssFindings('.a { animation: line linear both; animation-timeline: scroll(root); }', new Set())
+  assert.match(finding, /scroll listener/)
+  assert.deepEqual(cssFindings('.a { animation: line 1s linear; }', new Set()), [])
+})
+
 test('an AI-generated image needs the AI tag in its own frame', () => {
   const ok = '<div class="ui-duo-card"><img src="/media/planner-design-photo.webp" alt=""><div class="ui-duo-text"><h3>t</h3></div><span class="ui-ai-tag">AI</span></div>'
   const missing = '<div class="ui-duo-card"><img src="/media/planner-design-photo.webp" alt=""><div class="ui-duo-text"><h3>t</h3></div></div><span class="ui-ai-tag">AI</span>'

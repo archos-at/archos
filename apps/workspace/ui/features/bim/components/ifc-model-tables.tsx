@@ -219,7 +219,7 @@ export function IfcRoomSchedule({
                                 onSelect(room.globalId)
                               }}
                               aria-current={room.globalId === selectedGlobalId}
-                              className="rounded-sm text-left focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
+                              className="rounded-sm text-left focus-visible:ring-ring focus-visible:ring-2"
                             >
                               {room.name}
                             </button>

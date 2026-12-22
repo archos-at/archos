@@ -92,7 +92,7 @@ export function BuildingStage({
                 onChange={(e) => onRenameBuilding(bw.id, e.target.value)}
                 aria-label={t('intake.building.nameAria')}
                 enterKeyHint="done"
-                className="hover:border-border focus:border-primary min-w-0 flex-1 border-b border-dashed border-transparent bg-transparent py-0.5 text-sm font-medium outline-none pointer-coarse:border-border pointer-coarse:py-2.5 pointer-coarse:text-base"
+                className="hover:border-border focus:border-primary min-w-0 flex-1 border-b border-dashed border-transparent bg-transparent py-0.5 text-sm font-medium pointer-coarse:border-border pointer-coarse:py-2.5 pointer-coarse:text-base"
               />
               <PencilLine className="text-muted-foreground -ml-1 hidden size-3.5 shrink-0 pointer-coarse:block" aria-hidden />
               </>

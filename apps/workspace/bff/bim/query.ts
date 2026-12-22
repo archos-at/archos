@@ -132,6 +132,7 @@ export async function runBimQuery(
       return finish({
         ...modelBase,
         element: await findBimElement(context.modelId, context.organizationId, request.globalId),
+        units: model.summary?.units,
       })
 
     case 'properties': {

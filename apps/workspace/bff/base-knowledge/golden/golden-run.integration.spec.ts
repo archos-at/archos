@@ -5,8 +5,7 @@
  * amendment) against a REAL Postgres, through the service the routes and the
  * door call:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/golden/golden-run.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/golden/golden-run.integration.spec.ts
  *
  * The outcomes, each with its control:
  * - a golden case is a platform record: proposed, reviewed, published, and read

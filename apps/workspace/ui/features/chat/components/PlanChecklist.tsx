@@ -167,7 +167,7 @@ export const PlanChecklist: FC<{
                   type="button"
                   onClick={() => remove(index)}
                   aria-label={t('agentPrompt.plan.removePoint', { point: section })}
-                  className="rounded-control text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 inline-flex shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 pointer-coarse:size-11"
+                  className="rounded-control text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 inline-flex shrink-0 items-center justify-center focus-visible:ring-2 pointer-coarse:size-11"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
@@ -336,7 +336,7 @@ const NamedRow: FC<{
               type="button"
               onClick={() => onRemove(name)}
               aria-label={removeLabel(labelOf(name))}
-              className="rounded-control duration-quick ml-0.5 inline-flex items-center justify-center opacity-70 transition-opacity ease-out hover:opacity-100 focus-visible:outline-none pointer-coarse:ml-0 pointer-coarse:size-11"
+              className="rounded-control duration-quick ml-0.5 inline-flex items-center justify-center opacity-70 transition-opacity ease-out hover:opacity-100 pointer-coarse:ml-0 pointer-coarse:size-11"
             >
               <X className="size-3" aria-hidden />
             </button>
@@ -377,7 +377,7 @@ function ChoiceRow<T extends string>({
               disabled={disabled}
               onClick={() => onPick(option)}
               className={cn(
-                'focus-visible:ring-ring/60 inline-flex items-center rounded-control focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-11',
+                'focus-visible:ring-ring/60 inline-flex items-center rounded-control focus-visible:ring-2 pointer-coarse:min-h-11',
                 disabled && 'cursor-default'
               )}
             >

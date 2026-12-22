@@ -4,9 +4,9 @@ import logging
 import re
 from dataclasses import dataclass
 from dataclasses import field
-from urllib.parse import urlparse
 
 from agent.citations.entries import normalize_url
+from agent.citations.entries import split_url
 from agent.citations.extraction import URL_TRIM_CHARS
 from agent.citations.markdown_code import map_outside_code
 from agent.citations.references import CITATION_LINE_RE
@@ -111,11 +111,8 @@ def sanitize_report(report_text: str) -> ReportSanitizationResult:
     )
 
 
-def _normalized(raw_url: str) -> str | None:
-    try:
-        return normalize_url(raw_url.rstrip(URL_TRIM_CHARS))
-    except ValueError:
-        return None
+def _normalized(raw_url: str) -> str:
+    return normalize_url(raw_url.rstrip(URL_TRIM_CHARS))
 
 
 class _BodyUrls:
@@ -125,9 +122,8 @@ class _BodyUrls:
         self._url_to_citation: dict[str, int] = {}
         for m in CITATION_LINE_RE.finditer(ref_section):
             url_m = _BARE_URL_RE.search(m.group(2))
-            normalized = _normalized(url_m.group(0)) if url_m else None
-            if normalized is not None:
-                self._url_to_citation[normalized] = int(m.group(1))
+            if url_m:
+                self._url_to_citation[_normalized(url_m.group(0))] = int(m.group(1))
 
     def clean(self, body: str) -> str:
         cleaned = map_outside_code(
@@ -145,7 +141,7 @@ class _BodyUrls:
 
     def _replace_url(self, match: re.Match) -> str:
         normalized = _normalized(match.group(0))
-        if normalized is not None and normalized in self._url_to_citation:
+        if normalized in self._url_to_citation:
             self.replaced += 1
             return f"[{self._url_to_citation[normalized]}]"
         self.removed += 1
@@ -172,11 +168,7 @@ def _url_problem(line: str, url_match: re.Match) -> tuple[str, str] | None:
     url = url_match.group(0).rstrip(URL_TRIM_CHARS)
     if _SUSPICIOUS_SCHEMES_RE.search(line):
         return "unsafe", url
-    try:
-        parsed = urlparse(url)
-    except ValueError:  # an IPv6 literal the URL pattern cut at its bracket
-        return "unsafe", url_match.group(0)
-    bare_domain = parsed.netloc.lower().split(":")[0]
+    bare_domain = split_url(url).netloc.lower().split(":")[0]
     if bare_domain.startswith("www."):
         bare_domain = bare_domain[4:]
     if bare_domain in _SHORTENER_DOMAINS:

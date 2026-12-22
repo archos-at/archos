@@ -33,7 +33,9 @@ const task: TaskView = {
   updatedAt: '2026-11-20T09:00:00.000Z',
 }
 
-beforeEach(() => updateJob.mockReset())
+beforeEach(() => {
+  updateJob.mockReset()
+})
 
 describe('where a task’s instructions come from', () => {
   test('a task that follows its template says so, and customizing opens the editor', () => {

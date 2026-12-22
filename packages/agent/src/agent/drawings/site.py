@@ -70,7 +70,7 @@ class Site:
         return area * (self.metres_per_unit or 1.0) ** 2
 
 
-_COMMUNITY = re.compile(r"\bKG\s*(\d+)", re.IGNORECASE)
+_COMMUNITY = re.compile(r"\(?\bKG\s*(\d+)\)?", re.IGNORECASE)
 
 
 def identity(parcel: Parcel) -> str:

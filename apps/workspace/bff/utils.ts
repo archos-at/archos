@@ -6,6 +6,7 @@ export const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       rounded: [{ rounded: ['inline', 'control', 'surface', 'overlay', 'bubble'] }],
+      shadow: [{ shadow: ['hairline'] }],
       'font-size': [{ text: [...TYPE_SCALE] }],
     },
   },

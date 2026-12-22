@@ -128,7 +128,12 @@ describe('review first: the receive side imports no filing code', () => {
   })
 
   it('reaches no module that files a document', () => {
-    expect(filingReachedFrom(entries)).toEqual([])
+    expect(
+      filingReachedFrom(entries),
+      'Each line is the import chain from the receive side to a module that exports a filing function. Every export of ' +
+        'that module counts: move the read you need into a module that files nothing (as documents/shelf-page.ts is), ' +
+        'and import it from there. Never exempt a chain.',
+    ).toEqual([])
   })
 
   it('walks deep enough to mean it: the receive side reaches its own parsers and the database', () => {

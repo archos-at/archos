@@ -90,7 +90,7 @@ export function Presence({
                 aria-pressed={on}
                 aria-label={on ? t('review.unfollow', { name: person.name }) : t('review.follow', { name: person.name })}
                 onClick={() => onFollow(on ? null : person.peerId)}
-                className="relative rounded-full outline-none focus-visible:ring-2"
+                className="relative rounded-full focus-visible:ring-2"
               >
                 <PersonAvatar
                   size="sm"

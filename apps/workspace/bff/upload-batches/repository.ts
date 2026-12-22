@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, max, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents, type Document } from '@/lib/db/schema/documents'
+import { atInstant } from '@/lib/db/predicates'
 import {
   uploadBatches,
   type NewUploadBatch,
@@ -148,7 +149,7 @@ export async function reopenCompletedBatches(
         and(
           inArray(uploadBatches.id, [...batchIds]),
           eq(uploadBatches.organizationId, organizationId),
-          eq(uploadBatches.completedAt, completedAt)
+          atInstant(uploadBatches.completedAt, completedAt)
         )
       )
   )
@@ -301,11 +302,11 @@ export async function latestBatchDocumentAt(organizationId: string, batchId: str
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
     db
-      .select({ at: sql<Date | string | null>`max(${documents.createdAt})` })
+      .select({ at: max(documents.createdAt) })
       .from(documents)
       .where(and(eq(documents.organizationId, organizationId), eq(documents.uploadBatchId, batchId)))
   )
-  return row?.at ? new Date(row.at) : null
+  return row?.at ?? null
 }
 
 export async function sealAbandonedBatch(organizationId: string, batchId: string, sealedAt: Date): Promise<void> {

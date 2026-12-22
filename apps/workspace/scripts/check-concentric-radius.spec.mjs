@@ -32,6 +32,15 @@ describe('check', () => {
     expect(findings.map((f) => f.expected)).toEqual([11])
   })
 
+  it('counts the padding of a class constant kept in a .ts module', () => {
+    const sources = {
+      'ui/classes.ts': `export const CARD_PADDING = 'p-1.5'\nexport const pick = <T>(value: T) => value`,
+      'ui/x.tsx': `import { CARD_PADDING } from './classes'\nexport const X = () => <div className={cn('rounded-overlay', CARD_PADDING)}><a className="rounded-surface">x</a></div>`,
+    }
+    expect(findingsIn(sources)).toEqual([])
+    expect(findingsIn({ ...sources, 'ui/classes.ts': `export const CARD_PADDING = 'p-1'` })).toHaveLength(1)
+  })
+
   it('passes a concentric pair', () => {
     expect(findingsIn({ 'ui/x.tsx': `export const X = () => <div className="rounded-overlay p-1.5"><a className="rounded-surface">x</a></div>` })).toEqual([])
   })

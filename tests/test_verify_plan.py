@@ -73,8 +73,8 @@ def test_a_change_testmon_cannot_see_runs_the_python_suites_whole(verify_plan, f
 
 
 def test_test_files_naming_a_changed_input_ride_along(verify_plan, filters) -> None:
-    tests = {"tests/test_config.py": "load('configs/config_oib_openrouter.yml')"}
-    decided = verify_plan.plan(["configs/config_oib_openrouter.yml"], filters, READERS, tests)
+    tests = {"tests/test_config.py": "read('apps/files/openapi.json')"}
+    decided = verify_plan.plan(["apps/files/openapi.json"], filters, READERS, tests)
     assert decided.py_extra == ("tests/test_config.py",)
     assert "EXTRA=tests/test_config.py" in verify_plan.command("task", decided)
 
@@ -118,8 +118,18 @@ def test_the_root_taskfile_runs_every_tier_whole(verify_plan, filters) -> None:
 
 
 def test_a_change_to_a_gate_outside_verify_names_that_gate(verify_plan, filters) -> None:
+    decided = verify_plan.plan(["packages/ifc-spatial-py/pyproject.toml"], filters, READERS)
+    assert any("task pkg:test" in note for note in decided.notes)
+
+
+def test_a_migration_runs_the_tenant_isolation_suite(verify_plan, filters) -> None:
     decided = verify_plan.plan(["apps/workspace/migrations/0001_init.sql"], filters, READERS)
-    assert any("task db:test:rls" in note for note in decided.notes)
+    assert "db:test:rls:if-postgres" in decided.tasks
+
+
+def test_the_whole_gate_runs_the_tenant_isolation_suite() -> None:
+    verify = (ROOT / "Taskfile.yml").read_text(encoding="utf-8").split("\n  verify:\n", 1)[1].split("\n\n", 1)[0]
+    assert "db:test:rls:if-postgres" in verify
 
 
 def test_no_base_runs_everything(verify_plan, monkeypatch) -> None:

@@ -2,7 +2,17 @@ import { render, screen, waitFor } from '@/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CallToolResult } from '@modelcontextprotocol/client'
-import { ProposalCardFrame } from './ProposalCardApp'
+import type { McpUiHostContext } from '@modelcontextprotocol/ext-apps'
+import { HostFrame } from '../host/host-app'
+import { ProposalCardView } from './ProposalCardApp'
+
+function Card({ result, app, hostContext }: { result: CallToolResult | null; app: Parameters<typeof ProposalCardView>[0]['app']; hostContext: McpUiHostContext | undefined }) {
+  return (
+    <HostFrame name="proposal-card" hostContext={hostContext}>
+      <ProposalCardView result={result} app={app} />
+    </HostFrame>
+  )
+}
 
 const BASE = {
   projectId: '3d1c2f7a-5b8e-4c1d-9f20-6a7b8c9d0e1f',
@@ -62,7 +72,7 @@ describe('the view’s dictionaries hold every word its cards say', () => {
   it.each(cases)('%s', async (_label, proposal, locale) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const id = '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c'
-    render(<ProposalCardFrame result={resultOf({ ...proposal, id })} hostContext={{ locale }} app={app} />)
+    render(<Card result={resultOf({ ...proposal, id })} hostContext={{ locale }} app={app} />)
     await waitFor(() => expect(screen.getByTestId('mcp-app-proposal-card').textContent).not.toBe(''))
     await waitFor(() => expect(screen.queryByTestId('mcp-app-waiting')).toBeNull())
     const missing = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes('[i18n] Missing'))
@@ -71,7 +81,7 @@ describe('the view’s dictionaries hold every word its cards say', () => {
   })
 
   it('says so when the result carries no proposal', () => {
-    render(<ProposalCardFrame result={{ content: [{ type: 'text', text: 'nothing' }] }} hostContext={{ locale: 'en-US' }} app={app} />)
+    render(<Card result={{ content: [{ type: 'text', text: 'nothing' }] }} hostContext={{ locale: 'en-US' }} app={app} />)
     expect(screen.getByTestId('mcp-app-unreadable')).toHaveTextContent('This proposal could not be shown.')
   })
 })

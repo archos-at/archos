@@ -64,6 +64,8 @@ function spreadAffinity(name: string) {
   };
 }
 
+export const HATCHET_RELEASE_TIMEOUT_SECONDS = 1200;
+
 const RABBITMQ_ENV_PREFIX = "RABBITMQ_";
 
 export const RABBITMQ_URL_ENV = {
@@ -88,6 +90,7 @@ function component(cfg: DeployConfig, key: keyof typeof HATCHET_COMPONENTS, extr
     ingress: { enabled: false },
     resources: scaledCpuRequest(HATCHET_RESOURCES[key]),
     podDisruptionBudget: { maxUnavailable: 1 },
+    jobTTLSecondsAfterFinished: 2 * HATCHET_RELEASE_TIMEOUT_SECONDS,
     affinity: spreadAffinity(name),
     ...onNodeGroup(cfg.nodeGroups.app),
     ...extra,
@@ -190,7 +193,7 @@ export function installHatchet(
       repositoryOpts: { repo: "https://hatchet-dev.github.io/hatchet-charts" },
       values: hatchetValues(cfg),
       waitForJobs: true,
-      timeout: 1200,
+      timeout: HATCHET_RELEASE_TIMEOUT_SECONDS,
     },
     { provider, dependsOn: [database, ...dependsOn] },
   );

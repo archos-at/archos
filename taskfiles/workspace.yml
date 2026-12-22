@@ -17,7 +17,7 @@ tasks:
     desc: 'Browser tests of the UI in real Chromium (apps/workspace/e2e, playwright-core): each bundles the real component into a page it serves itself'
     dir: '{{.UI}}/e2e'
     cmds:
-      - ../node_modules/.bin/playwright-core install chromium
+      - ../node_modules/.bin/playwright-core install chromium || node ../../../scripts/chromium.mjs
       - bun test
 
   workspace:build:jobs:
@@ -80,6 +80,11 @@ tasks:
       restricted runtime role (ADR-0041). Needs PostgreSQL server binaries.
     cmds:
       - bash scripts/rls-test-db.sh
+
+  db:test:rls:if-postgres:
+    desc: 'db:test:rls where PostgreSQL server binaries are installed, a notice where they are not (task verify runs this)'
+    cmds:
+      - 'if bash scripts/rls-test-db.sh --can-run; then "{{.TASK_EXE}}" db:test:rls; else echo "db:test:rls skipped; the Workspace job in CI runs it. Install postgresql, or set PGBIN, to run it here."; fi'
 
   workspace:search:latency:
     desc: >-
