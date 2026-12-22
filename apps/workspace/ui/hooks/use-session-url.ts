@@ -89,9 +89,8 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
 
     if (sessionExists) {
       selectConversation(sessionId)
-    } else if (linked !== 'gone') {
-      return
-    } else {
+    } else if (currentConversationId !== sessionId) {
+      if (linked !== 'gone') return
       const newParams = new URLSearchParams(searchParams.toString())
       newParams.delete('session')
       replaceUrlWithoutServerRender(pathname, newParams)
@@ -107,6 +106,7 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
     selectConversation,
     getUserConversations,
     conversationIds,
+    currentConversationId,
     linked,
     scopeIsThePage,
     newChatRequested,
