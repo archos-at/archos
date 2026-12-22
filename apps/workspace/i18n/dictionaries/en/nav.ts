@@ -1,5 +1,6 @@
 export const nav = {
   offline: 'No connection. What you have open stays. New pages load only once it is back.',
+  serverUnreachable: 'Our server is not answering right now. New pages load by themselves once it answers again.',
   projectNavigation: 'Project navigation',
   projectSections: 'Project sections',
   railMode: 'Personal or project',
