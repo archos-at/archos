@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_patched_dependencies.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "ci" / "checks" / "check_patched_dependencies.py"
 
 
 @pytest.fixture(scope="module")

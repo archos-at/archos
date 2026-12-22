@@ -34,7 +34,7 @@ export function loadObservability(
   const collectorEnabled = observabilityFlag && (langfuseEnabled || posthogLogsEnabled || posthogMetricsEnabled || posthogTracesEnabled);
   if (observabilityFlag && !collectorEnabled) {
     pulumi.log.warn(
-      "OTel Collector (ADR-0029) not deployed: nothing consumes it. Enable Langfuse " +
+      "OTel Collector not deployed: nothing consumes it. Enable Langfuse " +
         "(it also needs the otelOidc* application) or one of the stack keys " +
         "posthogLogsEnabled, posthogMetricsEnabled and posthogTracesEnabled, or set " +
         "grid-oib:observabilityEnabled=false to silence this.",

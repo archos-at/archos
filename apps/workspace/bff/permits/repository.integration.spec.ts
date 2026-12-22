@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Permitting memory's rows (docs/design/permitting-memory.md), against a REAL
+ * Permitting memory's rows, against a REAL
  * Postgres through the restricted runtime role:
  *
  *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \

@@ -5,27 +5,24 @@ every project and every process, and ARCHOS, the agent, is a colleague in that
 office who does part of the work, with a source for every claim. Building law
 is one of the things it knows, not the frame around it
 ([`VISION.md`](VISION.md)). This file is its domain language: what the words
-mean, in the product and in conversation about it. The engineering vocabulary
-(tenancy helpers, CI, deploys, tooling) is in [`docs/glossary.md`](docs/glossary.md).
+mean, in the product and in conversation about it.
 
 ## How this file names things
 
 - **A concept's name is English and holds in any country.** It leads its entry,
-  and it is the word in code, in docs and in what an agent reads
-  ([`naming.md`](docs/contributing/naming.md)).
+  and it is the word in code, in docs and in what an agent reads.
 - **A German word is copy**: what a German-speaking office reads, through i18n.
   It follows the name in parentheses, or stands in „…“ where the copy itself is
   the subject. It never names the concept and never appears in code.
-- **A country's institutions and laws are records** of its pack
-  ([`country-extensibility.md`](docs/architecture/country-extensibility.md)).
+- **A country's institutions and laws are records** of its pack.
   An entry names the concept (guideline, legal database) and gives one
   country's instance as the example.
 - **A new entry says where its concept comes from**: `_From_:` names the
   standard or the product whose concept and word it takes, `_Ours_:` says why
   nothing that exists fits
-  ([the concept before the name](docs/contributing/naming.md#the-concept-before-the-name)).
+  (the concept before the name).
 
-`scripts/check_domain_language.py` holds all four. Until 2026-11-28 an entry
+`ci/checks/check_domain_language.py` holds all four. Until 2026-11-28 an entry
 led with its German word and many bodies still write the German word for the
 concept; a change that touches an entry rewrites its body, and the baseline
 (`ci/domain_language_baseline.json`) only falls.
@@ -86,7 +83,8 @@ about when an answer depends on it.
 The way into a new project where ARCHOS reads the project's documents, suggests
 each value with the page it was found on (*Vorschlag*), and asks only the
 *Rückfragen* whose answer would change the Gebäudeklasse; a person confirms.
-The *Einrichtung* (the wizard) is the other way into the same profile. A value
+Its five steps are the *Einrichtung*. The *Projekt-Briefing* (the wizard) edits the
+same profile by hand. A value
 two documents state differently is a *Widerspruch*, shown, never decided by
 ARCHOS. A project created as abgeschlossen is set up the same way and closed
 when its Erfassung is finished.
@@ -179,7 +177,7 @@ Fassungen, not that it is a drawing; only its Dokumentart says what it is. Say
 Dokument, Datei, Fassung or Stand. Also avoid „Version“ and “version” where a
 reader sees it, „Upload 3“ as the name of a Fassung, and „Stand“ for a state.
 _Code_: `revision`. The links between the Fassungen of one document are
-`RevisionLinks` (`lib/documents/revision-links.ts`); `RevisionFacts` is the
+`RevisionLinks` (`apps/workspace/bff/documents/revision-links.ts`); `RevisionFacts` is the
 Index and Rev read off a title block, a different thing. The routes are
 `/api/documents/{id}/revision`, `…/revision-compare` and `…/revision-candidates`
 (the `fassung` paths redirect for one release), and the listing property is `revision`.
@@ -270,8 +268,7 @@ mark and note as names of the concept.
 _Code_: today `annotation` (`apps/workspace/bff/annotations/`,
 `document_annotations`) with
 the statuses `proposed`, `open`, `resolved`, `dismissed`. The target is `issue`
-with the status `triage`, and `annotation` for the anchor alone
-([`naming.md`](docs/contributing/naming.md#terms-under-review)).
+with the status `triage`, and `annotation` for the anchor alone.
 
 **Triage**:
 The status of an issue nobody in the office has accepted yet: one the agent

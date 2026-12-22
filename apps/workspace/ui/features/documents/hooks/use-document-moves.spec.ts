@@ -152,10 +152,23 @@ describe('useDocumentMoves.dropInFolder', () => {
     })
     expect(fetchMock).toHaveBeenLastCalledWith(
       '/api/documents/a/folder',
-      expect.objectContaining({ body: JSON.stringify({ folderId: 'old' }) })
+      expect.objectContaining({ body: JSON.stringify({ folderId: 'old', expectedFolderId: 'site' }) })
     )
     expect(rows()[0].folderId).toBe('old')
     expect(vi.mocked(toast.success).mock.lastCall).toHaveLength(1)
+  })
+
+  it('leaves the file where a colleague has moved it since, and says so instead of pulling it back', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200)).mockResolvedValueOnce(answer(409, { details: { reason: 'moved_since' } }))
+    const { hook } = harness([file('a', 'old')])
+    await act(async () => hook.result.current.dropInFolder('a', 'site'))
+    const [, options] = vi.mocked(toast.success).mock.lastCall as unknown as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/moved to another folder in the meantime/))
+    expect(toast.success).toHaveBeenCalledTimes(1)
   })
 
   it.each([

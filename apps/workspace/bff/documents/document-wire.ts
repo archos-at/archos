@@ -13,6 +13,7 @@ export const renameDocumentSchema = z.object({
 export const moveDocumentSchema = z.object({
   folderId: z.guid().nullable(),
   onConflict: nameConflictResolutionSchema.optional(),
+  expectedFolderId: z.guid().nullable().optional().describe('Where the document is believed to be: a document moved elsewhere since is left there and the move refused.'),
 })
 
 export const updateTagsSchema = z.object({

@@ -223,16 +223,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
               {/* The scrims under and above the floating composer (`ComposerScrim`). */}
               <ComposerScrim />
 
-              {isThreadEmpty && standing && (
-                <div
-                  className="absolute inset-x-0 bottom-0 z-10 overflow-y-auto max-md:hidden"
-                  style={{ height: BELOW_COMPOSER }}
-                  data-testid="below-composer"
-                >
-                  <div className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-4')}>{standing}</div>
-                </div>
-              )}
-
               {/* What the agent's viewer actions move, for this page only (ADR-0144). */}
               <ViewerActionHost />
 
@@ -271,6 +261,16 @@ export const MainLayout: FC<MainLayoutProps> = ({
                 />
                 {!chatStarted && <NewChatMailLine projectId={projectId ?? null} />}
               </motion.div>
+
+              {isThreadEmpty && standing && (
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-10 max-md:hidden"
+                  style={{ height: BELOW_COMPOSER }}
+                  data-testid="below-composer"
+                >
+                  <div className={cn(THREAD_COLUMN, THREAD_GUTTER, 'max-h-full overflow-y-auto pb-4 *:pointer-events-auto')}>{standing}</div>
+                </div>
+              )}
             </>
           )}
         </ChatDropZone>

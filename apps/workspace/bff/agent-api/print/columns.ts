@@ -399,6 +399,8 @@ const classification: Chosen = (body) => {
   }
 }
 
+const INVITATION_COLUMNS = [column('email'), column('role', 'roleSlug'), dayColumn('valid until', 'expiresAt')]
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-overview-get': overview,
   'classification-evaluate': classification,
@@ -418,4 +420,5 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
   'project-annotation-list': list('marks', 'issues', MARK_COLUMNS),
   'release-note-list': releaseNotes,
+  'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

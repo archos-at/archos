@@ -178,7 +178,7 @@ export const research: typeof en.research = {
     setupBackend: 'Dateien stehen erst zur Verfügung, wenn die Verbindung zu {productName} steht.',
     noAttachedFiles: 'Keine angehängten Dateien',
     filesGoToProject: 'Dateien von hier liegen in der Projektablage, für alle im Projekt.',
-    filesGoToSession: 'Dateien gehören nur zu diesem Chat, nicht zur Projektablage.',
+    filesGoToSession: 'Dateien von hier gehören nur zu diesem Chat.',
     filesCount: '{target} – Dateien ({count})',
     loadingFilesEllipsis: 'Dateien werden geladen...',
     addFiles: 'Dateien hinzufügen',

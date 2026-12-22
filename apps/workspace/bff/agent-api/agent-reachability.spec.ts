@@ -343,8 +343,7 @@ describe('every person-facing route is agent-reachable (ADR-0122)', () => {
   it('every route has an operation or a stated exemption', () => {
     expect(
       UNCOVERED,
-      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY. ' +
-        'See docs/architecture/agent-surface.md.',
+      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY.',
     ).toEqual([])
   })
 

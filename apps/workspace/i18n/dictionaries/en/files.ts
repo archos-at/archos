@@ -541,6 +541,7 @@ export const files = {
     movedBackHere: '“{name}” is back where it was.',
     movedBack: '“{name}” is back in “{folder}”.',
     moveRefusedReadOnly: 'Nothing was moved: you may only read one of the two folders.',
+    moveUndoMovedSince: 'Not moved back: the file has been moved to another folder in the meantime.',
     moveRefusedGone: 'Nothing was moved: that folder no longer exists.',
     nameTaken: '“{parent}” already has a folder named “{name}”.',
     allFiles: 'All Files',

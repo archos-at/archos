@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-/** Why a page of a new revision could not be laid on the one it replaces (ADR-0215). */
+/** Why a page of a new revision could not be laid on the one it replaces (ADR-0218). */
 export const COMPARISON_REASONS = [
   'not_a_drawing',
   'page_missing',
