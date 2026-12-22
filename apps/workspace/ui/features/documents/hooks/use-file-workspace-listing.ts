@@ -67,15 +67,11 @@ export function useFileWorkspaceListing({
 
   const reloadFilesRef = useRef<() => Promise<void>>(() => Promise.resolve())
   const reloadFiles = useCallback(() => reloadFilesRef.current(), [])
-  const documentCountRef = useRef<(folderId: string) => number>(() => 0)
-  const documentCountIn = useCallback((folderId: string) => documentCountRef.current(folderId), [])
 
   const tree = useFolderTree({
     foldersUrl: shelf.endpoints.folders,
     initialFolders,
     initialRootAccess: shelf.folderAccess?.initialRootAccess,
-    files: listing.files,
-    documentCountIn,
     selectedFolderId,
     onSelectFolder: selectFolder,
     reloadFiles,
@@ -199,7 +195,6 @@ export function useFileWorkspaceListing({
     reloadQuietly,
     reloadSummary,
     reloadAll,
-    documentCountRef,
     level,
     paneFiles,
     collectionName,

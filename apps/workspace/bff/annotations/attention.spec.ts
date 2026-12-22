@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
+  reopenInboxItemsAnchoredOn: vi.fn(),
   resolveInboxItemsAnchoredOn: vi.fn(),
   markInboxItemsInertAnchoredOn: vi.fn(),
   retractInboxOccurrenceAnchoredOn: vi.fn(),
@@ -23,6 +24,7 @@ import type { InboxEmission } from '@/lib/inbox/service'
 import {
   emitInboxItems,
   markInboxItemsInertAnchoredOn,
+  reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -45,6 +47,7 @@ import {
   onMarkMentioned,
   onMarkMoved,
   onMarkReplied,
+  onMarkReopened,
   onMarkSettledByPerson,
   onMarksSet,
   onAgentWrote,
@@ -330,6 +333,19 @@ describe('onMarkSettledByPerson', () => {
     vi.mocked(resolveInboxItemsAnchoredOn).mockRejectedValue(new Error('database down'))
 
     await expect(onMarkSettledByPerson({ ...settle, closed: true })).resolves.toBeUndefined()
+  })
+})
+
+describe('onMarkReopened', () => {
+  it('asks again what the closing settled, and nothing settled before it', async () => {
+    const closedAt = new Date('2026-12-22T08:00:00Z')
+    await onMarkReopened({ organizationId: 'org_1', annotationId: 'ann_1', closedAt })
+    expect(reopenInboxItemsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      types: ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'],
+      anchorId: 'ann_1',
+      resolvedSince: closedAt,
+    })
   })
 })
 

@@ -26,15 +26,15 @@ import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
-import { useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
 import { askFrameOn, regionOf } from '@/features/chat/ask-frame'
 import { reviewCounts } from '../lib/review-counts'
 import { reviewFocusOf } from '../lib/review-focus'
-import { rebased, type HeldDecision } from '../lib/held-decision'
+import { rebased } from '../lib/held-decision'
 import type { CarriedGroup, ReviewDraft, ReviewRevision, ReviewTool } from '../lib/review-types'
 import { ballGroups, focusDots, restingFocus, type BallKey } from '../lib/review-balls'
 import { useSheetTape } from './use-sheet-tape'
+import { useHeldDecisions } from './use-held-decisions'
 import { useDetectedRooms } from './use-detected-rooms'
 import { useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 import { useDocumentRoom, type RoomTransport } from './use-document-room'
@@ -209,70 +209,11 @@ export function useDocumentReview(
     [documentId, guard, replace, write]
   )
 
-  const [held, setHeld] = useState<ReadonlyMap<string, HeldDecision>>(new Map())
-  const heldRef = useRef(held)
   const storedRef = useRef(stored)
   useEffect(() => {
-    heldRef.current = held
     storedRef.current = stored
   })
-  const letGo = useCallback((annotationId: string) => {
-    setHeld((current) => {
-      if (!current.has(annotationId)) return current
-      const next = new Map(current)
-      next.delete(annotationId)
-      return next
-    })
-  }, [])
-  const sending = useRef(new Set<string>())
-  const holdOn = useCallback(
-    (annotationId: string) => (sending.current.has(annotationId) ? undefined : heldRef.current.get(annotationId)),
-    []
-  )
-  const sendHeld = useCallback(
-    async (annotationId: string) => {
-      const decision = holdOn(annotationId)
-      if (!decision) return
-      sending.current.add(annotationId)
-      try {
-        const { status, expectedStatus } = decision
-        const updated = await guard(() =>
-          updateAnnotation(decision.documentId, annotationId, { status, expectedStatus }, write)
-        )
-        replace(updated, decision.documentId)
-      } catch (error) {
-        if (!(error instanceof AnnotationRequestError && error.status === 409)) decision.onFailed?.()
-      } finally {
-        sending.current.delete(annotationId)
-        letGo(annotationId)
-      }
-    },
-    [holdOn, guard, replace, write, letGo]
-  )
-  const { request: holdBack, undo: releaseHold } = useUndoableArchive(sendHeld)
-
-  const decide = useCallback(
-    (annotation: Pick<AnnotationView, 'id' | 'status'>, status: HeldDecision['status'], onFailed?: () => void) => {
-      if (heldRef.current.has(annotation.id)) return false
-      const decision: HeldDecision = { documentId, status, expectedStatus: annotation.status, onFailed }
-      heldRef.current = new Map(heldRef.current).set(annotation.id, decision)
-      setHeld(heldRef.current)
-      holdBack(annotation.id)
-      return true
-    },
-    [documentId, holdBack]
-  )
-  const undoDecision = useCallback(
-    (annotationId: string) => {
-      if (sending.current.has(annotationId)) return
-      releaseHold(annotationId)
-      const next = new Map(heldRef.current)
-      next.delete(annotationId)
-      heldRef.current = next
-      letGo(annotationId)
-    },
-    [releaseHold, letGo]
-  )
+  const { held, holdOn, decide, undoDecision } = useHeldDecisions({ documentId, guard, replace, write })
 
   const update = useCallback(
     async (annotationId: string, change: UpdateAnnotationRequest) => {

@@ -19,7 +19,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useInboxList } from '../hooks/use-inbox'
 import { markOf } from '../hooks/use-inbox-mark'
 import { MARK_CLIENT, type InboxMarkClient } from '../hooks/use-mark-answer'
-import { useUndoableArchive } from '../hooks/use-undoable-archive'
+import { useUndoableArchive } from '@/hooks/use-undoable-archive'
 import { earliestDueFirst, nextAfterLeaving, sameDocumentAs } from '../lib/inbox-entry-order'
 import { InboxEntry } from './InboxEntry'
 import { InboxOpened, isSettledByAnswer } from './InboxOpened'
@@ -60,25 +60,27 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
   const tab = inboxTabOf(params?.get('tab'))
   const pickedId = params?.get('item') ?? null
   const list = useInboxList(true, TAB_FILTER[tab])
-  const archiveLater = useUndoableArchive(list.archive)
-  const known = useRef(new Map<string, InboxItemView>())
-  known.current = new Map(list.items.map((item) => [item.id, item]))
+  const archiveLater = useUndoableArchive(list.archive, { takeBack: list.unarchive })
+  const resolving = useRef(new Map<string, InboxItemView>())
   const { refresh } = list
+  const setMark = useCallback(
+    async (itemId: string, status: 'open' | 'resolved', expectedStatus: 'open' | 'resolved'): Promise<boolean> => {
+      const target = resolving.current.get(itemId)
+      const mark = target ? markOf(target) : null
+      if (!mark) return false
+      const written = await markClient.update(mark.documentId, mark.annotationId, { status, expectedStatus }).then(
+        () => true,
+        () => false
+      )
+      if (!written) toast.error(t('inbox.mark.failed'))
+      refresh()
+      return written
+    },
+    [markClient, refresh, t]
+  )
   const resolveLater = useUndoableArchive(
-    useCallback(
-      async (itemId: string): Promise<void> => {
-        const target = known.current.get(itemId)
-        const mark = target ? markOf(target) : null
-        if (!mark) return
-        try {
-          await markClient.update(mark.documentId, mark.annotationId, { status: 'resolved', expectedStatus: 'open' })
-        } catch {
-          toast.error(t('inbox.mark.failed'))
-        }
-        refresh()
-      },
-      [markClient, refresh, t]
-    )
+    useCallback((itemId: string) => setMark(itemId, 'resolved', 'open'), [setMark]),
+    { takeBack: useCallback((itemId: string) => setMark(itemId, 'open', 'resolved'), [setMark]) }
   )
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set())
 
@@ -167,6 +169,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
   const resolve = useCallback(
     (item: InboxItemView): void => {
       leave(item.id)
+      resolving.current.set(item.id, item)
       resolveLater.request(item.id)
       toast(t('inbox.mark.resolved'), undoable(t('inbox.undo'), () => resolveLater.undo(item.id)))
     },

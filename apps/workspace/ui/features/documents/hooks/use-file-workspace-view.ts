@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { tagLabel } from '@/lib/documents/tag-vocabulary'
@@ -42,7 +42,6 @@ export function useFileWorkspaceView({
   const {
     chosenView,
     paneFiles,
-    files,
     filters,
     setFilters,
     search,
@@ -57,7 +56,6 @@ export function useFileWorkspaceView({
     selectedFolderId,
     selectFolder,
     level,
-    documentCountRef,
     reloadSummary,
   } = state
   const { folders } = tree
@@ -101,12 +99,6 @@ export function useFileWorkspaceView({
     }
     return { counts, tallies: summaryTallies.subtree }
   }, [pagedView, summaryTallies, folders])
-  useEffect(() => {
-    documentCountRef.current = (folderId) =>
-      summaryTallies
-        ? (summaryTallies.direct.get(folderId)?.total ?? 0)
-        : files.filter((file) => file.folderId === folderId).length
-  })
 
   const corpusReady = (wholeShelf || detailsWanted) && listing.complete && !listing.isLoading && !listing.error
   const briefFolders = tree.error ? NO_FOLDERS : folders

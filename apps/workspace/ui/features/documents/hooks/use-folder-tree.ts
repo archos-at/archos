@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isProjectClosedBody } from '@/lib/projects/project-status'
 import { formatCalendarDate } from '@/lib/format'
-import type { FileItem, FolderItem } from '../file-types'
+import type { FolderItem } from '../file-types'
 import type { FolderAccessLevel } from '../lib/file-shelf'
 import { refusalOf, shelfRefusalOf, throwUnlessOk } from '../lib/move-refusal'
 
@@ -17,8 +17,6 @@ export interface FolderTreeOptions {
   foldersUrl: string
   initialFolders?: readonly FolderItem[]
   initialRootAccess?: FolderAccessLevel
-  files: readonly FileItem[]
-  documentCountIn?: (folderId: string) => number
   selectedFolderId: string | null
   onSelectFolder: (id: string | null) => void
   reloadFiles: (quiet?: boolean) => Promise<unknown>
@@ -35,8 +33,6 @@ export function useFolderTree({
   foldersUrl,
   initialFolders,
   initialRootAccess = 'write',
-  files,
-  documentCountIn,
   selectedFolderId,
   onSelectFolder,
   reloadFiles,
@@ -250,21 +246,12 @@ export function useFolderTree({
     async (folderId: string) => {
       const folder = folders.find((f) => f.id === folderId)
       if (!folder) return false
-      const inside = documentCountIn ? documentCountIn(folderId) : files.filter((f) => f.folderId === folderId).length
-      const nested = folders.filter((f) => f.parentId === folderId).length
       const parent = folder.parentId
         ? (folders.find((f) => f.id === folder.parentId)?.name ?? t('folders.allFiles'))
         : t('folders.allFiles')
       const question = binHref
         ? t('workspace.binFolderConfirm', { name: folder.name })
-        : inside > 0 || nested > 0
-          ? t('workspace.deleteFolderConfirmWithContents', {
-              name: folder.name,
-              documents: String(inside),
-              folders: String(nested),
-              parent,
-            })
-          : t('workspace.deleteFolderConfirm', { name: folder.name })
+        : t('workspace.deleteFolderConfirm', { name: folder.name, parent })
       const confirmed = await new Promise<boolean>((resolve) =>
         setDeleteConfirm({ question, toBin: Boolean(binHref), answer: (ok) => {
           setDeleteConfirm(null)
@@ -311,7 +298,7 @@ export function useFolderTree({
       )
       return true
     },
-    [foldersUrl, binHref, t, locale, router, folders, files, documentCountIn, selectedFolderId, onSelectFolder, load, reloadFiles, restoreBinned]
+    [foldersUrl, binHref, t, locale, router, folders, selectedFolderId, onSelectFolder, load, reloadFiles, restoreBinned]
   )
 
   const isFirstLoad = isLoading && !hasAnswer

@@ -5,6 +5,15 @@ improvements:
   - >
     Every message that offers to undo something now stays for ten seconds, and
     longer while you point at it or have it in focus.
+  - >
+    Undo also works after you switched to another tab or left the page: an
+    archived entry, a resolved point and a deleted saved search come back.
+    Where a decision cannot be taken back any more, the message goes away.
+  - >
+    A folder shows its number only once it has been counted, not 0 before that.
+  - >
+    When a resolved point is reopened, it returns to the inbox of those it was
+    waiting on.
 fixes:
   - >
     A file name keeps enough room in the list to tell two plans apart, also on a

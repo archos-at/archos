@@ -26,12 +26,16 @@ export function useItemActions(review: DocumentReview): ItemActions {
 
   const decide = useCallback(
     (current: AnnotationView, status: 'open' | 'resolved' | 'dismissed') => {
-      const held = review.decide(current, status, () => toast.error(t('review.actionFailed'), reviewToast()))
+      const id = `review-decided-${current.id}`
+      const held = review.decide(current, status, {
+        onFailed: () => toast.error(t('review.actionFailed'), reviewToast()),
+        onFinal: () => toast.dismiss(id),
+      })
       if (!held) return
       toast(
         t(`review.decided.${status === 'open' ? 'accepted' : status}`, { number: current.number }),
         reviewToast({
-          id: `review-decided-${current.id}`,
+          id,
           ...undoable(t('review.undo'), () => review.undoDecision(current.id)),
         })
       )

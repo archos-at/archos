@@ -3,7 +3,7 @@
 import { UNDO_MS } from '@/components/ui/undo-toast'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
+import { useUndoableArchive } from '@/hooks/use-undoable-archive'
 import {
   SavedSearchError,
   createSavedSearch,
@@ -30,16 +30,19 @@ export type SavedSearchRenameOutcome = 'renamed' | 'taken' | 'failed'
 
 export interface SavedSearchesOptions {
   onRemoveFailed?: () => void
+  onUndoFailed?: () => void
   undoMs?: number
 }
 
-export function useSavedSearches({ onRemoveFailed, undoMs = UNDO_MS }: SavedSearchesOptions = {}): SavedSearches {
+export function useSavedSearches({ onRemoveFailed, onUndoFailed, undoMs = UNDO_MS }: SavedSearchesOptions = {}): SavedSearches {
   const [items, setItems] = useState<SavedSearchView[] | null>(null)
   const [failed, setFailed] = useState(false)
   const failedRef = useRef(onRemoveFailed)
+  const undoFailedRef = useRef(onUndoFailed)
   useEffect(() => {
     failedRef.current = onRemoveFailed
-  }, [onRemoveFailed])
+    undoFailedRef.current = onUndoFailed
+  }, [onRemoveFailed, onUndoFailed])
 
   useEffect(() => {
     let cancelled = false
@@ -55,15 +58,29 @@ export function useSavedSearches({ onRemoveFailed, undoMs = UNDO_MS }: SavedSear
     }
   }, [])
 
-  const commitDelete = useCallback(async (id: string): Promise<void> => {
+  const removed = useRef(new Map<string, SavedSearchView>())
+  const commitDelete = useCallback(async (id: string): Promise<boolean> => {
     try {
       await deleteSavedSearch(id)
       setItems((list) => (list ?? []).filter((entry) => entry.id !== id))
+      return true
     } catch {
       failedRef.current?.()
+      return false
     }
   }, [])
-  const deleting = useUndoableArchive(commitDelete, undoMs)
+  const createAgain = useCallback(async (id: string): Promise<void> => {
+    const item = removed.current.get(id)
+    if (!item) return
+    try {
+      const { name, scope, query, shared } = item
+      const created = await createSavedSearch({ name, scope, query, shared })
+      setItems((list) => [created, ...(list ?? [])])
+    } catch {
+      undoFailedRef.current?.()
+    }
+  }, [])
+  const deleting = useUndoableArchive(commitDelete, { delayMs: undoMs, takeBack: createAgain })
 
   const save = useCallback(async (draft: SavedSearchDraft) => {
     try {
@@ -100,7 +117,13 @@ export function useSavedSearches({ onRemoveFailed, undoMs = UNDO_MS }: SavedSear
   }, [])
 
   const { request, undo, pendingIds } = deleting
-  const remove = useCallback((item: SavedSearchView) => request(item.id), [request])
+  const remove = useCallback(
+    (item: SavedSearchView) => {
+      removed.current.set(item.id, item)
+      request(item.id)
+    },
+    [request]
+  )
   const undoRemove = useCallback((item: SavedSearchView) => undo(item.id), [undo])
   const visible = useMemo(() => (items === null ? null : items.filter((entry) => !pendingIds.has(entry.id))), [items, pendingIds])
 

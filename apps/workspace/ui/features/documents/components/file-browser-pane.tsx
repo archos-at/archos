@@ -290,7 +290,8 @@ export function FileBrowserPane({
     [folderStats, files, searchFiles, folderNav?.folders, showOlderRevisions]
   )
 
-  const folderItemCount = (folderId: string): number => folderAggregates.counts.get(folderId) ?? 0
+  const counted = folderStats !== undefined || paging === undefined
+  const folderItemCount = (folderId: string): number | undefined => (counted ? (folderAggregates.counts.get(folderId) ?? 0) : undefined)
 
   const folderLastModified = (folderId: string): string | null =>
     folderAggregates.tallies.get(folderId)?.latest ?? null

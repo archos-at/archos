@@ -580,3 +580,41 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     expect(await as(OTHER, () => repo.countInboxBadge(COUNT_ORG, OTHER, repo.EVERY_INBOX_TYPE))).toEqual({ pending: 1, unread: 0 })
   })
 })
+
+describe.skipIf(!url)('rows a closed mark settled, against Postgres', () => {
+  it('ask again once it is reopened; one settled before the closing, or in another office, does not', async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    const { withTenant, withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const db = (await import('@/lib/db')).getDb()
+    const repo = await import('./repository')
+    const [office, elsewhere] = [`${ORG}_reopen`, `${ORG}_reopen_elsewhere`]
+    const closedAt = new Date('2026-12-22T08:00:00.000Z')
+    const asMe = <T>(organizationId: string, run: () => Promise<T>): Promise<T> => withTenant({ organizationId, userId: ME }, run)
+    const settle = (organizationId: string, key: string, at: string) =>
+      asMe(organizationId, () =>
+        db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, anchor_id, group_key, actionable, resolved_at)
+          values (${organizationId}, ${ME}, 'annotation.assigned_to_you', 'document', 'doc-1', 'mark-1', ${`${organizationId}:${key}`}, true, ${at}::timestamptz)`)
+      )
+    const open = (organizationId: string) =>
+      asMe(organizationId, async () => {
+        const rows = await repo.listInboxItems(organizationId, ME, { limit: 10, types: repo.EVERY_INBOX_TYPE })
+        return rows.filter((row) => row.resolvedAt === null).map((row) => row.groupKey)
+      })
+    try {
+      await settle(office, 'before', '2026-12-22T07:59:59Z')
+      await settle(office, 'with', '2026-12-22T08:00:00.040Z')
+      await settle(elsewhere, 'with', '2026-12-22T08:00:00.040Z')
+      const recipients = await asMe(office, () =>
+        repo.reopenItemsAnchoredOn({ organizationId: office, types: ['annotation.assigned_to_you'], anchorId: 'mark-1', resolvedSince: closedAt })
+      )
+      expect(recipients).toEqual([ME])
+      expect(await open(office)).toEqual([`${office}:with`])
+      expect(await open(elsewhere)).toEqual([])
+    } finally {
+      await withPlatformAccess('reopened inbox rows spec cleanup', () =>
+        db.execute(sql`DELETE FROM inbox_items WHERE organization_id IN (${office}, ${elsewhere})`)
+      )
+    }
+  })
+})

@@ -9,16 +9,25 @@ export interface UndoableArchive {
   undo: (itemId: string) => void
 }
 
+export interface UndoableArchiveOptions {
+  delayMs?: number
+  /** Undo after the write was sent: runs once it has landed, and not when `archive` answered false. */
+  takeBack?: (itemId: string) => Promise<unknown>
+}
+
 export function useUndoableArchive(
-  archive: (itemId: string) => Promise<void>,
-  delayMs: number = UNDO_MS,
+  archive: (itemId: string) => Promise<void | boolean>,
+  { delayMs = UNDO_MS, takeBack }: UndoableArchiveOptions = {},
 ): UndoableArchive {
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set())
   const timers = useRef(new Map<string, () => void>())
+  const sent = useRef(new Map<string, Promise<void | boolean>>())
   const archiveRef = useRef(archive)
+  const takeBackRef = useRef(takeBack)
   useEffect(() => {
     archiveRef.current = archive
-  }, [archive])
+    takeBackRef.current = takeBack
+  }, [archive, takeBack])
 
   const forget = useCallback((itemId: string): void => {
     setPendingIds((current) => {
@@ -35,7 +44,8 @@ export function useUndoableArchive(
       if (cancel === undefined) return
       cancel()
       timers.current.delete(itemId)
-      void archiveRef.current(itemId).finally(() => forget(itemId))
+      const landed = archiveRef.current(itemId).finally(() => forget(itemId))
+      sent.current.set(itemId, landed)
     },
     [forget],
   )
@@ -43,6 +53,7 @@ export function useUndoableArchive(
   const request = useCallback(
     (itemId: string): void => {
       if (timers.current.has(itemId)) return
+      sent.current.delete(itemId)
       setPendingIds((current) => new Set(current).add(itemId))
       timers.current.set(
         itemId,
@@ -55,7 +66,12 @@ export function useUndoableArchive(
   const undo = useCallback(
     (itemId: string): void => {
       const cancel = timers.current.get(itemId)
-      if (cancel === undefined) return
+      if (cancel === undefined) {
+        const landed = sent.current.get(itemId)
+        sent.current.delete(itemId)
+        void landed?.then((done) => (done === false ? undefined : takeBackRef.current?.(itemId)))
+        return
+      }
       cancel()
       timers.current.delete(itemId)
       forget(itemId)

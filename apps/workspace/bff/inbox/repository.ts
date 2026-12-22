@@ -50,6 +50,7 @@ export {
   markItemsInertForSubjectInProject,
   markItemsInertForSubjectRow,
   resolveInboxItemsForTargets,
+  reopenItemsAnchoredOn,
   resolveOpenItemsAnchoredOn,
   resolveOpenItemsOfType,
   retractOccurrenceAnchoredOn,

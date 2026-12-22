@@ -8,6 +8,7 @@ import {
   markItemsInertForResource,
   markItemsInertForSubjectRow,
   openRecipientsOfGroup,
+  reopenItemsAnchoredOn,
   resolveInboxItemsForTargets,
   resolveOpenItemsAnchoredOn,
   resolveOpenItemsOfType,
@@ -41,6 +42,10 @@ export async function resolveInboxItemsAnchoredOn(input: {
   recipientUserId?: string
 }): Promise<number> {
   return nudgeInbox(await resolveOpenItemsAnchoredOn(input))
+}
+
+export async function reopenInboxItemsAnchoredOn(input: Parameters<typeof reopenItemsAnchoredOn>[0]): Promise<number> {
+  return nudgeInbox(await reopenItemsAnchoredOn(input))
 }
 
 export async function resolveInboxItemsOfType(input: OpenItemsOfType): Promise<number> {
