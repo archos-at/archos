@@ -9,7 +9,6 @@ import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { ProjectStandingSkeleton } from '@/features/projects/components/project-standing'
 import { ProjectChatClient } from './project-chat-client'
 import { ProjectStandingSlot } from './project-standing-slot'
 
@@ -70,8 +69,8 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
         arrival={{
           resumes: await chatArrivalResumes(id, search),
           greetingName,
-          standing: (
-            <Suspense fallback={<ProjectStandingSkeleton />}>
+          standing: conversationId ? undefined : (
+            <Suspense fallback={null}>
               <ProjectStandingSlot projectId={id} />
             </Suspense>
           ),

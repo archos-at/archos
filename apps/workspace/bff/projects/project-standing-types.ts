@@ -1,25 +1,14 @@
-export const PROJECT_STANDING_ROWS = 3
-
-export interface StandingDocument {
+export interface NewDocument {
   id: string
   name: string
-  createdAt: string
-  /** Someone else added it after the viewer last wrote in this project. */
-  isNew: boolean
-}
-
-export interface StandingPoint {
-  id: string
-  documentId: string
-  documentName: string
-  text: string
-  dueOn: string | null
-  overdue: boolean
-  assignee: 'you' | { name: string } | null
 }
 
 export interface ProjectStanding {
   projectId: string
-  documents: StandingDocument[]
-  points: StandingPoint[]
+  /** What others added since the viewer last wrote in this project, newest first. */
+  newDocuments: NewDocument[]
+  /** There are more new documents than `newDocuments` holds. */
+  moreNew: boolean
+  /** Open points this person is responsible for. */
+  yourPoints: number
 }
