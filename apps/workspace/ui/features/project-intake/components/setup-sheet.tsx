@@ -14,7 +14,8 @@ import {
   type ProjectIntakeClient,
 } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
-import { useIntake } from '../hooks/use-intake'
+import { useIntake, type UseIntake } from '../hooks/use-intake'
+import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { SETUP_DROP_PARAM, SETUP_PARAM, setupHref, withoutSetup } from '@/components/shell/setup-address'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import { useDocumentsStore } from '@/features/documents/store'
@@ -22,6 +23,7 @@ import { withArrivedFiles } from '../lib/arrived-files'
 import { questionRound } from '../lib/question-round'
 import { documentsAwaitReading, setupProgressOf, setupWorkOf, stepAfterReading, type SetupWork } from '../lib/setup-sheet'
 import { IntakeSetupSession, NoIntakeSetup } from './intake-setup'
+import { IntakeUploadDialogs } from './intake-upload-dialogs'
 import { resumeSetupStep } from './intake-setup-view'
 import { isSetupStepId, type SetupStepId } from './steps/types'
 
@@ -135,11 +137,13 @@ function SetupSheetFrame({
   open,
   title,
   onClose,
+  onExitComplete,
   children,
 }: {
   open: boolean
   title: string
   onClose: () => void
+  onExitComplete?: () => void
   children: ReactNode
 }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
@@ -149,6 +153,7 @@ function SetupSheetFrame({
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
+      onExitComplete={onExitComplete}
       title={title}
       closeLabel={tShell('head.later')}
       headerless
@@ -183,7 +188,7 @@ function SetupSession({
   dropKey: string | null
   title: string
   onClose: () => void
-}): JSX.Element {
+}): JSX.Element | null {
   const intake = useIntake({ projectId, initial, client: api })
   const { refresh, watch, awaiting, awaitReading } = intake
   const trackedFiles = useDocumentsStore((state) => state.trackedFiles)
@@ -243,21 +248,121 @@ function SetupSession({
     publish(projectId, progress)
   }, [progress, projectId, publish])
 
+  const failedUploads = files.filter((file) => file.status === 'failed').length
+  useFailedUploadsToast({ failed: failedUploads, uploading, open, projectId })
+
+  const [hosted, setHosted] = useState(open)
+  if (open && !hosted) setHosted(true)
+  const onGone = useCallback(() => setHosted(false), [])
+  if (!hosted) return null
   return (
-    <SetupSheetFrame open={open} title={title} onClose={onClose}>
-      <IntakeSetupSession
-        intake={intake}
-        projectId={projectId}
-        projectName={projectName}
-        collectionName={collectionName}
-        projectClosed={projectClosed}
-        dropKey={dropKey}
-        onStepShown={onStepShown}
-        heldStep={step}
-        onLeave={onClose}
-      />
-    </SetupSheetFrame>
+    <HostedSetup
+      intake={intake}
+      projectId={projectId}
+      projectName={projectName}
+      collectionName={collectionName}
+      projectClosed={projectClosed}
+      dropKey={dropKey}
+      open={open}
+      title={title}
+      step={step}
+      onStepShown={onStepShown}
+      onClose={onClose}
+      onGone={onGone}
+    />
   )
+}
+
+/** The sheet with its uploads, which outlive it: a closed setup still sends its files and asks about them. */
+function HostedSetup({
+  intake,
+  projectId,
+  projectName,
+  collectionName,
+  projectClosed,
+  dropKey,
+  open,
+  title,
+  step,
+  onStepShown,
+  onClose,
+  onGone,
+}: {
+  intake: UseIntake
+  projectId: string
+  projectName: string
+  collectionName: string
+  projectClosed: boolean
+  dropKey: string | null
+  open: boolean
+  title: string
+  step: SetupStepId
+  onStepShown: (step: SetupStepId) => void
+  onClose: () => void
+  onGone: () => void
+}): JSX.Element {
+  const { watch, refresh } = intake
+  const uploads = useIntakeUpload({
+    projectId,
+    collectionName,
+    dropKey: projectClosed ? null : dropKey,
+    onSettled: () => {
+      watch()
+      void refresh()
+    },
+  })
+  const [exited, setExited] = useState(false)
+  if (open && exited) setExited(false)
+  const { underway } = uploads.shelfUpload
+  useEffect(() => {
+    if (!open && exited && !underway) onGone()
+  }, [exited, onGone, open, underway])
+  return (
+    <>
+      <SetupSheetFrame open={open} title={title} onClose={onClose} onExitComplete={() => setExited(true)}>
+        <IntakeSetupSession
+          intake={intake}
+          uploads={uploads}
+          projectId={projectId}
+          projectName={projectName}
+          collectionName={collectionName}
+          projectClosed={projectClosed}
+          onStepShown={onStepShown}
+          heldStep={step}
+          onLeave={onClose}
+        />
+      </SetupSheetFrame>
+      {!open && <IntakeUploadDialogs shelfUpload={uploads.shelfUpload} />}
+    </>
+  )
+}
+
+function useFailedUploadsToast({
+  failed,
+  uploading,
+  open,
+  projectId,
+}: {
+  failed: number
+  uploading: boolean
+  open: boolean
+  projectId: string
+}): void {
+  const tShell = useTranslations(intakeShellCopy)
+  const router = useRouter()
+  const before = useRef(uploading)
+  useEffect(() => {
+    const ended = before.current && !uploading
+    before.current = uploading
+    if (!ended || open || failed === 0) return
+    toast.warning(tShell('ended.uploadsFailed', { count: failed }), {
+      id: `setup-uploads-${projectId}`,
+      action: {
+        label: tShell('ended.open'),
+        onClick: () => router.push(setupHref(projectId, window.location.pathname, window.location.search, 'filing'), { scroll: false }),
+      },
+    })
+  }, [failed, open, projectId, router, tShell, uploading])
 }
 
 function useReadingEndedToast({

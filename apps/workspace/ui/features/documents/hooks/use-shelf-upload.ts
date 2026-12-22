@@ -69,12 +69,19 @@ export function useShelfUpload({
     [folders]
   )
 
+  const [sending, setSending] = useState(0)
   const base = useRef<{ folderId: string | null; path: string | null }>({ folderId: null, path: null })
 
   const send = useCallback(
     (files: File[], options: UploadFilesOptions): Promise<number> => {
+      const whileSending = <T,>(work: Promise<T>): Promise<T> => {
+        setSending((count) => count + 1)
+        return work.finally(() => setSending((count) => count - 1))
+      }
       const go = (batch: File[], sent: UploadFilesOptions): Promise<number> =>
-        uploadFiles(batch, { ...sent, onNameConflicts: (conflicts, held, asked) => void answer(conflicts, asked, held) })
+        whileSending(
+          uploadFiles(batch, { ...sent, onNameConflicts: (conflicts, held, asked) => void whileSending(answer(conflicts, asked, held)) })
+        )
       async function answer(
         conflicts: ReadonlyArray<{ file: File; conflict: NameConflict }>,
         sent: UploadFilesOptions,
@@ -316,5 +323,6 @@ export function useShelfUpload({
     onConflictChange: changeConflict,
     conflictPrompt,
     decision,
+    underway: proposing || decision.open || decision.pending || sending > 0 || queued > 0,
   }
 }

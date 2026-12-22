@@ -60,11 +60,13 @@ vi.mock('@/shared/context', () => ({
   }),
 }))
 
+vi.mock('../hooks/use-intake-upload', () => ({ useIntakeUpload: () => ({ shelfUpload: { underway: false } }) }))
+vi.mock('./intake-upload-dialogs', () => ({ IntakeUploadDialogs: () => null }))
 vi.mock('./intake-setup', async () => {
   const { IntakeSetupView } = await import('./intake-setup-view')
   return {
     NoIntakeSetup: () => <p>no intake</p>,
-    IntakeSetupSession: ({ intake, collectionName: _collection, projectClosed: _closed, dropKey: _drop, ...rest }: IntakeSetupSessionProps) => (
+    IntakeSetupSession: ({ intake, uploads: _uploads, collectionName: _collection, projectClosed: _closed, ...rest }: IntakeSetupSessionProps) => (
       <IntakeSetupView
         view={intake.view}
         busy={false}

@@ -45,6 +45,7 @@ export const intakeShell: typeof en.intakeShell = {
     failed: 'Auswertung unterbrochen',
   },
   ended: {
+    uploadsFailed: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht hochgeladen',
     ready: 'Die Unterlagen von {project} sind ausgewertet',
     questions: '{count, plural, one {# Rückfrage ist} other {# Rückfragen sind}} noch offen.',
     noQuestions: 'Keine Rückfragen offen. Der Steckbrief kann geprüft werden.',

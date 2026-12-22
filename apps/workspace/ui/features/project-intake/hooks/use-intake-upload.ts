@@ -62,3 +62,5 @@ export function useIntakeUpload({ projectId, collectionName, dropKey, onSettled 
 
   return { send, shelfUpload, upload }
 }
+
+export type IntakeUploads = ReturnType<typeof useIntakeUpload>

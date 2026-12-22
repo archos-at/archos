@@ -148,6 +148,15 @@ describe('ReadingStep', () => {
       expect(onLeave).not.toHaveBeenCalled()
     })
 
+    it('goes on in the background while the files are still on their way', async () => {
+      const onLeave = vi.fn()
+      setup(READING_WAITING, { onLeave, uploading: true })
+      expect(screen.getByRole('heading', { name: 'Your documents are uploading' })).toBeInTheDocument()
+      expect(footer().queryByRole('button', { name: 'Continue without documents' })).toBeNull()
+      await userEvent.click(footer().getByRole('button', { name: 'Continue in the background' }))
+      expect(onLeave).toHaveBeenCalledTimes(1)
+    })
+
     it('looks for the site while no Bundesland is known', () => {
       setup(READING_SITE_SEARCHING)
       expect(milestone('site')).toHaveTextContent('Looking for the site')

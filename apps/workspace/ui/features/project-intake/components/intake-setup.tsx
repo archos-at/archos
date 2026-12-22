@@ -6,8 +6,6 @@ import Link from 'next/link'
 import { ClipboardList } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { FolderUploadDialog } from '@/features/documents/components/folder-upload-dialog'
-import { NameConflictDialog } from '@/features/documents'
 import { UploadTray } from '@/features/documents/components/upload-tray'
 import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
@@ -16,7 +14,8 @@ import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useIntake, type UseIntake } from '../hooks/use-intake'
-import { useIntakeUpload } from '../hooks/use-intake-upload'
+import { useIntakeUpload, type IntakeUploads } from '../hooks/use-intake-upload'
+import { IntakeUploadDialogs } from './intake-upload-dialogs'
 import { IntakeSetupView } from './intake-setup-view'
 import type { SetupStepId } from './steps/types'
 import { withArrivedFiles } from '../lib/arrived-files'
@@ -64,43 +63,8 @@ function ConnectedSetup({
   client,
 }: Omit<IntakeSetupProps, 'initial'> & { initial: IntakeView }): JSX.Element {
   const intake = useIntake({ projectId, initial, client })
-  return (
-    <IntakeSetupSession
-      intake={intake}
-      projectId={projectId}
-      projectName={projectName}
-      collectionName={collectionName}
-      projectClosed={projectClosed}
-      dropKey={dropKey}
-    />
-  )
-}
-
-export interface IntakeSetupSessionProps {
-  intake: UseIntake
-  projectId: string
-  projectName?: string
-  collectionName: string
-  projectClosed: boolean
-  dropKey?: string | null
-  onStepShown?: (step: SetupStepId) => void
-  heldStep?: SetupStepId
-  onLeave?: () => void
-}
-
-export function IntakeSetupSession({
-  intake,
-  projectId,
-  projectName,
-  collectionName,
-  projectClosed,
-  dropKey = null,
-  onStepShown,
-  heldStep,
-  onLeave,
-}: IntakeSetupSessionProps): JSX.Element {
-  const { view, watch, refresh } = intake
-  const { send, shelfUpload, upload } = useIntakeUpload({
+  const { watch, refresh } = intake
+  const uploads = useIntakeUpload({
     projectId,
     collectionName,
     dropKey: projectClosed ? null : dropKey,
@@ -109,6 +73,43 @@ export function IntakeSetupSession({
       void refresh()
     },
   })
+  return (
+    <IntakeSetupSession
+      intake={intake}
+      uploads={uploads}
+      projectId={projectId}
+      projectName={projectName}
+      collectionName={collectionName}
+      projectClosed={projectClosed}
+    />
+  )
+}
+
+export interface IntakeSetupSessionProps {
+  intake: UseIntake
+  uploads: IntakeUploads
+  projectId: string
+  projectName?: string
+  collectionName: string
+  projectClosed: boolean
+  onStepShown?: (step: SetupStepId) => void
+  heldStep?: SetupStepId
+  onLeave?: () => void
+}
+
+export function IntakeSetupSession({
+  intake,
+  uploads,
+  projectId,
+  projectName,
+  collectionName,
+  projectClosed,
+  onStepShown,
+  heldStep,
+  onLeave,
+}: IntakeSetupSessionProps): JSX.Element {
+  const { view } = intake
+  const { send, shelfUpload, upload } = uploads
   const filingQuery = useMemo(() => ({ projectId }), [projectId])
   const filing = useFilingSuggestions({
     query: filingQuery,
@@ -152,19 +153,7 @@ export function IntakeSetupSession({
           onDismiss={upload.dismissFiles}
         />
       )}
-      <FolderUploadDialog
-        open={shelfUpload.decision.open}
-        onOpenChange={shelfUpload.decision.setOpen}
-        plan={shelfUpload.decision.plan}
-        currentFolderName={null}
-        onConfirm={shelfUpload.applyFolderPlan}
-        pending={shelfUpload.decision.pending}
-        kind={shelfUpload.decision.kind}
-        onReleaseChange={shelfUpload.onReleaseChange}
-        onRevisionChange={shelfUpload.onRevisionChange}
-        onConflictChange={shelfUpload.onConflictChange}
-      />
-      <NameConflictDialog prompt={shelfUpload.conflictPrompt} />
+      <IntakeUploadDialogs shelfUpload={shelfUpload} />
     </IntakeSetupView>
   )
 }

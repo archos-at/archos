@@ -2,6 +2,7 @@ import type { en } from '../en'
 
 export const intakeReadingStep: typeof en.intakeReadingStep = {
   heading: {
+    uploading: 'Ihre Unterlagen werden hochgeladen',
     waiting: 'Noch keine Unterlagen',
     waitingWithDocuments: '{productName} wertet gleich Ihre Unterlagen aus',
     reading: '{productName} wertet Ihre Unterlagen aus',
@@ -10,6 +11,7 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
     completed: '{productName} hat Ihre Unterlagen ausgewertet',
   },
   lead: {
+    uploading: '{productName} beginnt mit der Auswertung, sobald sie da sind.',
     failed: 'Was {productName} bis dahin gefunden hat, bleibt. Ein neuer Versuch wertet aus, was noch fehlt.',
     waiting: '{productName} beginnt mit der Auswertung, sobald Dokumente in der Ablage liegen.',
     waitingWithDocuments: 'Die Unterlagen sind da. Die Auswertung beginnt in einem Moment.',

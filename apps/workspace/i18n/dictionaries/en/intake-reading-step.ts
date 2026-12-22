@@ -1,5 +1,6 @@
 export const intakeReadingStep = {
   heading: {
+    uploading: 'Your documents are uploading',
     waiting: 'No documents yet',
     waitingWithDocuments: '{productName} is about to evaluate your documents',
     reading: '{productName} is evaluating your documents',
@@ -8,6 +9,7 @@ export const intakeReadingStep = {
     completed: '{productName} has evaluated your documents',
   },
   lead: {
+    uploading: '{productName} starts evaluating as soon as they are here.',
     failed: 'What {productName} found until then stays. Another attempt evaluates what is still missing.',
     waiting: '{productName} starts evaluating as soon as documents are in the filing.',
     waitingWithDocuments: 'The documents are here. The evaluation starts in a moment.',

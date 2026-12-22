@@ -2,22 +2,27 @@ import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
-import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
+import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY, INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
 import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
+import { useDocumentsStore } from '@/features/documents/store'
+import type { TrackedFile } from '@/features/documents/types'
 import type { IntakeSetupSessionProps } from './intake-setup'
 import { INTAKE_POLL_MS } from '../hooks/use-intake'
 import { ProjectSetupSheet } from './setup-sheet'
 
-const address = vi.hoisted(() => ({ search: '', replace: vi.fn() }))
+const address = vi.hoisted(() => ({ search: '', replace: vi.fn(), push: vi.fn() }))
+const uploads = vi.hoisted(() => ({ underway: false }))
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: address.replace, push: vi.fn() }),
+  useRouter: () => ({ replace: address.replace, push: address.push }),
   usePathname: () => '/app/projects/p1/files',
   useSearchParams: () => new URLSearchParams(address.search),
 }))
+vi.mock('../hooks/use-intake-upload', () => ({ useIntakeUpload: () => ({ shelfUpload: uploads }) }))
+vi.mock('./intake-upload-dialogs', () => ({ IntakeUploadDialogs: () => <p data-testid="upload-questions" /> }))
 vi.mock('./intake-setup', () => ({
   NoIntakeSetup: () => <p>no intake</p>,
   IntakeSetupSession: ({ onStepShown, onLeave }: IntakeSetupSessionProps) => (
@@ -59,6 +64,8 @@ function mount(setupOpen = true) {
 beforeEach(() => {
   vi.clearAllMocks()
   address.search = ''
+  uploads.underway = false
+  useDocumentsStore.setState({ trackedFiles: [] })
   useSetupProgressStore.setState({ published: {} })
   client.get.mockResolvedValue(INTAKE_READY)
   client.saveStep.mockImplementation(async (_project, step) => step)
@@ -186,6 +193,9 @@ describe('a reading that ends in the background', () => {
       'The documents of Haus am See are analyzed',
       expect.objectContaining({ description: '4 questions are still open.' })
     )
+    const { action } = vi.mocked(toast.success).mock.calls[0][1] as { action: { onClick: () => void } }
+    action.onClick()
+    expect(address.push).toHaveBeenCalledWith(expect.stringContaining('setup=questions'), { scroll: false })
   })
 
   it('says that it was interrupted', async () => {
@@ -198,5 +208,40 @@ describe('a reading that ends in the background', () => {
     address.search = 'setup=reading'
     await readUntil(INTAKE_READY)
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('uploads of a setup that was closed', () => {
+  const file = (status: TrackedFile['status']): TrackedFile => ({
+    id: 'up-1', fileName: 'Lageplan.pdf', fileSize: 1000, status, progress: 0, collectionName: 'proj_1', uploadedAt: '2026-12-22T10:00:00.000Z',
+  }) as TrackedFile
+  const track = (status: TrackedFile['status']) => act(() => useDocumentsStore.setState({ trackedFiles: [file(status)] }))
+
+  it('still asks what they need answered, and lets go once they are through', async () => {
+    address.search = 'setup=filing'
+    uploads.underway = true
+    const { rerender } = mount()
+    await screen.findByTestId('setup-session')
+    expect(screen.queryByTestId('upload-questions')).toBeNull()
+
+    address.search = ''
+    rerender(sheet())
+    await waitFor(() => expect(screen.queryByTestId('setup-session')).toBeNull())
+    expect(screen.getByTestId('upload-questions')).toBeInTheDocument()
+
+    uploads.underway = false
+    rerender(sheet())
+    await waitFor(() => expect(screen.queryByTestId('upload-questions')).toBeNull())
+  })
+
+  it('stand in the sidebar, and say when a file did not make it', async () => {
+    client.get.mockResolvedValue(INTAKE_WAITING)
+    mount()
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1).toBeTruthy())
+    track('uploading')
+    expect(useSetupProgressStore.getState().published.p1?.activity).toBe('uploading')
+    track('failed')
+    expect(useSetupProgressStore.getState().published.p1?.activity).toBeNull()
+    expect(toast.warning).toHaveBeenCalledWith('1 file was not uploaded', expect.anything())
   })
 })

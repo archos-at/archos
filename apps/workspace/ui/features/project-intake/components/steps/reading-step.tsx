@@ -56,7 +56,8 @@ export function ReadingStep({
   const t = useTranslations(intakeReadingStepCopy)
   const [retrying, retry] = usePressed()
   const phase = readingPhase(view)
-  const running = phase === 'reading' || phase === 'waitingWithDocuments'
+  const arriving = phase === 'waiting' && uploading
+  const running = arriving || phase === 'reading' || phase === 'waitingWithDocuments'
   const inBackground = running ? onLeave : undefined
   const advance = inBackground ?? onNext
   const values = documentValues(view)
@@ -74,9 +75,9 @@ export function ReadingStep({
 
   return (
     <div className="mx-auto w-full max-w-[640px] md:pt-2" data-testid="setup-step-reading" data-phase={phase}>
-      <h1 className="text-[22px] font-medium md:text-2xl">{t(`heading.${phase}`)}</h1>
+      <h1 className="text-[22px] font-medium md:text-2xl">{t(`heading.${arriving ? 'uploading' : phase}`)}</h1>
       {(phase === 'waiting' || phase === 'waitingWithDocuments' || phase === 'failed') && (
-        <p className="text-muted-foreground mt-1.5 text-sm">{t(`lead.${phase}`)}</p>
+        <p className="text-muted-foreground mt-1.5 text-sm">{t(`lead.${phase === 'waiting' && arriving ? 'uploading' : phase}`)}</p>
       )}
 
       {phase === 'waiting' ? (
@@ -109,10 +110,10 @@ export function ReadingStep({
       )}
 
       <div className="mt-[26px]">
-        <ReadingChatBand projectId={projectId} message={t(`band.${BAND[phase]}`)} notify={running} early={!readingOver(phase)} />
+        <ReadingChatBand projectId={projectId} message={t(`band.${arriving ? 'reading' : BAND[phase]}`)} notify={running} early={!readingOver(phase)} />
       </div>
 
-      {phase === 'waiting' ? (
+      {phase === 'waiting' && !arriving ? (
         <StepFooter
           primary={
             onNext && (

@@ -43,6 +43,7 @@ export const intakeShell = {
     failed: 'Analysis interrupted',
   },
   ended: {
+    uploadsFailed: '{count, plural, one {# file was} other {# files were}} not uploaded',
     ready: 'The documents of {project} are analyzed',
     questions: '{count, plural, one {# question is} other {# questions are}} still open.',
     noQuestions: 'No questions are open. The profile is ready to check.',
