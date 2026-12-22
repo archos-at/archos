@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { RECORDS_META_KEY } from '@/lib/agent-api/records-meta'
 import { render, screen } from '@/test-utils'
 import { refusalWith, specApp } from '../host/spec-app'
-import { barOf, type Point, type Setback, type SitePlan } from './plan-of-result'
+import { barOf, parcelsWithRoomForNumber, type Point, type Setback, type SitePlan } from './plan-of-result'
 import { SitePlanView } from './site-plan-view'
 
 const lot = (x: number): Point[] => [[x, 5], [x + 20, 5], [x + 20, 45], [x, 45]]
@@ -83,5 +83,22 @@ describe('SitePlanView', () => {
 
   it('draws a scale bar of a round length', () => {
     expect([1, 5, 9, 30].map(barOf)).toEqual([100, 20, 10, 2])
+  })
+})
+
+describe('parcelsWithRoomForNumber', () => {
+  const close: SitePlan = { ...PLAN, parcels: [{ ...parcel('123/5', 25), seat: [28, 25] }, { ...parcel('123/4', 5), seat: [23, 25] }, parcel('130', 45)] }
+  const numbersAt = (perMetre: number) => parcelsWithRoomForNumber(close, perMetre).map((one) => one.number)
+
+  it('leaves out a neighbour’s number that would lie on the one asked about', () => {
+    expect(numbersAt(7)).toEqual(['123/4', '130'])
+  })
+
+  it('shows it again once the plan is enlarged', () => {
+    expect(numbersAt(14)).toEqual(['123/4', '123/5', '130'])
+  })
+
+  it('keeps the number asked about where nothing else has room', () => {
+    expect(numbersAt(1)).toEqual(['123/4'])
   })
 })

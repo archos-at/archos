@@ -4,5 +4,7 @@
 fixes:
   - >
     A view in your own assistant now says that it is loading until its content
-    is there. Before, it started without any height, and an assistant could
-    leave it hidden.
+    is there, instead of starting empty.
+  - >
+    The numbers of two neighbouring parcels no longer lie on top of each other
+    on the site plan. Enlarge the plan to see the one that was left out.

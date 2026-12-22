@@ -77,3 +77,19 @@ export function widthOf(shape: Rings): number {
 }
 
 export const pathOf = (shape: Rings): string => shape.map((ring) => `M${ring.map((at) => at.join(' ')).join('L')}Z`).join('')
+
+const NUMBER_PIXELS = 34
+const NUMBER_HEIGHT = 22
+const numberWidth = (parcel: Parcel): number => parcel.number.length * 8 + 10
+
+export function parcelsWithRoomForNumber(plan: SitePlan, perMetre: number): Parcel[] {
+  const isSubject = (parcel: Parcel) => parcel.number === plan.subject?.number
+  const roomy = plan.parcels.filter((parcel) => isSubject(parcel) || widthOf(parcel.rings) * perMetre >= NUMBER_PIXELS)
+  const placed: Parcel[] = []
+  for (const parcel of roomy.sort((a, b) => Number(isSubject(b)) - Number(isSubject(a)))) {
+    const covers = (other: Parcel) =>
+      Math.abs(parcel.seat[0] - other.seat[0]) * perMetre < (numberWidth(parcel) + numberWidth(other)) / 2 && Math.abs(parcel.seat[1] - other.seat[1]) * perMetre < NUMBER_HEIGHT
+    if (!placed.some(covers)) placed.push(parcel)
+  }
+  return placed
+}
