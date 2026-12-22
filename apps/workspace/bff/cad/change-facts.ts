@@ -6,6 +6,7 @@ export interface DecidedChange extends Pick<AppliedChange, 'title' | 'changes' |
   id: string
   status: CadChangeState
   supersededBy: string | null
+  stays: string[]
 }
 
 /** One entry per element, so that an element with several values is named once. */
@@ -58,7 +59,7 @@ function standing(change: DecidedChange, revert: DecidedChange | undefined): str
     case 'applied':
       break
   }
-  if (revert?.status === 'applied') return ['applied, then TAKEN BACK by the person: the elements have their former values again']
+  if (revert?.status === 'applied') return ['applied, then TAKEN BACK by the person: the elements have their former values again', ...(change.stays.length > 0 ? [`still there: ${change.stays.join(', ')}`] : [])]
   const takingBack =
     revert?.status === 'applying'
       ? ['being taken back right now']

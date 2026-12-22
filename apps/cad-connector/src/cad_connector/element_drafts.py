@@ -23,9 +23,7 @@ OUTLINES = ("polygonOutline", "polygonCoordinates", "coordinates")
 WRAPPERS = ("details", "typeSpecificDetails", "meshData", "contourPolygon")
 OPTIONS = frozenset({"copy", "keepPosition", "allowOverlap"})
 STRUCTURE = frozenset({"structureType", "buildingMaterialId", "compositeId", "profileId"})
-TECHNICAL = frozenset(
-    {"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "lookId", "hasDoor", "hasWindow"}
-)
+TECHNICAL = frozenset({"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "hasDoor", "hasWindow"})
 SIDES = frozenset({"flipped", "reflected", "isFlipped", "isMirrored", "refSide", "oSide"})
 OTHER_NAMES = (
     ("thickness", "begThickness"),

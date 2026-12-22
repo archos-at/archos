@@ -6,7 +6,7 @@ import { cadChanges, cadChecks, type CadChange, type CadCheck } from '@/lib/db/s
 import { withTenant } from '@/lib/db/tenant-context'
 import type { CadOwner } from './live'
 import type { CadPicture } from './picture'
-import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone, CadUnrehearsed } from './wire'
+import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone, CadTakeBack, CadUnrehearsed } from './wire'
 
 const RECENT_CHANGES = 20
 
@@ -32,6 +32,8 @@ export interface NewChange {
   leftOut?: CadLeftOut[]
   conversationId?: string | null
   revertOf?: string
+  takeBack?: CadTakeBack
+  stays?: string[]
 }
 
 async function supersede(tx: DbTransaction, owner: CadOwner, by: CadChange, replaces: readonly string[]): Promise<string[]> {
@@ -119,7 +121,7 @@ export async function latestReverts(owner: CadOwner, changeIds: readonly string[
 export async function settleUnsent(
   owner: CadOwner,
   changeId: string,
-  settled: { status: 'applied' | 'refused'; outcome: CadChangeOutcome; leftOutRows?: CadChangeRow[] }
+  settled: { status: 'applied' | 'refused' | 'unknown'; outcome: CadChangeOutcome; leftOutRows?: CadChangeRow[] }
 ): Promise<void> {
   const now = new Date()
   await withTenant(owner, () =>

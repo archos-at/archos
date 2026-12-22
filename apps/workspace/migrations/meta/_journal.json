@@ -2577,6 +2577,13 @@
       "when": 1797749400000,
       "tag": "0367_cad_unrehearsed_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1797835800000,
+      "tag": "0368_cad_take_back",
+      "breakpoints": true
     }
   ]
 }

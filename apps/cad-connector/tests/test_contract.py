@@ -1,4 +1,4 @@
-from typing import get_args
+from typing import Literal, get_args
 
 import pytest
 
@@ -59,6 +59,12 @@ def test_the_example_input_of_a_kind_parses(kind):
 def test_the_answer_to_an_apply_is_the_contract_s():
     result = CONNECTOR["kinds"]["apply"]["result"]
     assert wire.Applied.model_validate(result).model_dump(by_alias=True) == result
+
+
+def test_the_answer_to_an_undo_is_the_contract_s():
+    undo = CONNECTOR["kinds"]["undo"]
+    assert wire.TakenBack.model_validate(undo["result"]).model_dump(by_alias=True) == undo["result"]
+    assert wire.TakenBack.model_fields["why"].annotation == Literal[tuple(undo["why"])] | None
 
 
 def test_limits_codes_and_paths_are_the_contract_s():

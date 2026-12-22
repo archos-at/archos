@@ -20,7 +20,7 @@ import {
   standsAsRevert,
 } from './change-repository'
 import { conflictsOf, differenceOf, elementsIn, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
-import { editedSince, elementsToRemember, inverseOf, stepsNow, undoStepsFor, type ElementStates, type Inverse } from './change-undo'
+import { editedSince, elementsToRemember, inverseOf, isOnUndoList, revertTitle, stepsNow, undoStepsFor, type ElementStates, type Inverse } from './change-undo'
 import { requireCadProject } from './connection-service'
 import { listLiveModels, type LiveModel } from './device-repository'
 import {
@@ -31,7 +31,9 @@ import {
   changeWithdrawn,
   editedMeanwhile,
   noAnswer,
+  notAsBefore,
   notInPreview,
+  notLastStep,
   notRevertible,
   nothingLeft,
   nothingToReplace,
@@ -41,6 +43,7 @@ import {
 import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
 import { releaseCalls } from './sweep'
+import { cadUndoneSchema, type CadUndone } from './take-back-wire'
 import { changeView } from './views'
 import { withWholeNames } from './whole-names'
 import { writtenOut } from './written-out'
@@ -126,7 +129,7 @@ export async function previewChange(
   const readRows = (asked: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal)
   const properties = await writtenOut(given, readRows)
   const planned = { title, properties, steps }
-  const { basis, changes, picture, rehearsed, unrehearsed, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
+  const { basis, changes, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title.replaceAll(COUNT, String(elementsIn(changes))), changes) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
@@ -141,6 +144,8 @@ export async function previewChange(
     picture,
     rehearsed,
     unrehearsed,
+    takeBack,
+    stays,
     outdatedZones,
     undoSteps: (rehearsed || unrehearsed.length > 0) && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
     reason: reason ?? null,
@@ -313,6 +318,49 @@ async function requireUntouched(
   return { alreadyFormer: wouldChange.length === 0 || knownFormer }
 }
 
+async function undoneByProgram(owner: CadOwner, model: LiveModel, change: CadChange, endsAt: number): Promise<CadUndone | null> {
+  if (!isOnUndoList(change)) return null
+  const answer = cadUndoneSchema.safeParse(await ask(owner, model, { kind: 'undo', input: { trail: change.trail }, timeoutMs: timeLeft(endsAt) }))
+  if (!answer.success) throw new UpstreamError('The CAD program sent an answer that could not be read.')
+  if (answer.data.why !== 'not_last') return answer.data
+  const now = await changeOf(owner, change.projectId, change.id)
+  const zonesFollowed = now.trail?.steps.length !== change.trail?.steps.length
+  return zonesFollowed ? undoneByProgram(owner, model, now, endsAt) : answer.data
+}
+
+const namesIn = (change: CadChange, guids: readonly string[]): string => {
+  const wanted = guidSet(guids)
+  return namesOf(change.changes.filter((row) => row.guid && wanted.has(guidKey(row.guid))))
+}
+
+const revertOf = (change: CadChange, input: CadChangeInput) => ({
+  projectId: change.projectId,
+  projectKey: change.projectKey,
+  cadProjectName: change.cadProjectName,
+  input,
+  basis: change.basis,
+  changes: [],
+  conversationId: change.conversationId,
+  revertOf: change.id,
+})
+
+async function settleUndone(owner: CadOwner, change: CadChange, { takenBack, elements }: CadUndone): Promise<CadChange> {
+  const standing = await standingRevert(owner, change.id)
+  if (standing) return standing
+  const { change: revert } = await insertChange(owner, revertOf(change, { title: revertTitle(change), properties: [], steps: [] }))
+  const left = takenBack ? null : notAsBefore(namesIn(change, elements), elements)
+  await settleUnsent(
+    owner,
+    revert.id,
+    left
+      ? { status: 'unknown', outcome: { error: { code: 'internal', message: left.message, changed: 'unknown' } } }
+      : { status: 'applied', outcome: { verified: 0, unverified: 0, alsoChanged: [] } }
+  )
+  for (const id of [revert.id, change.id]) await tellChange(owner, { id, projectId: change.projectId })
+  if (left) throw left
+  return changeOf(owner, change.projectId, revert.id)
+}
+
 export async function revertChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
   requirePersonDecision('taking back a change in the open model')
   await requireCadProject(session, projectId, 'project:edit')
@@ -324,8 +372,11 @@ export async function revertChange(session: AuthorizedSession, projectId: string
   if (standing) return changeView(standing)
   if (change.status !== 'applied' || change.revertOf) throw notRevertible('not_applied')
   const inverse = inverseOf(change)
-  if (typeof inverse === 'string') throw notRevertible(inverse)
+  if (typeof inverse === 'string' && !isOnUndoList(change)) throw notRevertible(inverse)
   const model = await modelOfChange(owner, change)
+  const undone = await undoneByProgram(owner, model, change, endsAt)
+  if (undone && undone.why !== 'not_last') return changeView(await settleUndone(owner, change, undone))
+  if (typeof inverse === 'string') throw undone ? notLastStep(namesIn(change, undone.elements), undone.elements) : notRevertible(inverse)
   const looking = async () => {
     const rehearsal = await rehearse(owner, model, inverse.input, timeLeft(endsAt, REHEARSE_MS))
     return { ...rehearsal, ...(await requireUntouched(owner, model, change, inverse, rehearsal.changes, endsAt)) }
@@ -335,18 +386,7 @@ export async function revertChange(session: AuthorizedSession, projectId: string
   if (meanwhile) return changeView(meanwhile)
   if (seen.status === 'rejected') throw seen.reason
   const { basis, changes, picture, rehearsed, alreadyFormer } = seen.value
-  const { change: revert } = await insertChange(owner, {
-    projectId,
-    projectKey: change.projectKey,
-    cadProjectName: change.cadProjectName,
-    input: inverse.input,
-    basis,
-    changes: alreadyFormer ? [] : changes,
-    picture,
-    rehearsed,
-    conversationId: change.conversationId,
-    revertOf: change.id,
-  })
+  const { change: revert } = await insertChange(owner, { ...revertOf(change, inverse.input), basis, changes: alreadyFormer ? [] : changes, picture, rehearsed })
   if (alreadyFormer) {
     await settleUnsent(owner, revert.id, { status: 'applied', outcome: { verified: 0, unverified: 0, alsoChanged: [] } })
     for (const id of [revert.id, change.id]) await tellChange(owner, { id, projectId })

@@ -9,9 +9,9 @@ from cad_connector.change_plan import DRY_RUN, Plan, PlannedStep, answered_items
 from cad_connector.instances import BeforeWriting, Instance
 from cad_connector.step_references import at_path, referred_to, with_references
 from cad_connector.step_schema import REFERENCE
+from cad_connector.undo_history import EXECUTE, History
 from cad_connector.wire import CallFailed
 
-EXECUTE = "app_execute_commands"
 SPARE_SECONDS = 2.0
 OUTCOME_UNKNOWN = "The change was sent to Archicad, but no answer came back. Look at the model or its undo list."
 NO_REHEARSAL = "Archicad cannot rehearse this command."
@@ -105,7 +105,7 @@ async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: T
 
 
 async def run_steps(
-    instance: Instance, plan: Plan, name: str, remaining: Remaining, before_writing: BeforeWriting
+    instance: Instance, plan: Plan, history: History, remaining: Remaining, before_writing: BeforeWriting
 ) -> Ran:
     """Runs what can be undone in one step together and the rest one by one, and stops at the first refusal."""
     ran = Ran()
@@ -116,8 +116,10 @@ async def run_steps(
                 raise CallFailed("timeout", TOO_LATE)
             if begun:
                 await before_writing()
-            attempt = partial(_run_stage, instance, plan, stage, name, ran, remaining)
+                await history.before_the_next()
+            attempt = partial(_run_stage, instance, plan, stage, history.name, ran, remaining)
             await (instance.archicad.once_free(attempt) if begun else attempt())
+            await history.after(None if stage[0].rehearsed else stage[0].command, refused=bool(ran.refused))
         except NoAnswer as error:
             raise CallFailed("timeout", OUTCOME_UNKNOWN, "unknown") from error
         except ConnectionLost as error:
@@ -162,7 +164,8 @@ async def _run_stage(
 ) -> None:
     with waiting_for_the_person(None):
         if stage[0].rehearsed:
-            answers, refusal = await _batch(instance, plan, stage, name, remaining, before=ran.answers)
+            named = f"{name} ({ran.batches + 1})" if ran.batches else name
+            answers, refusal = await _batch(instance, plan, stage, named, remaining, before=ran.answers)
             ran.batches += refusal is None
             ran.answers |= {} if refusal else answers
             ran.refused += [refusal] if refusal else []

@@ -2,19 +2,20 @@ from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from cad_connector.change_check import Baseline, changes_since, forget, measure, take_baseline
+from cad_connector.change_check import Baseline, Measured, changes_since, forget, measure, take_baseline
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, element_label, make_plan
 from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in
-from cad_connector.change_stages import SPARE_SECONDS, Remaining, Tried, rehearse_steps, run_steps
+from cad_connector.change_stages import SPARE_SECONDS, Ran, Remaining, Tried, rehearse_steps, run_steps
 from cad_connector.instances import BeforeWriting, Instance, as_the_preview_read_it
 from cad_connector.new_attributes import NewAttributes, new_attributes
 from cad_connector.phases import phase
-from cad_connector.product import PRODUCT_NAME
 from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones
+from cad_connector.take_back import GONE, prospect
+from cad_connector.undo_history import History, undo_name
 from cad_connector.visible_story import StoryView, show_changing_story, story_view
-from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, Changed, ChangeInput, Unrehearsed
+from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, Changed, ChangeInput, Trail, Unrehearsed
 from cad_connector.zone_updates import Zones
 
 ANSWERED = ("archicad", "invalid", "refused", "drawing")
@@ -31,6 +32,7 @@ class Rehearsal:
     seen: SeenPreview
     tried: Tried
     pictures: dict[str, Any] = field(default_factory=dict)
+    way_back: dict[str, Any] = field(default_factory=dict)
 
     @property
     def unrehearsed(self) -> list[Unrehearsed]:
@@ -48,12 +50,9 @@ class Rehearsal:
             "changes": [one.row.model_dump(by_alias=True) for one in self.rows],
             "unchanged": self.plan.unchanged,
             "elements": len(elements_in(self.rows)),
+            **self.way_back,
             **self.pictures,
         }
-
-
-def undo_name(title: str) -> str:
-    return f"{PRODUCT_NAME}: {title}"
 
 
 async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining) -> Rehearsal:
@@ -74,7 +73,8 @@ async def _previewed(instance: Instance, plan: Plan, title: str, remaining: Rema
         zones = await zones_left_behind(instance, plan, rehearsal.rows)
     instance.previews.keep(replace(rehearsal.seen, seconds=seconds, revision=revision, zones=zones))
     with phase("picture"):
-        return replace(rehearsal, pictures=await pictures_of(instance, rehearsal.plan, rehearsal.rows, zones))
+        pictures = await pictures_of(instance, rehearsal.plan, rehearsal.rows, zones)
+    return replace(rehearsal, pictures=pictures, way_back=prospect(plan, title))
 
 
 async def _rehearsed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
@@ -149,8 +149,9 @@ async def _written(
     try:
         await before_writing()
         new.stay = True
+        history = await History.watched(instance, name)
         with phase("run"):
-            ran = await run_steps(instance, plan, name, remaining, before_writing)
+            ran = await run_steps(instance, plan, history, remaining, before_writing)
     except CallFailed as error:
         if error.code == "archicad" and not plan.rehearsable:
             error.changed = await _changed_anyway(instance, baseline)
@@ -175,7 +176,21 @@ async def _written(
         answered=measured.answered or None,
         missed=measured.missed or None,
         rehearsed=False if rehearsal.tried.left_out else None,
+        **await _way_back(history, plan, wanted.title, ran, baseline, measured),
     ).model_dump(by_alias=True)
+
+
+async def _way_back(
+    history: History, plan: Plan, title: str, ran: Ran, baseline: Baseline, measured: Measured
+) -> dict[str, Any]:
+    with phase("way back"):
+        steps = await history.proven_steps()
+    told = prospect(plan, title, ran.answers.keys())
+    if not steps:
+        return told if told["takeBack"] == "not" else {"takeBack": "not", "stays": [title]}
+    made = {one: GONE for one in measured.looks if " " not in one}
+    trail = Trail(name=history.name, steps=steps, before=made | baseline.looks, after=measured.looks)
+    return {"trail": trail} | told
 
 
 async def _still_as_previewed(

@@ -10,6 +10,7 @@ from cad_connector.archicad_port import canonical
 from cad_connector.wire import CallFailed
 
 Access = Literal["read", "screen", "change", "refused"]
+Undo = Literal["restores", "fails"]
 WHERE = {
     "read": "Read with it instead.",
     "screen": "It changes only what the person sees: run it by itself.",
@@ -29,6 +30,7 @@ class Command:
     until: int = 30
     rehearsed: bool = True
     makes: str | None = None
+    undo: Undo | None = None
 
     def runs_in(self, version: int) -> bool:
         return self.since <= version <= self.until

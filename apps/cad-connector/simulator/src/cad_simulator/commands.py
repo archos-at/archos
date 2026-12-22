@@ -1,6 +1,6 @@
 import time
 
-from cad_simulator import alone, composites, drawing, layout_book, model_facts, reading, viewing, zones
+from cad_simulator import alone, composites, drawing, layout_book, model_facts, reading, undo_list, viewing, zones
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
@@ -20,6 +20,7 @@ TAPIR: dict[str, Handler] = {
     "SetProjectInfoField": alone.set_project_info,
     "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
+    "ExecuteAppCommand": undo_list.execute_app_command,
     "ExecuteCommands": execute_commands,
     "FilterElements": viewing.filter_elements,
     "Get3DGeometryOfElements": model_facts.geometry,
@@ -40,6 +41,7 @@ TAPIR: dict[str, Handler] = {
     "SetZoom": viewing.set_zoom,
     "GetAddOnVersion": lambda archicad, given: {"version": archicad.tapir_version},
     "GetAllProperties": reading.all_properties,
+    "GetAppCommands": undo_list.app_commands,
     "GetArchicadLocation": lambda archicad, given: {
         "archicadLocation": f"C:\\Program Files\\GRAPHISOFT\\Archicad {archicad.version}\\Archicad.exe"
     },
@@ -54,6 +56,7 @@ TAPIR: dict[str, Handler] = {
     "GetElementChangesSince": viewing.changes_since,
     "GetElementPreviewImage": viewing.element_preview,
     "GetElementTable": reading.element_table,
+    "GetElementsByCriteria": reading.elements_by_criteria,
     "GetElementsByIFCIds": reading.elements_by_ifc_ids,
     "GetElementsByType": reading.elements_by_type,
     "GetFavoritesByType": drawing.favorites_by_type,

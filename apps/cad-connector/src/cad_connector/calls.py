@@ -19,6 +19,7 @@ from cad_connector import (
     model_publish,
     model_show,
     phases,
+    take_back,
     wire,
     zone_updates,
 )
@@ -29,7 +30,8 @@ from cad_connector.wire import RESULT_BYTES, CallFailed
 
 log = logging.getLogger(__name__)
 ANSWER_SPARE_SECONDS = 2.0
-TIMED = frozenset({"rehearse", "apply", "zones"})
+TIMED = frozenset({"rehearse", "apply", "zones", "undo"})
+WRITES = frozenset({"apply", "undo"})
 PICTURES = frozenset({"plan", "composites"})
 
 
@@ -67,6 +69,12 @@ async def _update_zones(context: CallContext, wanted: wire.ZonesInput) -> dict:
         return await zone_updates.update_zones(context.instance, wanted, context.remaining, context.still_connected)
 
 
+async def _undo(context: CallContext, wanted: wire.UndoInput) -> dict:
+    with context.instance.archicad.changing(context.remaining):
+        found = await take_back.take_back(context.instance, wanted.trail, context.still_connected)
+    return found.model_dump(by_alias=True)
+
+
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "overview": (wire.OverviewInput, lambda at, _: model_overview.read_overview(at.instance)),
     "elements": (wire.ElementsInput, lambda at, wanted: element_reads.read_elements(at.instance, wanted)),
@@ -83,6 +91,7 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "apply": (wire.ApplyInput, _apply),
     "show": (wire.ShowInput, lambda at, wanted: model_show.show(at.instance, wanted)),
     "zones": (wire.ZonesInput, _update_zones),
+    "undo": (wire.UndoInput, _undo),
     "publish": (
         wire.PublishInput,
         lambda at, wanted: model_publish.publish(at.instance, wanted, at.remaining(), at.send_file),
@@ -109,7 +118,7 @@ async def run_call(
         outcome, ended = _failed(error), error.code
     except Exception as error:
         log.error("A %s call failed in the connector: %s at %s", call.kind, type(error).__name__, place_of(error))
-        changed = "unknown" if call.kind == "apply" else "none"
+        changed = "unknown" if call.kind in WRITES else "none"
         fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
         outcome, ended = _failed(fault), "internal"
     spent = f" ({measured.told()})" if call.kind in TIMED else ""
@@ -128,7 +137,7 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
     except ValidationError as error:
         raise CallFailed("invalid", _explained(error)) from error
     context = CallContext(open_instances.find(call.instance_id), ends_at, send_file, still_connected)
-    if call.kind == "apply":
+    if call.kind in WRITES:
         with waiting_for_the_person(context.remaining):
             with phases.phase("project"):
                 await context.instance.confirm_project()

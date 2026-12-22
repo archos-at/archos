@@ -10,6 +10,7 @@ from cad_connector.wire import ElementRow
 
 DETAIL_FIELDS = ["elementId", "type", "id", "floorIndex", "layerIndex", "drawIndex", "details"]
 HEAD_FIELDS = ("id", "floorIndex", "layerIndex", "drawIndex")
+OF_THE_SHOWN_STORY = frozenset({"homeStoryDifference", "lookId"})
 TOLERANCE = 1e-6
 UNKNOWN = object()
 ATTRIBUTE_KINDS = (
@@ -53,7 +54,13 @@ async def read_details(instance: Instance, guids: Iterable[str]) -> dict[str, di
         return {}
     asked = {"elements": as_elements(wanted), "fields": DETAIL_FIELDS}
     answer = await instance.archicad.everything("elements_get_details_of_elements", asked, "detailsOfElements")
-    return dict(zip(wanted, answer["detailsOfElements"], strict=True))
+    return dict(zip(wanted, map(_of_the_element, answer["detailsOfElements"]), strict=True))
+
+
+def _of_the_element(node: Any) -> Any:
+    if isinstance(node, dict):
+        return {name: _of_the_element(one) for name, one in node.items() if name not in OF_THE_SHOWN_STORY}
+    return [_of_the_element(one) for one in node] if isinstance(node, list) else node
 
 
 def exists(detail: Mapping | None) -> bool:

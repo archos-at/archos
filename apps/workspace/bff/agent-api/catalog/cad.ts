@@ -127,9 +127,10 @@ export const cadOperations = [
     name: 'cad-change-revert',
     summary: 'Take back an applied change in Archicad',
     description:
-      'Gives the elements of an applied change the values they had before, and deletes what it created, as one undo step. The person ' +
-      'decides it; their card of the change has the same button. Only where the change says `revertible`. Refused as `drift` when ' +
-      'someone edited the same elements since, and as `not_revertible` when elements were deleted: Archicad’s own undo is left then.',
+      'Has Archicad undo an applied change while it is the last step there, whatever it did, and measures that everything is as before; ' +
+      'what `stays` names remains. Later it gives plain values back and deletes what the change created. The person decides it; their card ' +
+      'has the same button. Only where the change says `revertible`. Refused as `not_last` when the model was worked on since: then preview ' +
+      'an ordinary change with the values under `before`. Refused as `drift` when someone edited the same elements since.',
     method: 'POST',
     path: '/api/projects/[id]/cad/changes/[changeId]/revert',
     params: changeParams,

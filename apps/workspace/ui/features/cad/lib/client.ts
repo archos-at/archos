@@ -56,6 +56,8 @@ export type CadProblem =
   | 'not_in_preview'
   | 'nothing_left'
   | 'not_revertible'
+  | 'not_last'
+  | 'not_as_before'
   | 'unnamed'
 
 const PROBLEMS: Readonly<Record<CadProblem, true>> = {
@@ -82,6 +84,8 @@ const PROBLEMS: Readonly<Record<CadProblem, true>> = {
   not_in_preview: true,
   nothing_left: true,
   not_revertible: true,
+  not_last: true,
+  not_as_before: true,
   unnamed: true,
 }
 

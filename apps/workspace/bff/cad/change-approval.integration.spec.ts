@@ -670,17 +670,6 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect(program.elements.size).toBe(3)
     })
 
-    it('runs the commands the machine named for a change it could not rehearse', async () => {
-      await open()
-      program.picture = { rehearsed: false }
-      program.inverse = heights([W1], 2.8).steps
-      const view = await applied(heights([W1], 3))
-      expect(view).toMatchObject({ rehearsed: false, revertible: true, outcome: { missed: [] } })
-      expect(program.asked.map(({ kind }) => kind)).not.toContain('call')
-      expect(await revert(view.id)).toMatchObject({ status: 'applied' })
-      expect(heightOf(W1)).toBe(2.8)
-    })
-
     it('says why it cannot bring back what was deleted', async () => {
       await open()
       const steps = [{ command: 'elements_delete_elements', params: { elements: [{ elementId: { guid: W1 } }] } }]
@@ -725,6 +714,64 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const proposal = await propose('cad-change-revert', view.id)
       expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
       expect(fireOf(W1)).toBe('EI 60')
+    })
+
+    describe('by the undo of the program itself', () => {
+      const removal = (guid: string) => ({ title: 'Abbruch', properties: [], steps: [{ command: 'elements_delete_elements', params: { elements: [{ elementId: { guid } }] } }], leftOut: [], replaces: [], numbering: [], sets: [] })
+      beforeEach(() => { program.undoesByName = true })
+
+      it('brings back even what was deleted, and writes nothing of its own', async () => {
+        await open()
+        const view = await applied(removal(W1))
+        expect(view).toMatchObject({ revertible: true, takeBack: 'whole', stays: [] })
+        const back = await revert(view.id)
+        expect(back).toMatchObject({ status: 'applied', revertOf: view.id, title: '↩ Abbruch' })
+        expect(program.elements.has(W1)).toBe(true)
+        expect(program.writes).toHaveLength(1)
+        expect(await look(view.id)).toMatchObject({ revertible: false, revertedBy: back.id })
+        expect((await facts())[0]).toContain('TAKEN BACK by the person')
+      })
+
+      it('undoes nothing once the model was worked on since, and names what was changed', async () => {
+        await open()
+        const view = await applied(removal(W1))
+        program.somebodyElseDoes('Wand verschieben')
+        program.editedSince = [W1]
+        await expect(revert(view.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('Changed since: W-1'), details: { reason: 'not_last', elements: [W1] } })
+        expect(program.undoSteps).toHaveLength(2)
+        expect(await look(view.id)).toMatchObject({ status: 'applied', revertedBy: null })
+      })
+
+      it('still gives plain values back when it is no longer the last step', async () => {
+        await open()
+        const view = await applied(fire([W1]))
+        program.somebodyElseDoes('Wand verschieben')
+        expect(await revert(view.id)).toMatchObject({ status: 'applied' })
+        expect(fireOf(W1)).toBe('EI 60')
+        expect(program.writes).toHaveLength(2)
+      })
+
+      it('never says it was taken back when the elements read otherwise', async () => {
+        await open()
+        const view = await applied(removal(W1))
+        program.staysOtherwise = [W1]
+        await expect(revert(view.id)).rejects.toMatchObject({ details: { reason: 'not_as_before', elements: [W1] } })
+        expect((await look(view.id)).revertedBy).toBeNull()
+        expect((await facts())[0]).toContain('UNKNOWN')
+      })
+
+      it('takes the rooms that followed back as well', async () => {
+        await open()
+        const zone = { guid: W3, elementId: 'R-01', story: 0, name: 'Bad', number: '02' }
+        const trail = { name: 'Abbruch', steps: ['Abbruch', 'Räume'], before: {}, after: {} }
+        program.zonesBeside = [zone]
+        program.answerZonesWith = { outcome: 'completed', result: { updatedZones: [zone], outdatedZones: [], trail } }
+        const view = await applied(removal(W1))
+        await vi.waitFor(async () => expect((await look(view.id)).outcome?.zonesFollow).toBe(false))
+        program.somebodyElseDoes('Räume')
+        expect(await revert(view.id)).toMatchObject({ status: 'applied' })
+        expect(program.undoSteps).toEqual([])
+      })
     })
   })
 })

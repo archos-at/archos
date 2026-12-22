@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import type { CadTrail, CadUndone } from '../take-back-wire'
 import type { CadCallKind, CadChangeInput, CadChangeRow, CadOutdatedZone, CadResult } from '../wire'
 
 type Fields = Record<string, unknown>
@@ -29,9 +30,12 @@ export class FakeProgram {
   speaksOldAnswers = false
   alsoChanged: CadChangeRow[] = []
   picture: Fields = {}
-  inverse: CadChangeInput['steps'] | null = null
   zonesBeside: CadOutdatedZone[] = []
   answerZonesWith: CadResult | null = null
+  undoesByName = false
+  editedSince: string[] = []
+  staysOtherwise: string[] = []
+  private readonly formers: string[] = []
 
   add(guid: string, element: Partial<ModelElement> & Pick<ModelElement, 'type' | 'elementId'>): void {
     this.elements.set(guid, { properties: {}, details: {}, ...element })
@@ -41,6 +45,7 @@ export class FakeProgram {
     this.asked.push({ kind, input })
     if (kind === 'call') return { outcome: 'completed', result: { answer: this.describe(input), nextPageToken: null } }
     if (kind === 'zones') return this.answerZonesWith ?? { outcome: 'completed', result: { updatedZones: this.zonesBeside, outdatedZones: [] } }
+    if (kind === 'undo') return { outcome: 'completed', result: this.undo(input.trail as CadTrail) }
     if (kind === 'elements') return { outcome: 'completed', result: this.walk(input) }
     if (kind !== 'rehearse' && kind !== 'apply') return { outcome: 'completed', result: {} }
     const unknown = Object.keys(input).filter((name) => !KNOWN_FIELDS.has(name))
@@ -56,16 +61,37 @@ export class FakeProgram {
       return answer
     }
     if (basis !== change.basis) return failed('drift', 'The model changed since the preview.')
+    const former = this.kept()
     const written = this.write(change, rows)
     this.undoSteps.push(change.title)
+    this.formers.push(former)
+    const trail = { name: change.title, steps: [change.title], before: {}, after: {} }
     return {
       outcome: 'completed',
-      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.speaksOldAnswers ? {} : { alsoChanged: this.alsoChanged }), ...(this.inverse ? { inverse: this.inverse, rehearsed: false, missed: [] } : {}), ...(this.zonesBeside.length > 0 ? { outdatedZones: this.zonesBeside, zonesFollow: true } : {}) },
+      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.undoesByName ? { trail, takeBack: 'whole', stays: [] } : {}), ...(this.speaksOldAnswers ? {} : { alsoChanged: this.alsoChanged }), ...(this.zonesBeside.length > 0 ? { outdatedZones: this.zonesBeside, zonesFollow: true } : {}) },
     }
   }
 
   get writes(): Fields[] {
     return this.asked.filter(({ kind }) => kind === 'apply').map(({ input }) => input)
+  }
+
+  somebodyElseDoes(step: string): void {
+    this.undoSteps.push(step)
+    this.formers.push(this.kept())
+  }
+
+  private kept(): string {
+    return JSON.stringify([...this.elements].map(([guid, { overwritten, ...element }]) => [guid, { ...element, overwritten: [...(overwritten ?? [])] }]))
+  }
+
+  private undo({ steps }: CadTrail): CadUndone {
+    if (this.undoSteps.at(-1) !== steps.at(-1)) return { takenBack: false, why: 'not_last', elements: this.editedSince }
+    for (const _ of steps) this.undoSteps.pop()
+    const former = steps.map(() => this.formers.pop()).at(-1) ?? '[]'
+    this.elements.clear()
+    for (const [guid, element] of JSON.parse(former)) this.elements.set(guid, { ...element, overwritten: new Set(element.overwritten) })
+    return this.staysOtherwise.length > 0 ? { takenBack: false, why: 'differs', elements: this.staysOtherwise } : { takenBack: true, why: null, elements: [] }
   }
 
   /** Its elements stand in a circle, in the order they were added. */

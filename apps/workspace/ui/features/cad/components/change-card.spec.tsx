@@ -8,6 +8,7 @@ import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
+import type { ChangeOnCard } from '../lib/change-decision'
 import { summarize } from '../lib/change-table'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { ChangeBody, ChangeDetails } from './change-body'
@@ -52,6 +53,20 @@ describe('the card of a change', () => {
       expect(document.body.textContent).not.toContain(command)
     }
     expect(summarize(UNREHEARSED_ROWS).elements).toBe(4)
+  })
+
+  it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {
+    const [folder] = UNREHEARSED_STEPS.slice(-1).map(({ note }) => note)
+    const told = (status: 'previewed' | 'applied', over: Partial<ChangeOnCard>) => {
+      const { unmount } = draw(<ChangeBody change={change(status, { id: `${status}-stays`, ...over })} />)
+      const text = screen.queryByTestId('cad-stays')?.textContent ?? null
+      unmount()
+      return text
+    }
+    expect(told('previewed', { takeBack: 'whole' })).toBeNull()
+    expect(told('previewed', { takeBack: 'partly', stays: [folder] })).toBe(`Bleibt, auch wenn Sie die Änderung zurücknehmen:${folder}`)
+    expect(told('previewed', { takeBack: 'not', stays: [folder] })).toBe('Lässt sich danach nicht zurücknehmen.')
+    expect(told('applied', { takeBack: 'partly', stays: [folder], revertedBy: 'back' })).toBe(`Geblieben ist:${folder}`)
   })
 
   it('is done without a number where nothing in the model was touched, and says what only Archicad knows', () => {

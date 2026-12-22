@@ -13,6 +13,7 @@ from cad_connector.element_reads import as_elements
 from cad_connector.instances import Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.shown_fields import ShownFields, kinds_of
+from cad_connector.take_back import Looks, looks_of
 from cad_connector.wall_sections import section_of
 from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, Missed, NotConfirmed
 
@@ -34,6 +35,7 @@ class Baseline:
 
     watched: dict[str, ElementDraft]
     state_id: dict | None
+    looks: Looks = field(default_factory=dict)
 
 
 @dataclass
@@ -45,6 +47,7 @@ class Measured:
 
     missed: list[Missed] = field(default_factory=list)
     answered: int = 0
+    looks: Looks = field(default_factory=dict)
 
     @property
     def unverified(self) -> int:
@@ -76,14 +79,17 @@ async def take_baseline(instance: Instance, plan: Plan) -> Baseline:
     others = await read_details(instance, [guid for guid in plan.elements if guid not in plan.drafts])
     watched = dict(plan.drafts) | _drafts(others)
     hosted = await _hosted(instance, watched)
-    watched |= _drafts(await read_details(instance, [guid for guid in hosted if guid not in watched]))
+    openings = await read_details(instance, [guid for guid in hosted if guid not in watched])
+    watched |= _drafts(openings)
+    states = {(one.guid, one.prop.key): one.state for one in plan.changing}
+    looks = looks_of({guid: (plan.details | others | openings)[guid] for guid in watched}, states)
     try:
         state_id = (await instance.archicad.call(CAPTURE, {}))["stateId"]
     except CallFailed as error:
         if error.code not in ("archicad", "refused"):
             raise
         state_id = None
-    return Baseline(watched, state_id)
+    return Baseline(watched, state_id, looks)
 
 
 def _drafts(details: dict[str, dict]) -> dict[str, ElementDraft]:
@@ -157,6 +163,10 @@ async def _measured(
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
     _claim_copies(rows, guids, unclaimed, details)
     measured = Measured([_measured_row(one, guids.get(at), now) for at, one in enumerate(rows)])
+    whole = [guid for guid in new if _is_whole(details.get(guid))]
+    measured.looks = looks_of(
+        {guid: details.get(guid) for guid in [*baseline.watched, *guids.values(), *whole]}, states
+    )
     failed = _judge(measured, plan, rows, ran, guids, now)
     otherwise = {at: rows[at] for at, why in failed.items() if why is None}
     found = await _found_instead(instance, plan, otherwise, now, guids)
