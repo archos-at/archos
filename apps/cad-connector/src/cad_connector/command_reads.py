@@ -1,10 +1,13 @@
-from cad_connector.command_policy import command_policy, schema_hash
+import re
+
+from cad_connector.command_policy import Policy, command_policy, schema_hash
 from cad_connector.instances import Instance
 from cad_connector.official_server import ToolRefused
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
 ENOUGH_COMMANDS = 12
+DESCRIPTION_CHARACTERS = 240
 schemas: dict[str, dict] = {}
 
 
@@ -17,12 +20,28 @@ async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
         page = (await server.call_tool("archicad_list_commands", asked)).content["result"]
         query_id = page["query_id"]
         for one in page["matches"]:
-            if policy.is_offered(one["name"], instance.version):
-                access = policy.commands[one["name"]].access
-                found[one["name"]] = {"name": one["name"], "access": access, "description": one["description"]}
-        if len(found) >= ENOUGH_COMMANDS or not page["remaining"]:
+            if one["name"] in policy.commands:
+                found[one["name"]] = _listed(policy, one, instance.version)
+        if sum(one["access"] != "refused" for one in found.values()) >= ENOUGH_COMMANDS or not page["remaining"]:
             break
     return {"commands": list(found.values())}
+
+
+def _listed(policy: Policy, match: dict, version: int) -> dict:
+    name = match["name"]
+    reason = policy.why_not_offered(name, version)
+    if reason is not None:
+        return {"name": name, "access": "refused", "description": reason}
+    return {"name": name, "access": policy.commands[name].access, "description": in_short(match["description"])}
+
+
+def in_short(description: str) -> str:
+    kept = ""
+    for sentence in re.split(r"(?<=[.;]) +", description):
+        if kept and len(kept) + len(sentence) >= DESCRIPTION_CHARACTERS:
+            break
+        kept = f"{kept} {sentence}".strip()
+    return kept
 
 
 async def reviewed_schema(instance: Instance, name: str) -> dict:

@@ -1,5 +1,7 @@
-import { CAD_CHANGE_APPLY, CAD_PUBLISH } from '@/features/cards/lib/cad-proposal'
-import type { AnswerCard } from '@/shared/cards/schemas'
+import type { AnswerCard } from './schemas'
+
+export const CAD_CHANGE_APPLY = 'cad-change-apply'
+export const CAD_PUBLISH = 'cad-publish'
 
 const MODEL_CHANGES: ReadonlySet<string> = new Set([CAD_CHANGE_APPLY, CAD_PUBLISH])
 

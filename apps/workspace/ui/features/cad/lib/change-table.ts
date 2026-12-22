@@ -131,6 +131,20 @@ export function summarize(changes: readonly CadChangeRow[]): ChangeSummary {
   return { rows: changes.length, elements: elements.size + unnamed, deletes, creates }
 }
 
+export function countByType(
+  rows: readonly CadChangeRow[],
+  nameOf: (type: string) => string | null
+): { type: string | null; elements: number }[] {
+  const types = new Map<string | null, CadChangeRow[]>()
+  for (const row of rows) {
+    const type = row.type === null ? null : nameOf(row.type)
+    types.set(type, [...(types.get(type) ?? []), row])
+  }
+  return [...types]
+    .map(([type, own]) => ({ type, elements: summarize(own).elements }))
+    .sort((a, b) => b.elements - a.elements)
+}
+
 export interface VisibleRange {
   first: number
   last: number

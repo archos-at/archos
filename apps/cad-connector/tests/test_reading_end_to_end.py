@@ -1,12 +1,14 @@
 import base64
 import hashlib
 import io
+from dataclasses import replace
 
 import pytest
 from PIL import Image
 
 from cad_connector.model_publish import covered, general_translator
 from cad_connector.wire import RESULT_BYTES, ElementRow
+from cad_simulator.attributes import COMPOSITES, ZONE_CATEGORIES, attribute_guid
 from cad_simulator.building import FIRST_DOOR, PROPERTY
 
 pytestmark = pytest.mark.e2e
@@ -41,9 +43,9 @@ def test_a_filtered_read_answers_the_columns_asked_for(shared_office):
     assert found["total"] == len(expected)
     assert found["unknownColumns"] == []
     assert found["columns"] == [
-        {"key": WIDTH, "type": "length", "unit": "m", "editable": found["columns"][0]["editable"]},
-        {"key": FIRE, "type": "string", "unit": None, "editable": True},
-        {"key": ANGLE, "type": "angle", "unit": "deg", "editable": True},
+        {"key": WIDTH, "type": "length", "unit": "m", "editable": False, "calculated": False},
+        {"key": FIRE, "type": "string", "unit": None, "editable": True, "calculated": False},
+        {"key": ANGLE, "type": "angle", "unit": "deg", "editable": True, "calculated": False},
     ]
     row = next(one for one in found["rows"] if one["guid"] == FIRST_DOOR)
     assert row["values"] == {WIDTH: 0.8, FIRE: None, ANGLE: 90.0}
@@ -72,6 +74,25 @@ def test_a_text_condition_selects(shared_office, operator, value, holds):
     assert guids(found) == kept != set()
 
 
+def _kinds_of_walls(office, limit: int) -> dict:
+    asked = {"types": ["Wall"], "stories": [2], "limit": limit}
+    groups = office.workspace.result("elements", asked)["groups"]
+    return {(one["idPrefix"], one["composite"], one["thickness"]): one["count"] for one in groups}
+
+
+def test_a_read_groups_all_it_matched_by_what_they_are_now(shared_office):
+    archicad, before = shared_office.archicad, shared_office.archicad.elements
+    odd = next(one for one in before.values() if one.kind == "Wall" and one.story == 2)
+    layered = {"structureType": "Composite", "compositeId": {"guid": attribute_guid("Composite", 2)}}
+    archicad.put(replace(odd, element_id="AW_Lift_01", details=dict(odd.details) | layered))
+    try:
+        expected = {("W", None, 0.38): 3, ("W", None, 0.12): 3, ("AW_Lift", COMPOSITES[2], 0.38): 1}
+        assert _kinds_of_walls(shared_office, 100) == expected
+        assert _kinds_of_walls(shared_office, 2) == expected
+    finally:
+        archicad.elements = before
+
+
 def test_elements_are_found_by_ifc_id_guid_and_selection(shared_office):
     first, second = doors(shared_office)[:2]
     ask = shared_office.workspace.result
@@ -93,10 +114,34 @@ def test_properties_are_searched(shared_office):
     assert len(found["properties"][0]["options"]) > 1
 
 
-def test_commands_are_listed_without_the_refused(shared_office):
+def test_the_words_of_an_option_find_its_property(shared_office):
+    first = shared_office.workspace.result("properties", {"search": "Außen"})["properties"][0]
+    assert (first["key"], first["label"]) == ("Category_Position", "Kategorie/Position")
+    assert first["options"] == ["Außen", "Innen", "Nicht definiert"]
+
+
+def test_an_overview_names_what_a_change_can_choose_from(shared_office):
+    found = shared_office.workspace.result("overview")
+    assert set(found["composites"]) == set(COMPOSITES.values())
+    assert set(found["zoneCategories"]) == set(ZONE_CATEGORIES.values())
+    on_layers = {one["name"]: one["elements"] for one in found["layers"]}
+    assert on_layers["Räume"] == found["elementCounts"]["Zone"]
+    assert found["choices"]["Category_Position"] == ["Außen", "Innen", "Nicht definiert"]
+    assert "Abbruch" in found["choices"]["Category_RenovationStatus"]
+
+
+def test_commands_are_listed_with_a_short_word_on_each(shared_office):
     found = shared_office.workspace.result("commands", {"keywords": ["stairs"]})["commands"]
-    assert {one["access"] for one in found} <= {"read", "change"}
-    assert all(one["description"] for one in found) and found
+    offered = [one for one in found if one["access"] != "refused"]
+    assert {one["access"] for one in offered} <= {"read", "change"}
+    assert offered and all(one["description"] for one in found)
+
+
+def test_a_refused_command_is_listed_with_its_reason(shared_office):
+    found = shared_office.workspace.result("commands", {"keywords": ["create stairs"]})["commands"]
+    stairs = next(one for one in found if one["name"] == "elements_create_stairs")
+    assert stairs["access"] == "refused"
+    assert "is refused: it changes the project outside the batch" in stairs["description"]
 
 
 def test_a_command_shows_the_schema_of_one_step(shared_office):
@@ -213,6 +258,12 @@ def test_the_general_translator_is_taken_whatever_the_office_added():
         ("elements", {"where": [{"property": "Breite", "operator": "lt", "value": 1}]}, "invalid", "Breite"),
         ("elements", {"where": [{**NARROW, "operator": "less"}]}, "invalid", "where.0.operator"),
         ("elements", {"where": [{"property": FIRE, "operator": "lt", "value": 1}]}, "invalid", "not a number"),
+        (
+            "elements",
+            {"where": [{"property": "Category_Position", "operator": "eq", "value": "Exterior"}]},
+            "invalid",
+            "Außen, Innen, Nicht definiert",
+        ),
         ("elements", {"limit": 501}, "invalid", "limit"),
         ("elements", {"kolumns": []}, "invalid", "kolumns"),
         ("fly", {}, "invalid", "fly"),

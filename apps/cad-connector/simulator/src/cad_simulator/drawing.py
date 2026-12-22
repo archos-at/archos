@@ -5,9 +5,10 @@ from itertools import pairwise
 from uuid import uuid4
 
 from cad_simulator.archicad import FLOOR_PLAN, Archicad, CommandError
-from cad_simulator.building import DRAWING_LAYER, LAYERS, PROPERTY, STORIES, Element
+from cad_simulator.attributes import DRAWING_LAYER, LAYERS
+from cad_simulator.building import PROPERTY, STORIES, Element
 from cad_simulator.properties import NOT_AVAILABLE, UNDEFINED, display_text
-from cad_simulator.reading import details_of_elements, given_guids, property_for
+from cad_simulator.reading import details_of_elements, given_guids, place_in_wall, property_for
 
 SUCCESS = {"success": True}
 SCALE = 100
@@ -42,10 +43,7 @@ Point = dict[str, float]
 def anchor(archicad: Archicad, element: Element) -> Point:
     details = element.details
     if element.kind in ("Door", "Window"):
-        wall = archicad.element(details["ownerElementId"]["guid"])
-        start, end = wall.details["begCoordinate"], wall.details["endCoordinate"]
-        part = details["centerOffset"] / wall.length
-        return {axis: start[axis] + (end[axis] - start[axis]) * part for axis in ("x", "y")}
+        return place_in_wall(archicad, element)
     return dict(details.get("begCoordinate") or details["polygonOutline"][0])
 
 

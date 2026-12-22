@@ -26,6 +26,7 @@ export function HighlightToggle({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const Icon = active ? X : Focus
+  const press = active ? { attr: 'cad-highlight-clear' } : { attr: dataAttr }
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5" data-testid="cad-shown" data-state={state}>
       <Button
@@ -34,7 +35,7 @@ export function HighlightToggle({
         size="sm"
         onClick={onToggle}
         title={active ? t('shown.clear') : undefined}
-        data-attr={active ? 'cad-highlight-clear' : dataAttr}
+        data-attr={press.attr}
       >
         <Icon aria-hidden />
         {t(active ? 'shown.end' : 'shown.show')}

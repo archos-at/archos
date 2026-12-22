@@ -4,6 +4,8 @@ import { useMemo } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
+import type { CadChangeRow } from '@/lib/cad/wire'
+import { countByType } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
 import { formatPair, type ValueWords } from '../lib/values'
 
@@ -14,6 +16,8 @@ export interface ElementWords {
   pair: (before: unknown, after: unknown) => { before: string; after: string }
   place: (type: string | null, story: number | null) => string
   count: (type: string | null, count: number) => string
+  kinds: (rows: readonly CadChangeRow[]) => string
+  part: (type: string | null, part: number, count: number) => string
   field: (name: string) => string
   plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
 }
@@ -26,14 +30,27 @@ export function useElementWords(): ElementWords {
     [t]
   )
   const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
+  const count: ElementWords['count'] = (type, count) =>
+    t(type !== null && KNOWN_TYPES.has(type) ? `counts.${type}` : 'change.elements', {
+      count,
+      shown: formatCount(count, locale),
+    })
   return {
     pair: (before, after) => formatPair(before, after, locale, words),
     place: (type, story) =>
       [type ? typeName(type) : null, story === null ? null : t('table.story', { index: story })]
         .filter(Boolean)
         .join(CLAUSE_JOIN),
-    count: (type, count) =>
-      t(type !== null && KNOWN_TYPES.has(type) ? `counts.${type}` : 'change.elements', {
+    count,
+    kinds: (rows) =>
+      new Intl.ListFormat(locale).format(
+        countByType(rows, (type) => (KNOWN_TYPES.has(type) ? type : null)).map((kind) =>
+          count(kind.type, kind.elements)
+        )
+      ),
+    part: (type, part, count) =>
+      t(type !== null && KNOWN_TYPES.has(type) ? `parts.${type}` : 'parts.elements', {
+        part: formatCount(part, locale),
         count,
         shown: formatCount(count, locale),
       }),

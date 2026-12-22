@@ -17,6 +17,7 @@ from cad_connector.story_elements import DRAWN_TYPES, StoryElements
 log = logging.getLogger(__name__)
 SHAPES = 1500
 POINTS = 20_000
+ROOM_NAME = 100
 DETAILS_AT_ONCE = 100
 SURROUNDINGS_SECONDS = 0.8
 PICTURE_SECONDS = 2.5
@@ -56,12 +57,18 @@ async def read_plan(
     odd = odd_ones({guid: (details[guid]["type"], leaves[guid]) for guid in here if guid in leaves}) if compared else ()
     new = [_shape(None, one.type, _outline_of_new(one), "changed") for one in creations if one.story == story]
     affected = [
-        _shape(guid, details[guid]["type"], drawn[guid], "odd" if guid in odd else "changed")
+        _shape(
+            guid,
+            details[guid]["type"],
+            drawn[guid],
+            "odd" if guid in odd else "changed",
+            zone_name_or_number(details[guid]),
+        )
         for guid in here
         if guid in leaves
     ]
     context = [
-        _shape(one.guid, one.type, drawn[one.guid], "context")
+        _shape(one.guid, one.type, drawn[one.guid], "context", zone_name_or_number(details[one.guid]))
         for kind in DRAWN_TYPES
         for one in around.rows
         if one.type == kind and one.guid in around.details and one.guid not in marked
@@ -99,10 +106,18 @@ def _outline_of_new(one: Creation) -> Outline | None:
     return outline_of(one.type, one.place if one.place is not None else flattened(one.given), host)
 
 
-def _shape(guid: str | None, kind: str, outline: Outline | None, role: str) -> dict | None:
+def zone_name_or_number(detail: Mapping) -> str | None:
+    if detail["type"] != "Zone":
+        return None
+    given = (detail["details"].get(one) for one in ("name", "numberStr"))
+    return next((one.strip()[:ROOM_NAME] for one in given if isinstance(one, str) and one.strip()), None)
+
+
+def _shape(guid: str | None, kind: str, outline: Outline | None, role: str, name: str | None = None) -> dict | None:
     if outline is None:
         return None
-    return {"guid": guid, "type": kind, "points": list(outline.points), "closed": outline.closed, "role": role}
+    shape = {"guid": guid, "type": kind, "points": list(outline.points), "closed": outline.closed, "role": role}
+    return {**shape, "name": name} if name else shape
 
 
 def _within_limits(shapes: Iterable[dict | None]) -> list[dict]:

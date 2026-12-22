@@ -16,6 +16,7 @@ COMMANDS = (
     "DeleteElements",
     "DeselectAll",
     "ExecuteCommands",
+    "Get2DBoundingBoxes",
     "GetAddOnVersion",
     "GetAllProperties",
     "GetArchicadLocation",

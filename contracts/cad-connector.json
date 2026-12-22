@@ -171,8 +171,29 @@
               "values": {}
             }
           ]
+        },
+        "composites": [
+          "AW 38 Ziegel verputzt",
+          "IW 12 Ziegel"
+        ],
+        "layers": [
+          {
+            "name": "Wände",
+            "elements": 42
+          }
+        ],
+        "zoneCategories": [
+          "Wohnen",
+          "Sanitär"
+        ],
+        "choices": {
+          "Category_Position": [
+            "Außen",
+            "Innen"
+          ]
         }
-      }
+      },
+      "note": "Names as the model has them, so a change can name one without a further read. `choices` holds the options of the classifying built-in properties. A list is empty when the machine may not read it."
     },
     "elements": {
       "writes": false,
@@ -230,18 +251,29 @@
             "key": "General_Width",
             "type": "length",
             "unit": "m",
-            "editable": false
+            "editable": false,
+            "calculated": false
           },
           {
             "key": "Brandschutz/Feuerwiderstand",
             "type": "string",
             "unit": null,
-            "editable": true
+            "editable": true,
+            "calculated": false
           }
         ],
-        "unknownColumns": []
+        "unknownColumns": [],
+        "groups": [
+          {
+            "type": "Door",
+            "idPrefix": "T",
+            "composite": null,
+            "thickness": null,
+            "count": 1
+          }
+        ]
       },
-      "note": "A property key is the non-localized built-in name (General_Width) or Group/Name of a user-defined one. Numbers are SI (m, m2, m3), angles are degrees. An unavailable or undefined value is null. An unknown column or `where` property is refused as `invalid` naming near matches when nothing matches it; omitted filters do not filter."
+      "note": "A property key is the non-localized built-in name (General_Width) or Group/Name of a user-defined one. Numbers are SI (m, m2, m3), angles are degrees. An unavailable or undefined value is null. An unknown column or `where` property is refused as `invalid` naming near matches when nothing matches it; omitted filters do not filter. `groups` counts all matched elements, not only the page, by what they are now, so that odd ones stand out; it is empty above `limits.rows` matches. `calculated` says that a formula gives the value until an element gets its own. The column Place_Clockwise is where an element lies round the middle of its story, in degrees from the top; rows then come in that order."
     },
     "properties": {
       "writes": false,
@@ -253,10 +285,12 @@
         "properties": [
           {
             "key": "Brandschutz/Feuerwiderstand",
+            "label": "Feuerwiderstand",
             "type": "string",
             "unit": null,
             "editable": true,
-            "options": null
+            "options": null,
+            "calculated": false
           }
         ],
         "total": 1
@@ -275,10 +309,15 @@
             "name": "elements_get_details_of_elements",
             "access": "read",
             "description": "Gets the details of elements."
+          },
+          {
+            "name": "elements_create_labels",
+            "access": "refused",
+            "description": "why it cannot run"
           }
         ]
       },
-      "note": "Refused commands are left out."
+      "note": "A command that cannot run is listed with access `refused` and the reason as its description."
     },
     "command": {
       "writes": false,

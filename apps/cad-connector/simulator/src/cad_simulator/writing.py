@@ -4,16 +4,18 @@ from uuid import uuid4
 
 from cad_simulator import properties
 from cad_simulator.archicad import BAD_PARAMETERS, Archicad, CommandError
-from cad_simulator.building import (
+from cad_simulator.attributes import (
     ATTRIBUTES,
     COMPOSITE_THICKNESS,
     LAYERS,
     OPENING_LAYER,
-    STORIES,
     WALL_LAYER,
+    attribute_guid,
+)
+from cad_simulator.building import (
+    STORIES,
     Element,
     Story,
-    attribute_guid,
     offset_from_outside,
     opening_details,
     wall_details,
@@ -23,7 +25,9 @@ from cad_simulator.reading import element_ids, given_guids, property_for
 
 SUCCESS = {"success": True}
 READ_ONLY = -2130312312
-WALL_FIELDS = ("begCoordinate", "endCoordinate", "height", "bottomOffset", "offset")
+WALL_FIELDS = ("begCoordinate", "endCoordinate", "height", "bottomOffset", "offset", "compositeId")
+ZONE_FIELDS = ("name", "numberStr", "categoryAttributeId", "height")
+IN_THE_DETAILS = {"Zone_ZoneName": "name", "Zone_ZoneNumber": "numberStr"}
 
 
 def _attempt(change, archicad: Archicad, given: dict) -> dict:
@@ -55,6 +59,9 @@ def _set_value(archicad: Archicad, given: dict) -> dict:
         value = properties.parse_text(prop, given["propertyValue"]["value"])
     except ValueError as error:
         raise CommandError(f"Failed to set property value for element: {error}") from error
+    if prop.built_in in IN_THE_DETAILS:
+        archicad.put(element.with_details(**{IN_THE_DETAILS[prop.built_in]: value}))
+        return SUCCESS
     is_name = prop.built_in == "General_ElementID"
     archicad.put(_renamed(element, value) if is_name else element.with_value(prop.guid, value))
     return SUCCESS
@@ -242,7 +249,7 @@ def _modify_zone(archicad: Archicad, given: dict) -> dict:
     element = archicad.element(given["elementId"]["guid"])
     if element.kind != "Zone":
         raise CommandError("The element is not a zone.")
-    changes = {name: given[name] for name in ("name", "numberStr", "categoryAttributeId", "height") if name in given}
+    changes = {name: given[name] for name in ZONE_FIELDS if name in given}
     archicad.put(element.with_details(**changes))
     return SUCCESS
 
@@ -282,7 +289,7 @@ def _create_openings(archicad: Archicad, items: list[dict], kind: str, part: str
     for given in items:
         owner = archicad.element(given["ownerWallId"]["guid"])
         size = (given.get("width", 0.9), given.get("height", 2.1), given.get("sillHeight", 0.0))
-        details = opening_details(owner, given["centerOffset"], *size, part)
+        details = opening_details(owner.guid, given["centerOffset"], *size, part)
         guid = str(uuid4()).upper()
         name = given.get("id", f"{kind[0]}-neu")
         archicad.put(Element(guid, kind, name, owner.story, OPENING_LAYER, details))
