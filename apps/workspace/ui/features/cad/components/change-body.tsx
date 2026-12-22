@@ -155,13 +155,15 @@ function ChangeHeadline({
         {sentence}
       </div>
     )
-  const type = commonType(changes)
+  const type = commonType(changes.filter(({ kept }) => !kept))
   const said = revertedBy
     ? t('change.takenBack')
     : status === 'applied'
-      ? missing > 0
-        ? t('change.done', { elements: words.part(type, total - missing, total) })
-        : t('change.done', { elements: words.count(type, total) })
+      ? total === 0
+        ? t('change.doneAll')
+        : missing > 0
+          ? t('change.done', { elements: words.part(type, total - missing, total) })
+          : t('change.done', { elements: words.count(type, total) })
       : t(`change.states.${status}`)
   return (
     <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">

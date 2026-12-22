@@ -9,8 +9,8 @@ const [reading] = cadOperations
 const [changing] = cadMergedOperations
 const { preview, show } = changing.variants
 
-const ALREADY_HERE = 'The model open in the person’s CAD program. Already looked up for you, whole, so call them as they stand. ' +
-  'Showing or changing what elements have in common is one call: no script, no skill and no reading before it.'
+const ALREADY_HERE = 'The model open in the person’s CAD program, with the inputs of its operations, so that nothing about them needs looking up. ' +
+  'Showing or changing what elements have in common takes one call, which finds the elements itself.'
 
 /** The page and the inputs nearly every wish needs, so that neither costs the turn a round. */
 export const openModelText = (page: string): string => [

@@ -11,6 +11,7 @@ import type {
   CadOutdatedZone,
   CadSelection,
   CadStoredState,
+  CadUnrehearsed,
   CadWaiting,
   CadWorkDone,
 } from '@/lib/cad/wire'
@@ -203,6 +204,7 @@ export const cadChanges = pgTable(
     outcome: jsonb('outcome').$type<CadChangeOutcome>(),
     picture: jsonb('picture').$type<CadPicture>(),
     rehearsed: boolean('rehearsed').notNull().default(true),
+    unrehearsed: jsonb('unrehearsed').$type<CadUnrehearsed[]>().notNull().default([]),
     outdatedZones: jsonb('outdated_zones').$type<CadOutdatedZone[]>().notNull().default([]),
     reason: text('reason'),
     leftOut: jsonb('left_out').$type<CadLeftOut[]>().notNull().default([]),

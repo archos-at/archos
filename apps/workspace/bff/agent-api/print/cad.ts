@@ -1,3 +1,5 @@
+import { unlikeInChange } from '@/lib/cad/unlike'
+import type { CadChangeRow } from '@/lib/cad/wire'
 import { isRecord } from '../json-record'
 import { type Row, isEmpty, oneLine, quotedWord } from './cell'
 import type { Layout } from './columns'
@@ -78,12 +80,24 @@ const CHANGE_COLUMNS = [
   column('after', (row) => valueOf(row.after)),
 ]
 
-const UNLIKE_WORDS: Readonly<Record<string, string>> = {
-  no_composite: 'built unlike the others: it has no layered build-up (no composite)',
-  other_name_and_thickness: 'built unlike the others: another name and thickness',
+const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('guid')]
+
+/** What nobody has seen before the person decides, and what they are told instead. */
+function unrehearsedFacts(body: Row): string[] {
+  const open = recordsIn(body.unrehearsed)
+  if (open.length === 0) return body.rehearsed === false ? ['Archicad could not rehearse it; the values after are what the commands foretell'] : []
+  return open.map(({ step, command, note, reason }) => `step ${String(step)}, ${String(command)}, not rehearsed: ${oneLine(String(reason))} The card tells the person: ${quotedWord(String(note ?? command))}`)
 }
 
-const LEFT_OUT_COLUMNS = [plainColumn('what'), { label: 'why', keys: ['why', 'unlike'], of: (row: Row) => row.why ?? UNLIKE_WORDS[String(row.unlike)] }, plainColumn('guid')]
+const UNLIKE_NAMED = 12
+
+function unlikeFacts(rows: readonly Row[]): string[] {
+  const apart = unlikeInChange(rows as unknown as readonly CadChangeRow[])
+  if (apart.length === 0) return []
+  const said = apart.slice(0, UNLIKE_NAMED).map(({ guid, elementId, composite, thickness }) => `${elementId ?? guid} (${composite ?? 'no composite'}${thickness === null ? '' : `, ${thickness} m`})`)
+  const more = apart.length - said.length
+  return [`${apart.length} of the elements are built unlike the others and are part of the change: ${said.join(', ')}${more > 0 ? ` and ${more} more` : ''}. The card marks them, and the person can leave them out there`]
+}
 
 const replacesFormula = (row: Row): boolean => row.beforeStatus === 'calculated' && row.afterStatus === 'own'
 
@@ -131,7 +145,6 @@ function buildUpFacts(rows: readonly Row[], picture: unknown): string[] {
     const said = changed.map((name) => `${quotedWord(name)} ${inMetres(was.get(name))} → ${inMetres(becomes.get(name))}`)
     return [
       ...(said.length > 0 ? [`layers that change from ${quotedWord(String(before))} to ${quotedWord(String(after))}: ${said.join(', ')}. Say them with the new thickness, before anything else`] : []),
-      ...(to.isNew === true ? [`${quotedWord(String(after))} is a new composite; it comes into the project when the person applies the change`] : []),
     ]
   })
 }
@@ -156,6 +169,21 @@ function zoneFacts(body: Row, outcome: Row): string[] {
   return beside > 0 ? [`zones that applying it updates along with it: ${beside}. The person has nothing to do for them`] : []
 }
 
+function newFacts(rows: readonly Row[]): string[] {
+  const added = rows.filter(({ kept }) => kept === true)
+  if (added.length === 0) return []
+  return [`new in the project with it, and staying there after the change is taken back: ${added.map(({ type, elementId }) => `${String(type)} ${quotedWord(String(elementId))}`).join(', ')}`]
+}
+
+const previewFacts = (rows: readonly Row[], body: Row): string[] => [
+  ...unrehearsedFacts(body),
+  ...newFacts(rows),
+  ...formulaFacts(rows),
+  ...thicknessFacts(rows),
+  ...buildUpFacts(rows, body.picture),
+  ...unlikeFacts(rows),
+]
+
 const READY = ' It is ready for the person to accept or decline; until then nothing in the model has changed.'
 
 export function cadChange(body: Row): Layout | null {
@@ -170,8 +198,10 @@ export function cadChange(body: Row): Layout | null {
     head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
-      ...(body.status === 'previewed' ? [...formulaFacts(recordsIn(body.changes)), ...thicknessFacts(recordsIn(body.changes)), ...buildUpFacts(recordsIn(body.changes), body.picture)] : []),
+      ...(body.status === 'previewed' ? previewFacts(recordsIn(body.changes), body) : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
+      ...(Number(outcome.answered ?? 0) > 0 ? [`carried out by Archicad's own word, which cannot be read back: ${String(outcome.answered)} step(s)`] : []),
+      ...recordsIn(outcome.missed).slice(0, UNLIKE_NAMED).map(({ message }) => `not done: ${oneLine(String(message))}`),
       ...zoneFacts(body, outcome),
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
@@ -275,8 +305,11 @@ function commands(body: Row): Layout | null {
   return {
     noun: 'commands',
     rows: recordsIn(body.commands),
-    columns: [plainColumn('name'), plainColumn('access'), plainColumn('description')],
-    notes: ['`read` runs with `view: call`, `change` as a step of a preview. `refused` cannot run, for the reason given.'],
+    columns: [plainColumn('name'), plainColumn('access'), column('rehearsed', (row) => (row.rehearsed === false ? 'no' : undefined)), plainColumn('description')],
+    notes: [
+      '`read` and `screen`, which changes only what the person sees, run with `view: call`; `change` as a step of a preview. `refused` cannot run, for the reason given.',
+      ...(recordsIn(body.commands).some(({ rehearsed }) => rehearsed === false) ? ['`rehearsed: no`: Archicad cannot try it out before. Give its step a `note` for the person.'] : []),
+    ],
   }
 }
 

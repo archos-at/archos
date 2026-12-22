@@ -1,4 +1,5 @@
-/** What tells a shaft, parapet or stairwell wall from the facade around it, before a change gives them all one build. */
+import type { CadChangeRow } from './wire'
+
 export const COMPOSITE = 'Construction_CompositeName'
 export const THICKNESS = 'General_Thickness'
 
@@ -42,4 +43,15 @@ function unlikeInOneType(ones: readonly Built[]): [string, Unlike][] {
 export function unlikeOnes(ones: readonly Built[]): ReadonlyMap<string, Unlike> {
   const types = new Set(ones.map(({ type }) => type))
   return new Map([...types].flatMap((type) => unlikeInOneType(ones.filter((one) => one.type === type))))
+}
+
+const textOf = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
+
+/** The elements a change gives a new build that are built unlike the others it gives it to, such as a shaft wall within a facade. */
+export function unlikeInChange(rows: readonly CadChangeRow[]): Built[] {
+  const builds = rows.flatMap(({ guid, type, elementId, field, before, section }): Built[] =>
+    guid && field === COMPOSITE ? [{ guid, type, elementId, composite: textOf(before), thickness: section?.before?.thickness ?? null }] : []
+  )
+  const apart = unlikeOnes(builds)
+  return builds.filter(({ guid }) => apart.has(guid))
 }

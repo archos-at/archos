@@ -10,7 +10,8 @@ export type ElementStates = ReadonlyMap<string, Fields>
 const DELETE_ELEMENTS = 'elements_delete_elements'
 const SET_DETAILS = 'elements_set_details_of_elements'
 const MODIFY_WALLS = 'elements_modify_walls'
-const creates = (step: Step): boolean => step.command.startsWith('elements_create_')
+const addsToProject = (step: Step): boolean => step.command.startsWith('attributes_create_')
+const creates = (step: Step): boolean => step.command.startsWith('elements_create_') || addsToProject(step)
 const modifies = (step: Step): boolean => step.command === SET_DETAILS || step.command.startsWith('elements_modify_')
 
 const STRUCTURE_FIELDS = ['structureType', 'compositeId', 'buildingMaterialId', 'profileId', 'thickness']
@@ -165,7 +166,7 @@ function namedByMachine(title: string, rows: readonly CadChangeRow[], steps: Ste
 }
 
 export function inverseOf(change: AppliedChange): Inverse | NotRevertible {
-  const rows = change.changes
+  const rows = change.changes.filter((row) => !row.kept)
   const titled = `↩ ${change.title}`.slice(0, UNDO_TITLE_LENGTH)
   if (change.inverseSteps) return namedByMachine(titled, rows, change.inverseSteps)
   if ([...rows, ...(change.outcome?.alsoChanged ?? [])].some((row) => row.action === 'delete')) return 'deleted_elements'
@@ -184,7 +185,7 @@ export function inverseOf(change: AppliedChange): Inverse | NotRevertible {
   const onlyKnown = applied.steps.every((step) => creates(step))
   const restored = onlyKnown ? { ...applied, steps: [] } : change.undoSteps && withoutElements({ ...applied, steps: change.undoSteps }, leftOut)
   if (!restored || restored === 'inseparable') return 'former_values_unknown'
-  if (applied.steps.some(creates) && created.length === 0) return 'former_values_unknown'
+  if (applied.steps.some((step) => creates(step) && !addsToProject(step)) && created.length === 0) return 'former_values_unknown'
   const removal = created.length > 0 ? [{ command: DELETE_ELEMENTS, params: { elements: created.map((guid) => ({ elementId: { guid } })) } }] : []
   const steps = [...restored.steps, ...removal]
   if (properties.length + steps.length === 0) return 'former_values_unknown'

@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { change, drawn } from '@/app/dev/_fixtures/cad'
+import { change, drawn, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
 import { DOOR_SCENE, LEFT_ZONES, SURFACE_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
+import { summarize } from '../lib/change-table'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { ChangeBody, ChangeDetails } from './change-body'
 import { ShownByAnswer } from './shown-by-answer'
@@ -40,6 +41,25 @@ describe('the card of a change', () => {
     const numbers = DOOR_SCENE.changes.map(({ after }) => String(after)).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
     lines.forEach((line, index) => expect(line).toContain(numbers[index]))
     expect(lines.length).toBeGreaterThan(1)
+  })
+
+  it('says in words what nobody could try out beforehand, and counts only what stands in the model', () => {
+    const open = { changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS }
+    draw(<ChangeBody change={change('previewed', { id: 'open', ...open })} />)
+    const told = screen.getByTestId('cad-unrehearsed').textContent
+    for (const { note, command } of UNREHEARSED_STEPS) {
+      expect(told).toContain(note)
+      expect(document.body.textContent).not.toContain(command)
+    }
+    expect(summarize(UNREHEARSED_ROWS).elements).toBe(4)
+  })
+
+  it('is done without a number where nothing in the model was touched, and says what only Archicad knows', () => {
+    const outcome = { verified: 0, unverified: 0, undoName: '', answered: 1 }
+    draw(<ChangeBody change={change('applied', { id: 'folder', changes: UNREHEARSED_ROWS.slice(-1), rehearsed: false, unrehearsed: UNREHEARSED_STEPS.slice(-1), outcome })} />)
+    expect(document.body.textContent).toContain('Fertig')
+    expect(document.body.textContent).not.toMatch(/\d+ Element/)
+    expect(screen.getByTestId('cad-answered').textContent).toContain('1 Schritt hat Archicad bestätigt')
   })
 
   it('says a change of surface in words and shows no colour it does not know', () => {

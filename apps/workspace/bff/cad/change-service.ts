@@ -43,7 +43,7 @@ import { pictureOf } from './picture'
 import { releaseCalls } from './sweep'
 import { changeView } from './views'
 import { withWholeNames } from './whole-names'
-import { refuseUndecided, writtenOut } from './written-out'
+import { writtenOut } from './written-out'
 import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView, type CadWaiting } from './wire'
 
 export const APPLY_OPERATION = 'cad-change-apply'
@@ -116,7 +116,7 @@ async function requireReplaceable(owner: CadOwner, projectId: string, replaces: 
 export async function previewChange(
   session: AuthorizedSession,
   projectId: string,
-  { projectKey, reason, replaces, title, steps, newComposites, ...given }: CadChangeProposal & { projectKey?: string },
+  { projectKey, reason, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
 ): Promise<CadChangeView> {
   await requireCadProject(session, projectId, 'project:edit')
@@ -124,10 +124,9 @@ export async function previewChange(
   await requireReplaceable(owner, projectId, replaces)
   const model = await modelOf(owner, projectId, projectKey)
   const readRows = (asked: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal)
-  const { properties, leftOut } = await writtenOut(given, readRows)
-  const planned = { title, properties, steps, ...(newComposites ? { newComposites } : {}) }
-  const { basis, changes, picture, rehearsed, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
-  refuseUndecided(changes, given)
+  const properties = await writtenOut(given, readRows)
+  const planned = { title, properties, steps }
+  const { basis, changes, picture, rehearsed, unrehearsed, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title.replaceAll(COUNT, String(elementsIn(changes))), changes) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
@@ -141,10 +140,11 @@ export async function previewChange(
     changes,
     picture,
     rehearsed,
+    unrehearsed,
     outdatedZones,
-    undoSteps: rehearsed && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
-    reason: [reason, given.takenIn && `„${given.takenIn}“`].filter(Boolean).join(' · ') || null,
-    leftOut,
+    undoSteps: (rehearsed || unrehearsed.length > 0) && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
+    reason: reason ?? null,
+    leftOut: given.leftOut,
     conversationId,
   }, replaces)
   await withdrawProposalsOf(owner, superseded)

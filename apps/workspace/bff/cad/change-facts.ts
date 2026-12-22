@@ -20,10 +20,11 @@ const zoneNames = (zones: readonly CadOutdatedZone[]): string => {
 }
 
 function appliedWords({ changes, outcome, leftOutRows }: DecidedChange): string[] {
-  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [], updatedZones = [], zonesFollow = false } = outcome ?? {}
+  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [], updatedZones = [], zonesFollow = false, answered = 0 } = outcome ?? {}
   const words = [`applied by the person to ${elementsIn(changes)} element(s)`]
   if (verified !== undefined) words.push(`${verified} of ${verified + (unverified ?? 0)} value(s) read back as asked`)
-  if (missed.length > 0) words.push(`NOT written: ${missed.slice(0, MISSED_SHOWN).map(({ guid, message }) => `${nameOf(changes, guid)} (${message})`).join(', ')}`)
+  if (answered > 0) words.push(`${answered} step(s) carried out by Archicad's own word, which cannot be read back`)
+  if (missed.length > 0) words.push(`NOT written: ${missed.slice(0, MISSED_SHOWN).map(({ guid, message }) => `${guid === null ? 'a step' : nameOf(changes, guid)} (${message})`).join(', ')}`)
   if (notConfirmed.length > 0) words.push(`NOT as asked when read back: ${namesOf(oncePerElement(notConfirmed))}`)
   if (leftOutRows.length > 0) words.push(`left out by the person and NOT changed: ${namesOf(oncePerElement(leftOutRows))}`)
   if (alsoChanged.length > 0) words.push(`changed along with it, unannounced: ${namesOf(oncePerElement(alsoChanged))}`)

@@ -64,6 +64,18 @@ export const MIXED_ROWS: CadChangeRow[] = [
   row(502, { guid: null, type: 'Column', elementId: null, action: 'create', field: null }),
 ]
 
+/** Steps Archicad cannot try out beforehand: the doors say field by field what becomes of them, the folder only in words. */
+export const UNREHEARSED_STEPS = [
+  { step: 0, command: 'elements_modify_doors', note: 'Vier Wohnungstüren werden 90 cm breit.', reason: 'Archicad cannot rehearse this command.' },
+  { step: 1, command: 'view_create_view_map_folder', note: 'In der Ausschnitt-Mappe entsteht der Ordner „Einreichung“.', reason: 'Archicad cannot rehearse this command.' },
+]
+export const UNREHEARSED_ROWS: CadChangeRow[] = [
+  ...[1, 2, 3, 4].map((index) =>
+    row(600 + index, { type: 'Door', elementId: `WT-0${index}`, action: 'modify', field: 'width', before: 0.8, after: 0.9 })
+  ),
+  row(605, { guid: null, type: null, elementId: 'Einreichung', story: null, action: 'create', field: UNREHEARSED_STEPS[1].note, before: null, after: null }),
+]
+
 const conflictOf = ({ guid, type, elementId, field, before }: CadChangeRow) => ({
   guid,
   type,
@@ -127,6 +139,7 @@ export const change = (
   finishedAt: status === 'previewed' || status === 'applying' ? null : ago(4),
   picture: null,
   rehearsed: true,
+  unrehearsed: [],
   outdatedZones: [],
   waiting: null,
   reason: null,

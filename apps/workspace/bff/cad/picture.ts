@@ -48,6 +48,8 @@ export const cadCompositesSchema = z
   .record(z.string().max(300), cadCompositeSchema)
   .refine((composites) => Object.keys(composites).length <= MAX_COMPOSITES, `At most ${MAX_COMPOSITES} composites`)
 
+export const compositeLayersSchema = z.record(z.string(), z.array(z.object({ name: z.string(), thickness: z.number() })))
+
 export interface CadPicture {
   plan: CadPlan | null
   plans: CadPlan[]

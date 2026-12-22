@@ -100,7 +100,7 @@ function ChangeProposal({
   const applying = server.busy?.action === 'apply'
   const chosen =
     server.proposal?.canDecide && !applying && !empty ? selection : undefined
-  const elements = words.count(commonType(selection.kept), selection.elements)
+  const elements = words.count(commonType(selection.kept.filter(({ kept }) => !kept)), selection.elements)
   const deletes =
     selection.kept.length > 0 && selection.kept.every((row) => row.action === 'delete')
   return (
@@ -125,7 +125,7 @@ function ChangeProposal({
           !change || empty
             ? null
             : {
-                label: t(deletes ? 'change.acceptDelete' : 'change.accept', { elements }),
+                label: selection.kept.length > 0 && selection.elements === 0 ? t('change.acceptAll') : t(deletes ? 'change.acceptDelete' : 'change.accept', { elements }),
                 working: t('change.accepting'),
                 body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
               }

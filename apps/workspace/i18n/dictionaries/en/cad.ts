@@ -125,6 +125,11 @@ export const cad = {
       drawing: 'You are drawing in Archicad right now. This continues as soon as you have finished.',
     },
     notRehearsed: 'Archicad could not rehearse this change.',
+    notRehearsedSteps: 'Archicad cannot rehearse this beforehand. This is what happens:',
+    moreSteps: '{count, plural, one {and # more step} other {and # more steps}}',
+    newInProject: 'New in the project: {names}',
+    answered:
+      '{count, plural, one {# step was confirmed by Archicad and cannot be measured.} other {# steps were confirmed by Archicad and cannot be measured.}}',
     times: '{count} ×',
     was: 'was',
     states: {
@@ -141,6 +146,7 @@ export const cad = {
       '{count, plural, one {# value could not be confirmed. Look at it in Archicad.} other {# values could not be confirmed. Look at them in Archicad.}}',
     details: 'Details',
     done: 'Done, {elements}',
+    doneAll: 'Done',
     undo: 'Undo in Archicad with {keys}',
     undoWithZones: 'Undo in Archicad with {keys} twice: first the zones, then the change',
     undoName: 'Step in the undo list: “{name}”',
@@ -158,13 +164,10 @@ export const cad = {
     lookUpAsk:
       'Please check in the model whether the change “{title}” was applied. Do not change anything.',
     accept: 'Change {elements}',
+    acceptAll: 'Apply',
     acceptDelete: 'Delete {elements}',
     nothingLeft: 'No element selected.',
     leftOut: 'Not included',
-    unlike: {
-      no_composite: 'Has no composite, unlike the others.',
-      other_name_and_thickness: 'Has another name and thickness than the others.',
-    },
     leftOutMore: '{count, plural, one {Show # more} other {Show # more}}',
     takenOut: '{count, plural, one {# element taken out.} other {# elements taken out.}}',
     takeAllIn: 'Include all again',

@@ -1,7 +1,5 @@
 import { z } from 'zod'
-import { compositeLayersSchema, newCompositeSchema } from './composite-wire'
-import type { CadPicture, CadPlan } from './picture'
-import type { Unlike } from './unlike'
+import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
 import type { CadInstaller } from './setup-wire'
 
 export const CAD_PROTOCOL = 1
@@ -167,7 +165,7 @@ export const cadPropertiesInputSchema = z.strictObject({
 export const cadCommandsInputSchema = z.strictObject({ keywords: z.array(text(60)).min(1).max(8).describe('English words, e.g. ["stairs"].') })
 export const cadCommandInputSchema = z.strictObject({ name: text(200).describe('A command name from `view: commands`.') })
 export const cadCallInputSchema = z.strictObject({
-  name: text(200).describe('A command with access `read`, from `view: commands`.'),
+  name: text(200).describe('A command with access `read` or `screen`, from `view: commands`.'),
   arguments: z.record(z.string(), z.unknown()).default({}).describe('Its parameters, by the schema `view: command` shows.'),
   pageToken: z.string().max(400).nullable().default(null).describe('`nextPageToken` of the page before.'),
 })
@@ -193,7 +191,11 @@ export const cadDrawingInputSchema = z.strictObject({
   limit: z.number().int().min(1).max(CAD_LIMITS.rows).default(200),
 })
 
-const step = z.strictObject({ command: text(200), params: z.record(z.string(), z.unknown()) })
+const step = z.strictObject({
+  command: text(200),
+  params: z.record(z.string(), z.unknown()),
+  note: text(300).optional().describe('For a command Archicad cannot rehearse: what this step does, in one short sentence for the person, who sees it in place of a trial run.'),
+})
 
 const changeFields = z.strictObject({
   title: text(100).describe('What the change does, in the language the person wrote in, whatever language their screen has: it names the step in Archicad’s undo list.'),
@@ -213,12 +215,7 @@ const changeFields = z.strictObject({
     .array(step)
     .max(CAD_LIMITS.steps)
     .default([])
-    .describe('Everything else, such as moving, creating, deleting or labelling: Archicad commands with access `change`, run in order, each with the params `view: command` shows.'),
-  newComposites: z
-    .array(newCompositeSchema)
-    .max(5)
-    .optional()
-    .describe('Composites the model does not have yet, for a thickness no composite gives. The same change sets them by `name` as Construction_CompositeName. They come into the project only when the person applies it.'),
+    .describe('Everything else Archicad can do: any command with access `change`, run in order, each with the params `view: command` shows. A later step names what an earlier one makes with `{"resultOf": {"commandIndex": 0, "path": "elements[0].elementId"}}` in place of the value.'),
 })
 export const cadChangeInputSchema = changeFields.refine(
   (change) => change.properties.length + change.steps.length > 0,
@@ -231,7 +228,7 @@ const leftOutSchema = z.strictObject({
   what: text(200).describe('The element or group, as the person names it.'),
   why: text(200).describe('Why it is not part of the change.'),
 })
-export type CadLeftOut = Omit<z.infer<typeof leftOutSchema>, 'why'> & { why?: string; unlike?: Unlike }
+export type CadLeftOut = z.infer<typeof leftOutSchema>
 
 export const cadSetSchema = z
   .strictObject({
@@ -263,10 +260,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(cadSetSchema)
     .max(20)
     .default([])
-    .describe(`One value, or the same difference with \`add\`, for every element that matches, without reading or listing them first. ${EVERY_MODEL_HAS} A new composite leaves out elements built unlike the others, such as shaft or parapet walls, and the answer names them.`),
-  takenIn: text(200)
-    .optional()
-    .describe('Takes in elements built unlike the others, because the person asked for them by name: the words of their message that name them, copied, such as "including the lift shaft". "All" and "the facade" name none.'),
+    .describe(`One value, or the same difference with \`add\`, for every element that matches, without reading or listing them first. ${EVERY_MODEL_HAS}`),
   numbering: z
     .array(cadNumberingSchema)
     .max(20)
@@ -310,6 +304,7 @@ export const cadChangeRowSchema = z.object({
   beforeCalculated: z.boolean().optional(),
   afterStatus: valueStatus.optional(),
   section: z.object({ before: wallSection.optional(), after: wallSection.optional() }).optional(),
+  kept: z.literal(true).optional(),
 })
 export type CadChangeRow = z.infer<typeof cadChangeRowSchema>
 
@@ -329,11 +324,15 @@ export const cadOverviewSchema = z.object({
 })
 export type CadModelNames = z.infer<typeof cadOverviewSchema>
 
+const cadUnrehearsedSchema = z.object({ step: z.number().int().min(0), command: z.string().max(200), note: z.string().max(300).nullable(), reason: z.string().max(1000) })
+export type CadUnrehearsed = z.infer<typeof cadUnrehearsedSchema>
+
 export const cadRehearsalSchema = z.object({
   basis: z.string().regex(/^[0-9a-f]{64}$/),
   changes: z.array(cadChangeRowSchema).max(5000),
   unchanged: z.number().int().min(0),
   rehearsed: z.boolean().default(true),
+  unrehearsed: z.array(cadUnrehearsedSchema).max(CAD_LIMITS.steps).default([]),
   outdatedZones: outdatedZones.optional(),
   plan: z.unknown().optional(),
   plans: z.unknown().optional(),
@@ -354,6 +353,8 @@ export const cadAppliedSchema = z.object({
   outdatedZones: outdatedZones.optional(),
   zonesFollow: z.boolean().optional(),
   missed: z.array(cadMissedSchema).max(5000).optional(),
+  answered: z.number().int().min(0).optional(),
+  rehearsed: z.boolean().optional(),
   inverse: z.array(step).max(5000).optional(),
 })
 
@@ -390,6 +391,7 @@ export interface CadChangeView {
   changes: CadChangeRow[]
   picture: CadPicture | null
   rehearsed: boolean
+  unrehearsed: CadUnrehearsed[]
   outdatedZones: CadOutdatedZone[]
   outcome: CadChangeOutcome | null
   waiting: CadWaiting | null

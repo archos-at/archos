@@ -134,6 +134,11 @@ export const cad: typeof en.cad = {
       drawing: 'Sie zeichnen gerade in Archicad. Sobald Sie fertig sind, geht es weiter.',
     },
     notRehearsed: 'Archicad konnte diese Änderung nicht vorab proben.',
+    notRehearsedSteps: 'Archicad kann das nicht vorab proben. Es passiert Folgendes:',
+    moreSteps: '{count, plural, one {und # weiterer Schritt} other {und # weitere Schritte}}',
+    newInProject: 'Neu im Projekt: {names}',
+    answered:
+      '{count, plural, one {# Schritt hat Archicad bestätigt, nachmessen lässt er sich nicht.} other {# Schritte hat Archicad bestätigt, nachmessen lassen sie sich nicht.}}',
     times: '{count} ×',
     was: 'bisher',
     states: {
@@ -150,6 +155,7 @@ export const cad: typeof en.cad = {
       '{count, plural, one {# Wert ließ sich nicht bestätigen. Sehen Sie ihn in Archicad an.} other {# Werte ließen sich nicht bestätigen. Sehen Sie sie in Archicad an.}}',
     details: 'Details',
     done: 'Fertig, {elements}',
+    doneAll: 'Fertig',
     undo: 'Rückgängig in Archicad mit {keys}',
     undoWithZones: 'Rückgängig in Archicad mit zweimal {keys}: zuerst die Räume, dann die Änderung',
     undoName: 'Schritt in der Rückgängig-Liste: „{name}“',
@@ -170,13 +176,10 @@ export const cad: typeof en.cad = {
     lookUpAsk:
       'Bitte sieh im Modell nach, ob die Änderung „{title}“ übernommen wurde. Ändere dabei nichts.',
     accept: '{elements} ändern',
+    acceptAll: 'Übernehmen',
     acceptDelete: '{elements} löschen',
     nothingLeft: 'Kein Element ausgewählt.',
     leftOut: 'Nicht dabei',
-    unlike: {
-      no_composite: 'Hat keinen mehrschichtigen Aufbau, anders als die übrigen.',
-      other_name_and_thickness: 'Heißt anders und ist anders dick als die übrigen.',
-    },
     leftOutMore: '{count, plural, one {# weiteres anzeigen} other {# weitere anzeigen}}',
     takenOut: '{count, plural, one {# Element herausgenommen.} other {# Elemente herausgenommen.}}',
     takeAllIn: 'Alle wieder aufnehmen',

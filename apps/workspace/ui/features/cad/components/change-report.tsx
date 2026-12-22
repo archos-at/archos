@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, type JSX } from 'react'
-import { AlertTriangle, Link2, PencilLine, SquareDashed, Undo2 } from 'lucide-react'
+import { AlertTriangle, EyeOff, Link2, PencilLine, Plus, SquareDashed, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
@@ -49,6 +49,11 @@ export function AppliedReport({
           {t('change.unverified', { count: unverified })}
         </FactLine>
       )}
+      {(change.outcome?.answered ?? 0) > 0 && (
+        <FactLine icon={EyeOff} testId="cad-answered">
+          {t('change.answered', { count: change.outcome?.answered ?? 0 })}
+        </FactLine>
+      )}
       {followed.length > 0 && (
         <FactLine icon={Link2} testId="cad-followed">
           {followedWords}
@@ -91,10 +96,11 @@ export function BeforeApplying({
   rows: readonly CadChangeRow[]
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { rehearsed, zones } = decisionOf(change)
+  const { zones } = decisionOf(change)
   const words = useElementWords()
   const formulas = rows.filter(replacesFormula).length
   const fields = [...new Set(writtenFields(withoutFlagsBeside(rows)).map(words.field))]
+  const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
   const surface = words.surfaces(writtenFields(rows)) ? onlyAfter(rows) : null
   return (
     <div className="flex flex-col gap-1.5 empty:hidden">
@@ -115,8 +121,36 @@ export function BeforeApplying({
           {t('change.zonesPlanned', { count: zones.planned })}
         </FactLine>
       )}
-      {!rehearsed && (
-        <p className="text-meta text-muted-foreground">{t('change.notRehearsed')}</p>
+      {added.length > 0 && (
+        <FactLine icon={Plus} testId="cad-new-in-project">
+          {t('change.newInProject', { names: added.join(', ') })}
+        </FactLine>
+      )}
+      <Unrehearsed change={change} />
+    </div>
+  )
+}
+
+const NAMED_STEPS = 3
+
+function Unrehearsed({ change }: { change: ChangeOnCard }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { rehearsed, unrehearsed } = decisionOf(change)
+  const notes = [...new Set(unrehearsed.flatMap(({ note }) => (note ? [note] : [])))]
+  const more = notes.length - NAMED_STEPS
+  if (rehearsed) return null
+  return (
+    <div className="flex flex-col gap-1" data-testid="cad-unrehearsed">
+      <FactLine icon={EyeOff}>{t(notes.length > 0 ? 'change.notRehearsedSteps' : 'change.notRehearsed')}</FactLine>
+      {notes.length > 0 && (
+        <ul className="flex flex-col gap-0.5 pl-5 text-sm">
+          {notes.slice(0, NAMED_STEPS).map((note) => (
+            <li key={note} className="text-pretty [overflow-wrap:anywhere]">
+              {note}
+            </li>
+          ))}
+          {more > 0 && <li className="text-muted-foreground">{t('change.moreSteps', { count: more })}</li>}
+        </ul>
       )}
     </div>
   )

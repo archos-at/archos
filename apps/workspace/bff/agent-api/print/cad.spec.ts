@@ -42,7 +42,10 @@ describe('the open model print', () => {
   })
 
   it('says which layers of a wall change, and that a build-up is new', () => {
-    const rows = [{ guid: GUID, type: 'Wall', action: 'set', field: 'Construction_CompositeName', before: 'AW 25 + 18', after: 'AW 38 + 14' }]
+    const rows = [
+      { guid: null, type: 'Composite', elementId: 'AW 38 + 14', action: 'create', field: null, kept: true },
+      { guid: GUID, type: 'Wall', action: 'set', field: 'Construction_CompositeName', before: 'AW 25 + 18', after: 'AW 38 + 14' },
+    ]
     const layers = (...ones: [string, number][]) => ones.map(([name, thickness]) => ({ name, thickness, core: false }))
     const composites = {
       'AW 25 + 18': { thickness: 0.45, layers: layers(['EPS', 0.18], ['Hochlochziegel', 0.25], ['Kalkputz', 0.02]) },
@@ -51,7 +54,7 @@ describe('the open model print', () => {
     const change = { id: 'c', title: 't', cadProjectName: 'Haus', status: 'previewed', changes: rows, picture: { plan: null, plans: [], composites } }
     const text = said(cadChange(change))
     expect(text).toContain('"EPS" 0.18 m → none, "Hochlochziegel" 0.25 m → 0.38 m, "Holzwolle" none → 0.14 m')
-    expect(text).toContain('"AW 38 + 14" is a new composite')
+    expect(text).toContain('staying there after the change is taken back: Composite "AW 38 + 14"')
     expect(text).not.toContain('Kalkputz')
     expect(said(cadChange({ ...change, picture: null }))).not.toContain('layers that change')
   })
@@ -147,15 +150,42 @@ describe('the change print', () => {
     expect(text).toContain('"Liftwand W-09" | hat keinen mehrschichtigen Aufbau')
   })
 
-  it('gives the reason for walls unlike the others, and says when typed values replace a formula', () => {
+  it('says when typed values replace a formula', () => {
     const numbered = { guid: GUID, type: 'Door', elementId: 'T-01', story: 2, action: 'set', field: 'Doors/Number', before: '7', after: 'T2.01' }
-    const change = { id: GUID, title: 'Türnummern', cadProjectName: 'Haus', leftOut: [{ guid: GUID, what: 'W-09', unlike: 'no_composite' }], outcome: null }
+    const change = { id: GUID, title: 'Türnummern', cadProjectName: 'Haus', leftOut: [], outcome: null }
     const printed = (status: string, beforeStatus: string) =>
       said(cadChange({ ...change, status, changes: [{ ...numbered, beforeStatus, afterStatus: 'own' }] }))
     expect(printed('previewed', 'calculated')).toContain('A formula gives Doors/Number now, and typed values would replace it on 1 element(s)')
     expect(printed('previewed', 'own')).not.toContain('formula')
     expect(printed('applied', 'calculated')).not.toContain('formula')
-    expect(printed('previewed', 'own')).toContain('it has no layered build-up')
+  })
+
+  it('names the walls built unlike the others, which the person can leave out', () => {
+    const wall = (at: number, elementId: string, before: string | null, thickness: number) => ({
+      guid: `${GUID}${at}`, type: 'Wall', elementId, story: 2, action: 'set', field: 'Construction_CompositeName', before, after: 'AW 50', section: { before: { thickness } },
+    })
+    const changes = [wall(1, 'AW_1', 'AW 25', 0.38), wall(2, 'AW_2', 'AW 25', 0.38), wall(3, 'AW_3', 'AW 25', 0.38), wall(4, 'Lift_4', null, 0.2)]
+    const change = { id: GUID, title: 'AW', cadProjectName: 'Haus', status: 'previewed', changes, outcome: null }
+    expect(said(cadChange(change))).toContain('1 of the elements are built unlike the others and are part of the change: Lift_4 (no composite, 0.2 m)')
+    expect(said(cadChange({ ...change, changes: changes.slice(0, 3) }))).not.toContain('unlike')
+  })
+
+  it('says what nobody has seen before the person decides, and what could not be read back after', () => {
+    const open = { step: 1, command: 'elements_modify_doors', note: 'Die Tür EG wird breiter.', reason: 'Archicad cannot rehearse this command.' }
+    const change = { id: GUID, title: 'Tür', cadProjectName: 'Haus', changes: [], rehearsed: false, unrehearsed: [open], outcome: null }
+    const text = said(cadChange({ ...change, status: 'previewed' }))
+    expect(text).toContain('step 1, elements_modify_doors, not rehearsed: Archicad cannot rehearse this command. The card tells the person: "Die Tür EG wird breiter."')
+    const outcome = { verified: 1, unverified: 1, answered: 2, missed: [{ guid: null, field: null, message: 'This was not carried out.' }] }
+    const after = said(cadChange({ ...change, status: 'applied', outcome }))
+    expect(after).toContain('by Archicad\'s own word, which cannot be read back: 2 step(s)')
+    expect(after).toContain('not done: This was not carried out.')
+    expect(after).not.toContain('The card tells the person')
+  })
+
+  it('says of a command whether it can be tried out before', () => {
+    const text = said(cadRead({ commands: [{ name: 'elements_modify_doors', access: 'change', rehearsed: false, description: 'Modifies doors.' }, { name: 'elements_modify_walls', access: 'change', description: 'Modifies walls.' }] }))
+    expect(text).toContain('elements_modify_doors | no | Modifies doors.')
+    expect(text).toContain('Give its step a `note`')
   })
 
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {

@@ -15,7 +15,7 @@ export type ZoneLeft = CadChangeView['outdatedZones'][number]
 export interface ChangeDecision
   extends Pick<
     CadChangeView,
-    'reason' | 'leftOut' | 'leftOutByPerson' | 'revertible' | 'revertedBy' | 'rehearsed'
+    'reason' | 'leftOut' | 'leftOutByPerson' | 'revertible' | 'revertedBy' | 'rehearsed' | 'unrehearsed'
   > {
   plans: readonly StoryPlan[]
   composites: Composites
@@ -40,10 +40,12 @@ function zonesOf({ outcome, outdatedZones }: ChangeOnCard): ChangeDecision['zone
 }
 
 export function decisionOf(change: ChangeOnCard): ChangeDecision {
-  const { outcome, picture, reason, leftOut, leftOutByPerson, revertible, revertedBy, rehearsed } =
-    change
+  const { outcome, picture, reason, leftOut, leftOutByPerson, revertible, revertedBy } = change
   const plans = picture?.plans.length ? picture.plans : picture?.plan ? [picture.plan] : []
-  const unconfirmed = elementsIn(outcome?.notConfirmed ?? outcome?.missed)
+  const unconfirmed =
+    outcome?.notConfirmed || outcome?.missed
+      ? elementsIn([...(outcome.notConfirmed ?? []), ...(outcome.missed ?? [])])
+      : null
   const { elements, confirmedElements } = outcome ?? {}
   return {
     reason,
@@ -51,7 +53,8 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
     leftOutByPerson,
     revertible,
     revertedBy,
-    rehearsed,
+    rehearsed: change.rehearsed,
+    unrehearsed: change.unrehearsed,
     plans: plans.filter(({ shapes }) => shapes.length > 0),
     composites: picture?.composites ?? {},
     alsoChanged: outcome?.alsoChanged ?? [],
@@ -66,8 +69,8 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
   }
 }
 
-function elementsIn(rows: readonly { guid: string | null }[] | undefined): string[] | null {
-  if (!rows || rows.some(({ guid }) => guid === null)) return null
+function elementsIn(rows: readonly { guid: string | null }[]): string[] | null {
+  if (rows.some(({ guid }) => guid === null)) return null
   return [...new Set(rows.flatMap(({ guid }) => (guid ? [guid] : [])))]
 }
 

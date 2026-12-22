@@ -6,7 +6,7 @@ import { cadChanges, cadChecks, type CadChange, type CadCheck } from '@/lib/db/s
 import { withTenant } from '@/lib/db/tenant-context'
 import type { CadOwner } from './live'
 import type { CadPicture } from './picture'
-import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone } from './wire'
+import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone, CadUnrehearsed } from './wire'
 
 const RECENT_CHANGES = 20
 
@@ -25,6 +25,7 @@ export interface NewChange {
   changes: CadChangeRow[]
   picture?: CadPicture | null
   rehearsed?: boolean
+  unrehearsed?: CadUnrehearsed[]
   outdatedZones?: CadOutdatedZone[]
   undoSteps?: CadChangeInput['steps'] | null
   reason?: string | null

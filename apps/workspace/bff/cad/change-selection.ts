@@ -8,8 +8,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const guidKey = (guid: string): string => guid.toUpperCase()
 export const guidSet = (guids: Iterable<string>): ReadonlySet<string> => new Set(Array.from(guids, guidKey))
 
-export const elementsIn = (rows: readonly CadChangeRow[]): number =>
-  guidSet(rows.flatMap((row) => row.guid ?? [])).size + rows.filter((row) => row.guid === null).length
+/** What a change is counted by. A new entry of the project, such as a composite, is what an element gets and counts only where nothing else does. */
+export function elementsIn(rows: readonly CadChangeRow[]): number {
+  const elements = rows.filter((row) => !row.kept)
+  const counted = elements.length > 0 ? elements : rows
+  return guidSet(counted.flatMap((row) => row.guid ?? [])).size + counted.filter((row) => row.guid === null).length
+}
 
 const NAMES_ITS_ELEMENT = ['elementId', 'parentElementId', 'navigatorItemId'] as const
 

@@ -5,7 +5,7 @@ features:
   - >
     Ask for a change in the open Archicad model, such as a new build-up for all exterior walls of a story,
     and the preview usually stands there within seconds. Walls built differently, such as shafts and
-    parapets, stay out unless you name them, and the answer says so.
+    parapets, are marked on the card, and one click leaves them out.
 operators:
   - >
     The platform skill open-model says how the agent works in an open Archicad model. It is on for every

@@ -1,6 +1,6 @@
 import re
 
-from cad_connector.command_policy import Policy, command_policy, schema_hash
+from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.instances import Instance
 from cad_connector.official_server import ToolRefused
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
@@ -33,8 +33,11 @@ def _listed(policy: Policy, match: dict, version: int) -> dict:
     if reason is not None:
         return {"name": name, "access": "refused", "description": reason}
     command, description = policy.commands[name], in_short(match["description"])
-    unrehearsed = {"rehearsed": False} if command.access == "change" and not command.rehearsed else {}
-    return {"name": name, "access": command.access, "description": description, **unrehearsed}
+    return {"name": name, "access": command.access, "description": description, **_unrehearsed(command)}
+
+
+def _unrehearsed(command: Command) -> dict:
+    return {"rehearsed": False} if command.access == "change" and not command.rehearsed else {}
 
 
 def in_short(description: str) -> str:
@@ -64,7 +67,7 @@ async def describe_command(instance: Instance, wanted: CommandInput) -> dict:
     whole = await reviewed_schema(instance, wanted.name)
     params = whole["properties"].get("params", {"type": "object", "properties": {}, "additionalProperties": False})
     schema = {**_resolved(params, whole), "$defs": whole["$defs"]} if "$defs" in whole else params
-    return {"name": command.name, "access": command.access, "schema": schema}
+    return {"name": command.name, "access": command.access, **_unrehearsed(command), "schema": schema}
 
 
 def _resolved(params: dict, whole: dict) -> dict:

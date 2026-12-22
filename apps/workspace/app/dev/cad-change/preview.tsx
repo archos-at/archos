@@ -13,6 +13,8 @@ import {
   MIXED_ROWS,
   PROJECT_ID,
   SCENES,
+  UNREHEARSED_ROWS,
+  UNREHEARSED_STEPS,
 } from '../_fixtures/cad'
 import {
   DEMOLITION_SCENE,
@@ -31,6 +33,29 @@ const SHOWN: (DecidedChange & { name: string })[] = [
   { name: 'walls', change: drawn(WALL_SCENE, 'previewed', { id: 'walls' }), decided: 'proposed' },
   { name: 'doors', change: drawn(DOOR_SCENE, 'previewed', { id: 'doors' }), decided: 'proposed' },
   { name: 'surfaces', change: drawn(SURFACE_SCENE, 'previewed', { id: 'surfaces' }), decided: 'proposed' },
+  {
+    name: 'unrehearsed',
+    change: change('previewed', {
+      id: 'unrehearsed',
+      title: 'Die Wohnungstüren werden breiter, die Einreichung bekommt einen Ordner',
+      changes: UNREHEARSED_ROWS,
+      rehearsed: false,
+      unrehearsed: UNREHEARSED_STEPS,
+    }),
+    decided: 'proposed',
+  },
+  {
+    name: 'unrehearsed-applied',
+    change: change('applied', {
+      id: 'unrehearsed-done',
+      title: 'Die Einreichung bekommt einen Ordner',
+      changes: UNREHEARSED_ROWS.slice(-1),
+      rehearsed: false,
+      unrehearsed: UNREHEARSED_STEPS.slice(-1),
+      outcome: { verified: 0, unverified: 0, undoName: '', answered: 1 },
+    }),
+    decided: 'applied',
+  },
   { name: 'doors-applied', change: drawn(DOOR_SCENE, 'applied', { id: 'numbered' }), decided: 'applied' },
   { name: 'rooms', change: drawn(ROOM_SCENE, 'previewed', { id: 'rooms' }), decided: 'proposed' },
   {

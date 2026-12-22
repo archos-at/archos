@@ -61,6 +61,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange, waiting:
   changes: change.changes,
   picture: actingReaderIsAgent() ? withoutDrawings(change.picture) : change.picture,
   rehearsed: change.rehearsed,
+  unrehearsed: change.unrehearsed,
   outdatedZones: change.outdatedZones,
   outcome: change.outcome,
   waiting,

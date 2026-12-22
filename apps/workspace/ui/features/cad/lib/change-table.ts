@@ -118,14 +118,16 @@ export function commonest(values: readonly string[]): { named: string[]; more: n
   return { named: ranked.slice(0, NAMED_VALUES), more: Math.max(0, ranked.length - NAMED_VALUES) }
 }
 
+const standsInModel = ({ kept, type }: CadChangeRow): boolean => !kept && type !== null
+
 export function summarize(changes: readonly CadChangeRow[]): ChangeSummary {
   const elements = new Set<string>()
   let unnamed = 0
   let deletes = 0
   let creates = 0
   for (const row of changes) {
-    if (row.guid) elements.add(row.guid)
-    else unnamed += 1
+    if (standsInModel(row) && row.guid) elements.add(row.guid)
+    else if (standsInModel(row)) unnamed += 1
     if (row.action === 'delete') deletes += 1
     if (row.action === 'create') creates += 1
   }

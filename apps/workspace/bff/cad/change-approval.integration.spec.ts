@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FakeProgram } from './testing/program'
+import { unlikeInChange } from './unlike'
 import type { CadCallKind, CadChangeProposal, CadChangeRow, CadSyncRequest } from './wire'
 
 const mayEdit = vi.fn((_userId: string) => true)
@@ -223,14 +224,14 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect(program.writes.at(-1)?.properties).toEqual([{ guid: W1, property: 'General_ElementID', value: 'W-10' }])
     })
 
-    it('passes the drawing to the person, never to the agent, and does without one it cannot read', async () => {
+    it('passes the drawing to the person, only the build-ups to the agent, and does without one it cannot read', async () => {
       await open()
       const plan = { story: 0, storyName: 'EG', shapes: [{ guid: W1, type: 'Wall', points: [[0, 0], [4, 0]], closed: false, role: 'changed', name: 'Stiegenhaus' }] }
       const outdatedZones = [{ guid: W3, elementId: 'R-01', story: 0, name: 'Zimmer', number: '01' }]
       const composites = { 'STB 20': { thickness: 0.2, layers: [{ name: 'Beton', thickness: 0.2, core: true }] } }
       program.picture = { plan, composites, outdatedZones }
       const { view } = await ask(fire([W1]))
-      expect(view.picture).toBeNull()
+      expect(view.picture).toEqual({ plan: null, plans: [], composites })
       expect(await look(view.id)).toMatchObject({ outdatedZones, rehearsed: true })
       expect((await look(view.id)).picture).toEqual({ plan, plans: [plan], composites })
       expect((await connection.getProjectCad(ANNA, projectId)).changes[0]).not.toHaveProperty('picture')
@@ -447,17 +448,23 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect((await inTurn(() => changing.previewChange(ANNA, projectId, fire([W1, W2])))).id).not.toBe(first.view.id)
     })
 
-    it('leaves walls of another build out by itself, and asks about them where they were listed', async () => {
+    it('takes every wall that matches, and tells the agent which are built unlike the others', async () => {
       await open()
       program.elements.clear()
       const walls = ['AW_1', 'AW_2', 'AW_3', 'AW_Lift_4'].map((elementId, at) => ({ guid: `aaaaaaaa-0000-4000-8000-00000000010${at}`, elementId }))
       for (const [at, { guid, elementId }] of walls.entries()) program.add(guid, { type: 'Wall', elementId, properties: { Construction_CompositeName: at < 3 ? 'AW 25' : null } })
-      const composite = { property: 'Construction_CompositeName', value: 'AW 38' }
-      const { view } = await ask({ ...fire([]), title: '{count} Wände', sets: [{ ...composite, types: ['Wall'] }] })
-      expect(view).toMatchObject({ title: '3 Wände', leftOut: [{ what: 'AW_Lift_4', unlike: 'no_composite' }] })
-      const listed = { ...fire([]), properties: walls.map(({ guid }) => ({ guid, ...composite })) }
-      await expect(ask(listed)).rejects.toMatchObject({ status: 422, details: { reason: 'undecided' } })
-      expect((await ask({ ...listed, takenIn: 'samt Lift' })).view).toMatchObject({ reason: '„samt Lift“' })
+      const { view } = await ask({ ...fire([]), title: '{count} Wände', sets: [{ property: 'Construction_CompositeName', value: 'AW 38', types: ['Wall'] }] })
+      expect(view).toMatchObject({ title: '4 Wände', leftOut: [], unrehearsed: [] })
+      expect(unlikeInChange(view.changes).map(({ elementId }) => elementId)).toEqual(['AW_Lift_4'])
+    })
+
+    it('keeps what Archicad could not rehearse with the change, and what the person is told instead', async () => {
+      await open()
+      const unrehearsed = [{ step: 0, command: 'elements_modify_doors', note: 'Die Tür wird breiter.', reason: 'Archicad cannot rehearse this command.' }]
+      program.picture = { rehearsed: false, unrehearsed }
+      const { view } = await ask(fire([W1]))
+      program.picture = {}
+      expect(await look(view.id)).toMatchObject({ rehearsed: false, unrehearsed })
     })
 
     it('is withdrawn with its button when the agent advises against it', async () => {
