@@ -2,8 +2,10 @@ import asyncio
 import json
 import logging
 import time
+import traceback
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
@@ -74,6 +76,13 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
 }
 
 
+def _place(error: Exception) -> str:
+    """Where it failed, without its text: a message can quote the model."""
+    return " < ".join(
+        f"{Path(at.filename).name}:{at.lineno}" for at in reversed(traceback.extract_tb(error.__traceback__)[-4:])
+    )
+
+
 async def run_call(
     call: wire.Call, seconds: float, open_instances: OpenInstances, send_file: model_publish.SendFile
 ) -> wire.Completed | wire.Failed:
@@ -85,7 +94,7 @@ async def run_call(
     except CallFailed as error:
         outcome, ended = _failed(error), error.code
     except Exception as error:
-        log.error("A %s call failed in the connector: %s", call.kind, type(error).__name__)
+        log.error("A %s call failed in the connector: %s at %s", call.kind, type(error).__name__, _place(error))
         changed = "unknown" if call.kind == "apply" else "none"
         fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
         outcome, ended = _failed(fault), "internal"
