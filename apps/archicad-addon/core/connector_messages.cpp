@@ -70,6 +70,7 @@ ConnectorMessage readStatus (const JsonObject& object)
     message.status.organizationName = readText (object, "organizationName");
     message.status.projectName = readText (object, "projectName");
     message.status.message = readText (object, "message");
+    message.status.reason = readText (object, "reason");
     return message;
 }
 
@@ -106,7 +107,8 @@ std::string statusLine (const ConnectorStatus& status)
 {
     return "{\"type\":\"status\",\"state\":" + quoteJson (stateName (status.state)) +
         member ("personName", status.personName) + member ("organizationName", status.organizationName) +
-        member ("projectName", status.projectName) + member ("message", status.message) + "}";
+        member ("projectName", status.projectName) + member ("message", status.message) + member ("reason", status.reason) +
+        (status.openProject.present ? member ("openProject", status.openProject) : std::string ()) + "}";
 }
 
 bool isUsableCode (const std::string& code)

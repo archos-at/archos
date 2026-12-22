@@ -43,6 +43,7 @@ def test_an_open_dialog_is_unavailable_and_passes(office, kind):
     assert "dialog" in error["message"]
     seen = office.workspace.wait_for(lambda request: request.problems)
     assert seen.request.problems[0].reason == "not_answering"
+    assert seen.request.problems[0].instance_id == seen.request.instances[0].instance_id
     office.archicad.close_dialog()
     office.workspace.wait_for(lambda request: not request.problems)
     assert office.workspace.ask(kind, asked)["outcome"] == "completed"

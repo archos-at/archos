@@ -70,14 +70,18 @@
             "count": 1,
             "guids": [
               "A1B2C3D4-0000-4000-8000-000000000001"
-            ]
+            ],
+            "types": {
+              "Wall": 1
+            }
           }
         }
       ],
       "problems": [
         {
           "reason": "missing_tapir",
-          "message": "Archicad was detected, but the Tapir Add-On is not installed."
+          "message": "Archicad was detected, but the Tapir Add-On is not installed.",
+          "instanceId": null
         }
       ]
     },

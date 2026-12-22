@@ -70,6 +70,7 @@ class EnrollResponse(Answer):
 class Selection(Wire):
     count: int
     guids: list[Guid]
+    types: dict[str, int] | None = None
 
 
 class InstanceReport(Wire):
@@ -87,6 +88,7 @@ class InstanceReport(Wire):
 class Problem(Wire):
     reason: str
     message: str
+    instance_id: str | None = None
 
 
 class SyncRequest(Wire):
