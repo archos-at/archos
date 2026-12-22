@@ -11,8 +11,7 @@ USAGE = "usage: require_release_note.py <base-sha> <head-sha>"
 NOTES_PREFIX = "releasenotes/notes/"
 
 PRODUCT_PATTERNS = [
-    re.compile(r"^packages/agent/src/agent/"),
-    re.compile(r"^sources/[^/]+/src/"),
+    re.compile(r"^packages/[^/]+/src/"),
     re.compile(r"^apps/agent-host/src/"),
     re.compile(r"^apps/workspace/(app|bff|ui|i18n|shared)/"),
 ]
