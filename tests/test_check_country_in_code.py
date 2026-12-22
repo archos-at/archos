@@ -15,7 +15,7 @@ PACKS = ROOT / "configs" / "knowledge-packs"
 
 @pytest.fixture(scope="module")
 def checker():
-    path = ROOT / "scripts" / "check_country_in_code.py"
+    path = ROOT / "ci" / "checks" / "check_country_in_code.py"
     spec = importlib.util.spec_from_file_location("check_country_in_code", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -240,6 +240,6 @@ def test_the_token_list_names_every_territory_of_every_shipped_country_pack(toke
 
 def test_the_real_tree_is_at_its_baseline():
     result = subprocess.run(
-        [sys.executable, "scripts/check_country_in_code.py"], cwd=ROOT, capture_output=True, text=True, check=False
+        [sys.executable, "ci/checks/check_country_in_code.py"], cwd=ROOT, capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr

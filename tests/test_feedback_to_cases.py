@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("scripts.feedback_to_cases", REPO_ROOT / "scripts/feedback_to_cases.py")
+_spec = importlib.util.spec_from_file_location("scripts.feedback_to_cases", REPO_ROOT / "evals/feedback_to_cases.py")
 convert = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = convert
 _spec.loader.exec_module(convert)
@@ -63,14 +64,13 @@ def test_the_exports_formula_apostrophe_is_taken_back_off(tmp_path):
     assert (case["question"], case["draft"]["expected_answer"]) == ("=Frage?", "- 1,10 m")
 
 
-def _documented_header() -> list[str]:
-    doc = (REPO_ROOT / "docs/technical-reference/answer-feedback-export.md").read_text(encoding="utf-8")
-    section = doc.split("## Vote columns", 1)[1].split("\n## ", 1)[0]
-    return [line.split("`")[1] for line in section.splitlines() if line.startswith("| `")]
+def _exported_header() -> list[str]:
+    columns = (REPO_ROOT / "apps/workspace/bff/feedback/export-columns.ts").read_text(encoding="utf-8")
+    return re.findall(r"^  voteColumn\('(\w+)'", columns, re.MULTILINE)
 
 
 def test_the_current_export_header_still_drafts_a_case(tmp_path):
-    columns = _documented_header()
+    columns = _exported_header()
     assert {"verdict", "question", "expected_answer", "reason", "voted_at"} <= set(columns)
     assert "created_at" not in columns
 

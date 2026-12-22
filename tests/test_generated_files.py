@@ -15,7 +15,7 @@ READERS = {
     "packages/ifc-spatial-py/tests/test_vocabulary_fixture.py": "its own uv.lock and IfcOpenShell (task pkg:test)",
 }
 
-DATED_RECORDS = ("docs/adr/", "docs/audit/", "docs/roadmap/", "releasenotes/")
+DATED_RECORDS = ("docs/decisions.md", "releasenotes/")
 
 
 def _grep(*pathspecs: str) -> list[str]:

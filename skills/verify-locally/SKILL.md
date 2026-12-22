@@ -6,8 +6,7 @@ description: Use when proving a UI or BFF change in the running app as a signed-
 # Verify locally
 
 Prove a change the way an architect meets it: in the real app, signed in, on the
-local stack (`docs/contributing/local-stack.md` holds its ports, users and
-limits). Two modes, and a change to what a person sees gets both: **drive** the
+local stack. Two modes, and a change to what a person sees gets both: **drive** the
 journeys in [`features/`](features/README.md) with `agent-browser`, then
 **explore** the area with Bombadil, which clicks and types at random for minutes
 and checks invariants after every step.
@@ -123,8 +122,7 @@ agent-browser screenshot "$EVIDENCE/memory/after-reload.png"
 For each journey, capture the screen after the action and read the side effect
 back through its API with curl (the route is in the feature file). For an
 exploration, keep the trace path and the violation, with its screenshots. A
-capture for the pull request is attached there
-(`docs/ux/visual-screenshots.md`).
+capture for the pull request is attached there.
 
 ## Cleanup
 
@@ -138,5 +136,4 @@ its Chrome with it: `pkill -f "bombadil browser test"`.
 
 ## Keeping it true
 
-The feature map rots as the app changes. `/maintain-verification-skill` audits
-it against the source and drives every feature once.
+When a journey here no longer matches the app, fix the feature file in the change that moved it.

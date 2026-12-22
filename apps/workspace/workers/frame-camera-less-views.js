@@ -1,5 +1,5 @@
 // @ts-check
-/** The one-off backfill of `docs/architecture/document-annotations.md` ("The backfill"): `node workers/frame-camera-less-views.js [--deadline-minutes 15]`. */
+/** The one-off backfill of annotation views without a camera: `node workers/frame-camera-less-views.js [--deadline-minutes 15]`. */
 
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')

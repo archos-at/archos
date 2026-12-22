@@ -11,7 +11,7 @@ import pytest
 from agent.common.door_operations import HANDLES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import answer_checks  # noqa: E402
 import files_eval  # noqa: E402
@@ -69,10 +69,6 @@ class TestTheDocumentAndTheRows:
 
     def test_the_exemplars_cover_every_scene_and_the_restraint(self):
         assert {s for row in ROWS for s in row["scene"]} >= {1, 2, 3, 4, 7, "restraint"}
-
-    def test_the_document_is_linked_from_the_capability_register_and_the_docs_index(self):
-        for page in ("docs/architecture/agent-capabilities.md", "docs/README.md"):
-            assert "north-star-answers.md" in (REPO_ROOT / page).read_text(encoding="utf-8"), page
 
 
 class TestTheRows:

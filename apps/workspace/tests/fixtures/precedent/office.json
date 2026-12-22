@@ -1,5 +1,5 @@
 {
-  "$comment": "The precedent eval's fixture office (docs/roadmap/office-experience.md, step A). Invented projects with realistic Austrian permitting content. office.json is the source; rendered.json is written from it by the real TypeScript renderers (reference-brief.fixture.spec.ts) and served by scripts/turn_census/fixture_bff.py. A project's `decisions` are its project memory's decision and constraint items: served by the search like the BFF's recorded decisions.",
+  "$comment": "The precedent eval's fixture office. Invented projects with realistic Austrian permitting content. office.json is the source; rendered.json is written from it by the real TypeScript renderers (reference-brief.fixture.spec.ts) and served by evals/turn_census/fixture_bff.py. A project's `decisions` are its project memory's decision and constraint items: served by the search like the BFF's recorded decisions.",
   "organizationId": "org_precedent_eval",
   "userId": "user_precedent_eval",
   "current": {

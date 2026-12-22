@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The `bff-jobs` slice bundle builds, and PLAIN NODE loads it (ADR-0079,
+ * The `bff-jobs` slice bundle builds, and PLAIN NODE loads it (ADR-0150,
  * amendment 1). Each assertion is a failure the bundle met on its way here:
  * `server-only` throwing on import, `next/server` without its file name, the
  * AuthKit build importing `next/cache` the same way, a CommonJS package's

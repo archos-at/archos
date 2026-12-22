@@ -1,6 +1,6 @@
 # The workspace eval (`task be:eval:answer-suite -- --set workspace`, ADR-0123): office work
 # asked of the agent in the fixture office (`apps/workspace/tests/fixtures/workspace/office.json`),
-# its door served by `scripts/turn_census/fixture_workspace.py`.
+# its door served by `evals/turn_census/fixture_workspace.py`.
 #
 # Every run sits in the office's current project („Wohnhaus Mödling"), as Lena Berger, an
 # admin, in a conversation of her own. A row with `turns` is one conversation: each turn runs
