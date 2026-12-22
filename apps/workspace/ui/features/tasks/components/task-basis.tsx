@@ -51,7 +51,7 @@ export function TaskBasis({ task, newer }: { task: TaskView; newer: NewerDocumen
           )}
         </>
       ) : (
-        <p className="text-muted-foreground text-sm">{t('pane.noBasis')}</p>
+        <p className="text-muted-foreground text-sm">{t('grounding.scope.project')}</p>
       )}
     </section>
   )

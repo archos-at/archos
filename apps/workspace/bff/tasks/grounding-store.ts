@@ -186,7 +186,10 @@ export function newerThanSnapshot(snapshot: GroundingSnapshot, readable: Map<str
 
 const GROUNDING_HEADER = 'GRUNDLAGE v1'
 
-export function groundingBlock(snapshot: GroundingSnapshot | null, newer: readonly NewerVersion[] = []): string {
+export function groundingBlock(
+  snapshot: GroundingSnapshot | null,
+  { newer = [], filesChosen }: { newer?: readonly NewerVersion[]; filesChosen: boolean },
+): string {
   if (!snapshot || (snapshot.documents.length === 0 && snapshot.guidelines.length === 0)) return ''
   const newerById = new Map(newer.map((doc) => [doc.documentId, doc]))
   const files = snapshot.documents.map((doc) => {
@@ -206,8 +209,15 @@ export function groundingBlock(snapshot: GroundingSnapshot | null, newer: readon
   )
   return [
     `### ${GROUNDING_HEADER}`,
-    'Für diesen Lauf ist die Grundlage festgelegt. Nutze nur diese Dateien und Richtlinien,',
-    'lies keine anderen Projektdateien und nenne die Grundlage am Anfang des Ergebnisses.',
+    ...(filesChosen
+      ? [
+          'Für diesen Lauf ist die Grundlage festgelegt. Nutze nur diese Dateien und Richtlinien,',
+          'lies keine anderen Projektdateien und nenne die Grundlage am Anfang des Ergebnisses.',
+        ]
+      : [
+          'Für diesen Lauf sind die Richtlinien festgelegt, die Dateien nicht. Suche die nötigen Dateien im ganzen Projekt,',
+          'prüfe sie nur nach diesen Richtlinien und nenne die Richtlinien und die gelesenen Dateien am Anfang des Ergebnisses.',
+        ]),
     'Jeder Befund nennt seine Fundstelle in der Datei, aus der er stammt.',
     ...pinned,
     ...(files.length > 0 ? ['Dateien:', ...files] : []),

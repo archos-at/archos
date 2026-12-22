@@ -14,6 +14,7 @@ import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { useSessionRows, type SessionRow } from '../hooks/use-session-rows'
+import { useAuth } from '@/adapters/auth'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { useLayoutStore } from '../store'
 import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
@@ -118,6 +119,11 @@ export function RailChatsProvider({
   }, [mode, loadSide, projectIds])
 
   const userId = useChatStore((s) => s.currentUserId)
+  const setCurrentUser = useChatStore((s) => s.setCurrentUser)
+  const signedInId = useAuth().user?.id ?? null
+  useEffect(() => {
+    if (signedInId !== null) setCurrentUser(signedInId)
+  }, [signedInId, setCurrentUser])
   useEffect(() => {
     if (mode === 'personal') loadSide(null)
     else if (mode === 'project' && projectId) loadSide(projectId)

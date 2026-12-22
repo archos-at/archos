@@ -15,7 +15,7 @@ import {
 import { MoreHorizontal } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
 import { Button } from '@/components/ui/button'
-import { isRovingItem } from '../../hooks/use-roving-focus'
+import { isRovingItem, rovingKey, useRovingStop } from '../../hooks/use-roving-focus'
 import { documentKey, type SelectionKey } from '../../lib/selection-key'
 
 const TriggerContext = createContext<ReactNode>(null)
@@ -53,6 +53,7 @@ export function DocumentObjectMenu({
   const [live, setLive] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const { entries, dialogs, name, openByKey } = useDocumentActionMenu({ ...props, actions, live, returnsFocusToObject: true })
+  const rovingStop = useRovingStop(rovingKey('file', props.document.id))
   const selectionMenu = useContext(DocumentSelectionMenuContext)
   const manySelected = (selectionMenu?.ids.size ?? 0) > 1
   const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -82,6 +83,7 @@ export function DocumentObjectMenu({
     'aria-label': t('actions.label', { name }),
     'aria-haspopup': 'menu' as const,
     title: t('actions.menuLabel'),
+    ...rovingStop,
   }
   const icon = <MoreHorizontal className="size-4" aria-hidden />
 

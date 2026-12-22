@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useState } from 'react'
 import { ChevronDown, FileText } from 'lucide-react'
 
@@ -17,6 +17,7 @@ import type { TaskGrounding } from '@/lib/tasks/grounding'
 import { formatAbsoluteTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { basisScope } from '../../lib/basis-scope'
 import { scheduleSummary, type Cadence } from '../../lib/schedule'
 import type { WizardValues } from '../../lib/wizard-state'
 
@@ -33,6 +34,7 @@ export function ReviewStep({
   enabled,
   onEnabledChange,
   locale,
+  headingRef,
 }: {
   values: WizardValues
   grounding: TaskGrounding
@@ -46,6 +48,7 @@ export function ReviewStep({
   enabled: boolean
   onEnabledChange: (next: boolean) => void
   locale: string
+  headingRef: Ref<HTMLHeadingElement>
 }): JSX.Element {
   const t = useTranslations(jobsCopy)
   const tTasks = useTranslations(tasksCopy)
@@ -56,15 +59,17 @@ export function ReviewStep({
   const dueAtText = effectiveDueAt ? formatAbsoluteTime(effectiveDueAt.toISOString(), locale) : ''
 
   const hasBasis = grounding.documents.length + grounding.guidelines.length + hiddenDocuments > 0
-  const summary = hasBasis
-    ? skillName
-      ? t('builder.reviewSentenceBasisSkill', { skill: skillDisplayName(skillName) })
-      : t('builder.reviewSentenceBasis')
-    : cadence === 'recurring'
-      ? t('builder.reviewSentence', { cadence: rhythm.toLocaleLowerCase(locale) })
+  const summary = [
+    cadence === 'recurring'
+      ? t('builder.reviewSentence', { cadence: rhythm })
       : cadence === 'once'
         ? t('builder.reviewSentenceOnce', { dueAt: dueAtText })
-        : t('builder.reviewSentenceManual')
+        : t('builder.reviewSentenceManual'),
+    hasBasis ? tTasks(`grounding.scope.${basisScope({ ...grounding, hiddenDocuments })}`) : null,
+    skillName ? t('builder.reviewSentenceSkill', { skill: skillDisplayName(skillName) }) : null,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   const whenValue =
     cadence === 'recurring'
@@ -75,7 +80,7 @@ export function ReviewStep({
 
   return (
     <section data-testid="wizard-step-review">
-      <StepHeading title={t('builder.steps.reviewTitle')} hint={t('builder.steps.reviewHint')} />
+      <StepHeading ref={headingRef} title={t('builder.steps.reviewTitle')} hint={t('builder.steps.reviewHint')} />
 
       <p className="text-foreground text-base leading-relaxed" data-testid="wizard-review-sentence">
         {summary}

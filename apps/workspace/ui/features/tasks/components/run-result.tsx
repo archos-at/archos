@@ -21,6 +21,7 @@ import { RunBlock } from '@/features/runs/components/RunBlock'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { HiddenBasis } from './hidden-basis'
 import { useTaskRun, type RunReport } from '../hooks/use-task-run'
+import { runProblem } from '../lib/run-problem'
 import { versionsAsOf } from '../lib/grounding-diff'
 import { isActiveTask, taskResultTarget, taskThreadHref, type TaskRunView } from '../lib/task-view'
 import { RunState } from './run-state'
@@ -153,15 +154,19 @@ function ResultBody({
       </p>
     )
   } else if (isBrokenRunStatus(run.status) || run.status === 'skipped') {
+    const problem = runProblem(run)
     body = (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         <p className="text-sm" data-testid="run-result-failed">
-          {t('result.failed')}
+          {t(problem.copyKey)}
         </p>
-        {run.error && (
-          <p className={run.status === 'skipped' ? 'text-muted-foreground text-sm' : 'text-error text-sm'} data-testid="run-result-error">
-            {run.error}
-          </p>
+        {problem.technical && (
+          <details className="text-muted-foreground text-xs">
+            <summary className="cursor-pointer">{t('result.technical')}</summary>
+            <p className="mt-1 break-words" data-testid="run-result-error">
+              {problem.technical}
+            </p>
+          </details>
         )}
       </div>
     )

@@ -438,7 +438,7 @@ export function FolderCard({
     <TileShell
       interactive
       data-folder-tile=""
-      className={cn('group [contain-intrinsic-block-size:auto_64px]', selection?.checked && 'bg-selected', dropRing(drop))}
+      className={cn('group [contain-intrinsic-block-size:auto_56px] phone:[contain-intrinsic-block-size:auto_48px]', selection?.checked && 'bg-selected', dropRing(drop))}
       data-testid={`folder-card-${folder.id}`}
       data-select-key={folderKey(folder.id)}
       data-drop-over={drop.isOver ? '' : undefined}
@@ -446,17 +446,6 @@ export function FolderCard({
       {...drop.dropProps}
     >
       {selection && <SelectionMark checked={selection.checked} testId="folder-card-check" className="right-3.5 top-1/2 -translate-y-1/2" />}
-      {/* Its ⋯ left of the chevron under the pointer; on a phone, which has no pointer and no chevron, always, at the
-          sheet's end (a 44px target): the long press alone hid every folder's menu (review of 2026-11-10, finding 19). */}
-      <div
-        className="absolute right-8 top-1/2 z-[1] -translate-y-1/2 phone:right-1.5 pointer-coarse:opacity-100 md:opacity-0 md:group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        {selection ? null : (actions ?? (
-          <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />
-        ))}
-      </div>
       {/*
         THE NAME FIELD IS NEVER INSIDE THE OPEN BUTTON.
 
@@ -510,13 +499,24 @@ export function FolderCard({
           {!editing && !selection && <ChevronRight className="text-muted-foreground ml-7 size-4 shrink-0 phone:hidden" aria-hidden data-slot="folder-opens" />}
         </FileTileBody>
       </FolderCardFrame>
+      {/* Its ⋯ left of the chevron under the pointer; on a phone, which has no pointer and no chevron, always, at the
+          sheet's end (a 44px target): the long press alone hid every folder's menu (review of 2026-11-10, finding 19). */}
+      <div
+        className="absolute right-8 top-1/2 z-[1] -translate-y-1/2 phone:right-1.5 pointer-coarse:opacity-100 md:opacity-0 md:group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {selection ? null : (actions ?? (
+          <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />
+        ))}
+      </div>
     </TileShell>
   )
 }
 
 export function FolderCardSkeleton(): JSX.Element {
   return (
-    <TileShell interactive={false} data-folder-tile="" data-testid="folder-card-skeleton">
+    <TileShell interactive={false} data-folder-tile="" data-testid="folder-card-skeleton" className="[contain-intrinsic-block-size:auto_56px] phone:[contain-intrinsic-block-size:auto_48px]">
       <FileTileBody className={cn(FOLDER_SHEET, 'flex h-14 flex-1 items-center gap-3 py-2 pl-3 pr-2.5 phone:h-12')}>
         <span className={FOLDER_WELL}>
           <Folder className="size-[18px] text-muted-foreground/30" strokeWidth={1.6} aria-hidden />

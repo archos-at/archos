@@ -49,13 +49,13 @@ Opening a project (`/app/projects/{id}`) lands you in **Chat** — the project r
 
 | Section | Route | Purpose |
 |-----|-------|---------|
-| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations (the landing surface) |
+| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations. An empty one, which is what opening the project shows, lists the newest documents (marked where a colleague added them since you last wrote) and the open points, yours first |
 | **Files** | `/app/projects/{id}/files` | List, upload, and manage files |
 | **History** | `/app/projects/{id}/history` | All conversations and deep-research runs; rows reopen in chat |
 | **Jobs** | `/app/projects/{id}/jobs` | This project's scheduled prompts, and their run history (feature-flagged) |
 | **Skills** | `/app/projects/{id}/skills` | The organization's skill toolbox (feature-flagged) |
 | **Bürobibliothek** | `/app/office-shelf` | The office's org-wide shared files (feature-flagged) |
-| **Inbox** | `/app/inbox` | Mentions, shares, and operational notices (feature-flagged); opened from the bell beside your name, not a sidebar section |
+| **Inbox** | `/app/inbox` | Mentions, shares, and operational notices (feature-flagged); opened from the bell beside your name; on a phone it is a row in the menu |
 | **Overview** | `/app/projects/{id}/settings` | The project hub, last among the project's sections in the sidebar: a dashboard of tiles, among them [Similar projects](#similar-projects), with members, memory, usage, documents and similar projects as sections behind it |
 
 Every section except **Chat** shares one page header: a `{project} / {section}` breadcrumb, the section title, a one-line subtitle, and optional actions on the right. Chat is the exception — it is a full-bleed conversation surface with its own toolbar.
@@ -138,20 +138,34 @@ task and its runs say only that the basis includes a file you may not open, and
 it stays in the basis when you edit the task.
 
 There is no output choice and no skill picker. Every task you create now
-researches and files a report into the project; a task that should follow a
+writes a report, which you find on the task and in its chat; a task that should follow a
 playbook names it in the prompt with `/name`, the same way you would in a chat,
 and the model reads the name and decides. Tasks created before this keep the
 output they were saved with and keep running as what they are.
 
 The builder asks one thing per step — **Auftrag**, **Wann**, **Prüfen** — and
-the last step states in one sentence what it is about to commit to, with the
-exact text that will be fired folded underneath it.
+the last step states when the task writes its report and what it reads, with the
+request folded underneath it.
+
+**What a task reads (Grundlage).** The form says it in one sentence that follows
+your choice:
+
+| You choose | A run reads |
+|---|---|
+| nothing | the whole project, and the standards and laws |
+| files | only these files |
+| guidelines | the whole project, checked only against these guidelines |
+| files and guidelines | only these |
+
+**When a run does not start,** the task says why in plain words, for example that
+the project was paused. The technical message is folded under „Technische
+Details“.
 
 **Where a run's answer lands.** A run writes itself into the thread that
 commissioned it, as one message: its progress while it works, its report when it
 finishes, and what it tried when it broke. A standing task owns one thread and
-each firing appends to it. The report is also filed into the project as a
-document, so it survives the thread. If a run fails or is cancelled, the message
+each firing appends to it. The report stays on the task and in that thread; it
+is not filed in the Ablage. If a run fails or is cancelled, the message
 says so; the status and the sanitized error are also in the task's run history.
 
 **Following a run.** Starting a run — with **Run now** or on its schedule —

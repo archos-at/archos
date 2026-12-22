@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Folder, SquarePen } from 'lucide-react'
+import { Bell, Folder, SquarePen } from 'lucide-react'
 
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnap } from '@/components/motion'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -27,7 +27,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { pruneProjectSections, useRecordProjectSection } from '@/hooks/use-last-project-section'
 import { InboundMailWaitingBadge } from './inbound-mail-waiting-badge'
 import { useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
-import { InboxBell } from '@/features/collaboration/components'
+import { InboxBell, InboxPendingBadge } from '@/features/collaboration/components'
 import { SetupRailEntry } from './setup-entries'
 import { cn } from '@/lib/utils'
 import { SidebarBrand } from './sidebar-brand'
@@ -192,7 +192,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
       ? personalRailItems(pathname, t, chatOpen, iconRail)
       : [
           ...groups.filter((g) => g.key !== 'org').flatMap((g) => g.items),
-          ...(isMobile && sideProjectId !== null ? [projectOverviewItem(base, pathname, t)] : []),
+          ...(sideProjectId !== null ? [projectOverviewItem(base, pathname, t)] : []),
         ]
 
   const activePillId = railActivePillId(iconRail, mode)
@@ -324,6 +324,11 @@ function AppSidebarFrame(props: AppSidebarProps) {
               above the person while it reconnects or is gone, nothing (to the
               eye) while all is well. Nothing above it moves when it appears:
               the space it takes is the band's empty middle. */}
+          {isMobile && canAccessInbox && (
+            <SidebarMenu className="mb-2 gap-0.5">
+              <PhoneInboxRow pathname={pathname} label={tCollaboration('inbox.navLabel')} pillId={activePillId} />
+            </SidebarMenu>
+          )}
           <ConnectionBand appearance="rail" compact={iconRail} />
           <div className={cn('relative flex min-w-0 items-center gap-1', iconRail ? 'flex-col-reverse' : 'w-full')} data-slot="rail-person">
             <div className={cn('min-w-0', !iconRail && 'flex-1')}>
@@ -336,10 +341,10 @@ function AppSidebarFrame(props: AppSidebarProps) {
                 menuAlign="end"
                 menuSideOffset={iconRail ? 24 : 6}
                 menuMatchTrigger={!iconRail}
-                beforeChevron={canAccessInbox && !iconRail ? 'w-12' : undefined}
+                beforeChevron={canAccessInbox && !iconRail && !isMobile ? 'w-12' : undefined}
               />
             </div>
-            {canAccessInbox && (
+            {canAccessInbox && !isMobile && (
               <InboxBell
                 compact={iconRail}
                 tourAnchor={TOUR_ANCHORS.inbox}
@@ -365,6 +370,21 @@ function AppSidebarFrame(props: AppSidebarProps) {
 }
 
 
+function PhoneInboxRow({ pathname, label, pillId }: { pathname: string; label: string; pillId: string }): React.JSX.Element {
+  return (
+    <RailNavItem
+      icon={Bell}
+      href="/app/inbox"
+      active={pathname === '/app/inbox' || pathname.startsWith('/app/inbox/')}
+      label={label}
+      badge={<InboxPendingBadge />}
+      tooltip={false}
+      pillId={pillId}
+      tourAnchor={TOUR_ANCHORS.inbox}
+    />
+  )
+}
+
 function ProjectRecorder({ projectId }: { projectId: string }): null {
   useRecordProjectSection(projectId)
   useRecordRecentProject(projectId)
@@ -373,7 +393,6 @@ function ProjectRecorder({ projectId }: { projectId: string }): null {
 
 const UNDER_OVERVIEW: readonly string[] = ['settings', 'setup', 'intake']
 
-/** The desktop reaches the project's overview through the project selector; the drawer lists it, as the phone's tab did. */
 function projectOverviewItem(base: string, pathname: string, t: (key: string) => string): RailItemModel {
   return {
     key: 'settings',
@@ -410,6 +429,7 @@ export function RailNavItem({
   label,
   waitingCount = null,
   waitingMore = false,
+  badge,
   tooltip,
   shortcutKey,
   pillId,
@@ -422,6 +442,7 @@ export function RailNavItem({
   label: string
   waitingCount?: number | null
   waitingMore?: boolean
+  badge?: React.ReactNode
   tooltip: boolean
   shortcutKey?: string
   pillId: string
@@ -461,6 +482,7 @@ export function RailNavItem({
           >
             {label}
           </span>
+          {badge && <span className="relative ml-auto">{badge}</span>}
           <InboundMailWaitingBadge
             count={waitingCount}
             more={waitingMore}

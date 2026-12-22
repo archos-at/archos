@@ -22,7 +22,7 @@ import { BentoCell, BentoGrid, BentoTile, type BentoSpan } from '@/components/ui
 import { Button } from '@/components/ui/button'
 import { ProjectStatusMark } from '@/components/projects/project-status'
 import type { ProjectRecordView } from '@/lib/projects/project-record-types'
-import type { IntakeStatus } from '@/lib/project-intake/types'
+import type { IntakeCounts, IntakeStatus } from '@/lib/project-intake/types'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { projectsCopy } from '@/i18n/namespaces/projects'
@@ -51,8 +51,8 @@ export interface ProjectOverviewAccess {
 
 export interface OverviewSetupProgress {
   status: IntakeStatus
+  counts: IntakeCounts | null
   openQuestions: number
-  suggested: number
 }
 
 export interface ProjectOverviewProps {
@@ -130,10 +130,10 @@ export function ProjectOverview({
   )
 }
 
-export function setupOpenNote({ status, openQuestions, suggested }: OverviewSetupProgress, tSetup: Translator): string | undefined {
+export function setupOpenNote({ status, counts, openQuestions }: OverviewSetupProgress, tSetup: Translator): string | undefined {
   if (status === 'reading') return tSetup('overview.reading')
   if (openQuestions > 0) return tSetup('overview.questions', { count: openQuestions })
-  return suggested > 0 ? tSetup('overview.review') : undefined
+  return counts && counts.suggested > 0 ? tSetup('overview.review') : undefined
 }
 
 function HeroTile({

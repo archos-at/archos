@@ -37,6 +37,7 @@ export type SessionsSlice = {
   linkAsks: Record<string, LinkAsk>
 
   pendingMessagesFor: string | null
+  draftsStarted: number
 
   setPendingMessagesFor: (conversationId: string | null) => void
 
@@ -139,6 +140,7 @@ export const initialSessionsState = {
   serverSides: {} as Record<string, ServerSideListing>,
   linkAsks: {} as Record<string, LinkAsk>,
   pendingMessagesFor: null as string | null,
+  draftsStarted: 0,
 }
 
 export const createSessionsSlice: StateCreator<

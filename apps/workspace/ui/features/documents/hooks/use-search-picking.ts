@@ -78,6 +78,7 @@ export function useSearchPicking({ state, changes, searchFiles, levelFiles, sele
   const mayChange = canManage && (searching ? asked.some(mayChangeKey) : writableHere)
   return {
     searching,
+    hitFiles: hits.files,
     pickable,
     mayChange,
     moveItems,

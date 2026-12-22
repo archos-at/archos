@@ -1,5 +1,9 @@
 'use client'
 
+import { typing } from '../lib/typing-target'
+import { coverPageBehind } from '../lib/cover-page'
+import { pagesTakeKey, stepOfKey, type StepDirection } from '../lib/step-key'
+import { findRovingItem, rovingKey } from '../hooks/use-roving-focus'
 import type { CSSProperties, JSX } from 'react'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
@@ -14,6 +18,7 @@ import { useSettlingRefresh } from '../hooks/use-settling-refresh'
 import type { DocumentScope } from './document-actions'
 import { isCitableStatus, isSettlingStatus } from './document-status'
 import { DocumentView } from './document-view/document-view'
+import { previewStepsOf } from './preview-steps'
 import { MarkLinkRelease } from './mark-link-release'
 import { fileItemFromStatus } from '../lib/document-question'
 import { refreshedFileFields } from '../lib/file-item'
@@ -54,7 +59,9 @@ export function FilePreviewHost({
   const handoff = useFilePreviewStore((state) => state.handoff)
   const endHandoff = useFilePreviewStore((state) => state.endHandoff)
   const patchFile = useFilePreviewStore((state) => state.patchFile)
+  const walk = useFilePreviewStore((state) => state.walk)
   const fileId = file?.id ?? null
+  const steps = useMemo(() => previewStepsOf(walk, fileId), [walk, fileId])
   const fileStatus = file?.status ?? null
   const fileSummary = file?.summary ?? null
   const [metadataGrace, setMetadataGrace] = useState<{ id: string; left: number } | null>(null)
@@ -97,6 +104,19 @@ export function FilePreviewHost({
     const active = document.activeElement
     openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
     panelRef.current?.focus()
+  }, [chromeVisible, overlay])
+
+  const onPage = chromeVisible && !peeking
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    const main = document.getElementById('main-content')
+    if (!onPage || !panel || !main) return
+    return coverPageBehind(panel, main)
+  }, [onPage])
+
+  const fillsScreen = onPage && isMobile
+  useEffect(() => {
+    if (!fillsScreen) return
     const onKey = (event: KeyboardEvent) => {
       const layer = event.target instanceof Element ? event.target.closest('[role="dialog"], [role="alertdialog"]') : null
       if (layer && layer !== panelRef.current) return
@@ -126,11 +146,35 @@ export function FilePreviewHost({
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [chromeVisible, overlay])
+  }, [fillsScreen])
+
+  const steppedBy = useRef<StepDirection | null>(null)
+  const step = useCallback(
+    (direction: StepDirection): boolean => {
+      const go = steps?.[direction]
+      if (!go) return false
+      steppedBy.current = panelRef.current?.querySelector(`[data-step="${direction}"]`) === document.activeElement ? direction : null
+      go()
+      return true
+    },
+    [steps]
+  )
+  const lastShown = useRef<string | null>(null)
+  useEffect(() => {
+    if (!onPage) return
+    const stepped = lastShown.current !== null && lastShown.current !== fileId
+    lastShown.current = fileId
+    const panel = panelRef.current
+    if (!stepped || !panel || panel.contains(document.activeElement)) return
+    const button = steppedBy.current && panel.querySelector<HTMLElement>(`[data-step="${steppedBy.current}"]:not([disabled])`)
+    ;(button || panel).focus()
+  }, [onPage, fileId])
 
   useEffect(() => {
     if (chromeVisible) return
-    const opener = openerRef.current
+    const shown = lastShown.current
+    lastShown.current = null
+    const opener = (shown && findRovingItem(rovingKey('file', shown))) || openerRef.current
     if (opener?.isConnected) opener.focus()
   }, [chromeVisible])
 
@@ -174,7 +218,6 @@ export function FilePreviewHost({
   if (!file) return null
 
   const name = documentDisplayName(file)
-  const onPage = !parked && !peeking
   const closePage = mode === 'expanded' && !carrying ? peek : close
   const placeLabel = onChat ? tNav('sections.chat') : placeLabelOf(context.scope ?? 'files', tNav)
 
@@ -182,7 +225,7 @@ export function FilePreviewHost({
     <div
       ref={panelRef}
       role={parked ? undefined : peeking ? 'complementary' : 'dialog'}
-      aria-modal={onPage ? true : undefined}
+      aria-modal={fillsScreen || undefined}
       aria-label={parked ? undefined : t('preview.dialogLabel', { name })}
       aria-hidden={parked || undefined}
       tabIndex={parked ? undefined : -1}
@@ -196,7 +239,20 @@ export function FilePreviewHost({
               event.stopPropagation()
               dismissPeek(hide)
             }
-          : undefined
+          : onPage
+            ? (event) => {
+                const direction = steps && stepOfKey(event)
+                if (direction) {
+                  if (!pagesTakeKey(event) && !step(direction)) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  return
+                }
+                if (event.key !== 'Escape' || event.defaultPrevented || typing(event.target)) return
+                event.stopPropagation()
+                closePage()
+              }
+            : undefined
       }
       className={cn(
         'flex flex-col overflow-hidden outline-none',
@@ -211,8 +267,15 @@ export function FilePreviewHost({
       )}
       style={parked || (peeking && !inSplit) ? { width: peekWidth } : onPage ? pageBox : undefined}
     >
+      {onPage && steps?.total && (
+        <span className="sr-only" aria-live="polite" data-testid="file-preview-position">
+          {name}. {t('preview.filePosition', { position: steps.position, total: steps.total })}
+        </span>
+      )}
       <DocumentView
         file={file}
+        steps={onPage && steps ? steps : undefined}
+        onStep={step}
         visible={!parked}
         placement={peeking ? 'beside' : 'page'}
         placeLabel={onPage ? placeLabel : undefined}

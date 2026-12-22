@@ -45,7 +45,7 @@ the setup lands on it on any device; `?setup=resume` opens there, and with no
 step kept yet the setup picks one from its state (`defaultSetupStep`). While
 the setup is unfinished, two entry points reopen it: a compact „Einrichtung ·
 N von 5" with a thin bar in the project sidebar, and a card above the chat's
-composer on its start screen („Einrichtung pausiert bei Rückfragen · 3
+composer on its start screen („Einrichtung: Rückfragen“, darunter „Schritt 4 von 5 · 3
 Rückfragen offen", the documents read while some are unread). Both read one
 store the sheet publishes into (`components/shell/setup-progress.ts`; the
 entries are `components/shell/setup-entries.tsx`), and both go once the

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { NextStep, NextStepProvider, useNextStep, type CardComponentProps } from 'nextstepjs'
 import { useReducedMotion } from 'motion/react'
 
@@ -108,7 +108,8 @@ function ProductTourRunner({
     router.push(TOUR_HOME)
   }, [here, router, startHere])
 
-  const autoStart = here !== null && eligible[here] && !isSetupPage(pathname)
+  const search = useSearchParams()?.toString() ?? ''
+  const autoStart = here !== null && eligible[here] && !isSetupPage(pathname, search)
   React.useEffect(() => {
     const replay = pendingReplayRef.current
     if (replay && replay === here) {

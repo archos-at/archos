@@ -14,6 +14,7 @@ import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
+import { RUN_REFUSED_BECAUSE } from '@/lib/tasks/run-refusals'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { submitBackgroundRun } from './background-run'
 import { resolveRunContext } from './run-context'
@@ -291,7 +292,7 @@ export async function submitAgentRun(spec: AgentRunSpec): Promise<SubmittedAgent
   const subject = { organizationId, projectId, userId }
   const conversationId = spec.conversationId
   const session = await resolvePinnedRequesterSession({ userId, email: spec.ownerEmail, organizationId })
-  if (!session) throw new JobSubmitSkippedError('The requester is no longer a member of the organization', null)
+  if (!session) throw new JobSubmitSkippedError(RUN_REFUSED_BECAUSE.requesterLeft, null)
   const context = await resolveRunContext(subject, spec.prompt, { kind: 'run', session, conversationId })
 
   const { jobId, queued } = await submitBackgroundRun({
@@ -341,9 +342,10 @@ export async function fireJob(
 
   try {
     if (!pinned) basis = await currentBasis(definition)
+    const filesChosen = pinned?.filesChosen ?? (definition.plan.grounding?.documents.length ?? 0) > 0
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const firePrompt = [fired, groundingBlock(basis, pinned?.newer), decisions]
+    const firePrompt = [fired, groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
       .filter(Boolean)
       .join('\n\n')
     const thread = await createTaskThread(definition)
@@ -500,7 +502,7 @@ export async function fireScheduledJob(
     await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
       status: 'skipped',
       backendJobId: null,
-      error: 'Automation disabled for organization',
+      error: RUN_REFUSED_BECAUSE.automationOff,
       conversationId: null,
     })
     return { fired: false, reason: 'feature-disabled' }

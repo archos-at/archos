@@ -17,6 +17,7 @@ import { formatDate } from '@/lib/format'
 import type { GroundingDocument, GroundingGuideline, TaskGrounding } from '@/lib/tasks/grounding'
 import type { TemplateGuidelineNeed } from '@/lib/task-templates/wire'
 import { FilterChip } from '@/components/ui/filter-chip'
+import { basisScope } from '../lib/basis-scope'
 import {
   searchDocuments,
   searchNorms,
@@ -71,6 +72,9 @@ export function GroundingBlock({
     })
   }, [suggestedGuidelines, value.guidelines])
 
+  const incomplete =
+    value.documents.length < minDocuments || (guidelineNeed === 'required' && value.guidelines.length === 0)
+
   const removeDocument = (documentId: string) =>
     onChange({ ...value, documents: value.documents.filter((doc) => doc.documentId !== documentId) })
   const toggleGuideline = (guideline: GroundingGuideline) => {
@@ -90,8 +94,13 @@ export function GroundingBlock({
         <span className="bg-sheet text-meta rounded-full px-2 py-0.5 font-medium shadow-press">
           {t('grounding.badge')}
         </span>
-        <span className="text-meta text-muted-foreground ml-auto">{t('grounding.onlyThis')}</span>
       </legend>
+
+      {!incomplete && (
+        <p role="status" className="text-meta text-muted-foreground clear-both" data-testid="grounding-scope">
+          {t(`grounding.scope.${basisScope({ ...value, hiddenDocuments })}`)}
+        </p>
+      )}
 
       <div className="clear-both flex flex-col gap-1.5">
         <span className="text-meta text-foreground font-medium">{t('grounding.documents')}</span>

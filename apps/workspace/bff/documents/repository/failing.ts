@@ -9,7 +9,9 @@ import { publishShelfChanged } from '../shelf-live'
 import { readingFailureFactsOf, type ReadingFailure } from '../reading-failure'
 import { statusAccepts } from './mutations'
 
-const ALREADY_WITHOUT_FILE = sql`(${documents.status} = 'failed' AND ${documents.errorMessage} = 'bytes_missing' AND ${documents.ingestRetryable} IS FALSE)`
+const { status, errorMessage, ingestRetryable } = documents
+
+const ALREADY_WITHOUT_FILE = sql`(${status} = 'failed' AND ${errorMessage} IS NOT DISTINCT FROM 'bytes_missing' AND ${ingestRetryable} IS FALSE)`
 
 const BACKGROUND_JOB = sql`${documents.metadata} ->> 'bffJobId'`
 

@@ -123,6 +123,7 @@ export const files = {
   preview: {
     previousFile: 'Previous file',
     nextFile: 'Next file',
+    filePosition: 'File {position} of {total}',
     closePreview: 'Close preview',
     expandPreview: 'Open large preview',
     loadFailed: "Preview couldn't be loaded. You can still download the file below.",
@@ -484,8 +485,14 @@ export const files = {
     showInFolderAt: 'Show in folder: {place}',
     searchCount: '{count, plural, one {# match} other {# matches}}',
     noDocumentsTitle: 'No documents yet',
-    noDocumentsDescription:
-      'Upload your project’s documents: drawings, official notices, expert reports. {productName} reads them and cites them instead of answering from generic guidance.',
+    noDocumentsDescription: {
+      project:
+        'Upload your project’s documents: drawings, official notices, expert reports. {productName} reads them and cites them instead of answering from generic guidance.',
+      office:
+        'Upload what applies to every project: standards, templates, standard details, office rules. Everyone in the office finds them here, and {productName} cites them in every project.',
+      personal:
+        'Upload what only you need: notes, drafts, reference works. Only you see these files, and {productName} cites them in your personal chats.',
+    },
     searchPlaceholder: 'Search…',
     searchPlaceholderProject: 'Search the project’s documents …',
     searchPlaceholderOffice: 'Search the office library …',
@@ -531,6 +538,7 @@ export const files = {
     creating: 'Creating folder…',
     renamed: 'The folder is now called “{name}”.',
     moveUndo: 'Undo',
+    movedBackHere: '“{name}” is back where it was.',
     movedBack: '“{name}” is back in “{folder}”.',
     moveRefusedReadOnly: 'Nothing was moved: you may only read one of the two folders.',
     moveRefusedGone: 'Nothing was moved: that folder no longer exists.',
@@ -884,7 +892,9 @@ export const files = {
     open: 'Open',
   },
   list: {
+    indexNamed: 'Index {index}',
     columns: {
+      index: 'Index',
       relevance: 'Relevance',
       name: 'Name',
       status: 'Status',

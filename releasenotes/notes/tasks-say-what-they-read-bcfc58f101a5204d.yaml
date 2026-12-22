@@ -1,0 +1,18 @@
+---
+# area: tasks
+# date: 2026-12-22
+improvements:
+  - >
+    The form for a task now says in one sentence what it reads, when it runs
+    and where you find the report, and a run that could not start says why in
+    plain words.
+  - >
+    The task form, folding the sidebar and renaming a chat now work with the
+    keyboard without losing your place.
+fixes:
+  - >
+    A task with a guideline but no files now searches the whole project, as the
+    form always promised.
+  - >
+    Arrow keys on the switch between Persönlich and Projekt no longer take you
+    to another page; Enter opens a side.

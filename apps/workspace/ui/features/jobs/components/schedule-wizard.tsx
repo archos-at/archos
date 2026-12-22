@@ -46,6 +46,7 @@ import {
 } from '../lib/schedule'
 import type { ScheduleDraft } from '../lib/schedule-draft'
 import { suggestName } from '../lib/suggest-job-name'
+import { basisScope } from '../lib/basis-scope'
 import { SCHEDULE_STEP, STEP_KEYS, type StepKey, type WizardValues } from '../lib/wizard-state'
 import { ReviewStep } from './schedule-wizard/review-step'
 import { ScheduleStep } from './schedule-wizard/schedule-step'
@@ -263,6 +264,8 @@ export function ScheduleWizard({
   const steps = STEP_KEYS.map((key) => ({ key, label: t(`builder.steps.${key}`) }))
   const step: StepKey = STEP_KEYS[stepIndex]
   const stepFrameRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => headingRef.current?.focus(), [step])
   useSwapFade(stepFrameRef, step)
   useHeightGlide(stepFrameRef, step)
 
@@ -333,7 +336,7 @@ export function ScheduleWizard({
             reached from the form it belongs to. */}
         {step === 'task' && (
           <section data-testid="wizard-step-task">
-            <StepHeading title={t('builder.steps.taskTitle')} hint={t('builder.steps.taskHint')} />
+            <StepHeading ref={headingRef} title={t('builder.steps.taskTitle')} hint={t('builder.steps.taskHint')} />
             {/* The prompt is the only required answer in the whole wizard, so
                 it gets the page: eight rows, first, and nothing above it to
                 read past.
@@ -402,6 +405,7 @@ export function ScheduleWizard({
               />
             </div>
 
+            {basisScope({ ...grounding, hiddenDocuments }) === 'project' && !groundingBlocked && (
             <Advanced
               label={t('builder.advancedSources')}
               summary={
@@ -467,6 +471,7 @@ export function ScheduleWizard({
           )}
         </div>
             </Advanced>
+            )}
           </section>
         )}
 
@@ -505,6 +510,7 @@ export function ScheduleWizard({
             effectiveCron={effectiveCron}
             error={scheduleError}
             locale={locale}
+            headingRef={headingRef}
           />
         )}
 
@@ -524,6 +530,7 @@ export function ScheduleWizard({
                 enabled={enabled}
                 onEnabledChange={setEnabled}
                 locale={locale}
+                headingRef={headingRef}
               />
             )}
           </form.Subscribe>

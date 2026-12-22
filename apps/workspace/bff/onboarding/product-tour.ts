@@ -1,3 +1,5 @@
+import { SETUP_PARAM } from '@/lib/project-intake/types'
+
 export type TourId = 'welcome' | 'project'
 
 export const TOUR_QUERY_PARAM = 'tour'
@@ -130,8 +132,8 @@ export function tourForPath(pathname: string): TourId | null {
   return null
 }
 
-export function isSetupPage(pathname: string): boolean {
-  return /^\/app\/projects\/[^/]+\/intake(\/|$)/.test(pathname)
+export function isSetupPage(pathname: string, search = ''): boolean {
+  return /^\/app\/projects\/[^/]+\/intake(\/|$)/.test(pathname) || new URLSearchParams(search).has(SETUP_PARAM)
 }
 
 export const TOUR_SEEN_KEYS = {

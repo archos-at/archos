@@ -930,7 +930,8 @@ mechanism, and the one that cannot lie about who chose.
 Three things fell away with the fence. `features/jobs/lib/fire-prompt-preview.ts`,
 the byte-identical client mirror, existed because what was submitted differed
 from what was typed; now it does not, so the builder's "what the agent
-receives" pane shows the trimmed prompt directly. `GET /api/skills/attachable`
+receives" pane shows the trimmed prompt directly (the basis and the decisions on
+earlier runs are added when it fires, and the pane says so). `GET /api/skills/attachable`
 and `listAttachableSkills` fed the picker and have no caller. And the 48000-char
 `input` ceiling is no longer sized for a composed result — the BFF's 8000-char
 `prompt` cap is the binding one.
@@ -1267,8 +1268,13 @@ opening `skill-editor-dialog.tsx` with the section's holder.
   A task opens as a page with the result of its latest run at the top
   (`features/tasks/components/task-page.tsx`).
   A scheduled task is paused from its „Mehr“ menu. The wizard replaces the list while creating or
-  editing one — four steps, one required decision each, with the next real fire
-  times on the timing step. `app/app/projects/[id]/jobs` still redirects here.
+  editing one — three steps (Aufgabe, Wann, Prüfen), with the next real fire
+  times on the timing step. What a run may read is said by one function,
+  `basisScope` (`features/jobs/lib/basis-scope.ts`), on the form, the last step
+  and the task's page: nothing chosen reads the whole project, files narrow it
+  to those files, and guidelines alone keep the whole project and narrow only
+  what it is checked against. `groundingBlock` (`bff/tasks/grounding-store.ts`)
+  tells the run the same. `app/app/projects/[id]/jobs` still redirects here.
   Managed with `project:skills:manage`.
 
 **The platform's own skills are written in Platform → Skills** (ADR-0206),
