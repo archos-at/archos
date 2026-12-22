@@ -134,6 +134,7 @@ describe('useSessionUrl', () => {
       const runChat = conversation({ id: 'run-chat', jobId: 'task-1' })
       mockChatStore.currentUserId = 'user-1'
       mockChatStore.conversations = [runChat]
+      mockChatStore.serverConversationsLoaded = false
       mockSearchParams = new URLSearchParams('session=run-chat')
 
       const { result, rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
