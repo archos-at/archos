@@ -101,8 +101,8 @@ def check_budget(path: str, size: int) -> list[str]:
 
 def check_one_guide(files: set[str]) -> list[str]:
     return [
-        f"{path}: a guide beside the root one. Agents with the folder guides scored lower than with {GUIDE} alone "
-        "(#2898): make the rule a test, a type or a lint, or say it at the code it is about."
+        f"{path}: a guide beside the root one. Agents with folder guides scored lower than with {GUIDE} alone: "
+        "make the rule a test, a type or a lint, or say it at the code it is about."
         for path in sorted(files)
         if PurePosixPath(path).name == GUIDE and path != GUIDE
     ]
