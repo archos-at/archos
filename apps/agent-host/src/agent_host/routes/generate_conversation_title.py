@@ -23,9 +23,8 @@ _MAX_TITLE_CHARS = 80
 _MAX_COMPLETION_TOKENS = 300
 
 SYSTEM_PROMPT = (
-    "You name chat conversations for an Austrian building-code (OIB Richtlinien) "
-    "compliance assistant. Given the opening messages of a conversation, produce "
-    "a SHORT, specific title describing what the inquiry was about — like the "
+    "You name chat conversations in an architecture office's workspace. Given the opening "
+    "messages of a conversation, produce a SHORT, specific title describing what the inquiry was about — like the "
     "auto-generated titles in ChatGPT. Rules for the title: 3 to 6 words, no "
     "trailing punctuation, no surrounding quotes, no markdown, Title Case is not "
     "required. Then choose 0 to 3 topic tags STRICTLY from the provided list that "
@@ -45,6 +44,13 @@ def _build_transcript(messages: list, locale_name: str) -> str:
         role = "User" if message.role == "user" else "Assistant"
         lines.append(f"{role}: {content}")
     return "\n\n".join(lines)
+
+
+def _title_request(fallback_language: str, allowed_tags: str, transcript: str) -> str:
+    return (
+        f"Write the title in the language the user writes in; if that is unclear, in {fallback_language}.\n"
+        f"Allowed tags: {allowed_tags}\n\nConversation:\n{transcript}"
+    )
 
 
 def _parse_llm_json(raw: str | None) -> tuple[str, list[str]]:
@@ -97,7 +103,7 @@ def add_generate_conversation_title_routes(router: APIRouter) -> None:
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {cred.api_key}"}
 
         allowed_line = ", ".join(allowed) if allowed else "(none — return an empty tags list)"
-        user_content = f"Write the title in {language}.\nAllowed tags: {allowed_line}\n\nConversation:\n{transcript}"
+        user_content = _title_request(language, allowed_line, transcript)
 
         payload = cred.request_body(
             {

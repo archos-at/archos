@@ -195,6 +195,7 @@ function ShelfListing({
     filteredFiles,
     levelFiles,
     summaryTallies,
+    topLevelOccupied,
     folderStats,
     briefSurface,
     filterEmptyNotice,
@@ -235,7 +236,7 @@ function ShelfListing({
       />
     ) : undefined
 
-  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null))
+  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
 
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({

@@ -1,0 +1,6 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    “Try again” after a failed answer no longer repeats your question in the chat, and the line breaks you type stay where you put them.

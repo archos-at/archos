@@ -35,6 +35,7 @@ import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
 import type { FileShelf } from '../lib/file-shelf'
+import { NewFolderControl } from './folder-controls'
 import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
@@ -327,7 +328,16 @@ export function FileBrowserPane({
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}
           description={t(`browser.noDocumentsDescription.${shelfSource}`)}
-          action={uploadControl}
+          action={
+            folderNav && !folderNav.readOnly && writableHere ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {uploadControl}
+                <NewFolderControl currentFolderId={currentFolderId} onCreateFolder={folderNav.onCreateFolder} />
+              </div>
+            ) : (
+              uploadControl
+            )
+          }
         />
       </div>
     )
