@@ -27,6 +27,11 @@ DRAWN_FIELDS = frozenset(
         "boundaryMethod",
         "name",
         "numberStr",
+        "zCoordinate",
+        "height",
+        "sillHeight",
+        "thickness",
+        "offsetFromTop",
     }
 )
 

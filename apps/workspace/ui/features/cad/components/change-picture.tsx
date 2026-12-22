@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type JSX } from 'react'
+import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -15,7 +15,9 @@ import { summarize } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import type { PlanShape, StoryPlan as Plan } from '../lib/plan-shapes'
-import { StoryPlan, type PlanElement, type PlanTone } from './story-plan'
+import type { PlanTone } from '../lib/plan-tones'
+import type { PlanElement } from './plan-presses'
+import { StoryPicture, type StoryView } from './story-picture'
 import { WallLayers } from './wall-layers'
 
 type Change = 'changes' | 'removed' | 'added'
@@ -30,14 +32,18 @@ function changeOf(shape: PlanShape, row: CadChangeRow | undefined): Change {
 export function ChangePicture({
   change,
   selection,
+  action,
 }: {
   change: ChangeOnCard
   selection?: ChangeSelection
+  /** Beside the plan, to see the same in the CAD program. */
+  action?: ReactNode
 }): JSX.Element | null {
   const { plans, composites, revertedBy } = decisionOf(change)
   const rows = selection?.kept ?? change.changes
   const layers = useMemo(() => layerChange(rows, composites), [rows, composites])
   const [chosen, setChosen] = useState(0)
+  const [view, setView] = useState<StoryView | null>(null)
   const plan = plans[chosen] ?? plans[0]
   if (!plan && !layers) return null
   return (
@@ -45,7 +51,17 @@ export function ChangePicture({
       {plans.length > 1 && (
         <Stories plans={plans} rows={rows} chosen={plans.indexOf(plan)} onChoose={setChosen} />
       )}
-      {plan && <ChangePlan key={plan.story} change={change} plan={plan} selection={selection} />}
+      {plan && (
+        <ChangePlan
+          key={plan.story}
+          change={change}
+          plan={plan}
+          selection={selection}
+          view={view}
+          onView={setView}
+          action={action}
+        />
+      )}
       {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} />}
     </div>
   )
@@ -91,10 +107,16 @@ function ChangePlan({
   change,
   plan,
   selection,
+  view,
+  onView,
+  action,
 }: {
   change: ChangeOnCard
   plan: Plan
   selection?: ChangeSelection
+  view: StoryView | null
+  onView: (view: StoryView) => void
+  action?: ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
@@ -159,7 +181,10 @@ function ChangePlan({
   }
 
   return (
-    <StoryPlan
+    <StoryPicture
+        view={view}
+        onView={onView}
+        action={action}
         plan={plan}
         label={words.plan(plan)}
         toneOf={toneOf}
@@ -225,7 +250,7 @@ function ChangePlan({
           )}
           </>
         )}
-      </StoryPlan>
+      </StoryPicture>
   )
 }
 

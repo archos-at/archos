@@ -16,6 +16,7 @@ export function HighlightToggle({
   onToggle,
   dataAttr,
   state,
+  label,
 }: {
   active: boolean
   problem: CadProblem | null
@@ -23,6 +24,7 @@ export function HighlightToggle({
   onToggle: () => void
   dataAttr: string
   state?: string
+  label?: string
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const Icon = active ? X : Focus
@@ -38,7 +40,7 @@ export function HighlightToggle({
         data-attr={press.attr}
       >
         <Icon aria-hidden />
-        {t(active ? 'shown.end' : 'shown.show')}
+        {active ? t('shown.end') : (label ?? t('shown.show'))}
       </Button>
       <p
         role="status"

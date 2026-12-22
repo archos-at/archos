@@ -469,7 +469,9 @@
                 ]
               ],
               "closed": true,
-              "role": "context"
+              "role": "context",
+              "base": 0,
+              "height": 2.8
             },
             {
               "guid": "A1B2C3D4-0000-4000-8000-000000000001",
@@ -493,7 +495,36 @@
                 ]
               ],
               "closed": true,
-              "role": "changed"
+              "role": "changed",
+              "base": 0,
+              "height": 2.1
+            }
+          ],
+          "height": 3,
+          "below": [
+            {
+              "base": -3,
+              "height": 3,
+              "outlines": [
+                [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    4,
+                    0
+                  ],
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    0,
+                    5
+                  ]
+                ]
+              ]
             }
           ]
         },
@@ -649,7 +680,9 @@
                 ]
               ],
               "closed": true,
-              "role": "changed"
+              "role": "changed",
+              "base": 0,
+              "height": 2.8
             }
           ]
         }
