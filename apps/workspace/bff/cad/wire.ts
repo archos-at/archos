@@ -226,6 +226,10 @@ export const cadShowInputSchema = z.strictObject({
     .default([])
     .describe('Elements by colour. `highlight` paints them and dims the rest, `select` selects them all, `clear` needs none.'),
   zoom: z.boolean().default(true),
+  window: z
+    .enum(['current', 'plan', '3d'])
+    .optional()
+    .describe('Where to show them: `current` (default) the window the person looks at, `plan` the floor plan of their story, `3d` the 3D window.'),
 })
 export type CadShowInput = z.infer<typeof cadShowInputSchema>
 

@@ -428,4 +428,22 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(await shown()).toEqual({ elements: 56, showing: false, plan: null })
     await expect(showing.showInModel(ANNA, projectId, { ...clear, again: randomUUID() })).rejects.toMatchObject({ status: 404 })
   })
+
+  it('shows in the open window where the connector does not know the choice of one yet', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
+    const inputs: unknown[] = []
+    const older = async (): Promise<void> => {
+      const refusal: CadResult = { outcome: 'failed', error: { code: 'invalid', message: 'window: Extra inputs are not permitted', changed: 'none' } }
+      inputs.push((await machine.work(() => refusal)).input)
+      inputs.push((await machine.work(() => completed({ shown: 1, notFound: [] }))).input)
+    }
+    const [told] = await Promise.all([
+      showing.showInModel(ANNA, projectId, { mode: 'highlight', groups, zoom: true, window: '3d' }),
+      older(),
+    ])
+    expect(told).toEqual({ shown: 1, notFound: [] })
+    expect(inputs).toEqual([{ mode: 'highlight', groups, zoom: true, window: '3d' }, { mode: 'highlight', groups, zoom: true }])
+  })
 })

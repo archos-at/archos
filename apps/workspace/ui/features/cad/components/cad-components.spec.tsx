@@ -8,6 +8,7 @@ import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import type { CadChangeRow, CadModelView } from '@/lib/cad/wire'
 import { CadClientProvider } from '../hooks/client-context'
+import { useChangeSelection } from '../hooks/use-change-selection'
 import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
@@ -71,6 +72,10 @@ const Opened = (props: ChangeBodyProps) => {
   )
 }
 
+const Chosen = ({ change: chosen }: { change: ChangeOnCard }) => (
+  <ChangeBody change={chosen} selection={useChangeSelection(chosen.id, chosen)} />
+)
+
 const draw = (children: ReactNode, own: CadClient = client()) =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
@@ -116,6 +121,30 @@ describe('a change', () => {
     expect(await screen.findByText('In Archicad hervorgehoben')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Aufheben' }))
     await waitFor(() => expect(vi.mocked(own.show).mock.calls[1][1]).toMatchObject({ mode: 'clear' }))
+  })
+
+  it('opens the 3D window for a change with a plan, and says so when nothing of it is visible there', async () => {
+    const own = client({ show: vi.fn(() => Promise.resolve({ shown: 0, notFound: 0 })) })
+    const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const }
+    const plan = { story: 1, storyName: '1. OG', shapes: [wall] }
+    draw(<Opened change={change({ picture: { plan, plans: [plan], composites: {} } })} />, own)
+    expect(screen.queryByRole('radio', { name: '3D' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
+    await waitFor(() => expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ window: '3d', zoom: true }))
+    expect(await screen.findByText('In Archicad gerade ausgeblendet')).toBeTruthy()
+  })
+
+  it('takes a wall out and back in on the story in space, and keeps that in the plan', () => {
+    const wall = (guid: string, y: number) => ({
+      guid, type: 'Wall', closed: true, role: 'changed' as const, base: 0, height: 2.8,
+      points: [[0, y], [4, y], [4, y + 0.4], [0, y + 0.4]] as [number, number][],
+    })
+    const plan = { story: 1, storyName: '1. OG', shapes: [wall('guid-1', 0), wall('guid-2', 5), wall('guid-3', 10)] }
+    draw(<Chosen change={change({ picture: { plan, plans: [plan], composites: {} } })} />)
+    expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="changes"]')).toHaveLength(3)
+    fireEvent.click(screen.getAllByRole('checkbox', { name: /IW-2/ })[0])
+    expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="stays"]')).toHaveLength(1)
+    expect(screen.getAllByRole('checkbox', { name: /IW-2/ })[0].getAttribute('aria-checked')).toBe('false')
   })
 
   it('does not offer to show an element it has already deleted', () => {

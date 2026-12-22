@@ -1,58 +1,19 @@
 'use client'
 
-import {
-  useMemo,
-  useRef,
-  useState,
-  type JSX,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  type ReactNode,
-} from 'react'
+import { useCallback, useMemo, useState, type JSX, type ReactNode } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
 import { anchorsOf, LINE, placeLabels, sameElement } from '../lib/plan-labels'
-import {
-  aroundTheStory,
-  boxOf,
-  distanceTo,
-  frameOf,
-  joinCorners,
-  pathOf,
-  type Frame,
-  type PlanShape,
-  type Point,
-  type StoryPlan as Plan,
-} from '../lib/plan-shapes'
-
-export type PlanTone = 'changes' | 'unlike' | 'stays' | 'conflict' | 'done' | 'removed' | 'added' | 'quiet'
-
-const INK: Record<PlanTone, string> = {
-  changes: 'text-info',
-  unlike: 'text-info',
-  stays: 'text-muted-foreground',
-  conflict: 'text-warning',
-  done: 'text-success',
-  removed: 'text-(--data-series-4)',
-  added: 'text-(--data-series-8)',
-  quiet: 'text-muted-foreground',
-}
+import { frameOf, joinCorners, pathOf, type Frame, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
+import { FADE, INK, type PlanTone } from '../lib/plan-tones'
+import { Presses, Ticks, ticksOf, type PlanElement } from './plan-presses'
 
 const THINNEST_WALL = 5
-const THUMB = 26
 const CLOSER = 2.2
 const EASY_TO_HIT = 12
-const FADE = 'duration-quick transition-[color] ease-out motion-reduce:transition-none'
-
-export interface PlanElement {
-  guid: string
-  name: string
-  ticked: boolean
-}
 
 export interface StoryPlanProps {
   plan: Plan
@@ -90,9 +51,10 @@ export function StoryPlan({
     () => (frame ? placeLabels(shapes, words, frame, closer) : { labels: [], dots: [] }),
     [closer, frame, shapes, words]
   )
+  const outlineOf = useCallback((shape: PlanShape) => (frame ? shape.points.map(frame.at) : []), [frame])
   if (!frame) return null
   const pressable = elements?.size ?? 0
-  const ticks = confirmed ? ticksOf(elementsOf(plan.shapes, toneOf), confirmed, frame) : []
+  const ticks = confirmed ? ticksOf(elementsOf(plan.shapes, toneOf), confirmed, outlineOf) : []
   const anchors = anchorsOf(shapes, { ...placed, dots: [...placed.dots, ...ticks] }, frame)
   const zooms = closer || placed.dots.length > 0 || pressable > EASY_TO_HIT
   const toned = shapes.map((shape) => ({ shape, tone: toneOf(shape) }))
@@ -169,7 +131,7 @@ export function StoryPlan({
           {elements && onToggle && (
             <Presses
               shapes={shapes}
-              frame={frame}
+              outlineOf={outlineOf}
               elements={elements}
               onToggle={onToggle}
               onRest={onRest}
@@ -206,7 +168,7 @@ const toItsMiddle = (view: HTMLElement | null): void => {
   view.scrollTop = (view.scrollHeight - view.clientHeight) / 2
 }
 
-const elementsOf = (
+export const elementsOf = (
   shapes: readonly PlanShape[],
   toneOf: (shape: PlanShape) => PlanTone | null
 ): PlanShape[] => shapes.filter((shape) => shape.guid !== null && toneOf(shape) !== null)
@@ -303,157 +265,6 @@ function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): 
         <path key={index} d={draw(shape)} className="fill-background" opacity="0.72" />
       ))}
     </>
-  )
-}
-
-interface Tick {
-  guid: string
-  at: Point
-  known: boolean
-}
-
-const ticksOf = (
-  shapes: readonly PlanShape[],
-  confirmed: ReadonlySet<string>,
-  frame: Frame
-): Tick[] =>
-  shapes.map((shape) => {
-    const guid = sameElement(shape.guid ?? '')
-    const box = boxOf(shape.points.map(frame.at))
-    const below = shape.type === 'Zone' ? 16 : 0
-    return {
-      guid,
-      at: [(box.left + box.right) / 2, (box.bottom + box.top) / 2 + below],
-      known: confirmed.has(guid),
-    }
-  })
-
-function Ticks({ ticks }: { ticks: readonly Tick[] }): JSX.Element {
-  return (
-    <>
-      {ticks.map(({ guid, at: [x, y], known }) => (
-        <g
-          key={guid}
-          transform={`translate(${x} ${y})`}
-          className={known ? 'text-success' : 'text-warning'}
-          data-testid={known ? 'cad-plan-tick' : 'cad-plan-unconfirmed'}
-        >
-          <circle
-            r="6.5"
-            className={known ? 'stroke-background' : 'fill-background'}
-            fill={known ? 'currentColor' : undefined}
-            stroke={known ? undefined : 'currentColor'}
-            strokeWidth="1.5"
-          />
-          {known && (
-            <path
-              d="M-2.8 .2L-.8 2.2L3 -2"
-              fill="none"
-              className="stroke-background"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-        </g>
-      ))}
-    </>
-  )
-}
-
-function Presses({
-  shapes,
-  frame,
-  elements,
-  onToggle,
-  onRest,
-}: {
-  shapes: readonly PlanShape[]
-  frame: Frame
-  elements: ReadonlyMap<string, PlanElement>
-  onToggle: (guid: string) => void
-  onRest?: (guid: string | null) => void
-}): JSX.Element {
-  const pressable = useMemo(
-    () =>
-      aroundTheStory(
-        shapes.flatMap((shape) => {
-          const element = shape.guid ? elements.get(sameElement(shape.guid)) : undefined
-          return element ? [{ shape, element, points: shape.points.map(frame.at) }] : []
-        })
-      ),
-    [elements, frame, shapes]
-  )
-  const [stop, setStop] = useState(0)
-  const group = useRef<SVGGElement>(null)
-  const current = Math.min(stop, pressable.length - 1)
-
-  const nearestTo = (event: MouseEvent | PointerEvent, own: number): number => {
-    const matrix = group.current?.getScreenCTM?.()
-    if (!matrix) return own
-    const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-    const at: Point = [x, y]
-    let best = own
-    let distance = distanceTo(pressable[own].points, at)
-    pressable.forEach(({ points }, index) => {
-      const other = distanceTo(points, at)
-      if (other < distance) [best, distance] = [index, other]
-    })
-    return best
-  }
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown'
-    const back = event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-    if (event.key === ' ' || event.key === 'Enter') onToggle(pressable[current].element.guid)
-    else if (forward || back) {
-      const next = (current + (forward ? 1 : -1) + pressable.length) % pressable.length
-      setStop(next)
-      group.current?.querySelectorAll<SVGElement>('[role="checkbox"]')[next]?.focus()
-    } else return
-    event.preventDefault()
-  }
-
-  return (
-    <g ref={group} onKeyDown={onKeyDown} onPointerLeave={() => onRest?.(null)}>
-      {pressable.map(({ shape, element, points }, index) => (
-        <g key={element.guid}>
-        <path
-          d={pathOf(points, shape.closed)}
-          role="checkbox"
-          aria-checked={element.ticked}
-          aria-label={element.name}
-          tabIndex={index === current ? 0 : -1}
-          data-attr="cad-plan-element"
-          className="peer cursor-pointer outline-hidden!"
-          fill="transparent"
-          stroke="transparent"
-          strokeWidth={shape.type === 'Zone' ? 0 : THUMB}
-          pointerEvents="all"
-          onClick={(event) => {
-            const byPointer = event.detail > 0
-            const pressed = byPointer ? nearestTo(event, index) : index
-            setStop(pressed)
-            onToggle(pressable[pressed].element.guid)
-          }}
-          onFocus={() => onRest?.(element.guid)}
-          onBlur={() => onRest?.(null)}
-          onPointerMove={(event) => {
-            if (event.pointerType === 'mouse')
-              onRest?.(pressable[nearestTo(event, index)].element.guid)
-          }}
-        />
-        <path
-          d={pathOf(points, shape.closed)}
-          className="stroke-ring opacity-0 peer-focus-visible:opacity-100"
-          fill="none"
-          strokeWidth="3"
-          pointerEvents="none"
-          aria-hidden
-        />
-        </g>
-      ))}
-    </g>
   )
 }
 

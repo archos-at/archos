@@ -5,10 +5,13 @@ const MAX_SHAPES = 1500
 const MAX_POINTS = 500
 const MAX_COMPOSITES = 200
 const MAX_LAYERS = 60
+const MAX_STORIES_BELOW = 60
+const MAX_OUTLINES = 8
 
 const metres = z.number().finite()
+const outline = z.array(z.tuple([metres, metres]).readonly()).min(1).max(MAX_POINTS).readonly()
 
-/** A story as lines to draw, in metres. `odd` is an affected element that stands out from the others. */
+/** A story to draw, in metres, heights above its floor. `odd` is an affected element that stands out from the others. */
 export const cadPlanSchema = z.object({
   story: z.number().int().nullable(),
   storyName: z.string().max(200).nullable(),
@@ -17,13 +20,20 @@ export const cadPlanSchema = z.object({
       z.object({
         guid: z.string().max(36).nullable(),
         type: z.string().max(100),
-        points: z.array(z.tuple([metres, metres]).readonly()).min(1).max(MAX_POINTS).readonly(),
+        points: outline,
         closed: z.boolean(),
         role: z.enum(['changed', 'odd', 'context', 'demolished', 'new']),
         name: z.string().max(300).nullish(),
+        base: metres.optional(),
+        height: metres.optional(),
       })
     )
     .max(MAX_SHAPES),
+  height: metres.optional(),
+  below: z
+    .array(z.object({ base: metres, height: metres, outlines: z.array(outline).max(MAX_OUTLINES) }))
+    .max(MAX_STORIES_BELOW)
+    .optional(),
 })
 export type CadPlan = z.infer<typeof cadPlanSchema>
 

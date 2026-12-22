@@ -1,0 +1,82 @@
+'use client'
+
+import { useMemo, useState, type JSX, type ReactNode } from 'react'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { useGlide } from '../hooks/use-glide'
+import type { StoryPlan as Plan } from '../lib/plan-shapes'
+import { bestYaw, hasHeights, stageOf } from '../lib/space'
+import { StoryPlan, type StoryPlanProps } from './story-plan'
+import { StorySpace } from './story-space'
+
+export type StoryView = 'plan' | 'space'
+
+const READ_IN_PLAN: ReadonlySet<string> = new Set(['Zone', 'Door', 'Slab', 'Label'])
+
+/** Walls, columns and windows are known by where they stand in the building; doors and rooms by the plan around them. */
+export function firstView(plan: Plan): StoryView {
+  const told = plan.shapes.filter(({ role }) => role !== 'context')
+  const standing = told.filter(({ type, height }) => height !== undefined && !READ_IN_PLAN.has(type))
+  return told.length > 0 && standing.length * 2 >= told.length ? 'space' : 'plan'
+}
+
+/** The story as a plan or in space, with one switch between the two. */
+export function StoryPicture({
+  view: chosen,
+  onView,
+  action,
+  ...picture
+}: StoryPlanProps & {
+  view?: StoryView | null
+  onView?: (view: StoryView) => void
+  /** Beside the switch. */
+  action?: ReactNode
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { plan } = picture
+  const [own, setOwn] = useState<StoryView | null>(null)
+  const rises = hasHeights(plan)
+  const view = rises ? (chosen ?? own ?? firstView(plan)) : 'plan'
+  const risen = useGlide(view === 'space' ? 1 : 0)
+  const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
+  if (!rises)
+    return (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {action}
+        <StoryPlan {...picture} />
+      </div>
+    )
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+      <div className="min-w-0 flex-1">{action}</div>
+      <ToggleGroup
+        type="single"
+        segmented
+        className="shrink-0"
+        aria-label={t('plan.view')}
+        value={view}
+        onValueChange={(next) => {
+          if (next !== 'plan' && next !== 'space') return
+          setOwn(next)
+          onView?.(next)
+          risen.to(next === 'space' ? 1 : 0)
+        }}
+      >
+        <ToggleGroupItem value="plan" size="sm" className="px-2.5 text-xs" data-attr="cad-view-plan">
+          {t('plan.flat')}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="space" size="sm" className="px-2.5 text-xs" data-attr="cad-view-space">
+          {t('plan.space')}
+        </ToggleGroupItem>
+      </ToggleGroup>
+      </div>
+      {view === 'plan' && risen.value === 0 ? (
+        <StoryPlan {...picture} />
+      ) : (
+        <StorySpace {...picture} yaw={yaw} risen={risen.value} />
+      )}
+    </div>
+  )
+}

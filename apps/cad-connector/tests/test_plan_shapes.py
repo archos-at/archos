@@ -114,5 +114,5 @@ def test_a_profile_wall_is_drawn_as_its_line_because_its_thickness_does_not_say_
 
 def test_the_surroundings_kept_of_a_story_still_know_a_profile_wall():
     around = StoryElements(rows=())
-    around.keep({"W": {"type": "Wall", "details": {"structureType": "Profile", "flipped": True, "height": 3.0}}})
+    around.keep({"W": {"type": "Wall", "details": {"structureType": "Profile", "flipped": True, "contourPen": 6}}})
     assert around.details["W"]["details"] == {"structureType": "Profile", "flipped": True}

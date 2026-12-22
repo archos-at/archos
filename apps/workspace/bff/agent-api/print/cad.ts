@@ -262,6 +262,8 @@ export function cadRead(body: Row): Layout | null {
   return cadChange(body) ?? cadCheck(body) ?? overview(body) ?? properties(body) ?? commands(body) ?? drawing(body) ?? status(body)
 }
 
+const placeOf = (window: unknown): string => (window === 'plan' ? ', in the floor plan' : window === '3d' ? ', in the 3D window' : '')
+
 export function cadShow(body: Row): Layout | null {
   if (typeof body.shown !== 'number') return null
   const missing = Array.isArray(body.notFound) ? body.notFound : []
@@ -269,6 +271,10 @@ export function cadShow(body: Row): Layout | null {
     noun: 'elements not found',
     rows: missing.map((id) => ({ id })),
     columns: [plainColumn('id')],
-    head: [`Shown in Archicad: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}.`],
+    head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}.`],
+    notes:
+      body.zoomed === false
+        ? ['The person does not see them there: they are on another story, hidden or cut away. Say so, and offer the other `window`.']
+        : [],
   }
 }

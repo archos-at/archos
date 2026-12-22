@@ -129,6 +129,16 @@ const STORY: Element[] = [
   glass(10, 20, 6.8, true),
 ]
 
+const HEIGHTS: Partial<Record<Element['part'], Pick<Shape, 'base' | 'height'>>> = {
+  facade: { base: 0, height: 2.8 },
+  core: { base: 0, height: 2.8 },
+  inner: { base: 0, height: 2.6 },
+  door: { base: 0, height: 2.1 },
+  window: { base: 0.9, height: 1.4 },
+}
+const FOOTPRINT: Point[] = [[0, 0], [20, 0], [20, 9], [13.1, 9], [13.1, 13], [6.7, 13], [6.7, 9], [0, 9]]
+const FLOOR = 3
+
 const planWith = (roleOf: (one: Element) => Role, story = 2, storyName = '2. OG'): Plan => ({
   story,
   storyName,
@@ -139,6 +149,13 @@ const planWith = (roleOf: (one: Element) => Role, story = 2, storyName = '2. OG'
     closed: true,
     role: roleOf(one),
     name: one.name ?? null,
+    ...HEIGHTS[one.part],
+  })),
+  height: FLOOR,
+  below: Array.from({ length: story }, (_, at) => ({
+    base: (at - story) * FLOOR,
+    height: FLOOR,
+    outlines: [FOOTPRINT],
   })),
 })
 
