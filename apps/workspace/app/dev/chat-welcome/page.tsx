@@ -4,15 +4,12 @@ import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
-import { ChatArea, InputArea } from '@/features/layout/components'
+import { InputArea } from '@/features/layout/components'
 import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
-import { useComposerMetrics } from '@/features/layout/hooks/use-composer-metrics'
-import { ComposerScrim } from '@/features/layout/components/ComposerScrim'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
-import { motion } from '@/components/motion'
-import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
+import { FloatingThread } from '../_fixtures/floating-thread'
 
 const config: AppConfig = {
   authRequired: false,
@@ -103,32 +100,17 @@ export default function ChatWelcomePreviewPage() {
   }, [variant, isPopulated])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
-  const { composerRef, columnVars, composerStyle, composerMotion } =
-    useComposerMetrics(isThreadEmpty)
 
   if (variant === undefined) return null
 
   return (
     <AppConfigProvider config={config}>
       <main className="bg-background flex h-dvh flex-col">
-        <div className={`relative flex min-h-0 flex-1 flex-col ${CHAT_COLUMN_FULL_HEIGHT}`} style={columnVars}>
-          {chrome && <ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : 'Stellplatznachweis Tiefgarage'} />}
-          {ready && <ChatArea isAuthenticated />}
-          <ComposerScrim />
-          <motion.div
-            ref={composerRef}
-            className="absolute inset-x-0 z-10 flex flex-col"
-            style={composerStyle}
-            {...composerMotion}
-          >
-            {/* `canCollaborate` is on so the addressee line renders at all: its
-                default state is now silent, and an empty row is exactly the
-                evidence this capture is for. */}
-            {ready && (
-              <InputArea isAuthenticated connectionMode="sse" canCollaborate />
-            )}
-          </motion.div>
-        </div>
+        <FloatingThread
+          ready={ready}
+          toolbar={chrome ? <ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : 'Stellplatznachweis Tiefgarage'} /> : undefined}
+          composer={<InputArea isAuthenticated connectionMode="sse" canCollaborate />}
+        />
       </main>
     </AppConfigProvider>
   )
