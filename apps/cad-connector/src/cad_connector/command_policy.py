@@ -22,6 +22,7 @@ class Command:
     reason: str | None = None
     since: int = 25
     until: int = 30
+    rehearsed: bool = True
 
     def runs_in(self, version: int) -> bool:
         return self.since <= version <= self.until

@@ -1,0 +1,132 @@
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass, is_dataclass
+from hashlib import sha256
+from typing import Any
+
+from cad_connector.archicad_port import ConnectionLost, NoAnswer, canonical
+from cad_connector.change_run import DRIFTED, OUTCOME_UNKNOWN, Remaining
+from cad_connector.command_policy import command_policy
+from cad_connector.command_reads import reviewed_schema
+from cad_connector.drawing_dimensions import PlacedDimensions, RewrittenDimensions
+from cad_connector.drawing_labels import PlacedLabels, RewrittenLabels
+from cad_connector.drawing_layouts import RenamedLayouts
+from cad_connector.drawing_parts import DrawingChange, Measured, Sent
+from cad_connector.instances import Instance
+from cad_connector.wire import ApplyInput, CallFailed, ChangeInput, ChangeRow
+
+log = logging.getLogger(__name__)
+CHANGES = {
+    one.command: one for one in (RewrittenLabels, PlacedLabels, RewrittenDimensions, PlacedDimensions, RenamedLayouts)
+}
+SPARE_SECONDS = 5.0
+MIXED = (
+    "Archicad cannot rehearse {} together with other changes. "
+    "Prepare the changes of the model and each kind of drawing change on their own."
+)
+NOT_TRIED = "Too little time was left, so this was not tried."
+
+
+@dataclass(frozen=True)
+class Preview:
+    change: DrawingChange
+    basis: str
+
+    def as_result(self) -> dict:
+        return {
+            "basis": self.basis,
+            "changes": _dumped(self.change.rows),
+            "unchanged": self.change.unchanged,
+            "rehearsed": False,
+        }
+
+
+def is_drawing_change(wanted: ChangeInput) -> bool:
+    return any(one.command in CHANGES for one in wanted.steps)
+
+
+async def preview(instance: Instance, wanted: ChangeInput) -> Preview:
+    commands = {one.command for one in wanted.steps}
+    if len(commands) > 1 or wanted.properties:
+        raise CallFailed("invalid", MIXED.format(min(commands & CHANGES.keys())))
+    command = commands.pop()
+    command_policy().allowed(command, ("change",), instance.version)
+    await reviewed_schema(instance, command)
+    change = await CHANGES[command].plan(instance, wanted.steps)
+    read = [instance.project_key, command, change.calls, _dumped(change.rows), _plain(change.seen)]
+    return Preview(change, sha256(canonical(read).encode()).hexdigest())
+
+
+async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
+    prepared = await preview(instance, wanted)
+    if prepared.basis != wanted.basis:
+        raise CallFailed("drift", DRIFTED)
+    change = prepared.change
+    if change.calls and remaining() < SPARE_SECONDS:
+        raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
+    sent = await _send_all(instance, change, remaining)
+    if sent:
+        instance.changed()
+    return _result(change, await _measured(instance, change, sent))
+
+
+async def _send_all(instance: Instance, change: DrawingChange, remaining: Remaining) -> list[Sent]:
+    sent: list[Sent] = []
+    for params in change.calls:
+        if sent and remaining() < SPARE_SECONDS:
+            sent.append(Sent(None, NOT_TRIED))
+            continue
+        sent.append(await _send(instance, change, params, remaining))
+    return sent
+
+
+async def _send(instance: Instance, change: DrawingChange, params: dict, remaining: Remaining) -> Sent:
+    try:
+        answer = await instance.archicad.send(change.command, params, None, remaining())
+    except NoAnswer as error:
+        raise CallFailed("timeout", OUTCOME_UNKNOWN, "unknown") from error
+    except ConnectionLost as error:
+        raise CallFailed("unavailable", OUTCOME_UNKNOWN, "unknown") from error
+    except CallFailed as error:
+        if change.creates and error.code == "archicad":
+            raise CallFailed("archicad", error.message, "unknown") from error
+        return Sent(None, error.message)
+    return Sent(dict(answer.content), None)
+
+
+async def _measured(instance: Instance, change: DrawingChange, sent: Sequence[Sent]) -> Measured | None:
+    if not sent:
+        return Measured()
+    try:
+        measured = await change.measure(instance, sent)
+    except (CallFailed, NoAnswer):
+        log.warning("The drawing change ran, but it could not be read back.")
+        return None
+    if measured.nothing_happened:
+        raise CallFailed("archicad", f"Nothing was changed. {measured.missed[0].message}")
+    return measured
+
+
+def _result(change: DrawingChange, measured: Measured | None) -> dict:
+    found = measured or Measured(rows=change.rows)
+    unverified = len(found.rows) if measured is None else len(found.missed)
+    return {
+        "changes": _dumped(found.rows),
+        "verified": len(found.rows) - unverified,
+        "unverified": unverified,
+        "undoName": (change.undo_step or "") if change.calls else "",
+        "rehearsed": False,
+        "missed": [one.as_result() for one in found.missed],
+        "alsoChanged": _dumped(found.also_changed),
+        "inverse": found.inverse,
+    }
+
+
+def _dumped(rows: Sequence[ChangeRow]) -> list[dict]:
+    return [one.model_dump(by_alias=True) for one in rows]
+
+
+def _plain(seen: Any) -> Any:
+    if isinstance(seen, dict):
+        return {key: _plain(value) for key, value in seen.items()}
+    return vars(seen) if is_dataclass(seen) else seen

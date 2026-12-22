@@ -47,7 +47,7 @@ uv run cad-simulator turn select T-21         # an Element ID or a GUID
 uv run cad-simulator turn edit T-21 2.4       # a new height: a preview made before is drift now
 uv run cad-simulator turn dialog on           # Archicad stops answering; `off` lets it go on
 uv run cad-simulator turn interrupt quit ExecuteCommands after
-uv run cad-simulator turn undo                # also: hide <id>, open <name>, window <type>, tapir none, quit
+uv run cad-simulator turn undo                # also: draw, hide <id>, open <name>, window <type>, tapir none, quit
 uv run cad-simulator turn state
 ```
 
