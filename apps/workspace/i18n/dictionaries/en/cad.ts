@@ -93,6 +93,9 @@ export const cad = {
       applied: 'Applied in Archicad',
       refused: 'Not applied',
       unknown: 'Unclear whether the change was applied',
+      superseded: 'Replaced by a newer proposal',
+      dismissed: 'Discarded',
+      withdrawn: 'Withdrawn',
     },
     verified: '{verified} of {total} values measured again.',
     unverified:

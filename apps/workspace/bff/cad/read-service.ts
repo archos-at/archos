@@ -1,9 +1,10 @@
 import 'server-only'
 import type { output } from 'zod'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { getChange } from './change-service'
 import { getProjectCad } from './connection-service'
 import { getWork } from './export-service'
-import { getChange, readModel } from './model-service'
+import { readModel } from './model-service'
 import { getShown } from './show-service'
 import type { cadReadInputSchema } from './wire'
 

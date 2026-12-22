@@ -2,7 +2,7 @@
 
 import type { ComponentType, JSX } from 'react'
 import { CALIBRATION_SET_OPERATION } from '@/lib/drawing-calibrations/operation'
-import { CAD_CHANGE_APPLY, CAD_PUBLISH } from '../lib/cad-proposal'
+import { CAD_CHANGE_APPLY, CAD_PUBLISH } from '@/shared/cards/model-change'
 import { CadChangeReceipt, CadPublishReceipt } from './CadProposalReceipts'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
 import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'

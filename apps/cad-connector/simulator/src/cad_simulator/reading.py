@@ -3,17 +3,16 @@ from collections.abc import Callable, Iterable
 
 from cad_simulator import properties
 from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError
-from cad_simulator.building import (
+from cad_simulator.attributes import (
     ATTRIBUTES,
     COMPOSITE_SKINS,
     COMPOSITE_THICKNESS,
     COMPOSITES,
-    CORE_MATERIAL,
+    CORE_MATERIALS,
     LAYERS,
-    STORIES,
-    Element,
     attribute_guid,
 )
+from cad_simulator.building import STORIES, Element
 from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property
 
 BY_GUID = {one.guid: one for one in PROPERTIES}
@@ -188,6 +187,27 @@ def _details(archicad: Archicad, guid: str, fields: list[str] | None) -> dict:
     return {key: value for key, value in everything.items() if key in fields}
 
 
+def bounding_boxes(archicad: Archicad, given: dict) -> dict:
+    return {"boundingBoxes2D": [_box(archicad, guid) for guid in given_guids(given["elements"])]}
+
+
+def _box(archicad: Archicad, guid: str) -> dict:
+    try:
+        element = archicad.element(guid)
+    except CommandError as error:
+        return error.as_item()
+    corners = element.corners if element.kind not in ("Door", "Window") else [place_in_wall(archicad, element)]
+    across, up = [one["x"] for one in corners], [one["y"] for one in corners]
+    return {"boundingBox2D": {"xMin": min(across), "xMax": max(across), "yMin": min(up), "yMax": max(up)}}
+
+
+def place_in_wall(archicad: Archicad, opening: Element) -> dict:
+    wall = archicad.element(opening.details["ownerElementId"]["guid"])
+    begin, end = wall.corners
+    share = opening.details["centerOffset"] / wall.length
+    return {axis: begin[axis] + (end[axis] - begin[axis]) * share for axis in ("x", "y")}
+
+
 def elements_by_type(archicad: Archicad, given: dict) -> dict:
     found = _listed(archicad, {"filter": {"types": [given["elementType"]]}})
     return {"elements": element_ids(one.guid for one in found)}
@@ -234,7 +254,7 @@ def _composite(index: int) -> dict:
                 "buildingMaterialId": {"attributeId": {"guid": attribute_guid("BuildingMaterial", material)}},
                 "framePenIndex": 1,
                 "thickness": thickness,
-                "isCore": material == CORE_MATERIAL,
+                "isCore": material in CORE_MATERIALS,
                 "isFinish": False,
             }
         }

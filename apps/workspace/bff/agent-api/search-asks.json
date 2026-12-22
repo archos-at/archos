@@ -266,6 +266,22 @@
         "Änderung in Archicad anwenden"
       ]
     },
+    "cad-change#revert": {
+      "en": [
+        "take back the applied change in Archicad"
+      ],
+      "de": [
+        "Änderung in Archicad zurücknehmen"
+      ]
+    },
+    "cad-change#withdraw": {
+      "en": [
+        "withdraw a preview in Archicad nobody applied"
+      ],
+      "de": [
+        "Vorschlag für Archicad zurückziehen"
+      ]
+    },
     "cad-change#check": {
       "en": [
         "check the open Archicad model"

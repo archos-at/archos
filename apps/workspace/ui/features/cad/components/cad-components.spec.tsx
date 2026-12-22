@@ -37,6 +37,16 @@ const change = (over: Partial<ChangeOnCard> = {}): ChangeOnCard => ({
   outcome: null,
   createdAt: '2026-12-22T10:00:00Z',
   finishedAt: null,
+  picture: null,
+  rehearsed: true,
+  outdatedZones: [],
+  reason: null,
+  leftOut: [],
+  leftOutByPerson: [],
+  revertible: false,
+  revertOf: null,
+  revertedBy: null,
+  supersededBy: null,
   ...over,
 })
 
@@ -234,7 +244,7 @@ describe('the decision about a change', () => {
 
   it('says before the button what a value overwrites, and that nothing was rehearsed', () => {
     const calculated = rows(2).map((row) => ({ ...row, beforeCalculated: true }))
-    draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{}] })} />)
+    draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{ guid: 'z' }] })} />)
     expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
     expect(screen.getByTestId('cad-outdated-zones').textContent).toMatch(/1 Raum/)
     expect(screen.getByText('Archicad konnte diese Änderung nicht vorab proben.')).toBeTruthy()
@@ -341,7 +351,7 @@ describe('the doorway', () => {
 describe('the elements an answer highlighted', () => {
   it('ends the highlight, and shows the same elements again', async () => {
     const show = vi.fn(() => Promise.resolve({ shown: 57, notFound: 0 }))
-    const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown }))
     fireEvent.click(await screen.findByRole('button', { name: 'Aufheben' }))
     expect(show).toHaveBeenLastCalledWith('p1', { mode: 'clear', zoom: false, groups: [] })
@@ -352,7 +362,7 @@ describe('the elements an answer highlighted', () => {
 
   it('goes back to what the model shows when Archicad does not answer', async () => {
     const show = vi.fn(() => Promise.reject(new ApiRequestError('x', 503, 'timeout', {})))
-    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false }) }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false, plan: null }) }))
     fireEvent.click(await screen.findByRole('button', { name: 'Im Modell zeigen' }))
     expect(await screen.findByText(/nicht rechtzeitig geantwortet/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Im Modell zeigen' })).toBeTruthy()
@@ -361,7 +371,7 @@ describe('the elements an answer highlighted', () => {
   it('draws the story with the elements marked when the answer brings one', async () => {
     const box = [[0, 0], [9, 0], [9, 1], [0, 1]] as const
     const wall = { guid: 'g', type: 'Wall', points: box, closed: true }
-    const plan = { story: 0, storyName: 'EG', shapes: [{ ...wall, role: 'changed' }, { ...wall, guid: 'h', role: 'context' }] }
+    const plan = { story: 0, storyName: 'EG', shapes: [{ ...wall, role: 'changed' as const }, { ...wall, guid: 'h', role: 'context' as const }] }
     const shown = vi.fn(() => Promise.resolve({ elements: 1, showing: true, plan }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
     const drawing = await screen.findByRole('group', { name: 'Grundriss EG' })
@@ -370,7 +380,7 @@ describe('the elements an answer highlighted', () => {
   })
 
   it('is not there for an answer that showed nothing', async () => {
-    const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
     await waitFor(() => expect(shown).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('button')).toBeNull())

@@ -1,6 +1,3 @@
-export const CAD_CHANGE_APPLY = 'cad-change-apply'
-export const CAD_PUBLISH = 'cad-publish'
-
 const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)

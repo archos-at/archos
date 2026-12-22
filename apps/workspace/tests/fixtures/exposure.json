@@ -5710,6 +5710,34 @@
     "cad-change-apply"
    ]
   },
+  "cad-change#revert": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-revert"
+   ]
+  },
+  "cad-change#withdraw": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-withdraw"
+   ]
+  },
   "cad-change#check": {
    "kind": "variant",
    "domain": "bim",

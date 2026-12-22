@@ -72,3 +72,25 @@ def test_a_search_ignores_case_and_accents():
     catalogue = PropertyCatalogue({one.key: one for one in (prop("angle", "Türen/Öffnungswinkel"), prop("area", "A"))})
     assert [one.key for one in catalogue.search("turen offnung")] == ["Türen/Öffnungswinkel"]
     assert "Türen/Öffnungswinkel" in str(catalogue.unknown("Türen/Oeffnungswinkel"))
+
+
+POSITION = prop("singleEnum", "Category_Position", options=("Außen", "Innen", "Nicht definiert"))
+
+
+def test_a_search_finds_what_an_option_is_called_before_what_is_only_named_alike():
+    outside = Property("Wall_OutsideLength", "0", "length", False, "Wand/Länge der Außenseite")
+    catalogue = PropertyCatalogue({one.key: one for one in (outside, POSITION, prop("area", "A"))})
+    assert [one.key for one in catalogue.search("außen")] == ["Category_Position", "Wall_OutsideLength"]
+    assert [one.key for one in catalogue.search("definiert")] == ["Category_Position"]
+    assert len(catalogue.search("")) == 3
+
+
+@pytest.mark.parametrize(("operator", "value"), [("eq", "Exterior"), ("ne", "Exterior"), ("contains", "xterior")])
+def test_a_filter_with_an_unknown_option_is_refused_with_the_valid_ones(operator, value):
+    with pytest.raises(CallFailed, match="Außen, Innen, Nicht definiert"):
+        POSITION.chosen_text(operator, value)
+
+
+@pytest.mark.parametrize(("operator", "value", "text"), [("eq", "aussen", "Außen"), ("contains", "nn", "nn")])
+def test_a_filter_takes_an_option_in_any_case(operator, value, text):
+    assert POSITION.chosen_text(operator, value) == text

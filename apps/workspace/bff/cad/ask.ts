@@ -6,7 +6,7 @@ import { listLiveModels, type LiveModel } from './device-repository'
 import { callFailure, noAnswer, noModel, severalModels, tooManyCalls } from './errors'
 import { callTopic, wakeDevice, type CadOwner } from './live'
 import { untilAnswered } from './wake'
-import type { CadCallKind, CadCallPurpose } from './wire'
+import type { CadCallKind, CadCallPurpose, CadChangeRow } from './wire'
 
 const MAX_WAITING_CALLS = 20
 const ANSWER_MARGIN_MS = 3_000
@@ -31,6 +31,7 @@ export interface CadQuestion {
   kind: CadCallKind
   input: unknown
   purpose?: CadCallPurpose
+  leftOutRows?: CadChangeRow[]
   timeoutMs: number
 }
 
@@ -43,6 +44,7 @@ export async function place(owner: CadOwner, model: LiveModel, question: CadQues
       kind: question.kind,
       input: question.input,
       purpose: question.purpose ?? null,
+      leftOutRows: question.leftOutRows,
       deadlineAt: new Date(Date.now() + question.timeoutMs),
     },
     MAX_WAITING_CALLS

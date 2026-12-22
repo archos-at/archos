@@ -1,11 +1,10 @@
-import time
-
 import pytest
 
 from cad_connector import calls
-from cad_simulator import batch, writing
+from cad_simulator import batch, commands, writing
 from cad_simulator.archicad import CommandError
-from cad_simulator.building import COMPOSITES, FIRST_DOOR, STORIES
+from cad_simulator.attributes import COMPOSITES
+from cad_simulator.building import FIRST_DOOR, STORIES
 from cad_simulator.commands import OFFICIAL, TAPIR
 from change_requests import FIRE, change, moving, setting
 
@@ -203,9 +202,15 @@ def test_a_step_that_changed_nothing_is_not_confirmed_by_the_element_still_being
     assert [(one["guid"], one["after"], one["found"]) for one in found["notConfirmed"]] == [(wall.guid, AW25, None)]
 
 
-def test_a_preview_with_its_pictures_stays_quick(open_office):
+def test_a_preview_asks_archicad_no_more_often_for_many_elements_than_for_one(open_office, monkeypatch):
+    asked, run = [], commands._run
+    monkeypatch.setattr(
+        commands, "_run", lambda archicad, name, *rest: asked.append(name) or run(archicad, name, *rest)
+    )
     walls = outer_walls(open_office)
-    open_office.workspace.result("rehearse", rebuilt(walls[0]))
-    began = time.perf_counter()
-    open_office.workspace.result("rehearse", rebuilt(*walls))
-    assert time.perf_counter() - began < 1.0
+    questions = []
+    for wanted in (walls[:1], walls):
+        asked.clear()
+        open_office.workspace.result("rehearse", rebuilt(*wanted))
+        questions.append(asked.count("GetDetailsOfElements") + asked.count("GetPropertyValuesOfElements"))
+    assert 0 < questions[1] <= questions[0]
