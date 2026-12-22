@@ -19,8 +19,9 @@ import {
   ROOM_SCENE,
   STORIES_SCENE,
   WALL_SCENE,
+  WORDED_SCENE,
 } from '../_fixtures/cad-plan'
-import { proposalIdOf, transportFor, type DecidedChange } from '../_fixtures/cad-proposals'
+import { FILINGS, proposalIdOf, transportFor, type DecidedChange } from '../_fixtures/cad-proposals'
 import { CadFrame } from '../_fixtures/cad-frame'
 
 const SHOWN: (DecidedChange & { name: string })[] = [
@@ -46,7 +47,7 @@ const SHOWN: (DecidedChange & { name: string })[] = [
         verified: DOOR_SCENE.changes.length - 1,
         unverified: 1,
         undoName: 'Türen',
-        unconfirmed: [DOOR_SCENE.changes[2].guid ?? ''],
+        notConfirmed: [{ ...DOOR_SCENE.changes[2], found: null }],
       },
     }),
     decided: 'applied',
@@ -60,15 +61,29 @@ const SHOWN: (DecidedChange & { name: string })[] = [
         verified: 10,
         unverified: 0,
         undoName: 'Außenwände',
-        alsoChanged: WALL_SCENE.changes.slice(0, 3).map((row, index) => ({
+        alsoChanged: WALL_SCENE.changes.slice(0, 16).map((row, index) => ({
           ...row,
           guid: `also-${index}`,
-          type: 'Window',
+          type: index < 13 ? 'Window' : 'Door',
+          action: 'modify' as const,
           elementId: `F-0${index + 1}`,
-          field: 'Leibungstiefe',
-          before: 0.12,
-          after: 0.16,
+          field: 'revealDepthFromSide',
+          before: 0.185,
+          after: 0.14,
         })),
+      },
+    }),
+    decided: 'applied',
+  },
+  {
+    name: 'walls-unexpected',
+    change: drawn(WALL_SCENE, 'applied', {
+      id: 'unexpected',
+      outcome: {
+        verified: 15,
+        unverified: 0,
+        undoName: 'Außenwände',
+        alsoChanged: DOOR_SCENE.changes.slice(0, 2).map((row) => ({ ...row, type: 'Slab' })),
       },
     }),
     decided: 'applied',
@@ -93,7 +108,17 @@ const SHOWN: (DecidedChange & { name: string })[] = [
   },
   {
     name: 'walls-replaced',
-    change: drawn(WALL_SCENE, 'previewed', { id: 'replaced', supersededBy: 'newer' }),
+    change: { ...drawn(WALL_SCENE, 'previewed', { id: 'replaced' }), status: 'superseded' },
+    decided: 'proposed',
+  },
+  {
+    name: 'walls-together',
+    change: drawn(WALL_SCENE, 'previewed', { id: 'together' }),
+    decided: 'proposed',
+  },
+  {
+    name: 'walls-worded',
+    change: change('previewed', { id: 'worded', ...WORDED_SCENE }),
     decided: 'proposed',
   },
   { name: 'proposed', change: change('previewed'), decided: 'proposed' },
@@ -156,6 +181,16 @@ export function CadChangePreview(): JSX.Element {
                   title={entry.change.title}
                   operation="cad-change-apply"
                   input={{ params: { id: PROJECT_ID, changeId: entry.change.id } }}
+                />
+              </State>
+            ))}
+            {Object.keys(FILINGS).map((id) => (
+              <State key={id} name={id}>
+                <OperationProposalReceipt
+                  proposalId={id}
+                  title="IFC"
+                  operation="cad-publish"
+                  input={{ params: { id: PROJECT_ID } }}
                 />
               </State>
             ))}

@@ -4,12 +4,12 @@ import { useState, type JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { LeftOut } from '../lib/change-decision'
+import type { CadLeftOut } from '@/lib/cad/wire'
 
 const NAMED = 2
 
 /** What somebody might expect in the change and is not in it, each with the reason. */
-export function LeftOutList({ leftOut }: { leftOut: readonly LeftOut[] }): JSX.Element | null {
+export function LeftOutList({ leftOut }: { leftOut: readonly CadLeftOut[] }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const [whole, setWhole] = useState(false)
   if (leftOut.length === 0) return null

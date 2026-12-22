@@ -173,7 +173,7 @@ export const cadDrawingInputSchema = z.strictObject({
 const step = z.strictObject({ command: text(200), params: z.record(z.string(), z.unknown()) })
 
 const changeFields = z.strictObject({
-  title: text(100).describe('What the change does, in the person’s language: it names the step in Archicad’s undo list.'),
+  title: text(100).describe('What the change does, in the language the person wrote in, whatever language their screen has: it names the step in Archicad’s undo list.'),
   properties: z
     .array(
       z.strictObject({
