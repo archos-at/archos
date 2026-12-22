@@ -4,6 +4,7 @@ export const shortcuts = {
     description: 'Find and open files, chats and projects across the office.',
     placeholder: 'Find files, chats and projects …',
     general: 'General',
+    goTo: 'Go to',
     toggleTheme: 'Toggle theme',
     hints: {
       move: 'choose',

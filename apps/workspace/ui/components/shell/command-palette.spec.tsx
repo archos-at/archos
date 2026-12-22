@@ -8,6 +8,7 @@ import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
 import type { SearchBody } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
+import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
 
 const push = vi.fn()
@@ -227,7 +228,7 @@ describe('CommandPalette: the workspace search', () => {
     server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
     render(palette())
     await userEvent.type(field(), 'xyz')
-    await waitFor(() => expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Nichts gefunden für „xyz“'))
+    await waitFor(() => expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Kein Inhalt gefunden für „xyz“'))
     expect(screen.getByTestId('palette-workspace-search')).toHaveTextContent('Suche mit Filtern öffnen')
   })
 
@@ -284,6 +285,18 @@ describe('CommandPalette: the workspace search', () => {
     await screen.findByTestId('palette-workspace-search')
     await userEvent.click(screen.getByRole('option', { name: 'Profil' }))
     expect(push).toHaveBeenCalledWith('/app/profile')
+  })
+
+  it('goes to a page of the app by its name, once a word of it is typed', async () => {
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
+      </I18nProvider>
+    )
+    expect(screen.queryByTestId('palette-places')).not.toBeInTheDocument()
+    await userEvent.type(field(), 'Autom')
+    await userEvent.click(within(await screen.findByTestId('palette-places')).getByRole('option', { name: /Automatisierung/ }))
+    expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/automation`)
   })
 
   it('after a change of kind shows no hit of the kind before, and Enter waits for the new answer', async () => {

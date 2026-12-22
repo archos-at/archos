@@ -164,6 +164,18 @@ export const chat = {
       office: 'Office library',
     },
   },
+  standing: {
+    documents: 'Added last',
+    allDocuments: 'All documents',
+    noDocuments: 'No documents yet. {productName} reads what you upload and cites it.',
+    new: 'New to you',
+    points: 'Open points',
+    allPoints: 'All open points',
+    noPoints: 'Nothing open. Annotations on documents appear here, yours first.',
+    forYou: 'For you',
+    dueOn: 'due {date}',
+    overdueSince: 'overdue since {date}',
+  },
   greeting: {
     morning: 'Good morning',
     afternoon: 'Good afternoon',
@@ -326,6 +338,7 @@ export const chat = {
     openCurrentVersion: 'v{number} is current, open this version',
     draftVersion: 'Draft',
     draftVersionNote: 'not signed off',
+    versionUnchecked: 'Could not check whether this version is still current',
   },
   viewAsk: {
     replaceTitle: 'Replace your draft?',

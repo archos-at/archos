@@ -84,11 +84,21 @@ function CommandDialog({
   commandProps,
   ...props
 }: CommandDialogProps) {
+  const open = props.open ?? false
+  const [wasOpen, setWasOpen] = React.useState(false)
+  const [opener, setOpener] = React.useState<Element | null>(null)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setOpener(document.activeElement)
+  }
   return (
     <Dialog {...props}>
       <DialogContent
         showCloseButton={false}
         instant={instant}
+        onCloseAutoFocus={() => {
+          if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+        }}
         className={cn('top-[30%] translate-y-0 gap-0 overflow-hidden rounded-overlay p-0', className)}
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>

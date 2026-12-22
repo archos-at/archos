@@ -307,7 +307,23 @@ export function useDocumentActions({
         }
         if (!res.ok) throw new Error(`Move failed (${res.status})`)
         onMoved?.(document.id, folderId)
-        toast.success(t('actions.moved', { name: movedAs, folder: folderName }))
+        const from = document.folderId ?? null
+        const moveBack = async (): Promise<void> => {
+          const back = await changeDocuments(`/api/documents/${document.id}/folder`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: movePatchBody(from),
+          }).catch(() => null)
+          if (!back?.ok) {
+            toast.error(t('actions.moveError'))
+            return
+          }
+          onMoved?.(document.id, from)
+          toast.success(tFiles('folders.movedBackHere', { name: movedAs }))
+        }
+        toast.success(t('actions.moved', { name: movedAs, folder: folderName }), {
+          action: undoAction(tFiles('folders.moveUndo'), moveBack),
+        })
         return true
       } catch {
         toast.error(t('actions.moveError'))

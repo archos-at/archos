@@ -346,8 +346,8 @@ no measuring (`measuresOn`).
 
 - **The page is a page, not a dialog over a scrim.** It covers the main column
   and leaves the rail visible (measured from `#main-content`), keeps focus
-  inside, and lets Escape belong to what is inside it: Escape never closes the
-  document. Its head names the way back („← Ablage / Name“, „← Chat“ when it
+  inside, and gives Escape to what is inside it first (a tool, a mark, a menu,
+  a field); with nothing left to step back from, Escape goes the way back. Its head names the way back („← Ablage / Name“, „← Chat“ when it
   was opened over the conversation).
 - **The head is one row everywhere:** way back, name, „{productName} fragen“ on
   the page, „Details“, `⋯` (`DocumentActionsMenu`: Herunterladen, PDF, In neuem

@@ -156,3 +156,8 @@ tasks:
     desc: 'Bombadil explores a running local stack as anna from a path (`-- /app/projects`), checking scripts/local-stack/bombadil/spec.ts; EXPLORE_MINUTES (5) bounds it, the trace lands in the stack directory'
     cmds:
       - bash scripts/local-stack/local-stack.sh explore {{.CLI_ARGS}}
+
+  local:measure:
+    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, against a budget (`-- /app/inbox` for one page); needs the production UI, captures land in the stack directory'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh measure {{.CLI_ARGS}}

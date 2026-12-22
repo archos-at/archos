@@ -491,8 +491,14 @@ export const files: typeof en.files = {
     showInFolderAt: 'Im Ordner anzeigen: {place}',
     searchCount: '{count, plural, one {# Treffer} other {# Treffer}}',
     noDocumentsTitle: 'Noch keine Dokumente',
-    noDocumentsDescription:
-      'Laden Sie die Unterlagen Ihres Projekts hoch: Zeichnungen, Bescheide, Gutachten, Berichte. {productName} liest sie und zitiert daraus, statt aus allgemeinen Hinweisen zu antworten.',
+    noDocumentsDescription: {
+      project:
+        'Laden Sie die Unterlagen Ihres Projekts hoch: Zeichnungen, Bescheide, Gutachten, Berichte. {productName} liest sie und zitiert daraus, statt aus allgemeinen Hinweisen zu antworten.',
+      office:
+        'Laden Sie hoch, was für alle Projekte gilt: Normen, Vorlagen, Leitdetails, Büroregeln. Alle im Büro finden sie hier, und {productName} zitiert daraus in jedem Projekt.',
+      personal:
+        'Laden Sie hoch, was nur Sie brauchen: Notizen, Entwürfe, Nachschlagewerke. Nur Sie sehen diese Dateien, und {productName} zitiert daraus in Ihren persönlichen Chats.',
+    },
     searchPlaceholder: 'Suchen…',
     searchPlaceholderProject: 'In der Projektablage suchen …',
     searchPlaceholderOffice: 'In der Bürobibliothek suchen …',
@@ -538,6 +544,7 @@ export const files: typeof en.files = {
     creating: 'Ordner wird erstellt …',
     renamed: 'Ordner heißt jetzt „{name}“.',
     moveUndo: 'Rückgängig',
+    movedBackHere: '„{name}“ ist wieder, wo es war.',
     movedBack: '„{name}“ ist wieder in „{folder}“.',
     moveRefusedReadOnly: 'Verschoben wurde nichts: Einen der beiden Ordner dürfen Sie nur lesen.',
     moveRefusedGone: 'Verschoben wurde nichts: Diesen Ordner gibt es nicht mehr.',

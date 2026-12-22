@@ -13,14 +13,14 @@ export const DOCUMENT_FRAME_ROOT = '@container bg-card relative flex h-full min-
 
 export const DOCUMENT_HEADER_PRESS = 'h-8 shrink-0 pointer-coarse:h-11'
 export const DOCUMENT_HEADER_ICON = 'size-8 shrink-0 pointer-coarse:size-11'
-export const DOCUMENT_HEADER_WORD = cn(DOCUMENT_HEADER_PRESS, '@max-sm:w-8 @max-sm:px-0 pointer-coarse:@max-sm:w-11')
+export const DOCUMENT_HEADER_WORD = cn(DOCUMENT_HEADER_PRESS, '@max-md:w-8 @max-md:px-0 pointer-coarse:@max-md:w-11')
 export const DOCUMENT_HEADER_NAME = 'text-foreground min-w-0 truncate text-sm font-medium'
 
 export function DocumentHeader({ children, testId }: { children: ReactNode; testId?: string }): JSX.Element {
   return (
     <header
       data-testid={testId}
-      className="flex min-h-12 shrink-0 items-center gap-3 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-sm:pr-2 @max-sm:pl-3 @max-xs:pr-1 pointer-coarse:@max-sm:gap-1.5"
+      className="flex min-h-12 shrink-0 items-center gap-3 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-sm:pr-2 @max-sm:pl-3 @max-xs:pr-1 pointer-coarse:@max-md:gap-1.5"
     >
       {children}
     </header>

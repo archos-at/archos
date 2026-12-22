@@ -84,12 +84,21 @@ export async function findProjectIntakeByJobId(organizationId: string, jobId: st
   return first(rows)
 }
 
+export interface OpenIntake {
+  projectId: string
+  setupStep: SetupStep | null
+}
+
 export async function listOpenIntakeProjectIds(organizationId: string, projectIds: readonly string[]): Promise<string[]> {
+  return (await listOpenIntakes(organizationId, projectIds)).map((intake) => intake.projectId)
+}
+
+export async function listOpenIntakes(organizationId: string, projectIds: readonly string[]): Promise<OpenIntake[]> {
   const asked = [...new Set(projectIds)].slice(0, MAX_OPEN_INTAKE_LOOKUP)
   if (asked.length === 0) return []
-  const rows = await withTenant({ organizationId }, () =>
+  return withTenant({ organizationId }, () =>
     getDb()
-      .select({ projectId: projectIntakes.projectId })
+      .select({ projectId: projectIntakes.projectId, setupStep: projectIntakes.setupStep })
       .from(projectIntakes)
       .where(
         and(
@@ -100,7 +109,6 @@ export async function listOpenIntakeProjectIds(organizationId: string, projectId
       )
       .limit(asked.length)
   )
-  return rows.map((row) => row.projectId)
 }
 
 export interface IntakeReadingClaim {

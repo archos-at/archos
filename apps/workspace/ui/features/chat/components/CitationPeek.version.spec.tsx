@@ -85,6 +85,14 @@ describe('a citation of a version that is no longer current', () => {
     expect(screen.queryByText(/Version v/)).not.toBeInTheDocument()
   })
 
+  test('says so when the versions could not be read, instead of looking current', async () => {
+    lifecycle.listVersions.mockRejectedValue(new Error('offline'))
+
+    render(<CitationPeek citation={citationWith(PINNED, 'bbbbbbbb-0000-4000-8000-0000000000aa')} />)
+
+    expect(await screen.findByText(/Could not check whether this version is still current/)).toBeInTheDocument()
+  })
+
   test('says nothing while the quoted version is still the current one', async () => {
     const current = listing(version(V2, 2, 'published'), STILL_CURRENT)
     lifecycle.listVersions.mockResolvedValue({ ...current, versions: [version(V2, 2, 'published')] })

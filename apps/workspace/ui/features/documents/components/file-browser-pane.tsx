@@ -33,6 +33,7 @@ import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
+import type { FileShelf } from '../lib/file-shelf'
 import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
@@ -65,6 +66,7 @@ interface FileBrowserPaneProps {
   onDropFilesInFolder?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void
   uploadControl?: ReactNode
+  shelfSource?: FileShelf['source']
   folderNav?: FolderNavigation
   searchFiles?: readonly FileItem[]
   showOlderRevisions?: boolean
@@ -96,6 +98,7 @@ export function FileBrowserPane({
   onSelectFile,
   isLoading,
   uploadControl,
+  shelfSource = 'project',
   folderNav,
   searchFiles,
   showOlderRevisions = false,
@@ -318,10 +321,10 @@ export function FileBrowserPane({
   if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-8">
-        <EmptyState variant="bare"
+        <EmptyState variant="bare" data-empty-level=""
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}
-          description={t('browser.noDocumentsDescription')}
+          description={t(`browser.noDocumentsDescription.${shelfSource}`)}
           action={uploadControl}
         />
       </div>
@@ -405,7 +408,7 @@ export function FileBrowserPane({
           title={t('browser.searchTitle', { query: query.trim() })}
           trail={<span className="min-w-0 truncate">{searchFolderId && place ? place.of(searchFolderId) : nav('sections.files')}</span>}
           up={searchUp}
-          count={paging?.hasMore ? undefined : t('browser.searchCount', { count: hits.keys.length })}
+          count={paging?.hasMore || hits.keys.length === 0 ? undefined : t('browser.searchCount', { count: hits.keys.length })}
         />
       )}
       {/* What the agent knows about the level's whole subtree. Hidden while a

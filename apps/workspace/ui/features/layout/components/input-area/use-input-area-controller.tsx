@@ -134,6 +134,11 @@ export function useInputAreaController({
   useEffect(() => {
     if (composerExcerpt) textareaRef.current?.focus()
   }, [composerExcerpt])
+  const draftsStarted = useChatStore((state) => state.draftsStarted)
+  const [draftsSeen] = useState(draftsStarted)
+  useEffect(() => {
+    if (draftsStarted > draftsSeen && window.matchMedia?.('(pointer: fine)').matches) textareaRef.current?.focus()
+  }, [draftsStarted, draftsSeen])
   const askFrameKey = useAskFrame((state) => state.frame?.key ?? null)
   useEffect(() => {
     if (askFrameKey !== null) textareaRef.current?.focus()
