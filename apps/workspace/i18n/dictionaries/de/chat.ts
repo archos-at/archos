@@ -2090,6 +2090,7 @@ export const chat: typeof en.chat = {
   connection: {
     restoring: 'Verbindung wird wiederhergestellt …',
     unsaved: 'Noch nicht gespeichert, nur hier zu sehen.',
+    messageLost: 'Eine Nachricht konnte nicht gespeichert werden.',
   },
   error: {
     showDetails: 'Details anzeigen',

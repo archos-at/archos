@@ -6,7 +6,7 @@ import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { PRESSABLE } from '@/components/ui/press'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useConnectionRestoring } from '@/features/chat/connection-restoring'
-import { useIsChatUnsaved } from '@/features/chat/unsaved-chat'
+import { useUnsavedNote } from '@/features/chat/unsaved-chat'
 import { ViewAskProvider } from '@/features/chat/view-ask'
 import { MentionPeopleProvider } from '@/features/collaboration/context/mention-people'
 import { TypingPresence } from '@/features/collaboration/components/TypingPresence'
@@ -29,9 +29,9 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
   const controller = useChatAreaController(props)
   const tChat = useTranslations(chatCopy)
   const restoring = useConnectionRestoring(controller.currentConversation?.id)
-  const unsaved = useIsChatUnsaved(controller.currentConversation?.id)
+  const unsaved = useUnsavedNote(controller.currentConversation?.id)
   const connectionNote =
-    restoring && controller.connectionNote !== 'lost' ? 'restoring' : (controller.connectionNote ?? (unsaved ? 'unsaved' : null))
+    restoring && controller.connectionNote !== 'lost' ? 'restoring' : (controller.connectionNote ?? unsaved)
   const connectionText =
     connectionNote === 'restored'
       ? controller.t('chatArea.connection.restored')
@@ -39,8 +39,8 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
         ? tChat('connection.restoring')
         : connectionNote === 'lost'
           ? controller.t('chatArea.connection.lost')
-          : connectionNote === 'unsaved'
-            ? tChat('connection.unsaved')
+          : connectionNote === 'waiting' || connectionNote === 'lost-message'
+            ? tChat(connectionNote === 'waiting' ? 'connection.unsaved' : 'connection.messageLost')
             : ''
 
   return (
@@ -115,7 +115,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
             {connectionNote ? (
               <motion.div
                 key={connectionNote}
-                data-slot={connectionNote === 'unsaved' ? 'unsaved-note' : undefined}
+                data-slot={unsaved && connectionNote === unsaved ? 'unsaved-note' : undefined}
                 className="bg-background/85 text-muted-foreground flex h-6 items-center gap-1.5 rounded-control px-2 text-xs"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: controller.rowEnter }}
@@ -123,7 +123,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
               >
                 {connectionNote === 'restored' ? (
                   <Check className="text-success size-3.5" aria-hidden="true" />
-                ) : connectionNote === 'unsaved' ? (
+                ) : unsaved && connectionNote === unsaved ? (
                   <CloudOff className="text-warning size-3.5" aria-hidden="true" />
                 ) : (
                   <WifiOff className="size-3.5" aria-hidden="true" />

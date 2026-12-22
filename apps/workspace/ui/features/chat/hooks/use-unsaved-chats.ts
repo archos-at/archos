@@ -15,8 +15,9 @@ export function useUnsavedChats(): void {
 
   useEffect(() => {
     if (!userId) return
-    restoreUnsaved({ userId, organizationId: organizationId ?? null })
-    saveWhatWasRefused()
+    const stop = restoreUnsaved({ userId, organizationId: organizationId ?? null })
+    for (const id of unsavedChatIds()) void useChatStore.getState()._saveChat(id)
+    return stop
   }, [userId, organizationId])
 
   useEffect(() => {

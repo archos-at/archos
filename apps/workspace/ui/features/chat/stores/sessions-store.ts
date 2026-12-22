@@ -66,6 +66,7 @@ export type SessionsSlice = {
   hasAnyBusySession: () => boolean
   _ensureConversationExists: () => Promise<void>
   _saveChat: (conversationId: string) => Promise<void>
+  _forgetGoneConversation: (conversationId: string) => void
   _appendMessage: (message: ChatMessage, conversationId?: string) => Promise<void>
   _persistCardInteractions: (
     conversationId: string,
@@ -156,6 +157,9 @@ export const createSessionsSlice: StateCreator<
   ...createConversationPersistenceSlice(set, get, store),
   ...createAnswerRecoverySlice(set, get, store),
   ...createConversationMetadataSlice(set, get, store),
+
+  _forgetGoneConversation: (conversationId: string) =>
+    forgetErasedConversations(set, get, [conversationId], 'forgetGoneConversation'),
 
   deleteConversation: async (conversationId: string) => {
     const conversationsClient = await getConversationsClient()

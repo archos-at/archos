@@ -1,1 +1,1 @@
-export { useIsChatUnsaved } from './lib/unsaved-chats'
+export { isOnlyInThisBrowser, useUnsavedNote } from './lib/unsaved-chats'

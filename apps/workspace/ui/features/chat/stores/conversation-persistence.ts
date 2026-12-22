@@ -5,7 +5,7 @@ import type { CardInteractions } from '@/features/cards/card-decision'
 import type { MessageStages } from '@/lib/conversations/message-stages'
 import { ANSWER_PROVENANCE_FIELDS } from '@/lib/conversations/message-provenance'
 import { encodeCitations } from '../lib/citations'
-import { markConversationOnServer } from '../conversation-on-server'
+import { isConfirmedOnServer, markConversationOnServer } from '../conversation-on-server'
 import { addUnsaved, forgetUnsaved, type ChatWrite, type NewChat } from '../lib/unsaved-chats'
 import { pageOpenedBy } from '@/shared/session/who-is-signed-in'
 import { saveChat } from './chat-saver'
@@ -78,7 +78,10 @@ export const createConversationPersistenceSlice: StateCreator<
   >
 > = (_set, get) => {
   const save = (conversation: Conversation, write: ChatWrite): Promise<void> => {
-    addUnsaved(conversation.id, newChatOf(conversation), write, pageOpenedBy())
+    addUnsaved(conversation.id, newChatOf(conversation), write, {
+      owner: pageOpenedBy(),
+      confirmed: isConfirmedOnServer(conversation.id),
+    })
     return get()._saveChat(conversation.id)
   }
 
@@ -87,6 +90,7 @@ export const createConversationPersistenceSlice: StateCreator<
     saveChat(conversationId, {
       ensure: ensureServerConversation,
       lock: (id) => get()._lockConversation(id),
+      gone: (id) => get()._forgetGoneConversation(id),
     }),
 
   _ensureConversationExists: async () => {

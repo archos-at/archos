@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Identity } from '@/shared/session/who-is-signed-in'
+import { isSamePerson, type Identity } from '@/shared/session/who-is-signed-in'
 
 export interface UnsavedMessage {
   id: string
@@ -23,16 +23,24 @@ export interface NewChat {
   temporary?: boolean
 }
 
+export type QueuedWrite = ChatWrite & { key: string }
+
 export interface UnsavedChat {
   owner: Identity | null
   chat: NewChat
-  writes: ChatWrite[]
+  confirmed: boolean
+  writes: QueuedWrite[]
   refused: boolean
+  lostMessage: boolean
 }
+
+export type UnsavedNote = 'waiting' | 'lost-message'
 
 const STORAGE_PREFIX = 'chat-unsaved:'
 
 const chats = new Map<string, UnsavedChat>()
+const onlyInThisTab = new Set<string>()
+const restored = new Set<string>()
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -40,17 +48,37 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+function emit(): void {
+  for (const listener of listeners) listener()
+}
+
+function stored(conversationId: string): UnsavedChat | undefined {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(`${STORAGE_PREFIX}${conversationId}`) ?? 'null')
+    return isUnsavedChat(parsed) ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function latest(conversationId: string): UnsavedChat | undefined {
+  return onlyInThisTab.has(conversationId) ? chats.get(conversationId) : stored(conversationId)
+}
+
 function keep(conversationId: string, unsaved: UnsavedChat | null): void {
-  if (unsaved) chats.set(conversationId, unsaved)
+  const next = unsaved && (unsaved.writes.length > 0 || unsaved.lostMessage) ? unsaved : null
+  if (next) chats.set(conversationId, next)
   else chats.delete(conversationId)
+  onlyInThisTab.delete(conversationId)
   try {
     const key = `${STORAGE_PREFIX}${conversationId}`
-    if (unsaved?.owner) localStorage.setItem(key, JSON.stringify(unsaved))
+    if (next?.owner) localStorage.setItem(key, JSON.stringify(next))
     else localStorage.removeItem(key)
+    if (next && !next.owner) onlyInThisTab.add(conversationId)
   } catch {
-    // A full or blocked storage leaves the writes to this tab alone.
+    if (next) onlyInThisTab.add(conversationId)
   }
-  for (const listener of listeners) listener()
+  emit()
 }
 
 export function unsavedChat(conversationId: string): UnsavedChat | undefined {
@@ -58,32 +86,62 @@ export function unsavedChat(conversationId: string): UnsavedChat | undefined {
 }
 
 export function unsavedChatIds(): string[] {
-  return [...chats.keys()]
+  return [...chats.keys()].filter((id) => (chats.get(id)?.writes.length ?? 0) > 0)
 }
 
-export function addUnsaved(conversationId: string, chat: NewChat, write: ChatWrite, owner: Identity | null): void {
-  const known = chats.get(conversationId)
+export function isOnlyInThisBrowser(conversationId: string): boolean {
+  return chats.get(conversationId)?.confirmed === false
+}
+
+export function wasRestored(conversationId: string): boolean {
+  return restored.has(conversationId)
+}
+
+export function addUnsaved(
+  conversationId: string,
+  chat: NewChat,
+  write: ChatWrite,
+  { owner, confirmed }: { owner: Identity | null; confirmed: boolean }
+): void {
+  const known = latest(conversationId)
   keep(conversationId, {
     owner: known?.owner ?? owner,
     chat,
-    writes: [...(known?.writes ?? []), write],
+    confirmed: confirmed || known?.confirmed === true,
+    writes: [...(known?.writes ?? []), { ...write, key: crypto.randomUUID() }],
     refused: known?.refused ?? false,
+    lostMessage: known?.lostMessage ?? false,
   })
 }
 
-export function settleUnsaved(conversationId: string, write: ChatWrite): void {
-  const known = chats.get(conversationId)
-  if (!known) return
-  const writes = known.writes.filter((entry) => entry !== write)
-  keep(conversationId, writes.length > 0 ? { ...known, writes } : null)
+function change(conversationId: string, to: (known: UnsavedChat) => UnsavedChat): void {
+  const known = latest(conversationId)
+  if (known) keep(conversationId, to(known))
+  else if (chats.delete(conversationId)) emit()
+}
+
+export function markConfirmed(conversationId: string): void {
+  if (chats.get(conversationId)?.confirmed === false) change(conversationId, (known) => ({ ...known, confirmed: true }))
+}
+
+export function settleUnsaved(conversationId: string, { key }: QueuedWrite, outcome: 'saved' | 'lost-message' | 'dropped'): void {
+  change(conversationId, (known) => {
+    const writes = known.writes.filter((write) => write.key !== key)
+    return {
+      ...known,
+      writes,
+      refused: known.refused && writes.length > 0,
+      lostMessage: known.lostMessage || outcome === 'lost-message',
+    }
+  })
 }
 
 export function markRefused(conversationId: string): void {
-  const known = chats.get(conversationId)
-  if (known && !known.refused) keep(conversationId, { ...known, refused: true })
+  if (chats.get(conversationId)?.refused === false) change(conversationId, (known) => ({ ...known, refused: true }))
 }
 
 export function forgetUnsaved(conversationId: string): void {
+  restored.delete(conversationId)
   if (chats.has(conversationId)) keep(conversationId, null)
 }
 
@@ -95,31 +153,53 @@ export function isUnsavedMessage(messageId: string): boolean {
 
 function isUnsavedChat(value: unknown): value is UnsavedChat {
   const candidate = value as Partial<UnsavedChat> | null
-  return Boolean(candidate?.owner && candidate.chat && Array.isArray(candidate.writes) && candidate.writes.length > 0)
+  return Boolean(candidate?.owner && candidate.chat && Array.isArray(candidate.writes))
 }
 
-export function restoreUnsaved(owner: Identity): void {
+function read(conversationId: string, owner: Identity): void {
+  const found = stored(conversationId)
+  if (found && isSamePerson(owner, found.owner!)) {
+    if (!chats.has(conversationId)) restored.add(conversationId)
+    chats.set(conversationId, found)
+  } else if (!onlyInThisTab.has(conversationId)) chats.delete(conversationId)
+}
+
+export function restoreUnsaved(owner: Identity): () => void {
+  const idOf = (key: string | null): string | null =>
+    key?.startsWith(STORAGE_PREFIX) ? key.slice(STORAGE_PREFIX.length) : null
   try {
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '')
-    for (const key of keys) {
-      if (!key.startsWith(STORAGE_PREFIX)) continue
-      const conversationId = key.slice(STORAGE_PREFIX.length)
-      const stored: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-      if (chats.has(conversationId) || !isUnsavedChat(stored)) continue
-      if (stored.owner?.userId !== owner.userId || stored.owner.organizationId !== owner.organizationId) continue
-      chats.set(conversationId, { ...stored, refused: true })
-    }
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+    for (const id of keys.map(idOf)) if (id !== null) read(id, owner)
   } catch {
-    return
+    return () => {}
   }
-  for (const listener of listeners) listener()
+  emit()
+  const fromAnotherTab = ({ key }: StorageEvent): void => {
+    const id = idOf(key)
+    if (id === null) return
+    read(id, owner)
+    emit()
+  }
+  window.addEventListener('storage', fromAnotherTab)
+  return () => window.removeEventListener('storage', fromAnotherTab)
 }
 
 export function resetUnsaved(): void {
-  for (const conversationId of unsavedChatIds()) keep(conversationId, null)
+  for (const conversationId of [...chats.keys()]) keep(conversationId, null)
+  restored.clear()
 }
 
-export function useIsChatUnsaved(conversationId: string | undefined): boolean {
-  const read = (): boolean => conversationId !== undefined && chats.get(conversationId)?.refused === true
-  return useSyncExternalStore(subscribe, read, () => false)
+function noteOn(conversationId: string | undefined): UnsavedNote | null {
+  const unsaved = conversationId === undefined ? undefined : chats.get(conversationId)
+  if (!unsaved) return null
+  if (unsaved.refused) return 'waiting'
+  return unsaved.lostMessage ? 'lost-message' : null
+}
+
+export function useUnsavedNote(conversationId: string | undefined): UnsavedNote | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => noteOn(conversationId),
+    () => null
+  )
 }

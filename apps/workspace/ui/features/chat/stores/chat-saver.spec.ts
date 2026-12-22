@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/adapters/api/api-error'
+import { act, renderHook } from '@testing-library/react'
+import { resetConversationsOnServer } from '../conversation-on-server'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { mergeRemoteMessages } from '../lib/remote-message-merge'
-import { resetUnsaved, restoreUnsaved, unsavedChat, unsavedChatIds } from '../lib/unsaved-chats'
+import { addUnsaved, resetUnsaved, restoreUnsaved, unsavedChat, unsavedChatIds, useUnsavedNote } from '../lib/unsaved-chats'
 
 const anna = { userId: 'anna', organizationId: 'office' }
 const session = vi.hoisted(() => ({ now: { userId: 'anna', organizationId: 'office' } as unknown }))
-const server = vi.hoisted(() => ({ down: null as (() => Error) | null, chats: new Set<string>(), messages: [] as string[], log: [] as string[] }))
+const server = vi.hoisted(() => ({ down: null as (() => Error) | null, chats: new Set<string>(), created: [] as unknown[], messages: [] as string[], log: [] as string[] }))
 
 vi.mock('@/shared/session/who-is-signed-in', async (original) => ({
   ...(await original<object>()),
@@ -24,10 +26,14 @@ vi.mock('../lib/conversations-client-access', () => {
   return {
     isRightsLost: (error: unknown) => error instanceof Error && error.name === 'ConversationRightsLostError',
     getConversationsClient: async () => ({
-      create: (id: string) => taking('chat', () => server.chats.add(id))(),
+      create: (id: string, ...rest: unknown[]) =>
+        taking('chat', () => {
+          server.chats.add(id)
+          server.created.push(rest.at(-1))
+        })(),
       createMessage: (id: string, { id: messageId }: { id: string }) =>
         taking(messageId, () => {
-          if (!server.chats.has(id)) throw new Error('no chat')
+          if (!server.chats.has(id)) throw new ApiRequestError('no chat', 404)
           if (!server.messages.includes(messageId)) server.messages.push(messageId)
         })(),
       updateMessageProvenance: (_id: string, messageId: string) => taking(`${messageId} provenance`, () => {})(),
@@ -45,10 +51,12 @@ const answer = message('answer', 'assistant', 2_000)
 let id = ''
 let chatNumber = 0
 const lock = vi.fn()
+const gone = vi.fn()
+let stopWatching: () => void = () => {}
 
-function openChat() {
-  const conversation = { id, userId: 'anna', projectId: 'p1', title: 'Raumhöhe', messages: [question, answer] } as unknown as Conversation
-  const state = { currentConversation: conversation, conversations: [conversation], currentUserId: 'anna', _lockConversation: lock } as unknown as ChatStore
+function openChat(temporary?: boolean) {
+  const conversation = { id, userId: 'anna', projectId: 'p1', title: 'Raumhöhe', temporary, messages: [question, answer] } as unknown as Conversation
+  const state = { currentConversation: conversation, conversations: [conversation], currentUserId: 'anna', _lockConversation: lock, _forgetGoneConversation: gone } as unknown as ChatStore
   Object.assign(state, createConversationPersistenceSlice(vi.fn(), () => state, undefined as never))
   return state
 }
@@ -62,12 +70,26 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   id = `s_${++chatNumber}`
-  Object.assign(server, { down: null, chats: new Set(), messages: [], log: [] })
+  Object.assign(server, { down: null, chats: new Set(), created: [], messages: [], log: [] })
   session.now = anna
   lock.mockClear()
+  gone.mockClear()
 })
 
+function reopenTheApp(owner = anna): void {
+  const kept = localStorage.getItem(`chat-unsaved:${id}`)
+  resetUnsaved()
+  resetConversationsOnServer()
+  forgetServerConversation(id)
+  if (kept) localStorage.setItem(`chat-unsaved:${id}`, kept)
+  stopWatching()
+  stopWatching = restoreUnsaved(owner)
+}
+
+const noteNow = () => renderHook(() => useUnsavedNote(id)).result.current
+
 afterEach(() => {
+  stopWatching()
   resetUnsaved()
   forgetServerConversation(id)
   vi.useRealTimers()
@@ -95,12 +117,8 @@ it.each(refusals)('saves chat, question and answer in order and once, after a ti
 it('keeps what a closed tab had not saved, and saves it when the same person opens the app again', async () => {
   server.down = () => new TypeError('Failed to fetch')
   await openChat()._appendMessage(question)
-  const kept = localStorage.getItem(`chat-unsaved:${id}`)!
-  resetUnsaved()
-  localStorage.setItem(`chat-unsaved:${id}`, kept)
-
   server.down = null
-  restoreUnsaved(anna)
+  reopenTheApp()
   await openChat()._saveChat(id)
   expect(server.messages).toEqual(['question'])
   expect(localStorage.getItem(`chat-unsaved:${id}`)).toBeNull()
@@ -119,20 +137,67 @@ it.each([
   await vi.advanceTimersByTimeAsync(120_000)
   expect(server.log).toEqual([])
 
-  const kept = localStorage.getItem(`chat-unsaved:${id}`)!
-  resetUnsaved()
-  localStorage.setItem(`chat-unsaved:${id}`, kept)
-  restoreUnsaved(identity)
+  reopenTheApp(identity)
   expect(unsavedChatIds()).toEqual([])
 })
 
-it('lets one message the server will never take not hold back the rest', async () => {
+it.each([400, 413, 422])('keeps saying that a message is lost when the server never takes it (%s), and saves the rest', async (status) => {
   const chat = openChat()
-  server.down = () => new ApiRequestError('too large', 413)
+  await chat._appendMessage(answer)
+  server.down = () => new ApiRequestError('never', status)
   await chat._appendMessage(question)
   server.down = null
-  await chat._appendMessage(answer)
-  expect(server.messages).toEqual(['answer'])
+  expect(unsavedChatIds()).toEqual([])
+  expect(noteNow()).toBe('lost-message')
+
+  reopenTheApp()
+  await openChat()._appendMessage(message('next', 'user', 3_000))
+  expect(server.messages).toEqual(['answer', 'next'])
+  expect(noteNow()).toBe('lost-message')
+})
+
+it('never creates a chat again that the server had: deleted elsewhere, it goes from here too', async () => {
+  await openChat()._appendMessage(question)
+  server.down = () => new TypeError('Failed to fetch')
+  await openChat()._appendMessage(answer)
+  reopenTheApp()
+
+  server.down = null
+  server.chats.clear()
+  server.log = []
+  await openChat()._saveChat(id)
+  expect(server.log).toEqual(['answer'])
+  expect(gone).toHaveBeenCalledWith(id)
+})
+
+it('creates a temporary chat that never reached the server as a temporary one', async () => {
+  server.down = () => new TypeError('Failed to fetch')
+  await openChat(true)._appendMessage(question)
+  reopenTheApp()
+  server.down = null
+  await openChat(true)._saveChat(id)
+  expect(server.created).toEqual([true])
+  expect(server.messages).toEqual(['question'])
+})
+
+it('says nothing in a second tab about a write the first is just sending, and says it once that is refused', () => {
+  addUnsaved(id, { projectId: null, subjectDocumentId: null }, { kind: 'message', message: question }, { owner: anna, confirmed: false })
+  const sending = localStorage.getItem(`chat-unsaved:${id}`)!
+  reopenTheApp()
+  const { result } = renderHook(() => useUnsavedNote(id))
+  expect(result.current).toBeNull()
+
+  const fromFirstTab = (value: string | null) =>
+    act(() => {
+      if (value) localStorage.setItem(`chat-unsaved:${id}`, value)
+      else localStorage.removeItem(`chat-unsaved:${id}`)
+      window.dispatchEvent(new StorageEvent('storage', { key: `chat-unsaved:${id}` }))
+    })
+  fromFirstTab(sending.replace('"refused":false', '"refused":true'))
+  expect(result.current).toBe('waiting')
+  fromFirstTab(null)
+  expect(result.current).toBeNull()
+  expect(unsavedChatIds()).toEqual([])
 })
 
 it('drops what a person may no longer write, and locks the chat', async () => {
