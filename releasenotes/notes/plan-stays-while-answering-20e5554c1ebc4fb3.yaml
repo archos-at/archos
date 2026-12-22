@@ -1,0 +1,11 @@
+---
+# area: collaboration
+# date: 2026-12-22
+fixes:
+  - >
+    On a phone the plan keeps its size while you read or answer an annotation,
+    and the pin stays in view above the card. Before, the keyboard could shrink
+    the plan to a few millimetres.
+  - >
+    Closing the annotation brings back the view you had before, unless you moved
+    the plan yourself. The reply field has a line of its own on a phone.

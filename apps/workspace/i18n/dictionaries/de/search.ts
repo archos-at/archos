@@ -307,6 +307,7 @@ export const search: typeof en.search = {
     savedToast: 'Suche gespeichert',
     changeFailed: 'Die Änderung konnte nicht gespeichert werden.',
     deleteFailed: 'Die Suche konnte nicht gelöscht werden.',
+    undoFailed: 'Die Suche ist gelöscht und konnte nicht zurückgeholt werden.',
     shared: 'Geteilt',
     fromColleague: 'Aus dem Büro geteilt',
     byColleague: 'Geteilt von {name}',

@@ -66,9 +66,10 @@ export function withQueryParam(url: string, key: string, value: string): string 
   return `${path}?${params.toString()}`
 }
 
-export function shelfSummaryUrl(route: ShelfListingRoute, filters: ShelfServerFilters): string {
+export function shelfSummaryUrl(route: ShelfListingRoute, { includeOlder, ...filters }: ShelfServerFilters & { includeOlder?: boolean }): string {
   const params = new URLSearchParams({ ...(route.listParams ?? {}) })
   serverFilterParams(params, filters)
+  if (includeOlder) params.set('includeOlder', 'true')
   const query = params.toString()
   return query ? `${route.list}/summary?${query}` : `${route.list}/summary`
 }

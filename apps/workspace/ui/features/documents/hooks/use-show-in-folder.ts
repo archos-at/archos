@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useStableCallback } from '@/hooks/use-stable-callback'
 import type { FileItem } from '../file-types'
 import { documentInFolderHref } from '../lib/search-scope'
 
@@ -30,12 +31,9 @@ export function useShowInFolder({
     (file: Pick<FileItem, 'folderId'>) => foldersKnown && (searching || (file.folderId ?? null) !== currentFolderId),
     [foldersKnown, searching, currentFolderId]
   )
-  const open = useCallback(
-    (file: Pick<FileItem, 'id' | 'folderId'>) => {
-      clearSearch()
-      router.push(documentInFolderHref(pathname, query, file), { scroll: false })
-    },
-    [clearSearch, router, pathname, query]
-  )
+  const open = useStableCallback((file: Pick<FileItem, 'id' | 'folderId'>) => {
+    clearSearch()
+    router.push(documentInFolderHref(pathname, query, file), { scroll: false })
+  })
   return useMemo(() => ({ offeredFor, open }), [offeredFor, open])
 }

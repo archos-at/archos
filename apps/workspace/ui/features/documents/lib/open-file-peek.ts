@@ -1,3 +1,4 @@
+import { undoable } from '@/components/ui/undo-toast'
 import { toast } from 'sonner'
 import { useChatStore } from '@/features/chat/store'
 import { documentDisplayName } from '@/lib/documents/display-name'
@@ -76,18 +77,13 @@ export function dropFileSubject(labels: { cleared: string; undo: string }): void
   useChatStore.getState().setComposerSubject(null)
   preview.close()
 
-  toast(labels.cleared, {
-    action: {
-      label: labels.undo,
-      onClick: () => {
-        if (useChatStore.getState().currentConversation?.id !== previous.chatId) return
-        if (previous.file) {
-          useFilePreviewStore.getState().open(previous.file, previous.mode, previous.context)
-        }
-        if (previous.subject) useChatStore.getState().setComposerSubject(previous.subject)
-      },
-    },
-  })
+  toast(labels.cleared, undoable(labels.undo, () => {
+    if (useChatStore.getState().currentConversation?.id !== previous.chatId) return
+    if (previous.file) {
+      useFilePreviewStore.getState().open(previous.file, previous.mode, previous.context)
+    }
+    if (previous.subject) useChatStore.getState().setComposerSubject(previous.subject)
+  }))
 }
 
 export const resetFilePeekBinding = (): void => {

@@ -459,6 +459,17 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       expect(await walk({ folderId, sort: 'added', dir: 'desc', states: ['reading'] })).toHaveLength(1)
     })
 
+    it('leaves the versions a list hides out of the folder count, found by id or name behind the same predicates', async () => {
+      const shelf = { kind: 'project', projectId } as const
+      const placed = await repo.listDocumentPlacements(shelf, ORG, ['level-A.pdf', 'level-c.pdf', 'not-here.pdf'], { reader: REVIEWER_READER })
+      expect(placed.map((row) => row.filename).sort()).toEqual(['level-A.pdf', 'level-c.pdf'])
+      const older = placed.filter((row) => row.filename === 'level-A.pdf').map((row) => row.id)
+      const rows = await repo.summarizeShelfFolders(shelf, ORG, { reader: REVIEWER_READER }, older)
+      expect(rows.find((row) => row.folderId === folderId)).toMatchObject({ total: 5, readable: 2 })
+      expect(await repo.listDocumentPlacements(shelf, 'org_elsewhere', older, { reader: REVIEWER_READER })).toEqual([])
+      expect(await repo.listShelfCollections(shelf, ORG, { reader: REVIEWER_READER })).toContain('coll_listpage')
+    })
+
     it('counts the level in the shelf summary by family, archived and held rows as the listing has them', async () => {
       const rows = await repo.summarizeShelfFolders({ kind: 'project', projectId }, ORG, { reader: REVIEWER_READER })
       expect(rows.find((row) => row.folderId === folderId)).toMatchObject({

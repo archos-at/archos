@@ -724,9 +724,8 @@ export const files = {
     deleteFolderConfirmAction: 'Delete',
     binFolderConfirmAction: 'Move to bin',
     deleteFolderConfirmCancel: 'Cancel',
-    deleteFolderConfirm: 'Delete the folder “{name}”?',
-    deleteFolderConfirmWithContents:
-      'Delete the folder “{name}”?\n\nIts {documents} document(s) and {folders} subfolder(s) are not deleted — they move to “{parent}”.',
+    deleteFolderConfirm:
+      'Delete the folder “{name}”?\n\nWhat it holds is not deleted: documents and subfolders move to “{parent}”.',
     deleteFolderDone: '“{name}” deleted.',
     deleteFolderMoved: 'Folder deleted. {count} document(s) moved to “{parent}”.',
     binFolderConfirm:
@@ -742,6 +741,7 @@ export const files = {
     dismissError: 'Dismiss error',
     createFolderError: 'Could not create folder. Please try again.',
     foldersLoadError: "Folders couldn't be loaded.",
+    sortError: "The files couldn't be sorted. The order is as it was before.",
     documentsLoadError: "Documents couldn't be loaded.",
     listTruncated: 'Showing the newest {count} documents. Older ones are missing from this list, from search and filters, and from the folder-upload comparison.',
     tryAgain: 'Try again',
@@ -1937,6 +1937,9 @@ export const files = {
     photos: {
       add: 'Add photo',
       addHint: 'Add a photo. You can also paste or drop one here.',
+      take: 'Take photo',
+      retry: 'Try again',
+      needsText: 'Add a few words about what this is.',
       remove: 'Remove photo',
       open: 'Open photo {position} of {count}',
       uploading: 'Uploading…',
@@ -1957,7 +1960,7 @@ export const files = {
         'too-many-drafts': 'You have {max} unsent photos on this document. Send or remove some first.',
         'not-your-draft': 'A photo was no longer ready to send. Remove it and add it again.',
         'too-many': 'A message holds at most {max} photos.',
-        failed: 'The photo could not be uploaded. Try it again.',
+        failed: 'The photo could not be uploaded. Try it again or remove it.',
       },
     },
     mentions: {
@@ -2824,6 +2827,8 @@ export const files = {
     more: 'More',
     closeThread: 'Close',
     discardDraft: 'Discard draft',
+    draftDiscarded: 'Draft discarded',
+    draftBringBack: 'Bring back',
     askAgent: 'Ask {productName} about it',
     delegateToAgent: 'Delegate to {productName}',
     takeBackFromAgent: 'Take back from {productName}',

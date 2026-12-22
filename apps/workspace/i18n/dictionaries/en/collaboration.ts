@@ -1,3 +1,10 @@
+const ROLE_IN_PROJECT = {
+  viewer: { body: 'You can read everything there, but not ask {productName}. That takes the Contributor role.' },
+  contributor: { body: 'You can read there and ask {productName}.' },
+  editor: { body: 'You can ask {productName} there and edit documents.' },
+  admin: { body: 'You can do everything there, including managing members and settings.' },
+}
+
 export const collaboration = {
   rightsLost: {
     neutralTitle: 'Shared chat',
@@ -392,6 +399,16 @@ export const collaboration = {
       documentAssigned: {
         title: '{actor} assigned {subject} to you',
         body: 'You are responsible for this file.',
+      },
+      projectMemberAdded: {
+        title: '{actor} added you to the project “{subject}”',
+        titleRedacted: '{actor} added you to a project',
+        variants: ROLE_IN_PROJECT,
+      },
+      projectRoleChanged: {
+        title: '{actor} changed your role in the project “{subject}”',
+        titleRedacted: '{actor} changed your role in a project',
+        variants: ROLE_IN_PROJECT,
       },
       ownershipTaken: {
         title: '{actor} took ownership of “{subject}”',

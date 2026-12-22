@@ -733,9 +733,8 @@ export const files: typeof en.files = {
     deleteFolderConfirmAction: 'Löschen',
     binFolderConfirmAction: 'In den Papierkorb',
     deleteFolderConfirmCancel: 'Abbrechen',
-    deleteFolderConfirm: 'Ordner „{name}“ löschen?',
-    deleteFolderConfirmWithContents:
-      'Ordner „{name}“ löschen?\n\nDie {documents} Dokument(e) und {folders} Unterordner werden nicht gelöscht — sie werden nach „{parent}“ verschoben.',
+    deleteFolderConfirm:
+      'Ordner „{name}“ löschen?\n\nWas darin liegt, wird nicht gelöscht: Dokumente und Unterordner werden nach „{parent}“ verschoben.',
     deleteFolderDone: '„{name}“ gelöscht.',
     deleteFolderMoved: 'Ordner gelöscht. {count} Dokument(e) nach „{parent}“ verschoben.',
     binFolderConfirm:
@@ -752,6 +751,7 @@ export const files: typeof en.files = {
     dismissError: 'Fehler ausblenden',
     createFolderError: 'Ordner konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
     foldersLoadError: 'Ordner konnten nicht geladen werden.',
+    sortError: 'Die Dateien konnten nicht sortiert werden. Die Reihenfolge ist wie vorher.',
     documentsLoadError: 'Dokumente konnten nicht geladen werden.',
     listTruncated: 'Angezeigt werden die neuesten {count} Dokumente. Ältere fehlen in dieser Liste, in Suche, Filtern und beim Abgleich eines Ordner-Uploads.',
     tryAgain: 'Erneut versuchen',
@@ -1956,6 +1956,9 @@ export const files: typeof en.files = {
     photos: {
       add: 'Foto hinzufügen',
       addHint: 'Foto hinzufügen. Sie können eines auch hier einfügen oder hierher ziehen.',
+      take: 'Foto aufnehmen',
+      retry: 'Erneut versuchen',
+      needsText: 'Schreiben Sie noch dazu, worum es geht.',
       remove: 'Foto entfernen',
       open: 'Foto {position} von {count} öffnen',
       uploading: 'Wird hochgeladen …',
@@ -1976,7 +1979,7 @@ export const files: typeof en.files = {
         'too-many-drafts': 'Sie haben {max} nicht gesendete Fotos an diesem Dokument. Senden oder entfernen Sie zuerst einige.',
         'not-your-draft': 'Ein Foto war nicht mehr sendebereit. Entfernen Sie es und fügen Sie es erneut hinzu.',
         'too-many': 'Eine Nachricht enthält höchstens {max} Fotos.',
-        failed: 'Das Foto konnte nicht hochgeladen werden. Versuchen Sie es erneut.',
+        failed: 'Das Foto konnte nicht hochgeladen werden. Versuchen Sie es erneut oder entfernen Sie es.',
       },
     },
     mentions: {
@@ -2844,6 +2847,8 @@ export const files: typeof en.files = {
     more: 'Mehr',
     closeThread: 'Schließen',
     discardDraft: 'Entwurf verwerfen',
+    draftDiscarded: 'Entwurf verworfen',
+    draftBringBack: 'Zurückholen',
     askAgent: '{productName} dazu fragen',
     delegateToAgent: 'An {productName} delegieren',
     takeBackFromAgent: 'Von {productName} zurücknehmen',

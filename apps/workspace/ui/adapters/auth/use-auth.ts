@@ -1,5 +1,6 @@
 'use client'
 
+import { announceSignOut } from '@/shared/session/sign-out'
 import { useCallback, useMemo } from 'react'
 import { useAuth as useAuthKit, useAccessToken } from '@workos-inc/authkit-nextjs/components'
 import { useAppConfig } from '@/shared/context'
@@ -43,6 +44,7 @@ export const useAuth = (): AuthContext => {
 
   const handleSignOut = useCallback(async (): Promise<void> => {
     if (!authRequired) return
+    announceSignOut()
     resetPosthog()
     await forgetThisDevice(pushClient, { serverWithinMs: 1500 })
     await authKitSignOut({ returnTo: '/' })

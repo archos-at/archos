@@ -158,6 +158,8 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'base_knowledge.new_edition': { icon: 'layers', i18nKey: 'baseKnowledgeNewEdition', tone: 'info' },
   'document.fire_rating_changed': { icon: 'shield-alert', i18nKey: 'documentFireRatingChanged', tone: 'warning' },
   'annotation.looks_done': { icon: 'check-circle', i18nKey: 'annotationLooksDone', tone: 'info', anchor: 'mark' },
+  'project.member_added': { icon: 'user-plus', i18nKey: 'projectMemberAdded', tone: 'info' },
+  'project.role_changed': { icon: 'user-plus', i18nKey: 'projectRoleChanged', tone: 'info' },
 }
 
 export const LEGACY_INBOX_TYPES: Readonly<Record<string, InboxItemType>> = {

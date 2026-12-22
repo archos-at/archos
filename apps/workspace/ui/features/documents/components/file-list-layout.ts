@@ -23,4 +23,8 @@ export const FILE_LIST_RESPONSIBLE_CELL = 'hidden @3xl/filelist:table-cell'
 
 export const FILE_LIST_DATE_CELL = 'hidden whitespace-nowrap text-left text-xs text-muted-foreground tabular-nums @2xl/filelist:table-cell'
 export const FILE_LIST_SIZE_CELL = 'hidden whitespace-nowrap text-right text-xs text-muted-foreground tabular-nums @xl/filelist:table-cell'
-export const FILE_LIST_PLACE_WIDTH = 'w-[38%] @xl/filelist:w-[200px] @3xl/filelist:w-[240px]'
+export const FILE_LIST_PLACE_WIDTH = 'hidden @xl/filelist:table-cell @xl/filelist:w-[200px] @3xl/filelist:w-[240px]'
+export const FILE_LIST_NAME = 'grow basis-[min(100%,14rem)] @4xl/filelist:grow-[2]'
+
+/** Dimmed only when the server takes longer than a moment to sort. */
+export const WAITS_FOR_THE_ORDER = 'opacity-60 transition-opacity delay-500 duration-base ease-out motion-reduce:transition-none motion-reduce:opacity-100'

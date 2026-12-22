@@ -1,5 +1,6 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -40,7 +41,7 @@ export function FiledFollow({ projectId, client, documentId }: { projectId: stri
           followed(true)
           toast.success(
             t('follow.following', { name: target.name }),
-            mailToast({ action: { label: t('follow.undo'), onClick: () => void client.unfollow(projectId, target.threadId).then(() => followed(false)) } })
+            mailToast(undoable(t('follow.undo'), () => void client.unfollow(projectId, target.threadId).then(() => followed(false))))
           )
         } catch (error) {
           toast.error(t('follow.failed'), mailToast())

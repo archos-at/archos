@@ -40,13 +40,14 @@ export function FolderRow({
   readOnly = false,
   onDropFiles,
   onFileAim,
-  selection,
+  selection: selectionOfRow,
   where,
   ...rowProps
 }: FolderTileProps & Omit<ComponentPropsWithRef<typeof TableRow>, 'children'>): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const layout = useContext(FileListLayoutContext)
+  const selection = layout.picking ? selectionOfRow : undefined
   const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly)
   const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
   const editing = editingProp ?? uncontrolledEditing
@@ -64,8 +65,9 @@ export function FolderRow({
   })
   const dragProps = useFolderDragProps(folder.id, folder.parentId ?? null, Boolean(onDropFolder) && !readOnly && !editing)
   const open = () => (selection ? selection.onToggle(folderKey(folder.id)) : onOpen(folder.id))
-  const changedAt = lastModified ?? folder.createdAt ?? null
-  const count = t('folders.items', { count: itemCount })
+  const counted = itemCount !== undefined
+  const changedAt = counted ? (lastModified ?? folder.createdAt ?? null) : null
+  const count = counted ? t('folders.items', { count: itemCount }) : null
 
   const roving = useRovingItem(rovingKey('folder', folder.id), folder.name)
   const openOnEnter = (event: KeyboardEvent<HTMLTableRowElement>) => {
@@ -118,7 +120,7 @@ export function FolderRow({
             {/* Below the size column, what it holds and when it changed are its second line, as a file row's (finding 15). */}
             <span className="min-w-0 shrink">
               <FolderName text={folder.name} className="text-foreground font-medium" />
-              <span className={FILE_LIST_META_LINE}>{[count, changedAt ? formatRelativeTime(changedAt, locale) : null].filter(Boolean).join(CLAUSE_JOIN)}</span>
+              <span className={FILE_LIST_META_LINE}>{[where, count, changedAt ? formatRelativeTime(changedAt, locale) : null].filter(Boolean).join(CLAUSE_JOIN) || '\u00a0'}</span>
             </span>
             {folder.description && (
               <span className="text-muted-foreground hidden min-w-0 truncate text-xs sm:inline" title={folder.description} data-testid={`folder-description-${folder.id}`}>
@@ -156,7 +158,7 @@ export function FolderRow({
       {layout.columns.size && <TableCell className={cn(FILE_LIST_SIZE_CELL, FILE_LIST_CELL)}>{count}</TableCell>}
       <TableCell className={cn(FILE_LIST_DATE_CELL, FILE_LIST_CELL)}>
         {/* „—“ where nothing in it has a date: an empty cell read as a value missing (finding 21). */}
-        {changedAt ? <TimeAgo date={changedAt} locale={locale} /> : '—'}
+        {changedAt ? <TimeAgo date={changedAt} locale={locale} /> : counted ? '—' : null}
       </TableCell>
       {layout.actions && (
         <TableCell className="w-10 px-1 py-1 text-right pointer-coarse:w-11 pointer-coarse:px-0" /* a finger's ⋯ is 44px: in 32px it ran 8px past the table and the list scrolled sideways */ onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>

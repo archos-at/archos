@@ -5,18 +5,32 @@ import Link from 'next/link'
 import { Plus, UserPlus } from 'lucide-react'
 import { NEW_PROJECT_PATH } from '@/components/shell/landing'
 import { Button } from '@/components/ui/button'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { onboardingCopy } from '@/i18n/namespaces/onboarding'
+import type { FirstSteps as FirstStepsView } from '@/lib/onboarding/first-steps'
 
 const STEPS = ['project', 'documents', 'question'] as const
 
-export function FirstSteps({ canCreate, canInvite }: { canCreate: boolean; canInvite: boolean }): JSX.Element {
+export function FirstSteps({ canCreate, canInvite, addedBy }: FirstStepsView): JSX.Element {
   const t = useTranslations(onboardingCopy, 'firstSteps')
-  if (!canCreate) {
+  const { locale } = useLocale()
+  if (addedBy || !canCreate) {
+    const names = new Intl.ListFormat(locale, { type: 'disjunction' }).format(addedBy ?? [])
     return (
       <section className="mx-auto w-full max-w-xl text-center" aria-labelledby="first-steps" data-testid="first-steps">
         <h2 id="first-steps" className="text-sm font-medium">{t('waiting.title')}</h2>
+        {addedBy && (
+          <p className="mt-1 text-pretty text-[13px]">{names ? t('waiting.askNamed', { names }) : t('waiting.ask')}</p>
+        )}
         <p className="text-muted-foreground mt-1 text-pretty text-[13px]">{t('waiting.body')}</p>
+        {canCreate && (
+          <Button asChild variant="secondary" size="sm" className="mt-3" data-attr="first-steps-project-create">
+            <Link href={NEW_PROJECT_PATH}>
+              <Plus className="size-4" aria-hidden />
+              {t('waiting.createOwn')}
+            </Link>
+          </Button>
+        )}
       </section>
     )
   }

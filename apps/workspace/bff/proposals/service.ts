@@ -15,7 +15,8 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { recordDecisionScore, type Decision } from '@/lib/langfuse/decision-score'
 import { onProposalCreated, onProposalDecided } from './attention'
 import { auditProposalCreated, auditProposalDecided } from './audit'
-import { resolveItemDocuments } from './executors'
+import { resolveItemDocuments, type ItemDocument } from './executors'
+import { filingSuggestionTarget, shelfFolderPaths, stillToFile } from './still-to-file'
 import {
   applyKind,
   DECIDE_PERMISSIONS,
@@ -163,7 +164,7 @@ async function documentsFor(
   session: AuthorizedSession,
   row: ProposedChangeRow,
   typed: KindPayload = parseKindPayload(row.kind, row.payload)
-): Promise<ListedProposal['documents'] | null> {
+): Promise<ItemDocument[] | null> {
   if (typed.kind !== 'file_operation') return []
   return resolveItemDocuments(session, row.projectId, typed.payload.operations)
 }
@@ -394,13 +395,18 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
     }
     return pending
   }
+  let folderPaths: ReturnType<typeof shelfFolderPaths> | undefined
   const listed = await Promise.all(
     page.map(async (row): Promise<ListedProposal | null> => {
       if (row.originConversationId && !(await readableBy(session, row))) return null
       if (hiddenFromOthers(session, row)) return null
-      const documents = await documentsFor(session, row)
-      if (documents === null) return null
-      return { proposal: await toView(session, row, decides), documents }
+      const typed = parseKindPayload(row.kind, row.payload)
+      const named = await documentsFor(session, row, typed)
+      if (named === null) return null
+      const target = filingSuggestionTarget(typed, row.originConversationId)
+      const open = target ? stillToFile(named, target, await (folderPaths ??= shelfFolderPaths(session, query.projectId ?? null))) : named
+      if (target && named.length > 0 && open.length === 0) return null
+      return { proposal: await toView(session, row, decides), documents: open.map(({ id, name }) => ({ id, name })) }
     })
   )
   return {

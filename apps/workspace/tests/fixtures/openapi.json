@@ -8137,6 +8137,16 @@
             }
           },
           {
+            "name": "includeOlder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one.",
+              "const": "true"
+            },
+            "description": "Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one."
+          },
+          {
             "name": "scope",
             "in": "query",
             "required": false,
@@ -12537,10 +12547,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Project folders only: adds `documentCount` (filed directly in it) per folder.",
+              "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.",
               "const": "true"
             },
-            "description": "Project folders only: adds `documentCount` (filed directly in it) per folder."
+            "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder."
           },
           {
             "name": "limit",
@@ -28069,7 +28079,9 @@
                 "inbound_mail.fraud_reported",
                 "base_knowledge.new_edition",
                 "document.fire_rating_changed",
-                "annotation.looks_done"
+                "annotation.looks_done",
+                "project.member_added",
+                "project.role_changed"
               ]
             },
             "description": "Only this item type."

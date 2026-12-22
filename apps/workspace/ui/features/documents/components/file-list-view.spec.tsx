@@ -44,6 +44,13 @@ describe('FileListView', () => {
     expect(rowNames()).toEqual(['Plan_10.pdf', 'Plan_2.pdf', 'Plan_1.pdf'])
   })
 
+  it('says where a hit lies on its second line, which a narrow list shows instead of a column beside the name', () => {
+    renderList([doc('Plan_1.pdf', { folderId: 'f-1' })], { place: { of: () => '02 Pläne' } })
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-meta')).toHaveTextContent(/^02 Pläne ·/)
+    expect(within(row).getByTestId('file-list-place').closest('td')).toHaveClass('hidden')
+  })
+
   it('orders drawings the way they are numbered', async () => {
     const user = userEvent.setup()
     renderList()
