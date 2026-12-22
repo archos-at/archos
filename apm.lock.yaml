@@ -1,6 +1,6 @@
 lockfile_version: '4'
-generated_at: '2026-12-22T05:29:51.947076+00:00'
-apm_version: 0.40.0
+generated_at: '2026-12-22T06:44:12.842974+00:00'
+apm_version: 1.0.0
 manifest_targets:
 - agent-skills
 - claude
@@ -75,16 +75,16 @@ dependencies:
     .agents/skills/verify-locally/features/memory.md: sha256:6b6127fb8a51c1014096a4f733718388ddc23880a8330ec9ba6dd7abf1ed7e7b
     .agents/skills/verify-locally/features/office-library.md: sha256:7dc329bcd13f7f243ec544776a3dd7afd3ebda2a9ffb134328e5df1e0c844fdd
     .agents/skills/verify-locally/features/personal-chat.md: sha256:588e7c072c341f28f299d3dbd3247f032bd7cb13d8ab91654efce5812fed9c75
-    .agents/skills/verify-locally/features/projects.md: sha256:c07a92d94bbbdb2fabb415bef967fa5582fc39c36039bb32808da0b315de75bb
+    .agents/skills/verify-locally/features/projects.md: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
     .claude/skills/verify-locally/SKILL.md: sha256:b00b4a2e468e04279ec67e49f250a2ee304c10d2881ccdc051f5edc2b5fba109
     .claude/skills/verify-locally/features/README.md: sha256:a9e1e43c377e55d1385dcadc555dc0d64431e6f1046bbd67dddfebbbb7409aab
     .claude/skills/verify-locally/features/memory.md: sha256:6b6127fb8a51c1014096a4f733718388ddc23880a8330ec9ba6dd7abf1ed7e7b
     .claude/skills/verify-locally/features/office-library.md: sha256:7dc329bcd13f7f243ec544776a3dd7afd3ebda2a9ffb134328e5df1e0c844fdd
     .claude/skills/verify-locally/features/personal-chat.md: sha256:588e7c072c341f28f299d3dbd3247f032bd7cb13d8ab91654efce5812fed9c75
-    .claude/skills/verify-locally/features/projects.md: sha256:c07a92d94bbbdb2fabb415bef967fa5582fc39c36039bb32808da0b315de75bb
+    .claude/skills/verify-locally/features/projects.md: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
   source: local
   local_path: ./skills/verify-locally
-  content_hash: sha256:56acfc804faeb27b202c53af3081fa7c9a22ecd3551969a92b2183a5abaa0f3f
+  content_hash: sha256:0482711bdbf98ca75b2c04162a91fa789234a62408bc5e7d9ebb68dd5c1f494a
 - repo_url: _local/verify-on-dev
   name: verify-on-dev
   version: unknown
@@ -1069,6 +1069,32 @@ dependencies:
     source: LICENSE
     hash: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
 - repo_url: vercel/next.js
+  name: next-performance
+  host: github.com
+  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+  version: unknown
+  virtual_path: skills/next-performance
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/next-performance
+  - .agents/skills/next-performance/SKILL.md
+  - .agents/skills/next-performance/license.md
+  - .claude/skills/next-performance
+  - .claude/skills/next-performance/SKILL.md
+  - .claude/skills/next-performance/license.md
+  deployed_file_hashes:
+    .agents/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+    .agents/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
+    .claude/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
+    .claude/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
+  content_hash: sha256:f9a547047ebe567ab821729467e9196c8354b901aec5fde809e0d894f08c3b37
+  carried_licenses:
+  - path: license.md
+    source: license.md
+    hash: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
+- repo_url: vercel/next.js
   name: next-bundle-optimizer
   host: github.com
   resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
@@ -1102,32 +1128,6 @@ dependencies:
     .claude/skills/next-bundle-optimizer/references/fix-patterns.md: sha256:c805ff1f56678dcc906bd66990c553c9087f13215d1c426d387ca1d96ff4d0aa
     .claude/skills/next-bundle-optimizer/references/graph-methods.md: sha256:e636d046190ebff651dbd74d6fa9999a9bc3c1882ec315ac8303ff8be1bdc242
   content_hash: sha256:4bc3616dc4a8ca9170aa4ce60d2c738e4f8e3c68de42734e2a8a2965abf7f40c
-  carried_licenses:
-  - path: license.md
-    source: license.md
-    hash: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
-- repo_url: vercel/next.js
-  name: next-performance
-  host: github.com
-  resolved_commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
-  resolved_ref: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
-  version: unknown
-  virtual_path: skills/next-performance
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/next-performance
-  - .agents/skills/next-performance/SKILL.md
-  - .agents/skills/next-performance/license.md
-  - .claude/skills/next-performance
-  - .claude/skills/next-performance/SKILL.md
-  - .claude/skills/next-performance/license.md
-  deployed_file_hashes:
-    .agents/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
-    .agents/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
-    .claude/skills/next-performance/SKILL.md: sha256:dd31fef920de1c2619d6297d12871f7c81b98c2368165f31640d0e7741f63a8b
-    .claude/skills/next-performance/license.md: sha256:ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224
-  content_hash: sha256:f9a547047ebe567ab821729467e9196c8354b901aec5fde809e0d894f08c3b37
   carried_licenses:
   - path: license.md
     source: license.md
@@ -3355,7 +3355,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:c07a92d94bbbdb2fabb415bef967fa5582fc39c36039bb32808da0b315de75bb
+  content_hash: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-on-dev
@@ -5596,7 +5596,7 @@ deployments:
   owners:
   - ./skills/verify-locally
   active_owner: ./skills/verify-locally
-  content_hash: sha256:c07a92d94bbbdb2fabb415bef967fa5582fc39c36039bb32808da0b315de75bb
+  content_hash: sha256:618dd5767b9d2f13a5a2e09f1995e15b9cdac2299e9c5676fa9f373768acec44
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-on-dev

@@ -22,7 +22,7 @@ test('a short button names the file, and its whole question goes into the messag
   expect(screen.queryByRole('status')).toBeNull()
 })
 
-test('while nothing can be asked yet, one line says so and asks again, once for both layouts', () => {
+test('while files are being read it asks again, once for both layouts, until all three questions are there', () => {
   vi.useFakeTimers()
   const page = (starters: Starter[]) => (
     <>
@@ -36,6 +36,9 @@ test('while nothing can be asked yet, one line says so and asks again, once for 
   vi.advanceTimersByTime(8000)
   expect(refresh).toHaveBeenCalledTimes(1)
   rerender(page([DECISIONS]))
+  vi.advanceTimersByTime(8000)
+  expect(refresh).toHaveBeenCalledTimes(2)
+  rerender(page(['a', 'b', 'c'].map((documentName) => ({ kind: 'summary', documentName }))))
   vi.advanceTimersByTime(60_000)
-  expect(refresh).toHaveBeenCalledTimes(1)
+  expect(refresh).toHaveBeenCalledTimes(2)
 })

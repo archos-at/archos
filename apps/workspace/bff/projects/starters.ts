@@ -1,8 +1,7 @@
 import type { DossierDocumentType } from '@/lib/documents/dossier'
 import { documentDisplayName } from '@/lib/documents/display-name'
-import type { Starter, StarterKind } from './project-starters-types'
+import { STARTER_COUNT, type Starter, type StarterKind } from './project-starters-types'
 
-export const STARTER_COUNT = 3
 
 /** How many of the newest files the questions are drawn from. */
 export const STARTER_POOL = 30

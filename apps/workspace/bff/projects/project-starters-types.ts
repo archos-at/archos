@@ -1,3 +1,5 @@
+export const STARTER_COUNT = 3
+
 export type StarterKind = 'decisions' | 'conditions' | 'requirements' | 'agreed' | 'shown' | 'summary'
 
 export interface Starter {

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import type { ProjectStarters as Starters } from '@/lib/projects/project-starters-types'
+import { STARTER_COUNT, type ProjectStarters as Starters } from '@/lib/projects/project-starters-types'
 
 const REFRESH_WHILE_READING_MS = 8000
 let refreshedAt = 0
@@ -28,7 +28,7 @@ function useRefreshWhile(waiting: boolean): void {
 export function ProjectStarters({ starters, reading }: Starters): JSX.Element {
   const t = useTranslations(chatCopy, 'projectStarters')
   const setComposerPrefill = useChatStore((state) => state.setComposerPrefill)
-  useRefreshWhile(reading && starters.length === 0)
+  useRefreshWhile(reading && starters.length < STARTER_COUNT)
   if (starters.length === 0) {
     return (
       <p role="status" className="text-muted-foreground text-center text-[13px]" data-testid="project-starters-reading">

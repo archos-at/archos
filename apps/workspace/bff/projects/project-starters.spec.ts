@@ -22,12 +22,12 @@ vi.mock('./overview-reader', async () => {
   return { projectOverviewReader: async () => ({ hiddenFolderIds: [], reader: REVIEWER_READER }) }
 })
 
-import { getProjectStarters } from './project-starters'
+import { getProjectStarters, SUMMARY_FOLLOWS_WITHIN_MS } from './project-starters'
 
 const PROJECT = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'
 const session = { organizationId: 'org-1', userId: 'me' } as never
 const file = (name: string, status: string, finding: string | null) => ({
-  filename: `${name}.pdf`, displayName: null, status, finding, documentType: 'meeting_minutes', superseded: false,
+  filename: `${name}.pdf`, displayName: null, status, finding, documentType: 'meeting_minutes', superseded: false, updatedAt: new Date(),
 })
 
 beforeEach(() => {
@@ -42,6 +42,14 @@ describe('what a project is asked first', () => {
       starters: [{ kind: 'decisions', documentName: 'Protokoll.pdf' }],
       reading: true,
     })
+  })
+
+  test('a file whose summary has not followed its text yet is still being read, for a while', async () => {
+    const justRead = file('Gutachten', 'completed', null)
+    rows.value = [justRead]
+    expect(await getProjectStarters(session, PROJECT)).toEqual({ starters: [], reading: true })
+    rows.value = [{ ...justRead, updatedAt: new Date(Date.now() - SUMMARY_FOLLOWS_WITHIN_MS) }]
+    expect(await getProjectStarters(session, PROJECT)).toBeNull()
   })
 
   test('looks only at the active files of this project’s shelf, so an archived one is never asked about', async () => {
