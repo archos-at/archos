@@ -1,6 +1,6 @@
 import type { TouchEvent, TouchEventHandler } from 'react'
 
-import { PHONE_QUERY } from '@/hooks/use-is-mobile'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { dragAway } from './drag-away'
 
 export interface PhoneSheetProps {
