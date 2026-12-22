@@ -1,6 +1,7 @@
 import 'server-only'
 import { afterCommit } from '@/lib/db/after-commit'
 import type { DbExecutor } from '@/lib/db/executor'
+import { registerShutdownHook } from '@/lib/shutdown-hooks'
 import { BFF_JOB_PRIORITY, type BffJobKind, type BffJobPriority } from './types'
 import { insertJob, insertJobIfAbsent } from './repository'
 import { priorityName } from './task'
@@ -57,11 +58,22 @@ export async function enqueueJobIfAbsent(
   return added
 }
 
+const starting = new Set<Promise<void>>()
+let heldAtShutdown = false
+
+export async function startsSettled(): Promise<void> {
+  await Promise.all(starting)
+}
+
 function startRun(job: { jobId: string; kind: BffJobKind; organizationId: string; priority: BffJobPriority; notBefore?: Date }): void {
+  if (!heldAtShutdown) registerShutdownHook(startsSettled)
+  heldAtShutdown = true
   const run = { job_id: job.jobId, kind: job.kind, organization_id: job.organizationId, priority: priorityName(job.priority), generation: 0 }
-  void Promise.resolve()
+  const start = Promise.resolve()
     .then(() => triggerBffJob(run, job.notBefore ? { notBefore: job.notBefore } : {}))
     .catch((error: unknown) => {
       console.warn(`[jobs] ${job.kind} ${job.jobId} is stored but its run did not start; the dispatch sweep will start it:`, error)
     })
+    .finally(() => starting.delete(start))
+  starting.add(start)
 }
