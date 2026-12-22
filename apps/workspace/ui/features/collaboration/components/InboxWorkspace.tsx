@@ -199,7 +199,10 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
   }
 
   const cameIn = [
-    ...arriving.map((one) => t(one.sending ? 'inbox.arriving.sending' : 'inbox.arriving.reading', { count: one.expected })).slice(0, 1),
+    ...(['sending', 'reading'] as const).flatMap((stage) => {
+      const count = arriving.filter((one) => one.sending === (stage === 'sending')).reduce((sum, one) => sum + one.expected, 0)
+      return count > 0 ? [t(`inbox.arriving.${stage}`, { count })] : []
+    }),
     ...(changed.length > 0 ? [t('inbox.news.count', { count: changed.reduce((sum, block) => sum + block.matters.length, 0) })] : []),
   ].join(', ')
 

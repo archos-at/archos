@@ -203,6 +203,14 @@ describe('InboxWorkspace', () => {
     expect(router.replace).toHaveBeenCalledWith('/app/inbox?item=batch-1', { scroll: false })
   })
 
+  test('counts the files of every running upload together, sent and read apart', () => {
+    vi.mocked(useArrivingUploads).mockReturnValue([arriving, { ...arriving, id: 'batch-2', expected: 4 }, { ...arriving, id: 'batch-3', sending: true, expected: 12 }])
+    serve('requests', [newer])
+    serve('news', [])
+    render(<InboxWorkspace />)
+    expect(screen.getByTestId('inbox-came-in')).toHaveTextContent('12 files are being uploaded, 50 files are being read')
+  })
+
   test('an upload the address names stands in the pane with its report', () => {
     page.search = 'item=batch-1'
     vi.mocked(useArrivingUploads).mockReturnValue([arriving])

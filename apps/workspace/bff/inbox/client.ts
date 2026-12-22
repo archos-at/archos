@@ -134,7 +134,7 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
       return (await call(`${BASE}/unread-anchors?${params.toString()}`, undefined, unreadAnchorsSchema)).anchorIds
     },
     markUnread: (itemIds) => call(`${BASE}/unread`, post({ itemIds }), mutationResultSchema),
-    archive: (itemId) => call(itemPath(itemId), { method: 'POST' }, mutationResultSchema),
+    archive: (itemId) => call(itemPath(itemId), { method: 'POST', keepalive: true }, mutationResultSchema),
     unarchive: (itemId) => call(itemPath(itemId), { method: 'DELETE' }, mutationResultSchema),
     archiveAll: () => call(`${BASE}/archive`, post({ all: true }), archiveAllResultSchema),
     archiveMany: (itemIds) => call(`${BASE}/archive`, post({ itemIds }), archiveAllResultSchema),
