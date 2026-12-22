@@ -155,7 +155,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   it('shows a machine and its model to its own person only', async () => {
     await machineOf(ANNA)
     expect(await connection.getConnection(ANNA)).toMatchObject({ devices: [{ name: 'PC-07', live: true }], models: [{ projectName: 'Haus' }] })
-    expect(await connection.getConnection(BEN)).toEqual({ devices: [], models: [] })
+    expect(await connection.getConnection(BEN)).toEqual({ devices: [], installers: [], models: [] })
     expect(await execute(BEN, sql`SELECT id FROM cad_instances`)).toHaveLength(0)
   })
 
