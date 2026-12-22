@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
 import { ApiRequestError } from '@/adapters/api/api-error'
-import { groupChanges, summarize, tableLines, visibleLines } from './change-table'
+import { commonest, groupChanges, guidsOf, typeOfGroup, summarize, tableLines, visibleLines } from './change-table'
 import { problemOf } from './client'
 import { readHostStatus } from './host'
 import { rankProjects } from './project-match'
@@ -33,9 +33,17 @@ describe('the change table', () => {
     expect(groups[1].rows.map((each) => each.elementId)).toEqual(['IW-9', 'IW-10', 'IW-2'])
   })
 
-  it('names a common new value only when every row ends on it', () => {
-    expect(groupChanges([row({}), row({ guid: 'h' })])[0].shared).toEqual({ value: 'EI 90' })
-    expect(groupChanges([row({}), row({ guid: 'h', after: 'EI 60' })])[0].shared).toBeNull()
+  it('names the commonest values of a group and counts the rest', () => {
+    expect(commonest(['EI 60', 'leer', 'EI 60'])).toEqual({ named: ['EI 60', 'leer'], more: 0 })
+    expect(commonest(['a', 'b', 'c', 'c'])).toEqual({ named: ['c', 'a'], more: 1 })
+  })
+
+  it('names the type of a group only when every element has it, and shows an element once', () => {
+    const [walls] = groupChanges([row({}), row({ guid: 'h' }), row({ guid: 'h' })])
+    expect(typeOfGroup(walls)).toBe('Wall')
+    expect(guidsOf(walls.rows)).toEqual([row({}).guid, 'h'])
+    const [mixed] = groupChanges([row({}), row({ guid: 'h', type: 'Door' })])
+    expect(typeOfGroup(mixed)).toBeNull()
   })
 
   it('counts an element once however many of its values change', () => {

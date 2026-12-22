@@ -1,13 +1,11 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 import {
   AlertTriangle,
   CircleCheck,
-  CircleDashed,
   CircleHelp,
   CircleSlash,
-  Trash2,
   Undo2,
   type LucideIcon,
 } from 'lucide-react'
@@ -17,28 +15,31 @@ import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadChangeState, CadChangeView } from '@/lib/cad/wire'
-import { formatCount } from '@/lib/format'
+import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { summarize } from '../lib/change-table'
-import { ChangeTable } from './change-table'
+import { groupChanges, guidsOf, summarize } from '../lib/change-table'
+import { ChangeGroups } from './change-groups'
+import { ChangeRows } from './change-table'
+import { ShowInModel } from './show-in-model'
 
 export type AskAgent = (text: string) => void
 
+type SettledState = Exclude<CadChangeState, 'applying' | 'previewed'>
+
 const STATE_GLYPH: Record<
-  Exclude<CadChangeState, 'applying'>,
+  SettledState,
   { icon: LucideIcon; ink: string }
 > = {
-  previewed: { icon: CircleDashed, ink: 'text-muted-foreground' },
   applied: { icon: CircleCheck, ink: 'text-success' },
   refused: { icon: CircleSlash, ink: 'text-muted-foreground' },
   unknown: { icon: CircleHelp, ink: 'text-warning' },
 }
 
-export function ChangeStateGlyph({
+function ChangeStateGlyph({
   state,
   className,
 }: {
-  state: CadChangeState
+  state: SettledState | 'applying'
   className?: string
 }): JSX.Element {
   if (state === 'applying')
@@ -57,48 +58,67 @@ export interface ChangeBodyProps {
 /** The change as the model tells it: what it does, how it went, and what to do next. */
 export function ChangeBody({ change, onAsk }: ChangeBodyProps): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { locale } = useLocale()
-  const { status } = change
-  const summary = summarize(change.changes)
+  const { status, changes } = change
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
-      <div className="flex min-w-0 items-start gap-2" role="status">
-        <ChangeStateGlyph state={status} className="mt-0.5" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium [overflow-wrap:anywhere]">
-            {status === 'previewed' ? change.title : t(`change.states.${status}`)}
-          </p>
-          <p className="text-meta text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">
-            {status === 'previewed' ? t('change.states.previewed') : change.title}
-          </p>
-        </div>
-      </div>
+      <ChangeHeadline change={change} />
       <Outcome change={change} />
-      {change.changes.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t('change.none')}</p>
-      ) : (
-        <>
-          <div className="flex flex-col gap-1">
-            <p className="text-meta text-muted-foreground tabular-nums">
-              {t('change.summary', {
-                rows: summary.rows,
-                rowsShown: formatCount(summary.rows, locale),
-                elements: summary.elements,
-                elementsShown: formatCount(summary.elements, locale),
-              })}
-            </p>
-            {summary.deletes > 0 && status !== 'refused' && status !== 'unknown' && (
-              <FactLine icon={Trash2} tone={status === 'previewed' ? 'danger' : 'muted'}>
-                {t(status === 'applied' ? 'change.deleted' : 'change.deletes', {
-                  count: summary.deletes,
-                })}
-              </FactLine>
-            )}
-          </div>
-          <ChangeTable projectId={change.projectId} changeId={change.id} changes={change.changes} />
-        </>
-      )}
       <NextStep change={change} onAsk={onAsk} />
+      {changes.length === 0 ? (
+        <p className="text-sm">{t('change.none')}</p>
+      ) : (
+        <WhatChanges change={change} />
+      )}
+    </div>
+  )
+}
+
+function ChangeHeadline({ change }: { change: CadChangeView }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const { status, title } = change
+  const { elements } = summarize(change.changes)
+  if (status === 'previewed')
+    return (
+      <div className="min-w-0" role="status">
+        <p className="text-section [overflow-wrap:anywhere] text-pretty">{title}</p>
+        {elements > 0 && (
+          <p className="text-meta text-muted-foreground mt-0.5 tabular-nums">
+            <span className="text-foreground font-medium">
+              {t('change.elements', { count: elements, shown: formatCount(elements, locale) })}
+            </span>
+            {CLAUSE_JOIN}
+            {t('change.states.previewed')}
+          </p>
+        )}
+      </div>
+    )
+  return (
+    <div className="flex min-w-0 items-start gap-2" role="status">
+      <ChangeStateGlyph state={status} className="mt-1" />
+      <div className="min-w-0 flex-1">
+        <p className="text-section text-balance [overflow-wrap:anywhere]">{t(`change.states.${status}`)}</p>
+        <p className="text-meta text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">{title}</p>
+      </div>
+    </div>
+  )
+}
+
+function WhatChanges({ change }: { change: CadChangeView }): JSX.Element {
+  const { id, projectId, status, changes } = change
+  const groups = useMemo(() => groupChanges(changes), [changes])
+  const settled = status === 'refused' || status === 'unknown'
+  const guids = useMemo(
+    () => guidsOf(changes.filter((row) => status !== 'applied' || row.action !== 'delete')),
+    [changes, status]
+  )
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {!settled && (
+        <ChangeGroups projectId={projectId} changeId={id} groups={groups} status={status} />
+      )}
+      <ShowInModel projectId={projectId} changeId={id} guids={guids} />
+      <ChangeRows projectId={projectId} changeId={id} groups={groups} count={changes.length} />
     </div>
   )
 }

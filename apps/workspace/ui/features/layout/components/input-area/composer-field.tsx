@@ -18,7 +18,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
     <>
       <Textarea
         ref={controller.textareaRef}
-        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base"
+        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base placeholder:truncate"
         value={controller.message}
         onChange={(e) => controller.handleValueChange(e.target.value, e.target.selectionStart)}
         onKeyDown={(e) => {

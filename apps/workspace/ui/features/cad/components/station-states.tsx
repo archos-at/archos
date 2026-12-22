@@ -4,7 +4,6 @@ import type { JSX, ReactNode } from 'react'
 import { AlertTriangle, FileBox, MonitorOff } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
@@ -16,25 +15,21 @@ const Middle = ({ children }: { children: ReactNode }): JSX.Element => (
   <div className="flex flex-1 flex-col items-center justify-center px-6 pb-16">{children}</div>
 )
 
+/** Most openings pass through here in a moment, so nothing is drawn that the project would then replace. */
 export function StationLoading(): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <div
-      role="status"
-      aria-label={t('station.loading')}
-      className="flex flex-col"
-      data-testid="cad-station"
-      data-state="loading"
-    >
-      <div className="flex min-h-14 flex-col justify-center gap-2 border-b px-4 py-2">
-        <Skeleton className="h-4 w-44" />
-        <Skeleton className="h-3 w-28" />
-      </div>
-      <div className="flex flex-col gap-3 px-4 py-4">
-        <Skeleton className="h-4 w-36" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-    </div>
+    <Middle>
+      <EmptyState
+        variant="bare"
+        data-testid="cad-station"
+        data-state="loading"
+        className="animate-in fade-in-0 fill-mode-backwards duration-base delay-300 motion-reduce:animate-none"
+        art={<Spinner size="lg" aria-hidden className="text-muted-foreground" />}
+        title={t('station.loading')}
+        role="status"
+      />
+    </Middle>
   )
 }
 
@@ -47,7 +42,7 @@ export function StationFailed({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <div className="p-4" data-testid="cad-station" data-state="failed">
+    <div className="m-auto w-full max-w-md p-4" data-testid="cad-station" data-state="failed">
       <LoadError
         title={t('station.failedTitle')}
         description={t(`problems.${problem}`)}

@@ -7,8 +7,6 @@ export interface ChangeGroup {
   action: ChangeAction
   field: string | null
   rows: CadChangeRow[]
-  /** The value every row ends on, when they share one. */
-  shared: { value: unknown } | null
 }
 
 export type TableLine =
@@ -34,15 +32,6 @@ function compareRows(a: CadChangeRow, b: CadChangeRow): number {
   return byName.compare(a.elementId, b.elementId)
 }
 
-function sharedAfter(rows: readonly CadChangeRow[]): ChangeGroup['shared'] {
-  const [first] = rows
-  if (!first || rows.length < 2 || first.action === 'delete') return null
-  const value = JSON.stringify(first.after ?? null)
-  return rows.every((row) => JSON.stringify(row.after ?? null) === value)
-    ? { value: first.after }
-    : null
-}
-
 export function groupChanges(changes: readonly CadChangeRow[]): ChangeGroup[] {
   const groups = new Map<string, CadChangeRow[]>()
   for (const row of changes) {
@@ -58,7 +47,6 @@ export function groupChanges(changes: readonly CadChangeRow[]): ChangeGroup[] {
       action: rows[0].action,
       field: rows[0].field,
       rows: [...rows].sort(compareRows),
-      shared: sharedAfter(rows),
     }))
     .sort((a, b) => ACTION_ORDER[a.action] - ACTION_ORDER[b.action])
 }
@@ -75,6 +63,26 @@ export function tableLines(groups: readonly ChangeGroup[]): TableLine[] {
       position: ++position,
     })),
   ])
+}
+
+export const guidsOf = (rows: readonly CadChangeRow[]): string[] => [
+  ...new Set(rows.flatMap((row) => (row.guid ? [row.guid] : []))),
+]
+
+/** The type every element of the group has, or null when it holds several. */
+export function typeOfGroup({ rows }: ChangeGroup): string | null {
+  const type = rows[0]?.type ?? null
+  return rows.every((row) => row.type === type) ? type : null
+}
+
+const NAMED_VALUES = 2
+
+/** The most frequent values first; what is left out is counted, never dropped. */
+export function commonest(values: readonly string[]): { named: string[]; more: number } {
+  const counts = new Map<string, number>()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  const ranked = [...counts].sort(([, a], [, b]) => b - a).map(([value]) => value)
+  return { named: ranked.slice(0, NAMED_VALUES), more: Math.max(0, ranked.length - NAMED_VALUES) }
 }
 
 export function summarize(changes: readonly CadChangeRow[]): ChangeSummary {

@@ -63,7 +63,7 @@ afterEach(cleanup)
 describe('a proposed change to the open model', () => {
   it('shows before and after, and applies only when the person accepts', async () => {
     const apply = draw(change('previewed'), 'proposed')
-    expect(await screen.findByTestId('cad-change-table')).toBeTruthy()
+    expect(await screen.findByTestId('cad-change-groups')).toBeTruthy()
     expect(apply).not.toHaveBeenCalled()
     await waitFor(() => expect(acceptButton()).toBeTruthy())
     fireEvent.click(acceptButton() as HTMLElement)

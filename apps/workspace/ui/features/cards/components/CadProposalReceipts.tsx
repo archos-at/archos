@@ -35,7 +35,7 @@ function ChangeProposal({
   const askInChat = useHtmlViewAsk()
   const onAsk = askInChat ? (text: string) => void askInChat(text) : undefined
   const eyebrow = (
-    <SectionLabel>
+    <SectionLabel className="truncate" title={change?.cadProjectName}>
       {t('change.eyebrow')}
       {change?.cadProjectName ? `${CLAUSE_JOIN}${change.cadProjectName}` : ''}
     </SectionLabel>
@@ -80,7 +80,6 @@ function ChangeProposal({
       }
       acceptBlocked={change || unreadable ? undefined : t('change.loading')}
       prompt={null}
-      footnote={unreadable ? undefined : t('change.dismissMeaning')}
       headline={(proposal) =>
         t(proposal.status === 'dismissed' ? 'change.dismissed' : 'change.decided')
       }

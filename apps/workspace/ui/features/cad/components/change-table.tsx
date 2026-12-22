@@ -9,8 +9,9 @@ import {
   type JSX,
   type KeyboardEvent,
 } from 'react'
-import { ArrowRight, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { ROW_HAIRLINE_LINE } from '@/components/ui/row-hairline'
 import { useLocale, useTranslations } from '@/i18n'
@@ -21,14 +22,13 @@ import { cn } from '@/lib/utils'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import {
-  groupChanges,
   tableLines,
+  typeOfGroup,
   visibleLines,
   type ChangeAction,
   type ChangeGroup,
   type TableLine,
 } from '../lib/change-table'
-import { ShownNote } from './shown-note'
 
 const ROW_PX = 48
 const GROUP_PX = 40
@@ -49,14 +49,41 @@ const heightOf = (line: TableLine): number => (line.kind === 'group' ? GROUP_PX 
 export interface ChangeTableProps {
   projectId: string
   changeId: string
-  changes: readonly CadChangeRow[]
+  groups: readonly ChangeGroup[]
 }
 
-export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps): JSX.Element {
+export function ChangeRows({ count, ...table }: ChangeTableProps & { count: number }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  return (
+    <Collapsible className="group/rows flex min-w-0 flex-col">
+      <CollapsibleTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:text-foreground -ml-2 self-start px-2"
+          data-attr="cad-change-values-toggle"
+        >
+          <ChevronRight
+            className="duration-quick transition-transform ease-out group-data-[state=open]/rows:rotate-90 motion-reduce:transition-none"
+            aria-hidden
+          />
+          {t('table.each', { count, shown: formatCount(count, locale) })}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-2">
+        <ChangeTable {...table} />
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function ChangeTable({ projectId, changeId, groups }: ChangeTableProps): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const words = useElementWords()
-  const lines = useMemo(() => tableLines(groupChanges(changes)), [changes])
+  const lines = useMemo(() => tableLines(groups), [groups])
   const heights = useMemo(() => lines.map(heightOf), [lines])
   const folds = lines.length > FOLD_ABOVE
   const [unfolded, setUnfolded] = useState(false)
@@ -124,7 +151,7 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
   return (
     <div className="-mx-2 flex min-w-0 flex-col" data-testid="cad-change-table">
       <div
-        className={cn(COLUMNS, 'text-meta text-muted-foreground border-b px-2 pb-1.5')}
+        className={cn(COLUMNS, 'text-meta text-muted-foreground mx-2 border-b pb-1.5')}
         aria-hidden
       >
         <span>{t('table.element')}</span>
@@ -186,11 +213,6 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
         </Button>
       )}
       {active?.kind === 'row' && <WholeValue row={active.row} words={words} />}
-      <ShownNote
-        projectId={projectId}
-        owns={(key) => key.startsWith(`${changeId}:`)}
-        className="px-2"
-      />
     </div>
   )
 }
@@ -219,14 +241,8 @@ function GroupLine({
         aria-hidden
       />
       <span className="text-name text-foreground truncate">{group.field ?? verb}</span>
-      {group.shared && group.field && (
-        <span className="text-meta text-muted-foreground flex min-w-0 items-center gap-1 pb-0.5">
-          <ArrowRight className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{words.pair(null, group.shared.value).after}</span>
-        </span>
-      )}
-      <span className="text-meta text-muted-foreground ml-auto pb-0.5 pl-2 tabular-nums">
-        {group.rows.length}
+      <span className="text-meta text-muted-foreground ml-auto shrink-0 pb-0.5 pl-2 tabular-nums">
+        {words.count(typeOfGroup(group), group.rows.length)}
       </span>
     </div>
   )
@@ -267,7 +283,7 @@ function RowLine({
           {name}
         </span>
         <span className="text-meta text-muted-foreground block truncate">
-          {words.place(row.type, row.story)}
+          {words.place(typeOfGroup(line.group) && row.story !== null ? null : row.type, row.story)}
         </span>
       </span>
       <span className="text-muted-foreground truncate text-[0.8125rem] leading-5 tabular-nums">

@@ -76,10 +76,7 @@ function Connect({ inside }: { inside: boolean }): JSX.Element {
     )
   return (
     <Frame>
-      <div className="flex flex-col gap-1.5">
-        <h2 className="text-section">{t('connect.outsideTitle')}</h2>
-        <p className="text-muted-foreground text-sm">{t('connect.outsideBody')}</p>
-      </div>
+      <h2 className="text-section">{t('connect.outsideTitle')}</h2>
       <BrowserPairing />
     </Frame>
   )

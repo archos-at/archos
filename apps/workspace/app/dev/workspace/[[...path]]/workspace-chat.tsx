@@ -2,13 +2,19 @@
 
 import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { InputArea } from '@/features/layout/components'
 import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
+import { CadClientProvider, ModelStarters } from '@/features/cad'
+import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
+import { ChatArrivalProvider } from '@/features/layout/hooks/use-thread-phase'
+import { fakeCadClient, SCENES } from '../../_fixtures/cad'
+import { CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
+import { transportFor } from '../../_fixtures/cad-proposals'
 import { FloatingThread } from '../../_fixtures/floating-thread'
 
 const MESSAGES: ChatMessage[] = [
@@ -39,8 +45,22 @@ Soll ich das als Aufgabe anlegen, damit der Abgleich bei jeder neuen Fassung wie
   },
 ]
 
+const CAD_CLIENT = fakeCadClient(SCENES.linked, [CHAT_CHANGE.change])
+const PROPOSALS = transportFor([CHAT_CHANGE])
+
 export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element {
-  const fresh = useSearchParams()?.get('new') === '1'
+  const params = useSearchParams()
+  const fresh = params?.get('new') === '1'
+  const turn = params?.get('turn') ?? null
+  const model = params?.get('model') ?? null
+  const arrival = useMemo(
+    () => ({
+      standing: model ? (
+        <ModelStarters model={{ name: 'Lindengasse 12, Einreichung', selected: model === 'selected' ? 17 : 0 }} />
+      ) : undefined,
+    }),
+    [model]
+  )
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const conversation = {
@@ -48,21 +68,27 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       userId: NO_SIGN_IN_USER_ID,
       projectId,
       title: 'Raumlisten abgleichen',
-      messages: fresh ? [] : MESSAGES,
+      messages: fresh ? [] : ((turn && CAD_TURNS[turn]) || MESSAGES),
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
-    useChatStore.setState({ conversations: [conversation], currentConversation: conversation, hasHydrated: true })
+    useChatStore.setState({ conversations: [conversation], currentConversation: conversation, hasHydrated: true, isStreaming: turn === 'streaming', currentUserMessageId: turn === 'streaming' ? 'cad-q' : null })
     setReady(true)
-  }, [projectId, fresh])
+  }, [projectId, fresh, turn])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
 
   return (
-    <FloatingThread
-      ready={ready}
-      toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : 'Raumlisten abgleichen'} />}
-      composer={<InputArea isAuthenticated connectionMode="sse" />}
-    />
+    <ChatArrivalProvider value={arrival}>
+      <CadClientProvider value={CAD_CLIENT}>
+        <ProposalTransportProvider value={PROPOSALS}>
+          <FloatingThread
+            ready={ready}
+            toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : turn ? 'Modell Lindengasse prüfen' : 'Raumlisten abgleichen'} />}
+            composer={<InputArea isAuthenticated connectionMode="sse" canCollaborate={turn !== null || model !== null} />}
+          />
+        </ProposalTransportProvider>
+      </CadClientProvider>
+    </ChatArrivalProvider>
   )
 }

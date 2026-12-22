@@ -62,7 +62,7 @@ export function TemporaryChatToggleView({
           )}
         />
       </span>
-      <span className="flex h-full items-center gap-1.5 px-[calc((var(--temporary-box)-18px)/2)]">
+      <span className="flex h-full items-center gap-1.5 px-[calc((var(--temporary-box)-18px)/2)] @max-[18.5rem]:pointer-fine:px-[3px]">
         <HatGlasses aria-hidden="true" className="size-[18px] shrink-0 @max-sm:hidden" data-testid="temporary-chat-glyph" />
         <span aria-hidden="true" data-testid="temporary-chat-word">
           {t('temporary.label')}

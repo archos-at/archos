@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import { CLAUSE_JOIN } from '@/lib/format'
+import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import { formatPair, type ValueWords } from '../lib/values'
 
 const KNOWN_TYPES = new Set(Object.keys(cadCopy.messages.en.types))
@@ -11,6 +11,7 @@ const KNOWN_TYPES = new Set(Object.keys(cadCopy.messages.en.types))
 export interface ElementWords {
   pair: (before: unknown, after: unknown) => { before: string; after: string }
   place: (type: string | null, story: number | null) => string
+  count: (type: string | null, count: number) => string
 }
 
 export function useElementWords(): ElementWords {
@@ -27,5 +28,10 @@ export function useElementWords(): ElementWords {
       [type ? typeName(type) : null, story === null ? null : t('table.story', { index: story })]
         .filter(Boolean)
         .join(CLAUSE_JOIN),
+    count: (type, count) =>
+      t(type !== null && KNOWN_TYPES.has(type) ? `counts.${type}` : 'change.elements', {
+        count,
+        shown: formatCount(count, locale),
+      }),
   }
 }

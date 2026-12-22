@@ -1,24 +1,14 @@
 'use client'
 
 import { useMemo, type JSX, type ReactNode } from 'react'
-import {
-  ProposalTransportProvider,
-  type ProposalTransport,
-} from '@/features/cards/hooks/proposal-transport'
+import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
 import { OperationProposalReceipt } from '@/features/cards/components/operation-receipts'
 import { CadClientProvider } from '@/features/cad'
-import type { CadChangeView } from '@/lib/cad/wire'
-import type { ProposedChangeStatus, ProposedChangeView } from '@/lib/proposals/types'
 import { change, fakeCadClient, MIXED_ROWS, PROJECT_ID, SCENES } from '../_fixtures/cad'
+import { proposalIdOf, transportFor, type DecidedChange } from '../_fixtures/cad-proposals'
 import { CadFrame } from '../_fixtures/cad-frame'
 
-interface Shown {
-  name: string
-  change: CadChangeView
-  decided: ProposedChangeStatus
-}
-
-const SHOWN: Shown[] = [
+const SHOWN: (DecidedChange & { name: string })[] = [
   { name: 'proposed', change: change('previewed'), decided: 'proposed' },
   {
     name: 'proposed-large',
@@ -62,45 +52,6 @@ const SHOWN: Shown[] = [
   { name: 'dismissed', change: change('previewed', { id: 'dismissed' }), decided: 'dismissed' },
 ]
 
-const proposalOf = ({ change: { id, title }, decided }: Shown): ProposedChangeView =>
-  ({
-    id: `proposal-${id}`,
-    kind: 'operation',
-    projectId: PROJECT_ID,
-    status: decided,
-    canDecide: decided === 'proposed',
-    payload: {
-      operation: 'cad-change-apply',
-      input: { params: { id: PROJECT_ID, changeId: id } },
-      summary: title,
-    },
-    results: null,
-    decidedAt: decided === 'proposed' ? null : new Date().toISOString(),
-    decidedByName: decided === 'proposed' ? null : 'Anna Berger',
-  }) as unknown as ProposedChangeView
-
-function transportFor(shown: readonly Shown[]): ProposalTransport {
-  const held = new Map(shown.map((entry) => [`proposal-${entry.change.id}`, proposalOf(entry)]))
-  const decide = (id: string, status: ProposedChangeStatus) => {
-    const proposal = {
-      ...held.get(id),
-      status,
-      canDecide: false,
-      decidedAt: new Date().toISOString(),
-    } as ProposedChangeView
-    held.set(id, proposal)
-    return new Promise<{ proposal: ProposedChangeView }>((resolve) =>
-      setTimeout(() => resolve({ proposal }), 1_000)
-    )
-  }
-  return {
-    live: false,
-    get: (id) => Promise.resolve({ proposal: held.get(id) as ProposedChangeView }),
-    apply: (id) => decide(id, 'applied'),
-    dismiss: (id) => decide(id, 'dismissed'),
-  }
-}
-
 export function CadChangePreview(): JSX.Element {
   const client = useMemo(
     () =>
@@ -119,7 +70,7 @@ export function CadChangePreview(): JSX.Element {
             {SHOWN.map((entry) => (
               <State key={entry.name} name={entry.name}>
                 <OperationProposalReceipt
-                  proposalId={`proposal-${entry.change.id}`}
+                  proposalId={proposalIdOf(entry.change)}
                   title={entry.change.title}
                   operation="cad-change-apply"
                   input={{ params: { id: PROJECT_ID, changeId: entry.change.id } }}
