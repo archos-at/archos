@@ -72,7 +72,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
           MARKER_PILL,
           !inText && OUT_OF_TEXT,
           PRESSABLE,
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          'focus-visible:ring-2 focus-visible:ring-ring/50',
           'hover:brightness-95 dark:hover:brightness-125'
         )}
         style={markerTint(ref.document.tint)}

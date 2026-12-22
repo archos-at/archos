@@ -22,8 +22,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { chromium } from 'playwright-core'
-import { chromiumPath } from '../../../scripts/chromium.mjs'
+import { launchChromium } from './capture-browser.mjs'
 
 const PSEUDO = { hover: ['hover'], active: ['hover', 'active'], focus: ['focus', 'focus-visible'] }
 
@@ -54,7 +53,7 @@ function markForced() {
   }
 }
 
-const browser = await chromium.launch({ executablePath: chromiumPath({ own: chromium.executablePath() }) })
+const browser = await launchChromium()
 const context = await browser.newContext({ viewport: { width: 1480, height: 1000 }, deviceScaleFactor: 2, locale: 'de-DE', colorScheme: dark ? 'dark' : 'light' })
 const page = await context.newPage()
 await page.goto(url, { waitUntil: 'networkidle', timeout: 180_000 })

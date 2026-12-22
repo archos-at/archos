@@ -18,7 +18,6 @@ function Item({
       data-slot="item"
       className={cn(
         'flex items-center gap-3 px-4 py-3 text-left transition-colors duration-snap ease-out hover:bg-hover motion-reduce:transition-none',
-        'outline-none',
         FOCUS_RING_INSET,
         'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
         '[&:is(a,button)]:active:bg-selected',

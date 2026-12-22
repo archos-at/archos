@@ -1,7 +1,7 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { unzipSync } from 'fflate'
 import { ApiError, BadRequestError } from '@/lib/api/errors'
+import { unzipNamed, type ZipMember } from '@/features/documents/lib/unzip-named'
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 
@@ -31,24 +31,22 @@ export async function uploadedPdfHashes(file: File, maxBytes = MAX_UPLOAD_BYTES)
     throw new BadRequestError('The file’s name and its content disagree: a ZIP archive is named .zip, and nothing else is.')
   }
   if (!isZip) return new Map([[name, sha256(bytes)]])
-  let members: Record<string, Uint8Array>
+  let members: ZipMember[]
   let unsafe = false
   let twice = false
   let unpacked = 0
   const paths = new Set<string>()
   try {
-    members = unzipSync(bytes, {
-      filter: (member) => {
-        unsafe ||= unsafeMember(member.name)
-        if (!member.name.endsWith('/')) {
-          const path = corpusName(member.name)
-          twice ||= paths.has(path)
-          paths.add(path)
-        }
-        if (!member.name.toLowerCase().endsWith('.pdf')) return false
-        unpacked += Math.max(member.size, member.originalSize)
-        return unpacked <= maxBytes
-      },
+    members = unzipNamed(bytes, (member) => {
+      unsafe ||= unsafeMember(member.name)
+      if (!member.name.endsWith('/')) {
+        const path = corpusName(member.name)
+        twice ||= paths.has(path)
+        paths.add(path)
+      }
+      if (!member.name.toLowerCase().endsWith('.pdf')) return false
+      unpacked += Math.max(member.size, member.originalSize)
+      return unpacked <= maxBytes
     })
   } catch {
     throw new BadRequestError('The ZIP could not be read; upload its PDFs one by one.')
@@ -59,7 +57,7 @@ export async function uploadedPdfHashes(file: File, maxBytes = MAX_UPLOAD_BYTES)
     throw new BadRequestError('The ZIP holds a member whose name has a NUL, a backslash or a ".." step; rename it, or upload its PDFs one by one.')
   }
   const hashes = new Map<string, string>()
-  for (const [path, content] of Object.entries(members)) {
+  for (const { name: path, bytes: content } of members) {
     const member = corpusName(path.split('/').pop() ?? path)
     const hash = sha256(content)
     hashes.set(member, hashes.has(member) && hashes.get(member) !== hash ? AMBIGUOUS : hash)

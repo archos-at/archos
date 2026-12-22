@@ -1,5 +1,6 @@
 import { authkitMiddleware } from '@workos-inc/authkit-nextjs'
-import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server'
+import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server'
+import { LOCALE_COOKIE, isLocale } from '@/i18n/config'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { SIGNED_IN_COOKIE_NAME, serializeSignedInCookie, signedInCookieScopeFromEnv } from '@/lib/auth/signed-in-cookie'
 
@@ -31,13 +32,22 @@ const middleware = authkitMiddleware({
 })
 
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
-  const response = await middleware(request, event)
+  const response = await middleware(inPreviewLanguage(request), event)
   if (!response) return response
   warnIfSessionIsDiscarded(request, response)
   const signedInCookie = signedInCookieFor(request, response)
   const answer = rerouteIncompleteSignIn(request, response)
   if (signedInCookie) answer.headers.append('set-cookie', signedInCookie)
   return answer
+}
+
+export function inPreviewLanguage(request: NextRequest): NextRequest {
+  if (process.env.NODE_ENV !== 'development' || !request.nextUrl.pathname.startsWith('/dev/')) return request
+  const asked = request.nextUrl.searchParams.get('lang')
+  if (!isLocale(asked)) return request
+  const preview = new NextRequest(request)
+  preview.cookies.set(LOCALE_COOKIE, asked)
+  return preview
 }
 
 const SESSION_COOKIE_NAME = process.env.WORKOS_COOKIE_NAME || 'wos-session'

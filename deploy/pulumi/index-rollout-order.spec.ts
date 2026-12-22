@@ -1,11 +1,14 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as pulumi from "@pulumi/pulumi";
+import { objectName } from "./src/names";
 import { baseStackConfig } from "./src/test-support/stack-config";
 import { DependencyGraph } from "./src/test-support/dependency-graph";
 
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const STATEFULSET = "kubernetes:apps/v1:StatefulSet";
 const SERVICE = "kubernetes:core/v1:Service";
+const SECRET = "kubernetes:core/v1:Secret";
+const GATEWAY = "kubernetes:gateway.networking.k8s.io/v1:Gateway";
 
 let graph: DependencyGraph;
 
@@ -46,6 +49,15 @@ describe("rollout order: api and chat, then the frontend, then the file service"
   it("rolls the file service out only after the frontend and the api tier, which accept the token it calls them by", () => {
     expect(graph.waitsOn(DEPLOYMENT, "files", DEPLOYMENT, "frontend")).toBe(true);
     expect(graph.waitsOn(DEPLOYMENT, "files", DEPLOYMENT, "api")).toBe(true);
+  });
+
+  it("moves the Gateway's listeners only when the routes can follow, so a domain move never leaves a host without one", () => {
+    expect(graph.waitsOn(GATEWAY, objectName("gateway"), SERVICE, "frontend")).toBe(true);
+    expect(graph.waitsOn(GATEWAY, objectName("gateway"), SERVICE, "web")).toBe(true);
+  });
+
+  it("names a Secret by its constant in every StatefulSet: a changed Secret is replaced, and an output of it replaces the store with it", () => {
+    expect(graph.readingAProperty(STATEFULSET, SECRET)).toEqual([]);
   });
 
   it("never makes the chat tier wait on the frontend, which would be a cycle", () => {

@@ -7,8 +7,7 @@
 import { createHash } from 'node:crypto'
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-
-
+import { packedByAMac } from '@/test-utils/zip-raw-names'
 import { uploadedPdfHashes } from './upload-hashes'
 
 const sha = (text: string) => createHash('sha256').update(strToU8(text)).digest('hex')
@@ -74,6 +73,11 @@ describe('the hashes of a plain corpus upload', () => {
   it('is each PDF of a ZIP under its base name, as the corpus keeps it, and nothing else', async () => {
     const hashes = await uploadedPdfHashes(zip({ 'at/oib-rl-1.pdf': 'one', 'oib-rl-2.PDF': 'two', 'readme.txt': 'no' }))
     expect(Object.fromEntries(hashes)).toEqual({ 'oib-rl-1.pdf': sha('one'), 'oib-rl-2.PDF': sha('two') })
+  })
+
+  it('names a member a Mac packed as the corpus names it', async () => {
+    const archive = new File([packedByAMac({ 'at/Änderungen.pdf': 'one' }) as BlobPart], 'texts.zip', { type: 'application/zip' })
+    expect([...(await uploadedPdfHashes(archive))]).toEqual([['Änderungen.pdf', sha('one')]])
   })
 
   it('gives no hash to a base name a ZIP holds twice with different bytes', async () => {

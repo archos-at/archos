@@ -40,7 +40,7 @@ export function SwipeDivider({ value, onChange, trackRef }: SwipeDividerProps): 
       aria-valuetext={t('compare.swipeValue', { percent: Math.round(value) })}
       title={t('compare.swipeHint')}
       data-testid="swipe-divider"
-      className="group absolute inset-y-0 z-10 w-6 -translate-x-1/2 cursor-ew-resize touch-none outline-none pointer-coarse:w-11"
+      className="group absolute inset-y-0 z-10 w-6 -translate-x-1/2 cursor-ew-resize touch-none pointer-coarse:w-11"
       style={{ left: `${value}%` }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)

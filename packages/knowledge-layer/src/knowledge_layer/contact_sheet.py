@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent.common.image_view_budget import PAGES_PER_CONTACT_SHEET
+from agent.common.pdfium import drawn
+from agent.common.pdfium import open_pdf
 
 _GUTTER = 12
 _GROUND = (138, 138, 138)
@@ -62,20 +64,12 @@ def _font(size: int) -> Any:
 
 
 def render_pdf_contact_sheet(pdf: bytes, first: int, max_dim: int) -> ContactSheet | int:
-    import pypdfium2 as pdfium
-
-    from .pdfium_guard import pdfium_lock
-
-    with pdfium_lock():
-        document = pdfium.PdfDocument(pdf)
-        try:
-            pages = len(document)
-            drawn = _drawn_pages(document, first, pages, max_dim) if 1 <= first <= pages else None
-        finally:
-            document.close()
-    if drawn is None:
+    with open_pdf(pdf) as document:
+        pages = len(document)
+        sheet = _drawn_pages(document, first, pages, max_dim) if 1 <= first <= pages else None
+    if sheet is None:
         return pages
-    tiles, layout = drawn
+    tiles, layout = sheet
     jpeg, width, height, tile_width = _composed(tiles, first, layout)
     last = first + len(tiles) - 1
     return ContactSheet(jpeg, width, height, first, last, pages, layout.columns, tile_width)
@@ -86,19 +80,7 @@ def _drawn_pages(document: Any, first: int, pages: int, max_dim: int) -> tuple[l
     sizes = [document.get_page_size(index) for index in range(first - 1, last)]
     cell = (max(width for width, _ in sizes), max(height for _, height in sizes))
     layout = _layout(len(sizes), cell, max_dim)
-    return [_drawn(document, index, layout.scale) for index in range(first - 1, last)], layout
-
-
-def _drawn(document: Any, index: int, scale: float) -> Any:
-    from .pdfium_guard import detached_pil
-    from .pdfium_guard import pdfium_pause
-
-    page = document[index]
-    try:
-        return detached_pil(page.render(scale=scale)).convert("RGB")
-    finally:
-        page.close()
-        pdfium_pause()
+    return [drawn(document[index], scale=layout.scale).convert("RGB") for index in range(first - 1, last)], layout
 
 
 def _composed(tiles: list[Any], first: int, layout: _Layout) -> tuple[bytes, int, int, int]:

@@ -27,6 +27,48 @@ def test_no_alert_query_reads_events_and_metrics_together() -> None:
     )
 
 
+def _unpruned(sql: str) -> list[str]:
+    reads = re.split(r"\bposthog\.metric_series\b", _code(sql))[1:]
+    return [" ".join(after.split())[:80] for after in reads if not re.match(r"\s+WHERE\s+time_bucket\s*>=", after)]
+
+
+def _folds_into_one_row(sql: str) -> bool:
+    outer = _code(sql).split("FROM", 1)[0]
+    return re.findall(r"\b(\w+)\(", outer)[:1] == ["if"] and all(
+        re.search(pattern, outer)
+        for pattern in (r"arrayStringConcat\(groupArrayIf\(.*\) AS rule,", r"toFloat\(countIf\(.*\)\) AS breach")
+    )
+
+
+def test_every_read_of_metric_series_is_cut_to_its_hours() -> None:
+    unpruned = {path.name: found for path in sorted(ALERTS.glob("*.sql")) if (found := _unpruned(path.read_text()))}
+    assert not unpruned, (
+        f"{unpruned}: `metric_series` holds 30 days of every stack and is read whole, once per reference, until "
+        "PostHog's byte limit stops the alert. Join a subquery that starts with WHERE time_bucket >= ..."
+    )
+
+
+def test_every_alert_returns_one_row() -> None:
+    many = [path.name for path in sorted(ALERTS.glob("*.sql")) if not _folds_into_one_row(path.read_text())]
+    assert not many, (
+        f"{many} can return several rows, and an alert over them answers only 'Errored'. "
+        "Fold them with the wrapper in deploy/posthog/README.md#alerts."
+    )
+
+
+def test_the_object_store_warns_before_new_organizations_cannot_upload() -> None:
+    code = _code((ALERTS / "infrastructure-incidents.sql").read_text())
+    assert "slots - used < 30" in code
+
+
+def test_a_bare_join_and_an_unfolded_alert_are_refused() -> None:
+    sql = (ALERTS / "infrastructure-incidents.sql").read_text()
+    bare = "SELECT rule, breach FROM posthog.metrics m INNER JOIN posthog.metric_series s ON s.series_fingerprint = 1"
+    assert _unpruned(bare)
+    assert not _folds_into_one_row(bare)
+    assert not _folds_into_one_row(sql.split("FROM (SELECT rule AS r, breach AS b FROM (", 1)[1])
+
+
 PULUMI = Path(__file__).resolve().parent.parent / "deploy" / "pulumi"
 POSTHOG = Path(__file__).resolve().parent.parent / "deploy" / "posthog"
 

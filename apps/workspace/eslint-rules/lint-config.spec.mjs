@@ -40,7 +40,7 @@ const FIXTURES = {
     'export default function Page({ flag, id }: { flag: boolean; id: string }) {',
     '  if (flag) { const [x] = useState(0); void x }',
     '  useEffect(() => { void id }, [])',
-    '  return <div className="transition-all"><img src="/x.png" alt="" /><input className="focus-visible:ring-2" /><button className="size-7" /></div>',
+    '  return <div className="transition-all"><img src="/x.png" alt="" /><input className="focus-visible:ring-2" /><button className="size-7 outline-none" /></div>',
     '}',
   ].join('\n'),
   'bff/canary.ts': [
@@ -50,6 +50,14 @@ const FIXTURES = {
     "export const isDuplicate = (error: { code: string }) => error.code === '23505'",
     'export const text = (page: { getTextContent(): void }) => page.getTextContent()',
     "export const redis = require('ioredis')",
+    "import { eq, not, sql } from 'drizzle-orm'",
+    'export const newest = sql<Date | null>`max(${table.createdAt})`',
+    'export const seen = eq(table.claimedAt, date)',
+    'export const hidden = not(newest)',
+    'export const hold = () => tx.execute(sql`SAVEPOINT hold`)',
+    'export const some = sql`id = ANY(${ids}::uuid[])`',
+    "import { unzipSync } from 'fflate'",
+    'export const unpack = unzipSync',
   ].join('\n'),
   'ui/canary-store.ts': [
     'export const useOpen = () => useChatStore((s) => s.currentConversation)',
@@ -79,6 +87,7 @@ const FIXTURES = {
     '  return isMobile ? <ul /> : <table />',
     '}',
   ].join('\n'),
+  'ui/canary-pdf.ts': "export const pdfjs = () => import('pdfjs-dist/legacy/build/pdf.mjs')",
   'tests/canary.test.ts': 'export const fixture: any = {}',
   'ui/canary-clock.spec.ts': [
     "import { expect } from 'vitest'",
@@ -102,15 +111,18 @@ const EXPECTED = [
   ['app/canary/page.tsx', 'grid(motion-vocabulary)'],
   ['app/canary/page.tsx', 'next(no-img-element)'],
   ['app/canary/page.tsx', 'grid(field-focus-inside)'],
+  ['app/canary/page.tsx', 'grid(dead-class)'],
   ['app/canary/page.tsx', 'grid(touch-target)'],
   ['app/canary/page.tsx', 'grid(click-label)'],
   ['bff/canary.ts', 'grid(require-tenant-cache-key)'],
   ['bff/canary.ts', 'grid(no-restricted-syntax)'],
+  ['bff/canary.ts', 'grid(sql-parameters)'],
   ['app/api/canary/route.ts', 'eslint(no-restricted-imports)'],
   ['bff/canary-repository.ts', 'eslint(no-restricted-imports)'],
   ['ui/features/cards/schematics/kit.tsx', 'grid(card-type-scale)'],
   ['ui/canary-layout.tsx', 'grid(layout-before-paint)'],
   ['ui/canary-store.ts', 'grid(no-restricted-syntax)'],
+  ['ui/canary-pdf.ts', 'grid(no-restricted-browser-syntax)'],
   ['tests/canary.test.ts', 'typescript(no-explicit-any)'],
 ]
 
@@ -151,7 +163,7 @@ describe('.oxlintrc.json', () => {
 
   it('reports each restricted selector once', () => {
     const restricted = findings.filter(([f, r]) => f === 'bff/canary.ts' && r === 'grid(no-restricted-syntax)')
-    assert.equal(restricted.length, 4)
+    assert.equal(restricted.length, 9)
   })
 
   it('reports holding the open conversation and a document changed behind its caches, and neither reads', () => {

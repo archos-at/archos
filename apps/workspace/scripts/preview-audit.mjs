@@ -1,11 +1,10 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { chromium } from 'playwright-core'
-import { chromiumPath } from '../../../scripts/chromium.mjs'
+import { launchChromium, requireFreeDisk } from './capture-browser.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 export const appRoot = join(here, '..')
@@ -13,6 +12,9 @@ const require = createRequire(import.meta.url)
 const DEV_DIR = join(appRoot, 'app', 'dev')
 
 const DYNAMIC_SEGMENT_SAMPLE = 'overview'
+const DEV_BUILD = join(appRoot, '.next', 'dev')
+const DEV_BUILD_FREE_MB = 3072
+export const ROUTES_PER_SERVER = 48
 
 export function previewRoutes() {
   const routes = []
@@ -66,7 +68,23 @@ const run = (command, args, env) =>
     child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`${args.join(' ')} exited ${code}`))))
   })
 
-export async function startDevServer() {
+const isAlive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function runningDevServer(lock = join(DEV_BUILD, 'lock'), alive = isAlive) {
+  if (!existsSync(lock)) return null
+  const { pid, port } = JSON.parse(readFileSync(lock, 'utf8'))
+  return pid && port && alive(pid) ? { pid, origin: `http://localhost:${port}` } : null
+}
+
+async function startDevServer() {
+  requireFreeDisk(appRoot, DEV_BUILD_FREE_MB)
   const port = await freePort()
   const origin = `http://localhost:${port}`
   const placeholder = {
@@ -101,11 +119,52 @@ export async function startDevServer() {
     child.on('exit', (code) => reject(new Error(`next dev exited (${code}) before it was ready:\n${log.slice(-2000)}`)))
   })
   await ready
-  return { origin, stop: () => child.kill('SIGTERM') }
+  const exited = new Promise((resolve) => child.on('exit', resolve))
+  const stop = async () => {
+    child.kill('SIGTERM')
+    await exited
+  }
+  return { origin, stop }
 }
 
-export async function auditRoutes({ routes, concurrency, executablePath, auditRoute }) {
-  const launch = () => chromium.launch({ executablePath: chromiumPath({ named: executablePath, own: chromium.executablePath() }) })
+export function serverBatches(routes, { baseUrl, running, perServer = ROUTES_PER_SERVER }) {
+  if (baseUrl) return [{ origin: baseUrl, routes }]
+  if (running && routes.length > perServer) {
+    throw new Error(
+      `a next dev (pid ${running.pid}) already runs in this checkout, and ${routes.length} routes are more than one server keeps in memory. ` +
+        'Fix: `task local:down`, then run this again; it starts and stops its own',
+    )
+  }
+  if (running) return [{ origin: running.origin, routes }]
+  const batches = []
+  for (let at = 0; at < routes.length; at += perServer) batches.push({ origin: null, routes: routes.slice(at, at + perServer) })
+  return batches
+}
+
+export async function auditPreviews({ routes, baseUrl, ...audit }) {
+  const batches = serverBatches(routes, { baseUrl, running: runningDevServer() })
+  for (const [index, batch] of batches.entries()) {
+    const server = batch.origin ? null : await startDevServer()
+    const origin = batch.origin ?? server.origin
+    console.log(`${batch.routes.length} routes against ${origin} (${index + 1}/${batches.length})`)
+    try {
+      await auditRoutes({ ...audit, routes: batch.routes, auditRoute: (browser, route) => audit.auditRoute(browser, origin, route) })
+    } finally {
+      await server?.stop()
+      if (server && batches.length > 1) rmSync(DEV_BUILD, { recursive: true, force: true })
+    }
+  }
+}
+
+export function refuseUnrendered(unrendered) {
+  if (unrendered.length === 0) return
+  for (const line of unrendered) console.log(`UNRENDERED ${line}`)
+  console.log(`${unrendered.length} route loads failed; nothing was judged or written`)
+  process.exit(1)
+}
+
+async function auditRoutes({ routes, concurrency, executablePath, auditRoute }) {
+  const launch = () => launchChromium({ executablePath })
   let browser
   let relaunching
   const liveBrowser = async () => {

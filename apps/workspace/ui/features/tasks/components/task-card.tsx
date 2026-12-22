@@ -97,7 +97,7 @@ export function TaskCard({ projectId, task, onSelect }: TaskCardProps): JSX.Elem
         onClick={open}
         onKeyDown={onKeyDown}
         aria-label={t('card.openAria', { title: task.title })}
-        className="focus-visible:ring-ring/60 flex h-full min-w-0 flex-col rounded-lg outline-none focus-visible:ring-2"
+        className="focus-visible:ring-ring/60 flex h-full min-w-0 flex-col rounded-lg focus-visible:ring-2"
       >
         <RaisedCardBody className="flex flex-1 flex-col gap-2">
           <div className="flex min-w-0 flex-1 gap-3">

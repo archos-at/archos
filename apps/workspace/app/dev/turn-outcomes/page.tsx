@@ -7,11 +7,10 @@ import { useSearchParams } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
-import { CHAT_COLUMN } from '@/components/ui/thread-column'
-import { ChatArea } from '@/features/layout/components'
 import { InputArea } from '@/features/layout/components/InputArea'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
+import { FloatingThread } from '../_fixtures/floating-thread'
 import { installFakeSocket, stubApi } from './fake-socket'
 import { PROJECT_ID, SCENARIO_IDS, SCENARIOS, type ScenarioId } from './scenarios'
 
@@ -141,7 +140,7 @@ export default function TurnOutcomesPage() {
   return (
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={config}>
-        <div className={`bg-background flex h-screen flex-col ${CHAT_COLUMN}`}>
+        <div className="bg-background flex h-screen flex-col">
           <nav
             className="border-border flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-xs"
             aria-label="Scenarios"
@@ -170,12 +169,7 @@ export default function TurnOutcomesPage() {
           <p className="text-muted-foreground px-4 py-2 text-xs" data-testid="turn-outcomes-note">
             {scenario.note}
           </p>
-          {ready && (
-            <>
-              <ChatArea isAuthenticated />
-              <InputArea isAuthenticated connectionMode="websocket" />
-            </>
-          )}
+          <FloatingThread ready={ready} composer={<InputArea isAuthenticated connectionMode="websocket" />} />
         </div>
       </AppConfigProvider>
     </I18nProvider>

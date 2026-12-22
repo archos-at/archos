@@ -165,6 +165,10 @@
         // See eslint-rules/field-focus-inside.mjs.
         "grid/field-focus-inside": "error",
 
+        // A class that compiles and does nothing where it stands.
+        // See eslint-rules/dead-class.mjs.
+        "grid/dead-class": "error",
+
         // A control a finger presses is 44px on a touch screen.
         // See eslint-rules/touch-target.mjs.
         "grid/touch-target": "error",
@@ -190,6 +194,9 @@
         // per deployment. See eslint-rules/require-tenant-cache-key.mjs.
         "grid/require-tenant-cache-key": "error",
 
+        // Parameters Postgres binds as a row or a pattern. See eslint-rules/sql-parameters.mjs.
+        "grid/sql-parameters": "error",
+
         // ESLint's `no-restricted-syntax`, which oxlint does not implement
         // natively; eslint-rules/no-restricted-syntax.mjs runs the same
         // selectors through oxlint's esquery.
@@ -214,6 +221,26 @@
             "message": "drizzle wraps the driver error: `error.code` is undefined and the SQLSTATE is on `cause`. Use isUniqueViolation(error, '<constraint>') from @/lib/db/errors."
           },
           {
+            // Only a selected column is decoded; a fragment typed `Date` arrives as text.
+            "selector": "TaggedTemplateExpression[tag.name='sql'] > TSTypeParameterInstantiation TSTypeReference[typeName.name='Date']",
+            "message": "sql<Date> is a type only: the driver returns text. Use max(column) / min(column) from drizzle-orm, or sql`…`.mapWith(column)."
+          },
+          {
+            // `NOT NULL` is NULL, which a WHERE drops: a row with a NULL column vanished from the negation.
+            "selector": "ImportDeclaration[source.value='drizzle-orm'] ImportSpecifier[imported.name='not']",
+            "message": "drizzle's not() leaves out every row for which the condition is NULL. Use isNotTrue(condition) from @/lib/db/predicates."
+          },
+          {
+            // `found_at` is a place in a list, not a time.
+            "selector": "CallExpression[callee.name='eq'][arguments.0.type='MemberExpression'][arguments.0.property.name=/At$/]:not([arguments.0.property.name='foundAt'])",
+            "message": "timestamptz holds microseconds and a Date milliseconds, so eq() never matches a time the database wrote. Use atInstant(column, date) from @/lib/db/predicates."
+          },
+          {
+            // A hand-written savepoint left the drizzle transaction failed after the refused insert was caught.
+            "selector": "TemplateElement[value.raw=/\\bSAVEPOINT\\b/i]",
+            "message": "Take a savepoint with drizzle's nested tx.transaction(async (savepoint) => …): a hand-written SAVEPOINT leaves the outer transaction failed."
+          },
+          {
             // pdf.js drains its text stream with `for await`, and Safari before
             // 27 cannot iterate a ReadableStream: every cited passage went
             // unmarked there while the page rendered fine.
@@ -221,11 +248,21 @@
             "message": "page.getTextContent() iterates a ReadableStream with for-await, which Safari before 27 cannot do. Use readPageTextItems(page) from features/knowledge/lib/pdfjs-runtime."
           },
           {
+            // Node's ICU puts thin spaces round the range dash where Chromium
+            // puts plain ones, so a server-rendered range never hydrates.
+            "selector": "CallExpression[callee.property.name=/^formatRange(ToParts)?$/]",
+            "message": "Intl's formatRange writes other spaces on the server than in the browser, and React fails hydration (#418). Use formatDayRange from @/lib/format."
+          },
+          {
             // Seven modules each built their own ioredis client: four refused
             // their first command on a cold connection ("Stream isn't
             // writeable"), the event bus opened one per open stream, and every
             // one logged each reconnect attempt, so a ninety-second Dragonfly
             // restart was three thousand warn lines.
+            "selector": "ImportDeclaration[source.value='fflate'] > ImportSpecifier[imported.name=/^unzip(Sync)?$/]",
+            "message": "fflate reads a member name the archive does not mark as UTF-8 as Latin-1, so a zip a Mac packed loses its umlauts. Use unzipNamed from @/features/documents/lib/unzip-named."
+          },
+          {
             "selector": "CallExpression[callee.name='require'][arguments.0.value='ioredis']",
             "message": "Open Dragonfly connections through createRedisClient from @/lib/redis/connect.js: it queues a cold client's first command and logs an outage once, not every reconnect attempt."
           },
@@ -251,6 +288,18 @@
       // check into the editor and CI. See eslint-rules/require-tenant-scope.mjs.
       "files": ["app/**/*.{ts,tsx}"],
       "rules": { "grid/require-tenant-scope": "error" }
+    },
+    {
+      "files": ["app/**/*.{ts,tsx}", "ui/**/*.{ts,tsx}", "shared/**/*.{ts,tsx}"],
+      "rules": {
+        "grid/no-restricted-browser-syntax": [
+          "error",
+          {
+            "selector": ":matches(ImportExpression, ImportDeclaration[importKind='value'])[source.value=/^pdfjs-dist/]",
+            "message": "Open a PDF through loadPdfjs() from features/knowledge/lib/pdfjs-runtime: a bare pdf.js throws in getPage once Back shows a route whose document its cleanup destroyed, and finds no wasm decoder."
+          }
+        ]
+      }
     },
     {
       // A module imports the table it uses (`@/lib/db/schema/projects`), never
@@ -350,6 +399,7 @@
       "rules": {
         "grid/require-tenant-scope": "off",
         "grid/require-tenant-cache-key": "off",
+        "grid/sql-parameters": "off",
         "grid/no-restricted-syntax": [
           "error",
           {
@@ -357,6 +407,7 @@
             "message": "A function returned from a hook is its teardown, so this mock is called once more after the test. Give the hook a block body: beforeEach(() => { mock.mockReset() })."
           }
         ],
+        "grid/no-restricted-browser-syntax": "off",
         "typescript/no-restricted-imports": "off"
       }
     },

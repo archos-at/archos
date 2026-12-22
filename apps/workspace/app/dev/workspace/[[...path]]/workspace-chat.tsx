@@ -4,14 +4,12 @@ import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { ChatArea, InputArea } from '@/features/layout/components'
+import { InputArea } from '@/features/layout/components'
 import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
-import { ComposerScrim } from '@/features/layout/components/ComposerScrim'
-import { useComposerMetrics } from '@/features/layout/hooks/use-composer-metrics'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
-import { motion } from '@/components/motion'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
+import { FloatingThread } from '../../_fixtures/floating-thread'
 
 const MESSAGES: ChatMessage[] = [
   {
@@ -59,16 +57,12 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   }, [projectId, fresh])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
-  const { composerRef, columnVars, composerStyle, composerMotion } = useComposerMetrics(isThreadEmpty)
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col [container-type:size]" style={columnVars} data-testid="workspace-chat">
-      <ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : 'Raumlisten abgleichen'} />
-      {ready && <ChatArea isAuthenticated />}
-      <ComposerScrim />
-      <motion.div ref={composerRef} className="absolute inset-x-0 z-10 flex flex-col" style={composerStyle} {...composerMotion}>
-        {ready && <InputArea isAuthenticated connectionMode="sse" />}
-      </motion.div>
-    </div>
+    <FloatingThread
+      ready={ready}
+      toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : 'Raumlisten abgleichen'} />}
+      composer={<InputArea isAuthenticated connectionMode="sse" />}
+    />
   )
 }

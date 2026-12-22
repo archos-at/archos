@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import type { DiagramFiling } from '../use-diagram-filing'
 
 export const CAPTION_CONTROL =
-  'inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring'
 
 export function DiagramFilingControls({ filing, className }: { filing: DiagramFiling; className?: string }) {
   const t = useTranslations(diagramsCopy)

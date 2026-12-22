@@ -56,7 +56,6 @@ export function FeedbackBarRow({
           'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-md px-2 py-2 text-left text-sm',
           '@md:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto]',
           'duration-quick pointer-coarse:min-h-11 transition-colors ease-out motion-reduce:transition-none',
-          'outline-none',
           FOCUS_RING_INSET,
           selected ? 'bg-accent text-foreground' : 'text-foreground hover:bg-hover'
         )}

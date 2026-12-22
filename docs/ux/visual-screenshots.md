@@ -73,6 +73,8 @@ It checks what a bare `next dev` fails on later, and stops with the fix: no
 (ENOSPC, then every page 500), and the `agentUpgrade: false` that keeps
 `next dev` from exiting under an agent. No `.env.local` is needed: under
 `next dev`, `next.config.ts` fills placeholder AuthKit settings when none are set.
+A capture in one language names it: `/dev/<name>?lang=de` (or `en`) wins over
+the capture browser's own `Accept-Language`.
 
 Ask the agent-browser skill for its own command reference before you improvise —
 it is version-matched to the installed CLI, where these examples are not:

@@ -4,6 +4,7 @@ COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 FROM base AS builder
 WORKDIR /app
 COPY package.json bun.lock ./
+COPY patches ./patches
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY libraries.json config.capnp ./
 COPY build ./build
@@ -13,6 +14,7 @@ RUN node build/build.mjs
 FROM base AS prod-deps
 WORKDIR /app
 COPY package.json bun.lock ./
+COPY patches ./patches
 RUN bun install --frozen-lockfile --production --ignore-scripts
 
 FROM node:22.23.5-bookworm-slim AS runner

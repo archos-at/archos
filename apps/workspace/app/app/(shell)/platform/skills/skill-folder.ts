@@ -1,9 +1,9 @@
-import { unzipSync } from 'fflate'
 import type {
   PlatformSkillFile,
   PlatformSkillFileInput,
   PlatformSkillFolderProblem,
 } from '@/adapters/api/skills-client'
+import { unzipNamed } from '@/features/documents/lib/unzip-named'
 
 export const SKILL_MD = 'SKILL.md'
 export const SKILL_FOLDERS = ['scripts', 'references', 'assets'] as const
@@ -142,13 +142,11 @@ export function draftFileFromBytes(path: string, bytes: Uint8Array): DraftFile {
 }
 
 export function draftFromZip(zip: Uint8Array): DraftFile[] {
-  const entries = Object.entries(
-    unzipSync(zip, { filter: (file) => !file.name.endsWith('/') && !ZIP_JUNK.test(file.name) }),
-  )
-  const tops = new Set(entries.map(([path]) => path.split('/')[0]))
-  const nested = entries.length > 0 && entries.every(([path]) => path.includes('/'))
+  const entries = unzipNamed(zip, ({ name }) => !name.endsWith('/') && !ZIP_JUNK.test(name))
+  const tops = new Set(entries.map(({ name }) => name.split('/')[0]))
+  const nested = entries.length > 0 && entries.every(({ name }) => name.includes('/'))
   const strip = nested && tops.size === 1 ? `${[...tops][0]}/` : ''
-  return sortFiles(entries.map(([path, bytes]) => draftFileFromBytes(path.slice(strip.length), bytes)))
+  return sortFiles(entries.map(({ name, bytes }) => draftFileFromBytes(name.slice(strip.length), bytes)))
 }
 
 export async function readFileBytes(file: Blob): Promise<Uint8Array> {
