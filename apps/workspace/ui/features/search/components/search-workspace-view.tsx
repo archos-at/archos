@@ -4,7 +4,7 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BookOpenCheck, FilterX, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
+import { BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -24,7 +24,7 @@ import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, withView, type SearchUrlState, type SearchView } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, withOlderRevisions, type SearchUrlState, type SearchView } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
@@ -190,6 +190,8 @@ export function SearchWorkspaceView({
   const total = visibleSections.reduce((sum, section) => sum + section.total, 0)
   const similar = visibleSections.reduce((sum, section) => sum + (section.similar ?? 0), 0)
   const lowerBound = visibleSections.some((section) => section.totalIsLowerBound)
+  const olderHidden = Boolean(state.filters.currentOnly) && visibleSections.some((section) => section.olderHidden)
+  const showOlder = (): void => onStateChange(withOlderRevisions(state, true))
   const documents = sections.document as SectionView<DocumentHit> | undefined
   const placeholder = phone ? t('field.placeholderShort') : t(`field.placeholder.${surface.kind}`)
   const building = response?.building.length ?? 0
@@ -224,7 +226,7 @@ export function SearchWorkspaceView({
         state={state}
         facets={response?.facets ?? null}
         onToggle={onFacet}
-        unread={response?.unread ?? null}
+        withoutDetails={response?.withoutDetails ?? null}
         showProjects={officeWide}
         extras={{ partyRole: <PartyNameFilter state={state} onChange={onStateChange} />, cites: <CitesFilter state={state} onChange={onStateChange} /> }}
       />
@@ -233,6 +235,11 @@ export function SearchWorkspaceView({
   )
 
   const emptyActions = [
+    olderHidden ? (
+      <Button key="older" type="button" variant="secondary" size="sm" onClick={showOlder} data-testid="search-empty-older">
+        {t('older.show')}
+      </Button>
+    ) : null,
     filterCount > 0 ? (
       <Button key="clear" type="button" variant="secondary" size="sm" onClick={() => onStateChange(clearFilters(state))} data-testid="search-empty-clear">
         {t('filters.clearAll')}
@@ -264,8 +271,9 @@ export function SearchWorkspaceView({
     ),
   ].filter(Boolean)
   const understoodEmpty = understoodNone(t, response?.understood, !officeWide, locale)
-  const emptyDescription =
-    building > 0
+  const emptyDescription = olderHidden
+    ? t('older.onlyOlder')
+    : building > 0
       ? t('empty.reading', { count: building })
       : understoodEmpty
         ? understoodEmpty
@@ -305,7 +313,7 @@ export function SearchWorkspaceView({
                   size="icon-sm"
                   value={state.view}
                   onValueChange={(value) => {
-                    if (value === 'list' || value === 'register') onStateChange(withView(state, value as SearchView))
+                    if (value === 'list' || value === 'register') onStateChange({ ...state, view: value })
                   }}
                   aria-label={t('views.label')}
                 >
@@ -405,6 +413,19 @@ export function SearchWorkspaceView({
       {response?.contentPartial ? (
         <SearchNote icon={BookOpenCheck} testId="search-note-partial">
           {t('notes.contentPartial')}
+        </SearchNote>
+      ) : null}
+      {olderHidden && anyHits && !failed ? (
+        <SearchNote
+          icon={History}
+          testId="search-note-older"
+          action={
+            <Button type="button" variant="link" size="sm" onClick={showOlder} data-testid="search-show-older">
+              {t('older.show')}
+            </Button>
+          }
+        >
+          {t('older.hidden')}
         </SearchNote>
       ) : null}
       {failed ? (

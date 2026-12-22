@@ -3,11 +3,14 @@ import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 
-import { render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
 import type { SearchBody } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
+import type { FileItem } from '@/features/documents/file-types'
+import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { useLayoutStore } from '@/features/layout/store'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
 
@@ -37,7 +40,22 @@ function palette(): ReactElement {
   )
 }
 
+function inProject(): ReactElement {
+  pathname = `/app/projects/${PROJECT}/files`
+  return (
+    <I18nProvider initialLocale="de" fixedLocale>
+      <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
+    </I18nProvider>
+  )
+}
+
+const optionNames = (): string[] => screen.getAllByRole('option').map((option) => option.querySelector('span')?.textContent ?? '')
+
 const field = (): HTMLElement => screen.getByPlaceholderText(/./)
+
+function typeWithoutPause(text: string): void {
+  for (let end = 1; end <= text.length; end += 1) fireEvent.change(field(), { target: { value: text.slice(0, end) } })
+}
 
 function ofKinds(kinds: SearchBody['kinds']): typeof SEARCH_FIXTURE_RESPONSE {
   if (!kinds) return SEARCH_FIXTURE_RESPONSE
@@ -62,20 +80,20 @@ describe('CommandPalette: the workspace search', () => {
 
   it('asks once typing pauses, for three hits of each kind without facet counts, across the office', async () => {
     render(palette())
-    await userEvent.type(field(), 'Fluchtweg GK 4')
+    typeWithoutPause('Fluchtweg GK 4')
     await waitFor(() => expect(asked).toHaveLength(1))
-    expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false } })
+    expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(asked).toHaveLength(1)
   })
 
   it('searches the whole office from inside a project too, and says so', async () => {
-    pathname = `/app/projects/${PROJECT}/files`
-    render(palette())
-    expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro')
-    await userEvent.type(field(), 'EP-03')
+    render(inProject())
+    expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro, dieses Projekt bevorzugt')
+    typeWithoutPause('EP-03')
     await waitFor(() => expect(asked).toHaveLength(1))
     expect(asked[0].query).toBe('')
+    expect(asked[0].body.nearProjectId).toBe(PROJECT)
   })
 
   it('narrows to one kind of thing: files, chats or projects', async () => {
@@ -86,14 +104,14 @@ describe('CommandPalette: the workspace search', () => {
       'Chats',
       'Projekte',
     ])
-    await userEvent.type(field(), 'Fluchtweg')
+    typeWithoutPause('Fluchtweg')
     await waitFor(() => expect(asked).toHaveLength(1))
     await userEvent.click(screen.getByTestId('palette-kind-chats'))
     await waitFor(() => expect(asked).toHaveLength(2))
-    expect(asked[1].body).toEqual({ text: 'Fluchtweg', limit: 8, facets: false, kinds: ['conversation'] })
+    expect(asked[1].body).toEqual({ text: 'Fluchtweg', limit: 8, facets: false, kinds: ['conversation'], filters: { currentOnly: true } })
     await userEvent.click(screen.getByTestId('palette-kind-files'))
     await waitFor(() => expect(asked).toHaveLength(3))
-    expect(asked[2].body).toEqual({ text: 'Fluchtweg', limit: 3, facets: false, kinds: ['document', 'annotation', 'folder'] })
+    expect(asked[2].body).toEqual({ text: 'Fluchtweg', limit: 3, facets: false, kinds: ['document', 'annotation', 'folder'], filters: { currentOnly: true } })
   })
 
   it('groups the hits by kind, draws them as the search page does, and ends with all of them', async () => {
@@ -249,7 +267,7 @@ describe('CommandPalette: the workspace search', () => {
       })
     )
     render(palette())
-    await userEvent.type(field(), 'xyz')
+    typeWithoutPause('xyz')
     const retry = await screen.findByTestId('palette-search-retry')
     await waitFor(() => expect(retry).toHaveAttribute('aria-selected', 'true'))
     await userEvent.keyboard('{Enter}')
@@ -275,6 +293,25 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/files?doc=${CONCEPT}`)
   })
 
+  it('lists a document opened anywhere in the app, not only from here', async () => {
+    const view = render(palette())
+    act(() =>
+      useFilePreviewStore.setState({
+        file: { id: 'd9', filename: 'EP-07_Schnitt.pdf', displayName: null } as FileItem,
+        hidden: false,
+        context: { projectId: PROJECT, projectName: 'Hubergasse 14', scope: 'files' },
+      })
+    )
+    view.unmount()
+    useFilePreviewStore.setState({ file: null })
+    render(palette())
+    const row = within(screen.getByTestId('palette-recent-opened')).getByRole('option')
+    expect(row).toHaveTextContent('EP-07_Schnitt')
+    expect(row).toHaveTextContent('Hubergasse 14')
+    await userEvent.click(row)
+    expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/files?doc=d9`)
+  })
+
   it('keeps the general entries findable by name, below the hits, and lists no project and no section of one', async () => {
     pathname = `/app/projects/${PROJECT}/files`
     render(palette())
@@ -287,13 +324,108 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith('/app/profile')
   })
 
+  it('offers where to go next before anything is typed, and signs out only for who types it', async () => {
+    render(inProject())
+    expect(optionNames()).toEqual(['Chat', 'Automatisierung', 'Postfach', 'Neues Projekt', 'Alle Projekte'])
+    await userEvent.type(field(), 'Abmelden')
+    await userEvent.click(await screen.findByRole('option', { name: 'Abmelden' }))
+    expect(signOut).toHaveBeenCalled()
+  })
+
+  it('keeps only options in its listbox, whatever it has to say', async () => {
+    const strays = (): Element[] => [...screen.getByRole('listbox').querySelectorAll('[aria-live], [role="separator"], [role="presentation"][aria-busy], button, a')]
+    render(inProject())
+    expect(strays()).toEqual([])
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    expect(strays()).toEqual([])
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    await userEvent.type(field(), 'zz')
+    await waitFor(() => expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Kein Inhalt gefunden'))
+    expect(strays()).toEqual([])
+  })
+
+  it('says when only a replaced revision matches, and opens the search page showing it', async () => {
+    const document = { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null, olderHidden: true }
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: { document } })))
+    render(palette())
+    await userEvent.type(field(), 'EP-03 A')
+    expect(await screen.findByText('Nur eine ältere, bereits ersetzte Fassung passt.')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('palette-workspace-search'))
+    expect(push).toHaveBeenCalledWith('/app/search?q=EP-03+A&current=0')
+  })
+
+  const chosen = (): string | null => screen.getByRole('option', { selected: true }).textContent
+
+  it.each([
+    ['Büro', /^Brandschutzkonzept/],
+    ['Projekte', /^Alle Projekte/],
+    ['profil', /^Profil/],
+  ])('Enter on „%s“ opens what it most likely means: a page only when its name holds the typed words whole', async (typed, opens) => {
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ canAccessOfficeShelf: true })} projectId={PROJECT} />
+      </I18nProvider>
+    )
+    await userEvent.type(field(), typed)
+    await screen.findByTestId('palette-group-document')
+    await waitFor(() => expect(chosen()).toMatch(opens))
+    const names = screen.getAllByRole('option').map((option) => option.textContent ?? '')
+    expect(names[0]).toMatch(opens)
+    if (typed === 'Büro') expect(names.some((name) => name.startsWith('Bürobibliothek'))).toBe(true)
+  })
+
+  it('always has a row chosen: a hit the next words no longer find hands over to the search page', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    await waitFor(() => expect(chosen()).toMatch(/^Brandschutzkonzept/))
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    await userEvent.type(field(), 'zz')
+    await waitFor(() => expect(chosen()).toMatch(/^Suche mit Filtern öffnen/))
+  })
+
+  it.each(['Abm', 'Design', 'umschalten'])('never signs out or switches the theme for a part of the name: „%s“ and Enter, also held', async (typed) => {
+    signOut.mockClear()
+    const theme = useLayoutStore.getState().theme
+    let answer: (() => void) | null = null
+    server.use(
+      http.post('*/api/search', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        return HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })
+      })
+    )
+    render(palette())
+    typeWithoutPause(typed)
+    expect(screen.getByRole('option', { name: typed === 'Abm' ? 'Abmelden' : 'Design umschalten' })).toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(answer).not.toBeNull())
+    answer!()
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/app/search?q=${typed}`))
+    expect(chosen()).toMatch(/^Suche mit Filtern öffnen/)
+    await userEvent.keyboard('{Enter}')
+    expect(push).toHaveBeenCalledTimes(2)
+    expect(signOut).not.toHaveBeenCalled()
+    expect(useLayoutStore.getState().theme).toBe(theme)
+  })
+
+  it('chooses the page that begins so when nothing else was found', async () => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    render(inProject())
+    await userEvent.type(field(), 'Autom')
+    await waitFor(() => expect(chosen()).toMatch(/^Automatisierung/))
+    await userEvent.keyboard('{Enter}')
+    expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/automation`)
+  })
+
   it('goes to a page of the app by its name, once a word of it is typed', async () => {
     render(
       <I18nProvider initialLocale="de" fixedLocale>
         <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
       </I18nProvider>
     )
-    expect(screen.queryByTestId('palette-places')).not.toBeInTheDocument()
     await userEvent.type(field(), 'Autom')
     await userEvent.click(within(await screen.findByTestId('palette-places')).getByRole('option', { name: /Automatisierung/ }))
     expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/automation`)

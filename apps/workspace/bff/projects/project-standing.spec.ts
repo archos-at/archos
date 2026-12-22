@@ -30,7 +30,7 @@ describe('what is new and open for the person who opens a project', () => {
   test('new is what someone else added since this person last wrote here, asked of the database so own uploads crowd nothing out', async () => {
     listed.mockResolvedValue([doc('theirs')])
     expect(await getProjectStanding(session, 'p1')).toMatchObject({ newDocuments: [{ id: 'theirs', name: 'theirs.pdf' }], moreNew: false })
-    expect(listed).toHaveBeenCalledWith('p1', 'org-1', { ...SEES, since: new Date('2026-12-05T00:00:00.000Z'), notBy: 'me', limit: 21 })
+    expect(listed).toHaveBeenCalledWith('p1', 'org-1', { ...SEES, since: new Date('2026-12-05T00:00:00.000Z'), notBy: 'me', limit: 60 })
   })
 
   test('a revision that was replaced since is left out, as the Ablage leaves it out', async () => {
@@ -45,6 +45,22 @@ describe('what is new and open for the person who opens a project', () => {
     expect(await getProjectStanding(session, 'p1')).toMatchObject({ moreNew: false, newDocuments: { length: 20 } })
     listed.mockResolvedValue(added(21))
     expect(await getProjectStanding(session, 'p1')).toMatchObject({ moreNew: true, newDocuments: { length: 20 } })
+  })
+
+  test('replaced revisions take no place in the menu and do not count as "more"', async () => {
+    listed.mockResolvedValue(Array.from({ length: 21 }, (_, i) => doc(`d${i}`)))
+    links.mockResolvedValue(new Map([['d3', { supersededBy: { id: 'd2' } }]]))
+    const standing = await getProjectStanding(session, 'p1')
+    expect(standing).toMatchObject({ moreNew: false, newDocuments: { length: 20 } })
+    expect(standing.newDocuments.map((d) => d.id)).toContain('d20')
+  })
+
+  test('the new documents and the points still show when the revisions cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    listed.mockResolvedValue([doc('theirs')])
+    counted.mockResolvedValue(2)
+    links.mockRejectedValue(new Error('down'))
+    expect(await getProjectStanding(session, 'p1')).toMatchObject({ newDocuments: [{ id: 'theirs' }], yourPoints: 2 })
   })
 
   test('a person who never wrote here has nothing new, and no list is read for it', async () => {

@@ -43,7 +43,7 @@ interface CommandDialogProps extends React.ComponentPropsWithoutRef<typeof Dialo
   hintLabels?: CommandHintLabels
   hintsTrailing?: React.ReactNode
   instant?: boolean
-  commandProps?: Pick<React.ComponentPropsWithoutRef<typeof CommandPrimitive>, 'filter' | 'value' | 'onValueChange' | 'loop'>
+  commandProps?: Pick<React.ComponentPropsWithoutRef<typeof CommandPrimitive>, 'shouldFilter' | 'value' | 'onValueChange' | 'loop'>
 }
 
 function CommandHints({ labels, className, trailing }: { labels?: CommandHintLabels; className?: string; trailing?: React.ReactNode }) {

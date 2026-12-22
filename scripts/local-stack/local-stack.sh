@@ -296,6 +296,7 @@ ui_up_production() {
       die "the production build failed; its log is $LOG_DIR/build.log"
   fi
   echo production >"$RUN_DIR/ui-mode"
+  running gateway || echo "${LOCAL_STACK_FLAGS:-}" >"$RUN_DIR/flags"
   start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" NODE_ENV=production LOCAL_STACK_UI_MODE=production \
     PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
     node server.js
@@ -487,11 +488,20 @@ cmd_explore() {
 
 cmd_measure() {
   [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] ||
-    die "measure needs the production UI: next dev compiles while it is measured. Fix: task local:down, then LOCAL_STACK_UI_MODE=production task local:up"
+    die "measure needs the production UI: next dev compiles while it is measured. Fix: task local:down, then LOCAL_STACK_FLAGS=$LOCAL_STACK_MEASURE_FLAGS LOCAL_STACK_UI_MODE=production task local:up"
+  local flag flags
+  flags="$(cat "$RUN_DIR/flags" 2>/dev/null || true)"
+  for flag in ${LOCAL_STACK_MEASURE_FLAGS//,/ }; do
+    case ",$flags," in *",$flag,"*) ;; *)
+      die "measure opens pages behind the flag $flag, and the stack runs without it. Fix: task local:down, then LOCAL_STACK_FLAGS=$LOCAL_STACK_MEASURE_FLAGS LOCAL_STACK_UI_MODE=production task local:up" ;;
+    esac
+  done
+  export LOCAL_STACK_FLAGS="$flags"
   local db=("$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app -qAtX -v ON_ERROR_STOP=1)
   "${db[@]}" -f "$STACK_SCRIPTS/seed-office.sql"
   env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_COOKIE="$(cmd_session anna)" \
     LOCAL_STACK_MEASURE_PROJECT="$("${db[@]}" -c "SELECT id FROM projects WHERE name = 'Messprojekt Lindengasse'")" \
+    LOCAL_STACK_MEASURE_EMPTY_PROJECT="$("${db[@]}" -c "SELECT id FROM projects WHERE name = 'Sanierung Amtshaus'")" \
     LOCAL_STACK_MEASURE_DIR="$LOCAL_STACK_DIR/measure" node "$STACK_SCRIPTS/measure.cjs" "$@"
 }
 

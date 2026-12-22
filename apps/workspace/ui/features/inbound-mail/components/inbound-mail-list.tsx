@@ -92,7 +92,8 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
   const { status, onFilterChange, showFilter = true, state, query = '', onQueryChange, searchInList = true, matchCount } = props
   const readyAll = props.sections.flatMap((section) => (section.kind === 'mail' ? [section.mail] : section.kind === 'thread' ? section.mails : [])).filter(isReady)
   const readyBatch = readyAll.slice(0, INBOUND_MAIL_DECISION_MAX_MAILS)
-  const searchable = searchInList && onQueryChange !== undefined && state.kind === 'ready' && (state.items.length > 0 || query !== '')
+  const hasSearch = onQueryChange !== undefined && state.kind === 'ready' && (state.items.length > 0 || query !== '')
+  const searchable = searchInList && hasSearch
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="inbound-mail-list">
@@ -148,6 +149,7 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
             inputClassName="bg-sheet"
           />
         )}
+        {hasSearch && !searchInList && <div aria-hidden className="hidden h-11 phone:block" data-testid="inbound-mail-search-held" />}
         {/* The result is said once, by a status, never by a live list that would read every row. */}
         <p role="status" className="sr-only" data-testid="inbound-mail-search-status">
           {query === '' || matchCount === undefined ? '' : matchCount === 0 ? t('search.noResults') : t('search.results', { count: matchCount })}

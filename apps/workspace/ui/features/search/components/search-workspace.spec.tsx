@@ -14,7 +14,6 @@ import { EMPTY_SEARCH_STATE, type SearchUrlState } from '../lib/search-url'
 import { sectionView } from '../lib/sections'
 import { SearchWorkspace } from './search-workspace'
 import { SearchWorkspaceView } from './search-workspace-view'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 let currentSearch = ''
 const routerPush = vi.fn((href: string) => {
@@ -98,7 +97,7 @@ describe('SearchWorkspaceView', () => {
       `/app/projects/${PROJECT}/files?doc=d0000000-0000-4000-8000-000000000002&review=1&mark=a0000000-0000-4000-8000-000000000001`
     )
     expect(screen.getByTestId('search-section-conversation')).toHaveTextContent('Fluchtweglängen nach OIB-RL 2 für GK 4')
-    expect(screen.getByTestId('search-status')).toHaveTextContent(/Treffer · eine Ablage wird noch gelesen$/)
+    expect(screen.getByTestId('search-status')).toHaveTextContent(/Treffer · eine Ablage wird noch für die Suche vorbereitet$/)
   })
 
   it('shows the kinds a document filter cannot narrow as not searched, and why, rather than unfiltered rows', () => {
@@ -143,7 +142,7 @@ describe('SearchWorkspaceView', () => {
 
   it('says what the shelf still being read costs where a filter set depends on what it holds, in the same short clause', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg', filters: { documentTypes: ['submission_drawing'] } }} onChange={() => {}} />)
-    expect(screen.getByTestId('search-status')).toHaveTextContent('eine Ablage wird noch gelesen, die Filter finden dort noch nicht alles')
+    expect(screen.getByTestId('search-status')).toHaveTextContent('eine Ablage wird noch vorbereitet, die Filter finden dort noch nicht alles')
   })
 
   it('leads the rail with Plannummer, Index and the current Fassung, always open', async () => {
@@ -155,9 +154,9 @@ describe('SearchWorkspaceView', () => {
     const key = screen.getByTestId('search-key-filters')
     expect(within(key).queryByRole('button', { name: /Plannummer und Fassung/ })).toBeNull()
     await userEvent.type(within(key).getByTestId('filter-plan-number'), 'EP-0{Enter}')
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { planNumber: 'EP-0' } }))
-    await userEvent.click(within(key).getByTestId('filter-current'))
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { planNumber: 'EP-0', currentOnly: true } }))
+    await userEvent.click(within(key).getByTestId('filter-current'))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { planNumber: 'EP-0' } }))
   })
 
   it('gives each filter one control: the counted ones in their group, a party’s name typed inside Beteiligte', async () => {
@@ -170,7 +169,7 @@ describe('SearchWorkspaceView', () => {
     expect(within(screen.getByTestId('search-facet-cites')).getByTestId('search-facet-cites-more')).toBeInTheDocument()
     const parties = screen.getByTestId('search-facet-partyRole')
     await userEvent.type(within(parties).getByTestId('filter-party-name'), 'Haas{Enter}')
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { parties: [{ name: 'Haas' }] } }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true, parties: [{ name: 'Haas' }] } }))
     expect(within(parties).getByTestId('filter-party-name')).toHaveValue('')
   })
 
@@ -210,7 +209,7 @@ describe('SearchWorkspaceView', () => {
       />
     )
     expect(screen.getByTestId('search-empty')).toHaveTextContent('Noch nichts gefunden')
-    expect(screen.getByTestId('search-empty')).toHaveTextContent(`${PRODUCT_NAME} liest noch 2 Ablagen, dort können noch Treffer dazukommen.`)
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('2 Ablagen werden noch für die Suche vorbereitet, dort können noch Treffer dazukommen.')
     expect(screen.getByTestId('search-empty-archived')).toHaveTextContent('Archivierte einschließen')
     expect(screen.getByTestId('search-empty-all-kinds')).toHaveTextContent('Alles zeigen')
     expect(screen.getByTestId('search-empty-office')).toHaveAttribute('href', '/app/search?q=Stiege&kind=document')
@@ -226,14 +225,14 @@ describe('SearchWorkspaceView', () => {
     expect(within(unchanged).queryByTestId('search-changed-facts')).toBeNull()
   })
 
-  it('counts the changed facts as a facet, and says under the facets how many documents are not read yet', async () => {
+  it('counts the changed facts as a facet, and says under the facets how many documents the counts cannot tell apart yet', async () => {
     const onChange = vi.fn()
     german(<Harness initial={EMPTY_SEARCH_STATE} onChange={onChange} />)
-    expect(screen.getByTestId('search-facets-unread')).toHaveTextContent('3 Dokumente noch nicht gelesen, in den Zahlen oben nicht enthalten.')
+    expect(screen.getByTestId('search-facets-without-details')).toHaveTextContent('Bei 3 Dokumenten sind Dokumentart, Beteiligte und Verweise noch nicht erfasst.')
     const facet = screen.getByTestId('search-facet-changedFact')
     expect(facet).toHaveTextContent('Geänderte Angaben')
     await userEvent.click(within(facet).getByTestId('search-facet-changedFact-escape_route_length'))
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { changedFacts: ['escape_route_length'] } }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true, changedFacts: ['escape_route_length'] } }))
   })
 
   it('walks the results with the arrow keys, opens one with Enter and clears the words with Escape', async () => {
@@ -257,7 +256,7 @@ describe('SearchWorkspaceView', () => {
     const field = screen.getByRole('combobox', { name: 'Suchen' })
     await userEvent.click(field)
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
-    const second = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000002')
+    const second = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000002').closest('[role="row"]')!
     expect(second).toHaveAttribute('aria-selected', 'true')
     expect(field).toHaveFocus()
     expect(field).toHaveAttribute('aria-activedescendant', second.id)
@@ -267,19 +266,20 @@ describe('SearchWorkspaceView', () => {
     expect(onField).toHaveBeenCalledWith('')
   })
 
-  it('is a combobox over one listbox per kind, each hit an option with a stable id', () => {
+  it('is a combobox over one grid per kind, each hit a row with a stable id, its link and its menu in cells of their own', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg' }} onChange={() => {}} />)
     const field = screen.getByRole('combobox', { name: 'Suchen' })
     expect(field).toHaveAttribute('aria-autocomplete', 'list')
     expect(field).toHaveAttribute('aria-expanded', 'true')
     expect(field).not.toHaveAttribute('aria-activedescendant')
-    const lists = screen.getAllByRole('listbox')
+    const lists = screen.getAllByRole('grid')
     expect(lists.map((list) => list.getAttribute('aria-label'))).toEqual(['Dokumente', 'Anmerkungen', 'Chats'])
     expect(field.getAttribute('aria-controls')?.split(' ')).toEqual(lists.map((list) => list.id))
-    const options = within(lists[0]).getAllByRole('option')
+    const options = within(lists[0]).getAllByRole('row')
     expect(options[0]).toHaveAttribute('aria-selected', 'false')
     expect(options[0].id).not.toBe('')
-    expect(new Set(screen.getAllByRole('option').map((option) => option.id)).size).toBe(screen.getAllByRole('option').length)
+    expect(new Set(screen.getAllByRole('row').map((option) => option.id)).size).toBe(screen.getAllByRole('row').length)
+    for (const control of lists.flatMap((list) => [...list.querySelectorAll('a, button')])) expect(control.closest('[role="gridcell"]')).not.toBeNull()
   })
 
   it('in the register, the combobox controls the table and names the active row', async () => {
@@ -294,13 +294,44 @@ describe('SearchWorkspaceView', () => {
     expect(field).toHaveAttribute('aria-activedescendant', row.id)
   })
 
+  it('says older revisions were left out and shows them on request, also when nothing else matched', async () => {
+    const onChange = vi.fn()
+    const view = (hits: boolean): ReactElement => {
+      const section = { ...SEARCH_FIXTURE_RESPONSE.sections.document!, ...(hits ? {} : { hits: [], total: 0 }), olderHidden: true }
+      return (
+        <SearchWorkspaceView
+          surface={{ kind: 'office' }}
+          state={{ ...EMPTY_SEARCH_STATE, text: 'EP-03' }}
+          onStateChange={onChange}
+          fieldValue="EP-03"
+          onFieldChange={() => {}}
+          response={{ ...SEARCH_FIXTURE_RESPONSE, building: [], sections: { document: section } }}
+          sections={{ document: sectionView(section) }}
+          loading={false}
+          failed={false}
+          onRetry={() => {}}
+          onLoadMore={() => {}}
+        />
+      )
+    }
+    const first = german(view(true))
+    expect(screen.getByTestId('search-note-older')).toHaveTextContent('Ältere Fassungen passen auch und sind ausgeblendet.')
+    await userEvent.click(screen.getByTestId('search-show-older'))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'EP-03', filters: {} }))
+    first.unmount()
+    german(view(false))
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Nur eine ältere, bereits ersetzte Fassung passt.')
+    await userEvent.click(screen.getByTestId('search-empty-older'))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: {} }))
+  })
+
   it('offers to clear the filters when they exclude everything, and keeps the words on a failed search', async () => {
     const onChange = vi.fn()
     const empty = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null } } }
     const { rerender } = german(
       <SearchWorkspaceView
         surface={{ kind: 'office' }}
-        state={{ ...EMPTY_SEARCH_STATE, text: 'x', filters: { currentOnly: true } }}
+        state={{ ...EMPTY_SEARCH_STATE, text: 'x', filters: { planNumber: 'EP' } }}
         onStateChange={onChange}
         fieldValue="x"
         onFieldChange={() => {}}
@@ -312,9 +343,9 @@ describe('SearchWorkspaceView', () => {
         onLoadMore={() => {}}
       />
     )
-    expect(screen.getByTestId('search-empty')).toHaveTextContent(`${PRODUCT_NAME} liest noch eine Ablage`)
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Eine Ablage wird noch für die Suche vorbereitet')
     await userEvent.click(screen.getByTestId('search-empty-clear'))
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'x', filters: {} }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'x', filters: { currentOnly: true } }))
     const onRetry = vi.fn()
     rerender(
       <I18nProvider initialLocale="de" fixedLocale>
@@ -344,10 +375,10 @@ describe('SearchWorkspaceView', () => {
     expect(permit).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(permit)
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { documentTypes: ['submission_drawing'] } }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true, documentTypes: ['submission_drawing'] } }))
     expect(screen.getByTestId('search-facet-documentType-submission_drawing')).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(within(screen.getByTestId('search-active-filters')).getByRole('button', { name: /Einreichplan/ }))
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: {} }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true } }))
   })
 
   it('sorts the register by the header clicked, and flips it on a second click', async () => {
@@ -466,7 +497,7 @@ describe('SearchWorkspaceView on a phone', () => {
 
   it('keeps the rail out of the page and opens it as a sheet, with the answer’s size and „Alle entfernen“ at the thumb', async () => {
     const onChange = vi.fn()
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, filters: { currentOnly: true } }} onChange={onChange} />)
+    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, filters: { planNumber: 'EP' } }} onChange={onChange} />)
     expect(screen.getByRole('combobox', { name: 'Suchen' })).toHaveAttribute('placeholder', 'Suchen…')
     expect(screen.queryByTestId('search-rail')).toBeNull()
 
@@ -475,7 +506,7 @@ describe('SearchWorkspaceView on a phone', () => {
     expect(within(sheet).getByTestId('search-key-filters')).toBeInTheDocument()
     expect(within(sheet).getByTestId('search-sheet-show')).toHaveTextContent('16 Treffer zeigen')
     await userEvent.click(within(sheet).getByTestId('search-sheet-clear'))
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: {} }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true } }))
     expect(within(sheet).getByTestId('search-sheet-clear')).toBeDisabled()
     await userEvent.click(within(sheet).getByTestId('search-sheet-show'))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filter' })).toBeNull())

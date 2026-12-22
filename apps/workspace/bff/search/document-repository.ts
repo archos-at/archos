@@ -1,6 +1,7 @@
 import { OFFICE_TIME_ZONE } from '@/lib/format'
 import 'server-only'
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { outsideTheBin } from '@/lib/documents/shelf'
 import { getDb } from '@/lib/db'
 import { executeRows } from '@/lib/db/execute-rows'
@@ -50,6 +51,7 @@ export interface DocumentQuery {
   filters: DocumentFilters
   text: TextMatch | null
   leaveOut?: LeaveOut
+  supersededOnly?: boolean
   citedBy: ReferenceTargets | null
   citing: ReferenceTargets | null
 }
@@ -258,6 +260,7 @@ export function documentSearchWhere(reach: SearchReach, query: DocumentQuery): S
     ...filtersWhere(query.filters, reach.timeZone),
     query.text ? textWhere(query.text) : undefined,
     ...leaveOutWhere(query.leaveOut),
+    query.supersededOnly ? eq(f.superseded, true) : undefined,
     query.citedBy ? targetsWhere(query.citedBy) : undefined,
     query.citing ? sql`EXISTS (SELECT 1 FROM unnest(${f.referenceTokens}) AS token WHERE
       (token LIKE 'plan:%' AND regexp_replace(substr(token, 6), '[\\s\\-_]+', '', 'g') = ANY(${pgTextArray(query.citing.planKeys)}))
@@ -307,9 +310,12 @@ const SORT_COLUMNS: Record<Exclude<SearchSort, 'relevance'>, SQL> = {
   ))`,
 }
 
-function orderOf(sort: SearchSort, dir: 'asc' | 'desc', text: TextMatch | null): SQL[] {
+export const outsideProject = (column: SQL | AnyPgColumn, projectId: string): SQL => sql`(${column} IS DISTINCT FROM ${projectId}::uuid) ASC`
+
+function orderOf(sort: SearchSort, dir: 'asc' | 'desc', text: TextMatch | null, nearProjectId?: string): SQL[] {
   if (sort === 'relevance' && text) {
-    return [sql`${tierOf(text)} ASC`, sql`${contentPosition(text)} ASC NULLS LAST`, desc(relevance(text)), desc(documents.createdAt), asc(documents.id)]
+    const near = nearProjectId ? [outsideProject(documents.projectId, nearProjectId)] : []
+    return [sql`${tierOf(text)} ASC`, ...near, sql`${contentPosition(text)} ASC NULLS LAST`, desc(relevance(text)), desc(documents.createdAt), asc(documents.id)]
   }
   const column = SORT_COLUMNS[sort === 'relevance' ? 'added' : sort]
   return [dir === 'asc' ? sql`${column} ASC NULLS LAST` : sql`${column} DESC NULLS LAST`, asc(documents.id)]
@@ -353,7 +359,7 @@ export interface DocumentSearchRow {
 export async function searchDocumentPage(
   reach: SearchReach,
   query: DocumentQuery,
-  page: { sort: SearchSort; dir: 'asc' | 'desc'; limit: number; offset: number }
+  page: { sort: SearchSort; dir: 'asc' | 'desc'; limit: number; offset: number; nearProjectId?: string }
 ): Promise<{ rows: DocumentSearchRow[]; total: number; similar: number }> {
   const where = documentSearchWhere(reach, query)
   const text = query.text
@@ -402,7 +408,7 @@ export async function searchDocumentPage(
         .leftJoin(projects, eq(projects.id, documents.projectId))
         .leftJoin(projectFolders, eq(projectFolders.id, documents.folderId))
         .where(where)
-        .orderBy(...orderOf(page.sort, page.dir, text))
+        .orderBy(...orderOf(page.sort, page.dir, text, page.nearProjectId))
         .limit(page.limit)
         .offset(page.offset),
       getDb()
@@ -534,15 +540,31 @@ export async function facetCountsOnce(reach: SearchReach, query: DocumentQuery, 
   return out
 }
 
-export async function countUnreadDocuments(reach: SearchReach, includeArchived: boolean): Promise<number> {
+export async function countDocumentsWithoutDetails(reach: SearchReach, includeArchived: boolean): Promise<number> {
   const [row] = await withTenant({ organizationId: reach.organizationId }, () =>
     getDb()
-      .select({ unread: sql<number>`count(*)` })
+      .select({ missing: sql<number>`count(*)` })
       .from(documents)
       .leftJoin(f, eq(f.documentId, documents.id))
       .where(and(reachWhere(reach, includeArchived), ne(documents.scope, 'session'), isNull(f.documentId)))
   )
-  return Number(row?.unread ?? 0)
+  return Number(row?.missing ?? 0)
+}
+
+export function supersededOnly(query: DocumentQuery): DocumentQuery {
+  return { ...query, filters: { ...query.filters, currentOnly: undefined }, supersededOnly: true }
+}
+
+export async function findsSupersededDocument(reach: SearchReach, query: DocumentQuery): Promise<boolean> {
+  const rows = await withTenant({ organizationId: reach.organizationId }, () =>
+    getDb()
+      .select({ id: documents.id })
+      .from(documents)
+      .leftJoin(f, eq(f.documentId, documents.id))
+      .where(documentSearchWhere(reach, supersededOnly(query)))
+      .limit(1)
+  )
+  return rows.length > 0
 }
 
 export async function readReferenceSubject(

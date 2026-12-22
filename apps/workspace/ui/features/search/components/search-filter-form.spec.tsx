@@ -45,7 +45,7 @@ describe('completions from the documents', () => {
     const option = await screen.findByRole('option', { name: /Atelier Lindner ZT GmbH/ })
     expect(option).toHaveTextContent('14')
     await userEvent.click(option)
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { parties: [{ name: 'Atelier Lindner ZT GmbH' }] } }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { currentOnly: true, parties: [{ name: 'Atelier Lindner ZT GmbH' }] } }))
   })
 
   it('completes the entry being typed in a list field, and leaves out the values already in it', async () => {
@@ -55,7 +55,7 @@ describe('completions from the documents', () => {
     const options = await screen.findAllByRole('option')
     expect(options.map((option) => option.textContent)).toEqual(['1:502'])
     await userEvent.keyboard('{ArrowDown}{Enter}')
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { scale: ['1:100', '1:50'] } }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { currentOnly: true, scale: ['1:100', '1:50'] } }))
   })
 })
 
@@ -71,6 +71,6 @@ describe('SearchFilterForm', () => {
     await userEvent.type(screen.getByTestId('filter-fact-value'), '4')
     expect(screen.queryByText('Bitte einen Wert eingeben.')).not.toBeInTheDocument()
     await userEvent.click(add)
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { facts: [{ key: 'building_class', equals: '4' }] } }))
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: { currentOnly: true, facts: [{ key: 'building_class', equals: '4' }] } }))
   })
 })

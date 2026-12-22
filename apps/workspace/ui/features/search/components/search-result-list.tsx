@@ -155,10 +155,12 @@ export function isSimilarOnly(hit: SearchHit): boolean {
 
 function SimilarDivider({ heading, hint }: { heading: string; hint: string }): JSX.Element {
   return (
-    <div role="separator" aria-label={heading} className="flex flex-col gap-0.5 px-2 pt-4 pb-1.5" data-testid="search-similar-divider">
-      <span className="text-xs font-medium text-muted-foreground">{heading}</span>
-      <span className="text-xs text-muted-foreground/80">{hint}</span>
-    </div>
+    <li role="row" className="list-none px-2 pt-4 pb-1.5" data-testid="search-similar-divider">
+      <div role="gridcell" className="flex flex-col gap-0.5">
+        <span className="text-xs font-medium text-muted-foreground">{heading}</span>
+        <span className="text-xs text-muted-foreground/80">{hint}</span>
+      </div>
+    </li>
   )
 }
 

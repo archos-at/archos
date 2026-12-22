@@ -17,7 +17,7 @@ import type {
   SearchShelf,
 } from '@/lib/search/search-wire'
 import { SHELF_SEARCH_MODE, SHELF_SEARCH_MODE_PARAM } from '../hooks/use-shelf-search-mode'
-import { EMPTY_SEARCH_STATE, fromSearchBody, writeSearchParams } from './search-url'
+import { EMPTY_SEARCH_STATE, fromSearchBody, withOlderRevisions, writeSearchParams } from './search-url'
 
 function shelfBase(shelf: SearchShelf, projectId: string | null): string {
   if (shelf === 'project' && projectId) return `/app/projects/${encodeURIComponent(projectId)}/files`
@@ -87,8 +87,14 @@ export function conversationHitHref(hit: Pick<ConversationHit, 'id' | 'projectId
   return hit.projectId ? `/app/projects/${encodeURIComponent(hit.projectId)}/chat${session}` : `/app/chat${session}`
 }
 
-export function searchPageHref(text: string, projectId: string | null = null, kinds: readonly SearchKind[] | null = null): string {
-  const query = writeSearchParams({ ...EMPTY_SEARCH_STATE, text, projectId, kinds: kinds ? [...kinds] : null }).toString()
+export function searchPageHref(
+  text: string,
+  projectId: string | null = null,
+  kinds: readonly SearchKind[] | null = null,
+  olderRevisions = false
+): string {
+  const state = withOlderRevisions({ ...EMPTY_SEARCH_STATE, text, projectId, kinds: kinds ? [...kinds] : null }, olderRevisions)
+  const query = writeSearchParams(state).toString()
   return query ? `/app/search?${query}` : '/app/search'
 }
 
