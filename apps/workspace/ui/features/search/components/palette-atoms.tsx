@@ -46,7 +46,7 @@ export function PaletteGroupHeading({ children, count }: { children: ReactNode; 
   return (
     <span className="flex items-baseline justify-between gap-3">
       <span>{children}</span>
-      {count ? <span className="tabular-nums text-muted-foreground/80">{count}</span> : null}
+      {count ? <span className="tabular-nums text-muted-foreground">{count}</span> : null}
     </span>
   )
 }

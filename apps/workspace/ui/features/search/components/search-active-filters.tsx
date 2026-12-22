@@ -21,7 +21,7 @@ export function SearchActiveFilters({
 }): JSX.Element | null {
   const t = useTranslations(searchCopy, 'filters')
   const labels = useSearchLabels()
-  const filters = activeFilters(state).filter((filter) => !(state.view === 'register' && filter.id === 'currentOnly'))
+  const filters = activeFilters(state)
   if (filters.length === 0) return null
   return (
     <ActiveFilters>

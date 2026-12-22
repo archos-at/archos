@@ -65,7 +65,7 @@ describe('getProjectOverviewData', () => {
 
     const stats = compile(predicates[1])
     expect(stats.sql).toContain('"scope"')
-    expect(stats.params).toEqual([PROJECT_ID, ORG_ID, 'project', 'personal'])
+    expect(stats.params).toEqual([ORG_ID, 'project', PROJECT_ID, 'active', 'personal'])
   })
 
   it('asks the count and the list the same question', async () => {

@@ -212,7 +212,9 @@ const search: Chosen = (body) => {
     more: next.length > 0,
     facts: [
       ...(totals.length > 1 ? [`By kind: ${totals.map(({ kind, total }) => `${kind} ${total}`).join(', ')}.`] : []),
-      ...(typeof body.unread === 'number' && body.unread > 0 ? [`${body.unread} documents were not read, so their text was not searched.`] : []),
+      ...(typeof body.withoutDetails === 'number' && body.withoutDetails > 0
+        ? [`${body.withoutDetails} documents have no type, parties or references recorded yet: filters and counts on those leave them out.`]
+        : []),
       ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,

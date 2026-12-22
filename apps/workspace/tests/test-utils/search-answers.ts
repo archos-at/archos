@@ -41,7 +41,7 @@ export function documentSearchAnswer(hits: DocumentHit[], scope: SearchScope = {
     setAside: {},
     sections: { document: { hits, total: hits.length, totalIsLowerBound: false, nextCursor: null } },
     facets: null,
-    unread: null,
+    withoutDetails: null,
     building: [],
     contentPartial: false,
   }

@@ -18,13 +18,13 @@ const FACET_PREVIEW = 6
 export interface SearchFacetRailProps {
   state: SearchUrlState
   facets: SearchResponse['facets']
-  unread?: number | null
+  withoutDetails?: number | null
   onToggle: (dimension: SearchFacetDimension, value: string) => void
   showProjects: boolean
   extras?: Partial<Record<SearchFacetDimension, ReactNode>>
 }
 
-export function SearchFacetRail({ state, facets, unread = null, onToggle, showProjects, extras }: SearchFacetRailProps): JSX.Element | null {
+export function SearchFacetRail({ state, facets, withoutDetails = null, onToggle, showProjects, extras }: SearchFacetRailProps): JSX.Element | null {
   const t = useTranslations(searchCopy, 'facets')
   if (!facets) return null
   const dimensions = SEARCH_FACET_DIMENSIONS.filter((dimension) => (dimension === 'project' ? showProjects : true))
@@ -33,7 +33,7 @@ export function SearchFacetRail({ state, facets, unread = null, onToggle, showPr
       {dimensions.map((dimension) => (
         <FacetGroup key={dimension} dimension={dimension} values={facets[dimension] ?? []} state={state} onToggle={onToggle} extra={extras?.[dimension]} />
       ))}
-      {unread ? <QuietLine testId="search-facets-unread">{t('unread', { count: unread })}</QuietLine> : null}
+      {withoutDetails ? <QuietLine testId="search-facets-without-details">{t('withoutDetails', { count: withoutDetails })}</QuietLine> : null}
     </>
   )
 }
