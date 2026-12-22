@@ -198,7 +198,7 @@ describe('OpenPointsPanel', () => {
     fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
       if (init?.method === 'PATCH') return answer({ issue: { ...issue, status: 'resolved', closedAt: issue.createdAt, closedByName: 'Bert' } })
       if (path.endsWith('/issues/i1')) return answer(detail)
-      return answer(path.endsWith('/assignees') ? { people: [] } : list)
+      return answer(path.includes('/assignees') ? { people: [], nextCursor: null } : list)
     })
     const user = userEvent.setup()
     show(list)

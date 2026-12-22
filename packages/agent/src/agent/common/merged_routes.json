@@ -2802,6 +2802,10 @@
     "project-issue-assignee-list": {
       "params": [
         "id"
+      ],
+      "query": [
+        "limit",
+        "cursor"
       ]
     },
     "proposal-apply": {

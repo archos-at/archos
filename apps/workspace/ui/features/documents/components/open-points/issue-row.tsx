@@ -61,7 +61,7 @@ export function IssueRow({ issue, viewerId, onOpen }: { issue: ProjectIssueView;
           {who || due ? (
             <>
               {who}
-              {who && due && <span aria-hidden>{CLAUSE_JOIN}</span>}
+              {who && due && <span aria-hidden className="whitespace-pre">{CLAUSE_JOIN}</span>}
               {due}
             </>
           ) : (

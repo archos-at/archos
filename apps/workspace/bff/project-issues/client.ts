@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { collectPages, MAX_PAGE_LIMIT } from '@/lib/api/offset-page'
 import { request, type AnnotationFetch } from '@/lib/annotations/client'
 import {
   issueAssigneeSchema,
@@ -30,5 +31,12 @@ export const updateProjectIssue = (projectId: string, issueId: string, input: Up
 export const readProjectIssue = (projectId: string, issueId: string): Promise<ProjectIssueDetail> =>
   request(run, issuePath(projectId, issueId), { method: 'GET' }, (value) => projectIssueDetailSchema.parse(value))
 
+const assigneesPage = z.object({ people: z.array(issueAssigneeSchema), nextCursor: z.string().nullable() })
+
 export const listIssueAssignees = (projectId: string): Promise<IssueAssignee[]> =>
-  request(run, `${issuesPath(projectId)}/assignees`, { method: 'GET' }, (value) => z.object({ people: z.array(issueAssigneeSchema) }).parse(value).people)
+  collectPages((cursor) =>
+    request(run, `${issuesPath(projectId)}/assignees?limit=${MAX_PAGE_LIMIT}${cursor ? `&cursor=${cursor}` : ''}`, { method: 'GET' }, (value) => {
+      const { people: items, nextCursor } = assigneesPage.parse(value)
+      return { items, nextCursor }
+    })
+  )

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { HandOverDialog } from './HandOverDialog'
 
 const FROM = { projectId: 'p1', conversationId: 'c1', messageId: 'm1', text: 'Fluchtweg 3 m zu lang.' }
-const PEOPLE = { people: [{ userId: 'bert', name: 'Bert', email: null, you: false }] }
+const PEOPLE = { people: [{ userId: 'bert', name: 'Bert', email: null, you: false }], nextCursor: null }
 const ISSUE = {
   id: 'i1', projectId: 'p1', number: 4, body: 'x', status: 'open', assigneeUserId: null, assigneeName: null, dueOn: '2027-01-15',
   createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,

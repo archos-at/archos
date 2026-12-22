@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { AgentOperation } from '../operation'
-import { createProjectIssueSchema, updateProjectIssueSchema } from '@/lib/project-issues/wire'
+import { createProjectIssueSchema, issueAssigneesQuerySchema, updateProjectIssueSchema } from '@/lib/project-issues/wire'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const issueParams = projectParams.extend({
@@ -56,6 +56,7 @@ export const projectIssueOperations = [
     method: 'GET',
     path: '/api/projects/[id]/issues/assignees',
     params: projectParams,
+    query: issueAssigneesQuerySchema,
     load: () => import('@/app/api/projects/[id]/issues/assignees/route'),
   },
 ] as const satisfies readonly AgentOperation[]
