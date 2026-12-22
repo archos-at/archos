@@ -2936,6 +2936,18 @@
     "de": "Lassen Sie den Assistenten beliebige zwei Dateien Ihrer Wahl mit # im Chat vergleichen, nicht nur zwei Versionen desselben Dokuments. Zwei Listen, etwa Raumlisten in Excel, CSV oder als Tabelle in einem PDF, werden zeilenweise verglichen: Welche Zeilen sich unterscheiden und in welcher Spalte, welche Zeilen nur in einer Datei vorkommen und an welcher Stelle sie in beiden Dateien stehen."
   },
   {
+    "en": "Ask your assistant about a parcel in a DXF and it draws the site plan, with the distance of each building to the boundary. Change the setback in the plan and the area that is left is measured again.",
+    "de": "Fragen Sie Ihren Assistenten zu einem Grundstück in einer DXF-Datei, und er erstellt den Lageplan mit dem Abstand jedes Gebäudes zur Grundstücksgrenze. Ändern Sie den Abstand im Plan, wird die verbleibende Fläche erneut vermessen."
+  },
+  {
+    "en": "Ask your assistant for the open proposals and you get them all as cards, each with its own buttons.",
+    "de": "Fragen Sie Ihren Assistenten nach den offenen Angeboten – Sie erhalten alle als Karten, jeweils mit eigenen Schaltflächen."
+  },
+  {
+    "en": "Ask your assistant to measure a PDF drawing and it shows the drawing, with the width or the rooms outlined on it. A room whose printed area differs stands out in red, and one press keeps every room on the drawing.",
+    "de": "Bitten Sie Ihren Assistenten, eine PDF-Zeichnung auszumessen. Er zeigt die Zeichnung mit eingezeichneter Breite oder markierten Räumen an. Ein Raum, dessen ausgewiesene Fläche abweicht, fällt rot auf. Mit einem Klick übernehmen Sie alle Räume aus der Zeichnung."
+  },
+  {
     "en": "Ask {productName} in the chat to set up your office's look, or open Settings › Appearance: pick your logo, a highlight colour and text colours, see a page in that look as you choose, and get sample PDF, Word, Excel and PowerPoint files. When {productName} suggests a change, the chat shows the look itself and what changes, and you apply it with one press.",
     "de": "Bitten Sie {productName} im Chat, das Erscheinungsbild Ihres Büros einzurichten, oder öffnen Sie Einstellungen › Erscheinungsbild: Wählen Sie Ihr Logo, eine Akzentfarbe und Textfarben aus, sehen Sie sich während der Auswahl eine Seite in diesem Erscheinungsbild an und erhalten Sie Beispieldateien für PDF, Word, Excel und PowerPoint. Wenn {productName} eine Änderung vorschlägt, zeigt der Chat das Erscheinungsbild selbst und die Änderungen, die Sie mit einem Klick übernehmen."
   },
@@ -3416,6 +3428,10 @@
     "de": "Der Vergleich zweier Planversionen konnte abbrechen, während gleichzeitig andere Pläne eingelesen wurden. Jetzt wird er vollständig abgeschlossen."
   },
   {
+    "en": "Comparing two versions of a plan now lays the older sheet exactly over the newer one when the drawing was moved on the page. Before, the shift between the sheets showed up as if every wall had changed.",
+    "de": "Beim Vergleich zweier Planversionen wird das ältere Blatt jetzt exakt über das neuere gelegt, wenn die Zeichnung auf der Seite verschoben wurde. Bisher erweckt die Verschiebung zwischen den Blättern den Eindruck, dass sich jede Wand geändert hat."
+  },
+  {
     "en": "Comparison and data tables in chat answers now use normal text size instead of the smallest, and their column headings stand out more clearly.",
     "de": "Vergleichs- und Datentabellen in Chat-Antworten erscheinen jetzt in normaler Schriftgröße statt in der kleinsten, und ihre Spaltenüberschriften heben sich deutlicher ab."
   },
@@ -3470,6 +3486,10 @@
   {
     "en": "Count now has its own button on the sheet: tap a symbol, or type what to count, such as \"toilets\", and every one is marked with a thin outline. The places ARCHOS is unsure about are numbered, and you check them one at a time with Count it or Not this.",
     "de": "Count hat jetzt eine eigene Schaltfläche auf dem Planblatt: Tippen Sie auf ein Symbol oder geben Sie ein, was gezählt werden soll, etwa „Toiletten“, und jedes wird mit einer dünnen Kontur markiert. Die Stellen, bei denen ARCHOS unsicher ist, sind nummeriert. Sie prüfen sie einzeln mit „Count it“ oder „Not this“."
+  },
+  {
+    "en": "Counting a symbol by its name on a drawing, such as all doors, no longer adds one place too many that covered the whole area counted.",
+    "de": "Bei der Zählung eines Symbols nach seinem Namen in einer Zeichnung, etwa aller Türen, wird kein Element mehr zu viel mitgezählt, das den gesamten gezählten Bereich abdeckte."
   },
   {
     "en": "Counting a symbol no longer counts the example you boxed: boxing the door in the legend now reads 14 for 14 doors, with the example marked as the example, and the count also says how many there are with it, for an example that sits in the drawing itself.",
@@ -5944,6 +5964,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Press a number in an answer and your assistant opens the cited passage, marked on its page. When it answers from your documents itself, it can check each quote and show which ones do not stand in the document.",
+    "de": "Klicken Sie in einer Antwort auf eine Zahl, und Ihr Assistent öffnet die zitierte Passage, die auf der Seite markiert ist. Wenn er selbst aus Ihren Dokumenten antwortet, kann er jedes Zitat überprüfen und anzeigen, welche Zitate nicht im Dokument stehen."
+  },
+  {
     "en": "Previews of Word, Excel and PowerPoint files ARCHOS makes for you now show the typeface they are set in, so a deck or workbook looks in the preview as it will look when you open it.",
     "de": "Vorschauen der von ARCHOS für Sie erstellten Word-, Excel- und PowerPoint-Dateien zeigen jetzt die verwendete Schriftart, damit eine Präsentation oder Arbeitsmappe in der Vorschau so aussieht wie nach dem Öffnen."
   },
@@ -6278,6 +6302,10 @@
   {
     "en": "Search reported documents as not read although they were. It now says which details are still missing.",
     "de": "Die Suche zeigt gelesene Dokumente als ungelesen an. Jetzt zeigt sie an, welche Angaben noch fehlen."
+  },
+  {
+    "en": "Search says when files are still being read, so an empty answer is no longer mistaken for a missing file.",
+    "de": "Search zeigt an, wenn Dateien noch eingelesen werden, damit eine leere Antwort nicht mehr mit einer fehlenden Datei verwechselt wird."
   },
   {
     "en": "Search shows only the current revision of a plan. When older revisions match too, it says so and shows them with one click.",
@@ -8664,6 +8692,10 @@
     "de": "Wenn eine Suche keine Quellen findet, zeigt Piloti jetzt die Antwort mit einem Hinweis an, dass sie auf allgemeinem Wissen beruht, statt nur mitzuteilen, dass nichts gefunden wurde. Eine Entscheidung ohne Quelle wird weiterhin nicht angezeigt."
   },
   {
+    "en": "When a search finds nothing because of a typo, ARCHOS offers the spelling that does find something, and Enter takes it.",
+    "de": "Wenn eine Suche aufgrund eines Tippfehlers keine Treffer liefert, schlägt ARCHOS eine passende Schreibweise vor, die Sie mit Enter übernehmen."
+  },
+  {
     "en": "When a search shows an Erläuterung, the Punkt of the guideline it explains now stands just before it, also when the search had more passages of that guideline than it shows.",
     "de": "Wenn eine Suche eine Erläuterung anzeigt, steht der Punkt der Richtlinie, auf den sie sich bezieht, nun direkt davor – auch wenn die Suche mehr Passagen dieser Richtlinie gefunden hat, als angezeigt werden."
   },
@@ -9552,6 +9584,14 @@
     "de": "Piloti erhält Ihre Antwort auf eine in einer Anmerkung gestellte Frage und antwortet im Thread. Im Postfach führt eine solche Frage zur Prüfansicht, wo Sie sie beantworten können; eine Zeile zeigt „Antworten“ und „Erledigen“ nur an, wenn diese Aktionen für Sie verfügbar sind."
   },
   {
+    "en": "Your assistant now draws the building model in 3D, with the elements you asked about in colour, storey by storey. Press a door or a room to read its values.",
+    "de": "Ihr Assistant stellt das Gebäudemodell jetzt Geschoss für Geschoss in 3D dar und hebt die Elemente, nach denen Sie gefragt haben, farbig hervor. Tippen Sie auf eine Tür oder einen Raum, um die Werte abzurufen."
+  },
+  {
+    "en": "Your assistant now takes files from your computer, dropped straight onto a project folder.",
+    "de": "Ihr Assistent übernimmt jetzt Dateien von Ihrem Computer, die Sie direkt in einen Projektordner ziehen."
+  },
+  {
     "en": "Your colleagues see such a mail under „Wartet auf andere“, with your name, and can only dismiss it. The confirmation tells them that only you can restore it.",
     "de": "Ihre Kolleginnen und Kollegen sehen eine solche Mail unter „Wartet auf andere“ mit Ihrem Namen und können sie nur ausblenden. Die Bestätigung informiert sie darüber, dass nur Sie sie wiederherstellen können."
   },
@@ -9642,6 +9682,10 @@
   {
     "en": "Your own annotation can no longer be deleted once a colleague has answered in it or it has been carried over to another document. Its menu says why and offers to resolve it instead, so their answers and the numbering in the minutes stay intact.",
     "de": "Ihre eigene Anmerkung lässt sich nicht mehr löschen, sobald eine Kollegin oder ein Kollege darauf geantwortet hat oder sie in ein anderes Dokument übernommen wurde. Im Menü erfahren Sie den Grund und können sie stattdessen als erledigt markieren, damit Antworten und Nummerierung im Protokoll erhalten bleiben."
+  },
+  {
+    "en": "Your own assistant, connected to ARCHOS, now shows two versions of a plan under a slider, with every change numbered and drawn before and after. The open points of a project stand as pins on their plan, and you settle them there.",
+    "de": "Ihr eigener, mit ARCHOS verbundener Assistent zeigt jetzt unter einem Slider zwei Versionen eines Plans, wobei jede Änderung nummeriert und im Vorher-nachher-Vergleich dargestellt wird. Die offenen Punkte eines Projekts erscheinen als Pins auf dem jeweiligen Plan und lassen sich direkt dort klären."
   },
   {
     "en": "Your own notes have a page, \"Mein Gedächtnis\", in the menu under your name. There you read, add, correct, pin and remove what the assistant keeps about you.",
