@@ -55,7 +55,6 @@ export function TaskRunRow({ projectId, task, onSaveAsTask }: TaskRunRowProps): 
           <span className="text-meta text-muted-foreground" data-testid="task-row-problem">{t(problem.copyKey)}</span>
         )}
       </span>
-      <RowState task={task} />
       {onSaveAsTask && task.goal && task.trigger !== 'schedule' && (
         <Button
           type="button"
@@ -70,6 +69,7 @@ export function TaskRunRow({ projectId, task, onSaveAsTask }: TaskRunRowProps): 
           <CalendarPlus className="size-4" aria-hidden />
         </Button>
       )}
+      <RowState task={task} />
     </li>
   )
 }
