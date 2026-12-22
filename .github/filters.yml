@@ -299,6 +299,7 @@ workspace:
   # workers/housekeeping-clock.spec.mjs holds the Compose clock to the housekeeping routes.
   - 'contracts/housekeeping-routes.json'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
+  - 'contracts/cad-connector.json'
   - 'contracts/inbound-address.json'
   - 'contracts/inbound-mail-contract.json'
   - 'contracts/inbound-mail-signature.json'

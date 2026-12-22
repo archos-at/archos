@@ -44,6 +44,7 @@ describe('AuthKit v4 proxy', () => {
             '/g',
             '/g/(.*)',
             '/api/guest/(.*)',
+            '/api/cad/connector/(.*)',
           ],
         }),
       })
