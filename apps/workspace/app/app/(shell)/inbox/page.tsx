@@ -20,7 +20,7 @@ export default async function InboxPage(): Promise<JSX.Element> {
     if (!inboxIsReachable(isCollaborationEnabled(session))) notFound()
     const t = await getTranslations(collaborationCopy)
     return (
-      <ShellContent width="tool" fill>
+      <ShellContent width="page" fill>
         <div className="listing-container flex h-full min-h-0 flex-col">
           <InboxWorkspace
             viewerId={session.userId}

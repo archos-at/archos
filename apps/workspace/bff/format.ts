@@ -264,3 +264,11 @@ export const addCalendarDays = (day: string, days: number): string => {
   at.setUTCDate(at.getUTCDate() + days)
   return at.toISOString().slice(0, 10)
 }
+
+export function countryName(countryId: string, locale: string): string {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(countryId) ?? countryId
+  } catch {
+    return countryId
+  }
+}

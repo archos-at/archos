@@ -14,7 +14,7 @@ import { searchCopy } from '@/i18n/namespaces/search'
 function SearchPageBody(): JSX.Element {
   const t = useTranslations(searchCopy)
   return (
-    <ShellContent width="tool">
+    <ShellContent width="page">
       <Suspense fallback={null}>
         <SearchBackLink className="touch-target mb-4" />
       </Suspense>

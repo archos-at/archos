@@ -36,7 +36,7 @@ export const search = {
   total: '{count, plural, one {# result} other {# results}}',
   totalAtLeast: 'at least {count}',
   summaryAtLeast: 'at least {count} results',
-  keys: '↑ ↓ to choose, Enter to open, Shift+F10 for actions, Esc to clear',
+  keys: '↑ ↓ to choose, Enter to open',
   loadMore: 'Show more',
   loadingMore: 'Loading…',
   loadMoreFailed: 'Could not load more. Try again.',

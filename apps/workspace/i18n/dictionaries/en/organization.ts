@@ -23,7 +23,7 @@ export const organization = {
     overview: {
       title: 'Overview',
       subtitle:
-        'Your organization at a glance — name, domains, members, and the {productName} settings that apply to everyone in it.',
+        'Your office’s details, and the {productName} settings that apply to everyone in it.',
     },
     access: {
       title: 'People & access',
@@ -37,17 +37,17 @@ export const organization = {
     models: {
       title: 'Models',
       subtitle:
-        'Which model each part of the agent runs on, and whether it runs on the platform key or your own.',
+        'Which AI model does which work, and whose provider key pays for it.',
     },
     budgets: {
       title: 'Usage & budgets',
       subtitle:
-        'LLM spend against the limits it is checked against. Admins see the whole organization, everyone else their own.',
+        'What your office has used, by model, and the limits checked before every request.',
     },
     storage: {
       title: 'Storage',
       subtitle:
-        'How much document storage this organization uses, and the quota that bounds it.',
+        'How much space your documents take up, and how much your office may use.',
     },
     screening: {
       title: 'Sensitive data',
@@ -60,22 +60,22 @@ export const organization = {
     downloads: {
       title: 'Download log',
       subtitle:
-        'Who took which document out, and who opened one in a folder with its own access list. Kept for a limited time, for security and accountability only.',
+        'Who downloaded which document, and who opened one in a folder with its own access list.',
     },
     compliance: {
       title: 'Compliance',
       subtitle:
-        'The audit trail of every privileged change, plus the legal holds and deletions that answer for your data.',
+        'Who changed what in your office’s settings, budgets and legal holds.',
     },
     enterprise: {
       title: 'Enterprise',
       subtitle:
-        'SSO, directory sync, domain verification and audit-log streaming — the WorkOS controls only an admin may touch.',
+        'Single sign-on, directory sync, domains and audit log streaming. Only admins can change these.',
     },
   },
   downloadLog: {
     purpose:
-      'This log exists for security and accountability: to find out who took a document out or opened one in a folder with its own access list. It is not an activity report and is not used to evaluate anyone.',
+      'This log exists for security and accountability. It is not an activity report and is not used to evaluate anyone.',
     retention: 'Entries are kept for {days} days and then deleted automatically.',
     readRecorded: 'Every time this page is read, the audit log records who looked and which filters they used.',
     filters: {
@@ -269,8 +269,6 @@ export const organization = {
     },
   },
   overview: {
-    title: 'Overview',
-    description: 'Your organization at a glance.',
     name: 'Name',
     id: 'Organization ID',
     domains: 'Domains',
@@ -291,7 +289,7 @@ export const organization = {
   },
   settings: {
     title: 'Organization settings',
-    description: '{productName}-specific settings for your organization.',
+    description: 'Apply to everyone in your office.',
     displayName: 'Display name',
     displayNameHint: 'Shown inside {productName}. Leave blank to use the WorkOS organization name.',
     displayNamePlaceholder: 'e.g. Acme Architektur GmbH',
@@ -375,13 +373,13 @@ export const organization = {
     auditLogs: 'Audit log streaming',
     auditLogsDescription: 'Stream audit events to your SIEM or logging provider.',
     reingestFailed: {
-      title: 'Rescan failed ingestions',
+      title: 'Read failed files again',
       description:
-        'Reads again every file that could not be read. Nothing that already works is touched.',
-      action: 'Rescan failed ingestions',
-      busy: 'Rescanning.',
-      started: 'The rescan has started. It runs in the background and carries on after a restart.',
-      failed: 'The rescan could not be started. Please try again.',
+        '{productName} tries every file again that it could not read. Files that were read stay as they are.',
+      action: 'Read failed files again',
+      busy: 'Starting…',
+      started: '{productName} is reading the files again in the background.',
+      failed: 'The files could not be read again. Please try again.',
     },
   },
   notAdmin: {
@@ -390,9 +388,9 @@ export const organization = {
       'Only organization admins can manage the organization. Ask an admin if you need access.',
   },
   models: {
-    title: 'AI model configuration',
+    title: 'Models in use',
     description:
-      'Choose which OpenRouter model each agent group runs on. Changes apply to new conversations immediately; every save is a new version you can roll back to.',
+      'A change applies to new chats at once. Every save is a version you can return to.',
     defaultModel: 'Platform default',
     defaultBadge: 'Default',
     overrideBadge: 'Override',
@@ -537,9 +535,6 @@ export const organization = {
     revokedOn: 'created {date}',
   },
   storage: {
-    title: 'Document storage',
-    description:
-      'Every uploaded document is kept so it can be re-read, re-embedded and audited. The quota is what stops one organization filling the shared disk.',
     used: 'Used',
     ofQuota: '{used} of {quota}',
     noQuota: '{used} stored (no quota set)',
@@ -554,10 +549,6 @@ export const organization = {
     loadError: 'Could not load storage usage.',
   },
   budgets: {
-    title: 'Usage & budgets',
-    description:
-      'Usage per model against your organization limits. Every request is metered as it runs; limits are enforced before every request.',
-    memberTitle: 'Your usage',
     memberDescription:
       'Your own usage against your organization limits. If a budget is exhausted, chat is paused until an admin raises the limit.',
     today: 'Today',
@@ -579,7 +570,7 @@ export const organization = {
       'Reading uploaded documents in does not count against the daily and monthly limit. It has its own allowance per month, shared by the whole office and set specifically for your office.',
     ingestOverLimit: 'Allowance exhausted — new documents are stored, and read once it is raised',
     legendTitle: 'Usage by model',
-    legendEmpty: 'No LLM usage recorded in this window yet.',
+    legendEmpty: 'No usage recorded in this period.',
     trendTitle: 'Last 30 days',
     trendEmpty: 'No usage recorded in the last 30 days.',
     otherModels: 'Other models',
@@ -629,7 +620,7 @@ export const organization = {
   audit: {
     title: 'Audit logs',
     description:
-      'Every privileged change — budgets, model configuration, settings, legal holds — is recorded in your organization’s WorkOS audit trail. The viewer opens in a new tab and can export events.',
+      'Changes to budgets, models, settings and legal holds are recorded. The log opens in a new tab, where you can export it.',
     open: 'View audit logs',
     error: 'Could not open the audit log viewer.',
   },

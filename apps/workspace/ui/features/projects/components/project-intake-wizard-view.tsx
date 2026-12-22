@@ -7,7 +7,6 @@ import { LoadError } from '@/components/ui/load-error'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 
 import { Button } from '@/components/ui/button'
-import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { Progress } from '@/components/ui/progress'
 import { SectionLabel } from '@/components/ui/section-label'
 
@@ -25,10 +24,10 @@ import { QuestionField } from './project-intake-fields'
 import type { ProjectIntakeWizardController } from './use-project-intake-wizard-controller'
 
 export function ProjectIntakeWizardView({ controller }: { controller: ProjectIntakeWizardController }) {
-  const { addBuilding, answers, buildings, checking, conflict, currentStep, deferBind, deferredUploads, definition, directionRef, discardPendingBind, draftSaved, error, findings, flatVisibleQuestions, goToStep, handleNext, handleProceedAnyway, handleReviseAt, handleSave, hiddenByQuickStart, isBasis, isEdit, isReview, loading, pendingBinds, progress, projectId, projectName, quickStart, quickStartStage, reloadAfterConflict, removeBuilding, renameBuilding, retryLoad, salvageNotice, saved, savedBuildingIds, saving, setAnswer, setExpandedStages, setMode, setQuickStart, skipRestOfStage, stage, stageProgress, stages, stepEnter, t, totalSteps, touched } = controller
+  const { addBuilding, answers, buildings, checking, conflict, currentStep, deferBind, deferredUploads, definition, directionRef, discardPendingBind, draftSaved, error, findings, flatVisibleQuestions, goToStep, handleNext, handleProceedAnyway, handleReviseAt, handleSave, hiddenByQuickStart, isBasis, isEdit, isReview, loading, pendingBinds, progress, projectId, quickStart, quickStartStage, reloadAfterConflict, removeBuilding, renameBuilding, retryLoad, salvageNotice, saved, savedBuildingIds, saving, setAnswer, setExpandedStages, setMode, setQuickStart, skipRestOfStage, stage, stageProgress, stages, stepEnter, t, totalSteps, touched } = controller
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-6 md:py-12">
+      <div className="listing-container px-4 py-6 md:px-8 [&>*]:max-w-3xl">
         <Skeleton className="h-3 w-40" />
         <Skeleton className="mt-4 h-2 w-full" />
         <Skeleton className="mt-8 h-6 w-56" />
@@ -46,7 +45,7 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
 
   if (error && !definition) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-6 md:py-12">
+      <div className="listing-container px-4 py-6 md:px-8 [&>*]:max-w-3xl">
         <LoadError title={error} onRetry={retryLoad} />
       </div>
     )
@@ -54,35 +53,7 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
 
   if (!definition || !stage) return null
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
-      {/* One line on a phone: the project, and the Schnellstart switch beside
-          it. The eyebrow stays; the subtitle (what the briefing is for, and how
-          long it takes) is read once and cost about 60px above the first
-          question on every module. „Roomy“ is wide AND tall: a phone on its
-          side is 852px wide and 393px high, and keeps the compact form, because
-          its scarce axis is the vertical one (`sm:` alone cannot say that). */}
-      <header className="mb-4 flex min-w-0 items-center justify-between gap-x-6 gap-y-3 sm:[@media(min-height:32rem)]:mb-6 sm:[@media(min-height:32rem)]:flex-wrap sm:[@media(min-height:32rem)]:items-end">
-        <div className="min-w-0">
-          <SectionLabel>
-            {isEdit ? t('intake.eyebrowEdit') : t('intake.eyebrowCreate')}
-          </SectionLabel>
-          <h1 className={cn('mt-1 truncate', PAGE_TITLE_CLASS)}>
-            {projectName || t('intake.titleFallback')}
-          </h1>
-          <p className="text-muted-foreground mt-1 hidden max-w-prose text-sm sm:[@media(min-height:32rem)]:block">
-            {t('intake.subtitle')}
-          </p>
-        </div>
-        <QuickStartToggle
-          enabled={quickStart}
-          onToggle={() => {
-            setQuickStart((previous) => !previous)
-            setExpandedStages(new Set())
-          }}
-          t={t}
-        />
-      </header>
-
+    <div className="listing-container px-4 py-6 md:px-8">
       {salvageNotice && (
         <Alert variant="warning" className="mb-6">
           <AlertTriangle aria-hidden />
@@ -124,16 +95,26 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
             t={t}
           />
           <div className="mb-4 flex items-center justify-between gap-4 lg:mb-6">
-            <Progress value={progress} aria-hidden="true" className="h-1 flex-1" />
-            <span
-              className={cn(
-                'shrink-0 text-xs transition-opacity duration-quick ease-out motion-reduce:transition-none',
-                draftSaved ? 'text-success opacity-100' : 'text-muted-foreground opacity-0'
-              )}
-              aria-live="polite"
-            >
-              {t('intake.draftSaved')}
-            </span>
+            <div className="flex min-w-0 flex-1 items-center gap-4 phone:flex-col phone:items-stretch phone:gap-1.5">
+              <Progress value={progress} aria-hidden="true" className="h-1 flex-1 phone:flex-none" />
+              <span
+                className={cn(
+                  'shrink-0 text-xs transition-opacity duration-quick ease-out motion-reduce:transition-none',
+                  draftSaved ? 'text-success opacity-100' : 'text-muted-foreground opacity-0'
+                )}
+                aria-live="polite"
+              >
+                {t('intake.draftSaved')}
+              </span>
+            </div>
+            <QuickStartToggle
+              enabled={quickStart}
+              onToggle={() => {
+                setQuickStart((previous) => !previous)
+                setExpandedStages(new Set())
+              }}
+              t={t}
+            />
           </div>
 
           <form
@@ -171,12 +152,7 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
               >
                 <div className="mb-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <div className="flex items-baseline gap-2 max-lg:hidden">
-                      <span className="text-primary font-mono text-xs">Modul {stage.id}</span>
-                      <span className="text-muted-foreground text-xs">
-                        {currentStep + 1}/{totalSteps}
-                      </span>
-                    </div>
+                    <SectionLabel className="max-lg:hidden" data-testid="intake-module-name">{t('intake.moduleName', { module: stage.id })}</SectionLabel>
                     {/* Per-module "Rest überspringen – als offen übernehmen". Only
                       where there is something to skip, and never on the two
                       modules that carry no questions to skip. */}

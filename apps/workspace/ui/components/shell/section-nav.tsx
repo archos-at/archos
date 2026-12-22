@@ -34,7 +34,6 @@ export interface SectionNavProps {
   rootHref: string
   pillId: string
   orientation?: 'rail' | 'tabs'
-  railTopClassName?: string
   pathname?: string
   track?: boolean
   words?: boolean
@@ -54,7 +53,6 @@ export function SectionNav({
   rootHref,
   pillId,
   orientation = 'rail',
-  railTopClassName = 'lg:top-24',
   pathname: pathnameOverride,
   track = false,
   words = false,
@@ -84,7 +82,7 @@ export function SectionNav({
 
       {/* Desktop: a sticky rail beside the content. */}
       {orientation === 'rail' && (
-        <ul className={cn('hidden lg:sticky lg:flex lg:flex-col lg:gap-0.5', railTopClassName)}>
+        <ul className="hidden lg:sticky lg:top-9 lg:-ml-3 lg:flex lg:flex-col lg:gap-0.5">
           {items.map((item) => (
             <li key={item.key}>
               <SectionNavLink
@@ -125,16 +123,16 @@ export function SectionStrip({
 
   useEffect(() => {
     const strip = stripRef.current
-    const scroller = strip?.firstElementChild
+    const scroller = strip?.querySelector('ul')?.parentElement?.parentElement
     const current = strip?.querySelector<HTMLElement>('[aria-current="page"]')
     if (!(scroller instanceof HTMLElement) || !current) return
     scroller.scrollLeft = current.offsetLeft + current.offsetWidth / 2 - scroller.clientWidth / 2
   }, [pathname])
 
   return (
-    <div ref={stripRef} className={className}>
-      {/* A fade, no chevron: on a phone the chevron sat on the third tab's glyph; the cut tab says the row scrolls (iOS). */}
-      <HorizontalScroll aria-label={label} className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={stripRef} className={cn('phone:[&_svg.rounded-full]:hidden', className)}>
+      {/* No chevron on a phone: it sat on the third tab's glyph; the cut tab says the row scrolls (iOS). */}
+      <HorizontalScroll aria-label={label} cue={track} className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ul className={cn('flex', words ? 'gap-6' : cn('phone:gap-6 phone:p-0', track ? 'mb-2 w-fit rounded-[6px] bg-desk p-0.5 phone:mb-0 phone:rounded-none phone:bg-transparent' : 'gap-1 pb-2'))}>
           {items.map((item) => (
             <li key={item.key} className="shrink-0">
@@ -180,7 +178,7 @@ function SectionNavLink({
         onTrack ? 'focus-visible:ring-inset' : 'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         variant === 'rail'
           ? 'flex gap-2 px-3 py-2 pointer-coarse:min-h-11'
-          : cn('inline-flex gap-1.5 px-3 pointer-coarse:min-h-11 pointer-coarse:px-3.5', 'phone:px-0', onTrack ? 'py-1 md:@max-[44rem]/section:px-2.5' : 'py-1.5'),
+          : cn('inline-flex gap-1.5 px-3 pointer-coarse:min-h-11 pointer-coarse:px-3.5', 'phone:px-0', onTrack ? 'py-1 md:@max-[52rem]/section:px-2.5' : 'py-1.5'),
         active
           ? 'text-secondary-foreground font-medium'
           : cn(
@@ -200,7 +198,7 @@ function SectionNavLink({
       )}
       {/* Beside the rail in a narrow section (a tablet) the places keep their names and give up their glyphs: glyphs
           alone were four boxes to guess, and a strip that scrolled cut „Papierkorb“ off (review of 2026-11-10, finding 2). */}
-      <Icon className={cn('size-4 shrink-0', variant !== 'rail' && 'phone:hidden', onTrack && 'md:@max-[44rem]/section:hidden')} aria-hidden />
+      <Icon className={cn('size-4 shrink-0', variant !== 'rail' && 'phone:hidden', onTrack && 'md:@max-[52rem]/section:hidden')} aria-hidden />
       <span>{item.label}</span>
       {/* `null` is a count still on its way: its width is held (an invisible pill), so the tabs after it do not move
           when it lands. `undefined` is a tab without a count. */}

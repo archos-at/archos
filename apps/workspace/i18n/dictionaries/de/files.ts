@@ -135,7 +135,7 @@ export const files: typeof en.files = {
     closePreview: 'Vorschau schließen',
     expandPreview: 'Große Vorschau öffnen',
     loadFailed:
-      'Die Vorschau konnte nicht geladen werden. Sie können die Datei unten trotzdem herunterladen.',
+      'Die Vorschau konnte nicht geladen werden. Sie können die Datei trotzdem herunterladen.',
     gone: 'Dieses Dokument ist nicht mehr verfügbar. Es wurde möglicherweise gelöscht, oder Sie haben keinen Zugriff mehr darauf.',
     fileMissing: 'Die gespeicherte Datei dieses Dokuments fehlt. Bitte laden Sie sie erneut hoch.',
     goneAction: 'Nicht mehr danach fragen',
@@ -145,7 +145,7 @@ export const files: typeof en.files = {
       "Die Vorschau ist nicht verfügbar, solange die Datei zurückgehalten wird. Die Gründe und „Prüfung anfragen“ stehen im Bereich Details.",
     tryAgain: 'Erneut versuchen',
     reloadPage: 'Seite neu laden',
-    loadFailedAgain: 'Die Vorschau lädt auch beim zweiten Versuch nicht. Ein Neuladen der Seite hilft meist; die Datei können Sie unten herunterladen.',
+    loadFailedAgain: 'Die Vorschau lädt auch beim zweiten Versuch nicht. Ein Neuladen der Seite hilft meist; die Datei können Sie trotzdem herunterladen.',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     renditionNote: 'PDF-Vorschau · Original: {name}',
     noInlinePreview:

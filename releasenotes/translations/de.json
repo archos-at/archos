@@ -616,6 +616,10 @@
     "de": "Ein vom Agenten erstelltes und von Ihnen veröffentlichtes Dokument verschwindet nach der wöchentlichen Bereinigung nicht mehr aus der Suche. Bislang lässt es sich erst wieder finden, wenn es erneut veröffentlicht wird."
   },
   {
+    "en": "A document whose preview picture fails to load shows a drawing of its file type. Before, it showed a broken picture.",
+    "de": "Kann das Vorschaubild eines Dokuments nicht geladen werden, wird jetzt eine Zeichnung des Dateityps statt eines defekten Bildes angezeigt."
+  },
+  {
     "en": "A document whose reading failed can be read again from its own card: \"Erneut lesen\" is in the ⋯ menu, beside rename and delete, wherever the failure is shown. Until now the card only said it had failed, and the one retry was two clicks inside a viewer you had no reason to open.",
     "de": "Ein Dokument, dessen Lesen fehlgeschlagen ist, lässt sich direkt auf seiner Karte erneut lesen: „Erneut lesen“ steht im ⋯-Menü neben Umbenennen und Löschen, überall dort, wo der Fehler angezeigt wird. Bisher meldete die Karte nur den Fehler, und der einzige Versuch führte über zwei Klicks in einer Ansicht, die Sie ohne Grund öffnen mussten."
   },
@@ -2014,6 +2018,10 @@
   {
     "en": "A source you open from an answer now looks like a file opened from Dateien: the document fills the screen, opened at the cited passage and marked, with the copy actions under ⋯.",
     "de": "Eine Quelle, die Sie aus einer Antwort öffnen, wird jetzt wie eine Datei aus Dateien angezeigt: Das Dokument füllt den Bildschirm, öffnet sich an der zitierten Stelle und ist markiert; die Kopieraktionen finden Sie unter ⋯."
+  },
+  {
+    "en": "A spreadsheet opens with every sheet whole and under its own name. Before, it was cut into printed pages, and wide tables lost their columns to the next page.",
+    "de": "Eine Tabellenkalkulation öffnet sich mit jedem Tabellenblatt vollständig und unter seinem eigenen Namen. Bisher wird sie in Druckseiten aufgeteilt, wodurch bei breiten Tabellen Spalten auf die nächste Seite rutschen."
   },
   {
     "en": "A standard in Grundlagen des Büros now opens as its file, in the same viewer as any document, with its edition, validity and last check beside it. Editing its details is one press away instead of the first thing you see.",
@@ -5460,6 +5468,10 @@
     "de": "Am Computer können Sie in Files jetzt neben der Dateiliste eine Ordnerstruktur anzeigen. Aktivieren Sie sie über die Sidebar-Schaltfläche neben den Ansichtsoptionen. Sie bleibt eingeblendet, bis Sie sie wieder ausschalten. Klicken Sie in der Ordnerstruktur auf einen Ordner, um ihn zu öffnen, navigieren Sie mit den Pfeiltasten darin und legen Sie Dateien oder Ordner auf einem beliebigen Ordner ab, um sie dorthin zu verschieben oder hochzuladen."
   },
   {
+    "en": "On a computer, the title of every page stands in the same place, and the organization pages use the full width.",
+    "de": "Am Computer befindet sich der Titel jeder Seite an derselben Stelle, und Organisationsseiten nutzen die volle Breite."
+  },
+  {
     "en": "On a model placed at its real height above sea level, the cut of a storey now lands a metre above that storey's floor instead of somewhere else in the building.",
     "de": "Bei einem Modell auf seiner tatsächlichen Höhe über dem Meeresspiegel liegt die Schnittebene eines Geschosses jetzt einen Meter über dessen Fußboden statt an einer anderen Stelle im Gebäude."
   },
@@ -8240,6 +8252,10 @@
     "de": "Das Produktbild oben auf der Startseite und bei „Planrevisionen vergleichen“ zeigt den Namen ARCHOS; auf der Vergleichsseite ist er nicht mehr an den Rändern abgeschnitten. „Baurecht durchsuchen“ zeigt jetzt eine Baurechtsfrage."
   },
   {
+    "en": "The project brief starts with its first question near the top. Before, two headings stood above it.",
+    "de": "Das Projektbriefing beginnt nahe am oberen Rand mit seiner ersten Frage. Zuvor stehen zwei Überschriften darüber."
+  },
+  {
     "en": "The project details stay open to changes on any day: contradictions stand first, at most three, and what is not known yet is a short list below.",
     "de": "Die Projektdetails können jederzeit geändert werden: Widersprüche werden zuerst angezeigt, höchstens drei, und noch Unbekanntes darunter kurz aufgelistet."
   },
@@ -8270,6 +8286,10 @@
   {
     "en": "The project overview now opens at once over the page you are on, as search does, from every way in: the header, the project picker, the search palette, G then P and the phone's project list. The page underneath stays exactly as it was while you look, and Escape brings you back to it.",
     "de": "Die Projektübersicht öffnet sich jetzt wie die Suche sofort über der Seite, auf der Sie gerade sind – egal, ob Sie sie über den Header, die Projektauswahl, die Suchpalette, mit G und dann P oder über die Projektliste auf dem Smartphone öffnen. Die Seite darunter bleibt beim Ansehen genau so, wie sie ist, und mit Escape kehren Sie zu ihr zurück."
+  },
+  {
+    "en": "The project overview shows the five most recent files.",
+    "de": "Die Projektübersicht zeigt die fünf neuesten Dateien."
   },
   {
     "en": "The project overview shows your six latest projects as cards and every other one as a row with its place, phase and when you last worked in it. The long wall of cards is gone, and the older projects are easier to scan.",
@@ -8366,6 +8386,10 @@
   {
     "en": "The rooms read on a plan export as an Excel room list: storey, number, name, area and its range, the printed stamp and whether the area agrees with it, scale and plan version. Balconies, loggias and terraces get a total of their own, and rooms on a page whose scale changed since the reading are marked and left out of the totals.",
     "de": "Die aus einem Plan ausgelesenen Räume werden als Excel-Raumliste exportiert: Geschoss, Nummer, Name, Fläche und Flächenbereich, der aufgedruckte Stempel und ob die Fläche damit übereinstimmt, Maßstab und Planversion. Balkone, Loggien und Terrassen erhalten eine eigene Summe. Räume auf einem Planblatt, dessen Maßstab sich seit dem Auslesen geändert hat, werden markiert und nicht in die Summen einbezogen."
+  },
+  {
+    "en": "The row under an answer no longer offers a Word file or the hand-over of the whole answer as an open point. To hand something over, mark the passage in the answer.",
+    "de": "Die Zeile unter einer Antwort bietet nicht mehr die Möglichkeit, eine Word-Datei zu erstellen oder die gesamte Antwort als offenen Punkt zu übergeben. Für eine Übergabe markieren Sie die Passage in der Antwort."
   },
   {
     "en": "The rows in the @-mention and /-command lists now round their corners to match the list around them.",

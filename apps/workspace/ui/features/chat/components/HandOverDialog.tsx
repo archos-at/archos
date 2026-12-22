@@ -38,8 +38,6 @@ export interface HandedOver {
   conversationId: string
   messageId: string
   text: string
-  /** One marked passage of the answer, not the whole of it. */
-  passage?: boolean
 }
 
 export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: () => void }): JSX.Element {
@@ -58,7 +56,7 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
   const [again, setAgain] = useState(false)
   const [refused, setRefused] = useState(false)
   const sayingThis = (text: string) => points.filter((point) => sameIssueText(point.body, text))
-  const repeated = refused ? sayingThis(body) : from.passage ? sayingThis(from.text.slice(0, MAX_ISSUE_BODY)) : points
+  const repeated = sayingThis(refused ? body : from.text.slice(0, MAX_ISSUE_BODY))
   const asksFirst = repeated.length > 0 && !again && !busy
   const people = useIssuePeople(projectId, true)
   const barred = people.failure instanceof AnnotationRequestError && [403, 404].includes(people.failure.status)
@@ -113,7 +111,7 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
       >
         <DialogHeader>
           <DialogTitle>{t(asksFirst ? 'handOver.alreadyTitle' : 'handOver.title')}</DialogTitle>
-          <DialogDescription>{t(asksFirst ? (refused || from.passage ? 'handOver.alreadyThisText' : 'handOver.alreadyDescription') : 'handOver.description')}</DialogDescription>
+          <DialogDescription>{t(asksFirst ? 'handOver.alreadyThisText' : 'handOver.description')}</DialogDescription>
         </DialogHeader>
         {asksFirst && <AlreadyHandedOver points={repeated} onAgain={() => setAgain(true)} onClose={onClose} />}
         <form
@@ -124,7 +122,7 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
             void submit()
           }}
         >
-          {from.passage && points.length > 0 && (
+          {points.length > 0 && (
             <p className="text-muted-foreground text-xs" data-testid="points-of-this-answer">
               {t('handOver.fromThisAnswer', {
                 points: points

@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
+import { countryName } from '@/lib/format'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Check, ExternalLink, X } from 'lucide-react'
@@ -22,7 +23,6 @@ import { platformCopy } from '@/i18n/namespaces/platform'
 import type { CaptureView, ChangeRequestView, RevisionView } from '@/lib/base-knowledge/platform/wire'
 import {
   byReadingOrder,
-  countryName,
   isKnownField,
   recordName,
   showValue,

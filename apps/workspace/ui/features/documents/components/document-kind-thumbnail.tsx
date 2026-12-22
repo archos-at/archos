@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 import type { ReactNode, SVGProps } from 'react'
-import { ImageIcon, ImageOff } from 'lucide-react'
+import { ImageIcon } from 'lucide-react'
 import type { DocumentKind } from '../document-kind'
 import { cn } from '@/lib/utils'
 
@@ -330,34 +330,16 @@ export function DocumentKindThumbnail({
   failedLabel?: string
 }) {
   if (variant === 'fill') {
-    if (failed) {
-      return (
-        <div
-          aria-hidden
-          data-kind={kind}
-          data-testid="document-kind-thumbnail"
-          data-state="failed"
-          title={failedLabel}
-          className={cn(
-            'absolute inset-0 flex flex-col items-center justify-center bg-sheet text-muted-foreground',
-            className
-          )}
-        >
-          {/* The glyph alone, at the 16px of every glyph on the tile: a centred sentence on grey made it the
-              loudest tile in the grid, and the tile's name already says what the file is. The words stay as its title. */}
-          <ImageOff className="size-4 opacity-60" aria-hidden />
-          {failedLabel && <span className="sr-only">{failedLabel}</span>}
-        </div>
-      )
-    }
-
+    const state = failed ? 'failed' : 'placeholder'
+    const said = failed && failedLabel ? <span className="sr-only">{failedLabel}</span> : null
     if (kind === 'photo') {
       return (
         <div
           aria-hidden
           data-kind={kind}
           data-testid="document-kind-thumbnail"
-          data-state="placeholder"
+          data-state={state}
+          title={failed ? failedLabel : undefined}
           className={cn(
             'absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sheet text-muted-foreground',
             className
@@ -371,6 +353,7 @@ export function DocumentKindThumbnail({
               {formatLabel}
             </span>
           )}
+          {said}
         </div>
       )
     }
@@ -381,7 +364,8 @@ export function DocumentKindThumbnail({
         aria-hidden
         data-kind={kind}
         data-testid="document-kind-thumbnail"
-        data-state="placeholder"
+        data-state={state}
+          title={failed ? failedLabel : undefined}
         className={cn(
           'absolute inset-0 text-muted-foreground',
           FILL_PADDED[kind] && 'px-[18px] py-[14px]',
@@ -389,6 +373,7 @@ export function DocumentKindThumbnail({
         )}
       >
         <Fill />
+        {said}
       </div>
     )
   }

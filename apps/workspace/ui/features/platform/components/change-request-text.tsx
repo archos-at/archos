@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import type { AttachedTextView } from '@/lib/base-knowledge/platform/text-wire'
-import { countryName } from './change-request-format'
+import { countryName } from '@/lib/format'
 
 interface Props {
   requestId: string

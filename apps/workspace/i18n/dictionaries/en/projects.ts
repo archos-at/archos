@@ -476,11 +476,7 @@ export const projects = {
         'Parts of the existing project brief could not be loaded and will be replaced when you save.',
       full: 'The existing project brief could not be loaded. Anything you enter here will replace it when you save.',
     },
-    eyebrowEdit: 'Edit project brief',
-    eyebrowCreate: 'Project brief',
-    titleFallback: 'Tell {productName} about this project',
-    subtitle:
-      'About 2 minutes. {productName} uses this brief to work on your building and to show which OIB guidelines apply.',
+    moduleName: 'Module {module}',
     moduleNav: 'Modules',
     moduleNavAria: 'Wizard modules',
     documentRole: {
@@ -625,7 +621,7 @@ export const projects = {
     updated: 'Note updated.',
     deleted: 'Note removed.',
     heading: 'Project memory',
-    description: 'What {productName} has learned about this project — editable.',
+    description: 'What {productName} has learned about this project. You can edit it.',
     audience: 'Every member of this project sees these notes.',
     addMemory: 'Add note',
     kindAria: 'Kind of note',

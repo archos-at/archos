@@ -22,9 +22,9 @@ export default async function WhatsNewPage({ searchParams }: WhatsNewPageProps):
 
     return (
       <ShellContent data-titled-above="">
-        <BackLink className="touch-target mb-6" fallbackHref="/app" fallbackLabel={t('backToApp')} />
-        <PageHeader className="mb-8" title={t('title')} subtitle={t('subtitle')} />
-        <CadOffer place="news" className="mb-8" />
+        <BackLink fallbackHref="/app" fallbackLabel={t('backToApp')} />
+        <PageHeader className="mb-6" title={t('title')} subtitle={t('subtitle')} />
+        <CadOffer place="news" className="mb-6" />
         <WhatsNewList list={list} />
       </ShellContent>
     )
