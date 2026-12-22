@@ -124,9 +124,10 @@ export const inboxGet = mergeOperations({
   domain: 'collaboration',
   summary: 'Read the person’s inbox (Posteingang), or only its badge count',
   description:
-    'The person’s own inbox. `view`: `list` (the default) the items, newest first, filtered to requests waiting on ' +
-    'them, unread, pending, archived or all, by type or project, paged by `nextCursor`; an upload’s item reports ' +
-    'what was read; `summary` only the number of items waiting, as the badge shows it, cheaper than the list.',
+    'The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits ' +
+    'on them, by due date with the overdue first; `news` the rest, `unread`, `archived` or `all`, newest first; by type or ' +
+    'project, paged by `nextCursor`. `counts` holds the length of each list. An upload’s item reports what was read; ' +
+    '`summary` only the number of items waiting, as the badge shows it, cheaper than the list.',
   discriminator: 'view',
   defaultValue: 'list',
   variants: {

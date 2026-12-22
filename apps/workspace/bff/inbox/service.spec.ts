@@ -20,7 +20,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -160,6 +160,7 @@ describe('listInbox — projection', () => {
     vi.mocked(repository.listInboxItems).mockResolvedValue([
       row({ type: 'mention.requested', actionable: true, anchorId: 'msg_7', count: 1 }),
     ])
+    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 3, news: 2, unread: 4 })
 
     const { items, pending } = await listInbox(session)
 

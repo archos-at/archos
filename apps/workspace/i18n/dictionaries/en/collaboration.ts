@@ -700,6 +700,12 @@ export const collaboration = {
           issue_closed: {
             title: '{actor} closed an open point you handed over',
           },
+          issue_resolved: {
+            title: '{actor} resolved an open point you handed over',
+          },
+          issue_dismissed: {
+            title: '{actor} dismissed an open point you handed over',
+          },
           resolved: {
             title: '{actor} resolved an annotation',
             titleRelated: '{actor} resolved annotation {related} in “{subject}”',

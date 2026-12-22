@@ -11,7 +11,8 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
 import { useInboxBadge, useInboxList } from '../hooks/use-inbox'
-import { isOverdue, newestFirstOverdueOnTop } from '../lib/inbox-entry-order'
+import { isOverdue } from '../lib/inbox-due'
+import { earliestDueFirst } from '../lib/inbox-entry-order'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { InboxBadge } from './InboxBadge'
 import { InboxEntry } from './InboxEntry'
@@ -22,7 +23,7 @@ export const INBOX_GLANCE_LIMIT = 4
 function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const list = useInboxList(true, 'requests')
-  const waiting = newestFirstOverdueOnTop(list.items)
+  const waiting = earliestDueFirst(list.items)
   const late = waiting.filter((item) => isOverdue(item)).length
   const open = (item: InboxItemView): void => onLeave(`${INBOX_HREF}?item=${encodeURIComponent(item.id)}`)
   return (
@@ -45,7 +46,7 @@ function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
       )}
       <div className="border-base flex items-center justify-between gap-2 border-t px-4 py-3">
         <span className="text-muted-foreground text-xs" data-testid="inbox-glance-news">
-          {t('inbox.bell.news', { count: list.counts.unread })}
+          {t('inbox.bell.news', { count: list.counts.news })}
         </span>
         <Link href={INBOX_HREF} onClick={() => onLeave(INBOX_HREF)} className="text-foreground inline-flex items-center gap-1.5 text-sm font-medium hover:underline" data-testid="inbox-glance-open">
           {t('inbox.bell.open')}

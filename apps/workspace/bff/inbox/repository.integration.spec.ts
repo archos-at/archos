@@ -478,3 +478,87 @@ describe.skipIf(!url)('emptying the inbox against Postgres', () => {
     expect(keys(await list('archived'))).toEqual(['old'])
   })
 })
+
+describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
+  const COUNT_ORG = `${ORG}_counts`
+  const OTHER = 'user_inbox_other'
+  let repo: typeof import('./repository')
+  let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
+  let db: ReturnType<typeof import('@/lib/db').getDb>
+  const as = <T>(userId: string, run: () => Promise<T>): Promise<T> => withTenant({ organizationId: COUNT_ORG, userId }, run)
+
+  const DONE = '2026-12-01T08:00:00Z'
+  const ROWS: { key: string; asks: boolean; dueOn?: string; minute: number; read?: boolean; resolved?: boolean; inert?: boolean; archived?: boolean; to?: string }[] = [
+    { key: 'undated-old', asks: true, minute: 1 },
+    { key: 'undated-new', asks: true, minute: 9, read: true },
+    { key: 'due-later', asks: true, minute: 8, dueOn: '2027-01-15' },
+    { key: 'due-first', asks: true, minute: 2, dueOn: '2026-12-10', read: true },
+    { key: 'due-next', asks: true, minute: 3, dueOn: '2026-12-21' },
+    { key: 'due-next-newer', asks: true, minute: 4, dueOn: '2026-12-21' },
+    { key: 'due-nonsense', asks: true, minute: 0, dueOn: 'bald' },
+    { key: 'settled', asks: true, minute: 5, dueOn: '2026-12-01', resolved: true },
+    { key: 'gone', asks: true, minute: 6, inert: true },
+    { key: 'news', asks: false, minute: 7 },
+    { key: 'news-read', asks: false, minute: 6, read: true },
+    { key: 'put-away', asks: true, minute: 7, archived: true },
+    { key: 'theirs', asks: true, minute: 7, to: OTHER },
+  ]
+
+  beforeAll(async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    const context = await import('@/lib/db/tenant-context')
+    withTenant = context.withTenant
+    withPlatformAccess = context.withPlatformAccess
+    db = (await import('@/lib/db')).getDb()
+    repo = await import('./repository')
+    const when = (on: boolean | undefined) => (on ? DONE : null)
+    for (const row of ROWS) {
+      const to = row.to ?? ME
+      await as(to, () =>
+        db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable, payload,
+                                   updated_at, read_at, resolved_at, inert_at, archived_at)
+          values (${COUNT_ORG}, ${to}, 'annotation.assigned_to_you', 'project', 'p', ${`${COUNT_ORG}/${row.key}`}, ${row.asks},
+                  ${JSON.stringify(row.dueOn ? { dueOn: row.dueOn } : {})}::jsonb, timestamptz '2026-12-20 10:00:00+00' + ${row.minute}::int * interval '1 minute',
+                  ${when(row.read)}::timestamptz, ${when(row.resolved)}::timestamptz, ${when(row.inert)}::timestamptz, ${when(row.archived)}::timestamptz)`)
+      )
+    }
+  })
+
+  afterAll(async () => {
+    await withPlatformAccess('inbox counts spec cleanup', () => db.execute(sql`DELETE FROM inbox_items WHERE organization_id = ${COUNT_ORG}`))
+  })
+
+  const keysOf = (rows: readonly { groupKey: string }[]) => rows.map((row) => row.groupKey.split('/').at(-1))
+  const list = (filter: import('./repository').InboxListFilter) =>
+    as(ME, () => repo.listInboxItems(COUNT_ORG, ME, { filter, limit: 100, types: repo.EVERY_INBOX_TYPE }))
+  const WAITING = ['due-first', 'due-next-newer', 'due-next', 'due-later', 'undated-new', 'undated-old', 'due-nonsense']
+
+  it('lists what waits by its due day, then the undated newest first', async () => {
+    expect(keysOf(await list('requests'))).toEqual(WAITING)
+    expect(keysOf(await list('pending'))).toEqual(WAITING)
+  })
+
+  it('counts each list as long as it is, and the badge as what waits', async () => {
+    const counts = await as(ME, () => repo.countInboxFilters(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))
+    expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: (await list('unread')).length })
+    expect(counts.requests + counts.news).toBe((await list('all')).length)
+    expect(await as(ME, () => repo.countPendingInboxItems(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toBe(counts.requests)
+  })
+
+  it('pages through what waits without losing or repeating a row', async () => {
+    for (const size of [1, 2, 3]) {
+      const seen: (string | undefined)[] = []
+      let cursor: import('./repository').InboxCursor | null = null
+      for (let guard = 0; guard < 20; guard++) {
+        const page = await as(ME, () => repo.listInboxItems(COUNT_ORG, ME, { filter: 'requests', cursor, limit: size, types: repo.EVERY_INBOX_TYPE }))
+        seen.push(...keysOf(page))
+        const last = page.at(-1)
+        if (page.length < size || !last?.listedAtMicros) break
+        cursor = { micros: last.listedAtMicros, id: last.id, due: last.listedDue }
+      }
+      expect(seen, `page size ${size}`).toEqual(WAITING)
+    }
+  })
+})

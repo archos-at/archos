@@ -44,13 +44,24 @@ export interface InboxItemView {
 
 export type InboxAnswerPlace = 'row' | 'review'
 
-export const INBOX_LIST_FILTERS = ['pending', 'requests', 'unread', 'all', 'archived'] as const
+export const INBOX_LIST_FILTERS = ['pending', 'requests', 'news', 'unread', 'all', 'archived'] as const
 export type InboxListFilter = (typeof INBOX_LIST_FILTERS)[number]
+
+/** Both names a caller may send for what waits for the person: listed by due date, the undated after, newest first. */
+export const listsWaiting = (filter: InboxListFilter): boolean => filter === 'pending' || filter === 'requests'
+
+/** Each is the length of the list its filter reads. */
+export interface InboxCounts {
+  requests: number
+  news: number
+  unread: number
+}
 
 export interface InboxListResponse {
   items: InboxItemView[]
+  /** What waits for the person: `counts.requests`. */
   pending: number
-  counts: { requests: number; unread: number }
+  counts: InboxCounts
   hasMore: boolean
   nextCursor: string | null
 }

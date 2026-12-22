@@ -707,6 +707,12 @@ export const collaboration: typeof en.collaboration = {
           issue_closed: {
             title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
           },
+          issue_resolved: {
+            title: '{actor} hat einen offenen Punkt erledigt, den Sie übergeben haben',
+          },
+          issue_dismissed: {
+            title: '{actor} hat einen offenen Punkt verworfen, den Sie übergeben haben',
+          },
           resolved: {
             title: '{actor} hat eine Anmerkung erledigt',
             titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ erledigt',

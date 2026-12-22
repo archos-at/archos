@@ -410,7 +410,7 @@ features:
     capability: Working as a team
     label: Postfach
     visits: [/app/inbox]
-    clicks: [inbox-archive-all, inbox-mail-open, inbox-mail-select]
+    clicks: [inbox-archive-all, inbox-entry-back, inbox-mail-open, inbox-mail-select]
   - id: team.push
     capability: Working as a team
     label: Benachrichtigungen aufs Handy
