@@ -36,7 +36,7 @@ check fails loudly without it.
 | Change a surface listed in `docs/design/lifecycles/` (the chat turn) | Update its rows. [`lifecycle-matrix.md`](lifecycle-matrix.md) | Review |
 | Move the default model | Save it in the admin UI (Platform → Models); `configs/` model names are only the boot fallback. [`org-model-configuration.md`](../architecture/org-model-configuration.md) | Review |
 | Say a change is done, finished or ready, or open a PR | Clear [`definition-of-done.md`](definition-of-done.md) and put its closing checklist, every line filled with evidence or with why not, in your summary | Review |
-| Learn something the repo could have told you, yourself or through a subagent's report | Verify it in the code, then write it where the next agent will already be looking (the area's doc, the scoped `AGENTS.md`, gotchas, the ADR, the glossary), in the same change. Fix a doc-versus-code discrepancy in whichever is wrong. [The case](working-style.md#everything-you-learn-is-written-down), [the ratchet](correction-ratchet.md#human-intervention-is-a-failure-signal) | The **What we learned** line of the [closing checklist](definition-of-done.md#the-closing-checklist); review for whether the list is complete |
+| Learn something the repo could have told you, yourself or through a subagent's report | Verify it in the code, then write it where the next agent will already be looking (the area's doc, the scoped `AGENTS.md`, the ADR, the glossary), in the same change. Fix a doc-versus-code discrepancy in whichever is wrong. [The case](working-style.md#everything-you-learn-is-written-down), [the ratchet](correction-ratchet.md#human-intervention-is-a-failure-signal) | The **What we learned** line of the [closing checklist](definition-of-done.md#the-closing-checklist); review for whether the list is complete |
 | Add a service to the stack | Add it to Compose **and** Pulumi, or say in the PR why only one ([`deploy/README.md`](../../deploy/README.md#rules-for-changes)) | Review. The two paths diverge silently |
 | Edit a `Pulumi.<stack>.yaml` | Leave the `secure:` values as they are; set or rotate one only with `pulumi config set --secret` | Nothing. The values are encrypted by the stack's key and committed on purpose |
 | Change a Pulumi manifest | Add a case in `deploy/pulumi/index*.spec.ts` | Review. A typecheck proves nothing about a manifest |
@@ -44,10 +44,11 @@ check fails loudly without it.
 `task verify` runs the task definitions CI calls, so a pass is strong evidence,
 not a guarantee. Before a push, `task verify:fast` runs what your diff against
 `origin/develop` reaches, as CI's Plan job picks it (`-- --all` for every tier).
-Five gates sit outside `verify`, because each needs PostgreSQL server binaries,
+`verify` runs the tenant-isolation suite (`db:test:rls`) where PostgreSQL server binaries are installed, and
+`verify:fast` runs it for a migration; run it yourself when you touch the BFF claim queue.
+Four gates sit outside `verify`, because each needs PostgreSQL server binaries,
 IfcOpenShell or Docker, and are still required:
 
-- `task db:test:rls` when you touch the tenant boundary or the BFF claim queue (CI's **Workspace** job);
 - `task be:test:postgres` when you touch a Python claim queue's SQL (CI's **Backend suites** job);
 - `task cms:test:db` when you touch `apps/cms` (CI's **CMS** job, through `cms:verify`);
 - `task pkg:test` when you touch `packages/ifc-spatial-py` (CI's **Standalone packages** job);

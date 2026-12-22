@@ -218,7 +218,7 @@ Readers of the derived kind: `turn_outcome.py:112`, `langfuse_scores.py:445`, `_
 
 ## 4. Build slices
 
-Each slice is a separate worktree with its own venv (`UV_LINK_MODE=copy uv sync --group dev`). New code lives under `core/deep/` so file overlap stays small. Everything sits behind `chat_harness: legacy|deep|compare` on `ChatDeepResearcherConfig`, default `legacy`, except **S7 (the wire/frontend change)** and S9/S10.
+Each slice is a separate worktree with its own venv (`task setup`). New code lives under `core/deep/` so file overlap stays small. Everything sits behind `chat_harness: legacy|deep|compare` on `ChatDeepResearcherConfig`, default `legacy`, except **S7 (the wire/frontend change)** and S9/S10.
 
 | Slice | Files | Tests | Acceptance |
 |---|---|---|---|

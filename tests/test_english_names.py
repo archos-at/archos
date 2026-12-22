@@ -6,10 +6,11 @@ import json
 import keyword
 import os
 import re
-import subprocess
 import tokenize
 from collections import Counter
 from pathlib import Path
+
+from repo_files import repo_files
 
 ROOT = Path(__file__).resolve().parents[1]
 STEMS = json.loads((ROOT / "ci" / "german_stems.json").read_text(encoding="utf-8"))["stems"]
@@ -24,8 +25,7 @@ def german_words(identifier: str) -> list[str]:
 
 
 def _python_files() -> list[str]:
-    listed = subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True)
-    return [path for path in listed.stdout.split() if (ROOT / path).is_file()]
+    return repo_files(ROOT, "*.py")
 
 
 def _count(path: str) -> int:

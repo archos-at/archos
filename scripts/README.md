@@ -4,35 +4,6 @@ Helper scripts for developing and running the workspace. `task --list` is the en
 
 ## Available Scripts
 
-### `setup.sh` - Initial Setup
-
-Initializes the development environment, including Python dependencies and UI dependencies.
-
-```bash
-./scripts/setup.sh
-```
-
-### `dev.sh` - Development Helper
-
-Main development command hub for common tasks.
-
-```bash
-./scripts/dev.sh <command>
-```
-
-**Commands:**
-
-| Command | Description |
-|---------|-------------|
-| `test` | Run tests with pytest |
-| `format` | Format code with isort and yapf |
-| `lint` | Check code formatting (no changes) |
-| `pre-commit` | Format code and run lint checks |
-| `pylint` | Run pylint static analysis |
-| `run` | Run the agent |
-| `clean` | Remove build artifacts |
-| `help` | Show help message |
-
 ### `start_server_in_debug_mode.sh` - Server Mode
 
 Starts the FastAPI server for deep research with async job support.
@@ -88,11 +59,11 @@ When developing new features:
 1. **Update code**: Make your changes to the codebase
 2. **Test your changes**:
    ```bash
-   ./scripts/dev.sh test
+   task be:test
    ```
 3. **Format and lint**:
    ```bash
-   ./scripts/dev.sh pre-commit
+   task verify:fast
    ```
 4. **Run the agent**:
    ```bash

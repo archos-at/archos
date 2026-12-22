@@ -20,7 +20,7 @@ occurrence is caught by something other than a person noticing. The product
 collected the correction signal (WS-7 thumbs feedback) and ended it on a
 dashboard — a surface a person has to notice. Nothing changed agent behaviour.
 That is the exact anti-pattern the doctrine names, so this subsystem is the
-missing layer: the register is the product's `gotchas.md`, and like gotchas it
+missing layer, and it
 is **the weakest ratchet** — it needs the model to read it, which is why every
 surface says "bandage" and carries a per-lesson `root_cause_status`.
 

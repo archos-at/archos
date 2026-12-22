@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
 
+from repo_files import repo_files
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE = ROOT / "apps" / "workspace"
 PYTHON = os.environ.get("GENERATE_PYTHON", str(ROOT / ".venv" / "bin" / "python"))
@@ -31,13 +33,16 @@ class Step:
 
 
 def _tracked(*patterns: str) -> list[str]:
-    out = subprocess.run(["git", "ls-files", "--", *patterns], cwd=ROOT, capture_output=True, text=True, check=True)
-    return sorted(path for path in out.stdout.splitlines() if not path.endswith((".spec.mjs", ".test.mjs")))
+    return sorted(path for path in repo_files(ROOT, *patterns) if not path.endswith((".spec.mjs", ".test.mjs")))
 
 
 def _users(needle: str, *patterns: str) -> list[str]:
     out = subprocess.run(
-        ["git", "grep", "-l", "-F", needle, "--", *patterns], cwd=ROOT, capture_output=True, text=True, check=False
+        ["git", "grep", "--untracked", "-l", "-F", needle, "--", *patterns],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     return sorted(out.stdout.splitlines())
 

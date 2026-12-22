@@ -93,6 +93,7 @@ backend:
   - 'apps/website/public/favicon.svg'
   - 'apps/website/public/media/share-card.png'
   - 'apps/website/src/styles/brand/identity.json'
+  - 'apps/workspace/.gitignore'
   - 'apps/workspace/README.md'
   - 'apps/workspace/app/api/internal/internal-routes.json'
   - 'apps/workspace/app/api/internal/usage/route.ts'
@@ -138,6 +139,7 @@ backend:
   - 'apps/workspace/i18n/index.ts'
   - 'apps/workspace/package.json'
   - 'apps/workspace/public/sw.js'
+  - 'apps/workspace/scripts/check-install.mjs'
   - 'apps/workspace/scripts/legacy-env-names.cjs'
   - 'apps/workspace/shared/brand/identity.json'
   - 'apps/workspace/shared/cards/generated.ts'
@@ -448,6 +450,8 @@ runner_e2e:
 migrations:
   - 'apps/workspace/migrations/**'
   - 'scripts/rls-test-db.sh'
+  - 'Taskfile.yml'
+  - 'taskfiles/workspace.yml'
 # The agent-skill lockfile check (`task agents:audit` in Repo checks): the
 # skills, apm's manifest and lockfile, and the pin of apm itself. Nothing else
 # can make apm.lock.yaml stale, and the check fetches every pinned skill

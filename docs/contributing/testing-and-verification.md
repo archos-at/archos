@@ -51,8 +51,7 @@ for a pull request, from the same two definitions:
 - the harness tests (`be:test:harness`) run when the backend tier does not, as
   CI's Repo checks job runs them on every pull request.
 
-It prints the plan first, and names a gate outside `verify` (`db:test:rls`,
-`pkg:test`, `cms:test:db`, `files:test:proof`) when the change touches what that gate guards. A
+It prints the plan first, and names a gate outside `verify` (`pkg:test`, `cms:test:db`, `files:test:proof`) when the change touches what that gate guards. A
 one-file UI change is about a minute and a half. A change to
 `Taskfile.yml` or `.github/filters.yml` reaches every tier and costs the whole
 run.
@@ -152,14 +151,13 @@ Rust (ADR-0209).** It checks the whole UI in about four seconds with no cache, a
 TypeScript that is. `task workspace:lint` runs oxlint's type-aware rules on the same
 tsrs. Lint cannot replace this check: it skips `.next/`, so it misses the errors of
 Next's generated route validator (a wrong `generateStaticParams`). Your editor runs its own
-TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree
-([gotchas](gotchas.md)). `next build` also runs TypeScript 7, through the
+TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree. `next build` also runs TypeScript 7, through the
 `typescript` package. Five structural specs parse source with the compiler API,
 which TypeScript 7.0 does not ship, so they import `typescript-api`, TypeScript 6
 under an alias (ADR-0103).
 
-**`task db:test:rls` is a required merge check and is not part of `task
-verify`.** It needs PostgreSQL server binaries, so it runs separately. Run it
+**`task db:test:rls` is a required merge check, and `task verify` runs it only where
+PostgreSQL server binaries are installed.** Elsewhere it says so and CI is the gate. Run it
 whenever you touch the tenant boundary — and whenever you touch a claim that is
 really about SQL. The script (`scripts/rls-test-db.sh`) runs a fixed list of
 `*.integration.spec.ts` files, not a glob; the list in the script is the
@@ -268,10 +266,10 @@ and [`tests/test_reuse_green_run.py`](../../tests/test_reuse_green_run.py);
 [`tests/test_ci_workflows.py`](../../tests/test_ci_workflows.py) evaluates every
 job's condition to pin that a hit skips all the checks and a miss skips none.
 
-Four required checks are not in `task verify` at all: `db:test:rls` and
-`be:test:postgres` (both need PostgreSQL server binaries), `pkg:test` (four
+Three required checks are not in `task verify` at all: `be:test:postgres` (it needs
+PostgreSQL server binaries), `pkg:test` (four
 minutes, on a directory most changes never touch — see below), and the
-release-note gate (it needs the PR's base and head). Run the first three by hand
+release-note gate (it needs the PR's base and head). Run the first two by hand
 when you touch what they cover; the last only exists on a PR.
 
 ## The file service (`apps/files`)
@@ -959,7 +957,7 @@ version lays some pages out a few pixels differently from the one the baseline w
 seeded with, so read a `NEW` row against the page before you trust it. What the old `workspace:touch-audit` also caught and this
 does not: a region whose `touch-action` refuses the vertical pan (a reasoning
 graph that swallowed every swipe), and a `truncate` that never fires. Walk the
-chain by hand for the first ([gotchas](gotchas.md)).
+chain by hand for the first.
 
 ## The answer suite
 
@@ -1509,8 +1507,7 @@ store and components.
 - A Web Worker paces the frames, so a busy main thread makes them queue as a
   real socket's would instead of slowing the server down.
 
-Run it against a dev server with the WorkOS placeholders
-([gotchas](gotchas.md)):
+Run it against `task local:previews`:
 
 ```bash
 cd apps/workspace
@@ -1533,8 +1530,7 @@ CLS jump), and prints one JSON line per run from `window.__streamSocket`:
 - Movement: `cls`, split into `clsBeforeSettle` and `clsAfterSettle`;
   `shiftsMoved`, the largest moves of elements on screen before and after;
   `shiftsEdge`, sources that entered or left the viewport, whose dy/dh are
-  of the visible part only and say nothing about distance
-  ([gotchas](gotchas.md)); `composerHeights`, each height the composer took
+  of the visible part only and say nothing about distance; `composerHeights`, each height the composer took
   from the send on, one entry when it never grew or shrank under the thread.
   The scripted hello offers `steer`, as the product's does, so the „lenkt“
   chip comes and goes with the turn.

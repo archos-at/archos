@@ -16,13 +16,17 @@ from one place.
 
 ## Setup (run once)
 
-Install the git hooks so every check below runs automatically on each commit —
-this is the single most important step for not re-discovering repo-wide hygiene
-debt in CI:
-
 ```bash
-.venv/bin/prek install --force   # --force replaces a hook pre-commit installed
+task setup
 ```
+
+It makes any checkout whole: a fresh clone, a git worktree, or one behind its
+lockfiles. Run it again whenever a check names it;
+`task setup:check` says whether it is whole and changes nothing. A worktree gets its own
+`.venv` and `node_modules`, never a link to another checkout's, whose editable
+installs point at that checkout's code. It also installs the git hooks, shared
+by every worktree of the clone, so each commit runs the checks below with the
+committing checkout's own tools.
 
 The hooks run under [prek](https://github.com/j178/prek), a Rust drop-in for
 pre-commit that reads the same `.pre-commit-config.yaml`. It runs hooks of equal

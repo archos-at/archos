@@ -9,7 +9,22 @@ testpaths = [
     "packages/tavily-web-search/tests",
 ]
 addopts = "--import-mode=importlib -m 'not live and not code_runner'"
-pythonpath = [".", "packages/agent/src", "apps/agent-host/src", "evals/oib-retrieval/src", "evals/revision-diff/src", "packages/knowledge-layer/testing", "packages/ris-adapter/testing", "packages/public-sources/testing", "packages/agent/tests/testing"]
+pythonpath = [
+    ".",
+    "scripts",
+    "packages/agent/src",
+    "packages/knowledge-layer/src",
+    "packages/public-sources/src",
+    "packages/ris-adapter/src",
+    "packages/tavily-web-search/src",
+    "apps/agent-host/src",
+    "evals/oib-retrieval/src",
+    "evals/revision-diff/src",
+    "packages/knowledge-layer/testing",
+    "packages/ris-adapter/testing",
+    "packages/public-sources/testing",
+    "packages/agent/tests/testing",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 markers = [
@@ -199,6 +214,7 @@ formatters = ["ruff-check", "ruff-format"]
 disable-timestamp = true
 
 [tool.uv]
+link-mode = "copy"
 prerelease = "if-necessary-or-explicit"
 override-dependencies = [
     "authlib>=1.6.11,<2",

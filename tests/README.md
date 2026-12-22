@@ -9,7 +9,7 @@ runs both (and `evals/`); `task be:test:ci` adds CI's 65% coverage floor on
 
 | Thing | How it works here |
 |---|---|
-| Which code is tested | `pyproject.toml` puts this checkout's `packages/agent/src/` (and `apps/agent-host/src`) ahead of the venv's editable install. The other workspace packages, `knowledge_layer` among them, come from the checkout the venv was built in ([gotchas](../docs/contributing/gotchas.md)) |
+| Which code is tested | This checkout's: `pyproject.toml` puts the `src` of every workspace package ahead of the venv's editable installs, and the root `conftest.py` refuses a venv built in another checkout |
 | Async tests | `asyncio_mode = "auto"`, so no `@pytest.mark.asyncio`; the loop is session-scoped |
 | Imports | `--import-mode=importlib` with `.`, `packages/agent/src` and the test-support packages on pytest's `pythonpath`, so `from tests.provider_doubles import ...` resolves the same under `pytest`, `python -m pytest` and an IDE runner |
 | Helpers another test file needs | In the suite's `<distribution>_testing` package (`agent_testing` in `packages/agent/tests/testing/`, `knowledge_layer_testing`, `ris_adapter_testing`), imported by that name; a conftest only registers its fixtures. A dotted path through a suite directory breaks on a directory move (ADR-0145); `tests/test_test_imports.py` fails it. A module at the top of `tests/` and `tests.fixtures` stay importable as they are |

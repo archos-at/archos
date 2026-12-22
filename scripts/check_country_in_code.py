@@ -7,13 +7,14 @@ import argparse
 import io
 import json
 import re
-import subprocess
 import sys
 import tokenize
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath
+
+from repo_files import repo_files
 
 BASELINE = Path("ci/country_in_code_baseline.json")
 TOKENS = Path("ci/country_tokens.json")
@@ -184,8 +185,7 @@ def is_checked(path: str) -> bool:
 
 
 def tracked_sources(root: Path) -> list[str]:
-    out = subprocess.run(["git", "ls-files", *ROOTS], cwd=root, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.splitlines() if is_checked(path) and (root / path).is_file()]
+    return [path for path in repo_files(root, *ROOTS) if is_checked(path)]
 
 
 def file_hits(root: Path, path: str, tokens: Tokens) -> list[Hit]:

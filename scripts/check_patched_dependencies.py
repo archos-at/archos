@@ -2,9 +2,10 @@
 
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+from repo_files import repo_files
 
 
 def resolved_version(lock_text: str, name: str) -> str | None:
@@ -23,14 +24,11 @@ def stale_patches(manifest: dict, lock_text: str) -> list[tuple[str, str, str | 
 
 
 def main() -> int:
-    manifests = subprocess.run(
-        ["git", "ls-files", "*package.json"], capture_output=True, text=True, check=True
-    ).stdout.split()
     failures = 0
-    for name in manifests:
+    for name in repo_files(Path.cwd(), "*package.json"):
         manifest_path = Path(name)
         lock_path = manifest_path.with_name("bun.lock")
-        if not manifest_path.is_file() or not lock_path.is_file():
+        if not lock_path.is_file():
             continue
         manifest = json.loads(manifest_path.read_text())
         for key, patch, installed in stale_patches(manifest, lock_path.read_text()):
