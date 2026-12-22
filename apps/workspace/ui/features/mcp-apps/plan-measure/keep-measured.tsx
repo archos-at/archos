@@ -9,6 +9,7 @@ import type { AppToolName } from '@/lib/agent-api/catalog/app-views'
 import type { CallToolResult } from '@modelcontextprotocol/client'
 import { callTool, tellAssistant, ToolRefusal } from '../host/call-tool'
 import type { HostApp } from '../host/host-app'
+import { usePresses } from '../host/presses'
 
 type Refused = 'changed' | 'forbidden' | 'failed'
 const REFUSED: Readonly<Record<number, Refused>> = { 409: 'changed', 403: 'forbidden' }
@@ -25,6 +26,7 @@ interface KeepProps {
 /** Puts what was measured on the plan. The server measures again, so the number kept is never one sent from here. */
 export function KeepMeasured({ app, tool, args, label, kept }: KeepProps) {
   const t = useTranslations(mcpAppsCopy)
+  const presses = usePresses()
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const [refused, setRefused] = useState<Refused | null>(null)
@@ -43,6 +45,7 @@ export function KeepMeasured({ app, tool, args, label, kept }: KeepProps) {
     }
   }
 
+  if (!presses) return null
   if (done) {
     return (
       <p role="status" className="flex items-center gap-2 text-sm" data-testid="measured-kept">

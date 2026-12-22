@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-22
+fixes:
+  - >
+    Plans, sources and the building model now also appear as views in
+    assistants that show views without announcing it, such as Claude in a
+    coding session. Buttons that change something stay in ARCHOS there.

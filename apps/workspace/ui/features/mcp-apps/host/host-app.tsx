@@ -8,6 +8,7 @@ import { I18nProvider, resolveLocale, useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import type { AppViewName } from '@/lib/agent-api/catalog/app-views'
 import { applyHostTheme } from './host-theme'
+import { PressesProvider, pressesIn } from './presses'
 
 export type HostApp = Pick<App, 'callServerTool' | 'updateModelContext' | 'sendMessage' | 'getHostCapabilities' | 'openLink' | 'requestDisplayMode'>
 
@@ -82,7 +83,7 @@ function HostedView({ name, View, fullscreen = false }: ViewDefinition) {
   if (!app && !error) return null
   return (
     <HostFrame name={name} hostContext={hostContext}>
-      {app ? <View app={app} input={input} result={result} hostContext={hostContext} /> : <Unreadable />}
+      <PressesProvider value={pressesIn(result)}>{app ? <View app={app} input={input} result={result} hostContext={hostContext} /> : <Unreadable />}</PressesProvider>
     </HostFrame>
   )
 }
