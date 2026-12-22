@@ -716,3 +716,34 @@ describe('FileBrowserPane — a key goes up a level', () => {
     expect(onNavigate).toHaveBeenCalledWith(null)
   })
 })
+
+describe('a shelf with nothing in it', () => {
+  const emptyShelf = (folderNav: Partial<NonNullable<PaneProps['folderNav']>>) => (
+    <Harness
+      files={[]}
+      folderNav={{
+        folders: [],
+        currentFolderId: null,
+        onNavigate: vi.fn(),
+        onCreateFolder: vi.fn().mockResolvedValue(true),
+        onRenameFolder: vi.fn(),
+        onDeleteFolder: vi.fn(),
+        ...folderNav,
+      }}
+    />
+  )
+
+  it('lets a person create the first folder before any file is there', async () => {
+    const user = userEvent.setup()
+    const onCreateFolder = vi.fn().mockResolvedValue(true)
+    render(emptyShelf({ onCreateFolder }))
+    await user.click(screen.getByRole('button', { name: 'Create folder' }))
+    await user.type(screen.getByRole('textbox', { name: 'New folder name' }), 'Pläne{Enter}')
+    expect(onCreateFolder).toHaveBeenCalledWith('Pläne', undefined)
+  })
+
+  it.each([{ readOnly: true }, { rootAccess: 'read' as const }])('offers no folder to someone who may not write (%o)', (access) => {
+    render(emptyShelf(access))
+    expect(screen.queryByRole('button', { name: 'Create folder' })).toBeNull()
+  })
+})

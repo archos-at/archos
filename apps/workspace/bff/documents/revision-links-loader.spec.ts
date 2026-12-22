@@ -8,7 +8,11 @@ import type { RevisionLinkNames } from './revision-links'
 import type { RevisionLinksSubject } from './revision-links-loader'
 
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
-vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn(), refreshRevisionLinkNames: vi.fn() }))
+vi.mock('./revision-link-names', () => ({
+  readRevisionLinkNames: vi.fn(),
+  refreshRevisionLinkNames: vi.fn(),
+  catchUpWithReading: vi.fn(),
+}))
 vi.mock('./repository', () => ({ findRevisionCounterparts: vi.fn() }))
 
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'

@@ -117,6 +117,7 @@ export const createConversationPersistenceSlice: StateCreator<
           ...(message.enabledDataSources && { enabledDataSources: message.enabledDataSources }),
           ...(message.messageFiles && { messageFiles: message.messageFiles }),
           ...(message.answerExcerpt && { answerExcerpt: message.answerExcerpt }),
+          ...(message.replacesMessageId && { replacesMessageId: message.replacesMessageId }),
           ...(message.messageType === 'prompt'
             ? {
                 prompt: {

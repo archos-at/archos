@@ -403,11 +403,12 @@ describe('a turn that fails mid-answer', () => {
     useChatStore.getState().failTurn(TURN)
     const send = vi.fn()
     useChatStore.setState({ chatSendFn: send })
+    const asked = messages().findLast((message) => message.messageType === 'user')!.id
 
     useChatStore.getState().retryLastUserMessage()
 
     expect(answerOf(RESULT.message_id)).toBeUndefined()
-    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?')
+    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', { replacesMessageId: asked })
   })
 
   it('sends the retried question with the part of the answer it was asked about', () => {
@@ -427,7 +428,10 @@ describe('a turn that fails mid-answer', () => {
 
     useChatStore.getState().retryLastUserMessage()
 
-    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', { answerExcerpt })
+    expect(send).toHaveBeenCalledWith('Wie lang darf der Fluchtweg sein?', {
+      answerExcerpt,
+      replacesMessageId: conversation.messages.findLast((message) => message.role === 'user')!.id,
+    })
   })
 })
 

@@ -134,6 +134,7 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
       const answerExcerpt = readStoredExcerpt(metadata.answerExcerpt)
       return answerExcerpt ? { answerExcerpt } : {}
     })(),
+    ...(typeof metadata.replacesMessageId === 'string' ? { replacesMessageId: metadata.replacesMessageId } : {}),
     ...(() => {
       const stages = sanitizeStages(metadata.stages)
       return stages ? { stages } : {}

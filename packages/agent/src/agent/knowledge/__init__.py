@@ -32,6 +32,7 @@ from .factory import list_summary_collections
 from .factory import register_ingestor
 from .factory import register_retriever
 from .factory import register_summary
+from .factory import reopen_document_revision_suggestion
 from .factory import rewrite_document_folder_paths
 from .factory import set_active_ingestor
 from .factory import set_active_retriever
@@ -102,6 +103,7 @@ __all__ = [
     "dismiss_document_revision_suggestion",
     "link_document_revision",
     "get_document_revision_suggestions",
+    "reopen_document_revision_suggestion",
     "set_document_change_summary",
     "set_document_doc_class",
     "set_document_doc_class_suggestion",

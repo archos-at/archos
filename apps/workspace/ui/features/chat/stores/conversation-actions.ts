@@ -81,6 +81,7 @@ export const createConversationActions = (
         enabledDataSources?: string[]
         messageFiles?: Array<{ id: string; fileName: string }>
         answerExcerpt?: AnswerExcerpt
+        replacesMessageId?: string
       },
       conversationId?: string
     ) => {
@@ -112,6 +113,7 @@ export const createConversationActions = (
         enabledDataSources: metadata?.enabledDataSources,
         messageFiles: metadata?.messageFiles,
         ...(metadata?.answerExcerpt ? { answerExcerpt: metadata.answerExcerpt } : {}),
+        ...(metadata?.replacesMessageId ? { replacesMessageId: metadata.replacesMessageId } : {}),
       }
 
       const updatedConversation: Conversation = {
@@ -371,7 +373,7 @@ export const createConversationActions = (
     },
 
     retryLastUserMessage: () => {
-      const { currentConversation, chatSendFn, setComposerPrefill } = get()
+      const { currentConversation, chatSendFn, currentUserId, setComposerPrefill } = get()
       const messages = currentConversation?.messages
       if (!messages || messages.length === 0) return
       const lastUser = [...messages]
@@ -389,8 +391,11 @@ export const createConversationActions = (
         )
       }
       if (chatSendFn) {
-        if (lastUser?.answerExcerpt) chatSendFn(text, { answerExcerpt: lastUser.answerExcerpt })
-        else chatSendFn(text)
+        const askedByMe = !lastUser?.authorUserId || lastUser.authorUserId === currentUserId
+        chatSendFn(text, {
+          ...(lastUser?.answerExcerpt ? { answerExcerpt: lastUser.answerExcerpt } : {}),
+          ...(lastUser && askedByMe ? { replacesMessageId: lastUser.id } : {}),
+        })
       } else {
         setComposerPrefill(text)
       }

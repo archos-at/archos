@@ -31,12 +31,12 @@ describe.skipIf(!url)('project issues against live Postgres', () => {
   let projectId = ''
 
   const as = <T>(userId: string, run: () => PromiseLike<T>, organizationId = ORG) => context.withTenant({ organizationId, userId }, run)
-  const handOver = (body: string, dueOn: string | null = null) =>
+  const handOver = (body: string, dueOn: string | null = null, again = true) =>
     as(OWNER, () =>
       repo.insertProjectIssue({
         organizationId: ORG, projectId, body, assigneeUserId: COLLEAGUE, dueOn, createdBy: OWNER, conversationId: CHAT, answerMessageId: ANSWER,
         answer: { content: 'Der Fluchtweg ist zu lang.', answeredAt: '2026-12-20T10:00:00.000Z', metadata: {} },
-      })
+      }, { again })
     )
 
   beforeAll(async () => {
@@ -64,6 +64,40 @@ describe.skipIf(!url)('project issues against live Postgres', () => {
   it('numbers issues handed over at the same moment without a gap or a double', async () => {
     const rows = await Promise.all([handOver('a'), handOver('b', '2026-12-30'), handOver('c')])
     expect(rows.map((row) => row.number).sort()).toEqual([1, 2, 3])
+  })
+
+  it('refuses the same text of an answer a second time unless it is meant, and takes another finding of it', async () => {
+    await expect(handOver('a', null, false)).rejects.toBeInstanceOf(repo.AnswerAlreadyHandedOverError)
+    const ofChat = await as(COLLEAGUE, () => repo.listIssuesOfConversation(ORG, projectId, CHAT))
+    expect(ofChat.map((row) => [row.number, row.answerMessageId])).toEqual([[1, ANSWER], [2, ANSWER], [3, ANSWER]])
+    expect(await as(COLLEAGUE, () => repo.listIssuesOfConversation(OTHER_ORG, projectId, CHAT), OTHER_ORG)).toEqual([])
+  })
+
+  it('sees through line breaks and spaces, and lets only one of two people send the same finding at once', async () => {
+    const both = await Promise.allSettled([handOver('Tür zu schmal', null, false), handOver('  Tür\n zu   schmal ', null, false)])
+    expect(both.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const kept = await as(OWNER, () => repo.listIssuesOfConversation(ORG, projectId, CHAT))
+    const [added] = kept.slice(-1)
+    await as(OWNER, () => db.execute(sql`delete from project_issues where id = ${added.id}::uuid`))
+    expect(kept).toHaveLength(4)
+  })
+
+  it('keeps replies in order, for this office only, and drops them with the issue', async () => {
+    const [issue] = await as(OWNER, () => repo.listOpenProjectIssues(ORG, projectId))
+    const reply = (body: string, createdBy: string) =>
+      as(createdBy, () => repo.insertIssueReply({ organizationId: ORG, issueId: issue.id, body, createdBy, byAgent: false }))
+    await reply('Welche Tür?', COLLEAGUE)
+    await reply('Die zum Hof.', OWNER)
+    expect((await as(OWNER, () => repo.listIssueReplies(ORG, issue.id))).map((row) => row.body)).toEqual(['Welche Tür?', 'Die zum Hof.'])
+    const stolen = await as(COLLEAGUE, () => db.execute(sql`select id from project_issue_replies where issue_id = ${issue.id}::uuid`), OTHER_ORG)
+    expect([...stolen]).toEqual([])
+    await expect(
+      as(COLLEAGUE, () => db.execute(sql`insert into project_issue_replies (organization_id, issue_id, body, created_by) values (${ORG}, ${issue.id}::uuid, 'fremd', ${COLLEAGUE})`), OTHER_ORG)
+    ).rejects.toThrow()
+    const gone = await handOver('mit Antwort')
+    await as(OWNER, () => repo.insertIssueReply({ organizationId: ORG, issueId: gone.id, body: 'x', createdBy: OWNER, byAgent: true }))
+    await as(OWNER, () => db.execute(sql`delete from project_issues where id = ${gone.id}::uuid`))
+    expect(await as(OWNER, () => repo.listIssueReplies(ORG, gone.id))).toEqual([])
   })
 
   it('gives a colleague the answer that was handed over while its private chat stays closed to them', async () => {

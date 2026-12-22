@@ -60,6 +60,7 @@ import { FolderUploadDialog } from './folder-upload-dialog'
 import { NameConflictDialog } from './name-conflict/name-conflict-dialog'
 import { NameConflictAskContext } from '../hooks/use-name-conflict-prompt'
 import { ProjectUppyUpload } from './project-uppy-upload'
+import { RevisionSeriesNotice } from './revision-series-notice'
 import { UploadTray } from './upload-tray'
 import { UPLOAD_TRAY_SHEET } from './upload-tray-sheet'
 import { UploadProblemAlert } from './upload-anyway'
@@ -195,6 +196,7 @@ function ShelfListing({
     filteredFiles,
     levelFiles,
     summaryTallies,
+    topLevelOccupied,
     folderStats,
     briefSurface,
     filterEmptyNotice,
@@ -217,7 +219,8 @@ function ShelfListing({
   const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, canManage })
   const { pickable, mayChange } = picking
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
-  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: () => void reloadAll() })
+  const reloadLevel = useCallback(() => void reloadAll(), [reloadAll])
+  const levelNotice = searchingNow || sliceOpen ? null : renderLevelNotice?.({ folderId: selectedFolderId, revision: levelRevision, reload: reloadLevel })
 
   const pickFilesRef = useRef<((folderId?: string | null) => void) | null>(null)
   const uploadInto = useCallback((folderId: string) => pickFilesRef.current?.(folderId), [])
@@ -235,7 +238,7 @@ function ShelfListing({
       />
     ) : undefined
 
-  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null))
+  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
 
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({
@@ -453,6 +456,11 @@ function ShelfListing({
           )}
         >
           {levelNotice && <div className={cn(NOTICE_STRIP, 'pb-1')}>{levelNotice}</div>}
+          {canManage && !searchingNow && !sliceOpen && (
+            <div className={cn(NOTICE_STRIP, 'pb-1 empty:hidden')}>
+              <RevisionSeriesNotice files={levelFiles} onChanged={reloadLevel} />
+            </div>
+          )}
           {listingError ? (
             <PaneLoadError message={t('workspace.documentsLoadError')} onRetry={retryListing} />
           ) : (

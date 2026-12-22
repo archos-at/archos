@@ -49,7 +49,7 @@ async def _readable_rows(search_config: Any) -> list[FileRow]:
 
     bound = get_turn_documents()
     if bound:
-        return file_rows(bound) + await listed_rows(without_restricted(get_turn_unread()))
+        return await asyncio.to_thread(file_rows, bound) + await listed_rows(without_restricted(get_turn_unread()))
     return await listed_rows(without_restricted(_scope_entries(search_config)))
 
 
@@ -86,7 +86,7 @@ async def listed_rows(entries: Sequence[Any]) -> list[FileRow]:
         for doc in docs:
             data = doc.model_dump() if hasattr(doc, "model_dump") else dict(doc)
             rows.append({**data, "collection": entry.collection, "shelf": _entry_shelf(entry)})
-    return file_rows(rows)
+    return await asyncio.to_thread(file_rows, rows)
 
 
 @dataclass(frozen=True)

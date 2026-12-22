@@ -3320,6 +3320,20 @@
     "project-issue-get"
    ]
   },
+  "issue-get#project-chat": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-issue-chat-list"
+   ]
+  },
   "issue-file-get#photo": {
    "kind": "variant",
    "domain": "review",
@@ -3654,6 +3668,20 @@
    "reason": null,
    "routes": [
     "annotation-photo-delete"
+   ]
+  },
+  "issue-comment-change#project-add": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-issue-reply-create"
    ]
   },
   "review-get#queue": {

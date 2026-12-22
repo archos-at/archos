@@ -71,6 +71,12 @@ const INBOX_COLUMNS = [
   dayColumn('when', 'updatedAt'),
 ]
 
+function unconfirmedNewer(newest: unknown): string | null {
+  const standing = at(newest, 'standing')
+  if (standing !== 'open' && standing !== 'unclear') return null
+  return [at(newest, 'id'), at(newest, 'index'), standing === 'unclear' ? 'unclear' : null].filter((part) => !isEmpty(part)).join(' ')
+}
+
 const DOCUMENT_COLUMNS = [
   column('id'),
   column('name', ['displayName', 'filename']),
@@ -80,6 +86,7 @@ const DOCUMENT_COLUMNS = [
   column('read', 'status'),
   column('version', 'versionState'),
   column('replaced by', 'revision', (row) => at(at(row.revision, 'supersededBy'), 'id')),
+  column('newer, unconfirmed', 'revision', (row) => unconfirmedNewer(at(row.revision, 'newest'))),
   dayColumn('added', 'createdAt'),
   column('about', 'summary'),
 ]
@@ -180,6 +187,7 @@ const projectIssues: Chosen = (body) =>
 const projectIssue: Chosen = (body) => {
   if (!isRecord(body.issue)) return null
   const answer = at(body.answer, 'content')
+  const replies = recordsIn(body.replies).map((reply) => `${reply.byAgent === true ? 'The agent for ' : ''}${String(reply.createdByName ?? 'someone')}, ${String(reply.createdAt)}: ${String(reply.body)}`)
   const conversationId = at(body.chat, 'conversationId')
   return {
     noun: 'issue',
@@ -190,7 +198,10 @@ const projectIssue: Chosen = (body) => {
       typeof conversationId === 'string' ? `The answer stands in conversation ${conversationId}.` : 'The person may not open the conversation the answer stands in.',
     ],
     notes: body.answerWithheld === true ? ['The answer cites a file the person may not open, so it is withheld.'] : [],
-    sections: typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : [],
+    sections: [
+      ...(typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : []),
+      ...(replies.length > 0 ? [{ lead: 'Its replies, oldest first:', blocks: replies }] : []),
+    ],
   }
 }
 
@@ -220,6 +231,7 @@ const SEARCH_COLUMNS = [
   column('projectId'),
   column('plan', ['planNumber', 'planIndex'], (row) => [row.planNumber, row.planIndex].filter((part) => !isEmpty(part)).join(' ')),
   column('replaced', 'superseded', (row) => (row.superseded === true ? 'yes' : null)),
+  column('newer, unconfirmed', 'newest', (row) => (row.superseded === true ? null : unconfirmedNewer(row.newest))),
   dayColumn('added', 'uploadedAt'),
   column('matching words', ['passage', 'excerpt'], (row) => at(row.passage, 'text') ?? row.passage ?? (row.name === undefined ? null : row.excerpt)),
 ]
@@ -496,6 +508,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
   'project-annotation-list': projectIssues,
   'project-issue-get': projectIssue,
+  'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
   'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),

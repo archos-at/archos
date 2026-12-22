@@ -8,7 +8,7 @@ import type { RootSortShelf } from '@/lib/filing/root-sort-types'
 import type { FileShelf } from '../lib/file-shelf'
 import { useRootSortParam } from './use-root-sort-param'
 
-export function useRootSortEntry(shelf: FileShelf, mayRootSort: boolean) {
+export function useRootSortEntry(shelf: FileShelf, mayRootSort: boolean, topLevelOccupied: boolean) {
   const t = useTranslations(filesCopy)
   const [rootSortOpen, setRootSortOpen] = useState(false)
   const rootSortShelf = useMemo<RootSortShelf>(
@@ -17,7 +17,7 @@ export function useRootSortEntry(shelf: FileShelf, mayRootSort: boolean) {
   )
   const openRootSort = useCallback(() => setRootSortOpen(true), [])
   useRootSortParam(mayRootSort, openRootSort)
-  const advancedEntries: ActionMenuEntry[] | undefined = mayRootSort
+  const advancedEntries: ActionMenuEntry[] | undefined = mayRootSort && topLevelOccupied
     ? [
         { type: 'label', label: t('rootSort.advanced') },
         { type: 'item', id: 'root-sort', label: t('rootSort.menuItem'), onSelect: openRootSort, testId: 'root-sort-trigger' },
