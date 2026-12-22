@@ -91,8 +91,8 @@ Three things are not issues, and each keeps its own word:
 a **proposal** is a change to the record waiting for a yes, a **task** is a
 procedure the agent runs, and the **inbox** is where a person's notifications
 wait. An issue the agent or a guest raised waits in **triage** until someone in
-the office accepts it. Today an issue exists only on a document (a page, a passage or a model view), under
-the code name `annotation`.
+the office accepts it. Today an issue stands on a document (a page, a passage
+or a model view, `annotation` in code) or on an answer from a project's chat (`project_issues`).
 
 ## The stands
 
