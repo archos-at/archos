@@ -92,6 +92,10 @@ struct Band {
 }
 
 impl Footprint {
+    pub fn size(&self) -> (f32, f32) {
+        (self.width, self.height)
+    }
+
     pub fn drawing(&self, long_side: u32) -> u64 {
         self.canvas(None, long_side).map_or(0, |canvas| self.plan(canvas).bytes)
     }

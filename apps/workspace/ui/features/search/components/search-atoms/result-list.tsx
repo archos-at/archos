@@ -85,7 +85,7 @@ export function ResultRow({
         {meta ? (
           <span
             className={cn(
-              'block min-w-0 text-xs leading-5 text-muted-foreground',
+              'block min-w-0 text-xs leading-5 text-muted-foreground has-[[data-meta-empty]]:hidden',
               compact && 'h-5 overflow-hidden'
             )}
           >

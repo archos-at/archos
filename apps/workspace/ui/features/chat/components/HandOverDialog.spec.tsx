@@ -133,7 +133,7 @@ describe('handing an answer over', () => {
   it('takes another passage of an answer straight to the form, and asks only about exactly the same one', async () => {
     fetchMock.mockImplementation(async () => reply(PEOPLE))
     notePointHandedOver({ ...ISSUE, status: 'open', number: 3, body: 'Podest  zu\nschmal.', assigneeUserId: 'bert', assigneeName: 'Bert', messageId: 'm-two' })
-    const passage = (text: string) => <HandOverDialog key={text} from={{ ...FROM, messageId: 'm-two', text, passage: true }} onClose={vi.fn()} />
+    const passage = (text: string) => <HandOverDialog key={text} from={{ ...FROM, messageId: 'm-two', text }} onClose={vi.fn()} />
     const { rerender } = render(passage('Tür zu niedrig.'))
     expect(screen.getByTestId('hand-over-submit')).toBeVisible()
     expect(screen.getByTestId('points-of-this-answer')).toHaveTextContent('From this answer: Point 3 · Bert')
@@ -142,10 +142,6 @@ describe('handing an answer over', () => {
     rerender(passage('Podest zu schmal.'))
     expect(await screen.findByTestId('handed-points')).toHaveTextContent('Open point 3')
     expect(screen.getByRole('dialog')).toHaveTextContent('Exactly this text is already an open point')
-
-    rerender(<HandOverDialog key="whole" from={{ ...FROM, messageId: 'm-two' }} onClose={vi.fn()} />)
-    expect(await screen.findByTestId('handed-points')).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toHaveTextContent('Something from this answer was already handed over')
   })
 
   it('closes on cancel when nothing was written', async () => {

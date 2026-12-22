@@ -804,7 +804,7 @@ describe('ProjectIntakeWizard — Schnellstart', () => {
   async function openModuleB(user: ReturnType<typeof userEvent.setup>) {
     const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
     await user.click(within(rail).getByText('Grundstück & Widmung'))
-    await screen.findByText(/Modul B/)
+    await screen.findByText('Module B', { selector: '[data-testid=intake-module-name]' })
   }
 
   it('narrows the module to its Kernfragen and says what it hid', async () => {
@@ -838,7 +838,7 @@ describe('ProjectIntakeWizard — Schnellstart', () => {
     const user = userEvent.setup()
     stubFetch()
     renderWizard(false)
-    await screen.findByText(/Modul A/)
+    await screen.findByText('Module A', { selector: '[data-testid=intake-module-name]' })
     await user.click(screen.getByRole('button', { name: /quick start/i }))
 
     for (const label of [/Projektname/, /Adresse \/ Gemeinde/, /^Land/]) {
@@ -861,7 +861,7 @@ describe('ProjectIntakeWizard — Rest überspringen', () => {
     renderWizard(false)
     const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
     await user.click(within(rail).getByText('Projektkontext'))
-    await screen.findByText(/Modul G/)
+    await screen.findByText('Module G', { selector: '[data-testid=intake-module-name]' })
     const moduleG = within(rail).getByText('Projektkontext').closest('button')!
 
     expect(within(moduleG).getByText('0 of 4')).toBeInTheDocument()
@@ -886,11 +886,11 @@ describe('ProjectIntakeWizard — Rest überspringen', () => {
     const user = userEvent.setup()
     stubFetch()
     renderWizard(false)
-    await screen.findByText(/Modul A/)
+    await screen.findByText('Module A', { selector: '[data-testid=intake-module-name]' })
     await user.click(screen.getByRole('button', { name: /skip the rest/i }))
 
     await user.click(screen.getByRole('button', { name: /^next$/i }))
-    expect(await screen.findByText(/Modul A/)).toBeInTheDocument()
+    expect(await screen.findByText('Module A', { selector: '[data-testid=intake-module-name]' })).toBeInTheDocument()
   })
 })
 
@@ -919,7 +919,7 @@ describe('ProjectIntakeWizard — required answers gate the save', () => {
 
     await user.click(await screen.findByRole('button', { name: /save/i }))
 
-    await waitFor(() => expect(screen.getByText(/Modul A/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Module A', { selector: '[data-testid=intake-module-name]' })).toBeInTheDocument())
     expect(putProfileCalls(stub)).toHaveLength(0)
     expect(pushMock).not.toHaveBeenCalled()
   })

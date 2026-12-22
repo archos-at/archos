@@ -74,12 +74,11 @@ export default async function ProfilePage(): Promise<JSX.Element> {
     return (
       <ShellContent data-titled-above="">
         <BackLink
-          className="touch-target mb-6"
           fallbackHref="/app"
           fallbackLabel={t('backToApp')}
         />
 
-        <PageHeader className="mb-8" title={t('title')} subtitle={t('subtitle')} />
+        <PageHeader className="mb-6" title={t('title')} subtitle={t('subtitle')} />
 
         <div className="flex flex-col gap-6">
           {/* Account */}

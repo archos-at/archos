@@ -76,7 +76,7 @@ export function PageHeader({
           heading
         )}
         {subtitle && (
-          <p className={cn('mt-1 text-pretty text-sm text-muted-foreground', !subtitleOnPhone && 'phone:hidden')}>{subtitle}</p>
+          <p className={cn('mt-1 max-w-2xl text-pretty text-sm text-muted-foreground', !subtitleOnPhone && 'phone:hidden')}>{subtitle}</p>
         )}
       </div>
       {/* Inline, a 44px ⋯ hangs into the title's line height (-8px each side), so it costs the header no height. */}

@@ -31,9 +31,8 @@ export default async function OrganizationLayout({
     if (isOrgAdmin(session)) sections.push('enterprise')
 
     return (
-      <ShellContent data-titled-above="">
+      <ShellContent data-titled-above="" width="page">
         <BackLink
-          className="touch-target mb-6"
           fallbackHref="/app"
           fallbackLabel={t('backToApp')}
         />

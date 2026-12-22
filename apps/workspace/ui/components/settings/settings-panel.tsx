@@ -35,6 +35,7 @@ export function SettingsPanel({
   )
 }
 
+/** The open tab already shows the title, so it is said to screen readers only. */
 export function SettingsSectionIntro({
   title,
   description,
@@ -43,10 +44,10 @@ export function SettingsSectionIntro({
   description?: ReactNode
 }): JSX.Element {
   return (
-    <div className="space-y-1">
-      <h2 className="text-foreground text-sm font-medium">{title}</h2>
+    <div>
+      <h2 className="sr-only">{title}</h2>
       {description ? (
-        <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">{description}</p>
+        <p className="text-muted-foreground max-w-2xl text-pretty text-sm">{description}</p>
       ) : null}
     </div>
   )

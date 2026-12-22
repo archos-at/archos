@@ -81,6 +81,7 @@ export function UploadHistoryList({
     return (
       <EmptyState
         icon={History}
+        variant="bare"
         size="sm"
         title={t('history.empty.title')}
         description={t('history.empty.description')}
