@@ -1267,7 +1267,6 @@ export const chat: typeof en.chat = {
         },
       },
       proposed: 'vorgeschlagen',
-      proposedHead: 'Vorgeschlagen: {name}',
       someChange: 'Änderung im Arbeitsbereich',
       more: '+{count} weitere',
       moreAllFound: '+{count} weitere, alle mit Ergebnis',

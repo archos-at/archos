@@ -135,7 +135,7 @@ export function useAgentResponseController({
   const prose = useMemo(() => content.slice(0, proseLength(content)), [content])
   const [mountedLive] = useState(isStreaming)
   const [wroteBefore, setWroteBefore] = useState(false)
-  const anatomy = useMemo(() => answerMetaToAnatomy(answerMeta), [answerMeta])
+  const anatomy = useMemo(() => answerMetaToAnatomy(answerMeta, cards), [answerMeta, cards])
   const summary = anatomy?.summary
   const [keptSummary, setKeptSummary] = useState<string>()
   const summaryDuplicates = useMemo(

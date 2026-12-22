@@ -1257,7 +1257,6 @@ export const chat = {
         },
       },
       proposed: 'proposed',
-      proposedHead: 'Proposed: {name}',
       someChange: 'A change in the workspace',
       more: '+{count} more',
       moreAllFound: '+{count} more, all with a result',

@@ -46,7 +46,26 @@ export interface AnswerAnatomy {
   below: AnatomyShape[]
 }
 
-export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy | null {
+/** A proposal whose card stands on the same answer is not listed a second time. */
+export function withoutCarded(
+  work: AnswerMetaWork,
+  cards: readonly (object | undefined)[]
+): AnswerMetaWork | null {
+  const carded = new Set(
+    cards.flatMap((card) =>
+      card && 'proposal_id' in card && card.proposal_id ? [card.proposal_id] : []
+    )
+  )
+  const proposed = work.proposed?.filter(({ ref }) => !ref || !carded.has(ref))
+  const left = { ...work, proposed }
+  const says = [left.done, left.proposed, left.blocked, left.next].some((items) => items?.length)
+  return says ? left : null
+}
+
+export function answerMetaToAnatomy(
+  meta: AnswerMeta | undefined,
+  cards: readonly (object | undefined)[] = []
+): AnswerAnatomy | null {
   if (!meta) return null
 
   const verdict: AnatomyVerdict | undefined = meta.verdict
@@ -90,7 +109,10 @@ export function answerMetaToAnatomy(meta: AnswerMeta | undefined): AnswerAnatomy
   const topic = meta.topic
   const context = meta.context
 
-  const work: AnatomyWork | undefined = meta.work ? { type: 'work_report', ...meta.work } : undefined
+  const uncarded = meta.work && withoutCarded(meta.work, cards)
+  const work: AnatomyWork | undefined = uncarded
+    ? { type: 'work_report', ...uncarded }
+    : undefined
 
   if (!summary && !topic && !context && !verdict && !callout && !takeaways && !work) return null
 

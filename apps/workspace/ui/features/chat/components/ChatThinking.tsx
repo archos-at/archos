@@ -345,6 +345,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !showTechnicalSteps
   ) {
     const call = overview.single
+    if (call.action.proposed) return null
     const parts = workParts(t, call.action)
     const card = sourceCards[0]
     const cited = card && isCited(card) ? citationNumbers(card) : []

@@ -433,7 +433,6 @@ const incomplete = (
 })
 
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
-  if (action.proposed) return t('thinking.work.proposedHead', { name: operationName(t, action) })
   const wording = operationWording(action)
   if (wording && !name) return openModelWords(t, action, 'done') ?? t(`thinking.work.operation.${wording.phrase}.done`)
   const parts = workParts(t, action)

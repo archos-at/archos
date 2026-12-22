@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, test } from 'vitest'
-import { summaryDuplicatesBody } from './answer-meta-cards'
+import { answerMetaToAnatomy, summaryDuplicatesBody } from './answer-meta-cards'
 
 describe('summaryDuplicatesBody', () => {
 
@@ -47,5 +47,19 @@ describe('summaryDuplicatesBody', () => {
     expect(summaryDuplicatesBody('', 'In GK 4 gilt REI 60.')).toBe(false)
     expect(summaryDuplicatesBody('   ', 'In GK 4 gilt REI 60.')).toBe(false)
     expect(summaryDuplicatesBody('In GK 4 gilt REI 60.', '')).toBe(false)
+  })
+})
+
+describe('a proposal that has its own card', () => {
+  const proposed = [{ text: 'Wände ändern', ref: 'p1' }, { text: 'Ordner anlegen', ref: 'p2' }]
+
+  test('is not listed again beside it', () => {
+    const work = answerMetaToAnatomy({ v: 1, work: { proposed } }, [{ proposal_id: 'p1' }])?.work
+    expect(work?.proposed?.map(({ ref }) => ref)).toEqual(['p2'])
+  })
+
+  test('takes the whole list away when nothing else stands in it', () => {
+    const cards = [{ proposal_id: 'p1' }, { proposal_id: 'p2' }]
+    expect(answerMetaToAnatomy({ v: 1, work: { proposed } }, cards)).toBeNull()
   })
 })
