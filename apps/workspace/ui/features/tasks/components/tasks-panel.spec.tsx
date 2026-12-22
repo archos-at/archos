@@ -402,9 +402,7 @@ describe('setting up from a template', () => {
   test('`?template=` opens the builder filled from that template, which keeps its own URL and leads back to Recommended', async () => {
     window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel()
-    await settle()
-    await settle()
-    const wizard = screen.getByTestId('schedule-wizard')
+    const wizard = await screen.findByTestId('schedule-wizard')
     expect(wizard).toHaveAttribute('data-template-id', 'builtin:compare-files')
     expect(within(wizard).getByText('Dateien abgleichen')).toBeInTheDocument()
     expect(new URL(window.location.href).searchParams.get('template')).toBe('builtin:compare-files')
@@ -415,13 +413,10 @@ describe('setting up from a template', () => {
   test('saving selects the new task and leaves the template URL', async () => {
     window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel()
-    await settle()
-    await settle()
+    const saved = await screen.findByTestId('wizard-saved')
     jobs = [...jobs, jobFixture({ id: 'job-saved', name: 'Neu angelegt', scheduleCron: null })]
-    fireEvent.click(screen.getByTestId('wizard-saved'))
-    await settle()
-    await settle()
-    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Neu angelegt')
+    fireEvent.click(saved)
+    expect(await within(await screen.findByTestId('task-page')).findByRole('heading', { level: 2, name: 'Neu angelegt' })).toBeInTheDocument()
     expect(new URL(window.location.href).searchParams.get('template')).toBeNull()
   })
 
