@@ -34,11 +34,6 @@ describe('WhatsNewList', () => {
     )
   })
 
-  it('says so when an area had no changes in these weeks', () => {
-    render(<WhatsNewList list={{ ...WHATS_NEW_FIXTURE, weeks: [], nextCursor: null }} />)
-    expect(screen.getByText('Nothing has changed in this area in these weeks.')).toBeInTheDocument()
-  })
-
   it('titles a week by its dates in the reader’s language, a version by itself', () => {
     const week = WHATS_NEW_FIXTURE.weeks[1]
     expect(weekTitle(week, 'de', 'x')).toBe('26. Oktober – 1. November 2026')

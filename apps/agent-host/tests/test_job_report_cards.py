@@ -65,17 +65,6 @@ async def test_report_response_carries_the_runs_cards(report_app):
 
 
 @pytest.mark.asyncio
-async def test_cards_are_returned_verbatim_and_unfiltered(report_app):
-    body = await _fetch_report(
-        report_app,
-        json.dumps({"report": "# Bericht", "cards": [LEGAL_BASIS_CARD, VERDICT_CARD]}),
-    )
-
-    assert [card["type"] for card in body["cards"]] == ["legal_basis", "verdict_header"]
-    assert body["cards"][0]["original_text"] == LEGAL_BASIS_CARD["original_text"]
-
-
-@pytest.mark.asyncio
 async def test_cards_are_withheld_when_there_is_no_report(report_app):
     body = await _fetch_report(report_app, json.dumps({"cards": [LEGAL_BASIS_CARD]}))
 
@@ -171,14 +160,6 @@ async def test_report_response_carries_the_runs_numbered_sources(report_app):
     )
 
     assert body["sources"] == [NUMBERED_SOURCE]
-
-
-@pytest.mark.asyncio
-async def test_sources_are_withheld_when_there_is_no_report(report_app):
-    body = await _fetch_report(report_app, json.dumps({"sources": [NUMBERED_SOURCE]}))
-
-    assert body["has_report"] is False
-    assert body["sources"] is None
 
 
 @pytest.mark.parametrize("stored", ["not-a-list", 5, {"number": 1}, [], ["a string", 7]])

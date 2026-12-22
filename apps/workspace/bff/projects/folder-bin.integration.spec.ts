@@ -249,6 +249,10 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
         release = resolve
       })
       let insertedId = ''
+      let inserted!: () => void
+      const isInserted = new Promise<void>((resolve) => {
+        inserted = resolve
+      })
       const upload = inOrg(() =>
         db.transaction(async (tx) => {
           const rows = await tx.execute<{ id: string }>(sql`
@@ -256,10 +260,11 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
             VALUES (${ORG}, ${USER}, 'Spät.pdf', gen_random_uuid(), ${COLLECTION}, 'completed', 'project', ${projectId}::uuid, ${folder.officeShelf}::uuid)
             RETURNING id`)
           insertedId = ids(rows)[0]
+          inserted()
           await gate
         })
       )
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await isInserted
       const deleting = bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
       await new Promise((resolve) => setTimeout(resolve, 200))
       release()

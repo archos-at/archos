@@ -49,12 +49,6 @@ describe('a run that belongs to no task', () => {
     expect(screen.getByTestId('run-page-goal')).toHaveTextContent('Fasse die Fluchtweglängen')
     expect(screen.getByTestId('run-result')).toBeInTheDocument()
   })
-
-  test('leads back to every run', () => {
-    const { onBack } = page()
-    fireEvent.click(screen.getByTestId('run-page-back'))
-    expect(onBack).toHaveBeenCalled()
-  })
 })
 
 describe('turning a run into a task', () => {

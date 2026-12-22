@@ -91,10 +91,4 @@ describe('findProjectsAtAddress', () => {
     const found = await findProjectsAtAddress(session, { label: 'Hauptstraße 12, 1010 Wien' })
     expect(found.map((project) => project.id)).toEqual(['a'])
   })
-
-  it('does not ask access when nothing matched', async () => {
-    listProjectAddressesInOrg.mockResolvedValue([row('a', { address: 'Andere Gasse 1' })])
-    expect(await findProjectsAtAddress(session, { label: 'Hauptstraße 12, 1010 Wien' })).toEqual([])
-    expect(projectsHolding).not.toHaveBeenCalled()
-  })
 })

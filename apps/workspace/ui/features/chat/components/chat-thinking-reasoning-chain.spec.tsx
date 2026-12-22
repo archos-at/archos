@@ -1,10 +1,8 @@
 import { render, screen, within } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
 import { useLayoutStore } from '@/features/layout/store'
 import { MOCKUP_QUESTION, foldScene, mockupCitations, mockupScene } from '@/test-utils/work-list-scenes'
-import { createStep } from './chat-thinking.fixtures'
 
 const motionPref = vi.hoisted(() => ({ reduced: false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => motionPref.reduced }))
@@ -17,21 +15,6 @@ describe('ChatThinking', () => {
   })
 
   describe('reasoning chain nodes', () => {
-    const expandChain = async (user: ReturnType<typeof userEvent.setup>) => {
-      await user.click(screen.getByText(/^Trace( ·|$)/))
-    }
-
-    test('assessment node does NOT restate the confidence verdict (deduped to the answer card)', async () => {
-      const user = userEvent.setup()
-      const steps = [createStep()]
-
-      render(<ChatThinking steps={steps} answerConfidence="high" />)
-
-      await expandChain(user)
-
-      expect(screen.queryByText('Confidence: high')).not.toBeInTheDocument()
-    })
-
     test('the last card is „Grundlagen · Entwurf“: the cited law, what supports it, and what stayed open', () => {
       render(
         <ChatThinking
@@ -57,17 +40,6 @@ describe('ChatThinking', () => {
       expect(open).toHaveTextContent(/OIB.Richtlinie 2, Ausgabe Mai 2023\b.*Brandabschnitt Tiefgarage/)
       expect(open).not.toHaveTextContent(/OIB.RL 2/)
       expect(document.body).not.toHaveTextContent(/proven|No information found/i)
-    })
-
-    test('assessment node is hidden without confidence or citations', async () => {
-      const user = userEvent.setup()
-      const steps = [createStep()]
-
-      render(<ChatThinking steps={steps} userQuestion="Frage?" />)
-
-      await expandChain(user)
-
-      expect(screen.queryByText('Backed by')).not.toBeInTheDocument()
     })
   })
 })

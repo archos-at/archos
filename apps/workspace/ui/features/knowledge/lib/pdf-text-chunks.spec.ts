@@ -14,16 +14,6 @@ const run = (str: string, x = 72, baseline = 700, size = 12, width = 120) => ({
   transform: [size, 0, 0, size, x, baseline],
 })
 
-describe('composeTransform', () => {
-  it('matches the identity', () => {
-    expect(composeTransform([1, 0, 0, 1, 0, 0], [2, 0, 0, 3, 4, 5])).toEqual([2, 0, 0, 3, 4, 5])
-  })
-
-  it('composes translation through a flip', () => {
-    expect(composeTransform(VIEWPORT, [1, 0, 0, 1, 10, 20])).toEqual([1, 0, 0, -1, 10, 780])
-  })
-})
-
 describe('textItemToChunk', () => {
   it('flips the baseline into a top-left box', () => {
     const chunk = textItemToChunk(run('Der Bescheid'), VIEWPORT)

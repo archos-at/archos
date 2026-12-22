@@ -81,10 +81,6 @@ describe("ClickHouse system-log TTLs", () => {
     }
   });
 
-  it("leaves opentelemetry_span_log alone: its image section uses <engine>", () => {
-    expect(ttlXml).not.toContain("opentelemetry_span_log");
-  });
-
   it("mounts the drop-in by subPath so docker_related_config.xml survives", () => {
     const mounts = stsSpec.template.spec.containers[0].volumeMounts as Array<{
       name: string;

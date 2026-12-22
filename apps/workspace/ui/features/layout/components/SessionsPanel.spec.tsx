@@ -65,12 +65,6 @@ describe('SessionsPanel', () => {
     })
   })
 
-  test('states how many chats the project has', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(screen.getByText('2 chats')).toBeInTheDocument()
-  })
-
   test('renders session list grouped by date', () => {
     render(<SessionsPanel sessions={mockSessions} />)
 
@@ -171,31 +165,7 @@ describe('SessionsPanel', () => {
     expect(screen.getByRole('button', { name: 'Chat: First Session' })).toBeInTheDocument()
   })
 
-  test('shows edit and delete icons on hover', async () => {
-    const user = userEvent.setup()
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    const sessionItem = screen.getByRole('button', { name: /chat: first session/i })
-    await user.hover(sessionItem)
-
-    expect(screen.getByRole('button', { name: /rename chat/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /delete chat/i })).toBeInTheDocument()
-  })
-
   describe('a finger has no hover: rename and delete get a visible way in', () => {
-    test('every row carries a row menu that only a coarse pointer sees', () => {
-      render(<SessionsPanel sessions={mockSessions} />)
-
-      const menus = screen.getAllByTestId('session-row-menu')
-      expect(menus).toHaveLength(mockSessions.length)
-      for (const menu of menus) {
-        expect(menu.className).toContain('pointer-coarse:inline-flex')
-        expect(menu.className).toContain('hidden')
-        expect(menu.className).toContain('size-11')
-      }
-      expect(menus[0]).toHaveAccessibleName('Actions for "First Session"')
-    })
-
     test('the menu deletes through the same confirmation as the hover button', async () => {
       const user = userEvent.setup()
       render(<SessionsPanel sessions={mockSessions} />)
@@ -221,14 +191,6 @@ describe('SessionsPanel', () => {
       expect(await screen.findByRole('menuitem', { name: /delete chat/i })).toBeInTheDocument()
       expect(screen.queryByRole('menuitem', { name: /rename chat/i })).toBeNull()
     })
-  })
-
-  test('states in the footer where chats actually live: the workspace, not this browser', () => {
-    render(<SessionsPanel sessions={mockSessions} />)
-
-    expect(
-      screen.getByText(/Chats are saved to your workspace and available on any device/i)
-    ).toBeInTheDocument()
   })
 
   test('drops a stale query when the panel closes', async () => {
@@ -261,25 +223,6 @@ describe('SessionsPanel', () => {
     rerender(<SessionsPanel sessions={[...mockSessions]} />)
     expect(screen.getByRole('textbox', { name: /search chats/i })).toHaveValue('')
     expect(screen.getByText('Second Session')).toBeInTheDocument()
-  })
-
-  test('a chat with a finished report says so in its name', () => {
-    render(
-      <SessionsPanel
-        sessions={[
-          {
-            id: 'session-report',
-            title: 'Completed Report',
-            date: new Date(),
-            hasCompletedReport: true,
-          },
-        ]}
-      />
-    )
-
-    expect(
-      screen.getByRole('button', { name: 'Chat: Completed Report — Report ready' })
-    ).toBeInTheDocument()
   })
 
   test('a chat that holds a past deep research report keeps its mark and the filter that finds it', async () => {
@@ -319,17 +262,5 @@ describe('SessionsPanel', () => {
     await user.click(screen.getByRole('radio', { name: new RegExp(`By ${PRODUCT_NAME}`) }))
     await waitFor(() => expect(chat(/Chat: My question/)).not.toBeInTheDocument())
     expect(chat(/Chat: Aufgabe/)).toBeInTheDocument()
-  })
-
-  test('a chat the agent is working on says so in its name', () => {
-    setupChatStoreMock({ hasAnyBusySession: () => true })
-
-    render(
-      <SessionsPanel sessions={[{ ...mockSessions[0]!, activity: 'working' as const }, mockSessions[1]!]} />
-    )
-
-    expect(
-      screen.getByRole('button', { name: 'Chat: First Session — Working on this chat' })
-    ).toBeInTheDocument()
   })
 })

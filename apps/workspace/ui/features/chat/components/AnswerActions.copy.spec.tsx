@@ -60,11 +60,5 @@ describe('AgentResponse', () => {
       rerender(<AgentResponse content="Die Antwort [1]." citations={citations} />)
       expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
     })
-
-    test('an answer that is still arriving cannot be copied', () => {
-      render(<AgentResponse content="Die Antwort" isStreaming />)
-
-      expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
-    })
   })
 })

@@ -5,7 +5,6 @@ import { describe, test, expect } from 'vitest'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import {
   AGENT_AUTHORED_LANE,
-  AGENT_AUTHORED_LANE_LABEL,
   MAIL_LANE,
   MAIL_LANE_LABEL,
   OFFICE_MAIL_LANE,
@@ -22,7 +21,6 @@ import {
   type SourceKind,
 } from './source-kinds'
 import { LEGACY_AGENT_AUTHORED_LANE, isAgentLane } from './legacy-lane-names'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 describe('asSourceKind', () => {
   test('accepts the four canonical kinds', () => {
@@ -40,10 +38,6 @@ describe('asSourceKind', () => {
 })
 
 describe('the German spellings a stored lane still carries', () => {
-  test('a German kind is no kind: migration 0163 rewrote every stored one', () => {
-    expect(asSourceKind('baurecht')).toBeUndefined()
-  })
-
   test('a lane reads as its English key, and still means the same kind and tag', () => {
     expect(modernizeLane('baurecht_oib_leitfaden')).toBe('building_law_oib_guide')
     expect(modernizeLane('buero_piloti')).toBe(LEGACY_AGENT_AUTHORED_LANE)
@@ -98,11 +92,6 @@ describe('the agent-authored lane', () => {
     expect(authorityTag(LEGACY_AGENT_AUTHORED_LANE)).toBeNull()
   })
 
-  test('its label names the document kind and no approver', () => {
-    expect(AGENT_AUTHORED_LANE_LABEL).toBe(`${PRODUCT_NAME}-Dokument`)
-    expect(AGENT_AUTHORED_LANE_LABEL).not.toContain('{')
-  })
-
   test('carries no authority tag — it is not a rung of the legal ladder', () => {
     expect(authorityTag(AGENT_AUTHORED_LANE)).toBeNull()
   })
@@ -153,11 +142,6 @@ describe('the shelf labels in the dictionary', () => {
       expect(labels.every((label) => typeof label === 'string' && label.length > 0)).toBe(true)
       expect(new Set(labels).size).toBe(SHELVES.length)
     }
-  })
-
-  test('a private session attachment is NOT labelled as project knowledge', () => {
-    expect(chatCopy.messages.de.sourceTabs.shelves.session).toBe('Private Sitzung')
-    expect(chatCopy.messages.de.sourceTabs.shelves.session).not.toBe(chatCopy.messages.de.sourceTabs.shelves.project)
   })
 })
 

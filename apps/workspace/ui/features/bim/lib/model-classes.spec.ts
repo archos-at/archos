@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { classmates, isolationOf, namedClass } from './model-classes'
 import type { BimViewerElement } from './model-index'

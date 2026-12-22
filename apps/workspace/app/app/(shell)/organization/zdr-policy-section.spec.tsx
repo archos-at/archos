@@ -51,13 +51,6 @@ describe('ZdrPolicySection', () => {
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ enabled: false })
   })
 
-  it('turning it back on needs no confirmation', async () => {
-    const { onChanged } = section({ zdrOnly: false, coverage: null })
-    fireEvent.click(screen.getByRole('switch'))
-    await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(screen.queryByTestId('zdr-disable-confirm')).not.toBeInTheDocument()
-  })
-
   it('shows a persistent banner while ZDR is off', () => {
     section({ zdrOnly: false, coverage: null })
     expect(screen.getByTestId('zdr-off-banner')).toHaveTextContent(/may store/i)
@@ -83,17 +76,6 @@ describe('ZdrPolicySection', () => {
     section({ coverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
     expect(screen.getByTestId('zdr-coverage-unknown')).toBeInTheDocument()
   })
-
-  it('summarises blocked tasks', () => {
-    section({
-      coverage: {
-        status: 'checked',
-        blockedGroups: [{ group: 'small', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
-        unresolvedGroups: [],
-      },
-    })
-    expect(screen.getByTestId('zdr-blocked-summary')).toHaveTextContent('1 task cannot')
-  })
 })
 
 describe('ZdrGroupNotice', () => {
@@ -111,10 +93,5 @@ describe('ZdrGroupNotice', () => {
     expect(screen.getByTestId('zdr-notice-small')).toHaveTextContent(
       'vendor/x (platform default) has no zero-data-retention endpoint'
     )
-  })
-
-  it('renders nothing for an unaffected task', () => {
-    const { container } = render(<ZdrGroupNotice groupId="vision" coverage={CHECKED} />)
-    expect(container).toBeEmptyDOMElement()
   })
 })

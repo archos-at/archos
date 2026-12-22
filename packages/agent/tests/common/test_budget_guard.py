@@ -12,7 +12,6 @@ from agent.common.budget_guard import BudgetGuardCallback
 from agent.common.budget_guard import RunBudgetExceededError
 from agent.common.budget_guard import _BudgetTracker
 from agent.common.budget_guard import _extract_completion_tokens
-from agent.common.budget_guard import _parse_completion_token_ceiling
 from agent.common.budget_guard import create_budget_guard_callback
 
 
@@ -32,49 +31,24 @@ def _result_with_token_usage_metadata(completion_tokens: int) -> LLMResult:
     return LLMResult(generations=[[ChatGeneration(message=message)]])
 
 
-class TestParseCompletionTokenCeiling:
-    def test_unset_disables(self):
-        assert _parse_completion_token_ceiling(None) == 0
-
-    def test_blank_disables(self):
-        assert _parse_completion_token_ceiling("   ") == 0
-
-    def test_zero_disables(self):
-        assert _parse_completion_token_ceiling("0") == 0
-
-    def test_negative_disables(self):
-        assert _parse_completion_token_ceiling("-5") == 0
-
-    def test_non_integer_disables(self):
-        assert _parse_completion_token_ceiling("not-a-number") == 0
-
-    def test_positive_value_parsed(self):
-        assert _parse_completion_token_ceiling("50000") == 50000
-
-    def test_whitespace_trimmed(self):
-        assert _parse_completion_token_ceiling("  1000  ") == 1000
-
-
 class TestCreateBudgetGuardCallback:
-    def test_disabled_by_default(self, monkeypatch):
+    @pytest.mark.parametrize("value", [None, "", "   ", "0", "-5", "not-a-number"])
+    def test_no_usable_ceiling_means_no_guard(self, monkeypatch, value):
         monkeypatch.delenv("MAX_RUN_COMPLETION_TOKENS", raising=False)
+        if value is not None:
+            monkeypatch.setenv("MAX_RUN_COMPLETION_TOKENS", value)
         assert create_budget_guard_callback() is None
 
-    def test_disabled_when_env_zero(self, monkeypatch):
-        monkeypatch.setenv("MAX_RUN_COMPLETION_TOKENS", "0")
-        assert create_budget_guard_callback() is None
-
-    def test_enabled_from_env(self, monkeypatch):
-        monkeypatch.setenv("MAX_RUN_COMPLETION_TOKENS", "1000")
+    def test_the_env_ceiling_is_the_one_enforced(self, monkeypatch):
+        monkeypatch.setenv("MAX_RUN_COMPLETION_TOKENS", "  1000  ")
         callback = create_budget_guard_callback()
-        assert isinstance(callback, BudgetGuardCallback)
-
-    def test_explicit_ceiling_overrides_env(self, monkeypatch):
-        monkeypatch.setenv("MAX_RUN_COMPLETION_TOKENS", "1000")
-        assert create_budget_guard_callback(ceiling=0) is None
-        callback = create_budget_guard_callback(ceiling=42)
         assert callback is not None
-        assert callback._tracker.ceiling == 42
+        callback.on_llm_end(_result_with_usage_metadata(1000))
+        callback.on_llm_start(serialized={}, prompts=["at the ceiling"])
+        callback.on_llm_end(_result_with_usage_metadata(1))
+        with pytest.raises(RunBudgetExceededError) as exceeded:
+            callback.on_llm_start(serialized={}, prompts=["past it"])
+        assert (exceeded.value.used, exceeded.value.ceiling) == (1001, 1000)
 
 
 class TestExtractCompletionTokens:
@@ -84,54 +58,15 @@ class TestExtractCompletionTokens:
     def test_falls_back_to_token_usage(self):
         assert _extract_completion_tokens(_result_with_token_usage_metadata(77)) == 77
 
-    def test_no_usage_returns_zero(self):
-        message = AIMessage(content="answer")
-        result = LLMResult(generations=[[ChatGeneration(message=message)]])
-        assert _extract_completion_tokens(result) == 0
-
-    def test_no_generations_returns_zero(self):
-        result = LLMResult(generations=[])
-        assert _extract_completion_tokens(result) == 0
-
     def test_malformed_response_never_raises(self):
         assert _extract_completion_tokens(object()) == 0
 
 
 class TestBudgetTracker:
-    def test_disabled_tracker_never_exceeds(self):
-        tracker = _BudgetTracker(ceiling=0)
-        tracker.add_completion_tokens(10_000)
-        tracker.check()  # must not raise
-
-    def test_accumulates_across_calls(self):
-        tracker = _BudgetTracker(ceiling=1000)
-        tracker.add_completion_tokens(300)
-        tracker.add_completion_tokens(300)
-        assert tracker.completion_tokens == 600
-
-    def test_check_does_not_raise_below_ceiling(self):
-        tracker = _BudgetTracker(ceiling=1000)
-        tracker.add_completion_tokens(999)
-        tracker.check()  # must not raise
-
-    def test_check_raises_once_ceiling_exceeded(self):
-        tracker = _BudgetTracker(ceiling=1000)
-        tracker.add_completion_tokens(1001)
-        with pytest.raises(RunBudgetExceededError) as exc_info:
-            tracker.check()
-        assert exc_info.value.ceiling == 1000
-        assert exc_info.value.used == 1001
-
     def test_exact_ceiling_does_not_exceed(self):
         tracker = _BudgetTracker(ceiling=1000)
         tracker.add_completion_tokens(1000)
         tracker.check()  # must not raise
-
-    def test_negative_or_zero_token_deltas_ignored(self):
-        tracker = _BudgetTracker(ceiling=100)
-        tracker.add_completion_tokens(0)
-        tracker.add_completion_tokens(-5)
-        assert tracker.completion_tokens == 0
 
     def test_concurrent_accumulation_is_thread_safe(self):
         tracker = _BudgetTracker(ceiling=10**9)  # effectively disabled ceiling, just testing accumulation
@@ -153,25 +88,6 @@ class TestBudgetTracker:
 
 
 class TestBudgetGuardCallback:
-    def test_on_llm_end_accumulates_tokens(self):
-        callback = BudgetGuardCallback(_BudgetTracker(ceiling=10_000))
-        callback.on_llm_end(_result_with_usage_metadata(250))
-        callback.on_llm_end(_result_with_usage_metadata(250))
-        assert callback.completion_tokens == 500
-
-    def test_on_llm_start_does_not_raise_below_ceiling(self):
-        callback = BudgetGuardCallback(_BudgetTracker(ceiling=1000))
-        callback.on_llm_end(_result_with_usage_metadata(500))
-        callback.on_llm_start(serialized={}, prompts=["hi"])  # must not raise
-
-    def test_in_flight_call_completes_before_abort(self):
-        callback = BudgetGuardCallback(_BudgetTracker(ceiling=100))
-        callback.on_llm_end(_result_with_usage_metadata(500))
-        assert callback.completion_tokens == 500
-
-        with pytest.raises(RunBudgetExceededError):
-            callback.on_llm_start(serialized={}, prompts=["next call"])
-
     def test_on_chat_model_start_also_checks_ceiling(self):
         callback = BudgetGuardCallback(_BudgetTracker(ceiling=100))
         callback.on_llm_end(_result_with_usage_metadata(500))

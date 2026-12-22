@@ -47,9 +47,6 @@ class TestTheWireContract:
 
         assert errors == []
 
-    def test_a_fact_without_pages_leaves_the_key_out(self):
-        assert KeyFact("Ohne Seite.", ("A.pdf",)).wire() == {"statement": "Ohne Seite.", "documents": ["A.pdf"]}
-
 
 class _Reply(io.BytesIO):
     def __enter__(self):

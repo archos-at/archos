@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../ci/country_tokens.json, bff/skills/country-tokens.generated.ts
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'

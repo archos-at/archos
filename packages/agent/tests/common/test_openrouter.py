@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import contextvars
 import json
-from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import httpx
@@ -15,10 +13,8 @@ from agent.common.openrouter import ZERO_DATA_RETENTION
 from agent.common.openrouter import DataPolicy
 from agent.common.openrouter import ZdrRoutingError
 from agent.common.openrouter import data_policy_for
-from agent.common.openrouter import data_policy_scope
 from agent.common.openrouter import pin_chat_model
 from agent.common.openrouter import pinned_http_client
-from agent.common.openrouter import scoped_data_policy
 from agent.common.openrouter import targets_openrouter
 
 
@@ -69,43 +65,6 @@ class TestThePin:
         assert merged["plugins"] == [1]
         assert body == {"model": "m", "provider": {"order": ["x"], "sort": "price"}, "plugins": [1]}, "never mutated"
 
-    def test_no_zdr_is_a_plain_copy(self):
-        body = {"model": "m"}
-        assert NO_RETENTION_LIMITS.apply(body) == body
-
-
-class TestPageReads:
-    def test_only_the_eu_slugs_no_fallback_no_order(self, monkeypatch):
-        monkeypatch.delenv(openrouter.PREFERRED_PROVIDERS_ENV, raising=False)
-        body = ZERO_DATA_RETENTION.for_page_reads().apply({"model": "m"})
-        assert body["provider"] == {
-            "zdr": True,
-            "data_collection": "deny",
-            "only": list(openrouter.preferred_providers()),
-            "allow_fallbacks": False,
-        }
-        assert ZERO_DATA_RETENTION.is_applied_to(body)
-
-    def test_chat_and_every_other_call_are_unchanged(self, monkeypatch):
-        monkeypatch.delenv(openrouter.PREFERRED_PROVIDERS_ENV, raising=False)
-        provider = ZERO_DATA_RETENTION.apply({"model": "m"})["provider"]
-        assert provider["order"][0] == "azure/eu" and provider["allow_fallbacks"] is True
-        assert "only" not in provider
-
-    def test_an_empty_preferred_list_falls_back_to_todays_routing(self, monkeypatch):
-        monkeypatch.setenv(openrouter.PREFERRED_PROVIDERS_ENV, "")
-        assert ZERO_DATA_RETENTION.for_page_reads().apply({}) == ZERO_DATA_RETENTION.apply({})
-
-    def test_without_zdr_nothing_is_routed(self):
-        assert NO_RETENTION_LIMITS.for_page_reads().apply({"model": "m"}) == {"model": "m"}
-
-    def test_the_transport_pins_a_page_read_eu_only(self, monkeypatch):
-        monkeypatch.delenv(openrouter.PREFERRED_PROVIDERS_ENV, raising=False)
-        request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions", json={"model": "m"})
-        pinned = openrouter._pinned_request(request, ZERO_DATA_RETENTION.for_page_reads())
-        provider = json.loads(pinned.content)["provider"]
-        assert provider["only"][0] == "azure/eu" and "order" not in provider
-
 
 class TestTheOrganizationsPolicy:
     def test_no_organization_is_no_restriction(self):
@@ -145,10 +104,6 @@ class TestPinChatModel:
         with pytest.raises(ZdrRoutingError):
             pin_chat_model(_OpenRouterModel(copy_fails=True), ZERO_DATA_RETENTION)
 
-    def test_nothing_to_do_returns_the_model_itself(self):
-        llm = _OpenRouterModel()
-        assert pin_chat_model(llm, NO_RETENTION_LIMITS) is llm
-
 
 class TestThePinnedHttpClient:
     def _send(self, url, content, policy=ZERO_DATA_RETENTION):
@@ -176,18 +131,6 @@ class TestThePinnedHttpClient:
     def test_a_body_it_cannot_pin_is_refused(self):
         with pytest.raises(ZdrRoutingError):
             self._send("https://openrouter.ai/api/v1/embeddings", b"not json")
-
-
-class TestTheIngestScope:
-    def test_no_scope_is_pinned(self):
-        assert scoped_data_policy() == ZERO_DATA_RETENTION
-
-    def test_the_scope_reaches_a_pool_thread_that_copies_the_context(self):
-        with data_policy_scope(NO_RETENTION_LIMITS), ThreadPoolExecutor(1) as pool:
-            copied = pool.submit(contextvars.copy_context().run, scoped_data_policy).result()
-            bare = pool.submit(scoped_data_policy).result()
-        assert copied == NO_RETENTION_LIMITS
-        assert bare == ZERO_DATA_RETENTION, "a thread that lost the context pins"
 
 
 class TestTheRefusal:

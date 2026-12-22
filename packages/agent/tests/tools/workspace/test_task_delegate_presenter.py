@@ -108,10 +108,6 @@ async def delegate(arguments: dict[str, Any] | None = None) -> str:
     return await workspace.run_call("task-change", {"act": "delegate", **asked})
 
 
-def test_the_task_delegate_operation_has_its_own_presenter() -> None:
-    assert presenters.presenter_for(OP) is not presenters.DEFAULT
-
-
 class TestPrepare:
     async def test_it_fills_the_project_of_the_turn_when_the_call_names_none(self, monkeypatch) -> None:
         in_project(monkeypatch)

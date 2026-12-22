@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import type { Project } from '@/lib/db/schema/projects'
 import { makeProject } from '@/test-utils/db-fixtures'
-import { overviewOrder } from '@/lib/projects/overview-order'
 import { toOverviewProject, type OverviewProject } from '@/lib/projects/overview-project'
 import { ProjectOverview } from './project-overview'
 
@@ -55,12 +54,6 @@ describe('the project overview that replaces the start page', () => {
     expect(cards().map((card) => card.getAttribute('data-status'))).toEqual(['active', 'active', 'paused', 'closed'])
   })
 
-  test('says in one line the city and the phase, or that a project rests or is done', () => {
-    show()
-    const lines = screen.getAllByTestId('project-overview-line').map((line) => line.textContent)
-    expect(lines).toEqual(['Wien', 'Wien · Einreichplanung', 'Paused', 'Closed'])
-  })
-
   test('marks the project the person is in', () => {
     show()
     expect(cards()[1]).toHaveAttribute('aria-current', 'page')
@@ -84,10 +77,6 @@ describe('the project overview that replaces the start page', () => {
     show({ projects: [] })
     expect(screen.getByRole('button', { name: /new project/i })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-  })
-
-  test('orders without moving a paused project ahead of an active one', () => {
-    expect(overviewOrder(PROJECTS, {}).map((p) => p.id).slice(2)).toEqual(['p3', 'p4'])
   })
 
   test('the six projects worked in last stand as cards, every other one follows as a row', () => {

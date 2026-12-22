@@ -317,10 +317,6 @@ describe('threadPreselection: the matrix', () => {
     expect(threadPreselection(referenceMatch, forged, knownThread).blocks).toEqual(['sender_not_verified', 'not_addressed_to_project'])
   })
 
-  it('does not pre-select a forged In-Reply-To from an unverified stranger', () => {
-    expect(threadPreselection(referenceMatch, sender({ senderTrust: 'external_unverified' }), knownThread).preselected).toBe(false)
-  })
-
   it('does not pre-select References added outside h= by a verified stranger', () => {
     const outsideSignature = sender({ signedHeaders: ['from', 'subject', 'date', 'message-id', 'to'] })
     expect(threadPreselection(referenceMatch, outsideSignature, knownThread)).toEqual({

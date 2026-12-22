@@ -27,6 +27,22 @@ export function productionSources(root: string = process.cwd()): string[] {
     .sort()
 }
 
+const texts = new Map<string, string>()
+
+function textOf(path: string): string {
+  const text = texts.get(path) ?? readFileSync(path, 'utf8')
+  texts.set(path, text)
+  return text
+}
+
+// Parsing every source costs a guard 5 to 15 s of CPU (measured 2026-12-22).
+export function sourcesNaming(words: readonly string[], root: string = process.cwd()): string[] {
+  return productionSources(root).filter((file) => {
+    const text = textOf(join(root, file))
+    return words.some((word) => text.includes(word))
+  })
+}
+
 export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {
   visit(node)
   ts.forEachChild(node, (child) => walk(child, visit))

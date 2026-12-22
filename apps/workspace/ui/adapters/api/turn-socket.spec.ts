@@ -339,26 +339,27 @@ describe('optional fields, by what the hello accepts', () => {
     expect(latest().sent).toEqual([bareStop])
   })
 
-  describe('the PostHog session id on a question', () => {
-    const question = {
-      type: 'user_message',
-      conversation_id: 'conv_1',
-      message_id: 'm1',
-      text: 'Welche Höhe gilt?',
-      posthog_session_id: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70',
-    } as const
-    const { posthog_session_id: _session, ...bareQuestion } = question
+  describe.each<[string, Record<string, unknown>, string[]]>([
+    ['the PostHog session id', { posthog_session_id: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' }, ['posthog_session_id']],
+    ['an element of a model', { focus_element: { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' } }, ['focus_element']],
+    ['a passage of a text', { focus_passage: { text: '§ 3 Abs. 2' } }, ['focus_passage']],
+    ['the wake fields a job sends', { trigger: { kind: 'thread_mention', event_id: 'r-1', annotation_id: 'a-1' }, if_idle: true }, ['trigger', 'if_idle']],
+    ['the frontend tools a page declares (ADR-0144)', { client_tools: ['show_in_viewer'] }, ['client_tools']],
+    ['the plan beside the chat, with its file name', { beside_document_id: 'doc-og', beside_file_name: 'Grundriss_OG.pdf' }, ['beside_document_id']],
+  ])('an optional part of a question: %s', (_what, fields, accepted) => {
+    const bareQuestion = { type: 'user_message', conversation_id: 'conv_1', message_id: 'm1', text: 'Was heißt das?' } as const
+    const question = { ...bareQuestion, ...fields } as ClientMessage
 
     it('goes to a server whose hello names it', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.posthog_session_id'] } })
+      latest().receive({ ...HELLO, value: { build: 'new', accepts: accepted.map((field) => `user_message.${field}`) } })
       socket.send(question)
       expect(latest().sent).toEqual([question])
     })
 
-    it('is left out for a server whose hello does not, and the question still goes', async () => {
+    it('is left out for an older server, and the question still goes', async () => {
       const { socket } = setup()
       await socket.connect()
       latest().greet()
@@ -418,31 +419,6 @@ describe('optional fields, by what the hello accepts', () => {
     })
   })
 
-  describe.each([
-    ['an element of a model', 'focus_element', { global_id: '2O2Fr$t4X7Zf8NOew3FLOH', name: 'Tür T03', ifc_class: 'IfcDoor', storey: 'EG' }],
-    ['a passage of a text', 'focus_passage', { text: '§ 3 Abs. 2' }],
-  ] as const)('a question about %s', (_what, field, place) => {
-    const bareQuestion = { type: 'user_message', conversation_id: 'conv_1', message_id: 'm3', text: 'Was heißt das?' } as const
-    const question = { ...bareQuestion, [field]: place } as ClientMessage
-
-    it('goes to a server whose hello names it', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: [`user_message.${field}`] } })
-      socket.send(question)
-      expect(latest().sent).toEqual([question])
-    })
-
-    it('is left out for an older server, and the question still goes', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().greet()
-      socket.send(question)
-      expect(latest().sent).toEqual([bareQuestion])
-    })
-  })
-
   describe('a note for the running turn (steer)', () => {
     const note = { type: 'steer', conversation_id: 'conv_1', turn_id: 't1', steer_id: 's1', text: 'die Treppe' } as const
 
@@ -486,63 +462,6 @@ describe('optional fields, by what the hello accepts', () => {
     })
   })
 
-  describe('the wake fields a job sends (trigger, if_idle)', () => {
-    const woken = {
-      type: 'user_message',
-      conversation_id: 'conv_1',
-      message_id: 'w1',
-      text: '@Agent?',
-      trigger: { kind: 'thread_mention', event_id: 'r-1', annotation_id: 'a-1' },
-      if_idle: true,
-    } as const
-    const { trigger: _trigger, if_idle: _idle, ...bareQuestion } = woken
-
-    it('go to a server whose hello names them', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.trigger', 'user_message.if_idle'] } })
-      socket.send(woken)
-      expect(latest().sent).toEqual([woken])
-    })
-
-    it('are left out for an older server', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().greet()
-      socket.send(woken)
-      expect(latest().sent).toEqual([bareQuestion])
-    })
-  })
-
-  describe('the frontend tools a page declares (client_tools, ADR-0144)', () => {
-    const question = {
-      type: 'user_message' as const,
-      conversation_id: 'conv_1',
-      message_id: 'q1',
-      text: 'Wo steht das?',
-      client_tools: ['show_in_viewer'],
-    }
-    const { client_tools: _tools, ...bareQuestion } = question
-
-    it('go to a server whose hello names them', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.client_tools'] } })
-      socket.send(question)
-      expect(latest().sent).toEqual([question])
-    })
-
-    it('are left out for an older server, which answers with no viewer actions', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().greet()
-      socket.send(question)
-      expect(latest().sent).toEqual([bareQuestion])
-    })
-  })
-
   describe('the part of an answer a question is about (answer_excerpt)', () => {
     const question = {
       type: 'user_message' as const,
@@ -570,35 +489,6 @@ describe('optional fields, by what the hello accepts', () => {
       expect(latest().sent).toEqual([
         { ...bareQuestion, text: '> höchstens 40 m\n> je Geschoß\n\nWoher kommt das?' },
       ])
-    })
-  })
-
-  describe('the plan beside the chat (beside_document_id)', () => {
-    const question = {
-      type: 'user_message' as const,
-      conversation_id: 'conv_1',
-      message_id: 'q1',
-      text: 'Und die Türen hier?',
-      beside_document_id: 'doc-og',
-      beside_file_name: 'Grundriss_OG.pdf',
-    }
-    const { beside_document_id: _id, beside_file_name: _name, ...bareQuestion } = question
-
-    it('goes with its file name to a server whose hello names it', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().open()
-      latest().receive({ ...HELLO, value: { build: 'new', accepts: ['user_message.beside_document_id'] } })
-      socket.send(question)
-      expect(latest().sent).toEqual([question])
-    })
-
-    it('is left out, file name and all, for an older server, and the question still goes', async () => {
-      const { socket } = setup()
-      await socket.connect()
-      latest().greet()
-      socket.send(question)
-      expect(latest().sent).toEqual([bareQuestion])
     })
   })
 

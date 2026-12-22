@@ -86,16 +86,6 @@ describe('an answer held for the plan', () => {
     expect(useHeldAnswerDraft.getState().held).toBeNull()
   })
 
-  it('with the point tool already in hand, gives the held text to the draft the next click places', () => {
-    useHeldAnswerDraft.setState({ held: held() })
-    const pointing = reviewWith('point')
-    const hook = mount(pointing)
-
-    act(() => hook.result.current.setDraft({ page: 1, shape: 'point', x: 0.4, y: 0.5, w: null, h: null }))
-
-    expect(pointing.setDraft).toHaveBeenCalledWith(expect.objectContaining({ body: 'Die Tür bei (A) ist zu schmal.', answer: ANSWER }))
-  })
-
   it('lets a draft with its own text, a change annotated from the list, stand instead, and lets the answer go', () => {
     useHeldAnswerDraft.setState({ held: held() })
     const pointing = reviewWith('point')

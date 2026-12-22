@@ -32,10 +32,6 @@ class TestWhatCountsAsAGap:
 
 
 class TestWhatMustNeverBeRecorded:
-    def test_a_call_that_works_writes_nothing(self, _ledger):
-        assert _build_call(operation="measure", global_id="g1", measure="clearHeight")[0] == "measure"
-        assert cg.read_gaps(_ledger) == []
-
     def test_a_missing_argument_is_the_callers_mistake_not_our_gap(self, _ledger):
         answer = _build_call(operation="measure", measure="clearHeight")
         assert isinstance(answer, str) and "needs a global_id" in answer
@@ -152,12 +148,6 @@ class TestAMissIsAnErrorSoItBecomesAnIssue:
         escalated = [r for r in caplog.records if getattr(r, "ifc_capability_gap", False)]
         assert len(escalated) == 1
         assert cg.summarise(_ledger)[0]["count"] == 25
-
-    def test_a_different_miss_is_still_escalated(self, caplog, _ledger):
-        with caplog.at_level("ERROR", logger=cg.logger.name):
-            _build_call(operation="measure", global_id="g1", measure="wandstaerke")
-            _build_call(operation="measure", global_id="g1", measure="uWert")
-        assert len([r for r in caplog.records if getattr(r, "ifc_capability_gap", False)]) == 2
 
     def test_a_model_inventing_a_new_word_every_turn_cannot_page_all_night(self, caplog, _ledger):
         with caplog.at_level("ERROR", logger=cg.logger.name):

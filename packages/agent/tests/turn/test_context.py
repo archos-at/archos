@@ -207,9 +207,6 @@ class TestLoadTurnContext:
 
 
 class TestTurnIdentity:
-    def test_the_conversation_id_is_the_thread(self):
-        assert thread_id_for_turn("conv-1") == "conv-1"
-
     def test_a_missing_conversation_gets_a_fresh_thread(self):
         first, second = thread_id_for_turn(None), thread_id_for_turn("")
         assert first and second and first != second

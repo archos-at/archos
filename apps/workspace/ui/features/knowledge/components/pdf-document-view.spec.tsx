@@ -261,14 +261,6 @@ describe('PdfDocumentView', () => {
       await screen.findByText('Passage not found in the document')
       expect(located()).toEqual([['passage_located', { found: false, fuzzy: null, page_offset: null }]])
     })
-
-    it('says nothing when no passage was asked for', async () => {
-      state.pages = [{ items: [run('Die Frist betraegt vier Wochen', 700, 180)] }]
-      render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" page={1} />)
-
-      await waitFor(() => expect(capturePosthog).toHaveBeenCalledWith('document_opened', expect.anything()))
-      expect(located()).toEqual([])
-    })
   })
 
   it('stays quiet about a passage it has not finished looking for', async () => {

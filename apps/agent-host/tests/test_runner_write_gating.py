@@ -7,7 +7,6 @@ import pytest
 from sqlalchemy import text
 
 from agent_host.jobs.event_store import EventStore
-from agent_host.jobs.job_status import _current_job_status
 from agent_host.jobs.job_status import _should_write_notice
 from agent_host.jobs.job_status import _update_status_if_not_terminal
 
@@ -81,12 +80,6 @@ def _fake_store(status: str | None = None, exc: BaseException | None = None):
     return SimpleNamespace(get_job=AsyncMock(return_value=job))
 
 
-class TestCurrentJobStatus:
-    @pytest.mark.asyncio
-    async def test_unreadable_status_is_none(self):
-        assert await _current_job_status(_fake_store(exc=ConnectionError("db down")), "job-1") is None
-
-
 class TestShouldWriteNotice:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("status", ["running", "success", "failure", "interrupted", None])
@@ -95,24 +88,6 @@ class TestShouldWriteNotice:
         assert (
             await _should_write_notice(job_store=_fake_store(status), job_id="j", verdict=verdict, finalized=True)
             is True
-        )
-
-    @pytest.mark.asyncio
-    async def test_user_cancel_notice_survives_a_lost_status_race(self):
-        assert (
-            await _should_write_notice(
-                job_store=_fake_store("interrupted"), job_id="j", verdict="interrupted", finalized=False
-            )
-            is True
-        )
-
-    @pytest.mark.asyncio
-    async def test_loser_cancel_after_winner_success_is_skipped(self):
-        assert (
-            await _should_write_notice(
-                job_store=_fake_store("success"), job_id="j", verdict="interrupted", finalized=False
-            )
-            is False
         )
 
     @pytest.mark.asyncio

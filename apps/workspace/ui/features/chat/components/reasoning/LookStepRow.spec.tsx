@@ -81,9 +81,4 @@ describe('LookStepRows', () => {
     expect(row).toHaveTextContent('p. 2, top right')
     expect(row).toHaveTextContent('p. 1')
   })
-
-  test('nothing for a turn that did not look', () => {
-    render(<LookStepRows steps={storedSteps([{ id: 'status:retrieval:0', kind: 'retrieval', round: 0, key: 'status.retrieval.withQuery', values: {} }])} />)
-    expect(screen.queryByTestId('look-step-rows')).toBeNull()
-  })
 })

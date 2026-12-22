@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../tests/fixtures/derivation/retrieval_ledger_wire.json
 import { describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'

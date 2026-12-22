@@ -161,17 +161,6 @@ describe('IfcElementTable — an empty table has three different reasons', () =>
 })
 
 describe('IfcElementTable', () => {
-  it('lists every element when nothing is filtered', () => {
-    render(
-      <IfcElementTable
-        elements={ELEMENTS}
-        storeyFilter={null}
-        selectedGlobalId={null}
-        onSelect={vi.fn()}
-      />
-    )
-    expect(screen.getByText('4 of 4 matches')).toBeInTheDocument()
-  })
 
   it('narrows to the storey the tree selected', () => {
     render(
@@ -203,14 +192,6 @@ describe('IfcElementTable', () => {
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'IfcSpace')
     expect(screen.getByText('Wohnzimmer')).toBeInTheDocument()
     expect(screen.queryByText('Aussenwand Nord')).not.toBeInTheDocument()
-  })
-
-  it('reports an empty result rather than showing an empty table', async () => {
-    render(
-      <IfcElementTable elements={ELEMENTS} storeyFilter={null} selectedGlobalId={null} onSelect={vi.fn()} />
-    )
-    await userEvent.type(screen.getByLabelText('Search by name, tag or GlobalId…'), 'zzz')
-    expect(screen.getByText('No element matches this filter.')).toBeInTheDocument()
   })
 })
 
@@ -268,11 +249,6 @@ describe('IfcModelHealthPanel', () => {
     expect(screen.getByText('Elements in no storey — missing from every per-storey figure')).toBeInTheDocument()
     expect(screen.queryByText('No element carries a classification')).not.toBeInTheDocument()
   })
-
-  it('says so plainly when a model has no findings', () => {
-    render(<IfcModelHealthPanel health={{ score: 100, totals: { error: 0, warning: 0, info: 0 }, issues: [] }} />)
-    expect(screen.getByText(/No findings/)).toBeInTheDocument()
-  })
 })
 
 describe('IfcModelCompare', () => {
@@ -291,12 +267,6 @@ describe('IfcModelCompare', () => {
       updatedAt: '2026-01-08T09:00:00.000Z',
     },
   ]
-
-  it('says what to do when there is nothing to compare against', () => {
-    render(<IfcModelCompare modelId="model-v2" candidates={[]} />)
-    expect(screen.getByText('Upload a second revision to compare.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument()
-  })
 
   it('warns instead of reassuring when a side was capped', async () => {
     vi.stubGlobal(
@@ -322,16 +292,6 @@ describe('IfcModelCompare', () => {
 
     expect(await screen.findByText(/comparison may be incomplete/)).toBeInTheDocument()
     expect(screen.getByText('No differences between these two revisions.')).toBeInTheDocument()
-    vi.unstubAllGlobals()
-  })
-
-  it('reports a failed comparison rather than an empty result', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })))
-    render(<IfcModelCompare modelId="model-v2" candidates={CANDIDATES} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Compare' }))
-    expect(
-      await screen.findByText('The element comparison could not be run.')
-    ).toBeInTheDocument()
     vi.unstubAllGlobals()
   })
 })

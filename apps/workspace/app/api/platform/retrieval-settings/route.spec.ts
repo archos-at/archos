@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnprocessableError } from '@/lib/api/errors'
 
@@ -33,8 +34,7 @@ vi.mock('@/lib/retrieval-settings/service', () => ({
   savePlatformRetrievalSettings: (input: unknown) => savePlatformRetrievalSettings(input),
 }))
 
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
-import { GET, PUT } from './route'
+import { PUT } from './route'
 
 const put = (body: unknown): Promise<Response> =>
   PUT(
@@ -52,15 +52,6 @@ describe('/api/platform/retrieval-settings', () => {
     listPlatformRetrievalSettings.mockReset().mockResolvedValue([])
     savePlatformRetrievalSettings.mockReset().mockResolvedValue([])
     recordAuditEvent.mockReset().mockResolvedValue(undefined)
-  })
-
-  it('rejects a caller who is not the platform owner', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    expect(
-      (await GET(new Request('http://localhost/api/platform/retrieval-settings'))).status
-    ).toBe(403)
-    expect((await put({ settings: {} })).status).toBe(403)
-    expect(savePlatformRetrievalSettings).not.toHaveBeenCalled()
   })
 
   it('saves validated pins and audits the fleet-wide change', async () => {

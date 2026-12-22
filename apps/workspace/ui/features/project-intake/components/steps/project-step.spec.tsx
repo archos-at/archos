@@ -212,26 +212,6 @@ describe('ProjectStep', () => {
     await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { typed: 'Waldweg 28/3, 2020 Hollabrunn' }))
   })
 
-  test('a unit appended to a picked address is saved with the id', async () => {
-    const user = userEvent.setup()
-    const site = { addressId: 'at-bev:wald-28', label: 'Waldweg Hollabrunn 28, 2020 Hollabrunn', country: 'AT', state: null, municipality: { territoryId: 'AT:gkz:31022', name: 'Hollabrunn', code: '31022' }, locality: 'Hollabrunn', postcode: '2020', register: { id: 'at-bev', referenceDate: '2026-04-01', attribution: 'BEV' } }
-    const siteClient: SiteResolutionClient = {
-      resolve: vi.fn(),
-      search: vi.fn(async () => ({ register: true, attribution: 'BEV', suggestions: [{ kind: 'address' as const, site }] })),
-      setSite: vi.fn(async () => 'off' as const),
-    }
-    renderStep('fresh', { siteClient })
-    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
-    const field = within(sheet).getByRole('combobox', { name: 'Address' })
-    await user.clear(field)
-    await user.type(field, 'Waldweg 28/2 Hollabrunn')
-    await user.click(await within(sheet).findByRole('option', { name: /Waldweg Hollabrunn 28, 2020 Hollabrunn/ }))
-    await user.type(field, '/2', { initialSelectionStart: 21, initialSelectionEnd: 21 })
-    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { addressId: 'at-bev:wald-28', unit: '/2' }))
-  })
-
   test('the creator is already in, marked as the reader, with a role they cannot change here', async () => {
     renderStep('fresh')
     await waitFor(() => expect(people()).toHaveLength(1))

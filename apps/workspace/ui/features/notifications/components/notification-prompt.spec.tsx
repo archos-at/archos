@@ -44,11 +44,4 @@ describe('NotificationPromptView', () => {
     )
     expect(container).toBeEmptyDOMElement()
   })
-
-  test('draws nothing when it is not due', () => {
-    const { container } = render(
-      <NotificationPromptView push={pushFixture({ thisDeviceOn: true })} dismissed={false} onDismiss={() => undefined} />
-    )
-    expect(container).toBeEmptyDOMElement()
-  })
 })

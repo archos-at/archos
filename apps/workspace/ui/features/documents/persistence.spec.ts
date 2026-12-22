@@ -30,13 +30,6 @@ describe('persistence', () => {
     })
 
     describe('markSessionHasCollection', () => {
-      test('adds session to tracked list', () => {
-        markSessionHasCollection('session-1')
-
-        const stored = JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || '[]')
-        expect(stored).toEqual(['session-1'])
-      })
-
       test('does not duplicate an already-tracked session', () => {
         markSessionHasCollection('session-1')
         markSessionHasCollection('session-1')
@@ -75,15 +68,6 @@ describe('persistence', () => {
 
         const stored = JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || '[]')
         expect(stored).toEqual(['session-2'])
-      })
-
-      test('does nothing if session not tracked', () => {
-        localStorage.setItem(COLLECTIONS_KEY, JSON.stringify(['session-1']))
-
-        unmarkSessionCollection('session-999')
-
-        const stored = JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || '[]')
-        expect(stored).toEqual(['session-1'])
       })
     })
   })

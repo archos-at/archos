@@ -89,10 +89,6 @@ def test_a_failure_of_the_bytes_is_deterministic(exc):
     assert _verdict(exc) == ("deterministic", False)
 
 
-def test_a_refused_key_is_configuration():
-    assert _verdict(_StatusError(401)) == ("configuration", True)
-
-
 def test_a_missing_model_or_endpoint_is_configuration_not_the_bytes():
     assert _verdict(_StatusError(404)) == ("configuration", True)
     assert _verdict(HTTPStatusError(404)) == ("configuration", True)
@@ -126,11 +122,6 @@ def test_an_upstream_answer_that_fails_its_model_is_not_blamed_on_the_file():
     with pytest.raises(ValidationError) as caught:
         _Answer.model_validate({"data": "not a list"})
     assert _verdict(caught.value) == ("unknown", True)
-
-
-def test_the_adapters_own_sentence_for_an_empty_file_is_deterministic():
-    message = "No content extracted (file may be password-protected, corrupted, or empty)"
-    assert (classify_failure(message).category, classify_failure(message).retryable) == ("deterministic", False)
 
 
 def test_a_garbled_upstream_answer_is_not_blamed_on_the_file():

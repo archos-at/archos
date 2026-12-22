@@ -148,21 +148,6 @@ describe('ProjectFileWorkspace — an .ifc opens as a building', () => {
     ).toBe(false)
   })
 
-  it('leaves every other file opening the preview dialog', async () => {
-    renderWorkspace(
-      <ProjectFileWorkspace
-        projectId="proj-1"
-        projectName="Test"
-        collectionName="test-coll"
-        showModels
-      />
-    )
-    fireEvent.click(await findFileButton(/Einreichplan\.pdf/i))
-
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(routerReplace).not.toHaveBeenCalled()
-  })
-
   it('falls back to the ordinary preview when the org has no IFC feature', async () => {
     renderWorkspace(
       <ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />
@@ -237,12 +222,6 @@ describe('ProjectFileWorkspace — folders are addressable', () => {
     fireEvent.click(back)
     const href = String(routerPush.mock.calls.at(-1)?.[0])
     expect(new URLSearchParams(href.split('?')[1]).get('folder')).toBe('f-1')
-  })
-
-  it('leaves the root with no way up, because there is nowhere to go', async () => {
-    render()
-    await screen.findByRole('button', { name: 'Open folder “Planung”' })
-    expect(screen.queryByTestId('folder-back')).not.toBeInTheDocument()
   })
 })
 

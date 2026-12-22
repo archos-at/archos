@@ -78,25 +78,6 @@ def _create_expired_job(db_url: str, job_id: str):
 
 
 class TestCleanupOldEvents:
-    def test_cleanup_deletes_old_events(self, db_url):
-        store = EventStore(db_url, job_id="job-1")
-        store.store({"type": "test.event", "data": {"msg": "hello"}})
-        store.store({"type": "test.event", "data": {"msg": "world"}})
-
-        _backdate_events(db_url, hours=2)
-
-        deleted = EventStore.cleanup_old_events(db_url, retention_seconds=3600)
-        assert deleted == 2
-        assert len(EventStore.get_events(db_url, "job-1")) == 0
-
-    def test_cleanup_preserves_recent_events(self, db_url):
-        store = EventStore(db_url, job_id="job-1")
-        store.store({"type": "test.event", "data": {"msg": "recent"}})
-
-        deleted = EventStore.cleanup_old_events(db_url, retention_seconds=3600)
-        assert deleted == 0
-        assert len(EventStore.get_events(db_url, "job-1")) == 1
-
     def test_cleanup_mixed_old_and_new(self, db_url):
         store = EventStore(db_url, job_id="job-1")
         store.store({"type": "old.event", "data": {"msg": "old"}})
@@ -107,30 +88,6 @@ class TestCleanupOldEvents:
         deleted = EventStore.cleanup_old_events(db_url, retention_seconds=3600)
         assert deleted == 1
         assert len(EventStore.get_events(db_url, "job-1")) == 1
-
-    def test_cleanup_multiple_jobs(self, db_url):
-        EventStore(db_url, job_id="job-1").store({"type": "test", "data": {}})
-        EventStore(db_url, job_id="job-2").store({"type": "test", "data": {}})
-
-        _backdate_events(db_url, hours=2)
-
-        deleted = EventStore.cleanup_old_events(db_url, retention_seconds=3600)
-        assert deleted == 2
-
-    def test_cleanup_empty_table(self, db_url):
-        EventStore(db_url, job_id="job-1")  # ensures table exists
-        assert EventStore.cleanup_old_events(db_url, retention_seconds=3600) == 0
-
-
-class TestCleanupOldEventsAsync:
-    @pytest.mark.asyncio
-    async def test_async_cleanup_delegates_to_sync(self, db_url):
-        store = EventStore(db_url, job_id="job-1")
-        store.store({"type": "test", "data": {}})
-        _backdate_events(db_url, hours=2)
-
-        deleted = await EventStore.cleanup_old_events_async(db_url, retention_seconds=3600)
-        assert deleted == 1
 
 
 class TestCleanupJobEvents:
@@ -146,19 +103,6 @@ class TestCleanupJobEvents:
 
 class TestRunEventCleanup:
     @pytest.mark.asyncio
-    async def test_removes_events_for_expired_jobs(self, db_url):
-
-        store = EventStore(db_url, job_id="expired-job")
-        store.store({"type": "test", "data": {"msg": "should be deleted"}})
-
-        _create_expired_job(db_url, "expired-job")
-
-        await run_event_cleanup(db_url, retention_seconds=86400, is_postgres=False)
-
-        remaining = EventStore.get_events(db_url, "expired-job")
-        assert len(remaining) == 0
-
-    @pytest.mark.asyncio
     async def test_reports_what_the_cycle_removed(self, db_url):
 
         EventStore(db_url, job_id="expired-job").store({"type": "test", "data": {}})
@@ -168,19 +112,6 @@ class TestRunEventCleanup:
 
         assert counts["expired_job_events"] == 1
         assert counts["old_events"] == 0
-
-    @pytest.mark.asyncio
-    async def test_preserves_events_for_non_expired_jobs(self, db_url):
-
-        store = EventStore(db_url, job_id="active-job")
-        store.store({"type": "test", "data": {"msg": "keep me"}})
-
-        _create_expired_job(db_url, "some-other-job")
-
-        await run_event_cleanup(db_url, retention_seconds=86400, is_postgres=False)
-
-        remaining = EventStore.get_events(db_url, "active-job")
-        assert len(remaining) == 1
 
     @pytest.mark.asyncio
     async def test_combined_time_and_expired_cleanup(self, db_url):

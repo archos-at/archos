@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH, personalChatHref, railModeOf } from './rail-mode'
 import { projectModeHref } from './rail-mode-switch'

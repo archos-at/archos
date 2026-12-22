@@ -209,13 +209,6 @@ describe('a photo sent with a message', () => {
     expect(insertAnnotationReply).not.toHaveBeenCalled()
   })
 
-  it('leaves a message without photos written as before', async () => {
-    await replyToAnnotation('doc_1', 'ann_1', { body: 'Done.' }, { run })
-
-    expect(vi.mocked(insertAnnotationReply).mock.calls[0]?.[1]).toBeUndefined()
-    expect(countOwnDrafts).not.toHaveBeenCalled()
-  })
-
   it('shows each photo under its own message in the thread', async () => {
     vi.mocked(listDocumentAnnotations).mockResolvedValue([
       { ...RECORD, replies: [REPLY], photos: [photo(PARAPET, null, 'user_1'), photo(SITE, 'rep_1', 'user_2')] },

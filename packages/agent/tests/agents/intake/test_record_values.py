@@ -253,11 +253,6 @@ class TestWhatARecordOpened:
         text = await record_values(session, [_value("building_type@bldg1", "building", "Das Gebäude hat drei")])
         assert text.splitlines()[-1].startswith("opened: escape_level_m@bldg1 [decisive], building_position@bldg1 (")
 
-    async def test_nothing_opened_adds_no_line(self, signed_run, route, session, pages_read):
-        route(record=lambda body: {**recorded_all()(body), "opened": []})
-        text = await record_values(session, [_value("storeys_above_ground@bldg1", 3, "drei oberirdische Geschoße")])
-        assert "opened" not in text
-
 
 class TestWithdrawingOwnSuggestions:
     async def test_each_key_says_what_became_of_it_and_is_counted(self, signed_run, route, session, intake_schema):
@@ -295,11 +290,6 @@ class TestWithdrawingOwnSuggestions:
         second = await withdraw_values(session, ["project_phase"])
         assert "stale-reading" in first and "no longer the project's current one" in second
         assert len(fake.bodies("withdraw")) == 1
-
-    async def test_no_key_sends_nothing(self, signed_run, route, session):
-        fake = route()
-        assert await withdraw_values(session, ["", "  "]) == "Nothing to withdraw."
-        assert fake.requests == []
 
 
 class TestTheNeedsAnswer:

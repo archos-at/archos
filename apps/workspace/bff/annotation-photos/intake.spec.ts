@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { admitPhoto, admitThumbnail } from './intake'
 import { jpegOf, PHOTO_BYTES } from './photo-bytes.fixtures'

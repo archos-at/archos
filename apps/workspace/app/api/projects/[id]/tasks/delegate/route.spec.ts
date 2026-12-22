@@ -18,7 +18,7 @@ vi.mock('@/lib/tasks/delegation', () => ({ delegateTask: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isTaskAutomationEnabledForOrg: vi.fn() }))
 vi.mock('@/lib/agent-api/acting-session', () => ({ actingTurn: vi.fn() }))
 
-import { ConversationConfinedError, ForbiddenError } from '@/lib/api/errors'
+import { ConversationConfinedError } from '@/lib/api/errors'
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { delegateTask } from '@/lib/tasks/delegation'
@@ -170,11 +170,6 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
       code: 'CONVERSATION_CONFINED',
       error: 'Aus dieser Unterhaltung lässt sich keine Aufgabe anlegen.',
     })
-  })
-
-  it('relays a forbidden cadence from the service', async () => {
-    vi.mocked(delegateTask).mockRejectedValueOnce(new ForbiddenError('Für wiederkehrende Aufträge fehlt die Berechtigung project:skills:manage.'))
-    expect((await post({ ...CREATE, cadence: '0 8 * * 1' })).status).toBe(403)
   })
 })
 

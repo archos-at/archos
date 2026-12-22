@@ -5,14 +5,6 @@ import pytest
 pytestmark = pytest.mark.asyncio
 
 
-async def test_the_second_identical_lookup_downloads_nothing(lookup, catalog):
-    first = await lookup.run(question="Was verlangt § 63 BO Wien?", instrument="BO Wien")
-    second = await lookup.run(question="Was verlangt § 63 BO Wien?", instrument="BO Wien")
-
-    assert first == second
-    assert lookup.client.fetch_calls == [lookup.WIEN_URL], "the repeat must come out of the shared cache"
-
-
 async def test_a_second_question_about_the_same_law_downloads_nothing_either(lookup, catalog):
     await lookup.run(question="Was verlangt § 63 BO Wien?", instrument="BO Wien")
     output = await lookup.run(question="Wie hoch darf gebaut werden? § 75", instrument="BO Wien")

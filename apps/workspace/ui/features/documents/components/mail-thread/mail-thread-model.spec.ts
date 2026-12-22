@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FIXTURE_NOW, VIEWER_ID, attachment, entry, follow, thread, versions } from '@/app/dev/mail-thread/fixtures'
 import {
