@@ -27,6 +27,7 @@ export default {
     'field-focus-inside': fieldFocusInside,
     'layout-before-paint': layoutBeforePaint,
     'no-restricted-syntax': noRestrictedSyntax,
+    'no-restricted-browser-syntax': noRestrictedSyntax,
     'touch-target': touchTarget,
     'click-label': clickLabel,
   },

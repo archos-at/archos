@@ -50,6 +50,8 @@ const FIXTURES = {
     "export const isDuplicate = (error: { code: string }) => error.code === '23505'",
     'export const text = (page: { getTextContent(): void }) => page.getTextContent()',
     "export const redis = require('ioredis')",
+    "import { unzipSync } from 'fflate'",
+    'export const unpack = unzipSync',
   ].join('\n'),
   'bff/canary.spec.ts': [
     "import { getCached } from '@/lib/cache'",
@@ -71,6 +73,7 @@ const FIXTURES = {
     '  return isMobile ? <ul /> : <table />',
     '}',
   ].join('\n'),
+  'ui/canary-pdf.ts': "export const pdfjs = () => import('pdfjs-dist/legacy/build/pdf.mjs')",
   'tests/canary.test.ts': 'export const fixture: any = {}',
   'bff/canary-repository.ts': "import { projects } from '@/lib/db/schema'\nexport const table = projects",
   'bff/canary-table.ts': "import { projects } from '@/lib/db/schema/projects'\nexport const table = projects",
@@ -93,6 +96,7 @@ const EXPECTED = [
   ['bff/canary-repository.ts', 'eslint(no-restricted-imports)'],
   ['ui/features/cards/schematics/kit.tsx', 'grid(card-type-scale)'],
   ['ui/canary-layout.tsx', 'grid(layout-before-paint)'],
+  ['ui/canary-pdf.ts', 'grid(no-restricted-browser-syntax)'],
   ['tests/canary.test.ts', 'typescript(no-explicit-any)'],
 ]
 
@@ -133,7 +137,7 @@ describe('.oxlintrc.json', () => {
 
   it('reports each restricted selector once', () => {
     const restricted = findings.filter(([f, r]) => f === 'bff/canary.ts' && r === 'grid(no-restricted-syntax)')
-    assert.equal(restricted.length, 4)
+    assert.equal(restricted.length, 5)
   })
 
   it('reports only the value import from the db in a route, and the schema barrel outside one', () => {

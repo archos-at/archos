@@ -29,6 +29,7 @@ const openingInertOnceDestroyed = (task: PDFDocumentLoadingTask): PDFDocumentLoa
 let runtime: Promise<Pdfjs> | null = null
 
 export const loadPdfjs = (): Promise<Pdfjs> => {
+  // oxlint-disable-next-line grid/no-restricted-browser-syntax -- the one place the browser loads pdf.js
   runtime ??= import('pdfjs-dist/legacy/build/pdf.mjs')
     .then((pdfjs: Pdfjs): Pdfjs => {
       pdfjs.GlobalWorkerOptions.workerSrc = `${ASSET_BASE}pdf.worker.min.mjs`

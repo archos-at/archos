@@ -226,6 +226,10 @@
             // writeable"), the event bus opened one per open stream, and every
             // one logged each reconnect attempt, so a ninety-second Dragonfly
             // restart was three thousand warn lines.
+            "selector": "ImportDeclaration[source.value='fflate'] > ImportSpecifier[imported.name=/^unzip(Sync)?$/]",
+            "message": "fflate reads a member name the archive does not mark as UTF-8 as Latin-1, so a zip a Mac packed loses its umlauts. Use unzipNamed from @/features/documents/lib/unzip-named."
+          },
+          {
             "selector": "CallExpression[callee.name='require'][arguments.0.value='ioredis']",
             "message": "Open Dragonfly connections through createRedisClient from @/lib/redis/connect.js: it queues a cold client's first command and logs an outage once, not every reconnect attempt."
           }
@@ -239,6 +243,18 @@
       // check into the editor and CI. See eslint-rules/require-tenant-scope.mjs.
       "files": ["app/**/*.{ts,tsx}"],
       "rules": { "grid/require-tenant-scope": "error" }
+    },
+    {
+      "files": ["app/**/*.{ts,tsx}", "ui/**/*.{ts,tsx}", "shared/**/*.{ts,tsx}"],
+      "rules": {
+        "grid/no-restricted-browser-syntax": [
+          "error",
+          {
+            "selector": ":matches(ImportExpression, ImportDeclaration[importKind='value'])[source.value=/^pdfjs-dist/]",
+            "message": "Open a PDF through loadPdfjs() from features/knowledge/lib/pdfjs-runtime: a bare pdf.js throws in getPage once Back shows a route whose document its cleanup destroyed, and finds no wasm decoder."
+          }
+        ]
+      }
     },
     {
       // A module imports the table it uses (`@/lib/db/schema/projects`), never
@@ -338,6 +354,7 @@
         "grid/require-tenant-scope": "off",
         "grid/require-tenant-cache-key": "off",
         "grid/no-restricted-syntax": "off",
+        "grid/no-restricted-browser-syntax": "off",
         "typescript/no-restricted-imports": "off"
       }
     },
