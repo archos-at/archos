@@ -116,7 +116,7 @@ async function requireReplaceable(owner: CadOwner, projectId: string, replaces: 
 export async function previewChange(
   session: AuthorizedSession,
   projectId: string,
-  { projectKey, reason, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
+  { projectKey, reason, replaces, title, steps, newComposites, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
 ): Promise<CadChangeView> {
   await requireCadProject(session, projectId, 'project:edit')
@@ -125,7 +125,7 @@ export async function previewChange(
   const model = await modelOf(owner, projectId, projectKey)
   const readRows = (asked: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal)
   const { properties, leftOut } = await writtenOut(given, readRows)
-  const planned = { title, properties, steps }
+  const planned = { title, properties, steps, ...(newComposites ? { newComposites } : {}) }
   const { basis, changes, picture, rehearsed, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   refuseUndecided(changes, given)
   const input = { ...planned, title: withWholeNames(title.replaceAll(COUNT, String(elementsIn(changes))), changes) }

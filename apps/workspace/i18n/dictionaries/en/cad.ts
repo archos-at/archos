@@ -237,6 +237,10 @@ export const cad = {
     wall: {
       before: 'Build-up until now: {name}, {thickness}',
       after: 'New build-up: {name}, {thickness}',
+      changes: '{before} → {after}',
+      comes: 'new, {thickness}',
+      goes: 'removed, {thickness}',
+      isNew: '“{name}” does not exist in this project yet. Applying the change creates it.',
     },
   },
   table: {

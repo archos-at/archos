@@ -11,11 +11,15 @@ const valueOf = (value: unknown): unknown => (isRecord(value) || Array.isArray(v
 const namesOf = (value: unknown): string => (Array.isArray(value) ? value : []).map((name) => quotedWord(String(name))).join(', ')
 const listed = (label: string, names: unknown): string[] => (Array.isArray(names) && names.length > 0 ? [`${label} (${names.length}): ${namesOf(names)}`] : [])
 
-function composites(names: unknown, thicknesses: unknown): string[] {
+function composites({ composites: names, compositeThicknesses, compositeLayers }: Row): string[] {
   if (!Array.isArray(names) || names.length === 0) return []
-  const thick = isRecord(thicknesses) ? thicknesses : {}
-  const shown = names.map(String).map((name) => `${quotedWord(name)}${typeof thick[name] === 'number' ? ` ${thick[name]} m` : ''}`)
-  return [`composites with their whole thickness (${names.length}): ${shown.join(', ')}`]
+  const thick = isRecord(compositeThicknesses) ? compositeThicknesses : {}
+  const built = isRecord(compositeLayers) ? compositeLayers : {}
+  const shown = names.map(String).map((name) => {
+    const layers = recordsIn(built[name]).map((layer) => `${quotedWord(String(layer.name))} ${String(layer.thickness)}`)
+    return `${quotedWord(name)}${typeof thick[name] === 'number' ? ` ${thick[name]} m` : ''}${layers.length > 0 ? ` (${layers.join(', ')})` : ''}`
+  })
+  return [`composites with their whole thickness and their layers from the outside in (${names.length}): ${shown.join(', ')}`]
 }
 
 function editability(properties: readonly Row[]): string[] {
@@ -109,6 +113,29 @@ function thicknessFacts(rows: readonly Row[]): string[] {
   return [`thickness really goes ${[...counted].map(([said, count]) => `${said} on ${count} element(s)`).join(', ')}. When the person asked for another number, say so`]
 }
 
+function sumsByLayer(composite: Row): Map<string, number> {
+  const sums = new Map<string, number>()
+  for (const { name, thickness } of recordsIn(composite.layers)) sums.set(String(name), Math.round(((sums.get(String(name)) ?? 0) + Number(thickness)) * 1e4) / 1e4)
+  return sums
+}
+
+/** A thicker wall can be another wall. An architect wants to hear of the other brick before anything else. */
+function buildUpFacts(rows: readonly Row[], picture: unknown): string[] {
+  const known = isRecord(picture) && isRecord(picture.composites) ? picture.composites : {}
+  const pairs = new Map(rows.map(({ before, after }) => [`${String(before)}\n${String(after)}`, [known[String(before)], known[String(after)], before, after] as const]))
+  return [...pairs.values()].flatMap(([from, to, before, after]) => {
+    if (!isRecord(from) || !isRecord(to) || before === after) return []
+    const [was, becomes] = [sumsByLayer(from), sumsByLayer(to)]
+    const inMetres = (thickness: number | undefined): string => (thickness === undefined ? 'none' : `${thickness} m`)
+    const changed = [...new Set([...was.keys(), ...becomes.keys()])].filter((name) => was.get(name) !== becomes.get(name))
+    const said = changed.map((name) => `${quotedWord(name)} ${inMetres(was.get(name))} → ${inMetres(becomes.get(name))}`)
+    return [
+      ...(said.length > 0 ? [`layers that change from ${quotedWord(String(before))} to ${quotedWord(String(after))}: ${said.join(', ')}. Say them with the new thickness, before anything else`] : []),
+      ...(to.isNew === true ? [`${quotedWord(String(after))} is a new composite; it comes into the project when the person applies the change`] : []),
+    ]
+  })
+}
+
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 
 const WAITING: Record<string, string> = {
@@ -143,7 +170,7 @@ export function cadChange(body: Row): Layout | null {
     head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
-      ...(body.status === 'previewed' ? [...formulaFacts(recordsIn(body.changes)), ...thicknessFacts(recordsIn(body.changes))] : []),
+      ...(body.status === 'previewed' ? [...formulaFacts(recordsIn(body.changes)), ...thicknessFacts(recordsIn(body.changes)), ...buildUpFacts(recordsIn(body.changes), body.picture)] : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...zoneFacts(body, outcome),
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
@@ -213,7 +240,7 @@ function overview(body: Row): Layout | null {
     head: [`Open model ${quotedWord(String(body.projectName))}.`],
     facts: [
       `elements: ${Object.entries(body.elementCounts).map(([type, count]) => `${type} ${String(count)}`).join(', ')}`,
-      ...composites(body.composites, body.compositeThicknesses),
+      ...composites(body),
       ...(used.length > 0 ? [`layers with elements (${used.length}): ${used.map(({ name, elements }) => `${quotedWord(String(name))} ${String(elements)}`).join(', ')}`] : []),
       ...listed('empty layers', empty.map(({ name }) => name)),
       ...listed('zone categories', body.zoneCategories),

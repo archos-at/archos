@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { compositeLayersSchema, newCompositeSchema } from './composite-wire'
 import type { CadPicture, CadPlan } from './picture'
 import type { Unlike } from './unlike'
 import type { CadInstaller } from './setup-wire'
@@ -213,6 +214,11 @@ const changeFields = z.strictObject({
     .max(CAD_LIMITS.steps)
     .default([])
     .describe('Everything else, such as moving, creating, deleting or labelling: Archicad commands with access `change`, run in order, each with the params `view: command` shows.'),
+  newComposites: z
+    .array(newCompositeSchema)
+    .max(5)
+    .optional()
+    .describe('Composites the model does not have yet, for a thickness no composite gives. The same change sets them by `name` as Construction_CompositeName. They come into the project only when the person applies it.'),
 })
 export const cadChangeInputSchema = changeFields.refine(
   (change) => change.properties.length + change.steps.length > 0,
@@ -316,6 +322,7 @@ export const cadOverviewSchema = z.object({
   stories: z.array(z.object({ index: z.number().int(), name: z.string() })),
   composites: z.array(z.string()).default([]),
   compositeThicknesses: z.record(z.string(), z.number()).default({}),
+  compositeLayers: compositeLayersSchema.default({}),
   layers: z.array(z.object({ name: z.string(), elements: z.number().int() })).default([]),
   zoneCategories: z.array(z.string()).default([]),
   choices: z.record(z.string(), z.array(z.string())).default({}),

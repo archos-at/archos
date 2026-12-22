@@ -12,6 +12,7 @@ export interface Composite {
   /** From the outer face to the wall's reference line, in metres. */
   reference?: number | null
   layers: readonly Layer[]
+  isNew?: boolean
 }
 
 export type Composites = Readonly<Record<string, Composite>>
@@ -52,6 +53,30 @@ export function layerChange(
     before: before && onItsLine(before, from?.section?.before),
     after: onItsLine(after, (from ?? changed[0])?.section?.after),
   }
+}
+
+export interface LayerDifference {
+  name: string
+  before: number | null
+  after: number | null
+}
+
+const SAME = 0.00005
+
+function sums(wall: Composite): Map<string, number> {
+  const found = new Map<string, number>()
+  for (const { name, thickness } of wall.layers)
+    found.set(name, (found.get(name) ?? 0) + thickness)
+  return found
+}
+
+/** What an architect asks first: which material gets thicker, which goes and which comes. */
+export function layerDifferences({ before, after }: LayerChange): LayerDifference[] {
+  if (!before) return []
+  const [was, becomes] = [sums(before), sums(after)]
+  return [...new Set([...was.keys(), ...becomes.keys()])]
+    .map((name) => ({ name, before: was.get(name) ?? null, after: becomes.get(name) ?? null }))
+    .filter((one) => Math.abs((one.before ?? 0) - (one.after ?? 0)) > SAME)
 }
 
 const THIN = 0.04

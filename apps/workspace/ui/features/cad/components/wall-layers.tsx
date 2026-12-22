@@ -1,9 +1,15 @@
 'use client'
 
-import { useId, type JSX } from 'react'
+import { Fragment, useId, type JSX } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import { drawingOf, type Composite, type Layer, type LayerChange } from '../lib/composites'
+import {
+  drawingOf,
+  layerDifferences,
+  type Composite,
+  type Layer,
+  type LayerChange,
+} from '../lib/composites'
 
 const HEIGHT = 30
 const GAP = 8
@@ -13,13 +19,53 @@ const ZIGZAG = 5
 
 type Named = Composite & { name: string }
 
-/** The wall cut through before and after, to one scale and laid on the same reference line. */
-export function WallLayers({ change: { before, after } }: { change: LayerChange }): JSX.Element {
+export function WallLayers({ change }: { change: LayerChange }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const id = useId()
   const centimetres = (metres: number): string =>
-    `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(metres * 100)} cm`
+    `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(metres * 100)} cm`
+  const differences = layerDifferences(change)
+  return (
+    <div className="mx-auto flex w-full max-w-[17.25rem] flex-col gap-2">
+      <WallCuts change={change} centimetres={centimetres} />
+      {differences.length > 0 && (
+        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-xs">
+          {differences.map(({ name, before, after }) => (
+            <Fragment key={name}>
+              <dt className="truncate text-muted-foreground">{name}</dt>
+              <dd className="text-right font-medium tabular-nums">
+                {before === null
+                  ? t('plan.wall.comes', { thickness: centimetres(after ?? 0) })
+                  : after === null
+                    ? t('plan.wall.goes', { thickness: centimetres(before) })
+                    : t('plan.wall.changes', {
+                        before: centimetres(before),
+                        after: centimetres(after),
+                      })}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      {change.after.isNew && (
+        <p className="text-xs text-muted-foreground">
+          {t('plan.wall.isNew', { name: change.after.name })}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The wall cut through before and after, to one scale and laid on the same reference line. */
+function WallCuts({
+  change: { before, after },
+  centimetres,
+}: {
+  change: LayerChange
+  centimetres: (metres: number) => string
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const id = useId()
   const walls = before ? [before, after] : [after]
   const lined = walls.every((wall) => typeof wall.reference === 'number')
   const outside = (wall: Named): number => (lined ? (wall.reference ?? 0) : 0)
@@ -36,7 +82,7 @@ export function WallLayers({ change: { before, after } }: { change: LayerChange 
   return (
     <svg
       viewBox={`-1 -4 ${WIDEST + TEXT} ${height + 8}`}
-      className="mx-auto block h-auto w-full max-w-[17.25rem]"
+      className="block h-auto w-full"
       role="img"
       aria-label={words.join('. ')}
       data-testid="cad-wall-layers"

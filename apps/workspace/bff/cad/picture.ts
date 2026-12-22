@@ -40,6 +40,7 @@ export type CadPlan = z.infer<typeof cadPlanSchema>
 export const cadCompositeSchema = z.object({
   thickness: metres,
   layers: z.array(z.object({ name: z.string().max(300), thickness: metres, core: z.boolean() })).max(MAX_LAYERS),
+  isNew: z.boolean().optional(),
 })
 export type CadComposite = z.infer<typeof cadCompositeSchema>
 

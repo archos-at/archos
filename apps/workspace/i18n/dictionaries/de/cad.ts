@@ -251,6 +251,10 @@ export const cad: typeof en.cad = {
     wall: {
       before: 'Aufbau bisher: {name}, {thickness}',
       after: 'Aufbau neu: {name}, {thickness}',
+      changes: '{before} → {after}',
+      comes: 'neu, {thickness}',
+      goes: 'entfällt, {thickness}',
+      isNew: '„{name}“ gibt es in diesem Projekt noch nicht. Der Aufbau wird beim Übernehmen angelegt.',
     },
   },
   table: {

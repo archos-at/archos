@@ -57,7 +57,7 @@ export const cadOperations = [
     description:
       'Works out a change and writes nothing: Archicad runs it and rolls it back. The person then sees a card with the picture, every value ' +
       'before and after and the button to apply it; only a preview made or shown again in this answer has one. So this one call is all a change takes: ' +
-      'never say that it is done. A wall gets thicker by another composite, whose whole thickness the overview says; none may give exactly what was asked: take the closest and say the real number. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by ' +
+      'never say that it is done. A wall gets thicker by another composite; the overview says what each is made of. Where none gives exactly what was asked with the same wall, `newComposites` makes one from the present one with one layer changed, the insulation unless the person names another: do not swap the brick or the insulation for a thickness. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by ' +
       'one, `steps` runs other commands. A new construction element names its favorite or its build-up (composite, profile, or building material with ' +
       'its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. Rooms beside a wall ' +
       'that changes are updated with it. No values in the answer means there was nothing to change.',
@@ -72,6 +72,14 @@ export const cadOperations = [
           title: '{count} exterior walls on the second floor get EW 38',
           reason: 'All walls the model places outside on this story.',
           sets: [{ property: 'Construction_CompositeName', value: 'EW 38', types: ['Wall'], stories: [2], where: [{ property: 'Category_Position', operator: 'eq', value: 'Exterior' }] }],
+        },
+      },
+      {
+        params: { id: EXAMPLE_PROJECT },
+        body: {
+          title: '{count} exterior walls get 5 cm more insulation',
+          newComposites: [{ name: 'EW 25 brick + 23 EPS', like: 'EW 25 brick + 18 EPS', layers: [{ name: 'EPS', thickness: 0.23 }] }],
+          sets: [{ property: 'Construction_CompositeName', value: 'EW 25 brick + 23 EPS', where: [{ property: 'Construction_CompositeName', operator: 'eq', value: 'EW 25 brick + 18 EPS' }] }],
         },
       },
       {

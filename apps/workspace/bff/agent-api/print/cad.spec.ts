@@ -41,6 +41,21 @@ describe('the open model print', () => {
     expect(text).toContain('from 0.45 m to 0.52 m on 2 element(s)')
   })
 
+  it('says which layers of a wall change, and that a build-up is new', () => {
+    const rows = [{ guid: GUID, type: 'Wall', action: 'set', field: 'Construction_CompositeName', before: 'AW 25 + 18', after: 'AW 38 + 14' }]
+    const layers = (...ones: [string, number][]) => ones.map(([name, thickness]) => ({ name, thickness, core: false }))
+    const composites = {
+      'AW 25 + 18': { thickness: 0.45, layers: layers(['EPS', 0.18], ['Hochlochziegel', 0.25], ['Kalkputz', 0.02]) },
+      'AW 38 + 14': { thickness: 0.54, layers: layers(['Holzwolle', 0.14], ['Hochlochziegel', 0.38], ['Kalkputz', 0.02]), isNew: true },
+    }
+    const change = { id: 'c', title: 't', cadProjectName: 'Haus', status: 'previewed', changes: rows, picture: { plan: null, plans: [], composites } }
+    const text = said(cadChange(change))
+    expect(text).toContain('"EPS" 0.18 m → none, "Hochlochziegel" 0.25 m → 0.38 m, "Holzwolle" none → 0.14 m')
+    expect(text).toContain('"AW 38 + 14" is a new composite')
+    expect(text).not.toContain('Kalkputz')
+    expect(said(cadChange({ ...change, picture: null }))).not.toContain('layers that change')
+  })
+
   it('names in the overview everything a change can name', () => {
     const text = said(
       cadRead({
@@ -50,12 +65,13 @@ describe('the open model print', () => {
         selection: { count: 1, rows: [{ guid: GUID, type: 'Wall', elementId: 'W-01', story: 2, values: {} }] },
         composites: ['AW 38, verputzt', 'IW 12'],
         compositeThicknesses: { 'IW 12': 0.12 },
+        compositeLayers: { 'IW 12': [{ name: 'Ziegel', thickness: 0.12 }] },
         layers: [{ name: 'Wände', elements: 42 }, { name: 'Raster', elements: 0 }],
         zoneCategories: ['Wohnen'],
         choices: { Category_Position: ['Außen', 'Innen'] },
       })
     )
-    expect(text).toContain('composites with their whole thickness (2): "AW 38, verputzt", "IW 12" 0.12 m')
+    expect(text).toContain('composites with their whole thickness and their layers from the outside in (2): "AW 38, verputzt", "IW 12" 0.12 m ("Ziegel" 0.12)')
     expect(text).toContain('layers with elements (1): "Wände" 42')
     expect(text).toContain('empty layers (1): "Raster"')
     expect(text).toContain('zone categories (1): "Wohnen"')
