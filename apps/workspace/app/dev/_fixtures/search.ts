@@ -219,7 +219,7 @@ export const SEARCH_FIXTURE_RESPONSE: SearchResponse = {
     ],
   },
   setAside: {},
-  unread: 3,
+  withoutDetails: 3,
   building: ['office_shelf'],
   contentPartial: false,
 }

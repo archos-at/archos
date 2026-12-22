@@ -176,6 +176,16 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
     expect(rows.map((row) => row.filename)).toEqual([oldest])
   })
 
+  it('finds a name whichever of space, hyphen, underscore or dot stands between its words, and nothing for marks alone', async () => {
+    const found = async (q: string): Promise<string[]> => {
+      const query = { folderId: undefined, subtree: false, tags: [], states: [], q, sort: 'added', dir: 'desc', limit: 50, cursor: null }
+      const level = query as unknown as import('./list-query').DocumentLevelQuery
+      return (await inTenant(() => officeShelf.listOfficeShelfDocumentLevel(ORG, { reader: REVIEWER_READER, level }))).rows.map((row) => row.filename)
+    }
+    for (const q of ['norm 2', 'norm_2', 'Norm-2 pdf']) expect(await found(q)).toEqual(['norm-2.pdf'])
+    expect(await found('_-.')).toEqual([])
+  })
+
   it('leaves a hidden office shelf folder out of every read of the Ordner: the listing, a folder asked for by id, a search, the tally and the name probe', async () => {
     const filed = 'norm-2.pdf'
     const [standards] = Array.from(

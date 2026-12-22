@@ -1,0 +1,20 @@
+---
+# area: search
+# date: 2026-12-22
+improvements:
+  - >
+    Search shows only the current revision of a plan. When older revisions match
+    too, it says so and shows them with one click.
+  - >
+    Search inside a project puts that project's hits first and still finds
+    everything in the office.
+  - >
+    Before you type, the search window lists the documents you opened last and
+    where to go next.
+fixes:
+  - >
+    Search reported documents as not read although they were. It now says which
+    details are still missing.
+  - >
+    The search field in the files missed „Brandschutzkonzept 3“ when the file is
+    called Brandschutzkonzept_3.pdf. It finds it now.

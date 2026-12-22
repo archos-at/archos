@@ -10217,6 +10217,11 @@
                       }
                     }
                   },
+                  "nearProjectId": {
+                    "description": "Among equally good matches, this project’s come first. The scope stays as it is.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "sort": {
                     "description": "Default: relevance with text, else added.",
                     "type": "string",

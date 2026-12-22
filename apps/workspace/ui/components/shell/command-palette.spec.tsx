@@ -3,11 +3,13 @@ import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 
-import { render, screen, waitFor, within } from '@/test-utils'
+import { act, render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
 import type { SearchBody } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
+import type { FileItem } from '@/features/documents/file-types'
+import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
 
@@ -37,6 +39,17 @@ function palette(): ReactElement {
   )
 }
 
+function inProject(): ReactElement {
+  pathname = `/app/projects/${PROJECT}/files`
+  return (
+    <I18nProvider initialLocale="de" fixedLocale>
+      <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
+    </I18nProvider>
+  )
+}
+
+const optionNames = (): string[] => screen.getAllByRole('option').map((option) => option.querySelector('span')?.textContent ?? '')
+
 const field = (): HTMLElement => screen.getByPlaceholderText(/./)
 
 function ofKinds(kinds: SearchBody['kinds']): typeof SEARCH_FIXTURE_RESPONSE {
@@ -64,18 +77,18 @@ describe('CommandPalette: the workspace search', () => {
     render(palette())
     await userEvent.type(field(), 'Fluchtweg GK 4')
     await waitFor(() => expect(asked).toHaveLength(1))
-    expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false } })
+    expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(asked).toHaveLength(1)
   })
 
   it('searches the whole office from inside a project too, and says so', async () => {
-    pathname = `/app/projects/${PROJECT}/files`
-    render(palette())
-    expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro')
+    render(inProject())
+    expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro, dieses Projekt bevorzugt')
     await userEvent.type(field(), 'EP-03')
     await waitFor(() => expect(asked).toHaveLength(1))
     expect(asked[0].query).toBe('')
+    expect(asked[0].body.nearProjectId).toBe(PROJECT)
   })
 
   it('narrows to one kind of thing: files, chats or projects', async () => {
@@ -90,10 +103,10 @@ describe('CommandPalette: the workspace search', () => {
     await waitFor(() => expect(asked).toHaveLength(1))
     await userEvent.click(screen.getByTestId('palette-kind-chats'))
     await waitFor(() => expect(asked).toHaveLength(2))
-    expect(asked[1].body).toEqual({ text: 'Fluchtweg', limit: 8, facets: false, kinds: ['conversation'] })
+    expect(asked[1].body).toEqual({ text: 'Fluchtweg', limit: 8, facets: false, kinds: ['conversation'], filters: { currentOnly: true } })
     await userEvent.click(screen.getByTestId('palette-kind-files'))
     await waitFor(() => expect(asked).toHaveLength(3))
-    expect(asked[2].body).toEqual({ text: 'Fluchtweg', limit: 3, facets: false, kinds: ['document', 'annotation', 'folder'] })
+    expect(asked[2].body).toEqual({ text: 'Fluchtweg', limit: 3, facets: false, kinds: ['document', 'annotation', 'folder'], filters: { currentOnly: true } })
   })
 
   it('groups the hits by kind, draws them as the search page does, and ends with all of them', async () => {
@@ -275,6 +288,25 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/files?doc=${CONCEPT}`)
   })
 
+  it('lists a document opened anywhere in the app, not only from here', async () => {
+    const view = render(palette())
+    act(() =>
+      useFilePreviewStore.setState({
+        file: { id: 'd9', filename: 'EP-07_Schnitt.pdf', displayName: null } as FileItem,
+        hidden: false,
+        context: { projectId: PROJECT, projectName: 'Hubergasse 14', scope: 'files' },
+      })
+    )
+    view.unmount()
+    useFilePreviewStore.setState({ file: null })
+    render(palette())
+    const row = within(screen.getByTestId('palette-recent-opened')).getByRole('option')
+    expect(row).toHaveTextContent('EP-07_Schnitt')
+    expect(row).toHaveTextContent('Hubergasse 14')
+    await userEvent.click(row)
+    expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/files?doc=d9`)
+  })
+
   it('keeps the general entries findable by name, below the hits, and lists no project and no section of one', async () => {
     pathname = `/app/projects/${PROJECT}/files`
     render(palette())
@@ -287,13 +319,43 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith('/app/profile')
   })
 
+  it('offers where to go next before anything is typed, and signs out only for who types it', async () => {
+    render(inProject())
+    expect(optionNames()).toEqual(['Chat', 'Automatisierung', 'Postfach', 'Neues Projekt', 'Alle Projekte'])
+    await userEvent.type(field(), 'Abmelden')
+    await userEvent.click(await screen.findByRole('option', { name: 'Abmelden' }))
+    expect(signOut).toHaveBeenCalled()
+  })
+
+  it('keeps only options in its listbox, whatever it has to say', async () => {
+    const strays = (): Element[] => [...screen.getByRole('listbox').querySelectorAll('[aria-live], [role="separator"], [role="presentation"][aria-busy], button, a')]
+    render(inProject())
+    expect(strays()).toEqual([])
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    expect(strays()).toEqual([])
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    await userEvent.type(field(), 'zz')
+    await waitFor(() => expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Kein Inhalt gefunden'))
+    expect(strays()).toEqual([])
+  })
+
+  it('says when only a replaced revision matches, and opens the search page showing it', async () => {
+    const document = { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null, olderHidden: true }
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: { document } })))
+    render(palette())
+    await userEvent.type(field(), 'EP-03 A')
+    expect(await screen.findByText('Nur eine ältere, bereits ersetzte Fassung passt.')).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('palette-workspace-search'))
+    expect(push).toHaveBeenCalledWith('/app/search?q=EP-03+A&current=0')
+  })
+
   it('goes to a page of the app by its name, once a word of it is typed', async () => {
     render(
       <I18nProvider initialLocale="de" fixedLocale>
         <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ showAutomation: true, canAccessInbox: true })} projectId={PROJECT} />
       </I18nProvider>
     )
-    expect(screen.queryByTestId('palette-places')).not.toBeInTheDocument()
     await userEvent.type(field(), 'Autom')
     await userEvent.click(within(await screen.findByTestId('palette-places')).getByRole('option', { name: /Automatisierung/ }))
     expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/automation`)

@@ -58,12 +58,16 @@ export function afterDocumentLevelCursor(cursor: DocumentLevelCursor): SQL {
   return sql`(${past} OR (${key} = ${bound} AND ${documents.id} > ${cursor.id}::uuid))`
 }
 
+const NAME_BREAKS = /[\s_.-]+/g
+
+const spokenName = (name: SQL): SQL => sql`regexp_replace(fold_german(${name}), '[[:space:]_.-]+', ' ', 'g')`
+
 export function nameContains(q: string | undefined): SQL | undefined {
-  const needle = q?.trim() ?? ''
-  if (needle === '') return undefined
+  const needle = (q ?? '').replace(NAME_BREAKS, ' ').trim()
+  if (needle === '') return q?.trim() ? sql`false` : undefined
   return or(
-    sql`strpos(fold_german(${documents.filename}), fold_german(${needle})) > 0`,
-    sql`strpos(fold_german(coalesce(${documents.displayName}, '')), fold_german(${needle})) > 0`,
+    sql`strpos(${spokenName(sql`${documents.filename}`)}, fold_german(${needle})) > 0`,
+    sql`strpos(${spokenName(sql`coalesce(${documents.displayName}, '')`)}, fold_german(${needle})) > 0`,
   )
 }
 

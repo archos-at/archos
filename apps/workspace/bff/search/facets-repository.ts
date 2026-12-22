@@ -11,6 +11,8 @@ export { shelfKey }
 
 export const STALE_FINGERPRINT = 'stale'
 
+export const EMPTY_SHELF_FINGERPRINT = '0'
+
 export const PROJECTION_PAGE_SIZE = 200
 
 export function shelfOfKey(key: string): DocumentShelf | null {
@@ -118,7 +120,7 @@ export async function shelfSourceFingerprints(
       .groupBy(documents.scope, documents.projectId, documents.ownerUserId)
   )
   const fingerprints = new Map<string, string>()
-  for (const shelf of shelves) fingerprints.set(shelfKey(shelf), '0')
+  for (const shelf of shelves) fingerprints.set(shelfKey(shelf), EMPTY_SHELF_FINGERPRINT)
   for (const row of rows) {
     const shelf = documentShelf(row)
     if (!shelf) continue

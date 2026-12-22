@@ -2,11 +2,11 @@
 
 import * as React from 'react'
 import { defaultFilter } from 'cmdk'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { Building2, FolderKanban, LogOut, Moon, Plus, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
-import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/components/ui/command'
+import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { DialogClose } from '@/components/ui/dialog'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useLayoutStore } from '@/features/layout/store'
@@ -18,16 +18,19 @@ import {
   PaletteKinds,
   PaletteRecentOpened,
   PaletteSearchResults,
+  PaletteSearchStatus,
   paletteFilter,
   paletteHitHref,
   paletteHits,
   paletteHitValue,
   paletteKindQuery,
+  openedOwner,
   isPaletteHitValue,
   searchPageHref,
   withSearchOrigin,
   usePaletteSearch,
   useRecentOpened,
+  useRememberOpenedDocument,
   UnderstoodChips,
   type PaletteKind,
 } from '@/features/search'
@@ -89,6 +92,8 @@ export interface CommandPaletteProps {
 }
 
 const GENERAL_KEYS = ['p', 'o']
+const NEXT_PLACES = ['c', 'f', 'j', 'i', 'a']
+const OFFERED_UNASKED = ['new-project', 'all-projects']
 const DESTINATION_MIN_CHARS = 2
 
 function beginsAWord(label: string, words: string): boolean {
@@ -119,9 +124,11 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   const words = query.trim()
 
   const asked = React.useMemo(() => paletteKindQuery(kind), [kind])
-  const search = usePaletteSearch(query, OFFICE, open, asked)
+  const search = usePaletteSearch(query, OFFICE, open, { ...asked, currentOnly: true, nearProjectId: projectId })
   const { user, organizationId, signOut } = useAuth()
-  const recent = useRecentOpened(open, user ? `${organizationId ?? ''}:${user.id}` : null)
+  const owner = user?.id ? openedOwner(organizationId, user.id) : null
+  const recent = useRecentOpened(open, owner)
+  useRememberOpenedDocument(owner)
   const field = React.useRef<HTMLInputElement>(null)
   const chooseKind = React.useCallback((next: PaletteKind) => {
     setKind(next)
@@ -165,7 +172,8 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     },
     [remember, response, opening, onOpenChange, router],
   )
-  const allHref = searchPageHref(words, null, asked.kinds ?? null)
+  const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
+  const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder)
   const awaitingAnswer = words !== '' && !search.failed && (search.loading || search.answered !== words)
   const [heldEnter, setHeldEnter] = React.useState<string | null>(null)
   React.useEffect(() => {
@@ -258,15 +266,30 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut() }] : []),
   ]
 
-  const places =
-    words.length < DESTINATION_MIN_CHARS
-      ? []
-      : destinations.flatMap((target) => {
-          const href = target.href(projectId)
-          if (href === null || GENERAL_KEYS.includes(target.key)) return []
-          const label = target.label.namespace === 'collaboration' ? tCollab(target.label.key) : tNav(target.label.key)
-          return beginsAWord(label, words) ? [{ key: target.key, href, label, icon: target.icon }] : []
-        })
+  const pathname = usePathname()
+  const offered = words === '' ? general.filter((item) => OFFERED_UNASKED.includes(item.key)) : general
+
+  const reachable = destinations.flatMap((target) => {
+    const href = target.href(projectId)
+    if (href === null || GENERAL_KEYS.includes(target.key)) return []
+    const label = target.label.namespace === 'collaboration' ? tCollab(target.label.key) : tNav(target.label.key)
+    return [{ key: target.key, href, label, icon: target.icon }]
+  })
+  const nextPlaces = NEXT_PLACES.flatMap((key) => reachable.filter((place) => place.key === key && place.href !== pathname))
+  const named = words.length < DESTINATION_MIN_CHARS ? [] : reachable.filter((place) => beginsAWord(place.label, words))
+  const places = words === '' ? nextPlaces : named
+  const placesGroup =
+    places.length > 0 ? (
+      <CommandGroup heading={t('goTo')} data-testid="palette-places">
+        {places.map((place) => (
+          <CommandItem key={place.key} value={`goto-${place.key} ${place.label}`} onSelect={() => runCommand(() => router.push(place.href))} className={PALETTE_ITEM_CLASS}>
+            <place.icon className="text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{place.label}</span>
+            <JumpShortcut jumpKey={place.key} />
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    ) : null
 
   return (
     <CommandDialog
@@ -314,7 +337,14 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2.5">
           <PaletteKinds value={kind} onChange={chooseKind} />
           <span className="text-muted-foreground shrink-0 pr-1 text-xs" data-testid="palette-scope">
-            {tSearch('palette.scope.office')}
+            {projectId ? (
+              <>
+                <span className="max-sm:hidden">{tSearch('palette.scope.project')}</span>
+                <span className="sm:hidden">{tSearch('palette.scope.projectShort')}</span>
+              </>
+            ) : (
+              tSearch('palette.scope.office')
+            )}
           </span>
         </div>
         {words ? (
@@ -329,20 +359,22 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
           />
         ) : null}
       </div>
+      {words ? (
+        <PaletteSearchStatus
+          text={query}
+          answered={search.answered}
+          response={search.response}
+          loading={search.loading}
+          failed={search.failed}
+          perKind={asked.limit}
+          retryable
+        />
+      ) : null}
       <CommandList
         ref={setListElement}
+        aria-busy={searching || undefined}
         className={cn(overflows && 'md:scroll-fade-bottom md:[--scroll-fade-size:44px]', awaitingFirst && '[&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:flex-col', 'min-h-0 md:max-h-[min(60dvh,32rem)] max-md:max-h-none max-md:flex-1 max-md:overscroll-contain')}>
-        {places.length > 0 && (
-          <CommandGroup heading={t('goTo')} data-testid="palette-places">
-            {places.map((place) => (
-              <CommandItem key={place.key} value={`goto-${place.key} ${place.label}`} onSelect={() => runCommand(() => router.push(place.href))} className={PALETTE_ITEM_CLASS}>
-                <place.icon className="text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{place.label}</span>
-                <JumpShortcut jumpKey={place.key} />
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        )}
+        {words ? placesGroup : null}
         {words ? (
           <PaletteSearchResults
             text={query}
@@ -357,11 +389,14 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
             itemClassName={PALETTE_ITEM_CLASS}
           />
         ) : (
-          <PaletteRecentOpened entries={recent.entries} onOpen={openSearchHref} itemClassName={PALETTE_ITEM_CLASS} />
+          <>
+            <PaletteRecentOpened entries={recent.entries} onOpen={openSearchHref} itemClassName={PALETTE_ITEM_CLASS} />
+            {placesGroup}
+          </>
         )}
-        {(words !== '' || recent.entries.length > 0) && <CommandSeparator />}
+        {words === '' && (recent.entries.length > 0 || places.length > 0) && <div className="bg-border -mx-1 h-px" aria-hidden />}
         <CommandGroup heading={t('general')}>
-          {general.map((item) => (
+          {offered.map((item) => (
             <CommandItem key={item.key} value={`${item.key} ${item.label}`} onSelect={() => runCommand(item.run)} className={PALETTE_ITEM_CLASS}>
               <item.icon className="text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>

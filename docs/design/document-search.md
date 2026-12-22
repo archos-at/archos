@@ -151,7 +151,11 @@ A name matches when it holds every word that is not a stop word, folded
 
 Relevance ranks in three tiers: a name holding every word, then what the reading,
 the plan number or a passage holding a word matched (in the content search's
-order, then `ts_rank`), then what matched only in meaning. The document section
+order, then `ts_rank`), then what matched only in meaning. `nearProjectId` puts
+one project's hits first within each tier, for documents, annotations, folders
+and conversations, and leaves the scope alone; the palette sends the project it
+was opened in. It is within the tier, so a file elsewhere whose name holds every
+word still comes before one here that only mentions them. The document section
 carries `similar`, how many of its `total` match only in meaning; the page and
 the palette count those apart, and the agent's documents card says
 „N document(s) … and M more only near in meaning“.
@@ -264,13 +268,16 @@ chain the preview already shows names it better.
 
 A facet counts only what the agent read: a document without a projection row
 (still reading, failed, uploaded before its shelf's first sync) is in no count
-and found by no reading filter. So the answer carries `unread`, the documents
+and found by no reading filter. So the answer carries `withoutDetails`, the documents
 in scope without a row, counted with the facets over the reach alone (a reading
 filter admits none of them, so counting under it would always say 0), and the
-rail says it in one line under the facets: „3 Dokumente noch nicht gelesen, in
-den Zahlen oben nicht enthalten.“ It is information the counts cannot show
+rail says it in one line under the facets: „Bei 3 Dokumenten sind Dokumentart,
+Beteiligte und Verweise noch nicht erfasst.“ It never says „gelesen“: whether a
+document is read is its status (`documentReadFamily`), the one source the Ablage
+and the Status facet share, and a read document can still lack a row. It is information the counts cannot show
 (design language, principle 9), so it stays, and it is absent when it is 0.
-`building` remains the per-shelf note above the results.
+`building` remains the per-shelf note above the results; a shelf without documents
+is never in it.
 
 ### What "everything" covers in this change
 
@@ -363,8 +370,7 @@ a search is a link and Back walks its filters.
 
 The register is the 09:10 view by default: without words it reads by
 Plannummer (documents without a number last, either way), „Nur aktuelle
-Fassung“ is on (`current=0` turns it off; the list's default is off, and
-`current=1` turns it on there), and it shows Plannummer, Index, Titel,
+Fassung“ is on, as in the list, and it shows Plannummer, Index, Titel,
 Planstand, Maßstab, Dokumentart, Verfasser, Projekt (office scope only) and
 Status. The column menu adds Ordner, Hochgeladen and Seiten; the choice is
 `cols=` in the URL, in the register's order. Every column header sorts. The
@@ -372,18 +378,28 @@ export carries every column whatever is shown, and its menu says so. On a
 phone the register is a stack: Plannummer and Index over the title, the other
 chosen columns on a line under it, the order in a menu.
 
+Superseded revisions are left out of the list, the register and the palette
+unless the reader asks (`current=0`), because a wrong revision on site is
+expensive. `currentOnly` narrows documents and their annotations and sets no
+other kind aside. When it hid a match, the section says so (`olderHidden`), and
+the page offers „Ältere zeigen“, also when nothing else matched. The API's own
+default is unchanged: a body without `currentOnly` finds every revision, and a
+saved search runs as it was saved.
+
 - `/app/search`: the whole office. The rail's „Suche“ (`g u`) and the header's
   magnifier open it. The project facet narrows it to one project.
 - ⌘K, from anywhere: what is typed is searched live (150 ms after the last
-  key, three hits of each kind, no facet counts; in a project, that project),
+  key, three hits of each kind, no facet counts; the whole office, and in a
+  project that project's hits first among equally good ones),
   the hits grouped by kind and drawn by the page's own row components
   (`HitRow` inside the palette's option), compact there: the name, one line of
   where and what, the passage only on the row the arrows are on. Enter opens
   the first. The last search row, „Alle Treffer für …“, opens the page with
   the question (`/app/search?q=…`); it stays pinned at the list's foot while
-  hits run past it, and ⌘↵ (Strg+Enter) reaches it from any row. With nothing typed the palette says in one line what the
-  search reaches and offers the recent searches (this browser, five) and the
-  saved ones. The palette's commands stay below. On the search page itself ⌘K
+  hits run past it, and ⌘↵ (Strg+Enter) reaches it from any row. With nothing typed the palette offers what was
+  opened last (any document opened in the app, and any hit opened from here;
+  this browser, five), then where to go next, a new project and all projects.
+  The other commands (profile, theme, sign-out) appear once typed. On the search page itself ⌘K
   focuses the page's field, which is the same search.
 - The way back out. Opened from another page (the palette's last row or ⌘↵,
   a chat answer's „In der Suche öffnen“, „Im ganzen Büro suchen“ on a project's search),
@@ -401,8 +417,9 @@ chosen columns on a line under it, the order in a menu.
   its page. „Gefunden in …“ shows only on a row that shows nothing that
   matched.
 - The field is a WAI-ARIA combobox: ↑ ↓ move an active option while focus
-  stays in the field (`aria-activedescendant`), each kind's rows are a listbox
-  (the register's rows, its table), and the active row carries a 2px ink rule.
+  stays in the field (`aria-activedescendant`), each kind's rows are a grid, its
+  link and its menu in cells of their own (a listbox may hold no button; the
+  register's rows, its table), and the active row carries a 2px ink rule.
 - A project's Dateien and the Bürobibliothek: one field in the header. Typing
   filters the listing by name; Enter opens the search (`?mode=search&q=…`),
   scoped to the shelf and the open folder (`?folder=`). There is no second
