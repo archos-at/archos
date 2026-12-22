@@ -173,7 +173,7 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'Austrian building class calculator: GK 1 to GK 5 under OIB',
+  title: 'Austrian building class calculator, GK 1 to GK 5',
   shortTitle: 'Building class calculator',
   description:
     'Pull the house taller or longer and watch the Austrian building class (Gebäudeklasse) change. With the reason, the limits of the next class and the fire resistance from table 1b.',

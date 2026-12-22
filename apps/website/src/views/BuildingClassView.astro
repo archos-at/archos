@@ -15,6 +15,7 @@ import { classify, EXAMPLE_BUILDING, explain, POSITIONS, REQUIREMENT_COLUMNS, re
 import { cornerOf, edgesOf, landscapeDrawing, lengthOf, STAGE } from '../lib/class-landscape';
 import { FIRE_RESISTANCE, requirementText } from '../lib/fire-resistance';
 import identity, { withName } from '../lib/identity';
+import { shareCardPath } from '../lib/share-card-path';
 import { definedTerms, webApplication } from '../lib/structured-data';
 
 interface Props {
@@ -55,7 +56,7 @@ const graph = [
 ];
 ---
 
-<BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq} graph={graph}>
+<BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq} graph={graph} image={{ path: shareCardPath('buildingClass', locale), alt: c.hero.title }}>
   <Hero title={c.hero.title} text={c.hero.text} />
 
   <section class="ui-container page-section">

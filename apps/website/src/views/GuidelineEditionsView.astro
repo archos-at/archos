@@ -29,6 +29,7 @@ import {
   type Territory,
 } from '../lib/guideline-editions';
 import identity, { withName } from '../lib/identity';
+import { shareCardPath } from '../lib/share-card-path';
 import { dataset } from '../lib/structured-data';
 
 interface Props {
@@ -93,7 +94,7 @@ const graph = [
 ];
 ---
 
-<BaseLayout locale={locale} title={c.title} description={c.description} faq={faq} graph={graph}>
+<BaseLayout locale={locale} title={c.title} description={c.description} faq={faq} graph={graph} image={{ path: shareCardPath('guidelineEditions', locale), alt: c.hero.title }}>
   <Hero title={c.hero.title} text={c.hero.text} />
 
   <div data-editions>

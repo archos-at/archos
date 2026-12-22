@@ -1,8 +1,8 @@
 const de = {
-  title: 'OIB-Richtlinien: welche Ausgabe gilt in welchem Bundesland?',
+  title: 'OIB-Richtlinien je Bundesland: welche gilt?',
   shortTitle: 'OIB-Richtlinien je Bundesland',
   description:
-    'Welche Ausgabe der OIB-Richtlinien 1 bis 6 heute in Wien, Niederösterreich und den anderen Bundesländern gilt, seit wann, mit welcher Abweichung und mit Link ins RIS. Auch für einen früheren Stichtag.',
+    'Welche Ausgabe der OIB-Richtlinien 1 bis 6 heute in Wien und den anderen acht Bundesländern gilt, seit wann und mit welcher Abweichung. Mit Link ins RIS.',
   hero: {
     title: 'OIB-Richtlinien: neun Länder, vier Ausgaben.',
     text: 'Welche OIB-Richtlinie wo gilt, seit wann und aufgrund welcher Bestimmung.',
@@ -103,10 +103,10 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'OIB guidelines: which edition applies in which Austrian state?',
+  title: 'OIB guidelines by Austrian state: which applies?',
   shortTitle: 'OIB guidelines by state',
   description:
-    'Which edition of OIB guidelines 1 to 6 applies today in Vienna, Lower Austria and the other Austrian states, since when, with which deviation, and with a link to the law. For earlier dates too.',
+    'Which edition of OIB guidelines 1 to 6 applies today in Vienna and the other eight Austrian states, since when and with which deviation. With links to the law.',
   hero: {
     title: 'OIB Guidelines: nine states, four editions.',
     text: 'Which OIB guideline applies where, since when, and under which provision.',

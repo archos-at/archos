@@ -12,7 +12,7 @@
  * number of questions, the home page has a SoftwareApplication without price or rating.
  */
 import { spawn } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -82,8 +82,15 @@ const problems = []
 let blocks = 0
 let nodes = 0
 
+function checkShareImage(page, html) {
+  const image = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1]
+  if (!image) problems.push(`${page}: no share image`)
+  else if (!existsSync(join(CLIENT, new URL(image).pathname))) problems.push(`${page}: its share image ${image} is not built`)
+}
+
 /** Every rule above, on one page's HTML. */
 function checkPage(page, html) {
+  checkShareImage(page, html)
   const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1])
   if (scripts.length === 0) {
     problems.push(`${page}: no JSON-LD`)

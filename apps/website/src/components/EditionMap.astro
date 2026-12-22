@@ -1,5 +1,6 @@
 ---
 import shapes from '../data/territory-shapes.json';
+import { editionFill, editionPatterns } from '../lib/edition-patterns';
 import { mergedPeriods, TERRITORIES } from '../lib/guideline-editions';
 
 interface Props {
@@ -16,20 +17,7 @@ const current = (from: string, to: string | null) => from <= date && (to === nul
 ---
 
 <svg class="edition-map" viewBox={`-2 -2 ${shapes.width + 4} ${shapes.height + 4}`} role="img" aria-label={label}>
-  <defs>
-    <pattern id={`${id}-2015-03`} width="7" height="7" patternUnits="userSpaceOnUse">
-      <rect class="edition-paper" width="7" height="7" />
-      <path class="edition-ink" d="M0 0L7 7M7 0L0 7" />
-    </pattern>
-    <pattern id={`${id}-2019-04`} width="7" height="7" patternUnits="userSpaceOnUse">
-      <rect class="edition-paper" width="7" height="7" />
-      <path class="edition-ink" d="M-1 1L1 -1M0 7L7 0M6 8L8 6" />
-    </pattern>
-    <pattern id={`${id}-2023-05`} width="3" height="3" patternUnits="userSpaceOnUse">
-      <rect class="edition-paper" width="3" height="3" />
-      <path class="edition-ink" d="M0 1.5H3" />
-    </pattern>
-  </defs>
+  <defs set:html={editionPatterns(id)} />
   {TERRITORIES.map((territory) => {
     const { path } = outline[territory.slug];
     return (
@@ -38,8 +26,8 @@ const current = (from: string, to: string | null) => from <= date && (to === nul
         {mergedPeriods(territory, guideline).map((period) => (
           <path
             d={path}
-            class:list={['edition-area', period.edition === '2025-09' && 'edition-solid']}
-            fill={period.edition === '2025-09' ? undefined : `url(#${id}-${period.edition})`}
+            class:list={['edition-area', !editionFill(id, period.edition) && 'edition-solid']}
+            fill={editionFill(id, period.edition)}
             data-from={period.validFrom}
             data-to={period.validTo}
             {...{ hidden: !current(period.validFrom, period.validTo) }}
@@ -55,8 +43,8 @@ const current = (from: string, to: string | null) => from <= date && (to === nul
   .edition-map :global([hidden]) { display: none; }
   .edition-map { display: block; width: 100%; height: auto; }
   .edition-map :global(path) { stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-  .edition-map .edition-ink { stroke-width: 0.8; fill: none; }
-  .edition-paper { fill: var(--surface); }
+  .edition-map :global(.edition-ink) { stroke-width: 0.8; fill: none; }
+  .edition-map :global(.edition-paper) { fill: var(--surface); }
   .edition-unknown { fill: var(--surface); }
   .edition-map .edition-solid { fill: var(--ink); stroke: var(--surface); }
 </style>
