@@ -47,5 +47,6 @@ export const model = (over: Partial<CadModelView> = {}): CadModelView => ({
   linkedProjectId: PROJECT_ID,
   linkedProjectName: 'Wohnbau Lindengasse',
   linkedModelId: MODEL_ID,
+  shares: true,
   ...over,
 })

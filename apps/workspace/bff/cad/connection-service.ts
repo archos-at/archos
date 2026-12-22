@@ -4,6 +4,7 @@ import { FEATURE_FLAGS, isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { bestEffort } from '@/lib/best-effort'
+import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { projectsHolding } from '@/lib/projects/service'
 import { mergeUserPreferences } from '@/lib/user-preferences/service'
 import { ask, personOf } from './ask'
@@ -15,7 +16,7 @@ import type { CadCode } from './link-wire'
 import { insertCode, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
 import { installerAddress, listInstallers } from './installers'
 import { tellPerson, type CadOwner } from './live'
-import { linkToModel } from './states/model-link'
+import { linkToModel, type LinkChoice } from './states/model-link'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
 import { OFFER_ENDED_KEY } from './setup-wire'
 import { cadOverviewSchema, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
@@ -34,9 +35,9 @@ export async function requireCadProject(session: AuthorizedSession, projectId: s
 export async function getConnection(session: AuthorizedSession, now = new Date()): Promise<CadConnectionView> {
   requireCadConnector(session)
   const owner = personOf(session)
-  const [devices, live] = await Promise.all([listDevices(owner), listLiveModels(owner, now)])
+  const [devices, live, sharesModels] = await Promise.all([listDevices(owner), listLiveModels(owner, now), modelSharingOn(session.organizationId)])
   const models = await withoutLostProjects(session, live)
-  return { installers: listInstallers(), devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+  return { sharesModels, installers: listInstallers(), devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
 }
 
 export function getInstaller(session: AuthorizedSession, system: string | undefined): Response {
@@ -50,7 +51,7 @@ async function withoutLostProjects(session: AuthorizedSession, models: LiveModel
   if (linked.length === 0) return models
   const open = new Set((await projectsHolding(session, linked)).map(({ id }) => id))
   return models.map((model) =>
-    model.linkedProjectId === null || open.has(model.linkedProjectId) ? model : { ...model, linkedProjectId: null, linkedProjectName: null, linkedProjectStatus: null, linkedModelId: null }
+    model.linkedProjectId === null || open.has(model.linkedProjectId) ? model : { ...model, linkedProjectId: null, linkedProjectName: null, linkedProjectStatus: null, linkedModelId: null, shares: null }
   )
 }
 
@@ -134,12 +135,12 @@ export async function getProjectCad(session: AuthorizedSession, projectId: strin
   return projectView(session, projectId)
 }
 
-export async function linkModel(session: AuthorizedSession, projectId: string, projectKey: string, sameModelAs?: string): Promise<CadProjectView> {
+export async function linkModel(session: AuthorizedSession, projectId: string, projectKey: string, choice: LinkChoice = { shares: true }): Promise<CadProjectView> {
   await requireCadProject(session, projectId, 'project:view')
   const owner = personOf(session)
   const open = (await listLiveModels(owner, new Date())).find(({ instance }) => instance.projectKey === projectKey)
   if (!open) throw new NotFoundError('This model is not open any more.')
-  await linkToModel(owner, open.instance, projectId, sameModelAs)
+  await linkToModel(owner, open.instance, projectId, choice)
   await tellPerson(owner, { kind: 'cad.connection' })
   return projectView(session, projectId)
 }

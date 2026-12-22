@@ -38,19 +38,27 @@ async function chosenModel(tx: DbTransaction, owner: CadOwner, projectId: string
   return chosen.id
 }
 
+export interface LinkChoice {
+  sameModelAs?: string
+  /** Left out where nobody was asked: the answer given before stays, and no answer shares nothing. */
+  shares?: boolean
+}
+
 /** Links what a person has open to the project, as a model of its own unless they say which model it is. */
-export async function linkToModel(owner: CadOwner, opened: OpenedModel, projectId: string, sameModelAs?: string): Promise<string> {
+export async function linkToModel(owner: CadOwner, opened: OpenedModel, projectId: string, { sameModelAs, shares }: LinkChoice = {}): Promise<string> {
   return withTenant(owner, () =>
     getDb().transaction(async (tx) => {
       const [known] = await tx.select().from(cadProjectLinks).where(linkOf(owner, opened.projectKey)).for('update')
-      if (!sameModelAs && known?.projectId === projectId && known.modelId) return known.modelId
-      const modelId = sameModelAs ? await chosenModel(tx, owner, projectId, sameModelAs) : await newModel(tx, owner, opened, projectId)
+      const stays = !sameModelAs && known?.projectId === projectId ? known.modelId : null
+      const modelId = stays ?? (sameModelAs ? await chosenModel(tx, owner, projectId, sameModelAs) : await newModel(tx, owner, opened, projectId))
+      const answer = shares ?? (known?.projectId === projectId ? known.shares : null)
+      if (stays && answer === known?.shares) return stays
       await tx
         .insert(cadProjectLinks)
-        .values({ ...owner, projectKey: opened.projectKey, projectId, modelId })
+        .values({ ...owner, projectKey: opened.projectKey, projectId, modelId, shares: answer })
         .onConflictDoUpdate({
           target: [cadProjectLinks.organizationId, cadProjectLinks.userId, cadProjectLinks.projectKey],
-          set: { projectId, modelId, linkedAt: new Date() },
+          set: { projectId, modelId, shares: answer, linkedAt: new Date() },
         })
       return modelId
     })

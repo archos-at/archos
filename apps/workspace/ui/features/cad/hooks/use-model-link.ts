@@ -17,11 +17,14 @@ export interface ModelLink {
   problem: CadProblem | null
   question: SameModelQuestion | null
   linkTo: (mark: string, findProject: () => Promise<string>) => Promise<void>
+  /** Stays linked, and its state stays with this person. */
+  keepToMyself: () => Promise<void>
   answer: (sameModelAs: string | null) => Promise<void>
   goBack: () => void
 }
 
 export const A_NEW_MODEL = 'new-model'
+export const NOT_SHARED = 'not-shared'
 
 /** A model shared from a server names itself; a file opened under a new name or place does not, so the person is asked. */
 const namesItself = (model: CadModelView): boolean => model.projectKind === 'teamwork'
@@ -51,7 +54,7 @@ export function useModelLink(model: CadModelView, onLinked: (projectId: string) 
   const linkTo = (mark: string, findProject: () => Promise<string>): Promise<void> =>
     run(mark, async () => {
       const projectId = await findProject()
-      const asks = !namesItself(model) && model.linkedProjectId !== projectId
+      const asks = !namesItself(model) && (model.linkedProjectId !== projectId || model.linkedModelId === null)
       const models = asks ? await client.models(projectId) : []
       if (models.length > 0) return setQuestion({ projectId, models })
       await client.link(projectId, model.projectKey)
@@ -61,14 +64,21 @@ export function useModelLink(model: CadModelView, onLinked: (projectId: string) 
   const answer = (sameModelAs: string | null): Promise<void> =>
     run(sameModelAs ?? A_NEW_MODEL, async () => {
       if (!question) return
-      await client.link(question.projectId, model.projectKey, sameModelAs ?? undefined)
+      await client.link(question.projectId, model.projectKey, sameModelAs ? { sameModelAs } : undefined)
       await onLinked(question.projectId)
       setQuestion(null)
+    })
+
+  const keepToMyself = (): Promise<void> =>
+    run(NOT_SHARED, async () => {
+      if (!model.linkedProjectId) return
+      await client.link(model.linkedProjectId, model.projectKey, { shares: false })
+      await onLinked(model.linkedProjectId)
     })
 
   const goBack = (): void => {
     setProblem(null)
     setQuestion(null)
   }
-  return { busy, problem, question, linkTo, answer, goBack }
+  return { busy, problem, question, linkTo, answer, keepToMyself, goBack }
 }

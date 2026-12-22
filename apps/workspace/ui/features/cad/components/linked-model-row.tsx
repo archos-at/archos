@@ -12,10 +12,20 @@ import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { problemOf, type CadProblem } from '../lib/client'
-import { useStateSaid } from './model-sharing'
+import { ShareOpenModel, useStateSaid } from './model-sharing'
 
 /** One linked model: which project sees it, how far that project's copy is, and the press that halts it. */
-export function LinkedModelRow({ model, onUnlink }: { model: CadModelView; onUnlink: () => void }): JSX.Element {
+export function LinkedModelRow({
+  model,
+  sharesModels,
+  onChanged,
+  onUnlink,
+}: {
+  model: CadModelView
+  sharesModels: boolean
+  onChanged: () => unknown
+  onUnlink: () => void
+}): JSX.Element {
   const t = useTranslations(cadCopy)
   const client = useCadClient()
   const projectId = model.linkedProjectId
@@ -23,7 +33,7 @@ export function LinkedModelRow({ model, onUnlink }: { model: CadModelView; onUnl
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<CadProblem | null>(null)
   useEffect(() => void reload(), [model, reload])
-  const shared = data?.find((one) => one.id === model.linkedModelId) ?? null
+  const shared = (model.shares && data?.find((one) => one.id === model.linkedModelId)) || null
 
   const pause = async (): Promise<void> => {
     if (!projectId || !shared) return
@@ -48,6 +58,7 @@ export function LinkedModelRow({ model, onUnlink }: { model: CadModelView; onUnl
         <p className="text-name truncate">{model.projectName || t('connect.untitled')}</p>
         <p className="text-meta text-muted-foreground truncate">{model.linkedProjectName}</p>
         {shared && <SharedState shared={shared} />}
+        {!model.shares && <p className="text-meta text-muted-foreground">{t(sharesModels ? 'sharing.notShared' : 'sharing.off')}</p>}
         {problem && (
           <p role="alert" className="text-destructive text-sm">
             {t(`problems.${problem}`)}
@@ -55,6 +66,7 @@ export function LinkedModelRow({ model, onUnlink }: { model: CadModelView; onUnl
         )}
       </div>
       <div className="flex items-center gap-2">
+        {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
         {shared && shared.sharing !== 'off' && (
           <BusyButton
             type="button"

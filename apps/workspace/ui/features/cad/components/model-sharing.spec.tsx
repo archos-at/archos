@@ -11,6 +11,7 @@ import { CadClientProvider } from '../hooks/client-context'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { LinkedModelRow } from './linked-model-row'
 import { LinkStep } from './link-step'
+import { ShareOpenModel } from './model-sharing'
 
 const model: CadModelView = {
   deviceId: 'd',
@@ -25,6 +26,7 @@ const model: CadModelView = {
   linkedProjectId: null,
   linkedProjectName: null,
   linkedModelId: null,
+    shares: null,
 }
 const shared = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => ({
   id: 'm1',
@@ -85,7 +87,7 @@ describe('linking a model', () => {
     const same = await screen.findByRole('button', { name: /Ja, es ist „Haus B“/ })
     expect(link).not.toHaveBeenCalled()
     fireEvent.click(same)
-    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', 'm1'))
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', { sameModelAs: 'm1' }))
   })
 
   it('links one more model when the person says it is another', async () => {
@@ -103,8 +105,8 @@ describe('linking a model', () => {
 })
 
 describe('a linked model', () => {
-  const linked = { ...model, linkedProjectId: 'p1', linkedProjectName: 'Haus B', linkedModelId: 'm1' }
-  const row = <LinkedModelRow model={linked} onUnlink={() => undefined} />
+  const linked = { ...model, linkedProjectId: 'p1', linkedProjectName: 'Haus B', linkedModelId: 'm1', shares: true }
+  const row = <LinkedModelRow model={linked} sharesModels onChanged={() => undefined} onUnlink={() => undefined} />
 
   it('says how far the copy is and whose it is, and is halted and resumed in place', async () => {
     const pause = vi.fn<CadClient['pause']>((_project, _model, paused) =>
@@ -127,5 +129,19 @@ describe('a linked model', () => {
     draw(row, { models: () => Promise.resolve([shared({ sharing: 'off' })]) })
     expect(await screen.findByText(/vom Büro ausgeschaltet/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Anhalten' })).toBeNull()
+  })
+
+  it('was linked before anybody asked: says so, and shares only after the press', async () => {
+    const old = { ...linked, linkedModelId: null, shares: null }
+    const link = draw(<ShareOpenModel model={old} onAnswered={() => undefined} />, {})
+    expect(link).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Stand teilen' }))
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k'))
+  })
+
+  it('stays linked and unshared when its person says no', async () => {
+    const link = draw(<ShareOpenModel model={{ ...linked, linkedModelId: null, shares: null }} onAnswered={() => undefined} />, {})
+    fireEvent.click(screen.getByRole('button', { name: 'Nicht teilen' }))
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', { shares: false }))
   })
 })

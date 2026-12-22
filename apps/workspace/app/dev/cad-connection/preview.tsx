@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { CadClientProvider, CadConnectionCard } from '@/features/cad'
-import { device, fakeCadClient, INSTALLERS, model, sharedModel, type CadScene } from '../_fixtures/cad'
+import { device, fakeCadClient, connection, INSTALLERS, model, sharedModel, type CadScene } from '../_fixtures/cad'
 import { CadFrame } from '../_fixtures/cad-frame'
 
 const LAPTOP = device({
@@ -13,15 +13,16 @@ const LAPTOP = device({
 })
 
 const STATES: Record<string, CadScene> = {
-  'two-machines': { connection: { installers: INSTALLERS, devices: [device(), LAPTOP], models: [] } },
-  sharing: { connection: { installers: INSTALLERS, devices: [device()], models: [model()] }, shared: [sharedModel()] },
+  'two-machines': { connection: { sharesModels: true, installers: INSTALLERS, devices: [device(), LAPTOP], models: [] } },
+  sharing: { connection: { sharesModels: true, installers: INSTALLERS, devices: [device()], models: [model()] }, shared: [sharedModel()] },
+  'sharing-asks': { connection: connection({ models: [model({ linkedModelId: null, shares: null })] }) },
   'sharing-paused': {
-    connection: { installers: INSTALLERS, devices: [device()], models: [model()] },
+    connection: { sharesModels: true, installers: INSTALLERS, devices: [device()], models: [model()] },
     shared: [sharedModel({ sharing: 'paused', current: false })],
   },
-  trouble: { connection: { installers: INSTALLERS, devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
-  none: { connection: { installers: INSTALLERS, devices: [], models: [] } },
-  'none-no-file': { connection: { installers: [], devices: [], models: [] } },
+  trouble: { connection: { sharesModels: true, installers: INSTALLERS, devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
+  none: { connection: { sharesModels: true, installers: INSTALLERS, devices: [], models: [] } },
+  'none-no-file': { connection: { sharesModels: true, installers: [], devices: [], models: [] } },
   loading: { connection: 'loading' },
   failed: { connection: 'failed' },
 }

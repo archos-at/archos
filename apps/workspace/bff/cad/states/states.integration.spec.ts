@@ -64,7 +64,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
   const versions = () => execute<{ change_note: string | null; state: string }>(sql`SELECT change_note, state FROM document_versions WHERE project_id = ${projectId} ORDER BY version_number`)
 
   const link = (session: AuthorizedSession, projectKey: string, over: { kind?: 'solo' | 'teamwork'; sameAs?: string; name?: string } = {}) =>
-    links.linkToModel({ organizationId: session.organizationId, userId: session.userId }, { projectKey, projectName: over.name ?? 'Haus.pln', projectKind: over.kind ?? 'solo' }, projectId, over.sameAs)
+    links.linkToModel({ organizationId: session.organizationId, userId: session.userId }, { projectKey, projectName: over.name ?? 'Haus.pln', projectKind: over.kind ?? 'solo' }, projectId, { sameModelAs: over.sameAs, shares: true })
 
   /** Sends as the connector does: asks what is missing, sends only that, then the list. */
   async function send(session: AuthorizedSession, projectKey: string, pieces: CadPiece[], occasion: CadStateOccasion = 'calm', message: string | null = null) {
@@ -205,6 +205,20 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await expect(states.piecesWanted(machineOf(BEN), key, [hashOf('a')])).rejects.toMatchObject({ status: 404 })
     await send(ANNA, key, [wall])
     for (const table of ['cad_models', 'cad_pieces', 'cad_states']) expect(await execute(sql`SELECT 1 FROM ${sql.identifier(table)}`, 'org_other')).toHaveLength(0)
+  })
+
+  it('shares nothing of a model linked before anybody asked, until its person agrees', async () => {
+    await execute(sql`UPDATE cad_project_links SET model_id = NULL, shares = NULL WHERE project_key = ${key}`)
+    await expect(send(ANNA, key, [wall])).rejects.toMatchObject({ status: 404 })
+    const owner = { organizationId: ORG, userId: ANNA.userId }
+    const opened = { projectKey: key, projectName: 'Haus.pln', projectKind: 'solo' as const }
+    await links.linkToModel(owner, opened, projectId)
+    await expect(send(ANNA, key, [wall])).rejects.toMatchObject({ status: 404 })
+    await links.linkToModel(owner, opened, projectId, { shares: false })
+    await links.linkToModel(owner, opened, projectId)
+    await expect(send(ANNA, key, [wall])).rejects.toMatchObject({ status: 404 })
+    await links.linkToModel(owner, opened, projectId, { shares: true })
+    expect((await send(ANNA, key, [wall])).answer.status).toBe('kept')
   })
 
   it('shows a model only to those who may open its file', async () => {

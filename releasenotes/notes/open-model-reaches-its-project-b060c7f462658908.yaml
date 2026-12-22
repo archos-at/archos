@@ -7,6 +7,9 @@ features:
     open the file sees it there without Archicad. Whoever linked the model can pause this in the settings, and
     the office can switch it off.
   - >
+    A model that was linked before asks its person once whether the project may see its state; until they agree,
+    nothing is shared.
+  - >
     Compare a model with any of its earlier states, each named by its time, its author and the change behind it.
 improvements:
   - >

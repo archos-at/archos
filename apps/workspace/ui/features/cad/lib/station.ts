@@ -165,6 +165,7 @@ export type Notice =
   | { kind: 'several' }
   | { kind: 'not-connected' }
   | { kind: 'unlinked'; model: CadModelView }
+  | { kind: 'unshared'; model: CadModelView }
   | { kind: 'elsewhere'; model: CadModelView; projectId: string }
 
 const SAID_BY_THE_PAGE: readonly string[] = ['signed-out', 'offline', 'loading', 'connecting']
@@ -176,17 +177,20 @@ export function noticeOf(
   { projectId, inside, wasOpen }: { projectId: string | null; inside: boolean; wasOpen: boolean }
 ): Notice | null {
   const ours = connection?.models.filter((model) => projectId !== null && model.linkedProjectId === projectId) ?? []
+  const unasked = connection?.sharesModels ? ours.find((model) => model.shares === null) : undefined
+  const asked: Notice | null = unasked ? { kind: 'unshared', model: unasked } : null
   if (!inside) {
-    if (projectId === null || !wasOpen || !connection) return null
+    if (projectId === null || !connection) return null
+    if (!wasOpen) return asked
     if (ours.length === 0) return { kind: 'closed' }
     const troubles = ours.map((model) => troubleOf(connection, model))
-    return troubles.every((trouble) => trouble !== null) ? (troubles[0] ?? null) : null
+    return troubles.every((trouble) => trouble !== null) ? (troubles[0] ?? null) : asked
   }
   switch (station.kind) {
     case 'linked':
       if (station.projectId !== projectId)
         return { kind: 'elsewhere', model: station.model, projectId: station.projectId }
-      return connection ? troubleOf(connection, station.model) : null
+      return (connection ? troubleOf(connection, station.model) : null) ?? asked
     case 'unlinked':
       return { kind: 'unlinked', model: station.model }
     case 'several':
