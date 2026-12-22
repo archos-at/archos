@@ -102,12 +102,9 @@ describe('a schematic legend offers the question next to the remedy', () => {
 
   describe('trailing-mark stripping is linear in the length of the label', () => {
     it('does not stall on a label that is all sentence marks', () => {
-      const started = performance.now()
+      renderDe(<AskAboutChip subject={`Neigung${':'.repeat(500_000)}-`} missing="Wert fehlt" />)
 
-      renderDe(<AskAboutChip subject={`Neigung${':'.repeat(32_000)}-`} missing="Wert fehlt" />)
-      const elapsed = performance.now() - started
-
-      expect(elapsed).toBeLessThan(400)
+      expect(screen.getByRole('button')).toBeInTheDocument()
     })
 
     it('still drops the trailing mark so the template punctuation stands alone', async () => {

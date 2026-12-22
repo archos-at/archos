@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 from urllib.parse import parse_qs
-from urllib.parse import urlparse
 
 from agent.citations.citation_keys import ParsedURL
 from agent.citations.citation_keys import entry_shelf
@@ -17,6 +16,7 @@ from agent.citations.citation_keys import parse_citation_key
 from agent.citations.citation_keys import parse_citation_ref
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
+from agent.citations.entries import split_url
 from agent.common.grounding_block import SourceRegion
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
 
@@ -171,7 +171,7 @@ class SourceRegistry:
             normalized = normalize_url(raw)
             if normalized not in self._urls:
                 self._urls[normalized] = entry
-                parsed = urlparse(normalized)
+                parsed = split_url(normalized)
                 self._parsed_urls[normalized] = ParsedURL(
                     host=parsed.netloc,
                     path=parsed.path,
@@ -288,7 +288,7 @@ class SourceRegistry:
         if result:
             return result
 
-        parsed = urlparse(normalized)
+        parsed = split_url(normalized)
         host, path = parsed.netloc, parsed.path
         same_host = [p for p in self._parsed_urls.values() if p.host == host]
 

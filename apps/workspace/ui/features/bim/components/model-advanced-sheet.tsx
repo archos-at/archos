@@ -170,7 +170,7 @@ export function ModelAdvancedSheet({
 
           `tabIndex={-1}`: programmatically focusable, not a Tab stop.
         */}
-        <h2 ref={headingRef} tabIndex={-1} className="text-section focus-visible:outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="text-section">
           {t('stage.advanced')}
         </h2>
         <Button

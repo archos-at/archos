@@ -1,7 +1,6 @@
 import { render, screen } from '@/test-utils'
-import { vi, describe, test, expect, beforeAll } from 'vitest'
+import { vi, describe, test, expect } from 'vitest'
 import { AgentResponse } from './AgentResponse'
-import { rendererSettled } from '@/features/a2ui/A2uiCard'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '../store'
 import type { AnswerCard } from '@/shared/cards/schemas'
@@ -18,8 +17,6 @@ vi.mock('../store', () => ({
 }))
 
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
-beforeAll(rendererSettled)
-
 const PLACED = { ...CARD_PREVIEW_FIXTURES.calculation!, title: 'Platzierte Karte' } as AnswerCard
 const UNPLACED = { ...CARD_PREVIEW_FIXTURES.calculation!, title: 'Nachgestellte Karte' } as AnswerCard
 

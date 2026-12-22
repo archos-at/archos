@@ -9,12 +9,14 @@
 
 import cardTypeScale from './card-type-scale.mjs'
 import clickLabel from './click-label.mjs'
+import deadClass from './dead-class.mjs'
 import fieldFocusInside from './field-focus-inside.mjs'
 import layoutBeforePaint from './layout-before-paint.mjs'
 import motionVocabulary from './motion-vocabulary.mjs'
 import noRestrictedSyntax from './no-restricted-syntax.mjs'
 import requireTenantCacheKey from './require-tenant-cache-key.mjs'
 import requireTenantScope from './require-tenant-scope.mjs'
+import sqlParameters from './sql-parameters.mjs'
 import touchTarget from './touch-target.mjs'
 
 export default {
@@ -24,9 +26,12 @@ export default {
     'require-tenant-cache-key': requireTenantCacheKey,
     'motion-vocabulary': motionVocabulary,
     'card-type-scale': cardTypeScale,
+    'dead-class': deadClass,
     'field-focus-inside': fieldFocusInside,
     'layout-before-paint': layoutBeforePaint,
     'no-restricted-syntax': noRestrictedSyntax,
+    'sql-parameters': sqlParameters,
+    'no-restricted-browser-syntax': noRestrictedSyntax,
     'touch-target': touchTarget,
     'click-label': clickLabel,
   },

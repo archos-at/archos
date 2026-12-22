@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
@@ -19,7 +20,7 @@ const config: AppConfig = {
   fileUpload: getFileUploadConfigFromEnv(),
 }
 
-const ME = 'default-user'
+const ME = NO_SIGN_IN_USER_ID
 const CONV_ID = 'conv-toolbar-preview'
 
 const person = (userId: string, name: string) => ({

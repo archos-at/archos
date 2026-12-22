@@ -120,15 +120,16 @@ describe('ProjectChatClient ?session= hydration', () => {
 
   test('a new chat tidies its address, but never over a tap that already leads elsewhere', () => {
     mockSearchParams = new URLSearchParams('new=1')
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
     const { unmount } = render(<ProjectChatClient {...clientProps} />)
-    expect(mockReplace).toHaveBeenCalledWith('/app/projects/p1/chat', { scroll: false })
+    expect(window.location.search).toBe('')
     unmount()
 
-    mockReplace.mockClear()
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
     noteNavigationStart('/app/projects/p1/files/open-points', 'push')
     render(<ProjectChatClient {...clientProps} />)
     expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(2)
-    expect(mockReplace).not.toHaveBeenCalled()
+    expect(window.location.search).toBe('?new=1')
     noteNavigationStart('/', 'replace')
   })
 
@@ -243,9 +244,11 @@ describe('ProjectChatClient review links', () => {
     const { rerender } = render(<ProjectChatClient {...clientProps} />)
 
     mockSearchParams = new URLSearchParams(`session=s1&doc=${DOC}`)
+    window.history.replaceState(null, '', `/app/projects/p1/chat?${mockSearchParams}`)
     rerender(<ProjectChatClient {...clientProps} />)
 
-    expect(mockReplace).toHaveBeenCalledWith('/app/projects/p1/chat?session=s1', { scroll: false })
+    expect(window.location.search).toBe('?session=s1')
+    expect(mockReplace).not.toHaveBeenCalled()
     expect(chatState.setComposerPrefill).not.toHaveBeenCalled()
   })
 
@@ -256,5 +259,25 @@ describe('ProjectChatClient review links', () => {
 
     expect(chatState.setComposerPrefill).toHaveBeenCalled()
     expect(showDocumentBeside).not.toHaveBeenCalled()
+  })
+})
+
+describe('ProjectChatClient ?new=1', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    chatState.currentUserId = 'user-1'
+    chatState.conversations = []
+  })
+
+  test('leaves the URL in the tick the draft starts, with everything else the link asked for already taken', () => {
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1&ask=Fluchtweg&run=r1')
+    mockSearchParams = new URLSearchParams(window.location.search)
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(1)
+    expect(chatState.setComposerPrefill).toHaveBeenCalledWith('Fluchtweg', undefined, undefined)
+    expect(window.location.search).toBe('?run=r1')
+    expect(mockReplace).not.toHaveBeenCalled()
   })
 })

@@ -34,6 +34,14 @@ describe('FileName', () => {
     expect(line).toMatch(/^Rauchab\S*…11-03\.pdf$/)
   })
 
+  it('asks for the width of its whole name, so a row that sizes by content never shrinks it to its own cut', () => {
+    const name = 'Rauchabschnitte_Tiefgarage_Ebene-2_Variantenvergleich_Stand-2026-11-03.pdf'
+    const { container } = render(<FileName text={name} />)
+    const sizer = container.querySelector('[data-whole-name]')
+    expect(sizer).toHaveAttribute('data-whole-name', name)
+    expect(sizer).toHaveClass('whitespace-pre', 'before:content-[attr(data-whole-name)]')
+  })
+
   it('reads the whole name once to assistive technology, not as fragments', () => {
     render(<FileName text="Brandschutzkonzept_Wohnhausanlage_Bauteil_C_Index-D.pdf" lines={2} />)
     expect(screen.getAllByText('Brandschutzkonzept_Wohnhausanlage_Bauteil_C_Index-D.pdf')).toHaveLength(1)

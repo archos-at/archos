@@ -48,7 +48,7 @@ export function AddressSetup({ address, inSettings, children }: { address: strin
     <Collapsible open={open} onOpenChange={setOpen} asChild>
       <section className="flex flex-col gap-3" data-testid="address-setup">
         <CollapsibleTrigger
-          className="text-muted-foreground hover:text-foreground touch-target flex w-fit items-start gap-1.5 rounded-inline text-left text-xs outline-none transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
+          className="text-muted-foreground hover:text-foreground touch-target flex w-fit items-start gap-1.5 rounded-inline text-left text-xs transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
           data-testid="address-setup-toggle"
         >
           <ChevronDown className={cn('mt-px size-3.5 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none', !open && '-rotate-90')} aria-hidden />

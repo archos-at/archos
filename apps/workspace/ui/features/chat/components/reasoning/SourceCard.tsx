@@ -98,7 +98,7 @@ export const SourceCard: FC<{
         name: [named.title, edition].filter(Boolean).join(', '),
       })}
       data-source-card-toggle=""
-      className={cn('absolute inset-0 cursor-pointer rounded-control outline-none', FOCUS_RING)}
+      className={cn('absolute inset-0 cursor-pointer rounded-control', FOCUS_RING)}
     />
   )
   const shown = numbers.slice(0, SHOWN_MARKERS)

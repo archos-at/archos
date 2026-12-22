@@ -6,6 +6,9 @@
  * module and deciding when a count is a regression. A ratchet that cannot fail
  * is decoration, so the failing cases are the ones pinned here.
  */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   RECORD_FLOOR,
@@ -13,12 +16,43 @@ import {
   baselineOf,
   ceilingOf,
   leavesOf,
+  specFiles,
   specReach,
   violations,
+  widestImporters,
 } from './blast-radius.mjs'
 
 const input = (...imports) => ({
   imports: imports.map((path) => ({ path, kind: 'import-statement' })),
+})
+
+describe('specFiles', () => {
+  it('finds a spec in a folder nobody listed, and none the runner leaves out', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'spec-files-'))
+    try {
+      for (const file of ['brand-new/deep/a.spec.ts', 'b.spec.mjs', 'e2e/c.spec.ts', 'x/node_modules/d.spec.ts', 'eslint-rules/e.spec.mjs']) {
+        mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+        writeFileSync(path.join(root, file), '')
+      }
+      expect(specFiles(root)).toEqual(['b.spec.mjs', 'brand-new/deep/a.spec.ts'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('widestImporters', () => {
+  it('names the modules a reach comes through, widest first, and no spec', () => {
+    const inputs = {
+      'a.spec.ts': input('hub.ts', 'leaf.ts'),
+      'b.spec.ts': input('hub.ts'),
+      'c.spec.ts': input('side.ts'),
+      'hub.ts': input('leaf.ts'),
+      'side.ts': input('leaf.ts'),
+      'leaf.ts': input(),
+    }
+    expect(widestImporters('leaf.ts', inputs, specReach(inputs))).toEqual(['hub.ts (2)', 'side.ts (1)'])
+  })
 })
 
 describe('specReach', () => {

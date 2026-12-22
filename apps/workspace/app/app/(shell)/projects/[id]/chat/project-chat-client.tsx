@@ -13,10 +13,11 @@ import { linkedSession } from '@/features/chat/stores/server-sides'
 import { newChatDropsFilePreview } from '@/features/documents/lib/ask-arrival'
 import { fileItemFromStatus } from '@/features/documents/lib/document-question'
 import { isUuid } from '@/lib/ids'
+import { dropUrlParams } from '@/shared/utils/drop-url-params'
+import { settleAddress } from '@/shared/utils/settle-address'
 import { useCitationPeek } from '@/features/documents/hooks/use-citation-peek'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { REVIEW_PARAM, showDocumentBeside } from '@/features/documents/lib/open-review'
-import { settleAddress } from '@/shared/utils/settle-address'
 
 export interface ProjectChatClientProps {
   projectId: string
@@ -47,7 +48,6 @@ const ProjectChatContent = ({
   const router = useRouter()
   const pathname = usePathname()
 
-
   const askPrefill = searchParams?.get('ask') ?? null
   const docPrefill = searchParams?.get('doc') ?? null
   const filePrefill = searchParams?.get('file') ?? null
@@ -59,14 +59,8 @@ const ProjectChatContent = ({
     if (newChatDropsFilePreview(searchParams?.get('doc'))) {
       useFilePreviewStore.getState().close()
     }
-
-    if (pathname) {
-      const params = new URLSearchParams(searchParams?.toString() ?? '')
-      params.delete('new')
-      const query = params.toString()
-      settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
-    }
-  }, [searchParams, pathname, router, startNewSessionDraft])
+    dropUrlParams('new', 'session')
+  }, [searchParams, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(sessionUserId), startNewChat)
 
   const sessionParam = searchParams?.get('session') ?? null
@@ -166,15 +160,12 @@ const ProjectChatContent = ({
     }
     const held = reviewDocRef.current
     if (!held) return
-    if (docPrefill !== held || !pathname) {
+    if (docPrefill !== held) {
       reviewDocRef.current = null
       return
     }
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.delete('doc')
-    const query = params.toString()
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [reviewDoc, docPrefill, projectId, projectName, canCollaborate, pathname, router, searchParams])
+    dropUrlParams('doc')
+  }, [reviewDoc, docPrefill, projectId, projectName, canCollaborate])
 
   useEffect(() => {
     if (reviewDoc || (docPrefill !== null && docPrefill === reviewDocRef.current)) return
@@ -194,16 +185,8 @@ const ProjectChatContent = ({
           }
         : undefined
     )
-
-    if (pathname) {
-      const params = new URLSearchParams(searchParams?.toString() ?? '')
-      params.delete('ask')
-      params.delete('doc')
-      params.delete('file')
-      const query = params.toString()
-      settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
-    }
-  }, [askPrefill, docPrefill, filePrefill, reviewDoc, searchParams, pathname, router, setComposerPrefill])
+    dropUrlParams('ask', 'doc', 'file')
+  }, [askPrefill, docPrefill, filePrefill, reviewDoc, setComposerPrefill])
 
   const composerSubject = useChatStore((s) => composerSubjectFor(s, projectId))
   const subjectId = composerSubject?.resourceId ?? docPrefill

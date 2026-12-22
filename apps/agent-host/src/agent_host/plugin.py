@@ -45,7 +45,7 @@ from .roles import web_role
 from .routes.cards import add_card_catalog_routes
 from .routes.chat_occupancy import add_chat_occupancy_routes
 from .routes.cleanup_proposal import add_cleanup_proposal_routes
-from .routes.collections import add_collection_routes
+from .routes.collection_routes import add_collection_routes
 from .routes.config_info import add_config_info_routes
 from .routes.consistency_check import add_consistency_check_routes
 from .routes.design_preview import add_design_preview_routes

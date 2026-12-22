@@ -50,6 +50,7 @@ export {
   decodeCitations,
   encodeCitations,
   type PersistedCitations,
+  type StoredCitationSource,
 } from './persistence'
 
 export { buildCitationModel, citationSnippet, type CitationInputs } from './build'

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from html import unescape
+from urllib.parse import ParseResult
 from urllib.parse import parse_qs
 from urllib.parse import unquote
 from urllib.parse import urlparse
@@ -94,9 +95,15 @@ _TRACKING_PARAMS = frozenset(
 )
 
 
+def split_url(url: str) -> ParseResult:
+    try:
+        return urlparse(url)
+    except ValueError:
+        return ParseResult("", "", url, "", "", "")
+
+
 def normalize_url(url: str) -> str:
-    url = unescape(url).strip()
-    parsed = urlparse(url)
+    parsed = split_url(unescape(url).strip())
     scheme = parsed.scheme.lower()
     netloc = parsed.netloc.lower()
     path = unquote(parsed.path).rstrip("/") or "/"

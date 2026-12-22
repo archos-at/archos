@@ -6,6 +6,8 @@ import { CMS } from "../config/cms";
 
 const OBJECT_ACTIONS = ["Read", "Write", "List", "Tagging"] as const;
 
+export const S3_CONFIG_SECRET = "seaweedfs-s3-config"; // pragma: allowlist secret
+
 export interface S3IdentityInputs {
   platformBuckets: string[];
   tenantBucketPrefix: string;
@@ -13,8 +15,7 @@ export interface S3IdentityInputs {
 }
 
 // The agent tier reads every file through the file service and holds no object-store key any more.
-// The identity stays in the cluster's s3.json until the store restarts for another reason: a changed
-// s3.json replaces the protected SeaweedFS StatefulSet. Compose has none.
+// The identity stays until the store restarts for another reason: a changed s3.json rolls SeaweedFS. Compose has none.
 export const RETIRED_AGENT_READ_IDENTITY = "grid-backend-read";
 
 export interface S3IdentityShape {
@@ -148,9 +149,9 @@ export function s3ConfigSecret(
   inputs: S3IdentityInputs,
 ): k8s.core.v1.Secret {
   return new k8s.core.v1.Secret(
-    "seaweedfs-s3-config",
+    S3_CONFIG_SECRET,
     {
-      metadata: { name: "seaweedfs-s3-config", namespace },
+      metadata: { name: S3_CONFIG_SECRET, namespace },
       stringData: { "s3.json": renderS3Config(cfg, inputs) },
     },
     { provider },

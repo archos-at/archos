@@ -302,7 +302,7 @@ export function FilingDialog({
             <span className="text-foreground min-w-0 truncate font-medium">{t('filing.mailSubject', { subject: displaySubject(view.subject) ?? t('row.noSubject') })}</span>
             {view.sender && <span className="shrink-0">{` ${t('filing.mailFrom', { sender: senderDisplayName(view.sender) })}`}</span>}
           </p>
-          <DialogTitle ref={titleRef} tabIndex={-1} className="text-pane-title leading-snug outline-none [overflow-wrap:anywhere]">
+          <DialogTitle ref={titleRef} tabIndex={-1} className="text-pane-title leading-snug [overflow-wrap:anywhere]">
             {question.title}
           </DialogTitle>
           {question.hint ? <DialogDescription className="text-sm">{question.hint}</DialogDescription> : <DialogDescription className="sr-only">{t('filing.title')}</DialogDescription>}

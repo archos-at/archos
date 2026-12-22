@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { inShard, judgeAgainstBaseline, parseArgs } from './preview-audit.mjs'
+import { inShard, judgeAgainstBaseline, parseArgs, runningDevServer, serverBatches } from './preview-audit.mjs'
 
 const baselineWith = (keys) => {
   const file = join(mkdtempSync(join(tmpdir(), 'preview-audit-')), 'baseline.json')
@@ -66,5 +66,33 @@ describe('the command line', () => {
 
   it('refuses a shard outside 1..n', () => {
     expect(() => parseArgs(['--shard', '3/2'])).toThrow(/--shard/)
+  })
+})
+
+describe('the dev servers an audit runs against', () => {
+  const routes = ['/dev/a', '/dev/b', '/dev/c']
+  const running = { pid: 7, origin: 'http://localhost:3311' }
+
+  it('starts a fresh server for every batch, so no one server compiles every route', () => {
+    expect(serverBatches(routes, { perServer: 2 })).toEqual([
+      { origin: null, routes: ['/dev/a', '/dev/b'] },
+      { origin: null, routes: ['/dev/c'] },
+    ])
+  })
+
+  it('uses the previews already running in this checkout, where a second next dev would exit at once', () => {
+    expect(serverBatches(['/dev/a'], { running, perServer: 2 })).toEqual([{ origin: running.origin, routes: ['/dev/a'] }])
+  })
+
+  it('refuses to put more routes than one server holds on the running one', () => {
+    expect(() => serverBatches(routes, { running, perServer: 2 })).toThrow('task local:down')
+  })
+
+  it('reads the running server from the lock next dev holds, and ignores a dead one', () => {
+    const lock = join(mkdtempSync(join(tmpdir(), 'preview-audit-')), 'lock')
+    expect(runningDevServer(lock)).toBeNull()
+    writeFileSync(lock, JSON.stringify({ pid: 7, port: 3311 }))
+    expect(runningDevServer(lock, () => true)).toEqual(running)
+    expect(runningDevServer(lock, () => false)).toBeNull()
   })
 })

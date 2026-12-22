@@ -190,7 +190,7 @@ export default {
       unscoped:
         'This cache key carries no organization segment. `getCached` returns before the loader runs, ' +
         "so the first tenant to populate this key serves its value to every other tenant, and the read " +
-        'never enters a tenant scope where row-level security would catch it (gotchas.md:36). ' +
+        'never enters a tenant scope where row-level security would catch it. ' +
         'Interpolate the organization id into the key — `lib/project-profile/prompt-view.ts` is the ' +
         'pattern — or, if the value really is the same for the whole deployment, add the key to ' +
         'eslint-rules/global-cache-keys.mjs with the reason it is safe to share.',

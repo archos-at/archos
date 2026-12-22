@@ -47,7 +47,7 @@ export function MarkdownH2({ children, node, id: givenId, className: givenClass 
             onClick={openOutline}
             data-testid="outline-heading-button"
             aria-label={t('markdown.outlineOpen')}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 -my-2.5 hidden size-11 shrink-0 items-center justify-center rounded-control outline-none focus-visible:ring-2 pointer-coarse:inline-flex print:hidden"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 -my-2.5 hidden size-11 shrink-0 items-center justify-center rounded-control focus-visible:ring-2 pointer-coarse:inline-flex print:hidden"
           >
             <TableOfContents className="size-4" aria-hidden />
           </button>

@@ -32,7 +32,7 @@ from agent.knowledge.document_sheets import read_document_sheets
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
 
-from .collections import _require_ingestor
+from .collection_routes import _require_ingestor
 from .document_edits import _no_summary_404
 from .generate_summary import _llm_settings
 

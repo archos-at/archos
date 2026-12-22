@@ -4,8 +4,7 @@
  * Push subscriptions against a REAL Postgres (migration 0147, ADR-0112), through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/push/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/push/repository.integration.spec.ts
  *
  * The unit specs use an in-memory table; these prove the SQL the privacy claims
  * rest on: another organization cannot read, remove or refresh a device; an

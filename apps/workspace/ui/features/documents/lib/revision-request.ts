@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { EMPTY_REVISION_LINKS, type RevisionLinks } from '@/lib/documents/revision-links'
 
 export interface RevisionLinkAnswer {
@@ -20,7 +21,7 @@ interface WireAnswer {
 export async function requestRevisionLink(newerId: string, olderId: string, linked: boolean): Promise<RevisionLinkAnswer> {
   let res: Response
   try {
-    res = await fetch(`/api/documents/${encodeURIComponent(newerId)}/revision`, {
+    res = await changeDocuments(`/api/documents/${encodeURIComponent(newerId)}/revision`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ older: olderId, linked }),

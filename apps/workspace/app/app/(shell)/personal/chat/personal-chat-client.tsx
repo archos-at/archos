@@ -1,15 +1,15 @@
 'use client'
 
 import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRef } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
 import { MainLayout } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { linkedSession } from '@/features/chat/stores/server-sides'
+import { dropUrlParams } from '@/shared/utils/drop-url-params'
 import { useDocumentQuestionArrival } from '@/features/documents/hooks/use-document-question-arrival'
-import { settleAddress } from '@/shared/utils/settle-address'
 
 interface PersonalChatClientProps {
   canCollaborate: boolean
@@ -31,8 +31,6 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
   const conversationCount = useChatStore((s) => s.conversations.length)
   const userId = useChatStore((s) => s.currentUserId)
   const searchParams = useSearchParams()
-  const router = useRouter()
-  const pathname = usePathname()
 
   const sessionParam = searchParams?.get('session') ?? null
   const enterThisSide = useEffectEvent(() => enterSide(null, sessionParam))
@@ -44,13 +42,8 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
   const newParam = searchParams?.get('new') ?? null
   const startNewChat = useCallback(() => {
     startNewSessionDraft()
-    if (!pathname) return
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.delete('new')
-    params.delete('session')
-    const query = params.toString()
-    settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
-  }, [pathname, router, searchParams, startNewSessionDraft])
+    dropUrlParams('new', 'session')
+  }, [startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(userId), startNewChat)
   useDocumentQuestionArrival(Boolean(newParam))
 

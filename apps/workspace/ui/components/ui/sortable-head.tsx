@@ -26,7 +26,7 @@ export const SortableHead: FC<{
         onClick={onSort}
         aria-label={ariaLabel}
         className={cn(
-          'hover:text-foreground focus-visible:ring-ring/60 touch-target inline-flex items-center gap-1 text-balance rounded-control focus-visible:outline-none focus-visible:ring-2',
+          'hover:text-foreground focus-visible:ring-ring/60 touch-target inline-flex items-center gap-1 text-balance rounded-control focus-visible:ring-2',
           active && 'text-foreground'
         )}
       >

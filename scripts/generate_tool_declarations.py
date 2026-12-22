@@ -70,4 +70,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 
 if __name__ == "__main__":
+    from venv_state import require_current
+
+    require_current()
     main()

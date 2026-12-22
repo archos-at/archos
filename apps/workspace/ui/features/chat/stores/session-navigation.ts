@@ -26,6 +26,9 @@ const getDefaultEnabledDataSourceIds = (): string[] => {
   return layoutStore.availableDataSources?.map((source) => source.id) ?? []
 }
 
+export const resetDraftDataSources = (): void =>
+  useLayoutStore.getState().setEnabledDataSources(getDefaultEnabledDataSourceIds())
+
 const restoreConversationDataSources = (conversation: Conversation): void => {
   const layoutStore = useLayoutStore.getState()
 
@@ -173,9 +176,7 @@ export const createSessionNavigationSlice: StateCreator<
 
     maybeDiscardAbandonedUploadOnlySession(get, currentConversation?.id)
 
-    const layoutState = useLayoutStore.getState()
-    const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
-    layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
+    resetDraftDataSources()
 
     set(
       {
@@ -204,12 +205,9 @@ export const createSessionNavigationSlice: StateCreator<
       return undefined
     }
 
-    const layoutState = useLayoutStore.getState()
-    const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
-    layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
     const newConversation: Conversation = {
       ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
-      enabledDataSourceIds: defaultEnabledDataSourceIds,
+      enabledDataSourceIds: [...useLayoutStore.getState().enabledDataSourceIds],
     }
     set(
       (state) => ({

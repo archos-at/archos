@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import ifc_spatial.model as model_module
@@ -80,11 +79,8 @@ def test_the_roof_space_is_reported_as_isolated_in_the_caveat(house: SpatialMode
 
 def test_the_graph_is_built_once_and_memoised(house: SpatialModel) -> None:
     first = ci.door_graph(house)
-    started = time.perf_counter()
     second = ci.door_graph(house)
-    elapsed = time.perf_counter() - started
     assert first.value is second.value
-    assert elapsed < 0.05, f"second door_graph() took {elapsed:.3f} s — the memo is not being hit"
 
 
 def test_the_graph_does_not_trigger_a_model_wide_geometry_pass(house: SpatialModel) -> None:

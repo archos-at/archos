@@ -5,13 +5,17 @@ export const PLATFORM_VIEW_PERMISSION = "platform:organizations:view";
 
 export const OBSERVABILITY_VIEW_PERMISSION = "platform:observability:view";
 
+const SCOPES_ASSIGNED_ON_THE_CONNECT_APPLICATION = [PLATFORM_VIEW_PERMISSION, OBSERVABILITY_VIEW_PERMISSION] as const;
+
+export type AssignedScope = (typeof SCOPES_ASSIGNED_ON_THE_CONNECT_APPLICATION)[number];
+
 export const OIDC_CLIENT_SECRET_KEY = "client-secret"; // pragma: allowlist secret (Secret key name fixed by the Envoy Gateway API, not a credential)
 
 export interface PlatformOidcGate {
   routeName: string;
   domain: string;
   secretName: string;
-  alsoAdmit?: readonly string[];
+  alsoAdmit?: readonly AssignedScope[];
 }
 
 export function platformOidcSecurityPolicySpec(
@@ -20,6 +24,14 @@ export function platformOidcSecurityPolicySpec(
 ): ISecurityPolicySpec {
   const issuer = cfg.observability.oidcIssuer;
   const jwtProviderName = "workos";
+  const unassigned = (gate.alsoAdmit ?? []).filter((scope) => !SCOPES_ASSIGNED_ON_THE_CONNECT_APPLICATION.includes(scope));
+  if (unassigned.length > 0) {
+    throw new Error(
+      `${gate.routeName} admits ${unassigned.join(", ")}, which the WorkOS Connect application may not be assigned: every ` +
+        "login would fail with invalid_scope. Assign it in the WorkOS dashboard (Connect, the application, Scopes) for both " +
+        "environments, then add it to SCOPES_ASSIGNED_ON_THE_CONNECT_APPLICATION.",
+    );
+  }
   const admitted = [PLATFORM_VIEW_PERMISSION, ...(gate.alsoAdmit ?? [])].filter(
     (permission, index, all) => all.indexOf(permission) === index,
   );

@@ -10,7 +10,9 @@ const OPERATOR = { organizationId: 'org-1', userId: 'user-1' } as AuthorizedSess
 const PLAN = '6b0f9a4e-2d1c-4f7a-9e3b-5c8d7a6b4e21'
 const FRAME = { file: 'EG.pdf', page: 2, box: [0.1, 0.2, 0.2, 0.25] }
 
-beforeEach(() => vi.mocked(resolveProjectDocumentsByName).mockReset())
+beforeEach(() => {
+  vi.mocked(resolveProjectDocumentsByName).mockReset()
+})
 
 describe('a golden case framed on a plan', () => {
   it('states the plan by its file name and the frame as a box, and refuses a box past the page or with no area', () => {

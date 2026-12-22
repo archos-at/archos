@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { PdfDocumentView } from './pdf-document-view'
@@ -21,22 +21,6 @@ beforeEach(() => {
   state.password = undefined
   restoreObservers.current = installLayoutObservers({ frameWidth: FAKE_FRAME_WIDTH })
 })
-
-const wheel = (
-  target: Element,
-  init: { deltaY: number; ctrlKey?: boolean; metaKey?: boolean; clientX: number; clientY: number },
-): void => {
-  const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: init.deltaY })
-  Object.defineProperties(event, {
-    ctrlKey: { value: init.ctrlKey ?? false },
-    metaKey: { value: init.metaKey ?? false },
-    clientX: { value: init.clientX },
-    clientY: { value: init.clientY },
-  })
-  act(() => {
-    target.dispatchEvent(event)
-  })
-}
 
 afterEach(() => {
   restoreObservers.current()
@@ -125,7 +109,7 @@ describe('PdfDocumentView touch gestures', () => {
     const frame = screen.getByTestId('pdf-scroll')
     const doubling = -100 * Math.log(2)
     for (let step = 0; step < 20; step += 1) {
-      wheel(frame, { ctrlKey: true, deltaY: doubling / 20, clientX: 120, clientY: 140 })
+      fireEvent.wheel(frame, { ctrlKey: true, deltaY: doubling / 20, clientX: 120, clientY: 140 })
     }
     expect(await screen.findByText('200%')).toBeTruthy()
   })
@@ -136,7 +120,7 @@ describe('PdfDocumentView touch gestures', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
     const frame = screen.getByTestId('pdf-scroll')
     fireEvent.keyDown(window, { key: 'Control', ctrlKey: true })
-    wheel(frame, { ctrlKey: true, deltaY: -4, clientX: 120, clientY: 140 })
+    fireEvent.wheel(frame, { ctrlKey: true, deltaY: -4, clientX: 120, clientY: 140 })
     fireEvent.keyUp(window, { key: 'Control' })
     expect(await screen.findByText('101%')).toBeTruthy()
   })

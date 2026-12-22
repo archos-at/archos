@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0116: no project status.
 --
 -- Lossy in the open direction, so it refuses while any project is closed: an

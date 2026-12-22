@@ -45,7 +45,7 @@ export default function SearchShellPreview(): JSX.Element {
         overlay={null}
       >
         {/* The `(shell)` layout's own `<main>`, as it sets it. */}
-        <main id="main-content" tabIndex={-1} className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none">
+        <main id="main-content" tabIndex={-1} className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <SearchPageBody />
         </main>
       </AppShellChrome>
