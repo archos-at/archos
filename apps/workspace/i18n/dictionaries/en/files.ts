@@ -123,6 +123,7 @@ export const files = {
   preview: {
     previousFile: 'Previous file',
     nextFile: 'Next file',
+    filePosition: 'File {position} of {total}',
     closePreview: 'Close preview',
     expandPreview: 'Open large preview',
     loadFailed: "Preview couldn't be loaded. You can still download the file below.",
@@ -889,7 +890,9 @@ export const files = {
     open: 'Open',
   },
   list: {
+    indexNamed: 'Index {index}',
     columns: {
+      index: 'Index',
       relevance: 'Relevance',
       name: 'Name',
       status: 'Status',

@@ -6,6 +6,8 @@ import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
 import { useShownVersion } from '../../lib/shown-version'
 import { typing } from '../../lib/typing-target'
+import type { PreviewSteps } from '../preview-steps'
+import type { StepDirection } from '../../lib/step-key'
 import type { DocumentViewProps } from './document-view-props'
 import { useDocumentViewState, type DocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
@@ -25,6 +27,8 @@ export interface DocumentViewHandle {
 
 export interface DocumentViewHostProps extends DocumentViewProps {
   placeLabel?: string
+  steps?: PreviewSteps
+  onStep?: (direction: StepDirection) => void
   ref?: Ref<DocumentViewHandle>
 }
 
@@ -33,7 +37,7 @@ export function DocumentView(props: DocumentViewHostProps): JSX.Element {
   return <VersionView key={version} {...props} />
 }
 
-function VersionView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.Element {
+function VersionView({ placeLabel, steps, onStep, ref, ...props }: DocumentViewHostProps): JSX.Element {
   const root = useRef<HTMLDivElement | null>(null)
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
@@ -60,6 +64,8 @@ function VersionView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.
       <ViewHeader
         state={state}
         placeLabel={placeLabel}
+        steps={steps}
+        onStep={onStep}
         onExpand={props.onExpand}
         fileMenu={fileMenu}
         meeting={round.meeting.header}
