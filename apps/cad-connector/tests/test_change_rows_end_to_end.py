@@ -1,14 +1,14 @@
 import pytest
 
 from cad_simulator import batch, writing
-from cad_simulator.building import (
+from cad_simulator.attributes import (
     COMPOSITES,
-    FIRST_DOOR,
     HIDDEN_WORK_LAYER,
     LAYERS,
     ZONE_CATEGORIES,
     attribute_guid,
 )
+from cad_simulator.building import FIRST_DOOR
 from change_requests import FIRE, NOWHERE, change, moving, setting
 
 pytestmark = pytest.mark.e2e

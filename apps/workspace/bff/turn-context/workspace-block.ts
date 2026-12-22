@@ -1,5 +1,6 @@
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { WorkspaceRead } from '@/lib/conversation-context/types'
+import { OPEN_MODEL_GUIDE } from './open-model-guide'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
 
@@ -96,7 +97,9 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
       )
     }
   }
-  lines.push(...(facts.openModels ?? []).map(openModelLine))
+  const openModels = facts.openModels ?? []
+  lines.push(...openModels.map(openModelLine))
+  if (openModels.some(({ linked }) => linked)) lines.push(OPEN_MODEL_GUIDE)
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
       "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):",

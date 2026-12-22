@@ -109,6 +109,11 @@ tasks:
     cmds:
       - '{{.PY}} evals/licensed_eval.py {{.CLI_ARGS}}'
 
+  be:eval:cad-tasks:
+    desc: 'Office tasks on the CAD model that is open, checked on the previewed rows, never applied: task be:eval:cad-tasks -- reference | agent --ask <command> (NEEDS a running stack with the model open, CAD_TASKS_URL, CAD_TASKS_COOKIE_FILE)'
+    cmds:
+      - '{{.PY}} evals/cad_tasks/run.py {{.CLI_ARGS}}'
+
   be:eval:decisions:offpath:
     desc: 'Decision-model eval for the annotations — upload tags, Dokumentart, feedback causes — on the hand-labelled tuning sets (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:

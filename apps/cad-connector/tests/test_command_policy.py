@@ -125,4 +125,4 @@ def test_a_command_off_the_list_is_refused(name, access, version, said):
 
 def test_a_command_is_offered_only_where_it_runs():
     policy = Policy("server", {}, {"new": Command("new", "read", "New", "0" * 16, since=28)})
-    assert [version for version in range(25, 31) if policy.is_offered("new", version)] == [28, 29, 30]
+    assert [version for version in range(25, 31) if policy.why_not_offered("new", version) is None] == [28, 29, 30]

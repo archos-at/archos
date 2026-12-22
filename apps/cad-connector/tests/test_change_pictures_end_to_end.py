@@ -3,7 +3,8 @@ import pytest
 from cad_connector import calls
 from cad_simulator import batch, commands, writing
 from cad_simulator.archicad import CommandError
-from cad_simulator.building import COMPOSITES, FIRST_DOOR, STORIES
+from cad_simulator.attributes import COMPOSITES
+from cad_simulator.building import FIRST_DOOR, STORIES
 from cad_simulator.commands import OFFICIAL, TAPIR
 from change_requests import FIRE, change, moving, setting
 
