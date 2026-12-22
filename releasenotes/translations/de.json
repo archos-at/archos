@@ -2636,6 +2636,10 @@
     "de": "Eine abgeschlossene Antwort zählt nicht mehr zu den laufenden Antworten Ihres Büros. Dadurch wird eine unmittelbar danach gestellte Frage nicht mehr abgewiesen, wenn gerade nichts läuft. Eine Frage, die Ihr eigener Agent gestellt hat, wird jetzt als fehlgeschlagen angezeigt, sobald ihre Antwort verloren geht – ohne dass sie zuvor jemand öffnen muss."
   },
   {
+    "en": "An answer that finishes before its chat could be saved is no longer lost. It is kept for up to 15 minutes and added as soon as the chat is there.",
+    "de": "Eine Antwort, die fertig ist, bevor der Chat gespeichert werden kann, geht nicht mehr verloren. Sie wird bis zu 15 Minuten aufbewahrt und hinzugefügt, sobald der Chat verfügbar ist."
+  },
+  {
     "en": "An answer that is still being written is kept when the connection drops briefly, for instance when you switch apps or lock your iPhone. When you return, the rest of the answer appears, even after reloading the page.",
     "de": "Eine Antwort, die noch geschrieben wird, bleibt erhalten, wenn die Verbindung kurz abbricht, etwa wenn Sie zu einer anderen App wechseln oder Ihr iPhone sperren. Wenn Sie zurückkehren, erscheint der Rest der Antwort, auch nach dem Neuladen der Seite."
   },
@@ -5486,6 +5490,10 @@
   {
     "en": "On a phone, \"Dismiss\" and \"File\" stand side by side, notices fold into one line, confirmations can be ticked anywhere on their row, and messages appear at the bottom instead of over the subject.",
     "de": "Am Smartphone stehen „Schließen“ und „Ablegen“ nebeneinander, Hinweise werden auf eine Zeile eingeklappt, Bestätigungen lassen sich überall in ihrer Zeile abhaken und Nachrichten erscheinen unten statt über dem Betreff."
+  },
+  {
+    "en": "On a phone, Back now closes the source, plan or menu you opened over a chat and shows the answer where you were reading, instead of leaving the chat. A text you have not handed over yet is no longer dropped without asking.",
+    "de": "Auf dem Smartphone schließt „Zurück“ jetzt die Quelle, den Plan oder das Menü, das Sie über einem Chat geöffnet haben, und zeigt die Antwort dort an, wo Sie gerade gelesen haben, statt den Chat zu verlassen. Ein Text, den Sie noch nicht abgeschickt haben, wird nicht mehr ohne Nachfrage verworfen."
   },
   {
     "en": "On a phone, Persönlich has its own tab bar again: Chat starts a new personal chat, Meine Ablage opens your own files, and Mehr lists the office and your account.",
