@@ -11,6 +11,7 @@ import { FactLine } from '@/components/ui/fact-line'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
 import { AlertTriangle } from 'lucide-react'
 import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
 import type { MemoryPayload, OperationTargetView, ProposedChangeResult } from '@/lib/proposals/types'
@@ -350,11 +351,11 @@ export function ProfilePatchReceipt({
   const open = !proposal || proposal.status === 'proposed'
   const profile = useCurrentProfile(open ? (proposal?.projectId ?? projectId) : null)
   const openRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile, locale),
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile, intakeDefinitionIn(locale)),
     [shownPatch, profile, locale]
   )
   const decidedRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null, locale),
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null, intakeDefinitionIn(locale)),
     [shownPatch, locale]
   )
 

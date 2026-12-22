@@ -1,6 +1,5 @@
 import { flattenIntakeQuestions } from './intake-conditions'
-import type { Locale } from '@/i18n/config'
-import { intakeDefinitionIn } from './intake-words'
+import { projectIntakeDefinitionV1 } from './intake-definition'
 import { formatIntakeAnswer, humanizeProfileKey, labelForProfileKey } from './intake-vocabulary'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
 import { formatBareValue } from './brief-view'
@@ -18,9 +17,8 @@ type PatchSection = 'facts' | 'assumptions' | 'goals' | 'unknowns'
 export function buildPatchPreviewRows(
   patch: ProjectProfilePatchOperation[],
   profile: ProjectProfile | null,
-  locale: Locale = 'de'
+  definition: ProjectIntakeDefinition = projectIntakeDefinitionV1
 ): PatchPreviewRow[] {
-  const definition = intakeDefinitionIn(locale)
   const rows: PatchPreviewRow[] = []
 
   for (const legacyOp of patch) {

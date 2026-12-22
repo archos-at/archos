@@ -74,5 +74,6 @@ export interface ProjectIntakeStage {
 export interface ProjectIntakeDefinition {
   version: number
   locale?: Locale
+  procedureDates?: readonly ProjectIntakeQuestion[]
   stages: ProjectIntakeStage[]
 }

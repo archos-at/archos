@@ -14,6 +14,7 @@ import { DECISION_BUTTON, DECISION_ROW } from './card-chrome'
 import { ProposalShell } from './ProposalShell'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useCurrentProfile } from '../hooks/use-current-profile'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
 
@@ -61,7 +62,7 @@ function BrowserAppliedProfileCard({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const profile = useCurrentProfile(projectId)
 
-  const rows = useMemo(() => buildPatchPreviewRows(patch, profile, locale), [patch, profile, locale])
+  const rows = useMemo(() => buildPatchPreviewRows(patch, profile, intakeDefinitionIn(locale)), [patch, profile, locale])
 
   const handleAccept = async () => {
     if (isSubmitting) return

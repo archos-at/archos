@@ -1,11 +1,9 @@
-import type { Locale } from '@/i18n/config'
 import { answerKeyFor, isBuildingId, modeKeyFor, type BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import { evaluateIntakeCondition } from '@/lib/project-profile/intake-conditions'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
 import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
-import { questionIn } from '@/lib/project-profile/intake-words'
 import { siteCountry } from '@/lib/project-profile/site'
 import type { ProjectIntakeDefinition, ProjectIntakeOption, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import type {
@@ -109,10 +107,9 @@ function buildingCandidates(
   return [...own, ...zones].filter((candidate): candidate is Candidate => candidate !== null)
 }
 
-function procedureCandidates(locale: Locale): Candidate[] {
+function procedureCandidates(questions: readonly ProjectIntakeQuestion[]): Candidate[] {
   return PROCEDURE_IDS.flatMap((procedureId) =>
-    PROCEDURE_DATE_QUESTIONS.flatMap((asked) => {
-      const question = questionIn(locale, asked)
+    questions.flatMap((question) => {
       const baseKey = baseKeyOf(question)
       if (!baseKey || !isNeedType(question.type)) return []
       return [{ question, type: question.type, key: `${baseKey}@${procedureId}`, baseKey, buildingId: null, zone: null }]
@@ -132,7 +129,7 @@ function candidatesFor(
       .map((question) => candidateFor(question, answers, {}))
       .filter((candidate): candidate is Candidate => candidate !== null)
   })
-  return [...staged, ...procedureCandidates(definition.locale ?? 'de')]
+  return [...staged, ...procedureCandidates(definition.procedureDates ?? PROCEDURE_DATE_QUESTIONS)]
 }
 
 function undecidedValueOf(options: readonly ProjectIntakeOption[]): string {

@@ -167,7 +167,7 @@ export const intakeQuestionWords: Readonly<Record<string, QuestionWords>> = {
     options: { open: 'open', semi_detached: 'semi-detached', closed: 'closed', undecided: OPEN },
   },
   B3_dichte: { label: 'Building density (floor area ratio, site coverage or buildable area)', placeholder: 'e.g. 1.5' },
-  B3_flucht: { label: 'Do building lines or limits restrict the project?' },
+  'B3_flucht': { label: 'Do building lines or limits restrict the project?' },
   B3_bes: {
     label: 'Special provisions, protection zone included',
     placeholder: 'e.g. protection zone, roof rules, greening duty',

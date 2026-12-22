@@ -4,7 +4,6 @@ import type { ProjectPrimitiveValue, ProjectProfilePatchOperation } from './type
 import { flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
 import { resolveWriteTarget } from './intake-profile'
-import { questionIn } from './intake-words'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
 import { isProcedureDateValue, procedureDateOf, procedureDateQuestion } from './intake-stages/project-basis'
 
@@ -19,7 +18,10 @@ export function humanizeProfileKey(key: string): string {
 
 export function labelForProfileKey(definition: ProjectIntakeDefinition, key: string): string {
   const procedureDate = procedureDateOf(key)
-  if (procedureDate) return questionIn(definition.locale ?? 'de', procedureDateQuestion(procedureDate)).label
+  if (procedureDate) {
+    const question = procedureDateQuestion(procedureDate)
+    return (definition.procedureDates?.find((worded) => worded.id === question.id) ?? question).label
+  }
   const base = key.split('@')[0]
   for (const question of flattenIntakeQuestions(definition)) {
     const target = resolveWriteTarget(question.writesTo)

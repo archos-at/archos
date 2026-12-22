@@ -183,8 +183,8 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     )
   }
 
-  const message = async (conversationId: string, role: string, content: string) => {
-    await withTenant({ organizationId: ORG, userId: READER }, () =>
+  const message = async (conversationId: string, role: string, content: string, writer = READER) => {
+    await withTenant({ organizationId: ORG, userId: writer }, () =>
       db.execute(sql`
         insert into messages (conversation_id, organization_id, role, content)
         values (${conversationId}, ${ORG}, ${role}, ${content})`)
@@ -282,7 +282,7 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     await conversation(`s_sp_tagged_${STAMP}`, { title: 'Stiegenhaus', tags: ['fire_safety'] })
     await message(`s_sp_tagged_${STAMP}`, 'user', 'Wie hoch ist die Parapethöhe?')
     await message(`s_sp_tagged_${STAMP}`, 'assistant', 'Die Parapethöhe beträgt 85 cm.')
-    await message(`s_sp_private_${STAMP}`, 'user', 'Parapethöhe im Bad')
+    await message(`s_sp_private_${STAMP}`, 'user', 'Parapethöhe im Bad', OTHER)
     const withheld = `s_sp_withheld_${STAMP}`
     await conversation(withheld, { title: 'Fluchtweg Personalakte' })
     await message(withheld, 'user', 'Parapethöhe laut Akte')
