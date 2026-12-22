@@ -27,6 +27,8 @@ vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { conversationActivity, registerStopStreamingHandler } from './messages-store'
 import { endFailedTurn } from '../lib/turn-endings'
 import { registerShownText } from './answer-reveal-store'
@@ -66,6 +68,15 @@ const ask = (events: WireEvent[]): { turnId: string; conversationId: string } =>
 const messages = () => useChatStore.getState().currentConversation!.messages
 const answerOf = (id: string) => messages().find((message) => message.id === id)
 const questionOf = (id: string) => messages().find((message) => message.id === id)!
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()

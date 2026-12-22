@@ -2090,6 +2090,8 @@ export const chat = {
   },
   connection: {
     restoring: 'Restoring the connection …',
+    unsaved: 'Not saved yet, visible only here.',
+    messageLost: 'A message could not be saved.',
   },
   error: {
     showDetails: 'Show details',
