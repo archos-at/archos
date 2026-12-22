@@ -33,6 +33,7 @@ export interface RailChats {
   items: RailChat[]
   chatOpen?: boolean
   allHref: string
+  onAllHref?: boolean
   onOpen?: (id: string) => void
   onOpenAll?: () => void
   onRename?: (id: string, title: string) => void
@@ -307,7 +308,14 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
         {/* After the last chat, as a chat app's „more“, only while there are more: in the heading's face. */}
         {chats.more && (
           <motion.li layout="position" transition={glide} className="shrink-0">
-            <Link href={chats.allHref} onClick={chats.onOpenAll} data-focus-inset data-testid="rail-all-chats" className={cn(QUIET, 'h-7 pointer-coarse:h-11')}>
+            <Link
+              href={chats.allHref}
+              onClick={chats.onOpenAll}
+              onNavigate={(event) => chats.onAllHref && event.preventDefault()}
+              data-focus-inset
+              data-testid="rail-all-chats"
+              className={cn(QUIET, 'h-7 pointer-coarse:h-11')}
+            >
               {t('allChats')}
             </Link>
           </motion.li>

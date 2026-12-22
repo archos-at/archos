@@ -12,6 +12,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { getRisDocument, type LoadedDocument } from '@/adapters/api/knowledge-client'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { locatePassageInText } from '../lib/passage-highlight'
@@ -46,6 +47,7 @@ export function RisDocumentDialog({
   const t = useTranslations(knowledgeCopy)
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const markRef = useRef<HTMLElement | null>(null)
+  useBackCloses(open, () => onOpenChange(false))
 
   useEffect(() => {
     if (!open) return

@@ -148,6 +148,32 @@ describe('handing an answer over', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Something from this answer was already handed over')
   })
 
+  it('closes on cancel when nothing was written', async () => {
+    fetchMock.mockImplementation(async () => reply(PEOPLE))
+    const onClose = vi.fn()
+    render(<HandOverDialog from={{ ...FROM, messageId: 'm-unsent' }} onClose={onClose} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('asks before it drops what was written, and keeps it when the person goes on', async () => {
+    fetchMock.mockImplementation(async () => reply(PEOPLE))
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<HandOverDialog from={{ ...FROM, messageId: 'm-unsent' }} onClose={onClose} />)
+    await user.type(screen.getByTestId('hand-over-body'), ' Bitte prüfen.')
+    await user.keyboard('{Escape}')
+    expect(await screen.findByTestId('unsaved-edit-confirm')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(screen.queryByTestId('unsaved-edit-confirm')).not.toBeInTheDocument())
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByTestId('hand-over-body')).toHaveValue('Fluchtweg 3 m zu lang. Bitte prüfen.')
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByTestId('unsaved-edit-confirm'))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   it('says why an answer from restricted material stays, and keeps what was written', async () => {
     fetchMock.mockImplementation(async (_path: string, init?: RequestInit) =>
       init?.method === 'POST' ? reply({ error: 'no', code: 'CONFLICT', details: { reason: 'answer-not-for-the-project' } }, 409) : reply(PEOPLE)

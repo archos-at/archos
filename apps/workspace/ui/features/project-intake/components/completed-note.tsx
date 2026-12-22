@@ -39,7 +39,7 @@ export function CompletedNote({ view, onAnswer }: { view: IntakeView; onAnswer?:
           </Button>
         )}
         <Button asChild size="sm">
-          <Link href={projectChatHref(view.projectId)}>{t('complete.openProject')}</Link>
+          <Link href={projectChatHref(view.projectId)} replace>{t('complete.openProject')}</Link>
         </Button>
       </div>
     </section>
