@@ -1302,3 +1302,19 @@ def test_the_label_sync_uses_the_labeler_v7_inputs_and_only_dry_runs_a_pull_requ
     assert evaluate(step["with"]["dry-run"], github={"event_name": "pull_request"})
     assert not evaluate(step["with"]["dry-run"], github={"event_name": "push"})
     assert not evaluate(step["with"]["dry-run"], github={"event_name": "workflow_dispatch"})
+
+
+def test_no_cache_key_searches_the_whole_checkout():
+    files = [*WORKFLOWS.glob("*.yml"), *WORKFLOWS.parent.glob("actions/*/action.yml")]
+    keys = [(path.name, key) for path in files for key in re.findall(r"hashFiles\(([^)]*)\)", path.read_text())]
+
+    assert keys
+    assert [found for found in keys if re.search(r"'\*\*", found[1])] == []
+
+
+def test_only_the_shard_with_the_tests_that_run_the_workspace_installs_its_packages():
+    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    for job in ("backend", "backend-affected"):
+        installs = [step for step in jobs[job]["steps"] if "setup-workspace" in step.get("uses", "")]
+        assert len(installs) == 1
+        assert "matrix.shard" in installs[0]["if"], job
