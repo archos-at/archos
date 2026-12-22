@@ -38,10 +38,11 @@ import {
 import { type AgentOperation, annotationsOf } from './operation'
 import { type AgentDoor, doorOfPrincipal } from './policy'
 import type { AgentPrincipal } from './principal'
-import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersListening, readableUris, registerDoorGuide } from './door'
+import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersInboxResource, offersListening, readableUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
 import { withinOpenStreams } from './door/open-streams'
-import { registerSkills } from './door/skills'
+import { inboxEvents } from './door/inbox-events'
+import { offersNativeSkills, officeSkills } from './door/skills'
 import { asksForMoreThanTasks, asksForTasks, jsonRpcError, serveTaskListen } from './door/task-listen'
 import { DOOR_CACHE_HINTS } from './door/cache-hints'
 import { CAPABILITY_LIST } from './door/capability-list'
@@ -242,12 +243,15 @@ export function buildMcpServer(
       instructions,
       capabilities,
       cacheHints: DOOR_CACHE_HINTS,
+      extensions: [
+        ...(offersNativeSkills(ctx) ? [officeSkills(ctx)] : []),
+        ...(era === 'modern' && offersInboxResource(ctx) ? [inboxEvents(ctx)] : []),
+      ],
       ...(confirmation ? { requestState: { verify: confirmation.codec.verify } } : {}),
     },
   )
   registerMetaTools(server, ctx, era)
   registerDoorGuide(server, ctx)
-  registerSkills(server, ctx)
   registerOnboardingGuide(server, ctx)
   registerAppViews(server, ctx, (op) => registerOperationTool(server, ctx, op))
   if (era === 'modern' && offersTasks(principal)) registerTasks(server, ctx)
