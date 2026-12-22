@@ -367,7 +367,10 @@ jobs:
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
-      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/setup-task
+      - name: The workspace's packages, for the tests that run its code
+        if: matrix.shard == 1
+        uses: ./.github/actions/setup-workspace
       - name: Core suite, shard ${{ matrix.shard }}/4
         run: task be:test:shard SHARD=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -476,7 +479,10 @@ jobs:
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
-      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/setup-task
+      - name: The workspace's packages, for the tests that run its code
+        if: matrix.suite == 'core' && (matrix.shard || 1) == 1
+        uses: ./.github/actions/setup-workspace
       - name: Restore this pull request's test database
         id: own-db
         if: ${{ !matrix.shard && needs.changes.outputs.py_reference == 'green' }}
