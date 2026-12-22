@@ -7,10 +7,10 @@ import shlex
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -44,13 +44,11 @@ class OpenModel:
 
     def post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         origin = "/".join(self.url.split("/")[:3])
-        headers = {"content-type": "application/json", "origin": origin, "cookie": f"wos-session={self.cookie}"}
-        request = urllib.request.Request(f"{self.url}/{path}", json.dumps(body).encode(), headers)
-        try:
-            with urllib.request.urlopen(request, timeout=READ_SECONDS) as answer:
-                return json.load(answer)
-        except urllib.error.HTTPError as error:
-            raise Refused(f"{path} answered {error.code}: {error.read().decode()[:300]}") from error
+        headers = {"origin": origin, "cookie": f"wos-session={self.cookie}"}
+        answer = httpx.post(f"{self.url}/{path}", json=body, headers=headers, timeout=READ_SECONDS)
+        if answer.is_error:
+            raise Refused(f"{path} answered {answer.status_code}: {answer.text[:300]}")
+        return answer.json()
 
     def elements(self, task: dict[str, Any], names: dict[str, Any]) -> list[dict[str, Any]]:
         if "select" not in task:
