@@ -61,9 +61,7 @@ backend:
   - 'uv.lock'
   - 'Taskfile.yml'
   - 'taskfiles/backend.yml'
-  # ci.yml defines how this job runs, and the setup actions it uses build
-  # its environment.
-  - '.github/workflows/ci.yml'
+  # The setup actions this job uses build its environment.
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-workspace/**'
@@ -90,6 +88,7 @@ backend:
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
   - '.github/filters.yml'
+  - '.github/workflows/ci.yml'
   - '.github/workflows/security.yml'
   - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
@@ -269,8 +268,6 @@ workspace:
   - 'configs/**'
   - 'Taskfile.yml'
   - 'taskfiles/workspace.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-workspace/**'
@@ -365,8 +362,6 @@ site:
   - 'apps/workspace/bff/art/**'
   - 'Taskfile.yml'
   - 'taskfiles/website.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
 cms:
@@ -378,8 +373,6 @@ cms:
   # Its import test converts the website's posts: the MDX fixtures.
   - 'apps/website/src/content/blog/**'
   - 'Taskfile.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
 infra:
@@ -403,8 +396,6 @@ infra:
   - 'packages/document-design/default/fonts/**'
   - 'Taskfile.yml'
   - 'taskfiles/infra.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
@@ -433,15 +424,11 @@ packages:
   - 'Taskfile.yml'
   - 'taskfiles/packages.yml'
   - 'taskfiles/code-runner.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
   - '.github/actions/setup-task/**'
 files:
   - 'apps/files/**'
   - 'Taskfile.yml'
   - 'taskfiles/files.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
   - '.github/actions/setup-task/**'
   - '.github/actions/setup-rust/**'
 files_memory:
@@ -471,8 +458,6 @@ runner_e2e:
   - '.node-version'
   - 'Taskfile.yml'
   - 'taskfiles/code-runner.yml'
-  - '.github/workflows/ci.yml'
-  - '.github/filters.yml'
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-bun/**'
   - '.github/actions/setup-task/**'

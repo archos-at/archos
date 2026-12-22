@@ -4,10 +4,16 @@ import fnmatch
 import json
 import re
 import subprocess
+import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+
+import passed_tiers  # noqa: E402
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 
@@ -72,31 +78,42 @@ TIERS = [
     "runner_e2e",
 ]
 BUILD = json.dumps([{"name": "backend"}])
+EVERYTHING = [*TIERS, "tree"]
 
 
 def plan(
     *,
     event: str,
     parent_green: bool = False,
-    hit: str | None = None,
+    passed: Iterable[str] = (),
+    ref: str = "refs/heads/develop",
     build: str = BUILD,
     py_mode: str | None = None,
     ui_mode: str | None = None,
     reference: str | None = None,
     depth: str | None = None,
 ) -> dict:
-    github = {"event_name": event}
+    github = {"event_name": event, "ref": ref}
     steps: dict = {}
     if depth:
         steps["depth"] = {"outputs": {"depth": depth}}
     if evaluate(STEPS["green"]["if"], github=github):
         steps["green"] = {"outputs": {"sha": "f" * 40, "parent-is-green": "true" if parent_green else "false"}}
-    if evaluate(STEPS["reuse"]["if"], github=github, steps=steps) and hit is not None:
-        steps["reuse"] = {"outputs": {"hit": hit}}
     if evaluate(STEPS["filter"]["if"], github=github, steps=steps):
         steps["filter"] = {"outputs": dict.fromkeys(TIERS, "true")}
+    keys = {tier: tier for tier in [*TIERS, "tree"]}
+    whole = passed_tiers.runs_whole(event, ref)
+    owed, record = passed_tiers.decide(
+        event=event, whole=whole, touched=set(TIERS), keys=keys, passed=set(passed), parent_green=parent_green
+    )
+    steps["owed"] = {
+        "outputs": {tier: str(runs).lower() for tier, runs in owed.items() if tier != "tree"}
+        | {"reused": str(not owed["tree"]).lower(), "record": json.dumps(record), "engine": "true"}
+        | {"rls": str(owed["workspace"] or event != "pull_request").lower()}
+    }
     if evaluate(STEPS["pysel"]["if"], github=github, steps=steps) and (py_mode or ui_mode):
-        steps["pysel"] = {"outputs": {"py_mode": py_mode or "", "ui_mode": ui_mode or "", "reference": reference or ""}}
+        selected = {"py_mode": py_mode or "", "ui_mode": ui_mode or "", "reference": reference or ""}
+        steps["pysel"] = {"outputs": selected | {"py_matrix": '[{"suite": "core"}]'}}
     steps["images"] = {"outputs": {"build": build, "images": "[]"}}
     if evaluate(STEPS["pins"]["if"], github=github, steps=steps):
         steps["pins"] = {"outputs": {"pins": '["x@sha256:' + "0" * 64 + '"]'}}
@@ -138,11 +155,28 @@ def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
     assert left_out == set(FULL_ONLY)
 
 
-def test_a_push_runs_the_full_suite_the_deploy_waits_for():
-    push = plan(event="push", depth="full")
+@pytest.mark.parametrize(
+    ("event", "ref"),
+    [
+        ("push", "refs/heads/release/promote-1"),
+        ("schedule", "refs/heads/develop"),
+        ("workflow_dispatch", "refs/heads/develop"),
+    ],
+)
+def test_a_promotion_and_every_night_run_the_full_suite(event, ref):
+    whole = plan(event=event, ref=ref, depth="full", passed=EVERYTHING, parent_green=True, py_mode="select")
 
-    for job in [*FULL_PY, "workspace-test", "agent-engine", "image-push"]:
-        assert runs(job, event="push", outputs=push), job
+    for job in [*FULL_PY, "workspace-test", "workspace-rls", "agent-engine", "files", "site", "repo"]:
+        assert runs(job, event=event, outputs=whole), job
+    assert not runs("backend-affected", event=event, outputs=whole)
+
+
+def test_the_night_run_publishes_and_deploys_nothing():
+    night = plan(event="schedule", depth="full")
+
+    assert CI["on"]["schedule"]
+    assert not [job for job in PUBLISHING if runs(job, event="schedule", outputs=night)]
+    assert "workflow_run.event == 'push'" in load("deploy.yml")["jobs"]["deploy"]["if"]
 
 
 def test_a_failed_depth_step_reads_as_full():
@@ -153,12 +187,6 @@ def test_the_depth_step_reads_labels_with_the_least_permission_it_needs():
     assert PLAN["permissions"]["pull-requests"] == "read"
     assert "statuses" not in PLAN["permissions"]
     assert "types" not in CI["on"]["pull_request"]
-
-
-def test_only_a_full_run_leaves_the_green_marker_a_push_reuses():
-    steps = {step.get("name"): step for step in JOBS["ci-ok"]["steps"]}
-
-    assert "needs.changes.outputs.depth == 'full'" in steps["Name the tree this run tested"]["if"]
 
 
 GREEN = {"green": {"outputs": {"sha": "green"}}}
@@ -227,14 +255,20 @@ def test_closing_a_pull_request_cancels_its_ci_run():
     assert "closed" not in CI["on"]["pull_request"].get("types", [])
 
 
-def test_a_reused_push_repeats_only_the_whole_isolation_suite_and_still_publishes():
-    outputs = plan(event="push", parent_green=True, hit="true")
+def test_a_merge_of_what_just_passed_repeats_only_what_a_pull_request_leaves_out():
+    outputs = plan(event="push", parent_green=True, passed=EVERYTHING)
 
     assert outputs["reused"] == "true"
-    assert {outputs[tier] for tier in TIERS} == {"false"}
     assert outputs["pins"] == "[]"
-    assert [job for job in CHECKS if runs(job, event="push", outputs=outputs)] == ["workspace-rls"]
+    assert [job for job in CHECKS if runs(job, event="push", outputs=outputs)] == ["workspace-rls", "agent-engine"]
     assert runs("image-push", event="push", outputs=outputs)
+
+
+def test_the_next_push_of_a_pull_request_repeats_only_the_checks_of_the_whole_tree():
+    outputs = plan(event="pull_request", passed=EVERYTHING, depth="light")
+    again = [job for job in CHECKS if runs(job, event="pull_request", outputs=outputs)]
+
+    assert [job for job in again if job not in ("semgrep", "trivy")] == ["repo", "repo-tests", "release-notes"]
 
 
 def test_only_a_pull_request_runs_part_of_the_isolation_suite():
@@ -250,18 +284,16 @@ def test_only_a_pull_request_runs_part_of_the_isolation_suite():
     assert given("push") == ""
 
 
-def test_a_pull_request_result_counts_only_on_a_green_parent():
-    outputs = plan(event="push", parent_green=False, hit="true")
+def test_a_selected_result_counts_only_on_a_green_parent():
+    outputs = plan(event="push", parent_green=False, passed=EVERYTHING)
 
     assert outputs["reused"] == "false"
-    assert [job for job in CHECKS if not runs(job, event="push", outputs=outputs) and job != "semgrep"] == [
-        "backend-affected",
-    ]
+    assert outputs["backend"] == outputs["workspace"] == "true"
+    assert outputs["files"] == outputs["site"] == "false"
 
 
-@pytest.mark.parametrize("hit", ["false", None])  # a miss, and a lookup step that failed
-def test_a_miss_runs_every_check_the_filter_selects(hit):
-    outputs = plan(event="push", parent_green=True, hit=hit)
+def test_a_push_nothing_vouches_for_runs_every_check_the_filter_selects():
+    outputs = plan(event="push", parent_green=True)
     skipped = [job for job in CHECKS if not runs(job, event="push", outputs=outputs)]
 
     assert skipped == ["semgrep", "backend-affected"]
@@ -296,11 +328,18 @@ def test_a_suite_reads_its_own_database_only_against_the_last_green_run(referenc
     assert not evaluate(step["if"], matrix={"suite": "core", "shard": 1}, needs=needs)
 
 
-def test_a_push_always_runs_the_full_python_suite():
-    outputs = plan(event="push", py_mode="select")
+def test_a_merge_runs_the_tests_it_reaches_not_the_whole_suite():
+    outputs = plan(event="push", py_mode="select", ui_mode="select")
 
-    assert all(runs(job, event="push", outputs=outputs) for job in FULL_PY)
-    assert not runs("backend-affected", event="push", outputs=outputs)
+    assert runs("backend-affected", event="push", outputs=outputs)
+    assert not any(runs(job, event="push", outputs=outputs) for job in FULL_PY)
+    steps = {step["name"]: step for step in JOBS["workspace-test"]["steps"] if "name" in step}
+    ran = [
+        name
+        for name, step in steps.items()
+        if "if" in step and evaluate(step["if"], needs={"changes": {"outputs": outputs}})
+    ]
+    assert ran == ["The specs this change reaches, shard ${{ matrix.shard }}/4"]
 
 
 def test_the_test_database_follows_every_develop_push_and_holds_nobody_up():
@@ -334,15 +373,6 @@ def test_a_ui_selection_runs_the_shards():
     assert runs("workspace", event="pull_request", outputs=nothing)
 
 
-def test_a_push_always_runs_every_ui_spec():
-    outputs = plan(event="push", ui_mode="none")
-
-    assert runs("workspace-test", event="push", outputs=outputs)
-    steps = {step.get("name", ""): step for step in JOBS["workspace-test"]["steps"]}
-    full = next(step for name, step in steps.items() if name.startswith("All specs"))
-    assert evaluate(full["if"], github={"event_name": "push"}, needs={"changes": {"outputs": outputs}})
-
-
 def test_a_failed_selection_step_reads_as_the_full_suite():
     assert STEPS["pysel"]["continue-on-error"] is True
     assert PLAN["outputs"]["backend_mode"] == "${{ steps.pysel.outputs.py_mode || 'full' }}"
@@ -371,11 +401,11 @@ def test_no_taskfile_declares_a_variable_a_task_takes_from_its_caller():
     )
 
 
-def test_the_reuse_lookup_cannot_fail_the_run():
-    reuse = STEPS["reuse"]
+def test_the_plan_reads_what_passed_and_a_failed_plan_is_red():
+    owed = STEPS["owed"]
 
-    assert reuse["continue-on-error"] is True
-    assert reuse["run"] == "python3 ci/reuse_green_run.py ci-green"
+    assert owed["run"] == "python3 ci/passed_tiers.py"
+    assert "continue-on-error" not in owed
     assert PLAN["permissions"] == {
         "contents": "read",
         "actions": "read",
@@ -384,22 +414,30 @@ def test_the_reuse_lookup_cannot_fail_the_run():
     }
 
 
-def test_the_marker_is_uploaded_only_by_a_passing_pull_request_or_queue_gate():
-    steps = JOBS["ci-ok"]["steps"]
-    check = next(i for i, step in enumerate(steps) if "Require needed jobs" in step.get("name", ""))
-    uploads = [i for i, step in enumerate(steps) if step.get("uses", "").startswith("actions/upload-artifact")]
+def test_the_gate_records_a_tier_only_when_all_its_jobs_passed(tmp_path):
+    gate = JOBS["ci-ok"]
+    step = next(step for step in gate["steps"] if step.get("id") == "passed")
+    upload = gate["steps"][-1]
+    script = step["run"].split("<<'PY'\n")[1].rsplit("PY", 1)[0]
+    results = {"files": "success", "files-lint": "failure", "site": "success", "infra": "cancelled", "cms": "skipped"}
+    record = {"aa": ["files", "files-lint"], "bb": ["site"], "cc": ["infra"], "dd": ["cms", "site"]}
+    out = tmp_path / "out"
+    env = {
+        "NEEDS": json.dumps({job: {"result": result} for job, result in results.items()}),
+        "RECORD": json.dumps(record),
+        "RUNNER_TEMP": str(tmp_path),
+        "GITHUB_OUTPUT": str(out),
+    }
+    subprocess.run([sys.executable, "-c", script], env=env, check=True)
 
-    assert JOBS["ci-ok"]["if"] == "always()"
-    assert set(JOBS["ci-ok"]["needs"]) == set(JOBS) - {"ci-ok"}
-    assert len(uploads) == 1 and uploads[0] > check
-    upload = steps[uploads[0]]
-    assert not re.search(r"always\(\)|failure\(\)|cancelled\(\)", upload["if"])
-    assert "github.event_name != 'push'" in upload["if"]
-    assert upload["with"]["name"] == "ci-green-${{ steps.tree.outputs.tree }}"
-    assert int(upload["with"]["retention-days"]) <= 7
+    assert out.read_text() == "keys=bb-dd\n"
+    assert gate["if"] == "always()"
+    assert set(gate["needs"]) == set(JOBS) - {"ci-ok"}
+    assert "github.event_name == 'pull_request'" in step["if"]
+    assert upload["with"]["name"] == "ci-passed-${{ steps.passed.outputs.keys }}"
     for other in WORKFLOWS.glob("*.yml"):
         if other.name != "ci.yml":
-            assert "ci-green-" not in other.read_text(encoding="utf-8")
+            assert "ci-passed-" not in other.read_text(encoding="utf-8")
 
 
 def test_only_a_push_can_write_to_the_registry():
@@ -501,12 +539,11 @@ def test_the_agent_engine_job_installs_the_engine_the_way_the_image_does():
     assert not [step for step in steps if "setup-python-env" in step.get("uses", "")]
 
 
-@pytest.mark.parametrize("tier", ["backend", "packages"])
-def test_the_agent_engine_job_runs_when_either_side_of_the_path_changes(tier):
-    nothing = plan(event="pull_request") | {"backend": "false", "packages": "false"}
+def test_the_agent_engine_job_runs_when_either_side_of_the_path_changes():
+    outputs = plan(event="pull_request")
 
-    assert not runs("agent-engine", event="pull_request", outputs=nothing)
-    assert runs("agent-engine", event="pull_request", outputs=nothing | {tier: "true"})
+    assert runs("agent-engine", event="pull_request", outputs=outputs)
+    assert not runs("agent-engine", event="pull_request", outputs=outputs | {"engine": "false"})
 
 
 def test_the_agent_engine_job_waits_for_a_full_run_and_runs_where_there_is_no_depth():
@@ -669,7 +706,7 @@ def test_the_skill_lockfile_is_audited_only_when_something_it_hashes_changed():
 
     assert audit["if"] == "needs.changes.outputs.skills == 'true'"
     assert {"skills/**", "apm.yml", "apm.lock.yaml", "Taskfile.yml"} <= set(filters["skills"])
-    assert evaluate(PLAN["outputs"]["skills"], steps={"filter": {"outputs": {"skills": "true"}}}) == "true"
+    assert evaluate(PLAN["outputs"]["skills"], steps={"owed": {"outputs": {"skills": "true"}}}) == "true"
 
 
 def test_only_the_helper_unshallows_a_clone():

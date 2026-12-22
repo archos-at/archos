@@ -35,8 +35,6 @@ PY_FULL = (
     "**/pyproject.toml",
     "Taskfile.yml",
     "taskfiles/backend.yml",
-    ".github/workflows/ci.yml",
-    ".github/filters.yml",
     ".github/actions/setup-python-env/**",
     ".github/actions/setup-workspace/**",
     ".github/actions/setup-bun/**",
@@ -78,8 +76,6 @@ UI_FULL = (
     UI + "bff/upload-screening/policy.ts",
     "Taskfile.yml",
     "taskfiles/workspace.yml",
-    ".github/workflows/ci.yml",
-    ".github/filters.yml",
     ".github/actions/setup-bun/**",
     ".github/actions/setup-workspace/**",
     "ci/pr_selection.py",
@@ -294,6 +290,26 @@ def decide_rls(changed: list[str], disk_readers: DiskReaders) -> tuple[str, str]
     return mode, reason
 
 
+SUITE_ROOTS = {
+    "core": ("tests/", "evals/", "packages/agent/tests/"),
+    "api": ("apps/agent-host/tests/",),
+    "sources": tuple(
+        f"packages/{n}/" for n in ("knowledge-layer", "public-sources", "ris-adapter", "tavily-web-search")
+    ),
+}
+CLAIM_QUEUES = ("deploy/postgres/**", UI + "migrations/**")
+
+
+def python_jobs(changed: list[str], extra: list[str]) -> list[dict[str, Any]]:
+    """The affected-test jobs: testmon only selects by Python, so without any the named files are all."""
+    if any(path.endswith(".py") for path in changed):
+        return [*({"suite": "core", "shard": shard} for shard in (1, 2, 3, 4)), {"suite": "api"}, {"suite": "sources"}]
+    named = {suite for suite, roots in SUITE_ROOTS.items() if any(path.startswith(roots) for path in extra)}
+    if any(_matches(path, CLAIM_QUEUES) for path in changed):
+        named.add("api")
+    return [{"suite": suite} for suite in SUITE_ROOTS if suite in named] or [{"suite": "core"}]
+
+
 def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
@@ -331,9 +347,9 @@ def _disk_readers() -> DiskReaders:
     return dict(sorted(readers.items()))
 
 
-def was_full(get: Get, repo: str, run_id: object) -> bool:
+def was_recorded(get: Get, repo: str, run_id: object) -> bool:
     artifacts = get(f"/repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100").get("artifacts", [])
-    return any(a.get("name", "").startswith("ci-green-") and not a.get("expired") for a in artifacts)
+    return any(a.get("name", "").startswith("ci-passed-") and not a.get("expired") for a in artifacts)
 
 
 def previous_green(get: Get, repo: str, branch: str, head: str, is_ancestor: Callable[[str], bool]) -> dict | None:
@@ -342,7 +358,7 @@ def previous_green(get: Get, repo: str, branch: str, head: str, is_ancestor: Cal
         sha = run.get("head_sha", "")
         if not (re.fullmatch(r"[0-9a-f]{40}", sha) and (sha == head or is_ancestor(sha))):
             continue
-        if was_full(get, repo, run.get("id")):
+        if was_recorded(get, repo, run.get("id")):
             return run
     return None
 
@@ -379,7 +395,7 @@ def recorded_database(get: Get) -> bool:
 
 USAGE = (
     "usage: pr_selection.py BASE\n"
-    "environment (all optional): GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_HEAD_REF"
+    "environment (all optional): REWIRED, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_HEAD_REF"
 )
 
 
@@ -389,8 +405,9 @@ def main(argv: list[str]) -> int:
         return 2
     token = os.environ.get("GITHUB_TOKEN", "")
     previous, recorded = None, False
+    rewired = set(json.loads(os.environ.get("REWIRED") or "[]"))
     if token:
-        from reuse_green_run import github_get
+        from github_api import github_get
 
         get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), token)
         recorded = recorded_database(get)
@@ -403,9 +420,9 @@ def main(argv: list[str]) -> int:
             )
 
         try:
-            previous = previous_green(
-                get, os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_HEAD_REF", ""), head, is_ancestor
-            )
+            branch = os.environ.get("GITHUB_HEAD_REF")
+            if branch:
+                previous = previous_green(get, os.environ.get("GITHUB_REPOSITORY", ""), branch, head, is_ancestor)
         except Exception as error:  # noqa: BLE001 - no previous run only widens the set
             print(f"previous-run lookup failed ({error}); diffing against the base", file=sys.stderr)
     test_files, disk_readers = _python_test_files(), _disk_readers()
@@ -417,6 +434,10 @@ def main(argv: list[str]) -> int:
     py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded)
     ui_mode, ui_files, ui_reason = decide_ui(changed, disk_readers)
     rls_mode, rls_reason = decide_rls(changed, disk_readers)
+    if "backend" in rewired:
+        py_mode, py_extra, py_reason = "full", [], "a job that runs it changed"
+    if "workspace" in rewired:
+        ui_mode, ui_files, ui_reason = rls_mode, _, rls_reason = "full", [], "a job that runs it changed"
     print(f"changes since {since}: {len(changed)} files")
     print(f"python: {py_mode} ({py_reason})")
     print(f"ui: {ui_mode} ({ui_reason})")
@@ -426,6 +447,7 @@ def main(argv: list[str]) -> int:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"since={since}\nreference={reference}\n")
             handle.write(f"py_mode={py_mode}\npy_extra={json.dumps(py_extra)}\n")
+            handle.write(f"py_matrix={json.dumps(python_jobs(changed, py_extra))}\n")
             handle.write(f"ui_mode={ui_mode}\nui_files={json.dumps(ui_files)}\n")
             handle.write(f"rls_mode={rls_mode}\n")
     return 0

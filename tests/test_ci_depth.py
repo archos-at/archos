@@ -105,23 +105,17 @@ def _api(*runs: dict, artifacts: dict | None = None):
 
 LIGHT_RUN = {"id": 2, "head_sha": "b" * 40}
 FULL_RUN = {"id": 1, "head_sha": "c" * 40}
-MARKER = [{"name": "ci-green-" + "d" * 40, "expired": False}]
+MARKER = [{"name": "ci-passed-" + "d" * 40, "expired": False}]
 
 
-def test_the_reference_is_the_newest_full_run_never_a_newer_light_one():
+def test_the_reference_is_the_newest_run_that_recorded_what_passed():
     get = _api(LIGHT_RUN, FULL_RUN, artifacts={"1": MARKER})
 
     assert selection.previous_green(get, "o/r", "branch", "h" * 40, lambda _sha: True) is FULL_RUN
 
 
-def test_a_light_run_that_ran_no_python_tests_never_narrows_the_next_run():
-    get = _api(LIGHT_RUN)
-
-    assert selection.previous_green(get, "o/r", "branch", "h" * 40, lambda _sha: True) is None
-
-
-def test_an_expired_marker_reads_as_light():
-    expired = [{"name": "ci-green-" + "d" * 40, "expired": True}]
+def test_an_expired_record_is_no_reference():
+    expired = [{"name": "ci-passed-" + "d" * 40, "expired": True}]
     get = _api(FULL_RUN, artifacts={"1": expired})
 
     assert selection.previous_green(get, "o/r", "branch", "h" * 40, lambda _sha: True) is None

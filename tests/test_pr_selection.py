@@ -63,7 +63,6 @@ def test_without_a_recorded_database_everything_runs(mod):
         "apps/agent-host/pyproject.toml",
         "Taskfile.yml",
         "taskfiles/backend.yml",
-        ".github/workflows/ci.yml",
         ".github/actions/setup-python-env/action.yml",
         ".github/actions/setup-workspace/action.yml",
         ".github/actions/setup-bun/action.yml",
@@ -354,7 +353,7 @@ def test_the_newest_green_run_on_an_ancestor_is_the_reference(mod):
             {"id": 1, "head_sha": "a" * 40, "created_at": "2026-10-20T07:00:00Z"},
         ]
     }
-    marker = {"artifacts": [{"name": "ci-green-" + "d" * 40, "expired": False}]}
+    marker = {"artifacts": [{"name": "ci-passed-" + "d" * 40, "expired": False}]}
 
     def get(path: str) -> dict:
         return marker if "/artifacts" in path else runs
@@ -417,3 +416,22 @@ def test_the_real_tree_readers_are_found(mod):
     extra = mod.decide_python(["apps/workspace/bff/x.spec.ts"], mod._python_test_files(), recorded=True)[1]
 
     assert "tests/test_generated_files.py" in extra
+
+
+def test_without_python_only_the_suites_with_a_named_test_run(mod):
+    assert mod.python_jobs(["apps/workspace/public/sw.js"], ["tests/test_names.py"]) == [{"suite": "core"}]
+    assert mod.python_jobs(["docs/x.json"], ["packages/ris-adapter/tests/test_a.py"]) == [{"suite": "sources"}]
+    assert mod.python_jobs(["apps/workspace/migrations/1.sql"], []) == [{"suite": "api"}]
+
+
+def test_a_python_change_runs_every_affected_suite(mod):
+    suites = [job["suite"] for job in mod.python_jobs(["packages/agent/src/agent/a.py"], [])]
+
+    assert suites == ["core"] * 4 + ["api", "sources"]
+
+
+def test_every_named_test_file_belongs_to_a_suite_that_runs_it(mod):
+    roots = tuple(root for suite in mod.SUITE_ROOTS.values() for root in suite)
+    named = [path for path in mod._python_test_files() if Path(path).name.startswith("test_")]
+
+    assert [p for p in named if not p.startswith(roots) and not p.startswith("packages/ifc-spatial-py/")] == []
