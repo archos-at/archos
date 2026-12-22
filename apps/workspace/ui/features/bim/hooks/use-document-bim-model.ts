@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, IDLE, type AsyncState } from '../lib/async-request'
-import type { BimModelHeaderView } from '../lib/model-header'
+import { isBeingRead, type BimModelHeaderView } from '../lib/model-header'
 
 const EXTRACTION_POLL_MS = 4_000
 
@@ -48,7 +48,7 @@ export function useDocumentBimModel(documentId: string | null): AsyncState<BimMo
       .then((body) => {
         if (cancelled) return
         setState({ data: body.model, isLoading: false, error: null })
-        setExtracting(body.model?.status === 'pending' || body.model?.status === 'extracting')
+        setExtracting(isBeingRead(body.model))
       })
       .catch(() => {
         if (!cancelled) setState({ data: null, isLoading: false, error: 'load-failed' })

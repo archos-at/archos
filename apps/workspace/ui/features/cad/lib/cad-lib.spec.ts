@@ -99,6 +99,7 @@ describe('where the person stands', () => {
     selection: null,
     linkedProjectId: null,
     linkedProjectName: null,
+    linkedModelId: null,
     ...over,
   })
   const device = {

@@ -167,6 +167,7 @@ const bimQueryObjectSchema = z
       .object({
         op: z.literal('compare'),
         baseModelId: z.guid().optional().describe(BASE_MODEL_DESCRIPTION),
+        baseStateId: z.guid().optional().describe('An earlier state of this same model, from cad-read `view: states`; instead of `baseModelId`.'),
         limit: z.number().int().min(100).max(50_000).default(20_000),
       })
       .strict(),

@@ -14,6 +14,7 @@ import {
 } from './repository'
 import { complianceRun, contextOfModel } from './compliance-run'
 import { compareModels } from './compare'
+import { notCarriedBy, notCarriedCaveat } from './not-carried'
 import { deriveProfileSuggestions } from './profile'
 import { diffBimCompliance } from './rules'
 import { buildQuantityTakeoff, buildRoomSchedule } from './schedule'
@@ -87,7 +88,7 @@ export async function runBimQuery(
         `Jede Zahl aus dieser Abfrage bezieht sich auf den gespeicherten Teil, nicht auf das ganze Gebäude.`
       : null
 
-  const caveat = [capNote, healthNote].filter(Boolean).join(' ') || null
+  const caveat = [capNote, healthNote, notCarriedCaveat(notCarriedBy(model.summary?.header))].filter(Boolean).join(' ') || null
 
   const finish = (partial: Omit<BimQueryResult, 'summary'>): BimQueryResult => ({
     ...partial,

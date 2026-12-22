@@ -56,6 +56,8 @@ const change = (over: Partial<ChangeOnCard> = {}): ChangeOnCard => ({
 const client = (over: Partial<CadClient> = {}): CadClient => ({
   ...HTTP_CAD_CLIENT,
   live: false,
+  sharingOn: () => Promise.resolve(true),
+  models: () => Promise.resolve([]),
   show: vi.fn(() => Promise.resolve({ shown: 1, notFound: 0 })),
   ...over,
 })
@@ -407,6 +409,7 @@ describe('the doorway', () => {
     selection: null,
     linkedProjectId: null,
     linkedProjectName: null,
+    linkedModelId: null,
   }
 
   it('goes straight to the project a linked model belongs to', async () => {

@@ -322,6 +322,14 @@
         "Archicad-Modell vom Projekt lösen"
       ]
     },
+    "cad-change#sharing": {
+      "en": [
+        "pause sharing the open Archicad model with the project"
+      ],
+      "de": [
+        "Teilen des Archicad-Modells mit dem Projekt anhalten"
+      ]
+    },
     "conversation-change#create": {
       "en": [
         "start a new conversation"

@@ -49,17 +49,25 @@ class Revisions:
         if self.state_id is None:
             self.state_id = (await archicad.call("elements_capture_element_state", {}))["stateId"]
             instance.revision_known = True
+            instance.changes_unknown()
             return True
         changes = await archicad.call("elements_get_element_changes_since", {"stateId": self.state_id})
         if not any(changes[name] for name in ("newElements", "modifiedElements", "deletedElements")):
             return False
-        before = self.state_id
-        instance.changed()
         if not archicad.unchanging.is_set():
+            instance.changed()
             return True
-        self.state_id = (await archicad.call("elements_capture_element_state", {}))["stateId"]
+        before, now = self.state_id, (await archicad.call("elements_capture_element_state", {}))["stateId"]
+        between = {"stateId": before, "toStateId": now}
+        changes = await archicad.call("elements_get_element_changes_since", between)
+        self.state_id = now
         await archicad.call("elements_release_element_state", {"stateId": before})
+        instance.changed(_guids(changes, "newElements", "modifiedElements"), _guids(changes, "deletedElements"))
         return True
+
+
+def _guids(changes: dict, *names: str) -> list[str]:
+    return [one["elementId"]["guid"].upper() for name in names for one in changes[name]]
 
 
 @dataclass

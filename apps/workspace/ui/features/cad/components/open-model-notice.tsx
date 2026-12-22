@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import type { JSX } from 'react'
 import Link from 'next/link'
 import { AnimatePresence } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
@@ -12,11 +12,11 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
-import { useCadClient } from '../hooks/client-context'
 import { useOpenModel, type OpenModel } from '../hooks/open-model'
-import { problemOf, type CadProblem } from '../lib/client'
+import { useModelLink } from '../hooks/use-model-link'
 import { DOORWAY_PATH } from '../lib/office'
 import type { Notice } from '../lib/station'
+import { SameModelChoice, SharingSentence } from './model-sharing'
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
 import { useStationSentence } from './station-states'
@@ -121,34 +121,25 @@ function LinkHere({
   onLinked: () => Promise<void>
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const client = useCadClient()
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<CadProblem | null>(null)
-  const link = async (): Promise<void> => {
-    setBusy(true)
-    setProblem(null)
-    try {
-      await client.link(projectId, model.projectKey)
-      await onLinked()
-    } catch (error) {
-      setProblem(problemOf(error))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const link = useModelLink(model, onLinked)
   return (
     <>
-      <BusyButton
-        type="button"
-        size="sm"
-        busy={busy}
-        busyLabel={t('link.linking')}
-        onClick={() => void link()}
-        data-attr="cad-notice-link"
-      >
-        {t('notice.linkHere')}
-      </BusyButton>
-      {problem && <p className="text-destructive w-full text-sm">{t(`problems.${problem}`)}</p>}
+      {link.question ? (
+        <SameModelChoice link={link} />
+      ) : (
+        <BusyButton
+          type="button"
+          size="sm"
+          busy={link.busy !== null}
+          busyLabel={t('link.linking')}
+          onClick={() => void link.linkTo(projectId, () => Promise.resolve(projectId))}
+          data-attr="cad-notice-link"
+        >
+          {t('notice.linkHere')}
+        </BusyButton>
+      )}
+      <SharingSentence className="w-full" />
+      {link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>}
     </>
   )
 }

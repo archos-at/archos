@@ -128,6 +128,9 @@ export const bim = {
     description:
       'Matched by IFC GlobalId, so a re-export that renumbers everything still reports no change.',
     against: 'Compare against',
+    state: 'As of {time}',
+    stateBy: 'As of {time}, {name}',
+    shape: 'Shape or position',
     ranAgainst: 'Compared against {model}',
     sameRevision: 'Both names refer to the same revision, so there is nothing to compare.',
     none: 'Upload a second revision to compare.',

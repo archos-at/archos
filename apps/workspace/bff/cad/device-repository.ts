@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, desc, eq, gt, inArray, notInArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { cadDevices, cadInstances, cadProjectLinks, type CadDevice, type CadInstance } from '@/lib/db/schema/cad'
+import { cadDevices, cadInstances, cadModels, cadProjectLinks, type CadDevice, type CadInstance } from '@/lib/db/schema/cad'
 import { projects, type Project } from '@/lib/db/schema/projects'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import type { MintedToken } from '@/lib/selector-token/token'
@@ -94,6 +94,7 @@ export interface LiveModel {
   instance: CadInstance
   deviceName: string | null
   linkedProjectId: string | null
+  linkedModelId: string | null
   linkedProjectName: string | null
   linkedProjectStatus: Project['status'] | null
 }
@@ -105,6 +106,7 @@ export async function listLiveModels(owner: CadOwner, now: Date): Promise<LiveMo
         instance: cadInstances,
         deviceName: cadDevices.name,
         linkedProjectId: projects.id,
+        linkedModelId: cadProjectLinks.modelId,
         linkedProjectName: projects.name,
         linkedProjectStatus: projects.status,
       })
@@ -120,18 +122,6 @@ export async function listLiveModels(owner: CadOwner, now: Date): Promise<LiveMo
   )
 }
 
-export async function linkProject(owner: CadOwner, projectKey: string, projectId: string): Promise<void> {
-  await withTenant(owner, () =>
-    getDb()
-      .insert(cadProjectLinks)
-      .values({ ...owner, projectKey, projectId })
-      .onConflictDoUpdate({
-        target: [cadProjectLinks.organizationId, cadProjectLinks.userId, cadProjectLinks.projectKey],
-        set: { projectId, linkedAt: new Date() },
-      })
-  )
-}
-
 export async function unlinkProject(owner: CadOwner, projectKey: string, projectId: string): Promise<void> {
   await withTenant(owner, () =>
     getDb()
@@ -140,19 +130,22 @@ export async function unlinkProject(owner: CadOwner, projectKey: string, project
   )
 }
 
-export interface CadBinding {
+export interface LinkedProject {
   projectKey: string
   projectId: string
   projectName: string
+  paused: boolean
+  shared: boolean
 }
 
-export async function bindingsFor(owner: CadOwner, projectKeys: readonly string[]): Promise<CadBinding[]> {
+export async function bindingsFor(owner: CadOwner, projectKeys: readonly string[]): Promise<LinkedProject[]> {
   if (projectKeys.length === 0) return []
   return withTenant(owner, () =>
     getDb()
-      .select({ projectKey: cadProjectLinks.projectKey, projectId: projects.id, projectName: projects.name })
+      .select({ projectKey: cadProjectLinks.projectKey, projectId: projects.id, projectName: projects.name, paused: sql<boolean>`${cadModels.pausedAt} IS NOT NULL`, shared: sql<boolean>`${cadModels.id} IS NOT NULL` })
       .from(cadProjectLinks)
       .innerJoin(projects, eq(projects.id, cadProjectLinks.projectId))
+      .leftJoin(cadModels, and(eq(cadModels.id, cadProjectLinks.modelId), eq(cadModels.organizationId, owner.organizationId)))
       .where(and(linksOf(owner), inArray(cadProjectLinks.projectKey, [...projectKeys]), sql`${projects.deletedAt} IS NULL`))
   )
 }
@@ -174,7 +167,7 @@ function differences(before: readonly CadInstance[], reported: readonly CadInsta
     const was = live.get(instance.instanceId.toLowerCase())
     if (!was || shown(was) !== shown({ ...instance, cadVersion: instance.archicadVersion })) changes.connection = true
     if (picked(was?.selection) !== picked(instance.selection)) changes.selection = true
-    if (was && was.modelRevision !== instance.modelRevision) changes.model = true
+    if (was && (was.modelRevision !== instance.modelRevision || was.stateHash !== instance.stateHash)) changes.model = true
   }
   return changes
 }
@@ -209,6 +202,7 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
               modelRevision: instance.modelRevision,
               selection: instance.selection,
               waiting: instance.waiting,
+              stateHash: instance.stateHash,
               lastSeenAt: now,
             }))
           )
@@ -224,6 +218,7 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
               modelRevision: sql`excluded.model_revision`,
               selection: sql`excluded.selection`,
               waiting: sql`excluded.waiting`,
+              stateHash: sql`excluded.state_hash`,
               lastSeenAt: sql`excluded.last_seen_at`,
             },
           })

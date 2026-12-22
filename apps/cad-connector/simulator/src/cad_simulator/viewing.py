@@ -161,6 +161,8 @@ def changes_since(archicad: Archicad, given: dict) -> dict:
     if then is None:
         raise CommandError("The state is unknown.")
     now = {one.guid: one.stamp for one in archicad.elements.values()}
+    if "toStateId" in given:
+        now = archicad.captured[given["toStateId"]["guid"].upper()]
     return {
         "newElements": element_ids(now.keys() - then.keys()),
         "modifiedElements": element_ids(guid for guid in now.keys() & then.keys() if now[guid] != then[guid]),

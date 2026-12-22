@@ -13,6 +13,7 @@ export type RendererLike = Pick<
   | 'raycastScene'
   | 'onDeviceLost'
   | 'getModelBounds'
+  | 'setModelBounds'
   | 'getGPUDevice'
   | 'getPipeline'
   | 'captureScreenshot'
@@ -69,6 +70,7 @@ export type CameraLike = Pick<
 
 export type SceneLike = Pick<
   SceneContents,
+  | 'clear'
   | 'setColorOverrides'
   | 'clearColorOverrides'
   | 'getEntityBoundingBox'

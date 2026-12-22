@@ -68,6 +68,8 @@ function model(overrides: Partial<BimModelHeaderView> = {}): BimModelHeaderView 
     elementCount: 1842,
     errorMessage: null,
     summary: summary(),
+    extractedAt: null,
+    newerVersion: null,
     updatedAt: '2026-08-01T10:00:00.000Z',
     ...overrides,
   }

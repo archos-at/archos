@@ -94,6 +94,10 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag and a file id, no fact.",
   'lib/bim/extraction-repository.ts#startBimModel|bimModels':
     'Inside the extraction job: the files the earlier run of this document left, locked so the new run replaces them. File ids to the job, nothing to a person.',
+  'lib/bim/extraction-repository.ts#completeBimModel|bimModels':
+    'Inside the extraction job: the files the version read before this one left, locked so the finished run replaces them. File ids to the job, nothing to a person.',
+  'lib/cad/states/state-sweep.ts#thinStates|documentVersions':
+    'The sweep that thins old automatic versions of an open model: which are superseded and tied to nothing. Ids into a deletion, nothing to a person.',
   'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
     'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
   'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
@@ -264,6 +268,14 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/bim/query.ts#runBimQuery': {
     makes: ['internal:reloaded'],
     why: 'Models (and a comparison base) whose caller resolved them through a reader a moment ago.',
+  },
+  'lib/cad/states/model-document.ts#documentOf': {
+    makes: ['internal:identity'],
+    why: 'Whether the document of a model still exists and in which folder, so its next version goes there. A person’s list shows it only behind their own reader.',
+  },
+  'lib/cad/states/state-views.ts#compareWithState': {
+    makes: ['internal:identity'],
+    why: 'Which version is current of a document whose caller resolved it through a reader a moment ago. An id, compared and dropped.',
   },
   'lib/document-roles/repository.ts#findBindingsForRole': {
     makes: ['internal:identity'],

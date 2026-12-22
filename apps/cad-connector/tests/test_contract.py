@@ -2,7 +2,7 @@ from typing import get_args
 
 import pytest
 
-from cad_connector import wire, workspace
+from cad_connector import state_wire, wire, workspace
 from cad_connector.addon_pipe import ConfirmLine, FromAddon, StatusLine
 from cad_connector.calls import KINDS
 from cad_connector.session import State
@@ -15,6 +15,10 @@ EXAMPLES = {
     "syncResponse": wire.SyncResponse,
     "resultCompleted": wire.Completed,
     "resultFailed": wire.Failed,
+    "stateMissing": state_wire.PiecesWanted,
+    "statePieces": state_wire.Pieces,
+    "state": state_wire.ModelState,
+    "stateAnswer": state_wire.StateAnswer,
 }
 STAND_INS = {"basis": "0" * 64}
 
@@ -27,9 +31,20 @@ def test_every_example_is_known():
 def test_an_example_parses_and_is_written_back_the_same(name):
     example = CONNECTOR["examples"][name]
     parsed = EXAMPLES[name].model_validate(example)
-    assert parsed.model_dump(by_alias=True, mode="json").keys() == example.keys()
-    if name not in ("syncResponse",):
-        assert parsed.model_dump(by_alias=True, mode="json") == example
+    assert (
+        parsed.model_dump(by_alias=True, mode="json", exclude_defaults=name == "stateAnswer").keys() == example.keys()
+    )
+    if name != "syncResponse":
+        assert parsed.model_dump(by_alias=True, mode="json", exclude_defaults=name == "stateAnswer") == example
+
+
+def test_both_sides_count_the_same_hash_over_a_state():
+    state, pieces = CONNECTOR["examples"]["state"], CONNECTOR["examples"]["statePieces"]["pieces"]
+    assert [state_wire.hash_of(one) for one in pieces] == CONNECTOR["examples"]["stateMissing"]["hashes"]
+    assert (
+        state_wire.state_hash(state["frame"], state["elements"])
+        == (CONNECTOR["examples"]["stateAnswer"]["contentHash"])
+    )
 
 
 def test_the_kinds_are_the_contract_s():

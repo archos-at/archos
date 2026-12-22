@@ -1204,6 +1204,43 @@
     ]
    }
   },
+  "Get3DGeometryOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "geometries3D": {
+      "type": "array",
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/ElementGeometry3D"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "geometries3D"
+    ]
+   }
+  },
   "GetAddOnVersion": {
    "since": 25,
    "input": null,
@@ -1297,6 +1334,43 @@
    },
    "output": {
     "$ref": "#/AttributeHeadersOrError"
+   }
+  },
+  "GetBodyMaterialsOfElements": {
+   "since": 28,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "bodyMaterials": {
+      "type": "array",
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/ElementBodyMaterials"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "bodyMaterials"
+    ]
    }
   },
   "GetConnectedElements": {
@@ -1806,6 +1880,56 @@
     "$ref": "#/FavoritesOrError"
    }
   },
+  "GetGeoLocation": {
+   "since": 25,
+   "input": null,
+   "output": {
+    "type": "object",
+    "properties": {
+     "projectLocation": {
+      "$ref": "#/ProjectLocation"
+     },
+     "surveyPoint": {
+      "$ref": "#/SurveyPoint"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "projectLocation",
+     "surveyPoint"
+    ]
+   }
+  },
+  "GetIFCAttributesOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "storedOnly": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "elementIFCAttributes": {
+      "$ref": "#/ElementIFCAttributesOrErrors"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elementIFCAttributes"
+    ]
+   }
+  },
   "GetIFCExportTranslators": {
    "since": 25,
    "input": null,
@@ -1822,6 +1946,101 @@
     "additionalProperties": false,
     "required": [
      "translators"
+    ]
+   }
+  },
+  "GetIFCPropertiesOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "elementIFCProperties": {
+      "$ref": "#/ElementIFCPropertiesOrErrors"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elementIFCProperties"
+    ]
+   }
+  },
+  "GetIFCSpatialStructure": {
+   "since": 28,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "$ref": "#/IFCObject"
+     },
+     "site": {
+      "$ref": "#/IFCObject"
+     },
+     "building": {
+      "$ref": "#/IFCObject"
+     },
+     "elements": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "oneOf": [
+        {
+         "$ref": "#/IFCSpatialStructureOfElement"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "GetIFCTypeOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "elementIFCTypes": {
+      "$ref": "#/ElementIFCTypesOrErrors"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elementIFCTypes"
     ]
    }
   },
@@ -2067,6 +2286,44 @@
     ]
    }
   },
+  "GetOpeningDetails": {
+   "since": 29,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "openings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "oneOf": [
+        {
+         "$ref": "#/OpeningDetails"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "openings"
+    ]
+   }
+  },
   "GetProjectInfo": {
    "since": 25,
    "input": null,
@@ -2096,6 +2353,51 @@
     "required": [
      "isUntitled",
      "isTeamwork"
+    ]
+   }
+  },
+  "GetQuantitiesOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "minOpeningSize": {
+      "type": "number",
+      "minimum": 0
+     },
+     "calculateInOneCall": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "quantitiesOfElements": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "oneOf": [
+        {
+         "$ref": "#/ElementQuantityDetails"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "quantitiesOfElements"
     ]
    }
   },
@@ -2144,6 +2446,42 @@
      "actStory",
      "skipNullFloor",
      "stories"
+    ]
+   }
+  },
+  "GetSurfaces": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "attributeIds": {
+      "$ref": "#/AttributeIds"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "$ref": "#/SurfaceAttributeField"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "attributeIds"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "surfaces": {
+      "type": "array",
+      "items": {
+       "$ref": "#/SurfaceAttributeOrError"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "surfaces"
     ]
    }
   },
@@ -3706,6 +4044,24 @@
     "guid"
    ]
   },
+  "AttributeIdArrayItem": {
+   "type": "object",
+   "properties": {
+    "attributeId": {
+     "$ref": "#/AttributeId"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "attributeId"
+   ]
+  },
+  "AttributeIds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/AttributeIdArrayItem"
+   }
+  },
   "AttributeType": {
    "type": "string",
    "enum": [
@@ -4096,6 +4452,78 @@
     "Circular"
    ]
   },
+  "BeamQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "volumeConditional": {
+     "type": "number"
+    },
+    "holesVolume": {
+     "type": "number"
+    },
+    "area": {
+     "type": "number"
+    },
+    "leftLength": {
+     "type": "number"
+    },
+    "rightLength": {
+     "type": "number"
+    },
+    "topSurface": {
+     "type": "number"
+    },
+    "bottomSurface": {
+     "type": "number"
+    },
+    "leftSurface": {
+     "type": "number"
+    },
+    "rightSurface": {
+     "type": "number"
+    },
+    "endSurface": {
+     "type": "number"
+    },
+    "holesSurface": {
+     "type": "number"
+    },
+    "holesEdgeSurface": {
+     "type": "number"
+    },
+    "holesNumber": {
+     "type": "integer"
+    },
+    "crossSectionAreaCutBegin": {
+     "type": "number"
+    },
+    "crossSectionAreaCutEnd": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "volumeConditional",
+    "holesVolume",
+    "area",
+    "leftLength",
+    "rightLength",
+    "topSurface",
+    "bottomSurface",
+    "leftSurface",
+    "rightSurface",
+    "endSurface",
+    "holesSurface",
+    "holesEdgeSurface",
+    "holesNumber",
+    "crossSectionAreaCutBegin",
+    "crossSectionAreaCutEnd"
+   ]
+  },
   "BeamSegmentDetails": {
    "type": "object",
    "properties": {
@@ -4208,6 +4636,58 @@
     "isEndWidthAndHeightLinked"
    ]
   },
+  "BeamSegmentQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "holesVolume": {
+     "type": "number"
+    },
+    "length": {
+     "type": "number"
+    },
+    "leftLength": {
+     "type": "number"
+    },
+    "rightLength": {
+     "type": "number"
+    },
+    "topSurface": {
+     "type": "number"
+    },
+    "bottomSurface": {
+     "type": "number"
+    },
+    "leftSurface": {
+     "type": "number"
+    },
+    "rightSurface": {
+     "type": "number"
+    },
+    "endSurface": {
+     "type": "number"
+    },
+    "holesSurface": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "holesVolume",
+    "length",
+    "leftLength",
+    "rightLength",
+    "topSurface",
+    "bottomSurface",
+    "leftSurface",
+    "rightSurface",
+    "endSurface",
+    "holesSurface"
+   ]
+  },
   "BeamSegmentSurfaces": {
    "type": "object",
    "properties": {
@@ -4260,6 +4740,87 @@
     "ShowAlways",
     "HideAlways",
     "ByMVO"
+   ]
+  },
+  "Body3D": {
+   "type": "object",
+   "properties": {
+    "vertices": {
+     "type": "array",
+     "items": {
+      "$ref": "#/Coordinate3D"
+     }
+    },
+    "polygons": {
+     "type": "array",
+     "items": {
+      "$ref": "#/Body3DPolygon"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "vertices",
+    "polygons"
+   ]
+  },
+  "Body3DPolygon": {
+   "type": "object",
+   "properties": {
+    "vertexIds": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     },
+     "minItems": 3
+    },
+    "holes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/Body3DPolygonHole"
+     }
+    },
+    "surfaceId": {
+     "$ref": "#/AttributeId"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "vertexIds"
+   ]
+  },
+  "Body3DPolygonHole": {
+   "type": "object",
+   "properties": {
+    "vertexIds": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     },
+     "minItems": 3
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "vertexIds"
+   ]
+  },
+  "BodyMaterialDetails": {
+   "type": "object",
+   "properties": {
+    "bodyIndex": {
+     "type": "integer"
+    },
+    "buildingMaterialId": {
+     "$ref": "#/AttributeId"
+    },
+    "buildingMaterialName": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "bodyIndex"
    ]
   },
   "BoundingBox2D": {
@@ -4662,6 +5223,70 @@
     "bottomOffset"
    ]
   },
+  "ColumnQuantities": {
+   "type": "object",
+   "properties": {
+    "coreVolume": {
+     "type": "number"
+    },
+    "veneerVolume": {
+     "type": "number"
+    },
+    "coreGrossVolume": {
+     "type": "number"
+    },
+    "veneerGrossVolume": {
+     "type": "number"
+    },
+    "coreSurface": {
+     "type": "number"
+    },
+    "veneerSurface": {
+     "type": "number"
+    },
+    "coreGrossSurface": {
+     "type": "number"
+    },
+    "veneerGrossSurface": {
+     "type": "number"
+    },
+    "area": {
+     "type": "number"
+    },
+    "perimeter": {
+     "type": "number"
+    },
+    "minHeight": {
+     "type": "number"
+    },
+    "maxHeight": {
+     "type": "number"
+    },
+    "crossSectionAreaCutBegin": {
+     "type": "number"
+    },
+    "crossSectionAreaCutEnd": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "coreVolume",
+    "veneerVolume",
+    "coreGrossVolume",
+    "veneerGrossVolume",
+    "coreSurface",
+    "veneerSurface",
+    "coreGrossSurface",
+    "veneerGrossSurface",
+    "area",
+    "perimeter",
+    "minHeight",
+    "maxHeight",
+    "crossSectionAreaCutBegin",
+    "crossSectionAreaCutEnd"
+   ]
+  },
   "ColumnSegmentDetails": {
    "type": "object",
    "properties": {
@@ -4709,6 +5334,66 @@
     "depth",
     "isWidthAndHeightLinked",
     "circleBased"
+   ]
+  },
+  "ColumnSegmentQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "grossVolume": {
+     "type": "number"
+    },
+    "coreVolume": {
+     "type": "number"
+    },
+    "coreGrossVolume": {
+     "type": "number"
+    },
+    "veneerVolume": {
+     "type": "number"
+    },
+    "veneerGrossVolume": {
+     "type": "number"
+    },
+    "coreSurface": {
+     "type": "number"
+    },
+    "veneerSideSurface": {
+     "type": "number"
+    },
+    "length": {
+     "type": "number"
+    },
+    "area": {
+     "type": "number"
+    },
+    "height": {
+     "type": "number"
+    },
+    "minHeight": {
+     "type": "number"
+    },
+    "maxHeight": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "grossVolume",
+    "coreVolume",
+    "coreGrossVolume",
+    "veneerVolume",
+    "veneerGrossVolume",
+    "coreSurface",
+    "veneerSideSurface",
+    "length",
+    "area",
+    "height",
+    "minHeight",
+    "maxHeight"
    ]
   },
   "ColumnSegmentSurfaces": {
@@ -7286,6 +7971,52 @@
     "Hybrid"
    ]
   },
+  "ElementBodyMaterials": {
+   "type": "object",
+   "properties": {
+    "bodies": {
+     "type": "array",
+     "items": {
+      "$ref": "#/BodyMaterialDetails"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "bodies"
+   ]
+  },
+  "ElementComponentQuantities": {
+   "type": "object",
+   "properties": {
+    "buildingMaterialId": {
+     "$ref": "#/AttributeIdArrayItem"
+    },
+    "volume": {
+     "type": "number"
+    },
+    "projectedArea": {
+     "type": "number"
+    },
+    "isCore": {
+     "type": "boolean"
+    },
+    "isFinish": {
+     "type": "boolean"
+    },
+    "subElementId": {
+     "$ref": "#/ElementId"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "buildingMaterialId",
+    "volume",
+    "projectedArea",
+    "isCore",
+    "isFinish"
+   ]
+  },
   "ElementDetailsAdditionalField": {
    "type": "string",
    "enum": [
@@ -7327,6 +8058,21 @@
     "IncludeSubElemObjects"
    ]
   },
+  "ElementGeometry3D": {
+   "type": "object",
+   "properties": {
+    "bodies": {
+     "type": "array",
+     "items": {
+      "$ref": "#/Body3D"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "bodies"
+   ]
+  },
   "ElementHeaderFromOtherDatabase": {
    "type": "object",
    "properties": {
@@ -7356,6 +8102,169 @@
    "required": [
     "fromOtherDatabase"
    ]
+  },
+  "ElementIFCAttribute": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "valueType": {
+     "type": "string"
+    },
+    "value": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "valueType"
+   ]
+  },
+  "ElementIFCAttributes": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "ifcAttributes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/ElementIFCAttribute"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "elementId",
+    "ifcAttributes"
+   ]
+  },
+  "ElementIFCAttributesOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/ElementIFCAttributes"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
+  "ElementIFCAttributesOrErrors": {
+   "type": "array",
+   "items": {
+    "$ref": "#/ElementIFCAttributesOrError"
+   }
+  },
+  "ElementIFCProperties": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "ifcProperties": {
+     "type": "array",
+     "items": {
+      "$ref": "#/ElementIFCProperty"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "elementId",
+    "ifcProperties"
+   ]
+  },
+  "ElementIFCPropertiesOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/ElementIFCProperties"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
+  "ElementIFCPropertiesOrErrors": {
+   "type": "array",
+   "items": {
+    "$ref": "#/ElementIFCPropertiesOrError"
+   }
+  },
+  "ElementIFCProperty": {
+   "type": "object",
+   "properties": {
+    "propertySetName": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "value": {
+     "type": "string"
+    },
+    "valueType": {
+     "type": "string"
+    },
+    "propertyType": {
+     "$ref": "#/IFCPropertyType"
+    },
+    "enumerationReference": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "source": {
+     "$ref": "#/IFCPropertySource"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "propertySetName",
+    "name",
+    "value"
+   ]
+  },
+  "ElementIFCType": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "ifcType": {
+     "type": "string"
+    },
+    "typeObjectIFCType": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "elementId",
+    "ifcType",
+    "typeObjectIFCType"
+   ]
+  },
+  "ElementIFCTypeOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/ElementIFCType"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
+  "ElementIFCTypesOrErrors": {
+   "type": "array",
+   "items": {
+    "$ref": "#/ElementIFCTypeOrError"
+   }
   },
   "ElementId": {
    "type": "object",
@@ -7452,6 +8361,67 @@
    "items": {
     "$ref": "#/ElementPropertyValue"
    }
+  },
+  "ElementQuantities": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/WallQuantities"
+    },
+    {
+     "$ref": "#/ColumnQuantities"
+    },
+    {
+     "$ref": "#/BeamQuantities"
+    },
+    {
+     "$ref": "#/SlabQuantities"
+    },
+    {
+     "$ref": "#/RoofQuantities"
+    },
+    {
+     "$ref": "#/ShellQuantities"
+    },
+    {
+     "$ref": "#/MorphQuantities"
+    },
+    {
+     "$ref": "#/ZoneQuantities"
+    },
+    {
+     "$ref": "#/ColumnSegmentQuantities"
+    },
+    {
+     "$ref": "#/BeamSegmentQuantities"
+    },
+    {
+     "$ref": "#/StairQuantities"
+    }
+   ]
+  },
+  "ElementQuantityDetails": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "$ref": "#/ElementType"
+    },
+    "quantities": {
+     "$ref": "#/ElementQuantities"
+    },
+    "composites": {
+     "type": "array",
+     "items": {
+      "$ref": "#/ElementComponentQuantities"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "type",
+    "quantities",
+    "composites"
+   ]
   },
   "ElementStateId": {
    "type": "object",
@@ -7798,6 +8768,50 @@
    },
    "additionalProperties": false
   },
+  "GeoReferencingParameters": {
+   "type": "object",
+   "properties": {
+    "crsName": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "geodeticDatum": {
+     "type": "string"
+    },
+    "verticalDatum": {
+     "type": "string"
+    },
+    "mapProjection": {
+     "type": "string"
+    },
+    "mapZone": {
+     "type": "string"
+    },
+    "xAxisAbscissa": {
+     "type": "number"
+    },
+    "xAxisOrdinate": {
+     "type": "number"
+    },
+    "scale": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "crsName",
+    "description",
+    "geodeticDatum",
+    "verticalDatum",
+    "mapProjection",
+    "mapZone",
+    "xAxisAbscissa",
+    "xAxisOrdinate",
+    "scale"
+   ]
+  },
   "Guid": {
    "type": "string",
    "format": "uuid",
@@ -8110,6 +9124,63 @@
    "required": [
     "name",
     "preview"
+   ]
+  },
+  "IFCObject": {
+   "type": "object",
+   "properties": {
+    "hashValue": {
+     "type": "integer"
+    },
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "ifcType": {
+     "type": "string"
+    },
+    "globalId": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "hashValue"
+   ]
+  },
+  "IFCPropertySource": {
+   "type": "string",
+   "enum": [
+    "preview",
+    "local"
+   ]
+  },
+  "IFCPropertyType": {
+   "type": "string",
+   "enum": [
+    "SingleValue",
+    "ListValue",
+    "BoundedValue",
+    "EnumeratedValue",
+    "TableValue"
+   ]
+  },
+  "IFCSpatialStructureOfElement": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "storyIndex": {
+     "type": "integer"
+    },
+    "story": {
+     "$ref": "#/IFCObject"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "elementId",
+    "storyIndex"
    ]
   },
   "ImageColorDepth": {
@@ -9859,6 +10930,34 @@
     "vertexIds"
    ]
   },
+  "MorphQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "surface": {
+     "type": "number"
+    },
+    "floorPlanArea": {
+     "type": "number"
+    },
+    "floorPlanPerimeter": {
+     "type": "number"
+    },
+    "height": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "surface",
+    "floorPlanArea",
+    "floorPlanPerimeter",
+    "height"
+   ]
+  },
   "NavigatorItem": {
    "type": "object",
    "properties": {
@@ -10721,6 +11820,179 @@
     "angle"
    ]
   },
+  "OpeningAnchor": {
+   "type": "string",
+   "enum": [
+    "TopLeft",
+    "TopCenter",
+    "TopRight",
+    "MiddleLeft",
+    "Center",
+    "MiddleRight",
+    "BottomLeft",
+    "BottomCenter",
+    "BottomRight"
+   ]
+  },
+  "OpeningConstraint": {
+   "type": "string",
+   "enum": [
+    "ForcedVertical",
+    "ForcedHorizontal",
+    "Aligned",
+    "Free"
+   ]
+  },
+  "OpeningDetails": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "exists": {
+     "type": "boolean"
+    },
+    "parentElementId": {
+     "$ref": "#/ElementId"
+    },
+    "cutElements": {
+     "type": "array",
+     "items": {
+      "$ref": "#/ElementIdArrayItem"
+     }
+    },
+    "connectedOpenings": {
+     "type": "array",
+     "items": {
+      "$ref": "#/ElementIdArrayItem"
+     }
+    },
+    "geometry": {
+     "$ref": "#/OpeningGeometry"
+    },
+    "extrusionParameters": {
+     "$ref": "#/OpeningExtrusionParameters"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "elementId",
+    "exists",
+    "cutElements",
+    "geometry",
+    "extrusionParameters"
+   ]
+  },
+  "OpeningExtrusionParameters": {
+   "type": "object",
+   "properties": {
+    "constraint": {
+     "$ref": "#/OpeningConstraint"
+    },
+    "limitType": {
+     "$ref": "#/OpeningLimitType"
+    },
+    "linkedStatus": {
+     "$ref": "#/OpeningLinkedStatus"
+    },
+    "shapeType": {
+     "$ref": "#/OpeningShapeType"
+    },
+    "width": {
+     "type": "number"
+    },
+    "height": {
+     "type": "number"
+    },
+    "anchor": {
+     "$ref": "#/OpeningAnchor"
+    },
+    "anchorAltitude": {
+     "type": "number"
+    },
+    "extrusionStartOffset": {
+     "type": "number"
+    },
+    "finiteBodyLength": {
+     "type": "number"
+    },
+    "isExtrusionSurfaceOverridden": {
+     "type": "boolean"
+    },
+    "extrusionSurfaceId": {
+     "$ref": "#/AttributeId"
+    },
+    "isEndSurfaceOverridden": {
+     "type": "boolean"
+    },
+    "endSurfaceId": {
+     "$ref": "#/AttributeId"
+    },
+    "areOverriddenSurfacesLinked": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "anchor",
+    "isExtrusionSurfaceOverridden",
+    "isEndSurfaceOverridden",
+    "areOverriddenSurfacesLinked"
+   ]
+  },
+  "OpeningGeometry": {
+   "type": "object",
+   "properties": {
+    "anchorPoint": {
+     "$ref": "#/Coordinate3D"
+    },
+    "extrusionDirection": {
+     "$ref": "#/Coordinate3D"
+    },
+    "xAxis": {
+     "$ref": "#/Coordinate3D"
+    },
+    "yAxis": {
+     "$ref": "#/Coordinate3D"
+    },
+    "polygon": {
+     "type": "array",
+     "items": {
+      "$ref": "#/Coordinate2D"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "anchorPoint",
+    "extrusionDirection",
+    "xAxis",
+    "yAxis"
+   ]
+  },
+  "OpeningLimitType": {
+   "type": "string",
+   "enum": [
+    "Infinite",
+    "Finite",
+    "HalfInfinite"
+   ]
+  },
+  "OpeningLinkedStatus": {
+   "type": "string",
+   "enum": [
+    "Linked",
+    "NotLinked"
+   ]
+  },
+  "OpeningShapeType": {
+   "type": "string",
+   "enum": [
+    "Rectangular",
+    "Circular",
+    "Polygonal"
+   ]
+  },
   "OverriddenMaterial": {
    "type": "object",
    "properties": {
@@ -10980,6 +12252,30 @@
      "enumValue"
     ]
    }
+  },
+  "ProjectLocation": {
+   "type": "object",
+   "properties": {
+    "longitude": {
+     "type": "number"
+    },
+    "latitude": {
+     "type": "number"
+    },
+    "altitude": {
+     "type": "number"
+    },
+    "north": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "longitude",
+    "latitude",
+    "altitude",
+    "north"
+   ]
   },
   "PropertyCollectionType": {
    "type": "string",
@@ -12807,6 +14103,102 @@
     "angleType"
    ]
   },
+  "RoofQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "volumeConditional": {
+     "type": "number"
+    },
+    "grossVolume": {
+     "type": "number"
+    },
+    "topSurface": {
+     "type": "number"
+    },
+    "bottomSurface": {
+     "type": "number"
+    },
+    "edgeSurface": {
+     "type": "number"
+    },
+    "topSurfaceConditional": {
+     "type": "number"
+    },
+    "bottomSurfaceConditional": {
+     "type": "number"
+    },
+    "grossTopSurface": {
+     "type": "number"
+    },
+    "grossBottomSurface": {
+     "type": "number"
+    },
+    "grossEdgeSurface": {
+     "type": "number"
+    },
+    "contourArea": {
+     "type": "number"
+    },
+    "perimeter": {
+     "type": "number"
+    },
+    "holesSurface": {
+     "type": "number"
+    },
+    "holesPerimeter": {
+     "type": "number"
+    },
+    "openingsSurface": {
+     "type": "number"
+    },
+    "ridgesLength": {
+     "type": "number"
+    },
+    "valleysLength": {
+     "type": "number"
+    },
+    "hipsLength": {
+     "type": "number"
+    },
+    "gablesLength": {
+     "type": "number"
+    },
+    "eavesLength": {
+     "type": "number"
+    },
+    "peaksLength": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "volumeConditional",
+    "grossVolume",
+    "topSurface",
+    "bottomSurface",
+    "edgeSurface",
+    "topSurfaceConditional",
+    "bottomSurfaceConditional",
+    "grossTopSurface",
+    "grossBottomSurface",
+    "grossEdgeSurface",
+    "contourArea",
+    "perimeter",
+    "holesSurface",
+    "holesPerimeter",
+    "openingsSurface",
+    "ridgesLength",
+    "valleysLength",
+    "hipsLength",
+    "gablesLength",
+    "eavesLength",
+    "peaksLength"
+   ]
+  },
   "RoofSegmentType": {
    "type": "string",
    "enum": [
@@ -13555,6 +14947,74 @@
     "coordinates"
    ]
   },
+  "ShellQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "volumeConditional": {
+     "type": "number"
+    },
+    "grossVolume": {
+     "type": "number"
+    },
+    "referenceSurface": {
+     "type": "number"
+    },
+    "oppositeSurface": {
+     "type": "number"
+    },
+    "edgeSurface": {
+     "type": "number"
+    },
+    "referenceSurfaceConditional": {
+     "type": "number"
+    },
+    "oppositeSurfaceConditional": {
+     "type": "number"
+    },
+    "grossReferenceSurface": {
+     "type": "number"
+    },
+    "grossOppositeSurface": {
+     "type": "number"
+    },
+    "grossEdgeSurface": {
+     "type": "number"
+    },
+    "perimeter": {
+     "type": "number"
+    },
+    "holesSurface": {
+     "type": "number"
+    },
+    "holesPerimeter": {
+     "type": "number"
+    },
+    "floorPlanArea": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "volumeConditional",
+    "grossVolume",
+    "referenceSurface",
+    "oppositeSurface",
+    "edgeSurface",
+    "referenceSurfaceConditional",
+    "oppositeSurfaceConditional",
+    "grossReferenceSurface",
+    "grossOppositeSurface",
+    "grossEdgeSurface",
+    "perimeter",
+    "holesSurface",
+    "holesPerimeter",
+    "floorPlanArea"
+   ]
+  },
   "ShellSegmentType": {
    "type": "string",
    "enum": [
@@ -13834,6 +15294,70 @@
     "Horizontal",
     "CustomAngle",
     "AlignWithCut"
+   ]
+  },
+  "SlabQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "volumeConditional": {
+     "type": "number"
+    },
+    "grossVolume": {
+     "type": "number"
+    },
+    "topSurface": {
+     "type": "number"
+    },
+    "bottomSurface": {
+     "type": "number"
+    },
+    "edgeSurface": {
+     "type": "number"
+    },
+    "topSurfaceConditional": {
+     "type": "number"
+    },
+    "bottomSurfaceConditional": {
+     "type": "number"
+    },
+    "grossTopSurface": {
+     "type": "number"
+    },
+    "grossBottomSurface": {
+     "type": "number"
+    },
+    "grossEdgeSurface": {
+     "type": "number"
+    },
+    "perimeter": {
+     "type": "number"
+    },
+    "holesSurface": {
+     "type": "number"
+    },
+    "holesPerimeter": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "volumeConditional",
+    "grossVolume",
+    "topSurface",
+    "bottomSurface",
+    "edgeSurface",
+    "topSurfaceConditional",
+    "bottomSurfaceConditional",
+    "grossTopSurface",
+    "grossBottomSurface",
+    "grossEdgeSurface",
+    "perimeter",
+    "holesSurface",
+    "holesPerimeter"
    ]
   },
   "SlabReferencePlaneLocation": {
@@ -14790,6 +16314,42 @@
     "arcs"
    ]
   },
+  "StairQuantities": {
+   "type": "object",
+   "properties": {
+    "area": {
+     "type": "number"
+    },
+    "volume": {
+     "type": "number"
+    },
+    "height": {
+     "type": "number"
+    },
+    "walkingLineLength": {
+     "type": "number"
+    },
+    "gradient": {
+     "type": "number"
+    },
+    "numberOfRisers": {
+     "type": "integer"
+    },
+    "numberOfTreads": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "area",
+    "volume",
+    "height",
+    "walkingLineLength",
+    "gradient",
+    "numberOfRisers",
+    "numberOfTreads"
+   ]
+  },
   "StairRiserCrossSection": {
    "type": "string",
    "enum": [
@@ -15457,6 +17017,153 @@
     "success"
    ]
   },
+  "SurfaceAttribute": {
+   "type": "object",
+   "properties": {
+    "attributeId": {
+     "$ref": "#/AttributeId"
+    },
+    "index": {
+     "type": "integer"
+    },
+    "name": {
+     "type": "string"
+    },
+    "materialType": {
+     "$ref": "#/SurfaceType"
+    },
+    "ambientReflection": {
+     "type": "number"
+    },
+    "diffuseReflection": {
+     "type": "number"
+    },
+    "specularReflection": {
+     "type": "number"
+    },
+    "transparency": {
+     "type": "number"
+    },
+    "shine": {
+     "type": "number"
+    },
+    "transparencyAttenuation": {
+     "type": "number"
+    },
+    "emissionAttenuation": {
+     "type": "number"
+    },
+    "surfaceColor": {
+     "$ref": "#/ColorRGB"
+    },
+    "specularColor": {
+     "$ref": "#/ColorRGB"
+    },
+    "emissionColor": {
+     "$ref": "#/ColorRGB"
+    },
+    "fillId": {
+     "$ref": "#/AttributeIdArrayItem"
+    },
+    "texture": {
+     "$ref": "#/Texture"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "attributeId",
+    "index",
+    "name"
+   ]
+  },
+  "SurfaceAttributeField": {
+   "type": "string",
+   "enum": [
+    "materialType",
+    "ambientReflection",
+    "diffuseReflection",
+    "specularReflection",
+    "transparency",
+    "shine",
+    "transparencyAttenuation",
+    "emissionAttenuation",
+    "surfaceColor",
+    "specularColor",
+    "emissionColor",
+    "fillId",
+    "texture"
+   ]
+  },
+  "SurfaceAttributeOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/SurfaceAttribute"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
+  "SurfaceType": {
+   "type": "string",
+   "enum": [
+    "General",
+    "Simple",
+    "Matte",
+    "Metal",
+    "Plastic",
+    "Glass",
+    "Glowing",
+    "Constant"
+   ]
+  },
+  "SurveyPoint": {
+   "type": "object",
+   "properties": {
+    "position": {
+     "$ref": "#/SurveyPointPosition"
+    },
+    "positionInProject": {
+     "$ref": "#/Coordinate3D"
+    },
+    "geoReferencingParameters": {
+     "$ref": "#/GeoReferencingParameters"
+    },
+    "isVisible": {
+     "type": "boolean"
+    },
+    "isLocked": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "position",
+    "positionInProject",
+    "geoReferencingParameters"
+   ]
+  },
+  "SurveyPointPosition": {
+   "type": "object",
+   "properties": {
+    "eastings": {
+     "type": "number"
+    },
+    "northings": {
+     "type": "number"
+    },
+    "elevation": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "eastings",
+    "northings",
+    "elevation"
+   ]
+  },
   "TextBoxAnchor": {
    "type": "string",
    "enum": [
@@ -15812,6 +17519,57 @@
     }
    },
    "additionalProperties": false
+  },
+  "Texture": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "rotationAngle": {
+     "type": "number"
+    },
+    "xSize": {
+     "type": "number"
+    },
+    "ySize": {
+     "type": "number"
+    },
+    "FillRectangle": {
+     "type": "boolean"
+    },
+    "FitPicture": {
+     "type": "boolean"
+    },
+    "mirrorX": {
+     "type": "boolean"
+    },
+    "mirrorY": {
+     "type": "boolean"
+    },
+    "useAlphaChannel": {
+     "type": "boolean"
+    },
+    "alphaChannelChangesTransparency": {
+     "type": "boolean"
+    },
+    "alphaChannelChangesSurfaceColor": {
+     "type": "boolean"
+    },
+    "alphaChannelChangesAmbientColor": {
+     "type": "boolean"
+    },
+    "alphaChannelChangesSpecularColor": {
+     "type": "boolean"
+    },
+    "alphaChannelChangesDiffuseColor": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "name"
+   ]
   },
   "TextureProjectionType": {
    "type": "string",
@@ -16351,6 +18109,106 @@
     "Poly"
    ]
   },
+  "WallQuantities": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "type": "number"
+    },
+    "volumeConditional": {
+     "type": "number"
+    },
+    "grossVolume": {
+     "type": "number"
+    },
+    "referenceSideSurface": {
+     "type": "number"
+    },
+    "oppositeSideSurface": {
+     "type": "number"
+    },
+    "edgeSurface": {
+     "type": "number"
+    },
+    "referenceSideSurfaceConditional": {
+     "type": "number"
+    },
+    "oppositeSideSurfaceConditional": {
+     "type": "number"
+    },
+    "grossReferenceSideSurface": {
+     "type": "number"
+    },
+    "grossOppositeSideSurface": {
+     "type": "number"
+    },
+    "length": {
+     "type": "number"
+    },
+    "referenceSideLength": {
+     "type": "number"
+    },
+    "oppositeSideLength": {
+     "type": "number"
+    },
+    "centerLength": {
+     "type": "number"
+    },
+    "referenceLineLength": {
+     "type": "number"
+    },
+    "minHeight": {
+     "type": "number"
+    },
+    "maxHeight": {
+     "type": "number"
+    },
+    "area": {
+     "type": "number"
+    },
+    "perimeter": {
+     "type": "number"
+    },
+    "windowsSurface": {
+     "type": "number"
+    },
+    "doorsSurface": {
+     "type": "number"
+    },
+    "emptyOpeningsSurface": {
+     "type": "number"
+    },
+    "emptyOpeningsVolume": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "volume",
+    "volumeConditional",
+    "grossVolume",
+    "referenceSideSurface",
+    "oppositeSideSurface",
+    "edgeSurface",
+    "referenceSideSurfaceConditional",
+    "oppositeSideSurfaceConditional",
+    "grossReferenceSideSurface",
+    "grossOppositeSideSurface",
+    "length",
+    "referenceSideLength",
+    "oppositeSideLength",
+    "centerLength",
+    "referenceLineLength",
+    "minHeight",
+    "maxHeight",
+    "area",
+    "perimeter",
+    "windowsSurface",
+    "doorsSurface",
+    "emptyOpeningsSurface",
+    "emptyOpeningsVolume"
+   ]
+  },
   "WallReferenceLineLocation": {
    "type": "string",
    "enum": [
@@ -16839,6 +18697,58 @@
    "enum": [
     "Gross",
     "Net"
+   ]
+  },
+  "ZoneQuantities": {
+   "type": "object",
+   "properties": {
+    "area": {
+     "type": "number"
+    },
+    "netArea": {
+     "type": "number"
+    },
+    "calculatedArea": {
+     "type": "number"
+    },
+    "perimeter": {
+     "type": "number"
+    },
+    "netPerimeter": {
+     "type": "number"
+    },
+    "volume": {
+     "type": "number"
+    },
+    "height": {
+     "type": "number"
+    },
+    "wallsPerimeter": {
+     "type": "number"
+    },
+    "wallsSurface": {
+     "type": "number"
+    },
+    "doorsSurface": {
+     "type": "number"
+    },
+    "windowsSurface": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "area",
+    "netArea",
+    "calculatedArea",
+    "perimeter",
+    "netPerimeter",
+    "volume",
+    "height",
+    "wallsPerimeter",
+    "wallsSurface",
+    "doorsSurface",
+    "windowsSurface"
    ]
   },
   "ZoneReducePercent": {

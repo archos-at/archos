@@ -2,7 +2,7 @@ import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FEATURE_FLAGS, isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
-import { ForbiddenError } from '@/lib/api/errors'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { bestEffort } from '@/lib/best-effort'
 import { projectsHolding } from '@/lib/projects/service'
 import { mergeUserPreferences } from '@/lib/user-preferences/service'
@@ -11,12 +11,14 @@ import { changeFact } from './change-facts'
 import { findLatestCheck, latestReverts, listConversationChanges, listRecentChanges } from './change-repository'
 import { removeDevice } from './connector-service'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
-import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
+import type { CadCode } from './link-wire'
+import { insertCode, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
 import { installerAddress, listInstallers } from './installers'
 import { tellPerson, type CadOwner } from './live'
+import { linkToModel } from './states/model-link'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
 import { OFFER_ENDED_KEY } from './setup-wire'
-import { cadOverviewSchema, type CadCode, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
+import { cadOverviewSchema, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
 
 export function requireCadConnector(session: AuthorizedSession): void {
   if (!isCadConnectorEnabled(session)) {
@@ -48,7 +50,7 @@ async function withoutLostProjects(session: AuthorizedSession, models: LiveModel
   if (linked.length === 0) return models
   const open = new Set((await projectsHolding(session, linked)).map(({ id }) => id))
   return models.map((model) =>
-    model.linkedProjectId === null || open.has(model.linkedProjectId) ? model : { ...model, linkedProjectId: null, linkedProjectName: null, linkedProjectStatus: null }
+    model.linkedProjectId === null || open.has(model.linkedProjectId) ? model : { ...model, linkedProjectId: null, linkedProjectName: null, linkedProjectStatus: null, linkedModelId: null }
   )
 }
 
@@ -132,10 +134,12 @@ export async function getProjectCad(session: AuthorizedSession, projectId: strin
   return projectView(session, projectId)
 }
 
-export async function linkModel(session: AuthorizedSession, projectId: string, projectKey: string): Promise<CadProjectView> {
+export async function linkModel(session: AuthorizedSession, projectId: string, projectKey: string, sameModelAs?: string): Promise<CadProjectView> {
   await requireCadProject(session, projectId, 'project:view')
   const owner = personOf(session)
-  await linkProject(owner, projectKey, projectId)
+  const open = (await listLiveModels(owner, new Date())).find(({ instance }) => instance.projectKey === projectKey)
+  if (!open) throw new NotFoundError('This model is not open any more.')
+  await linkToModel(owner, open.instance, projectId, sameModelAs)
   await tellPerson(owner, { kind: 'cad.connection' })
   return projectView(session, projectId)
 }

@@ -41,6 +41,8 @@ const MODEL: BimModelHeaderView = {
   errorMessage: null,
   summary: null,
   updatedAt: '2026-12-01T09:30:00.000Z',
+  extractedAt: null,
+  newerVersion: null,
 }
 
 const FILE: FileItem = {

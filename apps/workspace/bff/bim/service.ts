@@ -128,6 +128,7 @@ export async function runBimExtraction(input: BimExtractionInput): Promise<BimEx
       await forgetBlobs(organizationId, idsOf(kept))
       return { modelId, status: 'superseded', elementCount: 0 }
     }
+    await forgetBlobs(organizationId, landed.replacedFiles)
 
     await declareDocuments(organizationId, [input.documentId], { priority: input.priority }).catch((error: unknown) =>
       console.warn('[bim extraction] the model’s document was not declared on its digest:', error)

@@ -1,0 +1,131 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { I18nProvider } from '@/i18n'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
+import type { ProjectListItem } from '@/adapters/api/projects-client'
+import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import type { CadModelView } from '@/lib/cad/wire'
+import { CadClientProvider } from '../hooks/client-context'
+import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
+import { LinkedModelRow } from './linked-model-row'
+import { LinkStep } from './link-step'
+
+const model: CadModelView = {
+  deviceId: 'd',
+  instanceId: 'i',
+  deviceName: null,
+  projectKey: 'k',
+  projectName: 'Haus B neu.pln',
+  projectKind: 'solo',
+  cadVersion: '28',
+  warning: null,
+  selection: null,
+  linkedProjectId: null,
+  linkedProjectName: null,
+  linkedModelId: null,
+}
+const shared = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => ({
+  id: 'm1',
+  name: 'Haus B',
+  documentId: 'doc',
+  sharing: 'on',
+  newest: { at: new Date().toISOString(), by: 'Anna', message: null },
+  current: true,
+  ...over,
+})
+const SENTENCE = /Alle Mitglieder des Projekts sehen dann den Stand/
+
+function draw(children: ReactNode, over: Partial<CadClient>) {
+  const link = vi.fn<CadClient['link']>(() => Promise.resolve())
+  const client: CadClient = {
+    ...HTTP_CAD_CLIENT,
+    live: false,
+    sharingOn: () => Promise.resolve(true),
+    models: () => Promise.resolve([]),
+    link,
+    ...over,
+  }
+  render(
+    <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+      <I18nProvider initialLocale="de" fixedLocale>
+        <CadClientProvider value={client}>{children}</CadClientProvider>
+      </I18nProvider>
+    </AppConfigProvider>
+  )
+  return link
+}
+
+const step = (over: Partial<CadModelView> = {}) => (
+  <LinkStep
+    model={{ ...model, ...over }}
+    onLinked={() => undefined}
+    onOpenOutside={() => undefined}
+    loadProjects={projects}
+  />
+)
+const projects = () => Promise.resolve([{ id: 'p1', name: 'Haus B' }] as ProjectListItem[])
+const pickProject = async () => fireEvent.click(await screen.findByRole('button', { name: 'Haus B' }))
+
+describe('linking a model', () => {
+  it('says before the press that the members of the project will see its state', async () => {
+    draw(step(), {})
+    expect(await screen.findByText(SENTENCE)).toBeInTheDocument()
+  })
+
+  it('does not say so in an office that switched it off', async () => {
+    draw(step(), { sharingOn: () => Promise.resolve(false) })
+    await waitFor(() => expect(screen.queryByText(SENTENCE)).toBeNull())
+  })
+
+  it('asks whether a renamed file is the model the project has, and joins it only on that answer', async () => {
+    const link = draw(step(), { models: () => Promise.resolve([shared()]) })
+    await pickProject()
+    const same = await screen.findByRole('button', { name: /Ja, es ist „Haus B“/ })
+    expect(link).not.toHaveBeenCalled()
+    fireEvent.click(same)
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', 'm1'))
+  })
+
+  it('links one more model when the person says it is another', async () => {
+    const link = draw(step(), { models: () => Promise.resolve([shared()]) })
+    await pickProject()
+    fireEvent.click(await screen.findByRole('button', { name: /Nein, es ist ein weiteres Modell/ }))
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', undefined))
+  })
+
+  it('does not ask about a model on a server, which names itself', async () => {
+    const link = draw(step({ projectKind: 'teamwork' }), { models: () => Promise.resolve([shared()]) })
+    await pickProject()
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k'))
+  })
+})
+
+describe('a linked model', () => {
+  const linked = { ...model, linkedProjectId: 'p1', linkedProjectName: 'Haus B', linkedModelId: 'm1' }
+  const row = <LinkedModelRow model={linked} onUnlink={() => undefined} />
+
+  it('says how far the copy is and whose it is, and is halted and resumed in place', async () => {
+    const pause = vi.fn<CadClient['pause']>((_project, _model, paused) =>
+      Promise.resolve([shared({ sharing: paused ? 'paused' : 'on' })])
+    )
+    draw(row, { models: () => Promise.resolve([shared()]), pause })
+    expect(await screen.findByText(/Stand von \d\d:\d\d, Anna · aktuell/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Anhalten' }))
+    expect(await screen.findByText(/angehalten/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Fortsetzen' }))
+    await waitFor(() => expect(pause).toHaveBeenLastCalledWith('p1', 'm1', false))
+  })
+
+  it('claims to be current only where that was found out', async () => {
+    draw(row, { models: () => Promise.resolve([shared({ current: null })]) })
+    expect(await screen.findByText(/Stand von/)).not.toHaveTextContent('aktuell')
+  })
+
+  it('offers no press in an office that switched it off', async () => {
+    draw(row, { models: () => Promise.resolve([shared({ sharing: 'off' })]) })
+    expect(await screen.findByText(/vom Büro ausgeschaltet/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Anhalten' })).toBeNull()
+  })
+})

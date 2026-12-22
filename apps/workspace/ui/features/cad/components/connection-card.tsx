@@ -21,6 +21,7 @@ import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
 import { DOORWAY_PATH, INSTALLATION_PATH } from '../lib/office'
+import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
@@ -102,7 +103,7 @@ export function CadConnectionCard(): JSX.Element {
             <SectionLabel as="h3">{t('connect.models')}</SectionLabel>
             <ul className="flex flex-col">
               {linked.map((model) => (
-                <ModelRow
+                <LinkedModelRow
                   key={model.projectKey}
                   model={model}
                   onUnlink={() => void unlink(model)}
@@ -141,27 +142,6 @@ export function CadConnectionCard(): JSX.Element {
         confirmTestId="cad-machine-disconnect-confirm"
       />
     </Card>
-  )
-}
-
-function ModelRow({ model, onUnlink }: { model: CadModelView; onUnlink: () => void }): JSX.Element {
-  const t = useTranslations(cadCopy)
-  return (
-    <li className={cn(ROW_HAIRLINE, 'flex min-h-14 items-center gap-3 py-2')}>
-      <div className="min-w-0 flex-1">
-        <p className="text-name truncate">{model.projectName || t('connect.untitled')}</p>
-        <p className="text-meta text-muted-foreground truncate">{model.linkedProjectName}</p>
-      </div>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        onClick={onUnlink}
-        data-attr="cad-model-unlink"
-      >
-        {t('connect.unlink')}
-      </Button>
-    </li>
   )
 }
 

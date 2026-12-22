@@ -17,12 +17,13 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { CadCallKind, CadResult, CadSyncRequest } from './wire'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({ role: 'project-editor' })) }))
+const DOCUMENT_ID = vi.hoisted(() => '00000000-0000-4000-8000-0000000000d1')
 const projectsHolding = vi.fn(async (_session: unknown, projects: readonly { id: string }[]) => projects)
 vi.mock('@/lib/projects/service', async (importOriginal) => ({ ...(await importOriginal<object>()), projectsHolding }))
 vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 'Anna Berger', email: null, organizationName: 'Berger Architekten' })) }))
 const forgetBlobs = vi.fn(async (_organizationId: string, _fileIds: readonly string[]): Promise<string[]> => [])
 vi.mock('@/lib/files/blobs', () => ({ forgetBlobs, readBlob: vi.fn(async () => null) }))
-vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn(async () => ({ documentId: 'doc_1', status: 'uploaded', filename: 'Haus.ifc' })) }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn(async () => ({ documentId: DOCUMENT_ID, status: 'uploaded', filename: 'Haus.ifc' })) }))
 
 const tellPerson = vi.fn(async (_owner: unknown, _event: unknown) => undefined)
 vi.mock('./live', async (importOriginal) => ({ ...(await importOriginal<typeof import('./live')>()), tellPerson }))
@@ -73,6 +74,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
         modelRevision: '1',
         selection: { count: 1, guids: [DOOR] },
         waiting: null,
+        stateHash: null,
       },
     ],
     ...over,
@@ -334,7 +336,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(call).toMatchObject({ kind: 'publish', input: { fileName: 'Haus.ifc' } })
     expect(await calls.attachFile(await connector.requireDevice(machine.request), call?.id ?? '', { fileId: randomUUID(), fileBytes: 10 })).toBe(true)
     await machine.answer(call?.id ?? '', completed({ bytes: 10, sha256: BASIS, coverage: [{ type: 'Wall', inModel: 255, inFile: 5 }] }))
-    const document = { documentId: 'doc_1', filename: 'Haus.ifc', complete: false, coverage: [{ type: 'Wall', inModel: 255, inFile: 5 }] }
+    const document = { documentId: DOCUMENT_ID, filename: 'Haus.ifc', complete: false, coverage: [{ type: 'Wall', inModel: 255, inFile: 5 }] }
     expect(await filing).toEqual({ status: 'filed', document })
     expect(await exports.getWork(ANNA, projectId, call?.id ?? '')).toMatchObject({ status: 'filed' })
     await expect(exports.getWork(BEN, projectId, call?.id ?? '')).rejects.toMatchObject({ status: 404 })

@@ -627,6 +627,15 @@ export const organization = {
     open: 'View audit logs',
     error: 'Could not open the audit log viewer.',
   },
+  modelSharing: {
+    title: 'Sharing open models',
+    description: 'While a linked model is open, its state reaches the project by itself. Whoever may open the project sees it there, even without the CAD program.',
+    label: 'Show the state of open models in the project',
+    hint: 'Off, no further state is sent. What is in the project already stays there.',
+    saved: 'Saved.',
+    saveError: 'The setting could not be saved. Please try again.',
+    readOnly: 'Only organization admins can change this.',
+  },
   confidentialRelease: {
     title: 'Releasing confidential content',
     description:
