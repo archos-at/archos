@@ -108,7 +108,7 @@ describe('the review', () => {
 
     const draft = await screen.findByTestId('review-draft')
     expect(within(draft).getAllByRole('textbox')).toHaveLength(1)
-    for (const cut of ['review-draft-title', 'review-draft-kind', 'thread-assignee', 'thread-hand-on', 'thread-due', 'thread-visibility', 'review-draft-photo-add']) {
+    for (const cut of ['review-draft-title', 'review-draft-kind', 'thread-assignee', 'thread-hand-on', 'thread-due', 'thread-visibility']) {
       expect(within(draft).queryByTestId(cut)).toBeNull()
     }
     expect(within(draft).getByRole('button', { name: 'Discard draft' })).toHaveClass('absolute', 'top-1.5', 'right-2')

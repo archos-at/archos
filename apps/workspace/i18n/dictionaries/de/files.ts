@@ -1953,6 +1953,9 @@ export const files: typeof en.files = {
     photos: {
       add: 'Foto hinzufügen',
       addHint: 'Foto hinzufügen. Sie können eines auch hier einfügen oder hierher ziehen.',
+      take: 'Foto aufnehmen',
+      retry: 'Erneut versuchen',
+      needsText: 'Schreiben Sie noch dazu, worum es geht.',
       remove: 'Foto entfernen',
       open: 'Foto {position} von {count} öffnen',
       uploading: 'Wird hochgeladen …',
@@ -1973,7 +1976,7 @@ export const files: typeof en.files = {
         'too-many-drafts': 'Sie haben {max} nicht gesendete Fotos an diesem Dokument. Senden oder entfernen Sie zuerst einige.',
         'not-your-draft': 'Ein Foto war nicht mehr sendebereit. Entfernen Sie es und fügen Sie es erneut hinzu.',
         'too-many': 'Eine Nachricht enthält höchstens {max} Fotos.',
-        failed: 'Das Foto konnte nicht hochgeladen werden. Versuchen Sie es erneut.',
+        failed: 'Das Foto konnte nicht hochgeladen werden. Versuchen Sie es erneut oder entfernen Sie es.',
       },
     },
     mentions: {
@@ -2841,6 +2844,8 @@ export const files: typeof en.files = {
     more: 'Mehr',
     closeThread: 'Schließen',
     discardDraft: 'Entwurf verwerfen',
+    draftDiscarded: 'Entwurf verworfen',
+    draftBringBack: 'Zurückholen',
     askAgent: '{productName} dazu fragen',
     delegateToAgent: 'An {productName} delegieren',
     takeBackFromAgent: 'Von {productName} zurücknehmen',
