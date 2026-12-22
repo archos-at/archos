@@ -192,6 +192,7 @@ export const research = {
     subjectCleared: 'No longer asking about that file.',
     subjectClearedUndo: 'Undo',
     showFileFailed: 'The file can’t be opened right now.',
+    aiDisclosureShort: '{productName} is an AI and can be wrong. Check the sources.',
     aiDisclosure:
       '{productName} is an AI — answers can be wrong; verify them against the cited files.',
     placeholderDefault: 'Check data sources and ask a research question...',

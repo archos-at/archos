@@ -13,7 +13,7 @@ import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCa
 import { cadTokens } from './credential'
 import { endDevice, endedWithMembership } from './device-ending'
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
-import { deviceTopic, tellPerson, wakeCaller, type CadOwner } from './live'
+import { deviceTopic, tellPerson, wakeCaller, wakeDevice, type CadOwner } from './live'
 import { untilAnswered } from './wake'
 import type { CadResult, CadSyncRequest, cadEnrollSchema } from './wire'
 import type { output } from 'zod'
@@ -63,7 +63,7 @@ export const leave = (device: CadDevice, request: Request): Promise<void> =>
 
 async function announce(device: CadDevice, call: CadCall): Promise<void> {
   await wakeCaller(call.id)
-  if (call.purpose?.use !== 'change') return
+  if (call.purpose?.use !== 'change' && call.purpose?.use !== 'zones') return
   for (const change of changesOfPurpose(call.purpose)) await tellPerson(ownerOf(device), { kind: 'cad.change', ...change })
 }
 
@@ -120,6 +120,7 @@ export async function acceptResult(device: CadDevice, callId: string, result: Ca
     : result
   const call = await finishCall(device, callId, settled, new Date())
   if (!call) throw new NotFoundError('Nobody waits for this call any more.')
+  if (call.purpose?.use === 'change') await wakeDevice(device.id)
   await announce(device, call)
 }
 

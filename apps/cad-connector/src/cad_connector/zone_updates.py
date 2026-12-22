@@ -4,52 +4,69 @@ import re
 import time
 from collections.abc import Callable, Mapping
 
+from cad_connector.element_details import exists, read_details
 from cad_connector.element_reads import as_elements
-from cad_connector.instances import Instance
-from cad_connector.story_plans import still_as_before
-from cad_connector.visible_story import StoryView, most_common_story
-from cad_connector.wire import CallFailed
+from cad_connector.instances import BeforeWriting, Instance
+from cad_connector.phases import phase
+from cad_connector.story_plans import named_zones, still_as_before
+from cad_connector.visible_story import StoryView, most_common_story, story_view
+from cad_connector.wire import CallFailed, ZonesInput
 
 log = logging.getLogger(__name__)
 UPDATE = "elements_update_zones"
-UPDATE_SECONDS = 6.0
+UPDATE_SECONDS = 4.0
 LOOK_SECONDS = 0.3
 LEAST_SECONDS = 10.0
 GUID = re.compile(r"[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}")
 Zones = Mapping[str, dict]
 
 
-async def bring_up_to_date(view: StoryView, zones: Zones, remaining: Callable[[], float]) -> Zones:
-    """Has Archicad work the zones out again, and answers the ones it left as they were. Never costs the change."""
-    if not zones or remaining() < LEAST_SECONDS:
-        return zones
-    try:
-        return await _updated(view, zones, remaining)
-    except Exception as error:
-        log.warning("The zones were not brought up to date: %s", getattr(error, "code", type(error).__name__))
-        return zones
+async def update_zones(
+    instance: Instance, wanted: ZonesInput, remaining: Callable[[], float], before_writing: BeforeWriting
+) -> dict:
+    with phase("zones"):
+        details = await read_details(instance, wanted.zones)
+    zones = {guid: one for guid, one in details.items() if exists(one) and one["type"] == "Zone"}
+    left = zones
+    async with story_view(instance) as view:
+        if zones and remaining() > LEAST_SECONDS:
+            await before_writing()
+            left = await _updated(view, zones, remaining)
+    updated = {guid: one for guid, one in zones.items() if guid not in left}
+    return {"updatedZones": named_zones(updated), "outdatedZones": named_zones(left)}
 
 
 async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]) -> Zones:
     instance = view.instance
-    await view.show(most_common_story(int(one["floorIndex"]) for one in zones.values()))
-    selected = await _selection(instance)
-    asked = await _ask(instance, zones)
+    with phase("view"):
+        await view.show(most_common_story(int(one["floorIndex"]) for one in zones.values()))
+    with phase("ask"):
+        selected = await _selection(instance)
+        asked = await _ask(instance, zones)
     if not asked:
         return zones
-    left, ends = asked, time.monotonic() + min(UPDATE_SECONDS, remaining() - LEAST_SECONDS / 2)
-    while left and time.monotonic() < ends:
-        await asyncio.sleep(LOOK_SECONDS)
-        left = await still_as_before(instance, asked)
+    with phase("wait"):
+        left = await _left_after(instance, asked, min(UPDATE_SECONDS, remaining() - LEAST_SECONDS / 2))
     if len(left) == len(asked):
-        view.stay()
         return zones
     instance.changed()
     try:
-        await _select_again(instance, selected, asked)
+        with phase("selection"):
+            await _select_again(instance, selected, asked)
     except CallFailed as error:
         log.info("The selection was not put back: %s", error.code)
     return {guid: one for guid, one in zones.items() if guid in left or guid not in asked}
+
+
+async def _left_after(instance: Instance, asked: Zones, seconds: float) -> Zones:
+    """Archicad works all of them out at once and then selects nothing: whichever shows first ends the wait."""
+    ends = time.monotonic() + seconds
+    while True:
+        await asyncio.sleep(LOOK_SECONDS)
+        done = not await _selection(instance)
+        left = await still_as_before(instance, asked)
+        if done or len(left) < len(asked) or time.monotonic() >= ends:
+            return left
 
 
 async def _ask(instance: Instance, zones: Zones) -> Zones:

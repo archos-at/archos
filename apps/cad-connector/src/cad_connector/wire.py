@@ -31,6 +31,7 @@ Kind = Literal[
     "rehearse",
     "apply",
     "show",
+    "zones",
     "publish",
 ]
 ValueStatus = Literal["own", "default", "calculated"]
@@ -247,6 +248,10 @@ class ShowInput(Wire):
     window: Literal["current", "plan", "3d"] = "current"
 
 
+class ZonesInput(Wire):
+    zones: list[Guid] = Field(min_length=1, max_length=5000)
+
+
 class PublishInput(Wire):
     file_name: str = Field(min_length=1)
     translator: str | None = None
@@ -293,7 +298,7 @@ class NotConfirmed(ChangeRow):
 
 
 class Applied(SaysWhatItKnows):
-    silent = frozenset({"outdated_zones", "updated_zones"})
+    silent = frozenset({"outdated_zones", "zones_follow"})
 
     changes: list[ChangeRow]
     verified: int
@@ -304,4 +309,4 @@ class Applied(SaysWhatItKnows):
     confirmed_elements: int = 0
     not_confirmed: list[NotConfirmed] = []
     outdated_zones: list[dict[str, Any]] | None = None
-    updated_zones: list[dict[str, Any]] | None = None
+    zones_follow: bool | None = None

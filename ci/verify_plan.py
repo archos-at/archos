@@ -16,7 +16,7 @@ from wcmatch import glob
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import pr_selection  # noqa: E402 - a sibling script, loaded by path like reuse_green_run
+import pr_selection  # noqa: E402 - a sibling script, loaded by path like github_api
 import require_release_note  # noqa: E402
 
 ROOT = pr_selection.ROOT

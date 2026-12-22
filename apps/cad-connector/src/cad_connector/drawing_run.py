@@ -6,14 +6,15 @@ from hashlib import sha256
 from typing import Any
 
 from cad_connector.archicad_port import ConnectionLost, NoAnswer, WrongMoment, canonical, waiting_for_the_person
-from cad_connector.change_run import DRIFTED, OUTCOME_UNKNOWN, BeforeWriting, Remaining
+from cad_connector.change_run import DRIFTED, OUTCOME_UNKNOWN, Remaining
 from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
 from cad_connector.drawing_dimensions import PlacedDimensions, RewrittenDimensions
 from cad_connector.drawing_labels import PlacedLabels, RewrittenLabels
 from cad_connector.drawing_layouts import RenamedLayouts
 from cad_connector.drawing_parts import DrawingChange, Measured, Sent, StoryCall
-from cad_connector.instances import Instance
+from cad_connector.instances import BeforeWriting, Instance
+from cad_connector.phases import phase
 from cad_connector.visible_story import StoryView, story_view
 from cad_connector.wire import ApplyInput, CallFailed, ChangeInput, ChangeRow
 
@@ -71,17 +72,20 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining, be
 
 
 async def _applied(instance: Instance, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:
-    prepared = await preview(instance, wanted)
+    with phase("plan"):
+        prepared = await preview(instance, wanted)
     if prepared.basis != wanted.basis:
         raise CallFailed("drift", DRIFTED)
     change = prepared.change
     if change.calls and remaining() < SPARE_SECONDS:
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
     async with story_view(instance) as view:
-        sent = await _send_all(view, change, remaining, before_writing)
+        with phase("run"):
+            sent = await _send_all(view, change, remaining, before_writing)
         if sent:
             instance.changed()
-        result = _result(change, await _measured(instance, change, sent))
+        with phase("read back"):
+            result = _result(change, await _measured(instance, change, sent))
         view.may_stay = len(change.calls) == 1
     return result
 

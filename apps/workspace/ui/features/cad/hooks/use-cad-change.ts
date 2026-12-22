@@ -31,11 +31,11 @@ export function useCadChange(projectId: string | null, changeId: string | null):
     },
     () => void reload()
   )
-  const applying = data?.status === 'applying'
+  const unsettled = data?.status === 'applying' || data?.outcome?.zonesFollow === true
   useEffect(() => {
-    if (!applying) return
+    if (!unsettled) return
     const timer = setInterval(() => void reload(), SETTLE_POLL_MS)
     return () => clearInterval(timer)
-  }, [applying, reload])
+  }, [unsettled, reload])
   return { change: data, problem, reload }
 }

@@ -18,6 +18,7 @@ def office(shared_office):
     before = archicad.elements
     yield shared_office
     archicad.elements, archicad.keeps_its_window, archicad.window = before, False, "3DModel"
+    archicad.refused_windows = ()
 
 
 def on_story(office, story: int, kind: str = "Wall") -> str:
@@ -98,6 +99,12 @@ def test_another_window_comes_back_after_the_change(office, window):
     assert view(office)[0] == window
 
 
+def test_a_window_archicad_refuses_to_open_again_is_replaced_by_the_3d_window(office):
+    office.archicad.window, office.archicad.refused_windows = "Section", ("Section",)
+    found = applied(office, measuring((0.0, None), (6.0, None), floor=1))
+    assert (found["verified"], view(office)[0]) == (1, "3DModel")
+
+
 def test_a_person_who_went_elsewhere_meanwhile_is_left_there(office):
     wanted = rehearsed(office, CHANGES["labels"](office, 1, 2))
     office.archicad.active_story = 0
@@ -167,9 +174,8 @@ def test_a_batch_over_several_stories_stays_one_undo_step_even_when_archicad_ask
     assert call.done.wait(30)
     steps = len(office.archicad.undo_steps)
     call = office.workspace.place("apply", {**wanted, "basis": call.outcome["result"]["basis"]})
-    for _ in range(2):
-        asks(office)
-        office.archicad.person_continues()
+    asks(office)
+    office.archicad.person_continues()
     assert call.done.wait(30)
     assert (call.outcome["result"]["verified"], len(office.archicad.undo_steps)) == (3, steps + 1)
     assert view(office) == ("FloorPlan", 0)

@@ -678,17 +678,9 @@
             "number": "01"
           }
         ],
-        "updatedZones": [
-          {
-            "guid": "A1B2C3D4-0000-4000-8000-000000000005",
-            "elementId": "R-02",
-            "story": 0,
-            "name": "Bad",
-            "number": "02"
-          }
-        ]
+        "zonesFollow": true
       },
-      "note": "Rehearses again, refuses as `drift`, naming them, when elements the change reaches differ from what the preview saw. With the basis of a preview, fewer of its elements may be applied, never anything it did not show. Runs everything as one undo step and reads back. `verified` counts changes whose read-back equals `after`. `alsoChanged` holds, in the same row shape, what else changed on these elements and the openings in them, and what was created or deleted without being in `changes`; a connector before it leaves the key out. Never retried. `confirmedElements` of `elements` took every value announced for them. `notConfirmed` holds each row that was not read back as announced, with what was `found` instead, null where nothing could be read; a step whose outcome cannot be read back is in it too. `section.after` is measured, `updatedZones` are the zones that border a face that moved and that the connector had Archicad work out again, which is a step of its own on the undo list, and `outdatedZones` the ones that still have their old outline. For labels, dimensions and layout names the result also has `rehearsed: false`, `missed` (guid, field and message of what was not written) and `inverse`, the steps that take back what was written; `undoName` is empty when Archicad keeps no undo step."
+      "note": "Reads the elements again and refuses as `drift`, naming them, when they differ from what the preview saw. Rehearses again only what is not exactly the previewed change, or deletes something. With the basis of a preview, fewer of its elements may be applied, never anything it did not show. Runs everything as one undo step and reads back. `verified` counts changes whose read-back equals `after`. `alsoChanged` holds, in the same row shape, what else changed on these elements and the openings in them, and what was created or deleted without being in `changes`; a connector before it leaves the key out. Never retried. `confirmedElements` of `elements` took every value announced for them. `notConfirmed` holds each row that was not read back as announced, with what was `found` instead, null where nothing could be read; a step whose outcome cannot be read back is in it too. `section.after` is measured, `outdatedZones` are the zones that border a face that moved. With `zonesFollow` they are not worked out again yet, so that the person has the answer first: ask `zones` for them next. For labels, dimensions and layout names the result also has `rehearsed: false`, `missed` (guid, field and message of what was not written) and `inverse`, the steps that take back what was written; `undoName` is empty when Archicad keeps no undo step."
     },
     "show": {
       "writes": false,
@@ -755,6 +747,36 @@
         }
       },
       "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the 3D window stays; a floor plan turns to the story of the elements; elements of several stories are shown in 3D, or on the story with the most of them where 3D shows none. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`; it is left out where it could not be read."
+    },
+    "zones": {
+      "writes": true,
+      "input": {
+        "zones": [
+          "A1B2C3D4-0000-4000-8000-000000000004",
+          "A1B2C3D4-0000-4000-8000-000000000005"
+        ]
+      },
+      "result": {
+        "updatedZones": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000005",
+            "elementId": "R-02",
+            "story": 0,
+            "name": "Bad",
+            "number": "02"
+          }
+        ],
+        "outdatedZones": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000004",
+            "elementId": "R-01",
+            "story": 0,
+            "name": "Zimmer",
+            "number": "01"
+          }
+        ]
+      },
+      "note": "Asked by the workspace itself after an apply that answered `zonesFollow`. Archicad works the zones out again, a step of its own on the undo list; `outdatedZones` still have their old outline. The person's window and selection come back afterwards."
     },
     "publish": {
       "writes": false,

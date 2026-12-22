@@ -225,6 +225,15 @@ def test_a_change_on_its_way_is_not_written_once_the_connection_ended(office, he
     assert call.outcome is None
 
 
+def test_the_rooms_after_a_change_are_not_updated_once_the_connection_ended(office):
+    rooms = [one.guid for one in office.archicad.elements.values() if one.kind == "Zone"]
+    office.workspace.before_delivery = lambda: end(office)
+    office.workspace.place("zones", {"zones": rooms})
+    office.connector.reaches("not-connected")
+    wait_until(lambda: "The answer to call" in office.connector.log())
+    assert office.archicad.commands_run.count("UpdateZones") == 0
+
+
 def test_an_ended_computer_comes_back_only_with_a_new_code(office):
     end(office)
     office.connector.reaches("not-connected")

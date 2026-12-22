@@ -93,12 +93,13 @@ const WAITING: Record<string, string> = {
 function zoneFacts(body: Row, outcome: Row): string[] {
   const updated = recordsIn(outcome.updatedZones).length
   const outdated = recordsIn(outcome.outdatedZones ?? body.outdatedZones).length
+  const beside = recordsIn(body.outdatedZones).length
+  if (body.status === 'applied' && outcome.zonesFollow === true) return [`zones being updated right now: ${outdated}. The person has nothing to do for them`]
   if (body.status === 'applied')
     return [
       ...(updated > 0 ? [`zones updated along with it: ${updated}`] : []),
       ...(outdated > 0 ? [`zones that could NOT be updated, tell the person: ${outdated}`] : []),
     ]
-  const beside = recordsIn(body.outdatedZones).length
   return beside > 0 ? [`zones that applying it updates along with it: ${beside}. The person has nothing to do for them`] : []
 }
 

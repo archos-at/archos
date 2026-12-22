@@ -300,6 +300,13 @@ describe('the decision about a change', () => {
     expect(screen.getByText('Archicad konnte diese Änderung nicht vorab proben.')).toBeTruthy()
   })
 
+  it('says calmly that the rooms are still being updated when the change is done', () => {
+    const outcome = { verified: 3, unverified: 0, undoName: 'X', outdatedZones: [{ guid: 'a' }, { guid: 'b' }], zonesFollow: true }
+    draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
+    expect(screen.getByTestId('cad-zones-following').textContent).toBe('2 Räume werden mit aktualisiert')
+    expect(screen.queryByTestId('cad-zones-left')).toBeNull()
+  })
+
   it('counts the rooms that were updated, and warns only of those that were not', () => {
     const outcome = { verified: 3, unverified: 0, undoName: 'X', updatedZones: [{ guid: 'a' }, { guid: 'b' }], outdatedZones: [] }
     const { unmount } = draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
