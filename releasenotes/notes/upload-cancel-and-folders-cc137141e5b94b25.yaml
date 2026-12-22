@@ -11,6 +11,12 @@ fixes:
     folder cannot be created, only the files in it are skipped, and the
     upload window says how many and why.
   - >
+    The folder upload window lists skipped files under the reason they share
+    instead of repeating it for every file.
+  - >
+    A finished task or research run now fills its whole progress bar, also
+    when its report is not filed in the project.
+  - >
     Meine Ablage now updates by itself when a file or folder in it changes in
     another window or through a connected agent.
   - >

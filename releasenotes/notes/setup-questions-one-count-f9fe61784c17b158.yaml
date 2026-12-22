@@ -1,0 +1,7 @@
+---
+# area: projects
+# date: 2026-12-22
+fixes:
+  - >
+    The project overview and the setup reminder in the chat now show the same
+    number of open setup questions. The overview used to leave some out.

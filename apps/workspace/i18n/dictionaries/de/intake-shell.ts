@@ -45,7 +45,6 @@ export const intakeShell: typeof en.intakeShell = {
   overview: {
     reading: '{productName} liest noch',
     questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
-    contradictions: '{count, plural, one {# Widerspruch offen} other {# Widersprüche offen}}',
     review: 'Steckbrief zu prüfen',
   },
 }

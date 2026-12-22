@@ -1046,18 +1046,11 @@ export const files: typeof en.files = {
       types: '{count, plural, one {Dateityp wird nicht angenommen} other {Dateitypen werden nicht angenommen}}: {extensions}',
       tooLarge: '{count, plural, one {# Datei ist} other {# Dateien sind}} größer als {limit}',
       noExtension: 'ohne Endung',
-      rowType: 'Dateityp {extension} wird nicht angenommen',
-      rowImage: 'Bild: keine Bilderkennung eingerichtet',
-      rowTooLarge: '{size}, das Limit liegt bei {limit}',
       empty: '{count, plural, one {# Datei ist} other {# Dateien sind}} leer (0 Byte): bitte erneut hochladen',
-      rowEmpty: 'Leer (0 Byte), bitte erneut hochladen',
       tooDeep: '{count, plural, one {# Datei liegt} other {# Dateien liegen}} mehr als {limit} Ordnerebenen tief',
-      rowTooDeep: 'Mehr als {limit} Ordnerebenen tief',
       reservedFolder:
         '{count, plural, one {# Datei liegt} other {# Dateien liegen}} in einem Ordner mit reserviertem Namen (con, prn, aux oder nul): bitte benennen Sie ihn um',
-      rowReservedFolder: 'Ordnername ist reserviert',
       longFolder: '{count, plural, one {# Datei liegt} other {# Dateien liegen}} in einem Ordner, dessen Name länger als {limit} Zeichen ist',
-      rowLongFolder: 'Ordnername länger als {limit} Zeichen',
     },
     revision: {
       title: '{count, plural, one {# neue Fassung} other {# neue Fassungen}}',

@@ -43,7 +43,6 @@ export const intakeShell = {
   overview: {
     reading: '{productName} is still reading',
     questions: '{count, plural, one {# question open} other {# questions open}}',
-    contradictions: '{count, plural, one {# contradiction open} other {# contradictions open}}',
     review: 'Profile to check',
   },
 }
