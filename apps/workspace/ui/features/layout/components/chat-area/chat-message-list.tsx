@@ -205,7 +205,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         body: message.content,
                       })
 
-                    const isAnchorTarget = isUserMessage && message.id === controller.anchorId
+                    const isAnchorTarget = message.id === controller.anchorId
 
                     const messageAuthorship = controller.authorship.get(message.id)
 

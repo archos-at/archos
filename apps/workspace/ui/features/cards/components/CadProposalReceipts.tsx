@@ -25,6 +25,7 @@ import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
+import { useStateInView } from '../hooks/use-state-in-view'
 import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
 import { ProposalReceipt } from './ProposalReceipt'
@@ -53,6 +54,10 @@ function ChangeProposal({
   const status = server.proposal?.status ?? 'proposed'
   const decided = status !== 'proposed' && status !== 'dismissed'
 
+  const card = useStateInView<HTMLDivElement>(
+    change && `${decided && change.status === 'previewed' ? 'applying' : change.status}:${change.revertedBy !== null}`
+  )
+
   const refused = server.problem ? problemOf(server.failure) : null
   useEffect(() => {
     if (refused) void reload()
@@ -72,7 +77,7 @@ function ChangeProposal({
         ? { ...change, status: 'applying' as const, changes: selection.kept }
         : change
     return (
-      <div className={CARD_WIDTH}>
+      <div ref={card} className={CARD_WIDTH}>
         <ProposalShell tone="pending">
           {status === 'failed' && change.status === 'previewed' ? (
             <NotStarted title={change.title} />
@@ -99,7 +104,7 @@ function ChangeProposal({
   const deletes =
     selection.kept.length > 0 && selection.kept.every((row) => row.action === 'delete')
   return (
-    <div className={CARD_WIDTH}>
+    <div ref={card} className={CARD_WIDTH}>
       <ProposalReceipt
         server={server}
         oneButton

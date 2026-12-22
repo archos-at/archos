@@ -177,14 +177,14 @@ describe('a change', () => {
     await waitFor(() => expect(show.mock.calls[1][1]).toMatchObject({ mode: 'clear' }))
   })
 
-  it('walks the rows with the arrow keys and asks only for the one it rests on', async () => {
+  it('walks the rows with the arrow keys and leaves the drawing in the CAD program as it is', async () => {
     const own = client()
     draw(<Opened change={change()} />, own)
     openRows()
-    fireEvent.click(rowOf('IW-1'))
     fireEvent.keyDown(rowOf('IW-1'), { key: 'ArrowDown' })
     fireEvent.keyDown(rowOf('IW-2'), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(rowOf('IW-3'))
+    fireEvent.click(rowOf('IW-3'))
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toEqual(['guid-3'])
   })
@@ -314,8 +314,8 @@ describe('the decision about a change', () => {
     expect(screen.queryByTestId('cad-zones-left')).toBeNull()
     expect(screen.getByText(/zweimal .*: zuerst die Räume, dann die Änderung/)).toBeTruthy()
     unmount()
-    draw(<ChangeBody change={change({ status: 'applied', outcome: { ...outcome, updatedZones: [], outdatedZones: [{ guid: 'a' }] } })} />)
-    expect(screen.getByTestId('cad-zones-left').textContent).toMatch(/^1 Raum ließ sich nicht aktualisieren/)
+    draw(<ChangeBody change={change({ status: 'applied', outcome: { ...outcome, updatedZones: [], outdatedZones: [{ guid: 'a', number: '2.03', name: 'Wohnküche' }] } })} />)
+    expect(screen.getByTestId('cad-zones-left').textContent).toMatch(/2\.03 Wohnküche hat noch die alte Raumfläche/)
     expect(screen.queryByTestId('cad-zones-updated')).toBeNull()
   })
 
@@ -331,7 +331,7 @@ describe('the decision about a change', () => {
     const created = { ...rows(1)[0], action: 'create' as const, field: null, before: null, after: { height: 3, fromToolSettings: ['layerIndex'] } }
     draw(<Opened change={change({ changes: [created] })} />)
     fireEvent.click(screen.getByRole('button', { name: 'Element ansehen' }))
-    expect(document.body.textContent).toContain('Höhe: 3, aus der letzten Einstellung des Werkzeugs: Ebene')
+    expect(document.body.textContent).toContain('Höhe: 3,00\u00A0m, aus der letzten Einstellung des Werkzeugs: Ebene')
   })
 
   it('does not offer to show a layout, which has no place in the model', () => {
@@ -367,19 +367,17 @@ describe('the decision about a change', () => {
     expect(screen.getByTestId('cad-conflict-names').textContent).toBe('Inzwischen geändert: AW-7')
   })
 
-  it('shows the element under a resting pointer, then what was shown before', async () => {
+  it('leaves the drawing in the CAD program alone while the pointer rests on a row', async () => {
     const own = client()
     draw(<Opened change={change()} />, own)
     fireEvent.click(screen.getByRole('button', { name: 'Im Modell zeigen' }))
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     openRows()
     fireEvent.pointerEnter(rowOf('IW-2').parentElement as HTMLElement, { pointerType: 'mouse' })
-    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(2))
-    expect(vi.mocked(own.show).mock.calls[1][1]).toMatchObject({ zoom: false, groups: [{ guids: ['guid-2'] }] })
-    expect(rowOf('IW-2').getAttribute('aria-pressed')).toBe('false')
+    await new Promise((resolve) => setTimeout(resolve, 150))
     fireEvent.pointerLeave(within(screen.getByTestId('cad-change-table')).getByRole('list'))
-    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(3))
-    expect(vi.mocked(own.show).mock.calls[2][1].groups[0].guids).toHaveLength(3)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(own.show).toHaveBeenCalledTimes(1)
   })
 })
 

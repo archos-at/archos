@@ -14,6 +14,7 @@ export interface Tick {
   guid: string
   at: Point
   known: boolean
+  room: boolean
 }
 
 export const ticksOf = (
@@ -29,6 +30,7 @@ export const ticksOf = (
       guid,
       at: [(box.left + box.right) / 2, (box.bottom + box.top) / 2 + below],
       known: confirmed.has(guid),
+      room: shape.type === 'Zone',
     }
   })
 
@@ -61,6 +63,36 @@ export function Ticks({ ticks }: { ticks: readonly Tick[] }): JSX.Element {
           )}
         </g>
       ))}
+    </>
+  )
+}
+
+export function Pointed({
+  shapes,
+  outlineOf,
+  pointed,
+}: {
+  shapes: readonly PlanShape[]
+  outlineOf: (shape: PlanShape) => readonly Point[]
+  pointed: ReadonlySet<string>
+}): JSX.Element | null {
+  if (pointed.size === 0) return null
+  return (
+    <>
+      {shapes.map((shape, index) =>
+        shape.guid && pointed.has(sameElement(shape.guid)) ? (
+          <path
+            key={index}
+            d={pathOf(outlineOf(shape), shape.closed)}
+            className="stroke-foreground"
+            fill="none"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            pointerEvents="none"
+            data-testid="cad-plan-pointed"
+          />
+        ) : null
+      )}
     </>
   )
 }

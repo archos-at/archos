@@ -317,17 +317,16 @@ describe('InputArea', () => {
           mockSteer.mockClear()
         })
 
-        test('says Enter steers the agent, with a small chip by the field, and keeps Stop', () => {
+        test('invites an addition to the running answer in plain words, and keeps Stop', () => {
           offerSteering()
           startOwnTurn()
           render(<InputArea isAuthenticated={true} connectionMode="sse" />)
 
           const input = screen.getByRole('textbox')
-          expect(input).toHaveAttribute('placeholder', `Steer ${PRODUCT_NAME} …`)
+          expect(input).toHaveAttribute('placeholder', 'Add something …')
           expect(input).toHaveAccessibleDescription(
             `Enter adds to the running answer; ${PRODUCT_NAME} reads it before its next step.`
           )
-          expect(screen.getByTestId('composer-steer-chip')).toHaveTextContent('steering')
           expect(screen.getByRole('button', { name: /stop response/i })).toBeInTheDocument()
         })
 
@@ -373,7 +372,6 @@ describe('InputArea', () => {
 
           expect(mockSteer).not.toHaveBeenCalled()
           expect(mockSendMessage).toHaveBeenCalledWith('Erste Frage')
-          expect(screen.queryByTestId('composer-steer-chip')).toBeNull()
         })
       })
 

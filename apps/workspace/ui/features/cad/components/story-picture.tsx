@@ -14,8 +14,9 @@ export type StoryView = 'plan' | 'space'
 
 const READ_IN_PLAN: ReadonlySet<string> = new Set(['Zone', 'Door', 'Slab', 'Label'])
 
-/** Walls, columns and windows are known by where they stand in the building; doors and rooms by the plan around them. */
-export function firstView(plan: Plan): StoryView {
+/** What gets a value of its own is read where it is written; walls, columns and windows are known by where they stand in the building; doors and rooms by the plan around them. */
+export function firstView(plan: Plan, words?: StoryPlanProps['words']): StoryView {
+  if (words?.size) return 'plan'
   const told = plan.shapes.filter(({ role }) => role !== 'context')
   const standing = told.filter(({ type, height }) => height !== undefined && !READ_IN_PLAN.has(type))
   return told.length > 0 && standing.length * 2 >= told.length ? 'space' : 'plan'
@@ -37,7 +38,7 @@ export function StoryPicture({
   const { plan } = picture
   const [own, setOwn] = useState<StoryView | null>(null)
   const rises = hasHeights(plan)
-  const view = rises ? (chosen ?? own ?? firstView(plan)) : 'plan'
+  const view = rises ? (chosen ?? own ?? firstView(plan, picture.words)) : 'plan'
   const risen = useGlide(view === 'space' ? 1 : 0)
   const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
   if (!rises)
@@ -49,12 +50,12 @@ export function StoryPicture({
     )
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <div className="flex min-w-0 items-start justify-between gap-2">
-      <div className="min-w-0 flex-1">{action}</div>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0 grow basis-40">{action}</div>
       <ToggleGroup
         type="single"
         segmented
-        className="shrink-0"
+        className="flex-wrap"
         aria-label={t('plan.view')}
         value={view}
         onValueChange={(next) => {
@@ -64,10 +65,10 @@ export function StoryPicture({
           risen.to(next === 'space' ? 1 : 0)
         }}
       >
-        <ToggleGroupItem value="plan" size="sm" className="px-2.5 text-xs" data-attr="cad-view-plan">
+        <ToggleGroupItem value="plan" size="sm" className="px-[10px] text-xs" data-attr="cad-view-plan">
           {t('plan.flat')}
         </ToggleGroupItem>
-        <ToggleGroupItem value="space" size="sm" className="px-2.5 text-xs" data-attr="cad-view-space">
+        <ToggleGroupItem value="space" size="sm" className="px-[10px] text-xs" data-attr="cad-view-space">
           {t('plan.space')}
         </ToggleGroupItem>
       </ToggleGroup>

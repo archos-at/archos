@@ -1,6 +1,6 @@
 import type { ChatMessage } from '@/features/chat/types'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
-import { drawn, PROJECT_ID } from './cad'
+import { drawn, PROJECT_ID, ROOMS_ANSWER } from './cad'
 import { WALL_SCENE } from './cad-plan'
 import { proposalIdOf, type DecidedChange } from './cad-proposals'
 
@@ -72,6 +72,45 @@ const answer = (over: Partial<ChatMessage>): ChatMessage => ({
   ...over,
 })
 
+const ROOM_NAMES = ['Vorraum', 'Lager Technik', 'WC – BF', 'Kühllager', 'TK-Lager', 'Trockenlager', 'Gastraum']
+const roomRow = (_: unknown, index: number): string =>
+  `| ${index < 24 ? 'EG' : '1. OG'} | Raum_${String(index + 31).padStart(3, '0')} | ${ROOM_NAMES[index % ROOM_NAMES.length]} | ${3 + (index % 9)},${10 + index} m² |`
+
+const ROOMS = `**42 Räume** haben weniger als 12 m² Fläche.
+
+| Geschoss | Raum | Bezeichnung | Fläche |
+| --- | --- | --- | --- |
+${Array.from({ length: 42 }, roomRow).join('\n')}
+
+Das sagt nichts über ihre Nutzung aus.`
+
+const QUESTION: ChatMessage = {
+  id: 'cad-p',
+  role: 'assistant',
+  messageType: 'prompt',
+  content: 'Was soll ich gestalterisch zuerst ändern?',
+  timestamp: new Date('2026-12-22T09:12:20+01:00'),
+  promptId: 'cad-p',
+  promptInputType: 'choice',
+  promptOptions: [
+    { id: 'facade', label: 'Fassade: Farbe und Materialkontrast' },
+    { id: 'windows', label: 'Fenster: Rahmen und Teilung' },
+    { id: 'entrance', label: 'Eingang: Vordach und Pflanzen' },
+  ],
+}
+
+export const answeredWith = (response: string, words: string): ChatMessage[] => [
+  ...CAD_TURNS.question.map((message) =>
+    message.id === QUESTION.id ? { ...message, isPromptResponded: true, promptResponse: response } : message
+  ),
+  ...(words ? [answer({ id: 'cad-next', content: words, isStreaming: true })] : []),
+]
+
+export const ANSWER_TO_CHOICE = Array.from(
+  { length: 14 },
+  (_, index) => `${index + 1}. Vorschlag für die Fassade: ein ruhiger, warmer Ton im Erdgeschoss und helle Laibungen.`
+).join('\n')
+
 export const CAD_TURNS: Record<string, ChatMessage[]> = {
   shown: [
     ask('Welche Außenwände im 2. OG haben keine Brandschutzangabe?', SHOWN_STEPS),
@@ -80,6 +119,15 @@ export const CAD_TURNS: Record<string, ChatMessage[]> = {
         '**10 Außenwände** im 2. OG haben keine Brandschutzangabe.',
     }),
   ],
+  rooms: [
+    ask('Welche Räume sind kleiner als 12 m²?', SHOWN_STEPS),
+    answer({ id: ROOMS_ANSWER, content: ROOMS }),
+  ],
+  nothing: [
+    ask('Zeig mir die Fluchttüren.', [step('s1', { verb: 'workspace', status: 'ok', target: 'cad-show', counts: { items: 0 } })]),
+    answer({ content: 'Im Modell ist keine Tür als Fluchttür gekennzeichnet.' }),
+  ],
+  question: [ask('Mach das Haus schöner, es wirkt alles so fad.'), QUESTION],
   settle: [
     ask('Welche Außenwände im 2. OG haben keine Brandschutzangabe?', SHOWN_STEPS),
     answer({ content: '**10 Außenwände** im 2. OG', isStreaming: true }),

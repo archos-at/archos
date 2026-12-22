@@ -2018,7 +2018,7 @@ export const files = {
       },
       busy: '{productName} is still answering the previous question.',
       busySteer: '{productName} is still working: your question goes into the running answer as a note.',
-      steerPlaceholder: 'Steer {productName} …',
+      steerPlaceholder: 'Add something …',
       steerSend: 'Add',
       steerNotes: 'Your notes',
       steerWaiting: 'being taken into account',

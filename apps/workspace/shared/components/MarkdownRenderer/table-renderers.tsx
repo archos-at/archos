@@ -15,11 +15,14 @@ import { statusTone } from './status-marks'
 import { parseTally } from './table-shape'
 import { CHIP_ENTER } from './table-cell-renderers'
 
+const STACKS = ['true', 'always', 'compact'] as const
+const NARROW_TABLE_PX = 480
+
 export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef<'table'> & ExtraProps) {
   const t = useTranslations(commonCopy)
   const tally = parseTally(node?.properties?.dataTally)
   const stackValue = node?.properties?.dataStack
-  const shaped = stackValue === 'true' || stackValue === 'always' ? stackValue : undefined
+  const shaped = STACKS.find((value) => value === stackValue)
   const variant = tableVariant(node?.properties?.dataVariant)
   const outcomeLabel = useOutcomeLabel()
   const { streaming, streamedHere } = useMarkdownStreamState()
@@ -27,7 +30,8 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
     node?.properties?.dataCollapsed === 'true' && !streaming && !streamedHere ? Number(node.properties.dataPassCount) : 0
   const reserve = node?.properties?.dataTallyReserve
   const reserved = tally.length === 0 && (reserve === 'true' || (reserve === 'closed' && streamedHere))
-  const [firstShape] = useState(shaped)
+  const [firstShape, setFirstShape] = useState(shaped)
+  if (firstShape === 'compact' && shaped !== firstShape) setFirstShape(shaped)
   const stack = streamedHere ? firstShape : shaped
   const { tableRef, columns } = useStreamedColumns(streamedHere)
   const frame = (
@@ -50,10 +54,13 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
           <Chip size="sm" variant="muted">0</Chip>
         </p>
       )}
-      <HorizontalScroll className="border-base rounded-control border" aria-label={t('markdown.scrollTable')}>
+      <HorizontalScroll
+        className={cn('border-base rounded-control border', stack === 'compact' && '@max-[16rem]/answer-table:-mx-2')}
+        aria-label={t('markdown.scrollTable')}>
         <table
           ref={tableRef}
-          data-stack={stack}
+          data-stack={stack === 'compact' ? undefined : stack}
+          data-compact={stack === 'compact' ? 'true' : undefined}
           data-labels={node?.properties?.dataLabels === 'above' ? 'above' : undefined}
           data-columns={columns ? 'held' : undefined}
           className={cn(tableClass(variant), streamedHere && '[&_td]:align-top')}
@@ -86,6 +93,7 @@ export function useStreamedColumns(streamedHere: boolean) {
     const cells = [...(table.querySelector('tr')?.children ?? [])] as HTMLElement[]
     const total = table.offsetWidth
     if (cells.length === 0 || total <= 0 || getComputedStyle(table).display !== 'table') return
+    if (table.dataset.compact && total < NARROW_TABLE_PX) return
     setColumns({
       widths: cells.map((cell) => (cell.offsetWidth / total) * 100),
       style: { tableLayout: 'fixed', width: `max(100%, ${total}px)` },

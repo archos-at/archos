@@ -205,6 +205,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                 >
                   {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                   {controller.masthead}
+                  {!props.readOnly && <AnswerInModel answerId={controller.messageId} />}
                   {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
                   {controller.findings && (
                     <FindingsMatrix
@@ -256,7 +257,6 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   {/* What arrives below the prose: never before it, since an answer
               that opens with three diagrams has pushed itself below the fold. */}
                   {controller.lateBlocks}
-                  {!props.readOnly && <AnswerInModel answerId={controller.messageId} live={controller.live} />}
                 </div>
 
                 {/* Provenance footer — ONE tinted zone under the body's hairline that

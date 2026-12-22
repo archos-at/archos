@@ -5,6 +5,7 @@ export interface PlanLabel {
   guid: string
   at: Point
   lines: readonly string[]
+  from?: Point
 }
 
 const LETTER = 6.2
@@ -12,13 +13,19 @@ const ANCHOR_LETTER = 5.3
 export const LINE = 13
 const LONGEST = 16
 const STAMP_LINES = 2
-const PLACES: readonly Point[] = [
-  [0, 0],
+const DIRECTIONS: readonly Point[] = [
   [0, -1],
   [0, 1],
   [1, 0],
   [-1, 0],
+  [0.8, -0.8],
+  [-0.8, -0.8],
+  [0.8, 0.8],
+  [-0.8, 0.8],
 ]
+const RINGS = [2, 12, 24, 38] as const
+const LED_FROM = 12
+const MARK = 9
 
 const overlap = (a: Box, b: Box): boolean =>
   a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top
@@ -51,10 +58,11 @@ export function wordsAtElements(
 
 const sizeOf = (
   lines: readonly string[],
+  unit: number,
   letter = LETTER
 ): { width: number; height: number } => ({
-  width: Math.max(...lines.map((line) => line.length)) * letter,
-  height: lines.length * LINE,
+  width: Math.max(...lines.map((line) => line.length)) * letter * unit,
+  height: lines.length * LINE * unit,
 })
 
 const centreOf = (points: readonly Point[], frame: Frame): { box: Box; centre: Point } => {
@@ -74,39 +82,50 @@ export interface PlacedLabels {
   dots: { guid: string; at: Point }[]
 }
 
-/** A room's stamp stands in the room; a number stands at its element only in the larger plan. */
+/** A room's stamp stands in the room, a new number at its element or on a line to it. A dot is left where no number fits. */
 export function placeLabels(
   shapes: readonly PlanShape[],
   words: ReadonlyMap<string, readonly string[]>,
   frame: Frame,
-  closer: boolean
+  unit = 1
 ): PlacedLabels {
-  const taken: Box[] = []
-  const dots: PlacedLabels['dots'] = []
-  let crowded = !closer
-  const labels = shapes.flatMap((shape): PlanLabel[] => {
+  const worded = shapes.flatMap((shape) => {
     const lines = shape.guid ? words.get(sameElement(shape.guid)) : undefined
-    if (!shape.guid || !lines) return []
-    const { width, height } = sizeOf(lines)
-    const { box: own, centre } = centreOf(shape.points, frame)
-    const room = shape.type === 'Zone'
-    if (!room) dots.push({ guid: shape.guid, at: centre })
-    for (const [dx, dy] of room ? PLACES.slice(0, 1) : PLACES) {
-      const at: Point = [
-        centre[0] + dx * ((own.right - own.left + width) / 2 + 3),
-        centre[1] + dy * ((own.top - own.bottom + height) / 2 + 2),
-      ]
-      const box = around(at, width, height)
-      const inside =
-        box.left >= 0 && box.right <= frame.width && box.bottom >= 0 && box.top <= frame.height
-      if (!inside || taken.some((other) => overlap(box, other))) continue
-      taken.push(box)
-      return [{ guid: shape.guid, at, lines }]
-    }
-    crowded = true
-    return []
+    return shape.guid && lines
+      ? [{ guid: shape.guid, lines, room: shape.type === 'Zone', ...centreOf(shape.points, frame) }]
+      : []
   })
-  return crowded && dots.length > 0 ? { labels: [], dots } : { labels, dots: [] }
+  const marks = worded.flatMap(({ guid, room, centre }) => (room ? [] : [{ guid, box: around(centre, MARK, MARK) }]))
+  const taken: Box[] = []
+  const labels: PlanLabel[] = []
+  const dots: PlacedLabels['dots'] = []
+  const isFree = (box: Box, guid: string): boolean =>
+    box.left >= 0 &&
+    box.right <= frame.width &&
+    box.bottom >= 0 &&
+    box.top <= frame.height &&
+    !taken.some((other) => overlap(box, other)) &&
+    !marks.some((mark) => mark.guid !== guid && overlap(box, mark.box))
+  for (const { guid, lines, room, box: own, centre } of worded) {
+    const { width, height } = sizeOf(lines, unit)
+    const places: { at: Point; led: boolean }[] = room
+      ? [{ at: centre, led: false }]
+      : RINGS.flatMap((ring) =>
+          DIRECTIONS.map(([dx, dy]) => ({
+            at: [
+              centre[0] + dx * ((own.right - own.left + width) / 2 + ring),
+              centre[1] + dy * ((own.top - own.bottom + height) / 2 + ring),
+            ] as Point,
+            led: ring >= LED_FROM,
+          }))
+        )
+    const place = places.find(({ at }) => isFree(around(at, width, height), guid))
+    if (place) {
+      taken.push(around(place.at, width, height))
+      labels.push({ guid, at: place.at, lines, ...(place.led ? { from: centre } : {}) })
+    } else if (!room) dots.push({ guid, at: centre })
+  }
+  return { labels, dots }
 }
 
 const ANCHORS = 14
@@ -116,7 +135,8 @@ const DOT = 11
 export function anchorsOf(
   shapes: readonly PlanShape[],
   { labels, dots }: PlacedLabels,
-  frame: Frame
+  frame: Frame,
+  unit = 1
 ): { at: Point; name: string }[] {
   const named = shapes.flatMap((shape) =>
     shape.name && shape.role === 'context' ? [{ shape, name: shape.name }] : []
@@ -125,7 +145,7 @@ export function anchorsOf(
   for (const { name } of named) often.set(name, (often.get(name) ?? 0) + 1)
   const boxes = [
     ...labels.map(({ at, lines }) => {
-      const { width, height } = sizeOf(lines)
+      const { width, height } = sizeOf(lines, unit)
       return around(at, width, height)
     }),
     ...dots.map(({ at }) => around(at, DOT, DOT)),
@@ -139,7 +159,7 @@ export function anchorsOf(
           (a.box.right - a.box.left) * (a.box.top - a.box.bottom)
     )
     .flatMap(({ name, box, centre }) => {
-      const { width, height } = sizeOf([name], ANCHOR_LETTER)
+      const { width, height } = sizeOf([name], unit, ANCHOR_LETTER)
       const own = around(centre, width, height)
       const fits =
         width <= box.right - box.left &&

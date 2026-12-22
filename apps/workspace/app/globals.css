@@ -1845,6 +1845,37 @@ body {
   }
 }
 
+/* Short cells stay a table (`data-compact`): forty rooms are forty lines, not forty cards. */
+@container answer-table (max-width: 30rem) {
+  table[data-compact] > :is(thead, tbody) > tr > :is(th, td) {
+    padding: 0.3125rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    vertical-align: top;
+  }
+  table[data-compact] > thead > tr > th {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    min-width: 2.375rem;
+  }
+  table[data-compact] > tbody > tr > td[data-numeric] {
+    white-space: nowrap;
+  }
+  table[data-compact] > :is(thead, tbody) > tr > :first-child {
+    padding-left: 0.5rem;
+  }
+  table[data-compact] > :is(thead, tbody) > tr > :last-child {
+    padding-right: 0.5rem;
+  }
+}
+
+@container answer-table (max-width: 16rem) {
+  table[data-compact] > :is(thead, tbody) > tr > :is(th, td) {
+    padding-inline: 0.1875rem;
+    font-size: 0.6875rem;
+  }
+}
+
 /* A table whose cells hold sentences stacks at EVERY width (`data-stack="always"`,
    `table-shape.ts`): each row a block, each cell under its column's name. */
 table[data-stack="always"] {

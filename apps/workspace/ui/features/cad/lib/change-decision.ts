@@ -10,6 +10,8 @@ import type { StoryPlan } from './plan-shapes'
 
 export type ChangeOnCard = CadChangeView
 
+export type ZoneLeft = CadChangeView['outdatedZones'][number]
+
 export interface ChangeDecision
   extends Pick<
     CadChangeView,
@@ -23,6 +25,7 @@ export interface ChangeDecision
   unconfirmed: string[] | null
   missing: number
   zones: { planned: number; following: number; updated: number; left: number }
+  zonesLeft: readonly ZoneLeft[]
 }
 
 function zonesOf({ outcome, outdatedZones }: ChangeOnCard): ChangeDecision['zones'] {
@@ -59,6 +62,7 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
         ? elements - confirmedElements
         : (unconfirmed?.length ?? 0),
     zones: zonesOf(change),
+    zonesLeft: outcome?.zonesFollow ? [] : (outcome?.outdatedZones ?? change.outdatedZones),
   }
 }
 
@@ -103,6 +107,50 @@ export function unlikeOthers(change: ChangeOnCard): string[] {
   const guids = new Set(change.changes.filter(canTakeOut).map((row) => row.guid))
   const unlike = [...guids].filter((guid) => odd.has(sameElement(guid)))
   return unlike.length === guids.size ? [] : unlike
+}
+
+const RUNNING_NUMBER = /[\d\s._-]+/g
+const lettersOf = ({ elementId }: CadChangeRow): string => (elementId ?? '').replace(RUNNING_NUMBER, '').toUpperCase()
+
+export type UnlikeBy =
+  | { by: 'value'; field: string; value: unknown }
+  | { by: 'field'; field: string }
+  | { by: 'thickness' }
+  | { by: 'name'; example: string }
+  | { by: 'unsaid' }
+
+const usual = (values: readonly string[]): string | null => {
+  const counts = new Map<string, number>()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  const [first] = [...counts].sort(([, a], [, b]) => b - a)
+  return first && first[1] * 2 > values.length ? first[0] : null
+}
+
+export function unlikeBy({ changes }: Pick<ChangeOnCard, 'changes'>, unlike: readonly string[]): UnlikeBy {
+  const apart = new Set(unlike)
+  const own = changes.filter(({ guid }) => guid && apart.has(guid))
+  const types = new Set(own.map(({ type }) => type))
+  const rest = changes.filter(({ guid, type }) => guid && !apart.has(guid) && types.has(type))
+  const differs = (of: (row: CadChangeRow) => string): boolean => {
+    const most = usual(rest.map(of))
+    return most !== null && own.length > 0 && own.every((row) => of(row) !== most)
+  }
+  const print = (row: CadChangeRow): string => JSON.stringify(row.before ?? null)
+  const fields = new Set(own.flatMap(({ field }) => (field ? [field] : [])))
+  for (const field of fields) {
+    const of = (rows: CadChangeRow[]): CadChangeRow[] => rows.filter((row) => row.field === field)
+    const most = usual(of(rest).map(print))
+    const values = of(own).map(print)
+    if (most === null || values.length < own.length / fields.size || values.includes(most)) continue
+    const [{ before }] = of(own)
+    return new Set(values).size === 1 && typeof before === 'string' && before
+      ? { by: 'value', field, value: before }
+      : { by: 'field', field }
+  }
+  if (own.every(({ section }) => section) && differs(({ section }) => String(section?.before?.thickness)))
+    return { by: 'thickness' }
+  const named = own.find(({ elementId }) => elementId)
+  return named?.elementId && differs(lettersOf) ? { by: 'name', example: named.elementId } : { by: 'unsaid' }
 }
 
 const HOSTS: ReadonlySet<string | null> = new Set(['Wall', 'CurtainWall', 'Slab', 'Roof', 'Shell'])

@@ -19,8 +19,16 @@ import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords } from '../hooks/use-element-words'
-import { decisionOf, type ChangeOnCard } from '../lib/change-decision'
-import { commonType, groupChanges, guidsOf, summarize } from '../lib/change-table'
+import { alsoChangedOf, decisionOf, type ChangeOnCard } from '../lib/change-decision'
+import {
+  commonType,
+  EACH_AT_MOST,
+  groupChanges,
+  guidsOf,
+  summarize,
+  toldOneByOne,
+  withoutFlagsBeside,
+} from '../lib/change-table'
 import { ChangeGroups } from './change-groups'
 import { ChangePicture } from './change-picture'
 import { LeftOutList } from './change-reasons'
@@ -121,6 +129,8 @@ function ShowChange({
   return <ShowInModel projectId={projectId} changeId={id} guids={guids} inSpace={inSpace} />
 }
 
+const STATE_LINE = 'scroll-mb-4 scroll-mt-[calc(var(--chat-toolbar-clear,4.5rem)+1rem)]'
+
 function ChangeHeadline({
   change,
   selection,
@@ -136,7 +146,7 @@ function ChangeHeadline({
   const counted = sentence !== title
   if (status === 'previewed')
     return (
-      <div role="status" className="text-section [overflow-wrap:anywhere] text-pretty">
+      <div role="status" data-card-state="" className={cn(STATE_LINE, 'text-section [overflow-wrap:anywhere] text-pretty hyphens-auto')}>
         {counted && (
           <span className="mr-1.5 text-3xl leading-none font-semibold tabular-nums">
             {formatCount(count, locale)}
@@ -154,7 +164,7 @@ function ChangeHeadline({
         : t('change.done', { elements: words.count(type, total) })
       : t(`change.states.${status}`)
   return (
-    <div className="flex min-w-0 items-center gap-2" role="status">
+    <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">
       {revertedBy ? (
         <Undo2 className="text-muted-foreground size-5 shrink-0" aria-hidden />
       ) : (
@@ -163,7 +173,7 @@ function ChangeHeadline({
           className="size-5"
         />
       )}
-      <p className="text-section min-w-0 text-balance tabular-nums">{said}</p>
+      <p className="text-section min-w-0 text-balance tabular-nums [overflow-wrap:anywhere]">{said}</p>
     </div>
   )
 }
@@ -181,10 +191,17 @@ export function ChangeDetails({
 }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { id, projectId, status, changes, title, outcome } = change
-  const { leftOut, revertedBy, reason, alsoChanged, conflicts, plans } = decisionOf(change)
+  const { leftOut, revertedBy, reason, conflicts, plans } = decisionOf(change)
   const planned = isPictured(change) && plans.length > 0
-  const groups = useMemo(() => groupChanges(changes), [changes])
-  const also = useMemo(() => groupChanges(alsoChanged), [alsoChanged])
+  const rows = useMemo(() => withoutFlagsBeside(changes), [changes])
+  const groups = useMemo(() => groupChanges(rows), [rows])
+  const { along, also } = useMemo(() => {
+    const { followed, unexpected } = alsoChangedOf(change)
+    return {
+      along: groupChanges(withoutFlagsBeside(followed)),
+      also: groupChanges(withoutFlagsBeside(unexpected)),
+    }
+  }, [change])
   if (changes.length === 0) return null
   return (
     <Collapsible className="group/details flex min-w-0 flex-col">
@@ -224,24 +241,32 @@ export function ChangeDetails({
           />
           <LeftOutList leftOut={leftOut} />
           {!planned && <ShowChange change={change} selection={selection} />}
-          <ChangeRows
-            projectId={projectId}
-            changeId={id}
-            groups={groups}
-            count={changes.length}
-            selection={selection}
-          />
+          {!groups.every((group) => toldOneByOne(group) && group.rows.length <= EACH_AT_MOST) && (
+            <ChangeRows
+              projectId={projectId}
+              changeId={id}
+              groups={groups}
+              count={rows.length}
+              selection={selection}
+            />
+          )}
           {selection && selection.takenOut > 0 && <TakenOut selection={selection} />}
-          {also.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="text-name">{t('change.alsoChangedHead')}</p>
-              <ChangeGroups
-                projectId={projectId}
-                changeId={`${id}:also`}
-                groups={also}
-                status={status}
-              />
-            </div>
+          {[
+            { head: t('change.followedHead'), key: 'along', groups: along },
+            { head: t('change.alsoChangedHead'), key: 'also', groups: also },
+          ].map(
+            (part) =>
+              part.groups.length > 0 && (
+                <div key={part.key} className="flex flex-col gap-2">
+                  <p className="text-name">{part.head}</p>
+                  <ChangeGroups
+                    projectId={projectId}
+                    changeId={`${id}:${part.key}`}
+                    groups={part.groups}
+                    status={status}
+                  />
+                </div>
+              )
           )}
           {outcome?.undoName && !revertedBy && (
             <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">

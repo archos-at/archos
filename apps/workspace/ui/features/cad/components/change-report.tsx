@@ -1,16 +1,18 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 import { AlertTriangle, Link2, PencilLine, SquareDashed, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatCount } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { useElementWords } from '../hooks/use-element-words'
-import { useTakeBack } from '../hooks/use-take-back'
+import { useTakeBack, useTakingBack } from '../hooks/use-take-back'
 import type { CadChangeRow, CadConflict } from '@/lib/cad/wire'
 import {
   alsoChangedOf,
@@ -18,9 +20,11 @@ import {
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { summarize, writtenFields } from '../lib/change-table'
+import { onlyAfter, summarize, withoutFlagsBeside, writtenFields } from '../lib/change-table'
+import { ShowInModel } from './show-in-model'
 
 const NAMED_CONFLICTS = 4
+const REVEAL = 'revealDepthFromSide'
 
 /** What needs a look after the change, and the way back. */
 export function AppliedReport({
@@ -35,6 +39,8 @@ export function AppliedReport({
   const { revertible, revertedBy } = decisionOf(change)
   const { followed, unexpected } = alsoChangedOf(change)
   const unverified = change.outcome?.unverified ?? 0
+  const followedWords = useFollowedWords(followed)
+  const takingBack = useTakingBack(change)
   if (revertedBy) return null
   return (
     <div className="flex flex-col items-start gap-2">
@@ -45,10 +51,7 @@ export function AppliedReport({
       )}
       {followed.length > 0 && (
         <FactLine icon={Link2} testId="cad-followed">
-          {t('change.followed', {
-            count: summarize(followed).elements,
-            elements: words.kinds(followed),
-          })}
+          {followedWords}
         </FactLine>
       )}
       {unexpected.length > 0 && (
@@ -57,13 +60,26 @@ export function AppliedReport({
         </FactLine>
       )}
       <AppliedZones change={change} />
-      {revertible && onChanged ? (
-        <TakeBackButton change={change} onChanged={onChanged} />
+      {(revertible || takingBack) && onChanged ? (
+        <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />
       ) : (
         <UndoStep change={change} />
       )}
     </div>
   )
+}
+
+function useFollowedWords(followed: readonly CadChangeRow[]): string {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const count = summarize(followed).elements
+  const elements = words.kinds(followed)
+  if (followed.length === 0 || followed.some(({ field }) => field !== REVEAL)) return t('change.followed', { count, elements })
+  const pairs = followed.map(({ before, after, field }) => words.pair(before, after, field))
+  const [first] = pairs
+  return pairs.every(({ before, after }) => before === first.before && after === first.after)
+    ? t('change.followedDepth', { count, elements, ...first })
+    : t('change.followedDepths', { count, elements })
 }
 
 /** What a person should know before pressing the button. */
@@ -78,12 +94,15 @@ export function BeforeApplying({
   const { rehearsed, zones } = decisionOf(change)
   const words = useElementWords()
   const formulas = rows.filter(replacesFormula).length
-  const fields = writtenFields(rows)
+  const fields = [...new Set(writtenFields(withoutFlagsBeside(rows)).map(words.field))]
+  const surface = words.surfaces(writtenFields(rows)) ? onlyAfter(rows) : null
   return (
     <div className="flex flex-col gap-1.5 empty:hidden">
       {fields.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-written-fields">
-          {t('change.writes', { fields: fields.map(words.field).join(', ') })}
+          {surface === null
+            ? t('change.writes', { fields: fields.join(', ') })
+            : t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
       )}
       {formulas > 0 && (
@@ -118,12 +137,38 @@ function AppliedZones({ change }: { change: ChangeOnCard }): JSX.Element {
           {t('change.zonesUpdated', { count: updated })}
         </FactLine>
       )}
-      {left > 0 && (
-        <FactLine icon={AlertTriangle} tone="warning" testId="cad-zones-left">
-          {t('change.zonesLeft', { count: left })}
-        </FactLine>
-      )}
+      {left > 0 && <ZonesLeft change={change} />}
     </>
+  )
+}
+
+const NAMED_ZONES = 3
+
+/** The rooms that still show their old area, by name, where they are, and what to do about it. */
+function ZonesLeft({ change }: { change: ChangeOnCard }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { zonesLeft } = decisionOf(change)
+  const guids = useMemo(() => zonesLeft.map(({ guid }) => guid), [zonesLeft])
+  const names = zonesLeft
+    .slice(0, NAMED_ZONES)
+    .map(({ number, name, elementId, story }) => {
+      const said = [number, name].filter(Boolean).join(' ') || elementId || t('table.noId')
+      return said === t('table.noId') && typeof story === 'number'
+        ? `${said} (${t('table.story', { index: story })})`
+        : said
+    })
+  const more = zonesLeft.length - names.length
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5" data-testid="cad-zones-left">
+      <FactLine icon={AlertTriangle} tone="warning">
+        {t('change.zonesLeft', {
+          count: zonesLeft.length,
+          names: more > 0 ? `${names.join(', ')} ${t('change.moreConflicts', { count: more })}` : names.join(', '),
+        })}{' '}
+        <span className="font-normal">{t('change.zonesLeftDo', { count: zonesLeft.length })}</span>
+      </FactLine>
+      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} inSpace />
+    </div>
   )
 }
 
@@ -156,13 +201,15 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
 
 function TakeBackButton({
   change,
+  working,
   onChanged,
 }: {
   change: ChangeOnCard
+  working: boolean
   onChanged: () => void | Promise<void>
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { working, problem, refused, run } = useTakeBack(change, onChanged)
+  const { problem, refused, run } = useTakeBack(change, onChanged)
   return (
     <>
       <Button
@@ -171,7 +218,7 @@ function TakeBackButton({
         size="sm"
         aria-disabled={working || undefined}
         aria-busy={working || undefined}
-        className="aria-disabled:cursor-default"
+        className={cn(WRAPPING_LABEL.sm, 'px-[12px] [overflow-wrap:anywhere] aria-disabled:cursor-default')}
         onClick={() => void run()}
         data-attr="cad-change-take-back"
       >
@@ -193,7 +240,7 @@ function TakeBackButton({
             {t(problem === 'drift' ? 'change.notTakenBack' : `problems.${problem}`)}
           </p>
         )}
-        {(refused || problem === 'drift' || problem === 'not_revertible') && (
+        {!working && (refused || problem === 'drift' || problem === 'not_revertible') && (
           <UndoStep change={change} />
         )}
       </div>
@@ -201,7 +248,6 @@ function TakeBackButton({
   )
 }
 
-/** Which elements somebody changed meanwhile, by name. */
 export function ConflictNames({
   conflicts,
 }: {
@@ -238,7 +284,7 @@ export function ConflictList({
   return (
     <ul className="flex flex-col gap-1 text-sm" data-testid="cad-conflicts">
       {conflicts.slice(0, NAMED_CONFLICTS).map((conflict, index) => {
-        const { before: seen, after: now } = words.pair(conflict.seen, conflict.now)
+        const { before: seen, after: now } = words.pair(conflict.seen, conflict.now, conflict.field)
         const name =
           conflict.elementId ?? (conflict.type ? words.place(conflict.type, null) : t('table.noId'))
         return (

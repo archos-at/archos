@@ -44,6 +44,21 @@ describe('a table that streams in', () => {
     WIDTHS.TH = 200
   })
 
+  it('stays a table in a narrow panel while its cells are short, and stacks once one is not', () => {
+    const table = (container: HTMLElement) => container.querySelector('table')!.dataset
+    const rooms = ['| Geschoss | Raum | Bezeichnung | Fläche |', '|---|---|---|---|', '| EG | Raum_044 | Lager Technik | 3,67 m² |']
+    const { container, rerender } = render(<MarkdownRenderer content={rooms.slice(0, 2).join('\n')} isStreaming />)
+    expect(table(container)).toMatchObject({ compact: 'true' })
+    rerender(<MarkdownRenderer content={rooms.join('\n')} isStreaming />)
+    expect(table(container)).toMatchObject({ compact: 'true' })
+    expect(table(container).stack).toBeUndefined()
+
+    const wordy = '| EG | Raum_045 | Lager für Reinigungsmittel und Geräte | 5,42 m² |'
+    rerender(<MarkdownRenderer content={[...rooms, wordy].join('\n')} isStreaming />)
+    expect(table(container).compact).toBeUndefined()
+    expect(table(container).stack).toBe('true')
+  })
+
   it('keeps the stacking its first rows decided when a later row brings a sentence', () => {
     const TWO = ['| Variante | Bewertung |', '|---|---|', '| A | gut |']
     const SENTENCE =

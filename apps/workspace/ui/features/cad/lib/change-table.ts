@@ -1,4 +1,5 @@
 import type { CadChangeRow } from '@/lib/cad/wire'
+import { fieldBehindFlag, isFlagBeside } from './field-names'
 
 export type ChangeAction = CadChangeRow['action']
 
@@ -176,6 +177,31 @@ export function visibleLines(
   }
 }
 
+export function onlyAfter(rows: readonly CadChangeRow[]): string | null {
+  const texts = new Set(rows.filter(({ field }) => !field || !isFlagBeside(field)).map(({ after }) => after))
+  const [only] = texts
+  return texts.size === 1 && typeof only === 'string' && only ? only : null
+}
+
 export const writtenFields = (rows: readonly CadChangeRow[]): string[] => [
   ...new Set(rows.flatMap((row) => (row.field && row.action !== 'create' && row.action !== 'delete' ? [row.field] : []))),
 ]
+
+export function withoutFlagsBeside(rows: readonly CadChangeRow[]): CadChangeRow[] {
+  const said = new Set(rows.map(({ guid, field }) => `${guid} ${field}`))
+  return rows.filter(
+    ({ guid, field }) => !field || !isFlagBeside(field) || !said.has(`${guid} ${fieldBehindFlag(field)}`)
+  )
+}
+
+export const EACH_AT_FIRST = 8
+export const EACH_AT_MOST = 60
+
+export function toldOneByOne({ action, rows }: ChangeGroup): boolean {
+  if (action === 'create' || action === 'delete' || rows.length < 2 || rows.every(saysNothing)) return false
+  const after = new Set(rows.map((row) => JSON.stringify(row.after ?? null))).size
+  return after > 1 && (after * 2 > rows.length || valueSteps(rows) === null)
+}
+
+export const inOrderOfAfter = (rows: readonly CadChangeRow[]): CadChangeRow[] =>
+  [...rows].sort((a, b) => byName.compare(String(a.after ?? ''), String(b.after ?? '')))

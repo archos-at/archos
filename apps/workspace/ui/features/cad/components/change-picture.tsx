@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadChangeRow } from '@/lib/cad/wire'
@@ -9,9 +10,9 @@ import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
-import { useShowElement } from '../hooks/shown-element'
-import { canTakeOut, decisionOf, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
-import { summarize } from '../lib/change-table'
+import { usePointAt, usePointed } from '../hooks/pointed-elements'
+import { canTakeOut, decisionOf, unlikeBy, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
+import { summarize, writtenFields } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import type { PlanShape, StoryPlan as Plan } from '../lib/plan-shapes'
@@ -120,12 +121,14 @@ function ChangePlan({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
-  const { status, changes, projectId, id, outcome } = change
+  const { status, changes, id, outcome } = change
   const { revertedBy, unconfirmed, conflicts } = decisionOf(change)
   const unlike = useMemo(() => new Set(unlikeOthers(change)), [change])
   const unlikeHere = useMemo(() => new Set([...unlike].map(sameElement)), [unlike])
-  const { peek, endPeek } = useShowElement(projectId)
   const [resting, setResting] = useState<string | null>(null)
+  const pointed = usePointed(id)
+  const pointAt = usePointAt(id)
+  const painted = useMemo(() => words.surfaces(writtenFields(changes)), [changes, words])
 
   const rowOf = useMemo(
     () => new Map(changes.flatMap((row) => (row.guid ? [[sameElement(row.guid), row] as const] : []))),
@@ -134,10 +137,10 @@ function ChangePlan({
   const atElements = useMemo(
     () =>
       wordsAtElements(
-        status === 'applied' ? changes.filter((row) => row.type === 'Zone') : changes,
-        (row) => words.pair(row.before, row.after).after
+        changes,
+        (row) => words.pair(row.before, row.after, row.field).after
       ),
-    [changes, status, words]
+    [changes, words]
   )
   const elements = useMemo(
     () =>
@@ -164,20 +167,35 @@ function ChangePlan({
     if (!kept) return status === 'previewed' ? 'stays' : null
     const kind = changeOf(shape, row)
     if (kind === 'changes' && status === 'previewed' && guid && unlikeHere.has(guid)) return 'unlike'
-    if (kind !== 'changes' || status !== 'applied') return kind
-    return confirmed && guid && !confirmed.has(guid) ? 'stays' : 'done'
+    if (kind !== 'changes') return kind
+    if (status !== 'applied') return painted ? 'plain' : kind
+    if (confirmed && guid && !confirmed.has(guid)) return 'stays'
+    return painted ? 'plain' : 'done'
   }
   const told = ((): Told | null => {
     const shape = plan.shapes.find((one) => ['removed', 'added'].includes(toneOf(one) ?? ''))
     if (!shape) return null
     return toneOf(shape) === 'added' ? 'added' : shape.role === 'demolished' ? 'demolished' : 'deleted'
   })()
+  const unlikeWords = useMemo(() => {
+    const count = unlike.size
+    const told = unlikeBy(change, [...unlike])
+    switch (told.by) {
+      case 'value':
+        return t('plan.unlikeBy.value', { count, value: words.pair(told.value, null, told.field).before })
+      case 'field':
+        return t('plan.unlikeBy.field', { count, field: words.field(told.field) })
+      case 'name':
+        return t('plan.unlikeBy.name', { count, example: told.example })
+      default:
+        return t(`plan.unlikeBy.${told.by}`, { count })
+    }
+  }, [change, t, unlike, words])
   const element = resting ? elements?.get(sameElement(resting)) : undefined
   const rest = (guid: string | null): void => {
     if (guid === resting) return
     setResting(guid)
-    if (guid) peek({ key: `${id}:plan:${guid}`, guids: [guid] })
-    else endPeek()
+    pointAt(guid ? [guid] : [])
   }
 
   return (
@@ -190,6 +208,7 @@ function ChangePlan({
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}
         confirmed={confirmed}
+        pointed={pointed}
         elements={elements}
         onToggle={(guid) =>
           selection?.set(
@@ -202,7 +221,7 @@ function ChangePlan({
         {status === 'previewed' && selection && (
           <>
           {element ? (
-            <span className="text-foreground truncate">{element.name}</span>
+            <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">{element.name}</span>
           ) : (
             <>
               {told && (
@@ -211,15 +230,15 @@ function ChangePlan({
                 </Key>
               )}
               {selection.takenOut === 0 && unlike.size > 0 && (
-                <span className="flex items-center gap-1">
+                <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-1">
                   <Key className="border-info border-[1.5px]">
-                    {t('plan.unlike', { count: unlike.size })}
+                    {unlikeWords}
                   </Key>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="px-2"
+                    className={cn(WRAPPING_LABEL.sm, 'px-2')}
                     onClick={() =>
                       selection.set(changes.filter(({ guid }) => guid && unlike.has(guid)), false)
                     }
@@ -230,7 +249,7 @@ function ChangePlan({
                 </span>
               )}
               {selection.takenOut > 0 && (
-                <span className="flex items-center gap-1">
+                <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-1">
                   <Key className="border-muted-foreground border border-dashed">
                     {t('plan.stays', { count: selection.takenOut })}
                   </Key>
@@ -238,7 +257,7 @@ function ChangePlan({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="px-2"
+                    className={cn(WRAPPING_LABEL.sm, 'px-2')}
                     onClick={selection.restore}
                     data-attr="cad-change-take-all-in"
                   >
@@ -256,8 +275,8 @@ function ChangePlan({
 
 function Key({ className, children }: { className: string; children: string }): JSX.Element {
   return (
-    <span className="flex items-center gap-1.5 tabular-nums">
-      <span className={cn('h-2 w-3.5', className)} aria-hidden />
+    <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] tabular-nums">
+      <span className={cn('h-2 w-3.5 shrink-0', className)} aria-hidden />
       {children}
     </span>
   )
@@ -273,7 +292,7 @@ function tickable(
   return new Map(
     rows.filter(canTakeOut).map((row) => {
       const key = sameElement(row.guid)
-      const { before } = words.pair(row.before, row.after)
+      const { before } = words.pair(row.before, row.after, row.field)
       const value = atElements.get(key)?.join(' ') ?? (row.before === null ? null : before)
       const name = [row.elementId ?? unnamed, value].filter(Boolean).join(CLAUSE_JOIN)
       return [key, { guid: row.guid, name, ticked: !without.has(row.guid) }]

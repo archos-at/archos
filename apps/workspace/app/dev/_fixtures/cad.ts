@@ -1,6 +1,6 @@
 import type { CadClient, ChangeOnCard } from '@/features/cad'
 import { ago, device, guid, ifcId, model, PROJECT_ID, sharedModel } from './cad-model'
-import { WALL_SCENE } from './cad-plan'
+import { ROOMS_PLAN, WALL_SCENE } from './cad-plan'
 import { connection, unlinked, type CadScene } from './cad-scenes'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type {
@@ -73,6 +73,9 @@ const conflictOf = ({ guid, type, elementId, field, before }: CadChangeRow) => (
   now: 'AW 30 HLZ + 16 WDVS',
 })
 export const CONFLICTS = WALL_SCENE.changes.slice(0, 2).map(conflictOf)
+
+/** The answer whose highlight is the rooms of a story. */
+export const ROOMS_ANSWER = 'cad-rooms-a'
 
 const [WALL_PLAN] = WALL_SCENE.picture.plans
 const SHOWN_PLAN = {
@@ -247,7 +250,8 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       shared = shared.map((one) => (one.id === id ? { ...one, sharing: paused ? 'paused' : 'on' } : one))
       return soon(shared, 300)
     },
-    shown: () => soon({ elements: 10, showing, plan: SHOWN_PLAN }),
+    shown: (_project, answerId) =>
+      soon(answerId === ROOMS_ANSWER ? { elements: 42, showing, plan: ROOMS_PLAN } : { elements: 10, showing, plan: SHOWN_PLAN }),
     show: (_project, { mode }) => {
       if (scene.show === 'failed') return refuse('unavailable')
       showing = mode !== 'clear'

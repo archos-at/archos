@@ -207,9 +207,8 @@ export const research: typeof en.research = {
     pleaseWait: 'Bitte warten...',
     typeAhead: 'Nächste Frage schon eingeben …',
     typeAheadHint: 'Senden ist möglich, sobald die Antwort fertig ist.',
-    steer: '{productName} lenken …',
+    steer: 'Noch etwas ergänzen …',
     steerHint: 'Enter ergänzt die laufende Antwort; {productName} liest es vor dem nächsten Schritt.',
-    steerChip: 'lenkt',
     steerSent: 'Ergänzung gesendet',
     messageNotSent: 'Nachricht nicht gesendet',
     messageNotSentDesc:

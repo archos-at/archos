@@ -8,7 +8,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
 import type { Glide } from '../hooks/use-glide'
 import { frameOf, joinCorners, pathOf, type PlanShape, type Point } from '../lib/plan-shapes'
-import { FADE, INK, type PlanTone } from '../lib/plan-tones'
+import { FADE, INK, isHollow, type PlanTone } from '../lib/plan-tones'
 import {
   backToFront,
   blockOf,
@@ -27,7 +27,7 @@ import {
   type Camera,
   type Face,
 } from '../lib/space'
-import { Presses, Ticks, ticksOf } from './plan-presses'
+import { Pointed, Presses, Ticks, ticksOf } from './plan-presses'
 import { elementsOf, type StoryPlanProps } from './story-plan'
 
 const TURN_PER_PIXEL = 0.009
@@ -46,6 +46,7 @@ export function StorySpace({
   label,
   toneOf,
   confirmed,
+  pointed,
   elements,
   onToggle,
   onRest,
@@ -111,7 +112,7 @@ export function StorySpace({
                 data-tone={tone ?? undefined}
                 className={cn(FADE, tone && INK[tone])}
                 fill="currentColor"
-                fillOpacity={tone === 'stays' ? 0.07 : tone === 'unlike' ? 0.12 : 0.5}
+                fillOpacity={tone === 'stays' ? 0.07 : isHollow(tone) ? 0.12 : 0.5}
                 stroke="currentColor"
                 strokeWidth="1.5"
                 strokeDasharray={tone === 'stays' ? '4 3' : undefined}
@@ -119,13 +120,14 @@ export function StorySpace({
             )
           })}
           {solids.map(({ shape, block, tone }, index) =>
-            tone === 'stays' || tone === 'unlike' ? (
+            isHollow(tone) ? (
               <Hollow key={index} faces={facesOf(block, camera)} tone={tone} guid={shape.guid} />
             ) : (
               <Solid key={index} faces={facesOf(block, camera)} tone={tone} guid={shape.guid} />
             )
           )}
           <Ticks ticks={ticks} />
+          {pointed && <Pointed shapes={shapes} outlineOf={outlineOf} pointed={pointed} />}
         </g>
         {elements && onToggle && risen === 1 && (
           <Presses
@@ -140,7 +142,7 @@ export function StorySpace({
       </svg>
       {!still && (
       <>
-      <div className="text-meta text-muted-foreground mt-1 flex min-h-8 items-center justify-center gap-x-4 px-9">
+      <div className="text-meta text-muted-foreground mt-1 flex min-h-8 flex-wrap items-center justify-center gap-x-[16px] pr-[36px]">
         {children}
       </div>
       <Button
@@ -179,7 +181,7 @@ function useSolids(
   const standing = useMemo(() => shapes.flatMap((shape): SolidBlock[] => {
     const tone = shape.type === 'Zone' ? null : toneOf(shape)
     if (tone === null) return []
-    if (tone === 'stays' || tone === 'unlike') return [{ shape, tone, block: blockOf(shape) }]
+    if (isHollow(tone)) return [{ shape, tone, block: blockOf(shape) }]
     const cut = blocks.get(shape) ?? blocksOf(shape, openings)
     blocks.set(shape, cut)
     return cut.map((block) => ({ shape, tone, block }))

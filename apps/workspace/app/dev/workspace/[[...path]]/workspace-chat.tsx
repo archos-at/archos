@@ -15,7 +15,7 @@ import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-trans
 import { ChatArrivalProvider } from '@/features/layout/hooks/use-thread-phase'
 import { fakeCadClient, isSceneName, PROJECT_ID, SCENES, sceneNamed } from '../../_fixtures/cad'
 import { useSceneHost } from '../../_fixtures/cad-host'
-import { CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
+import { ANSWER_TO_CHOICE, answeredWith, CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
 import { transportFor } from '../../_fixtures/cad-proposals'
 import { FloatingThread } from '../../_fixtures/floating-thread'
 
@@ -62,6 +62,31 @@ const SETTLES_AFTER_MS = 6_000
 const CHANGES = [CHAT_CHANGE.change]
 const PROPOSALS = transportFor([CHAT_CHANGE], CHANGES)
 
+const PIECE_MS = 60
+const THINKS_MS = 1_500
+
+function answersInPieces(put: (messages: ChatMessage[], isStreaming: boolean) => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const respond = (response: string): void => {
+    const say = (length: number): void => {
+      const done = length >= ANSWER_TO_CHOICE.length
+      put(answeredWith(response, ANSWER_TO_CHOICE.slice(0, length)), !done)
+      if (!done) timer = setTimeout(() => say(length + 12), length === 0 ? THINKS_MS : PIECE_MS)
+    }
+    say(0)
+  }
+  const takeOver = (): void => {
+    if (useChatStore.getState().respondToInteractionFn !== respond) useChatStore.setState({ respondToInteractionFn: respond })
+  }
+  takeOver()
+  const release = useChatStore.subscribe(takeOver)
+  return () => {
+    release()
+    clearTimeout(timer)
+    useChatStore.setState({ respondToInteractionFn: null })
+  }
+}
+
 export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element {
   const params = useSearchParams()
   const fresh = params?.get('new') === '1'
@@ -85,6 +110,9 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
     }
     useChatStore.setState({ projectId, conversations: fresh ? [conversation, EARLIER] : [conversation], currentUserId: NO_SIGN_IN_USER_ID, currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
     setReady(true)
+    if (turn === 'question') return answersInPieces((messages, isStreaming) =>
+      useChatStore.setState({ currentConversation: { ...conversation, messages }, isStreaming, currentUserMessageId: 'cad-q' })
+    )
     if (turn !== 'settle') return
     const timer = setTimeout(
       () => useChatStore.setState({ currentConversation: { ...conversation, messages: CAD_TURNS.shown }, isStreaming: false, currentUserMessageId: null }),

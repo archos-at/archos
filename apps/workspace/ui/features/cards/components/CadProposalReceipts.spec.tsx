@@ -132,8 +132,8 @@ describe('a proposed change to the open model', () => {
 
   it('points out the elements unlike the others, and leaves them out with one press and back', async () => {
     draw(drawn(WALL_SCENE, 'previewed', { id: 'unlike' }), 'proposed')
-    expect(await screen.findByText('5 sehen anders aus')).toBeTruthy()
-    fireEvent.click(await screen.findByRole('button', { name: 'Weglassen' }))
+    expect(await screen.findByText(/^5 haben bisher .*Stahlbeton/)).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Diese auslassen' }))
     expect(await screen.findByRole('button', { name: '10 Wände ändern' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dazunehmen' }))
     expect(await screen.findByRole('button', { name: '15 Wände ändern' })).toBeTruthy()

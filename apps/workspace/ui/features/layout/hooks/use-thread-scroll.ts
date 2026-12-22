@@ -16,6 +16,7 @@ export function useThreadScrollState() {
   const lastReaderInputRef = useRef(0)
   const lastScrollHeightRef = useRef(0)
   const touchActiveRef = useRef(false)
+  const pressedAtRestRef = useRef(false)
   const jumpedRef = useRef(false)
   const followRafRef = useRef(0)
   const glideRef = useRef<GlideHandle | null>(null)
@@ -33,6 +34,7 @@ export function useThreadScrollState() {
     lastReaderInputRef,
     lastScrollHeightRef,
     touchActiveRef,
+    pressedAtRestRef,
     jumpedRef,
     followRafRef,
     glideRef,
@@ -80,6 +82,7 @@ export function useThreadFollow(
     lastReaderInputRef,
     lastScrollHeightRef,
     touchActiveRef,
+    pressedAtRestRef,
     followRafRef,
     shownConversationIdRef,
     positionRafRef,
@@ -115,6 +118,9 @@ export function useThreadFollow(
     const touched = () => {
       lastReaderInputRef.current = performance.now()
     }
+    const pressed = () => {
+      pressedAtRestRef.current = !turnLiveRef.current
+    }
     const touchStart = () => {
       touchActiveRef.current = true
       touched()
@@ -125,12 +131,14 @@ export function useThreadFollow(
     }
     const events = ['wheel', 'touchmove', 'pointerdown'] as const
     for (const type of events) container.addEventListener(type, touched, { passive: true })
+    container.addEventListener('pointerdown', pressed, { passive: true })
     container.addEventListener('touchstart', touchStart, { passive: true })
     container.addEventListener('touchend', touchEnd, { passive: true })
     container.addEventListener('touchcancel', touchEnd, { passive: true })
     window.addEventListener('keydown', touched)
     return () => {
       for (const type of events) container.removeEventListener(type, touched)
+      container.removeEventListener('pointerdown', pressed)
       container.removeEventListener('touchstart', touchStart)
       container.removeEventListener('touchend', touchEnd)
       container.removeEventListener('touchcancel', touchEnd)
@@ -203,7 +211,8 @@ export function useThreadFollow(
       const grew = height > lastHeight
       lastHeight = height
       fitAnchorSpacer()
-      if (followRef.current && (grew || viewportResized) && !isTargetPending()) {
+      const grewUnderPress = pressedAtRestRef.current && !turnLiveRef.current
+      if (followRef.current && ((grew && !grewUnderPress) || viewportResized) && !isTargetPending()) {
         cancelAnimationFrame(followRafRef.current)
         followRafRef.current = requestAnimationFrame(() => {
           if (!followRef.current) return
@@ -243,6 +252,7 @@ export function useThreadFollow(
     glideRef.current?.stop()
     followRef.current = true
     jumpedRef.current = true
+    pressedAtRestRef.current = false
     setShowScrollButton(false)
     scrollToContentEnd(reducedMotionRef.current ? 'auto' : 'smooth')
   }, [scrollToContentEnd])
