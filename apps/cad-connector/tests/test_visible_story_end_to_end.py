@@ -123,7 +123,7 @@ def test_a_question_is_told_within_seconds_and_the_change_goes_on_after_the_clic
     call = office.workspace.place("apply", rehearsed(office, CHANGES["labels"](office, 2)), seconds=60)
     asks(office)
     asked_at = time.monotonic()
-    seen = office.workspace.wait_for(lambda request: request.instances and request.instances[0].waiting)
+    seen = office.workspace.wait_for(lambda request: request.instances and request.instances[0].waiting == "question")
     assert seen.at - asked_at < 8
     assert (seen.request.busy, [one.reason for one in seen.request.problems]) == (True, ["not_answering"])
     time.sleep(6)
@@ -132,7 +132,7 @@ def test_a_question_is_told_within_seconds_and_the_change_goes_on_after_the_clic
     assert call.done.wait(20)
     assert call.outcome["outcome"] == "completed"
     assert (call.outcome["result"]["verified"], call.outcome["result"]["unverified"]) == (1, 0)
-    office.workspace.wait_for(lambda request: request.instances and not request.instances[0].waiting)
+    office.workspace.wait_for(lambda request: request.instances and request.instances[0].waiting is None)
 
 
 def test_a_question_answered_with_undo_is_told_as_no_change(office):
@@ -152,7 +152,7 @@ def test_a_question_during_the_rehearsal_is_told_and_the_rehearsal_goes_on(offic
     office.archicad.keeps_its_window = True
     call = office.workspace.place("rehearse", building(wall(2)))
     asks(office)
-    office.workspace.wait_for(lambda request: request.instances and request.instances[0].waiting)
+    office.workspace.wait_for(lambda request: request.instances and request.instances[0].waiting == "question")
     office.archicad.person_continues()
     assert call.done.wait(30)
     assert call.outcome["outcome"] == "completed"

@@ -1,7 +1,7 @@
 import asyncio
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from hashlib import sha256
 from uuid import uuid4
@@ -151,7 +151,7 @@ class Instance:
             warning=self.warning[:1000] if self.warning else None,
             model_revision=f"{self.instance_id[:8]}-{self.revision}" if self.revision_known else None,
             selection=Selection(count=selection[0], guids=list(selection[1])) if selection else None,
-            waiting=self.archicad.blocked,
+            waiting=self.archicad.waiting,
         )
 
     def problem(self) -> Problem | None:
@@ -179,15 +179,30 @@ class OpenInstances:
         blocked = [one.problem() for one in self.by_port.values()]
         return [*self.unavailable, *(one for one in blocked if one)][:10]
 
-    def take(self, discovered: dict, port_for: Callable[[int, int], ArchicadPort]) -> bool:
-        answered = {one["port"] for one in discovered["activeInstances"]}
-        found = {port: one for port, one in self.by_port.items() if port not in answered and one.archicad.answering}
+    def doubted(self, discovered: dict) -> list[Instance]:
+        """The known ones that look gone or changed: while the person draws, Archicad does not say what is open."""
+        same = {
+            one["port"]: Project(one["projectName"], one["projectType"], one["projectPath"])
+            for one in discovered["activeInstances"]
+        }
+        return [one for port, one in self.by_port.items() if same.get(port) != one.project]
+
+    def take(
+        self, discovered: dict, port_for: Callable[[int, int], ArchicadPort], held_up: Collection[int] = ()
+    ) -> bool:
+        active = [one for one in discovered["activeInstances"] if one["port"] not in held_up]
+        answered = {one["port"] for one in active}
+        found = {
+            port: one
+            for port, one in self.by_port.items()
+            if port in held_up or (port not in answered and one.archicad.answering)
+        }
         unavailable = sorted(discovered["unavailableInstances"], key=lambda one: one["reason"] != UNRESPONSIVE)
         busy = min(len(found), sum(one["reason"] == UNRESPONSIVE for one in unavailable))
         problems = [
             Problem(reason=one["reason"], message=f"{one['message'][:900]} {SUPPORTED}") for one in unavailable[busy:]
         ]
-        for one in discovered["activeInstances"]:
+        for one in active:
             version = int(one["archicadVersion"])
             if not FIRST_VERSION <= version <= LAST_VERSION:
                 problems.append(_unsupported(version))

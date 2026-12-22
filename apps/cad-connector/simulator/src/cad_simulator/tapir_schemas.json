@@ -1106,6 +1106,74 @@
     ]
    }
   },
+  "FilterElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "filters": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementFilter"
+      },
+      "minItems": 1
+     },
+     "layerIndices": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 1
+     },
+     "floorIndices": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 1
+     },
+     "elementTypes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementType"
+      },
+      "minItems": 1
+     },
+     "fromHotlink": {
+      "type": "boolean"
+     },
+     "hotlinkIds": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementId"
+      },
+      "minItems": 1
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "cancelled": {
+      "$ref": "#/CancelledFlag"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   }
+  },
   "Get2DBoundingBoxes": {
    "since": 25,
    "input": {

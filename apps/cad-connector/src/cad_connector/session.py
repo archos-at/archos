@@ -117,6 +117,7 @@ class Session:
 
     def _report(self, *, busy: bool, wait_seconds: int) -> SyncRequest:
         self.watch.news.clear()
+        reported = self.watch.standing()
         request = SyncRequest(
             connector_version=CONNECTOR_VERSION,
             busy=busy,
@@ -125,7 +126,7 @@ class Session:
             instances=self.watch.open_instances.reports(),
             problems=self.watch.open_instances.problems(),
         )
-        self.watch.reported_problems = request.problems
+        self.watch.reported = reported
         return request
 
     def _connected(self, synced: Synced, credential: Credential) -> None:

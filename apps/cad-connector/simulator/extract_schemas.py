@@ -16,6 +16,7 @@ COMMANDS = (
     "DeleteElements",
     "DeselectAll",
     "ExecuteCommands",
+    "FilterElements",
     "Get2DBoundingBoxes",
     "GetAddOnVersion",
     "GetAllProperties",

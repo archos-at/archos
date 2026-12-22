@@ -15,6 +15,7 @@ SUCCESS = {"success": True}
 
 WINDOWS = {"FloorPlan": FLOOR_PLAN, "3DModel": MODEL_3D, "Section": "5E3C1A70-51D2-4C8B-9C55-0A7B9F0D2E11"}
 REFUSED_COMMAND = -2130312312
+NOT_IN_3D = ("Label", "Dimension", "Hatch", "Text", "Zone")
 
 
 def _failure(message: str, code: int = BAD_PARAMETERS) -> dict:
@@ -29,8 +30,7 @@ def change_selection(archicad: Archicad, given: dict) -> dict:
     added, removed = given.get("addElementsToSelection", []), given.get("removeElementsFromSelection", [])
     answers = []
     for guid in given_guids(added):
-        element = archicad.elements.get(guid)
-        if element is None or element.hidden:
+        if not _is_in_window(archicad, guid):
             answers.append(_failure("The element cannot be selected."))
             continue
         archicad.selection = tuple(dict.fromkeys((*archicad.selection, guid)))
@@ -59,11 +59,28 @@ def highlight(archicad: Archicad, given: dict) -> dict:
 
 
 def zoom(archicad: Archicad, given: dict) -> dict:
-    visible = [guid for guid in given_guids(given["elements"]) if guid in archicad.elements]
-    if not any(not archicad.elements[guid].hidden for guid in visible):
+    visible = [guid for guid in given_guids(given["elements"]) if _is_in_window(archicad, guid)]
+    if not visible:
         return _failure("None of the elements could be selected.")
     archicad.zoomed_to = tuple(visible)
     return SUCCESS
+
+
+def _is_in_window(archicad: Archicad, guid: str) -> bool:
+    element = archicad.elements.get(guid)
+    if element is None or element.hidden:
+        return False
+    if archicad.window == "FloorPlan":
+        return element.story == archicad.active_story
+    return element.kind not in NOT_IN_3D and guid not in archicad.cut_away
+
+
+def filter_elements(archicad: Archicad, given: dict) -> dict:
+    """Knows what is hidden, and not what the sections of the 3D window cut away."""
+    solid = "IsVisibleIn3D" in given.get("filters", ())
+    known = [one for guid in given_guids(given["elements"]) if (one := archicad.elements.get(guid))]
+    seen = [one.guid for one in known if not one.hidden and not (solid and one.kind in NOT_IN_3D)]
+    return {"elements": element_ids(seen)}
 
 
 def current_window(archicad: Archicad, given: dict) -> dict:

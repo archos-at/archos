@@ -3,11 +3,11 @@ import logging
 import time
 from dataclasses import dataclass, field
 
-from cad_connector.archicad_port import ArchicadPort, ConnectionLost
+from cad_connector.archicad_port import ArchicadPort, ConnectionLost, WrongMoment
 from cad_connector.bridge import Bridge
 from cad_connector.instances import Instance, OpenInstances, ProjectSwitched
 from cad_connector.official_server import ServerGone, ToolRefused
-from cad_connector.wire import CallFailed, Problem
+from cad_connector.wire import CallFailed, Problem, Waiting
 
 log = logging.getLogger(__name__)
 DISCOVERY_SECONDS = 5.0
@@ -65,7 +65,7 @@ class ModelWatch:
     look_again: asyncio.Event = field(default_factory=asyncio.Event)
     first_look: asyncio.Event = field(default_factory=asyncio.Event)
     watchers: dict[str, asyncio.Task] = field(default_factory=dict)
-    reported_problems: list[Problem] = field(default_factory=list)
+    reported: tuple[list[Problem], list[Waiting | None]] = ([], [])
 
     async def run(self) -> None:
         problems = asyncio.create_task(self._watch_problems())
@@ -82,9 +82,13 @@ class ModelWatch:
             for one in (problems, *self.watchers.values()):
                 one.cancel()
 
+    def standing(self) -> tuple[list[Problem], list[Waiting | None]]:
+        waiting = [one.archicad.waiting for one in self.open_instances.by_port.values()]
+        return self.open_instances.problems(), waiting
+
     async def _watch_problems(self) -> None:
         while True:
-            if self.open_instances.problems() != self.reported_problems:
+            if self.standing() != self.reported:
                 self.news.set()
             await asyncio.sleep(PROBLEM_SECONDS)
 
@@ -100,7 +104,10 @@ class ModelWatch:
             self.first_look.set()
             await asyncio.sleep(RESTART_SECONDS)
             return
-        if self.open_instances.take(dict(found.content), self._port):
+        discovered = dict(found.content)
+        doubted = [one.archicad for one in self.open_instances.doubted(discovered)]
+        held_up = [one.port for one in doubted if await one.is_held_up()]
+        if self.open_instances.take(discovered, self._port, held_up):
             self.news.set()
         self._keep_watchers()
         self.first_look.set()
@@ -146,5 +153,5 @@ class ModelWatch:
         if instance.archicad.blocked and instance.selection is not None:
             log.info("Archicad on port %d is not answering.", instance.archicad.port)
             instance.selection = None
-        elif error.code != "unavailable":
+        elif error.code != "unavailable" and not isinstance(error, WrongMoment):
             log.warning("Watching Archicad on port %d failed: %s", instance.archicad.port, error.code)

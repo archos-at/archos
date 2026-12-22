@@ -4,21 +4,26 @@ import re
 import time
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
 from cad_connector.official_server import OfficialServer, ServerGone, ToolAnswer, ToolRefused
-from cad_connector.wire import CallFailed
+from cad_connector.wire import CallFailed, Waiting
 
 GATE_SECONDS = 5.0
 READ_SECONDS = 30.0
 QUESTION_SECONDS = 4.0
 LAST_LOOK_SECONDS = 1.0
+AGAIN_SECONDS = 0.5
 RUNNING = "running"
 TOOL_PREFIX = re.compile(r"^Error executing tool \w+: ")
 API_ERROR = re.compile(r"^error: \{code=(?P<code>-?\d+|None), message='(?P<message>.*)\}'", re.DOTALL)
 UNKNOWN_COMMAND = ("2002", "4010")
+WRONG_MOMENT = "4001"
 BLOCKED = "Archicad is not answering. A dialog is probably open in it: close it, then try again."
+DRAWING = "The person is drawing in Archicad right now, which refuses everything else meanwhile. Nothing was changed."
+time_left: ContextVar[Callable[[], float] | None] = ContextVar("time_left", default=None)
 
 
 class NoAnswer(Exception):
@@ -30,6 +35,28 @@ class ConnectionLost(CallFailed):
         super().__init__("unavailable", "Archicad closed, or its connection was lost.")
 
 
+class WrongMoment(CallFailed):
+    def __init__(self, waiting: Waiting) -> None:
+        super().__init__(*(("drawing", DRAWING) if waiting == "drawing" else ("unavailable", BLOCKED)))
+        self.waiting: Waiting = waiting
+
+
+@contextmanager
+def waiting_for_the_person(left: Callable[[], float] | None) -> Iterator[None]:
+    """What Archicad refuses while the person draws is tried again within this time; without one it fails at once."""
+    before = time_left.set(left)
+    try:
+        yield
+    finally:
+        time_left.reset(before)
+
+
+@dataclass
+class HeldUp:
+    waiting: Waiting
+    since: float
+
+
 @dataclass
 class ArchicadPort:
     port: int
@@ -38,10 +65,19 @@ class ArchicadPort:
     gate: asyncio.Lock = field(default_factory=asyncio.Lock)
     patience_ends: float | None = None
     change_left: Callable[[], float] | None = None
+    held_up: dict[object, HeldUp] = field(default_factory=dict)
+    seconds_held_up: float = 0.0
 
     @property
     def blocked(self) -> bool:
         return self.patience_ends is not None and time.monotonic() >= self.patience_ends
+
+    @property
+    def waiting(self) -> Waiting | None:
+        if self.blocked:
+            return "question"
+        told_from = time.monotonic() - QUESTION_SECONDS
+        return next((one.waiting for one in self.held_up.values() if one.since <= told_from), None)
 
     @property
     def answering(self) -> bool:
@@ -68,6 +104,41 @@ class ArchicadPort:
             raise CallFailed("unavailable", BLOCKED) from error
 
     async def send(self, command: str, params: dict | None, page_token: str | None, seconds: float) -> ToolAnswer:
+        left, attempt = time_left.get(), object()
+        try:
+            while True:
+                try:
+                    return await self._send_once(command, params, page_token, seconds)
+                except WrongMoment as refused:
+                    if left is None or left() < LAST_LOOK_SECONDS:
+                        raise
+                    since = self.held_up[attempt].since if attempt in self.held_up else time.monotonic()
+                    self.held_up[attempt] = HeldUp(refused.waiting, since)
+                await asyncio.sleep(AGAIN_SECONDS)
+        finally:
+            if held := self.held_up.pop(attempt, None):
+                self.seconds_held_up += time.monotonic() - held.since
+
+    async def once_free[Done](self, attempt: Callable[[], Awaitable[Done]]) -> Done:
+        """Begins anew what found the person drawing at its last step: they may have changed what it rests on."""
+        while True:
+            try:
+                return await attempt()
+            except WrongMoment:
+                left = time_left.get()
+                if left is None or left() < LAST_LOOK_SECONDS:
+                    raise
+            await asyncio.sleep(AGAIN_SECONDS)
+
+    async def is_held_up(self) -> bool:
+        with waiting_for_the_person(None):
+            try:
+                await self.call("elements_get_selected_elements", seconds=GATE_SECONDS)
+            except CallFailed as error:
+                return isinstance(error, WrongMoment)
+        return False
+
+    async def _send_once(self, command: str, params: dict | None, page_token: str | None, seconds: float) -> ToolAnswer:
         changes = self.change_left is not None
         if self.change_left is not None:
             seconds = max(LAST_LOOK_SECONDS, self.change_left())
@@ -134,6 +205,10 @@ class ArchicadPort:
             return CallFailed("archicad", message)
         if found["code"] in UNKNOWN_COMMAND:
             return self._missing(command)
+        if found["code"] == WRONG_MOMENT and "user input" in found["message"]:
+            return WrongMoment("drawing")
+        if found["code"] == WRONG_MOMENT and "dialog" in found["message"]:
+            return WrongMoment("question")
         if found["code"] == "None":
             return ConnectionLost()
         return CallFailed("archicad", found["message"], refusal=int(found["code"]))

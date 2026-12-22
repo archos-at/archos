@@ -1,10 +1,11 @@
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, is_dataclass
+from functools import partial
 from hashlib import sha256
 from typing import Any
 
-from cad_connector.archicad_port import ConnectionLost, NoAnswer, canonical
+from cad_connector.archicad_port import ConnectionLost, NoAnswer, WrongMoment, canonical, waiting_for_the_person
 from cad_connector.change_run import DRIFTED, OUTCOME_UNKNOWN, Remaining
 from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
@@ -66,6 +67,10 @@ async def preview(instance: Instance, wanted: ChangeInput) -> Preview:
 
 
 async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
+    return await instance.archicad.once_free(lambda: _applied(instance, wanted, remaining))
+
+
+async def _applied(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
     prepared = await preview(instance, wanted)
     if prepared.basis != wanted.basis:
         raise CallFailed("drift", DRIFTED)
@@ -87,13 +92,23 @@ async def _send_all(view: StoryView, change: DrawingChange, remaining: Remaining
         if sent and remaining() < SPARE_SECONDS:
             sent.append(Sent(None, NOT_TRIED))
             continue
-        if call.story is not None:
-            await view.show(call.story)
-        if change.needs_floor_plan and view.is_elsewhere:
-            sent.append(Sent(None, NO_FLOOR_PLAN))
-        else:
-            sent.append(await _send(view.instance, change, call, remaining))
+        if not sent:
+            sent.append(await _send_shown(view, change, call, remaining))
+            continue
+        try:
+            sent.append(await view.instance.archicad.once_free(partial(_send_shown, view, change, call, remaining)))
+        except WrongMoment as error:
+            sent.append(Sent(None, error.message))
     return sent
+
+
+async def _send_shown(view: StoryView, change: DrawingChange, call: StoryCall, remaining: Remaining) -> Sent:
+    if call.story is not None:
+        await view.show(call.story)
+    if change.needs_floor_plan and view.is_elsewhere:
+        return Sent(None, NO_FLOOR_PLAN)
+    with waiting_for_the_person(None):
+        return await _send(view.instance, change, call, remaining)
 
 
 async def _send(instance: Instance, change: DrawingChange, call: StoryCall, remaining: Remaining) -> Sent:
@@ -103,6 +118,8 @@ async def _send(instance: Instance, change: DrawingChange, call: StoryCall, rema
         raise CallFailed("timeout", OUTCOME_UNKNOWN, "unknown") from error
     except ConnectionLost as error:
         raise CallFailed("unavailable", OUTCOME_UNKNOWN, "unknown") from error
+    except WrongMoment:
+        raise
     except CallFailed as error:
         if change.creates and error.code == "archicad":
             raise CallFailed("archicad", error.message, "unknown") from error

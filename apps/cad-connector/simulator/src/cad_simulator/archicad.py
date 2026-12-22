@@ -78,6 +78,8 @@ class Archicad:
     wall_tool: WallTool = field(default_factory=WallTool)
     active_story: int = 0
     keeps_its_window: bool = False
+    cut_away: frozenset[str] = frozenset()
+    drawing: bool = False
     question_open: bool = False
     questions_asked: int = 0
     undo_steps: list[UndoStep] = field(default_factory=list)
@@ -138,6 +140,13 @@ class Archicad:
     def person_hides(self, guid: str) -> None:
         with self.main_thread:
             self.put(replace(self.element(guid), hidden=True))
+
+    def person_draws(self) -> None:
+        with self.main_thread:
+            self.drawing = True
+
+    def person_finishes_drawing(self) -> None:
+        self.drawing = False
 
     def person_opens(self, project: Project) -> None:
         with self.main_thread:

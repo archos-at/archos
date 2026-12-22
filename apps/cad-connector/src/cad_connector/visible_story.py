@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
+from cad_connector.archicad_port import waiting_for_the_person
 from cad_connector.change_plan import Plan
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import POINT_FIELDS, is_number
@@ -13,7 +14,7 @@ from cad_connector.instances import Instance, Story
 from cad_connector.wire import CallFailed
 
 log = logging.getLogger(__name__)
-FLOOR_PLAN_WINDOW = "FloorPlan"
+FLOOR_PLAN_WINDOW, MODEL_WINDOW = "FloorPlan", "3DModel"
 PLACED_BY_HEIGHT = frozenset({"Wall", "Column", "Slab", "Beam", "Mesh", "Shell", "Object", "Lamp", "Morph", "Text"})
 HEIGHTS = ("zCoordinate", "level")
 HEIGHT_POINTS = ("coordinates", "basePoint")
@@ -25,6 +26,10 @@ class View:
     window: str
     database: dict | None
     story: int
+
+    @classmethod
+    def of_story(cls, story: int) -> "View":
+        return cls(FLOOR_PLAN_WINDOW, None, story)
 
     @property
     def is_floor_plan(self) -> bool:
@@ -66,8 +71,8 @@ class StoryView:
         seen = await self.look()
         if seen is not None and seen != self.now:
             self.before = self.now = seen
-        wanted = View(FLOOR_PLAN_WINDOW, None, story)
-        if (seen is None or not seen.shows(story)) and await self._open(wanted):
+        wanted = View.of_story(story)
+        if (seen is None or not seen.shows(story)) and await self.open(wanted):
             self.now = wanted
 
     def stay(self) -> None:
@@ -81,9 +86,9 @@ class StoryView:
             return
         seen = await self.look()
         if seen is not None and seen.shows(self.now.story):
-            await self._open(self.before)
+            await self.open(self.before)
 
-    async def _open(self, view: View) -> bool:
+    async def open(self, view: View) -> bool:
         try:
             result = await self.instance.archicad.call("app_change_window", view.as_params())
         except CallFailed as error:
@@ -100,7 +105,8 @@ async def story_view(instance: Instance) -> AsyncIterator[StoryView]:
     try:
         yield view
     finally:
-        await view.give_back()
+        with waiting_for_the_person(None):
+            await view.give_back()
 
 
 async def show_changing_story(view: StoryView, plan: Plan) -> None:

@@ -14,6 +14,7 @@ TAPIR: dict[str, Handler] = {
     "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
     "ExecuteCommands": execute_commands,
+    "FilterElements": viewing.filter_elements,
     "Get2DBoundingBoxes": reading.bounding_boxes,
     "GetAddOnVersion": lambda archicad, given: {"version": archicad.tapir_version},
     "GetAllProperties": reading.all_properties,
@@ -63,6 +64,8 @@ OFFICIAL: dict[str, Handler] = {
     "API.GetPropertyIds": reading.property_ids,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},
 }
+WRONG_MOMENT = 4001
+ANSWERED_WHILE_DRAWING = ("API.IsAlive", "API.GetProductInfo")
 UNKNOWN_COMMAND, UNKNOWN_ADD_ON_COMMAND, BAD_ADD_ON_PARAMETERS = 2002, 4010, 4002
 
 
@@ -78,6 +81,8 @@ def answer(archicad: Archicad, request: dict) -> dict:
 
 def _answer(archicad: Archicad, request: dict) -> dict:
     name, parameters = request["command"], request.get("parameters") or {}
+    if archicad.drawing and name not in ANSWERED_WHILE_DRAWING:
+        return _refused(WRONG_MOMENT, "Invalid program status (ongoing user input)")
     if name != "API.ExecuteAddOnCommand":
         if name not in OFFICIAL:
             return _refused(UNKNOWN_COMMAND, f"Unknown command: {name}")

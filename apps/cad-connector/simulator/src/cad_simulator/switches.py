@@ -40,6 +40,10 @@ def _interrupt(archicad: Archicad, kind: str, command: str = "ExecuteCommands", 
     archicad.interruption = Interruption(command, kind, after_running=moment == "after")
 
 
+def _drawing(archicad: Archicad, state: str) -> None:
+    archicad.person_draws() if state == "on" else archicad.person_finishes_drawing()
+
+
 def _window(archicad: Archicad, kind: str) -> None:
     archicad.window = kind
 
@@ -71,6 +75,7 @@ SWITCHES: dict[str, Callable[..., None]] = {
     "answer": _answer,
     "dialog": _dialog,
     "draw": _draw,
+    "drawing": _drawing,
     "edit": _edit,
     "hide": _hide,
     "interrupt": _interrupt,
@@ -98,6 +103,7 @@ def turn(archicad: Archicad, name: str, arguments: list[str]) -> dict:
         "highlighted": len(archicad.highlight.colors),
         "undoSteps": [step.name for step in archicad.undo_steps],
         "dialogOpen": not archicad.no_dialog.is_set(),
+        "drawing": archicad.drawing,
         "questionOpen": archicad.question_open,
         "window": archicad.window,
         "story": archicad.active_story,

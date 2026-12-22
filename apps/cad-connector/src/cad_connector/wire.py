@@ -14,7 +14,8 @@ SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
 
-ErrorCode = Literal["drift", "refused", "invalid", "archicad", "unavailable", "timeout", "internal"]
+ErrorCode = Literal["drift", "refused", "invalid", "archicad", "unavailable", "drawing", "timeout", "internal"]
+Waiting = Literal["question", "drawing"]
 Changed = Literal["none", "unknown", "all"]
 Kind = Literal[
     "overview",
@@ -82,7 +83,7 @@ class InstanceReport(Wire):
     warning: str | None
     model_revision: str | None
     selection: Selection | None
-    waiting: bool
+    waiting: Waiting | None
 
 
 class Problem(Wire):
@@ -222,6 +223,7 @@ class ShowInput(Wire):
     mode: Literal["highlight", "select", "clear"] = "highlight"
     groups: list[ShowGroup] = []
     zoom: bool = True
+    window: Literal["current", "plan", "3d"] = "current"
 
 
 class PublishInput(Wire):

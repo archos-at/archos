@@ -72,7 +72,7 @@
               "A1B2C3D4-0000-4000-8000-000000000001"
             ]
           },
-          "waiting": false
+          "waiting": null
         }
       ],
       "problems": [
@@ -135,6 +135,7 @@
     "invalid": "the input does not fit the command; nothing ran",
     "archicad": "Archicad or Tapir answered an error; `changed` says whether anything may have been written",
     "unavailable": "the instance closed, or a dialog in Archicad blocks it",
+    "drawing": "the person was in the middle of an input until the deadline, which makes Archicad refuse everything; nothing was changed",
     "timeout": "the deadline passed; `changed` is `unknown` for an apply that was already sent",
     "internal": "a fault in the connector"
   },
@@ -618,8 +619,14 @@
             ]
           }
         ],
-        "zoom": true
+        "zoom": true,
+        "window": "current"
       },
+      "windows": [
+        "current",
+        "plan",
+        "3d"
+      ],
       "modes": [
         "highlight",
         "select",
@@ -628,6 +635,8 @@
       "result": {
         "shown": 1,
         "notFound": [],
+        "window": "plan",
+        "zoomed": true,
         "plan": {
           "story": 0,
           "storyName": "Erdgeschoss",
@@ -659,7 +668,7 @@
           ]
         }
       },
-      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `plan` is as in a rehearsal, with the shown elements as `changed`; it is left out where it could not be read."
+      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the 3D window stays; a floor plan turns to the story of the elements; elements of several stories are shown in 3D, or on the story with the most of them where 3D shows none. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`; it is left out where it could not be read."
     },
     "publish": {
       "writes": false,

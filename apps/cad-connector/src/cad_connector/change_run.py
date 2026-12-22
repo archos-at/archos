@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from cad_connector.archicad_port import ConnectionLost, NoAnswer
+from cad_connector.archicad_port import ConnectionLost, NoAnswer, waiting_for_the_person
 from cad_connector.change_check import elements_in, forget, measure, take_baseline
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, answered_items, element_label, item_label, make_plan
@@ -17,7 +17,7 @@ from cad_connector.zone_updates import bring_up_to_date
 
 EXECUTE = "app_execute_commands"
 SPARE_SECONDS = 2.0
-ANSWERED = ("archicad", "invalid", "refused")
+ANSWERED = ("archicad", "invalid", "refused", "drawing")
 NAMED_IN_A_CONFLICT = 10
 AGAIN = "Nothing was written. Preview the change again."
 DRIFTED = f"The model changed in Archicad since the preview. {AGAIN}"
@@ -120,7 +120,7 @@ def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
 async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
     async with story_view(instance) as view:
         try:
-            return await _applied(view, wanted, remaining)
+            return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining))
         except CallFailed:
             view.may_stay = False
             raise
@@ -128,7 +128,7 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
 
 async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) -> dict:
     instance = view.instance
-    budget = remaining()
+    budget, held_up = remaining(), instance.archicad.seconds_held_up
     previewed = instance.previews.get(wanted.basis)
     plan = await make_plan(instance, wanted)
     _refuse_drift(previewed, _seen(instance, plan, {}))
@@ -144,11 +144,13 @@ async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) ->
     zones = await zones_left_behind(instance, plan, rehearsal.rows)
     baseline = await take_baseline(instance, plan)
     await show_changing_story(view, plan)
-    if remaining() < budget - remaining() + SPARE_SECONDS:
+    rehearsing = budget - remaining() - (instance.archicad.seconds_held_up - held_up)
+    if remaining() < rehearsing + SPARE_SECONDS:
         await forget(instance, baseline)
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
     try:
-        results = await _run_once(instance, plan, name, remaining)
+        with waiting_for_the_person(None):
+            results = await _run_once(instance, plan, name, remaining)
     except CallFailed as error:
         if error.code in ANSWERED:
             await forget(instance, baseline)
