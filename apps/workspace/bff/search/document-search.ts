@@ -325,7 +325,7 @@ async function searchDocuments(
   page: { limit: number; offset: number; nearProjectId?: string },
   withFacets: boolean,
   resolved: ResolvedSearchText | null = null
-): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; withoutDetails: number | null; contentPartial: boolean; contentMs: number }> {
+): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; withoutDetails: number | null; contentPartial: boolean; contentFailed?: boolean; contentMs: number }> {
   const missingCount = withFacets ? countDocumentsWithoutDetails(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
   missingCount.catch(() => undefined)
   if (!documents) {
@@ -409,6 +409,7 @@ async function searchDocuments(
     facets: counts ? labelFacets(reach, counts, Object.keys(FACET_KEYS) as SearchFacetDimension[], people) : null,
     withoutDetails: await missingCount,
     contentPartial: content.partial,
+    contentFailed: content.hits === null,
     contentMs: content.ms,
   }
 }
@@ -496,6 +497,7 @@ export async function runTimedSearch(
   let facets: SearchResponse['facets'] = null
   let withoutDetails: number | null = null
   let contentPartial = false
+  let contentFailed = false
   let contentMs = 0
   await Promise.all(
     searched.map(async (kind) => {
@@ -505,6 +507,7 @@ export async function runTimedSearch(
         facets = found.facets
         withoutDetails = found.withoutDetails
         contentPartial = found.contentPartial
+        contentFailed = found.contentFailed === true
         contentMs = found.contentMs
         return
       }
@@ -540,6 +543,7 @@ export async function runTimedSearch(
     ...(planNumbers === null ? {} : { planNumbersKnown: planNumbers }),
     building: (await freshness).building,
     contentPartial,
+    ...(contentFailed ? { contentFailed } : {}),
     ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),
   }
   const totalMs = performance.now() - started

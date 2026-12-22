@@ -373,7 +373,9 @@ describe('runSearch', () => {
 
     expect(answer.sections.document?.total).toBe(1)
     expect(answer.sections.document?.totalIsLowerBound).toBe(true)
-    expect(answer.contentPartial).toBe(true)
+    expect(answer).toMatchObject({ contentPartial: true, contentFailed: true })
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
+    expect(await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })).not.toHaveProperty('contentFailed')
   })
 
   it('labels facets: project names, reference spellings, statuses folded into their families', async () => {

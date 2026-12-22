@@ -74,6 +74,11 @@ export const search: typeof en.search = {
       '{count, plural, one {eine Ablage wird noch vorbereitet, die Filter finden dort noch nicht alles} other {# Ablagen werden noch vorbereitet, die Filter finden dort noch nicht alles}}',
     contentPartial: 'Die Suche im Inhalt der Dokumente hat nur einen Teil dieses Bereichs abgedeckt.',
   },
+  contentFailed: {
+    title: 'Die Suche im Inhalt antwortet gerade nicht',
+    empty: 'Durchsucht sind nur Namen und Angaben, dort passt nichts. Im Inhalt der Dateien kann trotzdem etwas stehen.',
+    hits: 'Die Suche im Inhalt antwortet gerade nicht. Gezeigt wird nur, was nach Namen und Angaben passt.',
+  },
   stillReading: {
     short: '{count, plural, one {eine Datei wird noch gelesen} other {# Dateien werden noch gelesen}}',
     none: '{count, plural, one {Eine Datei wird noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig ist.} other {# Dateien werden noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig sind.}}',
@@ -341,7 +346,7 @@ export const search: typeof en.search = {
   },
   palette: {
     allResults: 'Alle Treffer mit Filtern öffnen',
-    allResultsCount: 'Alle {count} Treffer mit Filtern öffnen',
+    allResultsCount: '{count, plural, one {Den einen Treffer mit Filtern öffnen} other {Alle # Treffer mit Filtern öffnen}}',
     continueInSearch: 'Suche mit Filtern öffnen',
     noHits: 'Nichts gefunden',
     noHitsFor: 'Kein Inhalt gefunden für „{text}“',

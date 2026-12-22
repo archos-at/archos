@@ -250,7 +250,9 @@ const search: Chosen = (body) => {
         ? [`${body.stillReading} documents are still being read: only their names were searched.`]
         : []),
       ...nearestSpelling(body),
-      ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
+      ...(body.contentFailed === true
+        ? ['The search inside the documents is not answering right now: only names and recorded details were searched. Say that, never that nothing is there, and ask again later.']
+        : body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,
     ...(isEmpty(body.facets) ? {} : { aside: ['facets'] }),

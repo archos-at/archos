@@ -241,6 +241,43 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByText(tip)).toBeInTheDocument()
   })
 
+  it('tells a search inside documents that is not answering from one that found nothing, and asks again', async () => {
+    const onRetry = vi.fn()
+    const view = (hits: boolean, contentFailed: boolean): ReactElement => {
+      const section = { ...SEARCH_FIXTURE_RESPONSE.sections.document!, ...(hits ? {} : { hits: [], total: 0 }), totalIsLowerBound: contentFailed }
+      return (
+        <SearchWorkspaceView
+          surface={{ kind: 'office' }}
+          state={{ ...EMPTY_SEARCH_STATE, text: 'Aufzug' }}
+          onStateChange={() => {}}
+          fieldValue="Aufzug"
+          onFieldChange={() => {}}
+          response={{ ...SEARCH_FIXTURE_RESPONSE, building: [], stillReading: 0, sections: { document: section }, contentPartial: contentFailed, contentFailed }}
+          sections={{ document: sectionView(section) }}
+          loading={false}
+          failed={false}
+          onRetry={onRetry}
+          onLoadMore={() => {}}
+        />
+      )
+    }
+    const down = german(view(false, true))
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Die Suche im Inhalt antwortet gerade nicht')
+    expect(screen.getByTestId('search-empty')).not.toHaveTextContent('Nichts gefunden')
+    expect(screen.queryByText(/mindestens 0/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('search-kind-document')).toHaveTextContent(/^Dokumente$/)
+    await userEvent.click(screen.getByTestId('search-empty-retry'))
+    down.unmount()
+    const names = german(view(true, true))
+    expect(screen.getByTestId('search-note-content-failed')).toHaveTextContent('Gezeigt wird nur, was nach Namen und Angaben passt.')
+    await userEvent.click(screen.getByTestId('search-content-retry'))
+    expect(onRetry).toHaveBeenCalledTimes(2)
+    names.unmount()
+    german(view(false, false))
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Nichts gefunden')
+    expect(screen.queryByTestId('search-empty-retry')).not.toBeInTheDocument()
+  })
+
   it('says what a Fassung changed against the one it replaced, in the dossier’s words', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg GK 4' }} onChange={() => {}} />)
     const indexC = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000002')

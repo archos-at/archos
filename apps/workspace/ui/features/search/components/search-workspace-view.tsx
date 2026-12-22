@@ -209,7 +209,8 @@ export function SearchWorkspaceView({
   })
   const setAsideNote = setAsideNotes.map((note) => (phone ? note.short : note.long))
 
-  const status = failed
+  const contentFailed = response?.contentFailed === true
+  const status = failed || (contentFailed && !anyHits && !loading)
     ? null
     : response === null || loading
       ? t('loading')
@@ -241,6 +242,11 @@ export function SearchWorkspaceView({
   )
 
   const emptyActions = [
+    contentFailed ? (
+      <Button key="retry" type="button" variant={suggestion ? 'secondary' : 'default'} size="sm" onClick={onRetry} data-testid="search-empty-retry">
+        {t('retry')}
+      </Button>
+    ) : null,
     suggestion ? (
       <Button key="suggestion" type="button" size="sm" onClick={() => onStateChange({ ...state, text: suggestion })} data-testid="search-empty-suggestion">
         {t('suggestion.search', { text: suggestion })}
@@ -290,7 +296,9 @@ export function SearchWorkspaceView({
       : response?.planNumbersKnown
         ? t('empty.description')
         : t(`empty.tip.${typedWords > 1 ? 'words' : 'word'}.${officeWide ? 'office' : 'place'}`)
-  const emptyDescription = suggestion
+  const emptyDescription = contentFailed
+    ? [t('contentFailed.empty'), suggestion ? t('suggestion.ask', { text: suggestion }) : null].filter(Boolean).join(' ')
+    : suggestion
     ? [t('suggestion.ask', { text: suggestion }), readingEmpty].filter(Boolean).join(' ')
     : olderHidden
     ? t('older.onlyOlder')
@@ -415,7 +423,7 @@ export function SearchWorkspaceView({
                   data-testid={`search-kind-${kind}`}
                 >
                   {t(`kinds.${kind}`)}
-                  {section ? <KindCount>{section.totalIsLowerBound ? `${section.total}+` : section.total}</KindCount> : null}
+                  {section && !(section.totalIsLowerBound && section.total === 0) ? <KindCount>{section.totalIsLowerBound ? `${section.total}+` : section.total}</KindCount> : null}
                 </ToggleGroupItem>
               )
             })}
@@ -433,7 +441,20 @@ export function SearchWorkspaceView({
           {note}
         </SearchNote>
       ))}
-      {response?.contentPartial ? (
+      {contentFailed && anyHits && !failed ? (
+        <SearchNote
+          icon={SearchX}
+          testId="search-note-content-failed"
+          action={
+            <Button type="button" variant="link" size="sm" onClick={onRetry} data-testid="search-content-retry">
+              {t('retry')}
+            </Button>
+          }
+        >
+          {t('contentFailed.hits')}
+        </SearchNote>
+      ) : null}
+      {response?.contentPartial && !contentFailed ? (
         <SearchNote icon={BookOpenCheck} testId="search-note-partial">
           {t('notes.contentPartial')}
         </SearchNote>
@@ -457,8 +478,8 @@ export function SearchWorkspaceView({
         loading ? <ResultsSkeleton /> : null
       ) : !anyHits ? (
         <EmptyState
-          icon={building + stillReading > 0 ? Hourglass : SearchX}
-          title={building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
+          icon={!contentFailed && building + stillReading > 0 ? Hourglass : SearchX}
+          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
           description={emptyDescription}
           action={emptyActions.length > 0 ? <EmptyActions>{emptyActions}</EmptyActions> : undefined}
           variant="bare"

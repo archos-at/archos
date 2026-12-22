@@ -12,3 +12,7 @@ fixes:
   - >
     The welcome tour no longer covers the search window or another open window.
     It waits until that is closed, then goes on where it stopped.
+  - >
+    When the search inside documents does not answer, ARCHOS says so, shows
+    what it found by name and offers to try again. It used to read as if
+    nothing had been found.

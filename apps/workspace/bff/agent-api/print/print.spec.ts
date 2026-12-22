@@ -95,6 +95,14 @@ const classificationBody = {
   ],
 }
 
+describe('the search print', () => {
+  const nothing = { sections: { document: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null } }, contentPartial: false }
+  it('tells a search inside documents that is not answering from one that found nothing', () => {
+    expect(printed('workspace-search', { ...nothing, contentPartial: true, contentFailed: true })).toContain('is not answering right now: only names and recorded details were searched')
+    expect(printed('workspace-search', nothing)).not.toContain('not answering')
+  })
+})
+
 describe('the document list print', () => {
   it('names the spelling that finds something when the search found nothing', () => {
     expect(printed('document-list', { documents: [], nextCursor: null, suggestion: 'Grundriss' })).toContain('„Grundriss“ is the nearest spelling that does.')

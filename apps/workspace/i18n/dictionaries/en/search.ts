@@ -72,6 +72,11 @@ export const search = {
       '{count, plural, one {one shelf still being prepared, the filters may miss documents there} other {# shelves still being prepared, the filters may miss documents there}}',
     contentPartial: 'The search through what the documents say covered only part of this scope.',
   },
+  contentFailed: {
+    title: 'The search inside documents is not answering right now',
+    empty: 'Only names and details were searched, and none match. The files themselves may still hold something.',
+    hits: 'The search inside documents is not answering right now. Only matches by name and details are shown.',
+  },
   stillReading: {
     short: '{count, plural, one {one file is still being read} other {# files are still being read}}',
     none: '{count, plural, one {One file is still being read. What it says can be found once it is done.} other {# files are still being read. What they say can be found once they are done.}}',
@@ -339,7 +344,7 @@ export const search = {
   },
   palette: {
     allResults: 'Open all results with filters',
-    allResultsCount: 'Open all {count} results with filters',
+    allResultsCount: '{count, plural, one {Open the one result with filters} other {Open all # results with filters}}',
     continueInSearch: 'Open search with filters',
     noHits: 'Nothing found',
     noHitsFor: 'No content found for “{text}”',

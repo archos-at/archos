@@ -461,6 +461,27 @@ describe('FileBrowserPane — semantic search (explicit run)', () => {
     expect(screen.queryByText(/0 results/i)).not.toBeInTheDocument()
   })
 
+  it('says that the search inside documents is not answering, with the names it found, and never that nothing matched', async () => {
+    let answer: unknown = { ...searchAnswer, contentFailed: true }
+    fetchMock.mockImplementation((url: string | URL) =>
+      Promise.resolve(String(url).includes('/api/search?') ? { ok: true, json: () => Promise.resolve(answer) } : { ok: false, json: () => Promise.resolve({}) }),
+    )
+    const user = userEvent.setup()
+    renderPane({ projectId: 'proj-1' })
+    await user.type(screen.getByRole('textbox', { name: /search files/i }), 'fire escape{Enter}')
+    expect(await screen.findByTestId('semantic-content-failed')).toHaveTextContent(/not answering right now/)
+    expect(screen.getByTestId('semantic-match')).toBeInTheDocument()
+
+    answer = { ...documentSearchAnswer([]), contentFailed: true }
+    await user.click(screen.getByRole('button', { name: /try again/i }))
+    expect(await screen.findByText('The search inside documents is not answering right now')).toBeInTheDocument()
+    expect(screen.queryByText(/no semantic matches/i)).not.toBeInTheDocument()
+
+    answer = documentSearchAnswer([])
+    await user.click(screen.getByRole('button', { name: /try again/i }))
+    expect(await screen.findByText(/no semantic matches/i)).toBeInTheDocument()
+  })
+
   it('retries the SAME query, instead of only offering to give up', async () => {
     let attempt = 0
     fetchMock.mockImplementation((url: string | URL) => {

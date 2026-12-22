@@ -337,6 +337,7 @@ export interface SearchResponse {
   planNumbersKnown?: boolean
   building: string[]
   contentPartial: boolean
+  contentFailed?: boolean
   understood?: SearchUnderstood
 }
 
