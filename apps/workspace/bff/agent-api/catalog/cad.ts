@@ -196,7 +196,8 @@ export const cadOperations = [
     description:
       'Remembers, for this person, that the open model with `projectKey` is this project. `view: status` lists models not linked yet. ' +
       'From then on its state reaches the project by itself and every project member can see it: say so. When the project already has ' +
-      'models, ask whether it is one of them and name it in `sameModelAs`.',
+      'models, ask whether it is one of them and name it in `sameModelAs`. A model with `shares: null` was linked before sharing existed: ' +
+      'ask the person, then link it again with their answer in `shares`.',
     method: 'PUT',
     path: '/api/projects/[id]/cad/link',
     params,

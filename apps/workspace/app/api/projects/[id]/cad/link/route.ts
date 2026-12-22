@@ -6,8 +6,8 @@ type Params = { id: string }
 
 export const PUT = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const { projectKey, sameModelAs } = await parseJsonBody(request, cadModelLinkSchema)
-    return linkModel(session, params.id, projectKey, sameModelAs)
+    const { projectKey, ...choice } = await parseJsonBody(request, cadModelLinkSchema)
+    return linkModel(session, params.id, projectKey, choice)
   },
   { authz: { enforcedBy: 'linkModel (cad-connector flag + project:view)' } }
 )

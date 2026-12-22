@@ -1,4 +1,4 @@
--- 0365: whoever manages an office's people sees every computer connected to it (ADR-0230).
+-- 0366: whoever manages an office's people sees every computer connected to it (ADR-0230).
 --
 -- `cad_devices.model`: what the maker calls the machine, so that a person tells
 -- two of them apart without knowing their network names.

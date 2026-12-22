@@ -13,10 +13,20 @@ import { useCadClient } from '../hooks/client-context'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { problemOf, type CadProblem } from '../lib/client'
 import { CopySwitch } from './copy-switch'
-import { useCopySaid } from './model-sharing'
+import { ShareOpenModel, useCopySaid } from './model-sharing'
 
 /** One open model: its project, how far the copy there is, and the switch that stops the copying. */
-export function LinkedModelRow({ model, onUnlink }: { model: CadModelView; onUnlink: () => Promise<void> }): JSX.Element {
+export function LinkedModelRow({
+  model,
+  sharesModels,
+  onChanged,
+  onUnlink,
+}: {
+  model: CadModelView
+  sharesModels: boolean
+  onChanged: () => unknown
+  onUnlink: () => Promise<void>
+}): JSX.Element {
   const t = useTranslations(cadCopy)
   const client = useCadClient()
   const projectId = model.linkedProjectId
@@ -24,7 +34,7 @@ export function LinkedModelRow({ model, onUnlink }: { model: CadModelView; onUnl
   const [wrong, setWrong] = useState(false)
   const [problem, setProblem] = useState<CadProblem | null>(null)
   useEffect(() => void reload(), [model, reload])
-  const shared = data?.find((one) => one.id === model.linkedModelId) ?? null
+  const shared = (model.shares && data?.find((one) => one.id === model.linkedModelId)) || null
   const name = model.projectName || t('connect.untitled')
 
   const copy = async (on: boolean): Promise<void> => {
@@ -59,12 +69,14 @@ export function LinkedModelRow({ model, onUnlink }: { model: CadModelView; onUnl
           </Button>
         </div>
         {shared && <CopyState shared={shared} />}
+        {!model.shares && <p className="text-meta text-muted-foreground">{t(sharesModels ? 'sharing.notShared' : 'sharing.off')}</p>}
         {problem && (
           <p role="alert" className="text-destructive text-sm">
             {t(`problems.${problem}`)}
           </p>
         )}
       </div>
+      {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
       {shared && shared.sharing !== 'off' && <CopySwitch model={name} on={shared.sharing === 'on'} onChange={copy} />}
       <ConfirmDialog
         open={wrong}

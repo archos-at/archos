@@ -16,7 +16,7 @@ import { useOpenModel, type OpenModel } from '../hooks/open-model'
 import { useModelLink } from '../hooks/use-model-link'
 import { DOORWAY_PATH } from '../lib/office'
 import type { Notice } from '../lib/station'
-import { SameModelChoice, SharingSentence } from './model-sharing'
+import { SameModelChoice, ShareOpenModel, SharingSentence } from './model-sharing'
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
 import { useStationSentence } from './station-states'
@@ -75,6 +75,11 @@ function Line({ open, notice }: { open: OpenModel; notice: Notice }): JSX.Elemen
           ) : (
             <ToDoorway key="go" label={t('notice.chooseProject')} />
           ),
+        ]
+      case 'unshared':
+        return [
+          t('sharing.asks', { model: nameOf(notice.model) }),
+          <ShareOpenModel key="go" model={notice.model} onAnswered={open.reload} />,
         ]
       default:
         return [

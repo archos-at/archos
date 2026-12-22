@@ -1,5 +1,6 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from itertools import islice, takewhile
 
 from cad_connector.element_pieces import BUILT, FURNISHED, content_hash
 from cad_connector.state_wire import Occasion, state_hash
@@ -9,7 +10,7 @@ TOUCHING = 100
 CALM_SECONDS = 120.0
 APPLIED_SECONDS = 120.0
 ORDER = {kind: at for at, kind in enumerate((*BUILT, *FURNISHED))}
-
+NEW_KIND = ""
 Box = tuple[int, ...]
 
 
@@ -32,6 +33,7 @@ class Moment:
 class ModelCopy:
     known: dict[str, KnownElement] = field(default_factory=dict)
     to_read: dict[str, bool] = field(default_factory=dict)
+    kinds: dict[str, str] = field(default_factory=dict)
     listed: bool = False
     frame: str | None = None
     told: str | None = None
@@ -48,11 +50,20 @@ class ModelCopy:
 
     def list_all(self, rows: Iterable[ElementRow]) -> None:
         kinds = {one.guid: one.type for one in rows if one.type in ORDER}
+        self.kinds = kinds
         for gone in self.known.keys() - kinds.keys():
             del self.known[gone]
         self.to_read = dict.fromkeys(sorted(kinds, key=lambda guid: ORDER[kinds[guid]]), False)
         self.listed = True
         self._moved()
+
+    @property
+    def next_kind(self) -> str:
+        return self.kinds.get(next(iter(self.to_read), ""), NEW_KIND)
+
+    def next_to_read(self, most: int) -> list[str]:
+        kind = self.next_kind
+        return list(islice(takewhile(lambda guid: self.kinds.get(guid, NEW_KIND) == kind, self.to_read), most))
 
     def touch(self, guids: Iterable[str], now: float) -> None:
         self.to_read = dict.fromkeys((one.upper() for one in guids), True) | self.to_read
@@ -68,6 +79,7 @@ class ModelCopy:
 
     def keep(self, piece: Mapping) -> None:
         guid, kind = piece["guid"], piece["type"]
+        self.kinds[guid] = kind
         now = KnownElement(content_hash(piece), kind, piece["story"], tuple(piece["surfaces"]), _box(piece))
         before, spreads = self.known.get(guid), self.to_read.pop(guid, False)
         if before is not None and before.hash == now.hash:

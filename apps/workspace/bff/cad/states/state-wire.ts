@@ -18,7 +18,7 @@ export const cadPiecesSchema = z.strictObject({
 
 export const cadStateSchema = z.strictObject({
   projectKey,
-  frame: z.string().max(2_000_000),
+  frame: z.string().max(6_000_000),
   elements: cadStateList,
   occasion: z.enum(CAD_STATE_OCCASIONS),
   message: z.string().trim().max(MESSAGE_LENGTH).nullable().default(null),

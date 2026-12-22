@@ -4,13 +4,13 @@ import { readElementBounds } from '@/lib/bim/element-bounds'
 import { extractIfcModel } from '@/lib/bim/extract'
 import { stateIfc } from './state-ifc'
 import { GLASS, PAINT, ROOM, WALL, WINDOW, box, frame, piece } from './state.fixtures'
-import type { CadPiece } from './piece'
+import type { CadPiece, CadStateFrame } from './piece'
 
 const AT = new Date('2026-12-22T16:05:00Z')
-const built = (pieces: CadPiece[], at = AT) =>
-  stateIfc({ key: 'model-1', frame: frame(), pieces, at }, { name: 'haus.ifc', by: 'test' })
+const built = (pieces: CadPiece[], given: Partial<CadStateFrame> = {}) =>
+  stateIfc({ key: 'model-1', frame: frame(given), pieces, at: AT }, { name: 'haus.ifc', by: 'test' })
 const buffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
-const read = (pieces: CadPiece[]) => extractIfcModel(buffer(built(pieces)), 'haus.ifc')
+const read = (pieces: CadPiece[], given?: Partial<CadStateFrame>) => extractIfcModel(buffer(built(pieces, given)), 'haus.ifc')
 
 const wall = piece(WALL, {
   attributes: { Name: "Außenwand d'Or", Tag: WALL },
@@ -69,6 +69,12 @@ describe('the IFC of a state', () => {
     const [before, after] = await Promise.all([read([wall, room]), read([wall])])
     const idOf = (model: typeof before) => model.elements.find((one) => one.ifcType === 'IfcWall')?.globalId
     expect(idOf(after)).toBe(idOf(before))
+  })
+
+  it('leaves out what is on a hidden layer, and the opening of a hidden wall', async () => {
+    const opening = piece(WINDOW, { type: 'Opening', ifcType: null, host: WALL })
+    const model = await read([wall, opening, room], { hidden: [WALL] })
+    expect(model.elements.map((one) => one.ifcType)).toEqual(['IfcSpace'])
   })
 
   it('leaves out an opening whose wall is not in the state, and keeps an element of an unknown class', async () => {

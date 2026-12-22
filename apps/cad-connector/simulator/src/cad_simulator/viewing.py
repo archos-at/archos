@@ -11,6 +11,7 @@ from cad_simulator.reading import element_ids, given_guids
 
 WINDOW_SIZE = (1600, 1000)
 TRANSLATORS = ("Allgemeiner Austausch", "Reference View IFC4")
+NEVER_CAPTURED = -1
 SUCCESS = {"success": True}
 
 WINDOWS = {"FloorPlan": FLOOR_PLAN, "3DModel": MODEL_3D, "Section": "5E3C1A70-51D2-4C8B-9C55-0A7B9F0D2E11"}
@@ -161,6 +162,7 @@ def changes_since(archicad: Archicad, given: dict) -> dict:
     if then is None:
         raise CommandError("The state is unknown.")
     now = {one.guid: one.stamp for one in archicad.elements.values()}
+    now |= {guid: NEVER_CAPTURED for guid in archicad.restless & now.keys()}
     if "toStateId" in given:
         now = archicad.captured[given["toStateId"]["guid"].upper()]
     return {

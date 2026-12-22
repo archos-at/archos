@@ -5,17 +5,19 @@ from cad_connector.archicad_port import ArchicadPort, WrongMoment, canonical
 from cad_connector.element_pieces import FORMAT
 from cad_connector.element_reads import as_elements
 from cad_connector.instances import Instance
+from cad_connector.model_copy import ModelCopy
 from cad_connector.wire import CallFailed
 
 SURFACES_AT_ONCE = 20
+ELEMENTS_AT_ONCE = 1000
 DECIMALS = 6
 
 
-async def read_frame(instance: Instance, one_of_each_story: Mapping[int, str], surfaces: Mapping[str, dict]) -> str:
-    """What the elements of one state share: storeys, colours, and where the building stands."""
+async def read_frame(instance: Instance, copy: ModelCopy, surfaces: Mapping[str, dict]) -> str:
+    """What the elements of one state share: storeys, colours, where the building stands, and which layers are off."""
     placed = await _if_known(instance.archicad, "project_get_geo_location", None)
     found = await _if_known(
-        instance.archicad, "ifc_get_ifc_spatial_structure", {"elements": as_elements(one_of_each_story.values())}
+        instance.archicad, "ifc_get_ifc_spatial_structure", {"elements": as_elements(copy.one_of_each_story.values())}
     )
     storeys = {one["storyIndex"]: one["story"]["globalId"] for one in found.get("elements", ()) if "story" in one}
     north = placed.get("projectLocation", {}).get("north")
@@ -34,9 +36,24 @@ async def read_frame(instance: Instance, one_of_each_story: Mapping[int, str], s
                 }
                 for one in await instance.stories()
             ],
+            "hidden": await _on_hidden_layers(instance.archicad, sorted(copy.known)),
             "surfaces": dict(surfaces),
         }
     )
+
+
+async def _on_hidden_layers(archicad: ArchicadPort, guids: Sequence[str]) -> list[str]:
+    shown: set[str] = set()
+    for some in batched(guids, ELEMENTS_AT_ONCE):
+        asked = {"elements": as_elements(some), "filters": ["IsVisibleByLayer"]}
+        try:
+            answer = await archicad.everything("elements_filter_elements", asked, "elements")
+        except CallFailed as error:
+            if error.code != "refused":
+                raise
+            return []
+        shown |= {one["elementId"]["guid"].upper() for one in answer["elements"]}
+    return [one for one in guids if one not in shown]
 
 
 async def read_surfaces(archicad: ArchicadPort, guids: Iterable[str]) -> dict[str, dict]:

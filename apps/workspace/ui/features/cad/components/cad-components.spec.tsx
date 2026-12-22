@@ -383,7 +383,7 @@ describe('the decision about a change', () => {
   })
 })
 
-const showing = (models: CadModelView[]): Promise<CadConnectionView> => Promise.resolve({ installers: [], devices: [], models })
+const showing = (models: CadModelView[]): Promise<CadConnectionView> => Promise.resolve({ sharesModels: true, installers: [], devices: [], models })
 
 describe('the doorway', () => {
   beforeEach(() => {
@@ -410,6 +410,7 @@ describe('the doorway', () => {
     linkedProjectId: null,
     linkedProjectName: null,
     linkedModelId: null,
+    shares: null,
   }
 
   it('goes straight to the project a linked model belongs to', async () => {

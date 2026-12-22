@@ -100,6 +100,7 @@ describe('where the person stands', () => {
     linkedProjectId: null,
     linkedProjectName: null,
     linkedModelId: null,
+    shares: true,
     ...over,
   })
   const device = {
@@ -114,7 +115,7 @@ describe('where the person stands', () => {
     problems: [],
   }
   const connection = (over: Partial<CadConnectionView>): CadConnectionView => ({
-    installers: [],
+    sharesModels: true, installers: [],
     devices: [device],
     models: [],
     ...over,
@@ -222,6 +223,13 @@ describe('where the person stands', () => {
       expect(notice({}, {})).toBeNull()
       expect(notice({}, { wasOpen: true })).toEqual({ kind: 'closed' })
       expect(notice({ models: [two[0]] }, { wasOpen: true })).toBeNull()
+    })
+    it('asks once about a model linked before sharing existed, inside the program and in a browser, unless the office said no', () => {
+      const old = { models: [{ ...two[0], shares: null }] }
+      expect(notice(old, { status: host('connected') })).toMatchObject({ kind: 'unshared' })
+      expect(notice(old, {})).toMatchObject({ kind: 'unshared' })
+      expect(notice({ ...old, sharesModels: false }, {})).toBeNull()
+      expect(notice({ models: [{ ...two[0], shares: false }] }, {})).toBeNull()
     })
   })
 })

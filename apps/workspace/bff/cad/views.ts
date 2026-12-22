@@ -19,6 +19,7 @@ export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   linkedProjectId: model.linkedProjectId,
   linkedProjectName: model.linkedProjectName,
   linkedModelId: model.linkedModelId,
+  shares: model.shares,
 })
 
 export const deviceView = (device: CadDevice, now: Date): CadDeviceView => ({

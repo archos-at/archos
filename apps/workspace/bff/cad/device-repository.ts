@@ -117,6 +117,7 @@ export interface LiveModel {
   deviceName: string | null
   linkedProjectId: string | null
   linkedModelId: string | null
+  shares: boolean | null
   linkedProjectName: string | null
   linkedProjectStatus: Project['status'] | null
 }
@@ -129,6 +130,7 @@ export async function listLiveModels(owner: CadOwner, now: Date): Promise<LiveMo
         deviceName: cadDevices.name,
         linkedProjectId: projects.id,
         linkedModelId: cadProjectLinks.modelId,
+        shares: cadProjectLinks.shares,
         linkedProjectName: projects.name,
         linkedProjectStatus: projects.status,
       })
@@ -164,7 +166,7 @@ export async function bindingsFor(owner: CadOwner, projectKeys: readonly string[
   if (projectKeys.length === 0) return []
   return withTenant(owner, () =>
     getDb()
-      .select({ projectKey: cadProjectLinks.projectKey, projectId: projects.id, projectName: projects.name, paused: sql<boolean>`${cadModels.pausedAt} IS NOT NULL`, shared: sql<boolean>`${cadModels.id} IS NOT NULL` })
+      .select({ projectKey: cadProjectLinks.projectKey, projectId: projects.id, projectName: projects.name, paused: sql<boolean>`${cadModels.pausedAt} IS NOT NULL`, shared: sql<boolean>`${cadModels.id} IS NOT NULL AND ${cadProjectLinks.shares} IS TRUE` })
       .from(cadProjectLinks)
       .innerJoin(projects, eq(projects.id, cadProjectLinks.projectId))
       .leftJoin(cadModels, and(eq(cadModels.id, cadProjectLinks.modelId), eq(cadModels.organizationId, owner.organizationId)))

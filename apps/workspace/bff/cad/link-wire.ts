@@ -11,6 +11,10 @@ export const cadModelLinkSchema = z.strictObject({
     .guid()
     .optional()
     .describe('The project’s model this is another copy of, from cad-read `view: models`; only when the person says so. Without it the model stands on its own.'),
+  shares: z
+    .boolean()
+    .default(true)
+    .describe('Whether the members of the project see its state. `false` when the person links it but does not want that.'),
 })
 
 export const cadSharingSchema = z.strictObject({

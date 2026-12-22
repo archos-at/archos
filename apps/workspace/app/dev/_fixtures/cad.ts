@@ -11,7 +11,7 @@ import type {
 } from '@/lib/cad/wire'
 
 export { device, model, PROJECT_ID, sharedModel }
-export { INSTALLERS, isSceneName, SCENES, sceneNamed, type CadScene, type SceneName } from './cad-scenes'
+export { connection, INSTALLERS, isSceneName, SCENES, sceneNamed, type CadScene, type SceneName } from './cad-scenes'
 
 const row = (index: number, over: Partial<CadChangeRow>): CadChangeRow => ({
   guid: guid(index),

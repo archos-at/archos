@@ -41,12 +41,13 @@ export const INSTALLERS: CadInstaller[] = [
 ]
 
 export const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView => ({
+  sharesModels: true,
   installers: INSTALLERS,
   devices: [device()],
   models: [model()],
   ...over,
 })
-const nothing: CadConnectionView = { installers: INSTALLERS, devices: [], models: [] }
+const nothing: CadConnectionView = { sharesModels: true, installers: INSTALLERS, devices: [], models: [] }
 
 export const unlinked = model({
   linkedProjectId: null,
@@ -71,6 +72,7 @@ const inside = (over: Omit<CadScene, 'connection'> & Partial<Pick<CadScene, 'con
 const faulty = (reason: string, models: CadModelView[] = []): CadScene =>
   inside({
     connection: {
+      sharesModels: true,
       installers: INSTALLERS,
       devices: [device({ problems: [{ reason, message: 'x', instanceId: models[0]?.instanceId ?? null }] })],
       models,
@@ -118,9 +120,9 @@ export const SCENES = {
   frozen: faulty('not_answering', [model()]),
   trouble: broken('something_new'),
   several: inside({ connection: connection({ models: [unlinked, other] }), host: { state: 'connected', openProject: 'Umbau' } }),
-  'no-model': inside({ connection: { installers: INSTALLERS, devices: [device()], models: [] }, host: { state: 'connected', openProject: '' } }),
+  'no-model': inside({ connection: { sharesModels: true, installers: INSTALLERS, devices: [device()], models: [] }, host: { state: 'connected', openProject: '' } }),
   elsewhere: inside({ connection: connection({ models: [other] }), host: { state: 'connected', openProject: 'Volksschule Hietzing' } }),
-  away: { office: OFFICE, connection: { installers: INSTALLERS, devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
+  away: { office: OFFICE, connection: { sharesModels: true, installers: INSTALLERS, devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
   'switched-off': inside({ switchedOff: true }),
   'selected-none': inside({ connection: connection({ models: [model({ selection: { count: 0, guids: [], types: {} } })] }) }),
   'selected-walls': selected(17, { Wall: 17 }),

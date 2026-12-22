@@ -36,6 +36,7 @@ export async function findLinkedModel(owner: CadOwner, projectKey: string): Prom
           eq(cadProjectLinks.organizationId, owner.organizationId),
           eq(cadProjectLinks.userId, owner.userId),
           eq(cadProjectLinks.projectKey, projectKey),
+          eq(cadProjectLinks.shares, true),
           eq(cadModels.organizationId, owner.organizationId)
         )
       )

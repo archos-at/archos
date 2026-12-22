@@ -246,6 +246,7 @@ export function stateIfc(
   file: { name: string; by: string }
 ): Uint8Array {
   const model = new ModelFile(state.key, state.frame)
-  model.write(state.pieces)
+  const hidden = new Set(state.frame.hidden)
+  model.write([...state.pieces].filter(({ guid, host }) => !hidden.has(guid) && !(host && hidden.has(host))))
   return model.step.file({ ...file, at: state.at })
 }

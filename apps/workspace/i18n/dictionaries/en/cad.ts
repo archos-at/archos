@@ -373,6 +373,11 @@ export const cad = {
   sharing: {
     sentence:
       'While the model is open, a copy of it goes into the project. All members of the project can open it. You can switch that off in your profile.',
+    asks:
+      'New: while “{model}” is open in Archicad, a copy of it can go into the project by itself. All members of the project can then open it.',
+    share: 'Copy to the project',
+    decline: 'Do not copy',
+    notShared: 'Not copied to the project',
     copied: 'Last copy {time}',
     copiedBy: 'Last copy {time}, {name}',
     none: 'No copy in the project yet',

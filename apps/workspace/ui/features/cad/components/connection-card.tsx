@@ -111,6 +111,8 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
                 <LinkedModelRow
                   key={model.projectKey}
                   model={model}
+                  sharesModels={data?.sharesModels ?? false}
+                  onChanged={reload}
                   onUnlink={() => unlink(model)}
                 />
               ))}

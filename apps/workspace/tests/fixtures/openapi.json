@@ -38384,7 +38384,7 @@
       "put": {
         "operationId": "cad-link",
         "summary": "Say which Archicad model belongs to this project",
-        "description": "Remembers, for this person, that the open model with `projectKey` is this project. `view: status` lists models not linked yet. From then on its state reaches the project by itself and every project member can see it: say so. When the project already has models, ask whether it is one of them and name it in `sameModelAs`.",
+        "description": "Remembers, for this person, that the open model with `projectKey` is this project. `view: status` lists models not linked yet. From then on its state reaches the project by itself and every project member can see it: say so. When the project already has models, ask whether it is one of them and name it in `sameModelAs`. A model with `shares: null` was linked before sharing existed: ask the person, then link it again with their answer in `shares`.",
         "tags": [
           "bim"
         ],
@@ -38417,6 +38417,11 @@
                     "description": "The project’s model this is another copy of, from cad-read `view: models`; only when the person says so. Without it the model stands on its own.",
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "shares": {
+                    "default": true,
+                    "description": "Whether the members of the project see its state. `false` when the person links it but does not want that.",
+                    "type": "boolean"
                   }
                 },
                 "required": [

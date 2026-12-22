@@ -387,6 +387,11 @@ export const cad: typeof en.cad = {
   sharing: {
     sentence:
       'Solange das Modell offen ist, kommt davon eine Kopie ins Projekt. Alle Mitglieder des Projekts können sie öffnen. Ausschalten können Sie das in Ihrem Profil.',
+    asks:
+      'Neu: Solange „{model}“ in Archicad offen ist, kann davon von selbst eine Kopie ins Projekt kommen. Alle Mitglieder des Projekts können sie dann öffnen.',
+    share: 'Ins Projekt kopieren',
+    decline: 'Nicht kopieren',
+    notShared: 'Wird nicht ins Projekt kopiert',
     copied: 'Letzte Kopie {time}',
     copiedBy: 'Letzte Kopie {time}, {name}',
     none: 'Noch keine Kopie im Projekt',

@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Repeat2,
   Unplug,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
@@ -45,6 +46,7 @@ export const ICON_OF: Readonly<Record<PicturedKind, LucideIcon | 'busy'>> = {
   'not-connected': Unplug,
   unlinked: FileBox,
   elsewhere: FileBox,
+  unshared: Users,
 }
 
 const Tile = ({ children }: { children: ReactNode }): JSX.Element => (

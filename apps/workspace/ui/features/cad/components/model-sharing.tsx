@@ -3,12 +3,14 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadModelView } from '@/lib/cad/wire'
 import { formatMoment } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useCadClient } from '../hooks/client-context'
-import { A_NEW_MODEL, type ModelLink } from '../hooks/use-model-link'
+import { A_NEW_MODEL, NOT_SHARED, useModelLink, type ModelLink } from '../hooks/use-model-link'
 
 /** Said before a model is linked. Only an office known to have switched it off is spared the sentence. */
 export function SharingSentence({ className }: { className?: string }): JSX.Element | null {
@@ -92,5 +94,52 @@ function Choice({
       <span className="flex min-w-0 flex-1 flex-col">{children}</span>
       {mine && <Spinner size="sm" label={t('link.linking')} />}
     </Button>
+  )
+}
+
+/** For a model linked before its state could reach the project: nothing is sent until its person answers. */
+export function ShareOpenModel({
+  model,
+  onAnswered,
+  declines = true,
+}: {
+  model: CadModelView
+  onAnswered: () => unknown
+  declines?: boolean
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const link = useModelLink(model, onAnswered)
+  const projectId = model.linkedProjectId
+  if (link.question) return <SameModelChoice link={link} />
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <BusyButton
+        type="button"
+        size="sm"
+        variant={declines ? 'default' : 'secondary'}
+        busy={link.busy !== null && link.busy !== NOT_SHARED}
+        blocked={link.busy === NOT_SHARED}
+        busyLabel={t('sharing.share')}
+        onClick={() => void (projectId && link.linkTo(projectId, () => Promise.resolve(projectId)))}
+        data-attr="cad-model-share"
+      >
+        {t('sharing.share')}
+      </BusyButton>
+      {declines && (
+        <BusyButton
+          type="button"
+          size="sm"
+          variant="secondary"
+          busy={link.busy === NOT_SHARED}
+          blocked={link.busy !== null && link.busy !== NOT_SHARED}
+          busyLabel={t('sharing.decline')}
+          onClick={() => void link.keepToMyself()}
+          data-attr="cad-model-share-decline"
+        >
+          {t('sharing.decline')}
+        </BusyButton>
+      )}
+      {link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>}
+    </div>
   )
 }
