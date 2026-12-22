@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { AuthKitProvider } from '@workos-inc/authkit-nextjs/components'
+import { SessionStanding } from '@/adapters/auth'
 import { MotionConfig } from 'motion/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/sonner'
@@ -199,6 +200,7 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
     <AppConfigProvider config={config}>
       <I18nProvider initialLocale={locale}>
         <AuthKitProvider onSessionExpired={reloadIntoSignIn}>
+          <SessionStanding>
           {/* reducedMotion="user" disables transform/layout animations for users
               with prefers-reduced-motion, app-wide. */}
           <MotionConfig reducedMotion="user">
@@ -211,6 +213,7 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
             <Toaster />
             <SignedOutDialog />
           </MotionConfig>
+          </SessionStanding>
         </AuthKitProvider>
       </I18nProvider>
     </AppConfigProvider>

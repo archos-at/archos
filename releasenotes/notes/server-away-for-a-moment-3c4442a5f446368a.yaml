@@ -1,0 +1,10 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    When our server does not answer for a moment, the open page stays and the
+    page you chose opens once it is back. An error page took its place before.
+  - >
+    A chat opened in such a moment no longer says that your organization is not
+    verified. It carries on by itself, without a reload.
