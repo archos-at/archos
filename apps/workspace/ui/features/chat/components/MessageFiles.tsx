@@ -46,7 +46,7 @@ const MessageFileChip: FC<{ fileName: string; conversationId?: string | null }> 
       aria-label={t(isCitable(file) ? 'fileReference.openAskAria' : 'fileReference.openAria', { name: fileName })}
       className={cn(
         FILE_CLASS,
-        'hover:bg-hover focus-visible:ring-ring/50 transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:outline-none',
+        'hover:bg-hover transition-colors duration-quick ease-out',
       )}
     >
       <Named fileName={fileName} />
