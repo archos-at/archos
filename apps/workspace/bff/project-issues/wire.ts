@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { pageQueryShape } from '@/lib/api/offset-page'
 
 export const PROJECT_ISSUE_STATUSES = ['open', 'resolved', 'dismissed'] as const
 export type ProjectIssueStatus = (typeof PROJECT_ISSUE_STATUSES)[number]
@@ -81,8 +80,6 @@ export const projectIssueDetailSchema = z.object({
   chat: z.object({ conversationId: z.string(), messageId: z.string() }).nullable(),
 })
 export type ProjectIssueDetail = z.infer<typeof projectIssueDetailSchema>
-
-export const issueAssigneesQuerySchema = z.object(pageQueryShape)
 
 export const issueAssigneeSchema = z.object({
   userId: z.string(),

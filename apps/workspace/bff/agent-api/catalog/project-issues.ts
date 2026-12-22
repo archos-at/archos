@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { AgentOperation } from '../operation'
-import { createProjectIssueSchema, issueAssigneesQuerySchema, updateProjectIssueSchema } from '@/lib/project-issues/wire'
+import { issueAssigneesQuerySchema } from '@/lib/project-issues/assignees-wire'
+import { createProjectIssueSchema, updateProjectIssueSchema } from '@/lib/project-issues/wire'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const issueParams = projectParams.extend({

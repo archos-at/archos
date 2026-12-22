@@ -4,7 +4,6 @@ import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { answerPoint } from '@/lib/annotations/answer-point'
 import type { DueRange } from '@/lib/annotations/project-repository'
 import { ApiError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
-import { pageOfList, type OffsetPage } from '@/lib/api/offset-page'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
@@ -93,20 +92,14 @@ async function requireAssignee(session: AuthorizedSession, projectId: string, us
   })
 }
 
-export async function listIssueAssignees(
-  session: AuthorizedSession,
-  projectId: string,
-  page: OffsetPage
-): Promise<{ people: IssueAssignee[]; nextCursor: string | null }> {
+export async function listIssueAssignees(session: AuthorizedSession, projectId: string): Promise<IssueAssignee[]> {
   await requireIssueWrite(session, projectId)
   const people = [...(await loadOrganizationDirectory(session.organizationId)).values()]
   const allowed = await inPool(people, PERMISSION_CHECKS_AT_ONCE, (person) => maySettle(session.organizationId, projectId, person.userId))
-  const listed = people
+  return people
     .filter((_, index) => allowed[index])
     .map(({ userId, name, email }) => ({ userId, name, email, you: userId === session.userId }))
     .sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name))
-  const { rows, nextCursor } = pageOfList(listed, page)
-  return { people: rows, nextCursor }
 }
 
 /** What the project may read of an answer: refused where making the whole chat visible to the project would be. */

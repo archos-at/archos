@@ -12,7 +12,6 @@ import {
   PROPOSAL_ANCHORED_INBOX_TYPES,
   REVISION_INBOX_TYPES,
 } from './registry'
-import { projectIssueHref } from '@/lib/project-issues/wire'
 import { findOwnUploadBatch } from '@/lib/upload-batches/service'
 import { getOwnProductFeedback } from '@/lib/product-feedback/repository'
 import { feedbackThreadHref } from '@/lib/product-feedback/types'
@@ -124,7 +123,9 @@ const projectTarget: InboxTargetDescriptor = {
           const folder = context.folderId?.trim()
           return `/app/projects/${resourceId}/files${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`
         }
-        if (MARK_ANCHORED_INBOX_TYPES.includes(context.itemType) && context.anchorId) return projectIssueHref(resourceId, context.anchorId)
+        if (MARK_ANCHORED_INBOX_TYPES.includes(context.itemType) && context.anchorId) {
+          return `/app/projects/${resourceId}/files/open-points?issue=${encodeURIComponent(context.anchorId)}`
+        }
         if (context.itemType === 'agent.intake_ready') return `/app/projects/${resourceId}/setup`
         const mailLink = inboundMailLink(resourceId, context)
         if (mailLink) return mailLink
