@@ -91,7 +91,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   }
 
   const completed = (result: Record<string, unknown>): CadResult => ({ outcome: 'completed', result })
-  const change = { title: 'Türen EG auf EI2 30-C', properties: [{ guid: DOOR, property: 'Brandschutz/Feuerwiderstand', value: 'EI2 30-C' }], steps: [], leftOut: [], replaces: [], numbering: [] }
+  const change = { title: 'Türen EG auf EI2 30-C', properties: [{ guid: DOOR, property: 'Brandschutz/Feuerwiderstand', value: 'EI2 30-C' }], steps: [], leftOut: [], replaces: [], numbering: [], sets: [] }
   const row = { guid: DOOR, type: 'Door', elementId: 'T-01', story: 0, action: 'set', field: 'Brandschutz/Feuerwiderstand', before: null, after: 'EI2 30-C' }
 
   async function previewed(machine: Awaited<ReturnType<typeof machineOf>>) {

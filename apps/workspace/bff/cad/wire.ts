@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { CadPicture, CadPlan } from './picture'
+import type { Unlike } from './unlike'
 
 export const CAD_PROTOCOL = 1
 export const CAD_LIMITS = {
@@ -203,7 +204,18 @@ const leftOutSchema = z.strictObject({
   what: text(200).describe('The element or group, as the person names it.'),
   why: text(200).describe('Why it is not part of the change.'),
 })
-export type CadLeftOut = z.infer<typeof leftOutSchema>
+export type CadLeftOut = Omit<z.infer<typeof leftOutSchema>, 'why'> & { why?: string; unlike?: Unlike }
+
+export const cadSetSchema = z
+  .strictObject({
+    property: column,
+    value: cadSettableSchema.optional(),
+    useDefault: z.literal(true).optional().describe('Instead of `value`: gives the property back to its formula or default.'),
+    ...elementsChosen,
+  })
+  .refine((one) => (one.value === undefined) === (one.useDefault === true), 'Give either `value` or `useDefault: true`.')
+  .refine(({ property: _property, value: _value, useDefault: _useDefault, ...chosen }) => Object.values(chosen).some((one) => one !== undefined), 'Say which elements: `types`, `stories`, `where`, `guids` or `selected`.')
+export type CadSet = z.infer<typeof cadSetSchema>
 
 export const cadNumberingSchema = z
   .strictObject({
@@ -213,27 +225,35 @@ export const cadNumberingSchema = z
       .describe('The first number as the person wants it, e.g. "T-201" or "02.01". Its last digits count up and keep their width.'),
     ...elementsChosen,
     walk: cadWalkSchema.optional().describe('The order of the numbers: once round each story. Without it, `guids` stand in the order of the numbers.'),
-    except: z.array(guid).max(CAD_LIMITS.rows).default([]).describe('Matched elements that get no number and are not counted.'),
   })
   .refine((one) => one.walk !== undefined || one.guids !== undefined, 'Say where the numbers start: `walk` with `startRoom` or `startAt`, or `guids` in the order of the numbers.')
 export type CadNumbering = z.infer<typeof cadNumberingSchema>
 
 export const cadChangeProposalSchema = changeFields.extend({
+  title: text(100).describe('What the change does, in the language the person wrote in, whatever language their screen has: it names the step in Archicad’s undo list. `{count}` stands for the number of elements that change.'),
+  sets: z
+    .array(cadSetSchema)
+    .max(20)
+    .default([])
+    .describe('One value for every element that matches, without listing them. A new composite leaves out elements built unlike the others, such as shaft or parapet walls, and the answer names them.'),
+  takenIn: text(200)
+    .optional()
+    .describe('Only when the person named elements built unlike the others, such as shaft or parapet walls: their own words for them. They then change too. "All" names none.'),
   numbering: z
     .array(cadNumberingSchema)
     .max(20)
     .default([])
     .describe('Numbers elements in one line instead of one `properties` entry each: which ones, the first number and where the walk starts.'),
   reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
-  leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person might expect in the change and is not in it, with the reason.'),
+  leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person excluded or might expect and is not in the change, with the reason. Matches of `sets` and `numbering` named here by guid stay as they are.'),
   replaces: z
     .array(guid)
     .max(20)
     .default([])
     .describe('Ids of earlier previews this one corrects. They are closed and point to this one; every other open preview stays open.'),
 }).refine(
-  (change) => change.properties.length + change.numbering.length + change.steps.length > 0,
-  'Name at least one property value, one numbering or one step.'
+  (change) => change.properties.length + change.sets.length + change.numbering.length + change.steps.length > 0,
+  'Name at least one value to set, one numbering or one step.'
 )
 export type CadChangeProposal = z.infer<typeof cadChangeProposalSchema>
 
@@ -286,6 +306,15 @@ const outdatedZones = z
   .array(z.object({ guid: z.string(), elementId: z.string().nullish(), story: z.number().int().nullish(), name: z.string().nullish(), number: z.string().nullish() }))
   .max(5000)
 export type CadOutdatedZone = z.infer<typeof outdatedZones>[number]
+
+export const cadOverviewSchema = z.object({
+  stories: z.array(z.object({ index: z.number().int(), name: z.string() })),
+  composites: z.array(z.string()).default([]),
+  layers: z.array(z.object({ name: z.string(), elements: z.number().int() })).default([]),
+  zoneCategories: z.array(z.string()).default([]),
+  choices: z.record(z.string(), z.array(z.string())).default({}),
+})
+export type CadModelNames = z.infer<typeof cadOverviewSchema>
 
 export const cadRehearsalSchema = z.object({
   basis: z.string().regex(/^[0-9a-f]{64}$/),

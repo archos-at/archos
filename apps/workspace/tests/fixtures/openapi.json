@@ -37634,7 +37634,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100,
-                    "description": "What the change does, in the language the person wrote in, whatever language their screen has: it names the step in Archicad’s undo list."
+                    "description": "What the change does, in the language the person wrote in, whatever language their screen has: it names the step in Archicad’s undo list. `{count}` stands for the number of elements that change."
                   },
                   "properties": {
                     "default": [],
@@ -37711,6 +37711,140 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "sets": {
+                    "default": [],
+                    "description": "One value for every element that matches, without listing them. A new composite leaves out elements built unlike the others, such as shaft or parapet walls, and the answer names them.",
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "property": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 400
+                              }
+                            }
+                          ]
+                        },
+                        "useDefault": {
+                          "description": "Instead of `value`: gives the property back to its formula or default.",
+                          "const": true
+                        },
+                        "types": {
+                          "description": "Archicad element types, e.g. Wall, Door, Window, Zone, Slab.",
+                          "maxItems": 30,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        },
+                        "stories": {
+                          "description": "Story indexes from `view: overview`.",
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "selected": {
+                          "description": "Only what the person has selected in Archicad now.",
+                          "type": "boolean"
+                        },
+                        "guids": {
+                          "description": "Archicad element GUIDs.",
+                          "maxItems": 500,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "ifcGlobalIds": {
+                          "description": "IFC GlobalIds, as bim-model-query and a check name elements.",
+                          "maxItems": 500,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[0-9A-Za-z_$]{22}$"
+                          }
+                        },
+                        "where": {
+                          "description": "Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.",
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "property": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "operator": {
+                                "type": "string",
+                                "enum": [
+                                  "eq",
+                                  "ne",
+                                  "lt",
+                                  "lte",
+                                  "gt",
+                                  "gte",
+                                  "contains",
+                                  "empty",
+                                  "notEmpty"
+                                ]
+                              },
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "boolean",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "property",
+                              "operator"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "property"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "takenIn": {
+                    "description": "Only when the person named elements built unlike the others, such as shaft or parapet walls: their own words for them. They then change too. \"All\" names none.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "numbering": {
                     "default": [],
@@ -37840,16 +37974,6 @@
                             }
                           },
                           "additionalProperties": false
-                        },
-                        "except": {
-                          "default": [],
-                          "description": "Matched elements that get no number and are not counted.",
-                          "maxItems": 500,
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "format": "uuid"
-                          }
                         }
                       },
                       "required": [
@@ -37867,7 +37991,7 @@
                   },
                   "leftOut": {
                     "default": [],
-                    "description": "What the person might expect in the change and is not in it, with the reason.",
+                    "description": "What the person excluded or might expect and is not in the change, with the reason. Matches of `sets` and `numbering` named here by guid stay as they are.",
                     "maxItems": 50,
                     "type": "array",
                     "items": {

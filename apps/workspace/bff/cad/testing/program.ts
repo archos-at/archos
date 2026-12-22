@@ -69,7 +69,7 @@ export class FakeProgram {
   private walk(input: Fields): Fields {
     const types = input.types as string[] | undefined
     const start = isRecord(input.walk) ? input.walk.startAt : null
-    const rows = [...this.elements].filter(([, { type }]) => !types || types.includes(type)).map(([guid, { type, elementId }]) => ({ guid, type, elementId, story: 0, values: {} }))
+    const rows = [...this.elements].filter(([, { type }]) => !types || types.includes(type)).map(([guid, { type, elementId, properties }]) => ({ guid, type, elementId, story: 0, values: properties }))
     const at = Math.max(0, rows.findIndex(({ guid }) => guid === start))
     return { rows: [...rows.slice(at), ...rows.slice(0, at)], total: rows.length }
   }

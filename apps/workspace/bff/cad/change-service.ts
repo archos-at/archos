@@ -12,13 +12,14 @@ import {
   dropUnsent,
   findChange,
   findChanges,
+  findOpenChange,
   insertChange,
   latestReverts,
   saveOutcome,
   settleUnsent,
   standsAsRevert,
 } from './change-repository'
-import { conflictsOf, differenceOf, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
+import { conflictsOf, differenceOf, elementsIn, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
 import { editedSince, elementsToRemember, inverseOf, stepsNow, undoStepsFor, type ElementStates, type Inverse } from './change-undo'
 import { requireCadProject } from './connection-service'
 import { listLiveModels, type LiveModel } from './device-repository'
@@ -38,10 +39,10 @@ import {
   tiedTogether,
 } from './errors'
 import { tellPerson, type CadOwner } from './live'
-import { writtenOut } from './numbering'
 import { pictureOf } from './picture'
 import { releaseCalls } from './sweep'
 import { changeView } from './views'
+import { refuseUndecided, writtenOut } from './written-out'
 import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView } from './wire'
 
 export const APPLY_OPERATION = 'cad-change-apply'
@@ -54,6 +55,7 @@ const LEAST_WAIT_MS = 10_000
 const EXPLAIN_MS = 20_000
 const ELEMENTS_PER_READ = 200
 const MOST_ELEMENTS_REMEMBERED = 1_000
+const COUNT = '{count}'
 
 const timeLeft = (endsAt: number, most = Number.POSITIVE_INFINITY): number => Math.min(most, Math.max(LEAST_WAIT_MS, endsAt - Date.now()))
 
@@ -108,14 +110,12 @@ async function requireReplaceable(owner: CadOwner, projectId: string, replaces: 
   const known = guidSet(found.map((change) => change.id))
   const missing = replaces.filter((id) => !known.has(guidKey(id)))
   if (missing.length > 0) throw nothingToReplace(missing)
-  const written = found.find((change) => WRITTEN.includes(change.status))
-  if (written) throw alreadyDecided(written.title)
 }
 
 export async function previewChange(
   session: AuthorizedSession,
   projectId: string,
-  { projectKey, reason, leftOut, replaces, numbering, ...given }: CadChangeProposal & { projectKey?: string },
+  { projectKey, reason, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
 ): Promise<CadChangeView> {
   await requireCadProject(session, projectId, 'project:edit')
@@ -123,8 +123,14 @@ export async function previewChange(
   await requireReplaceable(owner, projectId, replaces)
   const model = await modelOf(owner, projectId, projectKey)
   const readRows = (asked: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal)
-  const input = { ...given, properties: await writtenOut(given.properties, numbering, readRows) }
-  const { basis, changes, picture, rehearsed, outdatedZones } = await rehearse(owner, model, input, REHEARSE_MS, signal)
+  const { properties, leftOut } = await writtenOut(given, readRows)
+  const planned = { title, properties, steps }
+  const { basis, changes, picture, rehearsed, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
+  refuseUndecided(changes, given)
+  const input = { ...planned, title: title.replaceAll(COUNT, String(elementsIn(changes))) }
+  const conversationId = actingTurn()?.conversationId ?? null
+  const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
+  if (same) return changeView(same)
   const { change, superseded } = await insertChange(owner, {
     projectId,
     projectKey: model.instance.projectKey,
@@ -136,9 +142,9 @@ export async function previewChange(
     rehearsed,
     outdatedZones,
     undoSteps: rehearsed && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
-    reason: reason ?? null,
+    reason: [reason, given.takenIn && `„${given.takenIn}“`].filter(Boolean).join(' · ') || null,
     leftOut,
-    conversationId: actingTurn()?.conversationId ?? null,
+    conversationId,
   }, replaces)
   await withdrawProposalsOf(owner, superseded)
   for (const id of [...superseded, change.id]) await tellChange(owner, { id, projectId })

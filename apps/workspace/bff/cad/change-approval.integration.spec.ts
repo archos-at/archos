@@ -62,6 +62,7 @@ const fire = (guids: string[], value = 'EI 90', over: Partial<CadChangeProposal>
   leftOut: [],
   replaces: [],
   numbering: [],
+  sets: [],
   ...over,
 })
 const heights = (guids: string[], height: number, over: Partial<CadChangeProposal> = {}): CadChangeProposal => ({
@@ -71,6 +72,7 @@ const heights = (guids: string[], height: number, over: Partial<CadChangeProposa
   leftOut: [],
   replaces: [],
   numbering: [],
+  sets: [],
   ...over,
 })
 
@@ -202,9 +204,10 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     })
 
     it('writes a numbering out in the order of the walk, and keeps plain values that can be applied in part', async () => {
-      const numbering = [{ property: 'General_ElementID', first: 'W-09', types: ['Wall'], walk: { startAt: W3, direction: 'clockwise' as const }, except: [W2] }]
+      const numbering = [{ property: 'General_ElementID', first: 'W-09', types: ['Wall'], walk: { startAt: W3, direction: 'clockwise' as const } }]
       await open()
-      const { view, proposal } = await ask({ ...fire([]), title: '2 Wände', numbering })
+      const { view, proposal } = await ask({ ...fire([]), title: '{count} Wände', numbering, leftOut: [{ guid: W2, what: 'W-2', why: 'bleibt' }] })
+      expect(view.title).toBe('2 Wände')
       const asked = program.asked.find(({ kind }) => kind === 'elements')?.input
       expect(asked).toEqual({ types: ['Wall'], walk: { startAt: W3, direction: 'clockwise' }, limit: 500, offset: 0 })
       expect(view.changes.map(({ guid, after }) => [guid, after])).toEqual([[W3, 'W-09'], [W1, 'W-10']])
@@ -367,10 +370,34 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('says so when what it should correct is already applied, or is nobody’s or a colleague’s', async () => {
       await open()
       const done = await applied(fire([W1]))
-      await expect(ask(fire([W1], 'EI 30', { replaces: [done.id] }))).rejects.toMatchObject({ status: 409, details: { reason: 'already_applied' } })
+      expect((await ask(fire([W1], 'EI 30', { replaces: [done.id] }))).view.status).toBe('previewed')
+      expect((await look(done.id)).status).toBe('applied')
       await expect(ask(fire([W1], 'EI 30', { replaces: [randomUUID()] }))).rejects.toMatchObject({ status: 422, details: { reason: 'unknown_change' } })
       await execute(ANNA, sql`UPDATE cad_changes SET status = 'previewed', decided_at = NULL, finished_at = NULL`)
       await expect(changing.withdrawChange(BEN, projectId, done.id)).rejects.toMatchObject({ status: 404 })
+    })
+
+    it('is shown again, not made twice, while the same still waits in this conversation', async () => {
+      await open()
+      const first = await ask(fire([W1, W2]))
+      const again = await ask(fire([W1, W2], 'EI 90', { title: 'Noch einmal' }))
+      expect([again.view.id, again.proposal.id]).toEqual([first.view.id, first.proposal.id])
+      expect((await ask(fire([W1, W2], 'EI 30'))).view.id).not.toBe(first.view.id)
+      await inTurn(() => changing.withdrawChange(ANNA, projectId, first.view.id))
+      expect((await inTurn(() => changing.previewChange(ANNA, projectId, fire([W1, W2])))).id).not.toBe(first.view.id)
+    })
+
+    it('leaves walls of another build out by itself, and asks about them where they were listed', async () => {
+      await open()
+      program.elements.clear()
+      const walls = ['AW_1', 'AW_2', 'AW_3', 'AW_Lift_4'].map((elementId, at) => ({ guid: `aaaaaaaa-0000-4000-8000-00000000010${at}`, elementId }))
+      for (const [at, { guid, elementId }] of walls.entries()) program.add(guid, { type: 'Wall', elementId, properties: { Construction_CompositeName: at < 3 ? 'AW 25' : null } })
+      const composite = { property: 'Construction_CompositeName', value: 'AW 38' }
+      const { view } = await ask({ ...fire([]), title: '{count} Wände', sets: [{ ...composite, types: ['Wall'] }] })
+      expect(view).toMatchObject({ title: '3 Wände', leftOut: [{ what: 'AW_Lift_4', unlike: 'no_composite' }] })
+      const listed = { ...fire([]), properties: walls.map(({ guid }) => ({ guid, ...composite })) }
+      await expect(ask(listed)).rejects.toMatchObject({ status: 422, details: { reason: 'undecided' } })
+      expect((await ask({ ...listed, takenIn: 'samt Lift' })).view).toMatchObject({ reason: '„samt Lift“' })
     })
 
     it('is withdrawn with its button when the agent advises against it', async () => {
@@ -570,7 +597,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('deletes what it created', async () => {
       await open()
       const steps = [{ command: 'elements_create_walls', params: { walls: [{ height: 3 }] } }]
-      const view = await applied({ title: 'Neue Wand', properties: [], steps, leftOut: [], replaces: [], numbering: [] })
+      const view = await applied({ title: 'Neue Wand', properties: [], steps, leftOut: [], replaces: [], numbering: [], sets: [] })
       expect(program.elements.size).toBe(4)
       expect(await revert(view.id)).toMatchObject({ status: 'applied' })
       expect(program.elements.size).toBe(3)
@@ -590,7 +617,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('says why it cannot bring back what was deleted', async () => {
       await open()
       const steps = [{ command: 'elements_delete_elements', params: { elements: [{ elementId: { guid: W1 } }] } }]
-      const view = await applied({ title: 'Abbruch', properties: [], steps, leftOut: [], replaces: [], numbering: [] })
+      const view = await applied({ title: 'Abbruch', properties: [], steps, leftOut: [], replaces: [], numbering: [], sets: [] })
       expect(view.revertible).toBe(false)
       await expect(revert(view.id)).rejects.toMatchObject({ status: 422, message: expect.stringContaining('deleted'), details: { reason: 'not_revertible', why: 'deleted_elements' } })
     })

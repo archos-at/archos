@@ -1,4 +1,4 @@
-import { guidSet, namesOf } from './change-selection'
+import { elementsIn, namesOf } from './change-selection'
 import type { AppliedChange } from './change-undo'
 import type { CadChangeState, CadChangeOutcome, CadChangeRow } from './wire'
 
@@ -6,11 +6,6 @@ export interface DecidedChange extends Pick<AppliedChange, 'title' | 'changes' |
   id: string
   status: CadChangeState
   supersededBy: string | null
-}
-
-const elementsIn = (rows: readonly CadChangeRow[]): number => {
-  const guids = guidSet(rows.flatMap((row) => row.guid ?? []))
-  return guids.size + rows.filter((row) => row.guid === null).length
 }
 
 /** One entry per element, so that an element with several values is named once. */

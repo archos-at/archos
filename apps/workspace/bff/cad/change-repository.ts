@@ -67,6 +67,15 @@ export async function findChanges(owner: CadOwner, projectId: string, changeIds:
   return withTenant(owner, () => getDb().select().from(cadChanges).where(and(changesOf(owner, projectId), inArray(cadChanges.id, [...changeIds]))))
 }
 
+/** A preview of this conversation that still waits and would do exactly the same to the model as it stands. */
+export async function findOpenChange(owner: CadOwner, projectId: string, conversationId: string, basis: string): Promise<CadChange | null> {
+  const isSame = and(eq(cadChanges.conversationId, conversationId), eq(cadChanges.basis, basis), isNull(cadChanges.revertOf), isNull(cadChanges.outcome))
+  const [row] = await withTenant(owner, () =>
+    getDb().select().from(cadChanges).where(and(changesOf(owner, projectId), isSame, awaitsDecision())).orderBy(desc(cadChanges.createdAt)).limit(1)
+  )
+  return row ?? null
+}
+
 export async function listRecentChanges(owner: CadOwner, projectId: string): Promise<CadChange[]> {
   return withTenant(owner, () =>
     getDb().select().from(cadChanges).where(changesOf(owner, projectId)).orderBy(desc(cadChanges.createdAt), desc(cadChanges.id)).limit(RECENT_CHANGES)

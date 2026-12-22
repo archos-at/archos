@@ -165,6 +165,10 @@ export const cad: typeof en.cad = {
     acceptDelete: '{elements} löschen',
     nothingLeft: 'Kein Element ausgewählt.',
     leftOut: 'Nicht dabei',
+    unlike: {
+      no_composite: 'Hat keinen mehrschichtigen Aufbau, anders als die übrigen.',
+      other_name_and_thickness: 'Heißt anders und ist anders dick als die übrigen.',
+    },
     leftOutMore: '{count, plural, one {# weiteres anzeigen} other {# weitere anzeigen}}',
     takenOut: '{count, plural, one {# Element herausgenommen.} other {# Elemente herausgenommen.}}',
     takeAllIn: 'Alle wieder aufnehmen',
