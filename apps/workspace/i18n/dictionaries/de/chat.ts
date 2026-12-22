@@ -171,7 +171,7 @@ export const chat: typeof en.chat = {
   },
   projectStarters: {
     label: 'Erste Fragen an Ihre Dokumente',
-    reading: 'Ihre Dokumente werden gelesen. Gleich stehen hier Fragen.',
+    reading: 'Ihre Dokumente werden gelesen. Sie können schon jetzt fragen.',
     short: {
       decisions: 'Beschlüsse in {document}',
       conditions: 'Auflagen in {document}',
