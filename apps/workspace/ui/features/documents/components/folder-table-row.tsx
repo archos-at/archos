@@ -47,7 +47,7 @@ export function FolderRow({
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const layout = useContext(FileListLayoutContext)
-  const { openLabel, lockLabel } = useFolderLabels(folder)
+  const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly)
   const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
   const editing = editingProp ?? uncontrolledEditing
   const setEditing = onEditingChange ?? setUncontrolledEditing
@@ -110,15 +110,7 @@ export function FolderRow({
             <FolderNameEditor folder={folder} onRenameFolder={onRenameFolder} onDone={() => setEditing(false)} className="max-w-96 flex-1" />
           </motion.div>
         ) : (
-          <button
-            data-attr="files-open"
-            type="button"
-            onClick={open}
-            onAuxClick={opensInNewTabOnMiddleClick({ folderId: folder.id })}
-            tabIndex={roving ? -1 : undefined}
-            aria-label={openLabel}
-            className="focus-visible:ring-ring flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-control text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-12"
-          >
+          <div className="relative flex min-h-8 w-full min-w-0 items-center gap-2.5 text-left text-[13px] pointer-coarse:min-h-12">
             {/* A bare glyph, as on the folder tile, in the 32px column where a file row writes its format. */}
             <span className="flex w-8 shrink-0 items-center">
               <Folder className="text-muted-foreground size-4" aria-hidden />
@@ -138,7 +130,17 @@ export function FolderRow({
             <span className="flex-1" />
             {/* Only what departs from „all read“, as on the tile: the normal case is quiet. */}
             <FolderReadState tally={knowledge} exceptionsOnly />
-          </button>
+            <button
+              data-attr="files-open"
+              type="button"
+              onClick={open}
+              onAuxClick={opensInNewTabOnMiddleClick({ folderId: folder.id })}
+              tabIndex={roving ? -1 : undefined}
+              aria-label={openLabel}
+              title={title}
+              className="focus-visible:ring-ring absolute inset-0 rounded-control focus-visible:outline-none focus-visible:ring-2"
+            />
+          </div>
         )}
       </TableCell>
       {where !== undefined && (

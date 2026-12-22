@@ -151,9 +151,10 @@ export function SidebarUserMenu({
               where the reader is, and nothing else. */}
           <Avatar className={avatarSizeClass}>
             {(authUser?.image ?? user?.image) && <AvatarImage src={authUser?.image ?? user?.image ?? undefined} alt="" />}
-            <AvatarFallback className="in-data-[sidebar=sidebar]:bg-selected in-data-[sidebar=sidebar]:text-foreground text-xs font-medium">
-              {initial}
-            </AvatarFallback>
+            <AvatarFallback
+              data-initials={initial}
+              className="in-data-[sidebar=sidebar]:bg-selected in-data-[sidebar=sidebar]:text-foreground text-xs font-medium before:content-[attr(data-initials)]"
+            />
           </Avatar>
         </span>
         {!compact && (
