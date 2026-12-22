@@ -795,34 +795,48 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
                 "content": "Prefers short answers without tables.",
                 "provenance_type": "distillation",
                 "topic": "",
+                "supersedes_content": None,
             }
         ]
         assert [(row["id"], row["about"]) for row in recorded] == [("n-1", "person"), ("p-1", "project")]
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize(("removed", "written"), [("n-0", ["Mit Vornamen ansprechen."]), (None, [])])
-    async def test_a_personal_correction_is_written_only_once_its_note_is_gone(self, monkeypatch, removed, written):
-        forgotten, personal = [], []
-
-        def forget(**kwargs):
-            forgotten.append(kwargs["content"])
-            return PersonalMemoryForget(removed_id=removed, refused=None if removed else "not_found")
+    @pytest.mark.parametrize("status", [None, 404, 409])
+    async def test_a_personal_correction_goes_in_one_write_that_names_the_note_it_replaces(self, monkeypatch, status):
+        personal = []
 
         def insert_personal(**kwargs):
-            personal.append(kwargs["content"])
+            personal.append((kwargs["content"], kwargs["supersedes_content"]))
+            if status:
+                raise R.NoteRefused("refused", status=status, code=None)
             return PersonalMemoryWrite(id="n-1", created=True)
 
-        monkeypatch.setattr(R, "forget_personal_memory_item", forget)
+        monkeypatch.setattr(R, "forget_personal_memory_item", lambda **_: pytest.fail("the old note was removed"))
         monkeypatch.setattr(R, "insert_personal_memory_item", insert_personal)
         finding = R._ReflectionFinding.model_validate(
             _person(
                 content="Mit Vornamen ansprechen.", supersedes="Mit Lord ansprechen.", confidence="high", importance=3
             )
         )
-        await R._write_personal_finding(finding, envelope=_ENVELOPE)
+        recorded = await R._write_personal_finding(finding, envelope=_ENVELOPE)
 
+        assert personal == [("Mit Vornamen ansprechen.", "Mit Lord ansprechen.")]
+        assert (recorded is None) == (status is not None)
+
+    @pytest.mark.asyncio
+    async def test_a_personal_note_that_no_longer_holds_is_only_forgotten(self, monkeypatch):
+        forgotten = []
+
+        def forget(**kwargs):
+            forgotten.append(kwargs["content"])
+            return PersonalMemoryForget(removed_id="n-0", refused=None)
+
+        monkeypatch.setattr(R, "forget_personal_memory_item", forget)
+        finding = R._ReflectionFinding.model_validate(
+            _person(content="", supersedes="Mit Lord ansprechen.", confidence="high", importance=3)
+        )
+        assert await R._write_personal_finding(finding, envelope=_ENVELOPE) is None
         assert forgotten == ["Mit Lord ansprechen."]
-        assert personal == written
 
     @pytest.mark.asyncio
     async def test_without_an_envelope_nothing_is_written_for_lack_of_a_person_to_write_as(self, monkeypatch):

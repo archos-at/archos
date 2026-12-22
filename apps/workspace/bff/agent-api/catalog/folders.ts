@@ -94,7 +94,7 @@ export const foldersOperations = [
     summary: 'Rename, move or describe a project folder',
     description:
       "Changes a folder's `name`, `parentId` (null: the project root) or `description` (null clears it); send only what " +
-      'changes. A move that changes who can open the subtree needs project:manage.',
+      'changes. A move that changes who can open the subtree needs project:manage and the person’s own yes.',
     method: 'PATCH',
     path: '/api/projects/[id]/folders/[folderId]',
     params: folderParams,

@@ -196,7 +196,8 @@ export const documentsOperations = [
       'Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top' +
       ' level), one by one: a folder with everything below it. Answers at once in `moving`; follow with ' +
       'file-run-get `kind: move`. A folder into itself or below itself, and what the caller may not move, is in ' +
-      '`refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. Undo: ' +
+      '`refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. A folder move that changes who can open it ' +
+      'needs the person’s own yes. Undo: ' +
       'file-run-change `act: undo-move`.',
     method: 'POST',
     path: '/api/documents/move-runs',

@@ -115,7 +115,7 @@ class ActionRow:
 _ACTION_CLIPS = {"query": 160, "target": 300, "title": 300, "pages": 40, "shelf": 40}
 
 
-_TITLED_VERBS = frozenset({"read", "look", "measure"})
+_TITLED_VERBS = frozenset({"read", "look", "measure", "model"})
 
 
 def _with_title(fields: dict[str, Any]) -> dict[str, Any]:
@@ -128,10 +128,18 @@ def _with_title(fields: dict[str, Any]) -> dict[str, Any]:
     return {**fields, "title": clip(title, _ACTION_CLIPS["title"])} if title else fields
 
 
+def _is_raw_id(name: str) -> bool:
+    try:
+        UUID(name.strip())
+    except ValueError:
+        return False
+    return True
+
+
 def _clip_action(fields: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in fields.items():
-        if value is None or value == "":
+        if value is None or value == "" or (key == "target" and _is_raw_id(str(value))):
             continue
         limit = _ACTION_CLIPS.get(key)
         out[key] = clip(str(value), limit) if limit else value

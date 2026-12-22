@@ -6,6 +6,7 @@ import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { placeDocumentLabel } from '../../lib/document-names'
 import type { LookStepGroup, LookStepPlace } from '../../lib/look-steps'
+import { formatOfFile } from '../../lib/file-format'
 import { regionWords } from '../../lib/work-sentence'
 
 export const STRIP_WIDTH = 132
@@ -17,7 +18,9 @@ const colorOf = (group: LookStepGroup): string =>
 export const placeLine = (t: Translator, look: LookStepPlace): string =>
   look.where
     ? t('thinking.look.place', { page: look.place.page, where: regionWords(t, look.where) })
-    : t('thinking.look.placeWhole', { page: look.place.page })
+    : t(formatOfFile(look.place.document.name) === 'powerpoint' ? 'thinking.look.slideWhole' : 'thinking.look.placeWhole', {
+        page: look.place.page,
+      })
 
 export const LookStrip: FC<{ group: LookStepGroup; eager?: boolean; className?: string }> = ({
   group,

@@ -66,6 +66,7 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
     citationsRemoved: result.citations_removed ?? undefined,
     readSources: nonEmpty(citationsFromWireList(result.read_sources)),
     researchTruncated: result.research_truncated ? true : undefined,
+    interrupted: result.interrupted ? true : undefined,
     skillsActivated: nonEmpty(result.skills_activated),
     skillsHidden: nonEmpty(result.skills_hidden),
     retrievalLedger: sanitizeRetrievalLedger(result.retrieval_ledger) ?? undefined,

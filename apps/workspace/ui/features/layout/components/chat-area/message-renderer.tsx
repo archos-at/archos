@@ -106,6 +106,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             messageId={message.id}
             isStreaming={message.isStreaming}
             stopped={message.stopped === true}
+            interrupted={message.interrupted === true}
             failed={message.failed === true}
             routingDecision={message.routingDecision}
             retrievalLedger={message.retrievalLedger}

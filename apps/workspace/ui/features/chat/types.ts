@@ -146,6 +146,7 @@ export interface ChatMessage {
   runLedger?: RunLedger
   runTitle?: string
   stopped?: true
+  interrupted?: true
   sourceDeletedAt?: string
   erasedAt?: string
   failed?: true
