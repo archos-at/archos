@@ -6,7 +6,7 @@ import { answerShareUrl, shareAnswer } from './share-answer'
 import {
   markConversationMinted,
   resetConversationsOnServer,
-} from './conversation-on-server'
+} from '../conversation-on-server'
 
 const payload = { title: 'Antwort des Agenten', text: 'Die Fluchtweglänge beträgt 40 m.' }
 

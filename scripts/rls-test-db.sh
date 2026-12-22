@@ -5388,11 +5388,11 @@ INSERT INTO conversations (id, organization_id, created_by, job_id, subject_reso
   ('empty', 'org_0353', 'user_1', NULL, 'document', 'd3');
 INSERT INTO agent_asks (id, organization_id, conversation_id, requested_by)
 VALUES ('bbbbbbbb-0000-4000-8000-000000000353', 'org_0353', 'ask', 'user_1');
-INSERT INTO messages (id, conversation_id, role, content, metadata, created_at) VALUES
-  ('cccccccc-0000-4000-8000-000000000001', 'wake', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-01'),
-  ('cccccccc-0000-4000-8000-000000000002', 'wake', 'user', 'Und?', NULL, '2026-12-02'),
-  ('cccccccc-0000-4000-8000-000000000003', 'canvas', 'user', 'Was steht hier?', NULL, '2026-12-01'),
-  ('cccccccc-0000-4000-8000-000000000004', 'canvas', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-02');
+INSERT INTO messages (id, conversation_id, organization_id, role, content, metadata, created_at) VALUES
+  ('cccccccc-0000-4000-8000-000000000001', 'wake', 'org_0353', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-01'),
+  ('cccccccc-0000-4000-8000-000000000002', 'wake', 'org_0353', 'user', 'Und?', NULL, '2026-12-02'),
+  ('cccccccc-0000-4000-8000-000000000003', 'canvas', 'org_0353', 'user', 'Was steht hier?', NULL, '2026-12-01'),
+  ('cccccccc-0000-4000-8000-000000000004', 'canvas', 'org_0353', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-02');
 CREATE TABLE activity_0353 AS SELECT id, updated_at FROM conversations;
 SQL
 apply_in sb_0353 0353_conversation_started_by_agent.sql

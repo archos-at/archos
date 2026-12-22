@@ -9,7 +9,7 @@ import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { MainLayout } from '@/features/layout/components/MainLayout'
 import { useChatStore } from '@/features/chat/store'
 import { useLayoutStore } from '@/features/layout/store'
-import { markConversationOnServer } from '@/features/chat/lib/conversation-on-server'
+import { markConversationOnServer } from '@/features/chat/conversation-on-server'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
 
 // The whole chat surface (rail, thread or welcome, composer, privacy line) around

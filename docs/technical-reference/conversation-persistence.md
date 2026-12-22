@@ -137,7 +137,7 @@ server:
   empty server list clears it only for a session that is still empty, which is
   the server confirming it has no messages.
 - It never asks for a chat this tab opened (`wasMintedHere`,
-  `features/chat/lib/conversation-on-server.ts`) while that chat has no message
+  `features/chat/conversation-on-server.ts`) while that chat has no message
   and no awaiting mark: the first keystroke, an `@` or an attachment opens it,
   and the server cannot hold a message this tab lacks. Asking marked the thread
   `loading` once the draft's id reached the URL, and the empty chat flipped to a
@@ -205,7 +205,7 @@ The `_appendMessage()` method (`features/chat/stores/conversation-persistence.ts
 
 ## Lazy conversation creation
 
-The conversation DB row is created lazily, on the first message append, so an empty chat creates no database row. Until then the id exists only in this page: `features/chat/lib/conversation-on-server.ts` records the ids the page minted until their create succeeds, and the reads that would otherwise 404 (`useSharedThread`'s access read, the header's sharing read) wait for it. Any id the page did not mint (the server list, a shared link, an inbox item) is read at once.
+The conversation DB row is created lazily, on the first message append, so an empty chat creates no database row. Until then the id exists only in this page: `features/chat/conversation-on-server.ts` records the ids the page minted until their create succeeds, and the reads that would otherwise 404 (`useSharedThread`'s access read, the header's sharing read) wait for it. Any id the page did not mint (the server list, a shared link, an inbox item) is read at once.
 
 ## localStorage persistence
 

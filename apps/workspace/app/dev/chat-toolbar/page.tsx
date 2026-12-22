@@ -11,7 +11,7 @@ import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
-import { markConversationMinted, markConversationOnServer } from '@/features/chat/lib/conversation-on-server'
+import { markConversationMinted, markConversationOnServer } from '@/features/chat/conversation-on-server'
 import type { ResourceAccessEntry, ResourceSharingState } from '@/lib/sharing/types'
 
 const config: AppConfig = {

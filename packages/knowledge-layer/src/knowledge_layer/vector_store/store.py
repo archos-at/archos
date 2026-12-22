@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import logging
 import threading
 import time
@@ -51,6 +52,7 @@ DELETE_BATCH = 1024
 BM25_LENGTH_TTL_SECONDS = 300.0
 
 RETRY_BACKOFF_SECONDS = (0.2, 0.8, 2.0)
+READ_RETRY_BACKOFF_SECONDS = (0.2, 0.8)
 
 
 def _transient(error: BaseException) -> bool:
@@ -61,20 +63,56 @@ def _transient(error: BaseException) -> bool:
     return isinstance(error, (httpx.TransportError, ConnectionError, TimeoutError))
 
 
+def _dropped_connection(error: BaseException) -> bool:
+    source = error.source if isinstance(error, ResponseHandlingException) else error
+    return isinstance(source, (httpx.NetworkError, httpx.RemoteProtocolError))
+
+
 def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def with_retry[T](label: str, work: Callable[[], T]) -> T:
-    for pause in RETRY_BACKOFF_SECONDS:
+def with_retry[T](
+    label: str,
+    work: Callable[[], T],
+    *,
+    backoff: Sequence[float] = RETRY_BACKOFF_SECONDS,
+    retries: Callable[[BaseException], bool] = _transient,
+) -> T:
+    for pause in backoff:
         try:
             return work()
         except Exception as error:
-            if not _transient(error):
+            if not retries(error):
                 raise
             logger.warning("Qdrant %s failed transiently (%s); retrying in %.1f s", label, error, pause)
             _sleep(pause)
     return work()
+
+
+def _reading_again(method: str) -> Callable[..., Any]:
+    ask = getattr(QdrantClient, method)
+
+    @functools.wraps(ask)
+    def asked(self: QdrantClient, *args: Any, **kwargs: Any) -> Any:
+        return with_retry(
+            method,
+            lambda: ask(self, *args, **kwargs),
+            backoff=READ_RETRY_BACKOFF_SECONDS,
+            retries=_dropped_connection,
+        )
+
+    return asked
+
+
+class ReadRetryingClient(QdrantClient):
+    count = _reading_again("count")
+    scroll = _reading_again("scroll")
+    facet = _reading_again("facet")
+    query_points = _reading_again("query_points")
+    get_aliases = _reading_again("get_aliases")
+    get_collection = _reading_again("get_collection")
+    collection_exists = _reading_again("collection_exists")
 
 
 def bm25(text: str, length: Mapping[str, float] | None = None) -> models.Document:
@@ -354,7 +392,7 @@ _store_lock = threading.Lock()
 
 
 def make_client() -> QdrantClient:
-    return QdrantClient(
+    return ReadRetryingClient(
         url=qdrant_url(),
         api_key=qdrant_api_key(),
         timeout=REQUEST_TIMEOUT_SECONDS,

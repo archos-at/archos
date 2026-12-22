@@ -4,7 +4,7 @@ import type { SessionsSlice } from './sessions-store'
 import type { CardInteractions } from '@/features/cards/card-decision'
 import type { MessageStages } from '@/lib/conversations/message-stages'
 import { encodeCitations } from '../lib/citations'
-import { markConversationOnServer } from '../lib/conversation-on-server'
+import { markConversationOnServer } from '../conversation-on-server'
 import { recordCreateFailed, recordCreateStarted, recordCreatedTemporary } from '../lib/temporary-created'
 import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
 

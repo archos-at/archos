@@ -6,7 +6,7 @@ import { FALLBACK_POLL_MS, UploadOrchestrator } from './orchestrator'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 import { getStoreTranslator } from '@/i18n/store-translator'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { markConversationMinted } from '@/features/chat/lib/conversation-on-server'
+import { markConversationMinted } from '@/features/chat/conversation-on-server'
 import type { TrackedFile } from './types'
 
 const mockToast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }))
