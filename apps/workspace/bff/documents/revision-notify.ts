@@ -2,9 +2,9 @@ import 'server-only'
 import { markParticipants } from '@/lib/annotations/attention'
 import {
   comparedFacts,
-  insertRevisionChanges,
   planRevisionChanges,
   planRevisionTold,
+  queueRevisionChanges,
   tellOf,
   type RevisionChangesJob,
   type RevisionFound,
@@ -176,7 +176,7 @@ function claimWithChanges(
   return withTenant({ organizationId: claim.organizationId }, () =>
     getDb().transaction(async (tx) => {
       if (!(await claimRevisionAnnouncement(claim, tx))) return false
-      if (changes) await insertRevisionChanges(changes, tx)
+      if (changes) await queueRevisionChanges(changes, tx)
       if (told) await insertJobIfAbsent(told, tx)
       return true
     })

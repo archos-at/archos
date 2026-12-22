@@ -52,7 +52,7 @@ export const foldersOperations = [
     summary: 'List a project’s folders',
     description:
       "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and " +
-      "the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. " +
+      "the person's own access, plus `rootAccess`. `counts: true` (project folders only) adds each folder's `documentCount` and `rootDocumentCount`. " +
       'Folder ids feed folder-change and `folderId` of document-list.',
     method: 'GET',
     path: '/api/projects/[id]/folders',

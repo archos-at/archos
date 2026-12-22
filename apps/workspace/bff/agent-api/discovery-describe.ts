@@ -108,7 +108,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         domain: op.domain,
         summary: op.summary,
         description: flatWords(descriptionOf(op, values)),
-        annotations: annotationsOf(op),
+        annotations: annotationsOf(op, values),
         ...(when ? { destructiveWhen: when } : {}),
         sensitivity: null,
         discriminator: op.discriminator,

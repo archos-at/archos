@@ -240,7 +240,7 @@ describe('search-operations for the requests agents typed', () => {
       expect(operations.map((op) => op.name)).toEqual(['document-look', 'annotation-create'])
     })
 
-    it.each(['Dokument verschieben', 'move a document to another folder', 'list the windows of the building model', 'Plan ansehen', 'delete the plan'])(
+    it.each(['Dokument verschieben', 'move a document to another folder', 'list the windows of the building model', 'Plan ansehen', 'delete the plan', 'delete the annotation on the door in the floor plan', 'resolve annotation wall section drawing', 'remove window schedule drawing from folder'])(
       'does not read it into %s',
       (query) => expect(asksToEditADrawing(query)).toBe(false),
     )
