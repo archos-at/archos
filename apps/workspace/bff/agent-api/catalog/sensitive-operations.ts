@@ -96,6 +96,7 @@ export const controlChange = mergeOperations({
     'project-upload-screening': route(CONTROL_CHANGE['project-upload-screening']),
     'confidential-release': route(CONTROL_CHANGE['confidential-release']),
     'deleted-folder-content': route(CONTROL_CHANGE['deleted-folder-content']),
+    'model-sharing': route(CONTROL_CHANGE['model-sharing']),
     'download-log-retention': route(CONTROL_CHANGE['download-log-retention']),
     'web-search': route(CONTROL_CHANGE['web-search']),
   },

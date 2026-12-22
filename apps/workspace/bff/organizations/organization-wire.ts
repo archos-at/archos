@@ -39,6 +39,8 @@ export const usageQuerySchema = z.object({
   projectId: z.string().optional(),
 })
 
+export const modelSharingSchema = z.object({ on: z.boolean() })
+
 export const confidentialReleaseSchema = z.object({
   forbidden: z.boolean(),
 })

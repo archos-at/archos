@@ -9,6 +9,7 @@ import { OFFICE_TIME_ZONE } from '@/lib/format'
 import { FIRE_TASK_DEFINITION, type FireTaskDefinitionInput } from './scheduled-runs'
 import * as sweeps from './sweeps'
 import { sweepCadCalls } from '@/lib/cad/sweep'
+import { sweepCadStates } from '@/lib/cad/states/state-sweep'
 
 // Engine v0.114.2, 2026-11-11: crons honour a `CRON_TZ=<IANA zone> ` prefix (orchestrator.integration.spec.ts).
 const FIRES_PER_ORGANIZATION = 5
@@ -94,6 +95,14 @@ const SWEEPS: SweepSpec[] = [
       'lists the people of every organization whose call to their CAD program nobody finished; each is released as that ' +
       'person: the change it carried is settled and the exported model it holds is deleted',
     run: () => sweepCadCalls(),
+  },
+  {
+    name: 'cad-state-sweep',
+    cron: '29 * * * *',
+    reason:
+      'lists the projects of every organization that hold states of a CAD model; each is thinned inside its own organization: ' +
+      'old versions nobody tied anything to, then the elements no state names any more',
+    run: () => sweepCadStates(),
   },
   {
     name: 'folder-placement-sweep',

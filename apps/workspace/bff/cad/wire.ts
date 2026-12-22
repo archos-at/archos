@@ -37,7 +37,7 @@ export const UNLICENSED_MESSAGE =
 const text = (max: number) => z.string().trim().min(1).max(max)
 const guid = z.guid()
 const ifcGlobalId = z.string().regex(/^[0-9A-Za-z_$]{22}$/)
-const projectKey = z.string().regex(/^[0-9a-f]{64}$/)
+export const projectKey = z.string().regex(/^[0-9a-f]{64}$/)
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()])
 export const cadSettableSchema = z.union([z.string().max(4000), z.number(), z.boolean(), z.array(z.string().max(400)).max(100)])
 
@@ -88,6 +88,7 @@ export const cadInstanceSchema = z.object({
   modelRevision: z.string().max(200).nullable(),
   selection: cadSelectionSchema.nullable(),
   waiting: z.enum(CAD_WAITING).nullable().default(null),
+  stateHash: projectKey.nullable().default(null),
 })
 export type CadInstanceReport = z.infer<typeof cadInstanceSchema>
 
@@ -465,6 +466,7 @@ export type CadCallPurpose =
       modelRevision: string | null
       fileName: string
       folderId: string | null
+      modelId: string
     }
 
 export const cadPublishInputSchema = z.strictObject({
@@ -520,11 +522,6 @@ export interface CadConnectionView {
   devices: CadDeviceView[]
   models: CadModelView[]
 }
-
-export const cadCodeSchema = z.object({ code: z.string(), expiresAt: z.string() })
-export type CadCode = z.infer<typeof cadCodeSchema>
-
-export const cadLinkSchema = z.strictObject({ projectKey: projectKey.describe('The open model’s key, from the project’s CAD view.') })
 
 export interface CadProjectView {
   models: CadModelView[]
@@ -589,13 +586,14 @@ export const cadReadInputSchema = z.discriminatedUnion('view', [
   cadCommandInputSchema.extend({ view: z.literal('command'), ...model }),
   cadCallInputSchema.extend({ view: z.literal('call'), ...model }),
   cadDrawingInputSchema.extend({ view: z.literal('drawing'), ...model }),
-  z.strictObject({ view: z.literal('status') }),
+  z.strictObject({ view: z.enum(['status', 'models']) }),
+  z.strictObject({ view: z.literal('states'), modelId: guid.describe('A model from `view: models`.') }),
   z.strictObject({ view: z.literal('change'), changeId: guid.describe('A change from cad-change `act: preview`.') }),
   z.strictObject({ view: z.literal('shown'), answerId: guid.describe('An earlier answer that showed elements.') }),
   z.strictObject({ view: z.literal('work'), callId: guid.describe('The `callId` a check or a filing still running answered with.') }),
 ])
 type CadRead = z.output<typeof cadReadInputSchema>
-export type CadModelRead = Exclude<CadRead, { view: 'status' | 'change' | 'shown' | 'work' }>
+export type CadModelRead = Exclude<CadRead, { view: 'status' | 'models' | 'states' | 'change' | 'shown' | 'work' }>
 export type CadReadInput = z.input<typeof cadReadInputSchema>
 
 export const cadChangeRequestSchema = cadChangeProposalSchema.safeExtend(model)

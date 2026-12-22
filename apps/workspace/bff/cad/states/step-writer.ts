@@ -1,3 +1,4 @@
+import { NOT_CARRIED, notCarriedOption } from '@/lib/bim/not-carried'
 import { createHash } from 'node:crypto'
 
 const IFC_ID_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$'
@@ -61,7 +62,7 @@ export class StepWriter {
       [
         'ISO-10303-21;',
         'HEADER;',
-        "FILE_DESCRIPTION(('ViewDefinition [ReferenceView_V1.2]'),'2;1');",
+        `FILE_DESCRIPTION((${['ViewDefinition [ReferenceView_V1.2]', notCarriedOption(NOT_CARRIED)].map(text).join(',')}),'2;1');`,
         `FILE_NAME(${text(header.name)},'${stamp}',(''),(''),${text(header.by)},${text(header.by)},'');`,
         "FILE_SCHEMA(('IFC4'));",
         'ENDSEC;',

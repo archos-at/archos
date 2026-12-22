@@ -465,6 +465,7 @@ export const EXPOSURE = {
   'cad-change#publish': OFFERED,
   'cad-change#link': OFFERED,
   'cad-change#unlink': OFFERED,
+  'cad-change#sharing': OFFERED,
   'document-upload#diagram': OFFERED,
 
   'organization-secret-change#audit-portal-link': withheld('external-service', 'a link into the identity provider’s audit-log portal, not the office’s workspace'),
@@ -472,6 +473,8 @@ export const EXPOSURE = {
   'organization-change#budget-remove': withheld('product-config', 'spend limits on the agent itself; product configuration'),
   'organization-change#budget-set': withheld('product-config', 'spend limits on the agent itself; product configuration'),
   'organization-settings-get#confidential-release': withheld('product-config', 'whether a member may release a confidential draft; a policy a person sets'),
+  'organization-settings-get#model-sharing': withheld('product-config', 'whether open CAD models share their state; a privacy policy a person sets'),
+  'control-change#model-sharing': withheld('product-config', 'whether open CAD models share their state; a privacy policy a person sets'),
   'control-change#confidential-release': withheld('product-config', 'whether a member may release a confidential draft; a policy a person sets'),
   'organization-settings-get#deleted-folder-content': withheld('product-config', 'what the agent keeps of a purged folder; a retention policy a person sets'),
   'control-change#deleted-folder-content': withheld('product-config', 'what the agent keeps of a purged folder; a retention policy a person sets'),

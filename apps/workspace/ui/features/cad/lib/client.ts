@@ -1,13 +1,13 @@
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { cadEventSchema, type CadEvent } from '@/lib/cad/live-events'
 import type {
-  CadCode,
   CadConnectionView,
   CadErrorCode,
   CadShowRequest,
   CadShownView,
   CadWorkView,
 } from '@/lib/cad/wire'
+import type { CadCode } from '@/lib/cad/link-wire'
 import type { ChangeOnCard, Closed } from './change-decision'
 
 export interface CadShown {

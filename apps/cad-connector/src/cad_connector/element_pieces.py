@@ -1,12 +1,12 @@
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from hashlib import sha256
 from itertools import pairwise
 from typing import Any
 
 from cad_connector.archicad_port import canonical
 from cad_connector.attribute_names import COMPOSITE_KEY, LAYER_KEY
 from cad_connector.property_catalogue import Property
+from cad_connector.state_wire import hash_of
 from cad_connector.wire import ElementRow
 
 FORMAT = 1
@@ -55,7 +55,7 @@ def piece_of(row: ElementRow, facts: Mapping[str, Mapping], office: Sequence[Pro
 
 
 def content_hash(piece: Mapping) -> str:
-    return sha256(canonical(piece).encode()).hexdigest()
+    return hash_of(canonical(piece))
 
 
 def _whole(value: float) -> int:

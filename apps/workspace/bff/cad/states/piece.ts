@@ -53,8 +53,11 @@ export const cadStateFrame = z.strictObject({
 })
 export type CadStateFrame = z.output<typeof cadStateFrame>
 
-/** The whole model at one moment: which piece each element is, by content. */
 export const cadStateList = z.record(guid, contentHash).refine((list) => Object.keys(list).length <= MOST_ELEMENTS, {
   error: `A state holds at most ${MOST_ELEMENTS} elements.`,
 })
 export type CadStateList = z.output<typeof cadStateList>
+
+/** What made a state worth keeping. `opened`: found on opening, before anyone changed anything. */
+export const CAD_STATE_OCCASIONS = ['opened', 'change', 'saved', 'calm', 'closing'] as const
+export type CadStateOccasion = (typeof CAD_STATE_OCCASIONS)[number]

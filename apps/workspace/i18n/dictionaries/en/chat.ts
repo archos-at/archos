@@ -1421,6 +1421,7 @@ export const chat = {
         openModelShow: { doing: 'Highlights elements in Archicad', done: 'Elements highlighted in Archicad', name: 'Show elements in Archicad' },
         openModelFile: { doing: 'Files the open model as IFC', done: 'Open model filed as IFC', name: 'File the open model as IFC' },
         openModelLink: { doing: 'Links the open model to the project', done: 'Model linked', name: 'Link the model to the project' },
+        openModelSharing: { doing: 'Changes whether the model is shared', done: 'Sharing of the model changed', name: 'Pause or resume sharing the model' },
         openModelUnlink: { doing: 'Unlinks the model from the project', done: 'Model unlinked', name: 'Unlink the model from the project' },
         viewpointRead: { doing: 'Looks at a mark’s view in the model', done: 'View looked at', name: 'Look at a mark’s view' },
         bimCheckConfirm: { doing: 'Confirms an OIB rule', done: 'OIB rule confirmed', name: 'Confirm an OIB rule' },

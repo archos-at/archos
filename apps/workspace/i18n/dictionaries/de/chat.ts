@@ -1431,6 +1431,7 @@ export const chat: typeof en.chat = {
         openModelShow: { doing: 'Hebt Elemente in Archicad hervor', done: 'Elemente in Archicad hervorgehoben', name: 'Bauteile in Archicad zeigen' },
         openModelFile: { doing: 'Legt das offene Modell als IFC ab', done: 'Offenes Modell als IFC abgelegt', name: 'Offenes Modell als IFC ablegen' },
         openModelLink: { doing: 'Ordnet das offene Modell dem Projekt zu', done: 'Modell zugeordnet', name: 'Modell dem Projekt zuordnen' },
+        openModelSharing: { doing: 'Ändert, ob das Modell geteilt wird', done: 'Teilen des Modells geändert', name: 'Teilen des Modells anhalten oder fortsetzen' },
         openModelUnlink: { doing: 'Löst das Modell vom Projekt', done: 'Modell vom Projekt gelöst', name: 'Modell vom Projekt lösen' },
         viewpointRead: { doing: 'Sieht die Ansicht einer Anmerkung im Modell an', done: 'Ansicht angesehen', name: 'Ansicht ansehen' },
         bimCheckConfirm: { doing: 'Bestätigt eine OIB-Regel', done: 'OIB-Regel bestätigt', name: 'OIB-Regel bestätigen' },
