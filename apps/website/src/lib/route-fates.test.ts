@@ -31,7 +31,7 @@ describe('route fates', () => {
   test('every 301 lands on a page that exists (or one other work is adding)', () => {
     for (const [from, to] of ROUTE_FATES) {
       if (to === 'gone') continue;
-      expect({ from, ok: live.has(to) || PENDING_TARGETS.has(to) }).toEqual({ from, ok: true });
+      expect({ from, ok: live.has(to.split('#')[0]) || PENDING_TARGETS.has(to) }).toEqual({ from, ok: true });
     }
   });
 
@@ -58,8 +58,9 @@ describe('route fates', () => {
     expect(fate('/vergleich/ris-und-google/')).toEqual({ status: 301, location: ROUTES.buildingLaw.de });
     expect(fate('/en/comparisons/chatgpt/')).toEqual({ status: 301, location: ROUTES.firms.en });
     expect(fate('/anwendungen/bueroarchiv/')).toEqual({ status: 301, location: ROUTES.home.de });
-    expect(fate('/glossar/gebaeudeklasse/')).toEqual({ status: 301, location: ROUTES.buildingLaw.de });
-    expect(fate('/en/building-law/tirol/')).toEqual({ status: 301, location: ROUTES.buildingLaw.en });
+    expect(fate('/glossar/gebaeudeklasse/')).toEqual({ status: 301, location: ROUTES.buildingClass.de });
+    expect(fate('/glossar/fluchtniveau/')).toEqual({ status: 301, location: `${ROUTES.buildingClass.de}#fluchtniveau` });
+    expect(fate('/en/building-law/tirol/')).toEqual({ status: 301, location: `${ROUTES.guidelineEditions.en}#tirol` });
     expect(fate('/fuer/architekturbueros/')).toEqual({ status: 301, location: ROUTES.firms.de });
     expect(fate('/neu/')).toEqual({ status: 301, location: '/changelog/' });
     expect(fate('/rechenweg/')).toEqual({ status: 410 });

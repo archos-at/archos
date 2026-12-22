@@ -9,6 +9,13 @@ const de = {
   homeLabel: '{name} – Startseite',
   switchLanguage: 'Sprache wechseln',
   navPlatform: 'Plattform',
+  navBuildingModel: 'KI im Modell',
+  navBuildingLaw: 'Baurecht',
+  navBuildingLawSearch: 'Baurecht durchsuchen',
+  navRevisions: 'Planstände',
+  navFirms: 'Für Architekturbüros',
+  navBuildingClass: 'Gebäudeklassen',
+  navGuidelineEditions: 'OIB-Richtlinien je Bundesland',
   navSecurity: 'Datensicherheit',
   navBlog: 'Blog',
   changelog: 'Neuerungen',
@@ -70,6 +77,13 @@ const en: UiCopy = {
   homeLabel: '{name} – Home page',
   switchLanguage: 'Switch language',
   navPlatform: 'Platform',
+  navBuildingModel: 'AI in the model',
+  navBuildingLaw: 'Building law',
+  navBuildingLawSearch: 'Search building law',
+  navRevisions: 'Plan revisions',
+  navFirms: 'For architecture firms',
+  navBuildingClass: 'Building classes',
+  navGuidelineEditions: 'OIB guidelines by state',
   navSecurity: 'Data security',
   navBlog: 'Blog',
   changelog: 'What’s new',
@@ -129,6 +143,4 @@ export function t(locale: Locale): UiCopy {
 
 export const localeCodes: Record<Locale, string> = { de: 'DE', en: 'EN' };
 
-export function format(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (token, key: string) => (key in values ? String(values[key]) : token));
-}
+export { format } from './format';

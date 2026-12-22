@@ -5,8 +5,8 @@
      the hero      on load, once: the headline's words rise out of their line and the hero image
                    is uncovered from its top edge, settling from a touch larger. The one entrance
                    of the page, and it plays before the reader has started reading.
-     unveil        the one drawing below the hero (the floor plan, data-reveal="unveil") is
-                   uncovered from its top edge, the way a sheet is pulled off a drawing.
+     unveil        a drawing below the hero (data-reveal="unveil") is uncovered from its top edge,
+                   the way a sheet is pulled off it; lines that run through checks, from the left.
      draw          the timeline's line is drawn step by step: the steps follow each other.
      arrive        a section's intro, tiles, logos, a quote, the steps' text and a band's text
                    fade up by --travel-sm, once, in reading order.

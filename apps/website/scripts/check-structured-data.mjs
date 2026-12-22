@@ -35,7 +35,7 @@ const POSTS = postPaths()
 
 /** Required fields per type. A value that is an empty string or array counts as missing. */
 const REQUIRED = {
-  Organization: ['@id', 'name', 'url', 'logo'],
+  Organization: ['@id', 'name', 'url', 'logo', 'description', 'founder'],
   WebSite: ['@id', 'name', 'url', 'publisher'],
   SoftwareApplication: ['name', 'description', 'applicationCategory', 'operatingSystem', 'publisher'],
   BreadcrumbList: ['itemListElement'],
@@ -44,6 +44,11 @@ const REQUIRED = {
   Question: ['name', 'acceptedAnswer'],
   Answer: ['text'],
   BlogPosting: ['headline', 'datePublished', 'author', 'publisher', 'image', 'mainEntityOfPage'],
+  WebApplication: ['name', 'description', 'url', 'publisher'],
+  DefinedTermSet: ['url', 'hasDefinedTerm'],
+  DefinedTerm: ['@id', 'name', 'description'],
+  Dataset: ['name', 'description', 'url', 'creator', 'dateModified', 'distribution'],
+  Person: ['name'],
   PostalAddress: ['streetAddress', 'postalCode', 'addressLocality', 'addressCountry'],
 }
 

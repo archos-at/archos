@@ -57,7 +57,7 @@ const de = {
   faq: [
     {
       q: 'Welche OIB-Richtlinien gelten in meinem Bundesland?',
-      a: 'Das legt jedes Bundesland in seinen bautechnischen Vorschriften fest, zu seinem eigenen Zeitpunkt. Eine Übersicht veröffentlicht das Österreichische Institut für Bautechnik auf oib.or.at. {name} leitet beim Einrichten Ihres Projekts ab, welche Richtlinien dafür gelten.',
+      a: 'Das legt jedes Bundesland in seinen bautechnischen Vorschriften fest, zu seinem eigenen Zeitpunkt. Welche Ausgabe wo gilt, steht mit Datum und Bestimmung auf unserer Seite „OIB-Richtlinien je Bundesland“. {name} leitet beim Einrichten Ihres Projekts ab, welche Richtlinien dafür gelten.',
     },
     {
       q: 'Was ist der Unterschied zwischen Gebäudeklasse und Bauklasse?',
@@ -139,7 +139,7 @@ const en: typeof de = {
   faq: [
     {
       q: 'Which OIB guidelines apply in my state?',
-      a: 'Each Austrian state sets this in its technical building regulations, at its own time. The Austrian Institute of Construction Engineering publishes an overview on oib.or.at. When your project is set up, {name} derives which guidelines apply to it.',
+      a: 'Each Austrian state sets this in its technical building regulations, at its own time. Our page “OIB guidelines by state” lists which edition applies where, with date and provision. When your project is set up, {name} derives which guidelines apply to it.',
     },
     {
       q: 'What is the difference between building class and Bauklasse?',

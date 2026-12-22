@@ -348,6 +348,9 @@ site:
   - 'apps/workspace/shared/document-design/**'
   # src/i18n/public-site.test.ts holds the route table to the pages text outside the site links to.
   - 'contracts/public-site.json'
+  # building-class.test.ts holds the page's class to the one the workspace derives.
+  - 'apps/workspace/bff/base-knowledge/rulesets/decision-table.ts'
+  - 'apps/workspace/bff/base-knowledge/rulesets/expression.ts'
   # The brand rules the website's `bun run check` and `task website:verify` run.
   - 'ci/checks/check_brand_rules.mjs'
   - 'ci/checks/check_brand_rules.test.mjs'

@@ -1,0 +1,62 @@
+---
+import shapes from '../data/territory-shapes.json';
+import { mergedPeriods, TERRITORIES } from '../lib/guideline-editions';
+
+interface Props {
+  id: string;
+  guideline: string;
+  date: string;
+  label: string;
+  names: Record<string, string>;
+}
+
+const { id, guideline, date, label, names } = Astro.props;
+const outline = shapes.territories as Record<string, { path: string; label: number[] }>;
+const current = (from: string, to: string | null) => from <= date && (to === null || date < to);
+---
+
+<svg class="edition-map" viewBox={`-2 -2 ${shapes.width + 4} ${shapes.height + 4}`} role="img" aria-label={label}>
+  <defs>
+    <pattern id={`${id}-2015-03`} width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect class="edition-paper" width="7" height="7" />
+      <path class="edition-ink" d="M0 0L7 7M7 0L0 7" />
+    </pattern>
+    <pattern id={`${id}-2019-04`} width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect class="edition-paper" width="7" height="7" />
+      <path class="edition-ink" d="M-1 1L1 -1M0 7L7 0M6 8L8 6" />
+    </pattern>
+    <pattern id={`${id}-2023-05`} width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect class="edition-paper" width="3" height="3" />
+      <path class="edition-ink" d="M0 1.5H3" />
+    </pattern>
+  </defs>
+  {TERRITORIES.map((territory) => {
+    const { path } = outline[territory.slug];
+    return (
+      <g>
+        <path class="edition-unknown" d={path} />
+        {mergedPeriods(territory, guideline).map((period) => (
+          <path
+            d={path}
+            class:list={['edition-area', period.edition === '2025-09' && 'edition-solid']}
+            fill={period.edition === '2025-09' ? undefined : `url(#${id}-${period.edition})`}
+            data-from={period.validFrom}
+            data-to={period.validTo}
+            {...{ hidden: !current(period.validFrom, period.validTo) }}
+          />
+        ))}
+        <title>{names[territory.slug]}</title>
+      </g>
+    );
+  })}
+</svg>
+
+<style>
+  .edition-map :global([hidden]) { display: none; }
+  .edition-map { display: block; width: 100%; height: auto; }
+  .edition-map :global(path) { stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+  .edition-map .edition-ink { stroke-width: 0.8; fill: none; }
+  .edition-paper { fill: var(--surface); }
+  .edition-unknown { fill: var(--surface); }
+  .edition-map .edition-solid { fill: var(--ink); stroke: var(--surface); }
+</style>

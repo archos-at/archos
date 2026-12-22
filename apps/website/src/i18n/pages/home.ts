@@ -2,7 +2,7 @@ const de = {
   meta: {
     title: 'Der Workspace für Architekturbüros',
     description:
-      'Projektwissen, Unterlagen, Pläne und Modelle in einem Workspace. {name} durchsucht Projekte, vergleicht Planstände und prüft Modelle gegen Vorgaben und Baurecht.',
+      'Projektwissen, Unterlagen, Pläne und Modelle in einem Workspace. {name} durchsucht Baurecht und Projekte, vergleicht Planstände und prüft Modelle, mit KI, der ein Büro vertrauen kann.',
   },
   hero: {
     title: 'Der Workspace für Architekturbüros.',
@@ -33,6 +33,11 @@ const de = {
         alt: '{name}-Modellprüfung: 3D-Modell mit markiertem Modul, daneben Geschoße und Prüfergebnis',
       },
     ],
+  },
+  frontier: {
+    title: 'Ein Modell ändern kann bald jede KI.\nWir bauen den\u00a0Weg,\nihr zu vertrauen.',
+    text: '{name} prüft nach jedem Schritt Baurecht, Geometrie und Ihren Bürostandard und korrigiert sich, bevor Sie die Änderung sehen.',
+    link: 'Wie Vertrauen entsteht',
   },
   knowledge: {
     title: 'Das Wissen Ihres Büros\nwird nutzbar.',
@@ -83,7 +88,7 @@ const de = {
       },
       {
         when: 'Als Nächstes',
-        text: '{name} übernimmt ganze Abläufe. Neue Planstände werden automatisch auf Risiken, Anforderungen und Wünsche der Bauherrschaft geprüft.',
+        text: '{name} arbeitet im Modell. Jede Änderung ist geprüft, bevor Sie sie sehen. Neue Planstände werden automatisch auf Risiken, Anforderungen und Wünsche der Bauherrschaft geprüft.',
       },
       {
         when: 'Langfristig',
@@ -133,7 +138,7 @@ const en: typeof de = {
   meta: {
     title: 'The workspace for architecture firms',
     description:
-      'Project knowledge, documents, plans and models in one workspace. {name} searches projects, compares plan revisions and checks models against requirements and building law.',
+      'Project knowledge, documents, plans and models in one workspace. {name} searches building law and projects, compares plan revisions and checks models, with AI an office can trust.',
   },
   hero: {
     title: 'The workspace for architecture firms.',
@@ -164,6 +169,11 @@ const en: typeof de = {
         alt: '{name} model check: 3D model with a marked module, beside it the storeys and the check result',
       },
     ],
+  },
+  frontier: {
+    title: 'Soon any AI can change a model.\nWe are building\nthe way to trust it.',
+    text: '{name} checks building law, geometry and your office standard after every step and corrects itself before you see the change.',
+    link: 'How trust is built',
   },
   knowledge: {
     title: 'The knowledge of your office\nbecomes usable.',
@@ -214,7 +224,7 @@ const en: typeof de = {
       },
       {
         when: 'Next',
-        text: '{name} takes over entire workflows. Every new plan revision is checked automatically against risks, requirements and the client’s wishes.',
+        text: '{name} works in the model. Every change is checked before you see it. Every new plan revision is checked automatically against risks, requirements and the client’s wishes.',
       },
       {
         when: 'Long term',

@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/Button.astro';
+import CheckFlow from '../components/CheckFlow.astro';
 import DuoCards, { type DuoItem } from '../components/DuoCards.astro';
 import FeatureTiles from '../components/FeatureTiles.astro';
 import Gallery from '../components/Gallery.astro';
@@ -10,9 +11,11 @@ import LogoRow from '../components/LogoRow.astro';
 import Quote from '../components/Quote.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TeamRow from '../components/TeamRow.astro';
+import TextLink from '../components/TextLink.astro';
 import Timeline from '../components/Timeline.astro';
 import Video from '../components/Video.astro';
 import { navigation } from '../i18n/nav';
+import buildingModel from '../i18n/pages/building-model';
 import copy from '../i18n/pages/home';
 import { localePath, type Locale } from '../i18n/paths';
 import identity from '../lib/identity';
@@ -28,6 +31,7 @@ interface Props {
 
 const { locale } = Astro.props;
 const c = withName(copy[locale]);
+const { flow } = withName(buildingModel[locale]);
 const nav = navigation(locale);
 const site = Astro.site ?? new URL(`https://${identity.domain}`);
 const product = softwareApplication(site, locale, c.meta.description, localePath('home', locale));
@@ -107,6 +111,16 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
     </div>
   </section>
 
+  <section class="ui-section home-frontier">
+    <div class="ui-container">
+      <SectionIntro size="display" align="center" title={c.frontier.title} text={c.frontier.text} />
+    </div>
+    <CheckFlow words={flow} />
+    <p class="ui-container body">
+      <TextLink href={localePath('buildingModel', locale)} arrow cta="home_frontier" ctaLabel="building_model">{c.frontier.link}</TextLink>
+    </p>
+  </section>
+
   <section class="ui-container ui-section">
     <SectionIntro title={c.built.title} />
     <Image
@@ -164,3 +178,8 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .home-frontier { display: grid; gap: var(--space-12); }
+  .home-frontier > p { margin-block: 0; text-align: center; }
+</style>

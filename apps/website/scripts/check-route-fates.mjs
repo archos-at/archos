@@ -68,6 +68,16 @@ async function statusOf(path) {
   return targetStatus.get(path)
 }
 
+const pageAnchors = new Map()
+
+async function anchorsOf(path) {
+  if (!pageAnchors.has(path)) {
+    const html = await (await fetch(`${base}${path}`)).text()
+    pageAnchors.set(path, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1])))
+  }
+  return pageAnchors.get(path)
+}
+
 async function expect(path, fate) {
   checked += 1
   const response = await fetch(`${base}${path}`, { redirect: 'manual' })
@@ -80,11 +90,15 @@ async function expect(path, fate) {
     return
   }
   const location = response.headers.get('location')
-  const target = location && new URL(location, base).pathname
+  const address = location && new URL(location, base)
+  const target = address && address.pathname + address.hash
   if (response.status !== 301) return problems.push(`${path}: ${response.status}, expected 301 to ${fate}`)
   if (target !== fate) return problems.push(`${path}: 301 to ${target}, expected ${fate}`)
-  const status = await statusOf(target)
-  if (status === 200) return
+  const status = await statusOf(address.pathname)
+  if (status === 200) {
+    if (address.hash && !(await anchorsOf(address.pathname)).has(address.hash.slice(1))) problems.push(`${path}: ${target} names a part the page does not have`)
+    return
+  }
   if (status === 404 && PENDING_TARGETS.has(target)) return pending.add(target)
   problems.push(`${path}: target ${target} answers ${status}, expected 200 (one hop)`)
 }
