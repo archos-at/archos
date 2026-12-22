@@ -11,10 +11,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-_spec = importlib.util.spec_from_file_location("reuse_green_run", Path(__file__).with_name("reuse_green_run.py"))
+_spec = importlib.util.spec_from_file_location("github_api", Path(__file__).with_name("github_api.py"))
 assert _spec is not None and _spec.loader is not None
-reuse_green_run = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(reuse_green_run)
+github_api = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(github_api)
 
 Get = Callable[[str], Any]
 IsAncestor = Callable[[str], bool]
@@ -26,7 +26,7 @@ def find(get: Get, *, repo: str, path: str, branch: str, head: str, is_ancestor:
     runs = get(f"/repos/{repo}/actions/workflows/{workflow}/runs?{query}").get("workflow_runs", [])
     for run in runs:
         sha = run.get("head_sha", "")
-        if not reuse_green_run._SHA.match(sha) or sha == head:
+        if not github_api._SHA.match(sha) or sha == head:
             continue
         if run.get("event") != "push" or run.get("conclusion") != "success":
             continue
@@ -56,8 +56,8 @@ def main() -> int:
     root = _git("rev-list", "--max-parents=0", "HEAD").splitlines()[-1]
     parents = _git("rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
     try:
-        path = reuse_green_run.workflow_path(os.environ.get("GITHUB_WORKFLOW_REF", ""), repo)
-        get = reuse_green_run.github_get(
+        path = github_api.workflow_path(os.environ.get("GITHUB_WORKFLOW_REF", ""), repo)
+        get = github_api.github_get(
             os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ.get("GITHUB_TOKEN", "")
         )
         green = find(
