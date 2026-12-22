@@ -260,9 +260,9 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           role="group"
           aria-label={t('stage.picks.count', { count: picks.size })}
           data-testid="model-picks"
-          className="absolute bottom-16 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
+          className="absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
         >
-          <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">{t('stage.picks.count', { count: picks.size })}</span>
+          <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">{narrow ? picks.size : t('stage.picks.count', { count: picks.size })}</span>
           <PillWord
             label={t('stage.selection.isolate')}
             data-attr="model-picks-isolate"
@@ -298,7 +298,7 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           role="group"
           aria-label={elementName(offered)}
           data-testid="model-element-offer"
-          className="absolute bottom-16 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
+          className="absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
         >
           <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">
             {elementName(offered)}

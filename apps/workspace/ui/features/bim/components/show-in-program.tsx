@@ -55,6 +55,7 @@ export function ShowLink({ globalIds, className }: { globalIds: readonly string[
   if (!here) return null
   return (
     <>
+      <span aria-hidden>· </span>
       <button type="button" className={className} onClick={here.press} data-attr="model-check-show-in-program">
         {here.label}
       </button>
@@ -97,7 +98,7 @@ export function ShowMark({ documentId, mark }: { documentId: string; mark: Annot
   const Icon = here.active ? X : Focus
   return (
     <>
-      <Button type="button" variant="secondary" size="sm" className="gap-1.5" data-attr="model-mark-show-in-program" onClick={here.press}>
+      <Button type="button" variant="secondary" size="sm" className="ml-auto gap-1.5" data-attr="model-mark-show-in-program" onClick={here.press}>
         <Icon className="size-3.5" aria-hidden />
         {here.label}
       </Button>

@@ -268,7 +268,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
 
               {isThreadEmpty && standing && (
                 <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 z-10 max-md:hidden"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-10 overflow-y-auto max-md:hidden"
                   style={{ height: BELOW_COMPOSER }}
                   data-testid="below-composer"
                 >
