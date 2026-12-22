@@ -25,6 +25,7 @@ KEY_LENGTH = 12
 TREE = "tree"
 STEP_FLAGS_AND_DIFF_SCANS = ("migrations", "skills", "sast")
 PARTLY_RUN_BY_A_PULL_REQUEST = ("backend", "workspace")
+LONGEST_CHAIN = 15
 RUNS_PER_BRANCH = 8
 
 Get = Callable[[str], Any]
@@ -71,7 +72,6 @@ def tier_key(tier: str, files: dict[str, str], patterns: list[str], jobs: dict[s
 
 
 def passed_before(get: Get, *, repo: str, branches: list[tuple[str, str]]) -> tuple[set[str], str]:
-    """The keys the branches' last runs recorded, and the commit the newest green one tested."""
     keys: set[str] = set()
     tested = ""
     for branch, event in branches:
@@ -98,16 +98,30 @@ def merged_branches(get: Get, *, repo: str, sha: str) -> list[str]:
     ]
 
 
+Merge = tuple[str, dict[str, str], set[str]]
+
+
+def proven_since(green: str, keys: dict[str, str], merges: list[Merge]) -> tuple[set[str], str]:
+    """The tiers each merge left alone or passed itself, and the newest commit where that holds for all."""
+    proven, reference = set(PARTLY_RUN_BY_A_PULL_REQUEST), green
+    for commit, now, passed in merges:
+        proven = {tier for tier in proven if now[tier] and (now[tier] == keys[tier] or now[tier] in passed)}
+        keys = now
+        if proven == set(PARTLY_RUN_BY_A_PULL_REQUEST):
+            reference = commit
+    return proven, reference
+
+
 def decide(
-    *, event: str, whole: bool, touched: set[str], keys: dict[str, str], passed: set[str], parent_green: bool
+    *, event: str, whole: bool, touched: set[str], keys: dict[str, str], passed: set[str], proven: set[str]
 ) -> tuple[dict[str, bool], dict[str, str]]:
     if whole:
         return dict.fromkeys(keys, True), {}
 
     def counts(tier: str) -> bool:
-        return keys.get(tier) in passed and (
-            event != "push" or parent_green or tier not in (*PARTLY_RUN_BY_A_PULL_REQUEST, TREE)
-        )
+        if event == "push" and tier in PARTLY_RUN_BY_A_PULL_REQUEST:
+            return tier in proven
+        return keys.get(tier) in passed
 
     owed = {tier: tier in touched and not counts(tier) for tier in keys}
     owed[TREE] = event != "push" or not counts(TREE)
@@ -150,17 +164,38 @@ def _workflow_at_base(base: str) -> str:
     return _git("show", f"{_git('merge-base', base, 'HEAD').strip()}:{WORKFLOW}")
 
 
-def _passed(event: str, repo: str, sha: str) -> tuple[set[str], str]:
+def _keys(commit: str) -> dict[str, str]:
+    files = _files(commit)
+    patterns = parse_filters(_git("show", f"{commit}:{FILTERS}"))
+    jobs = tier_jobs(_git("show", f"{commit}:{WORKFLOW}"), patterns)
+    recorded = [tier for tier in patterns if tier not in STEP_FLAGS_AND_DIFF_SCANS]
+    keys = {tier: tier_key(tier, files, patterns[tier], jobs[tier]) for tier in recorded}
+    return {**keys, TREE: tier_key(TREE, files, ["**"], {})}
+
+
+def _merges_since(get: Get, *, repo: str, green: str, sha: str) -> list[Merge]:
+    commits = _git("rev-list", "--first-parent", "--reverse", f"{green}..{sha}").split()
+    if len(commits) > LONGEST_CHAIN:
+        raise ValueError(f"{len(commits)} commits since the last green run")
+    merges = []
+    for commit in commits:
+        branches = [(branch, "pull_request") for branch in merged_branches(get, repo=repo, sha=commit)]
+        merges.append((commit, _keys(commit), passed_before(get, repo=repo, branches=branches)[0]))
+    return merges
+
+
+def _history(event: str, repo: str, sha: str, green: str) -> tuple[set[str], set[str], str]:
     try:
         get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ["GITHUB_TOKEN"])
         if event == "pull_request":
-            branches = [(os.environ["GITHUB_HEAD_REF"], "pull_request")]
-        else:
-            branches = [(branch, "pull_request") for branch in merged_branches(get, repo=repo, sha=sha)]
-        return passed_before(get, repo=repo, branches=branches)
+            passed, tested = passed_before(get, repo=repo, branches=[(os.environ["GITHUB_HEAD_REF"], event)])
+            return passed, set(), tested
+        merges = _merges_since(get, repo=repo, green=green, sha=sha)
+        proven, reference = proven_since(green, _keys(green), merges)
+        return set().union(*(passed for _, _, passed in merges)), proven, reference
     except Exception as error:  # noqa: BLE001 - an unread record only means a tier runs again
         print(f"::notice title=Passed tiers::lookup failed ({type(error).__name__}: {error}); nothing is skipped")
-        return set(), ""
+        return set(), set(), ""
 
 
 def main() -> int:
@@ -173,29 +208,18 @@ def main() -> int:
     before = tier_jobs(_workflow_at_base(base), filters) if base else jobs
     touched |= {tier for tier in filters if jobs[tier] != before[tier]}
     tested = _tested_commit(event, sha, env.get("HEAD_SHA", ""))
-    keys = {tier: "" for tier in filters}
-    if tested:
-        files = _files(tested)
-        patterns = parse_filters(_git("show", f"{tested}:{FILTERS}"))
-        jobs_tested = tier_jobs(_git("show", f"{tested}:{WORKFLOW}"), patterns)
-        keys |= {
-            t: tier_key(t, files, patterns[t], jobs_tested[t]) for t in patterns if t not in STEP_FLAGS_AND_DIFF_SCANS
-        }
-        keys[TREE] = tier_key(TREE, files, ["**"], {})
-    else:
-        keys[TREE] = ""
+    keys = dict.fromkeys([*filters, TREE], "") | (_keys(tested) if tested else {})
     whole = runs_whole(event, env.get("GITHUB_REF", ""))
     labelled_full = event == "pull_request" and env.get("DEPTH") == "full"
     ignore = whole or labelled_full
-    passed, last_tested = (set(), "") if ignore else _passed(event, env["GITHUB_REPOSITORY"], sha)
-    parent_green = env.get("PARENT_GREEN") == "true"
+    passed, proven, reference = (set(), set(), "") if ignore else _history(event, env["GITHUB_REPOSITORY"], sha, base)
     owed, record = decide(
         event=event,
         whole=whole,
         touched=touched,
         keys=keys,
         passed=passed,
-        parent_green=parent_green,
+        proven=proven,
     )
     gates = {tier: sorted(names) for tier, names in jobs.items()}
     gates[TREE] = sorted(set(jobs_of(workflow)) - {"changes", "ci-ok"})
@@ -204,7 +228,7 @@ def main() -> int:
         "reused": "false" if owed[TREE] else "true",
         "rls": outputs["workspace"] if event == "pull_request" else str(whole or "workspace" in touched).lower(),
         "engine": str(whole or bool(touched & {"backend", "packages"})).lower(),
-        "tested": last_tested if event == "pull_request" or parent_green else "",
+        "tested": reference,
         "record": json.dumps({key: gates[tier] for tier, key in record.items()}),
     }
     for tier in owed:

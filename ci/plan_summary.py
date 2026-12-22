@@ -38,7 +38,7 @@ def render(env: dict[str, str]) -> str:
 
     if reused:
         lines.append(
-            "**Reused.** The pull request passed on this exact tree and the parent is green, "
+            "**Reused.** The pull request passed on this exact tree, "
             "so only the whole isolation suite and the engine tests run."
         )
     else:

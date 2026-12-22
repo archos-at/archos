@@ -54,7 +54,6 @@ def main() -> int:
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     head = _git("rev-parse", "HEAD")
     root = _git("rev-list", "--max-parents=0", "HEAD").splitlines()[-1]
-    parents = _git("rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
     try:
         path = github_api.workflow_path(os.environ.get("GITHUB_WORKFLOW_REF", ""), repo)
         get = github_api.github_get(
@@ -74,7 +73,6 @@ def main() -> int:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"sha={base}\n")
             handle.write(f"found={'true' if green else 'false'}\n")
-            handle.write(f"parent-is-green={'true' if green and parents == [green] else 'false'}\n")
             handle.write("reason=" + " ".join(f"{reason}; {note}".split()) + "\n")
     return 0
 

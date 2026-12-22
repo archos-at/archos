@@ -18,11 +18,12 @@ WORKFLOW = (ROOT / tiers.WORKFLOW).read_text(encoding="utf-8")
 KEYS = {"backend": "b1", "workspace": "w1", "files": "f1", "tree": "t1"}
 EVERY_KEY = set(KEYS.values())
 REPO = "acme/grid"
+SELECTED = tiers.PARTLY_RUN_BY_A_PULL_REQUEST
 
 
-def decide(event="push", touched=("backend", "workspace", "files"), passed=EVERY_KEY, parent_green=True, whole=False):
+def decide(event="push", touched=("backend", "workspace", "files"), passed=EVERY_KEY, proven=SELECTED, whole=False):
     return tiers.decide(
-        event=event, whole=whole, touched=set(touched), keys=KEYS, passed=set(passed), parent_green=parent_green
+        event=event, whole=whole, touched=set(touched), keys=KEYS, passed=set(passed), proven=set(proven)
     )
 
 
@@ -73,15 +74,37 @@ def test_a_key_moves_with_a_file_of_the_tier_or_its_job_and_with_nothing_else():
 def test_what_passed_on_the_same_files_does_not_run_again():
     assert running() == set()
     assert running(event="pull_request") == {"tree"}
-    assert running(passed={"w1"}) == {"backend", "files", "tree"}
+    assert running(event="pull_request", passed={"w1"}) == {"backend", "files", "tree"}
 
 
 def test_an_untouched_tier_never_runs():
-    assert running(touched=(), passed=()) == {"tree"}
+    assert running(touched=(), passed=(), proven=()) == {"tree"}
 
 
-def test_on_a_red_parent_a_selected_pass_does_not_count():
-    assert running(parent_green=False) == {"backend", "workspace", "tree"}
+def test_on_a_push_a_selected_pass_counts_only_where_it_is_proven():
+    assert running(proven=()) == {"backend", "workspace"}
+    assert running(proven={"workspace"}) == {"backend"}
+
+
+def merge(commit: str, backend: str, workspace: str, *passed: str) -> tiers.Merge:
+    return commit, {"backend": backend, "workspace": workspace}, set(passed)
+
+
+@pytest.mark.parametrize(
+    ("merges", "proven", "reference"),
+    [
+        ([], {"backend", "workspace"}, "green"),
+        ([merge("one", "b2", "w1", "b2"), merge("two", "b2", "w2", "w2")], {"backend", "workspace"}, "two"),
+        ([merge("bot", "b1", "w1"), merge("two", "b2", "w1", "b2")], {"backend", "workspace"}, "two"),
+        ([merge("one", "b2", "w1", "b2"), merge("two", "b3", "w1", "b-older-develop")], {"workspace"}, "one"),
+        ([merge("one", "b2", "w1"), merge("two", "b3", "w1", "b3")], {"workspace"}, "green"),
+        ([merge("one", "", "w1", "")], {"workspace"}, "green"),
+    ],
+)
+def test_a_merge_is_proven_by_its_own_pull_request_on_what_was_proven_before(merges, proven, reference):
+    keys = {"backend": "b1", "workspace": "w1"}
+
+    assert tiers.proven_since("green", keys, merges) == (proven, reference)
 
 
 def test_a_whole_run_repeats_everything():
@@ -115,7 +138,7 @@ def test_a_merge_commit_behind_the_pushed_head_records_nothing():
         touched={"files"},
         keys=dict.fromkeys(KEYS, ""),
         passed=EVERY_KEY,
-        parent_green=False,
+        proven=set(),
     )
 
     assert owed["files"] and record == {}
