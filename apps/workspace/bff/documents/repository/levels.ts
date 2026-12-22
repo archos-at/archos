@@ -10,6 +10,7 @@ import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
 import { nameKey } from '@/lib/search/query-syntax'
+import { correctedText, initialsOf } from '@/lib/search/spelling'
 import { boundListLimit, cursorCreatedAtColumn, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 
 export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 'includeArchived' | 'hiddenFolderIds' | 'reader'>
@@ -17,6 +18,7 @@ export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 
 export interface DocumentLevelPage {
   rows: DocumentListRow[]
   nextCursor: DocumentLevelCursor | null
+  suggestion?: string
 }
 
 function levelSortKey(sort: DocumentLevelSort): SQL {
@@ -146,7 +148,57 @@ export function readDocumentLevelPage(
   }
 }
 
+const NAME_WORDS_MAX = 5_000
+
+async function listLevelNameWords(
+  shelf: DocumentShelf,
+  organizationId: string,
+  { level, ...filters }: ShelfReadFilters & { level: DocumentLevelQuery },
+  initials: readonly string[],
+): Promise<string[]> {
+  const rows = await withTenant({ organizationId }, () => {
+    const names = getDb()
+      .select({
+        word: sql<string>`regexp_split_to_table(concat_ws(' ', ${documents.filename}, ${documents.displayName}), '[[:space:]_.,;:()/-]+')`.as('word'),
+      })
+      .from(documents)
+      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(shelf, organizationId, { ...level, q: undefined })))
+      .as('names')
+    return getDb()
+      .selectDistinct({ word: names.word })
+      .from(names)
+      .where(inArray(sql`lower(left(${names.word}, 1))`, [...initials]))
+      .limit(NAME_WORDS_MAX)
+  })
+  return rows.map((row) => String(row.word))
+}
+
+async function suggestedLevelQuery(
+  shelf: DocumentShelf,
+  organizationId: string,
+  options: ShelfReadFilters & { level: DocumentLevelQuery },
+): Promise<string | null> {
+  const q = options.level.q ?? ''
+  const initials = initialsOf(q)
+  if (initials.length === 0) return null
+  const suggestion = correctedText(q, await listLevelNameWords(shelf, organizationId, options, initials))
+  if (!suggestion) return null
+  const { rows } = await readLevelPage(shelf, organizationId, { ...options, level: { ...options.level, q: suggestion, limit: 1 } })
+  return rows.length > 0 ? suggestion : null
+}
+
 export async function listDocumentLevelPage(
+  shelf: DocumentShelf,
+  organizationId: string,
+  options: ShelfReadFilters & { level: DocumentLevelQuery },
+): Promise<DocumentLevelPage> {
+  const page = await readLevelPage(shelf, organizationId, options)
+  if (page.rows.length > 0 || !options.level.q || options.level.cursor) return page
+  const suggestion = await suggestedLevelQuery(shelf, organizationId, options)
+  return suggestion ? { ...page, suggestion } : page
+}
+
+async function readLevelPage(
   shelf: DocumentShelf,
   organizationId: string,
   { level, ...filters }: ShelfReadFilters & { level: DocumentLevelQuery },

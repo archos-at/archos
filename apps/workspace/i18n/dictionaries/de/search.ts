@@ -49,6 +49,10 @@ export const search: typeof en.search = {
   empty: {
     title: 'Nichts gefunden',
     description: 'Andere Begriffe versuchen oder nur den Anfang der Plannummer: „EP“ findet EP-03 und EP-05.',
+    tip: {
+      words: { office: 'Weniger Wörter versuchen.', place: 'Weniger Wörter versuchen oder im ganzen Büro suchen.' },
+      word: { office: 'Ein anderes Wort versuchen.', place: 'Ein anderes Wort versuchen oder im ganzen Büro suchen.' },
+    },
     oneKind: 'Gezeigt werden nur {kind}. In den anderen Arten kann etwas passen.',
     allKinds: 'Alles zeigen',
     readingTitle: 'Noch nichts gefunden',

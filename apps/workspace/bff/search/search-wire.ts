@@ -334,6 +334,7 @@ export interface SearchResponse {
   withoutDetails: number | null
   stillReading: number | null
   suggestion?: string
+  planNumbersKnown?: boolean
   building: string[]
   contentPartial: boolean
   understood?: SearchUnderstood

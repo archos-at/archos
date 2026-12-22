@@ -1,0 +1,14 @@
+---
+# area: search
+# date: 2026-12-22
+improvements:
+  - >
+    When the search field over a project's files finds nothing because of a
+    typo, it offers the spelling that does find a file or a folder.
+  - >
+    The tip under an empty search fits what was searched: it mentions drawing
+    numbers only where the files have some.
+fixes:
+  - >
+    The welcome tour no longer covers the search window or another open window.
+    It waits until that is closed, then goes on where it stopped.

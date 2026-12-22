@@ -4,7 +4,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { OFFICE_SHELF } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
-import { toListedDocuments, toListedLevelPage, type ListedDocument } from '@/lib/documents/shelf-listing'
+import { toListedDocuments, toListedLevelPage, type ListedDocument, type ListedLevelPage } from '@/lib/documents/shelf-listing'
 import {
   uploadToShelf,
   type ShelfUploadInput,
@@ -36,9 +36,7 @@ import {
   listOfficeShelfDocumentLevel,
 } from './repository'
 
-export interface OfficeShelfListResult {
-  documents: ListedDocument[]
-  nextCursor: string | null
+export interface OfficeShelfListResult extends ListedLevelPage {
   collectionName: string
   canManage: boolean
 }

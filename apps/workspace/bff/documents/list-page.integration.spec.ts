@@ -282,6 +282,14 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
       expect(await office('uebersicht_gebaeude')).toEqual(['Übersicht Gebäude.pdf'])
       expect(await office('Übersicht-Gebäude')).toEqual(['Übersicht Gebäude.pdf'])
       expect(await project(' _-. ')).toEqual([])
+
+      const suggested = async (q: string, filters: { hiddenFolderIds?: string[] } = {}) =>
+        (await repo.listDocumentLevelPage({ kind: 'project', projectId }, ORG, { reader: REVIEWER_READER, ...filters, level: { ...level, q } })).suggestion
+      expect(await suggested('deploychekc')).toBe('deploycheck')
+      expect(await suggested('Strasen plan')).toBe('Straßen plan')
+      expect(await suggested('deploycheck')).toBeUndefined()
+      expect(await suggested('Protokol')).toBeUndefined()
+      expect(await inTenant(() => officeShelf.listOfficeShelfDocumentLevel(ORG, { reader: REVIEWER_READER, level: { ...level, q: 'Protkoll' } }))).toMatchObject({ rows: [], suggestion: 'Protokoll' })
     } finally {
       await inTenant(() => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG} AND filename IN (${sql.join(NAMES.map((name) => sql`${name}`), sql`, `)})`))
     }

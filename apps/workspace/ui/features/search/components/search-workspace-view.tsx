@@ -283,6 +283,13 @@ export function SearchWorkspaceView({
   ].filter(Boolean)
   const understoodEmpty = understoodNone(t, response?.understood, !officeWide, locale)
   const readingEmpty = stillReading > 0 ? t('stillReading.none', { count: stillReading }) : null
+  const typedWords = state.text.trim().split(/\s+/).filter(Boolean).length
+  const emptyTip =
+    typedWords === 0
+      ? undefined
+      : response?.planNumbersKnown
+        ? t('empty.description')
+        : t(`empty.tip.${typedWords > 1 ? 'words' : 'word'}.${officeWide ? 'office' : 'place'}`)
   const emptyDescription = suggestion
     ? [t('suggestion.ask', { text: suggestion }), readingEmpty].filter(Boolean).join(' ')
     : olderHidden
@@ -297,7 +304,7 @@ export function SearchWorkspaceView({
         ? t('empty.withFilters')
         : oneKind
           ? t('empty.oneKind', { kind: t(`kinds.${oneKind}`) })
-          : t('empty.description')
+          : emptyTip
 
   return (
     <SearchFrame

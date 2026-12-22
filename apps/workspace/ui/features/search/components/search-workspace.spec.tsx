@@ -215,6 +215,32 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByTestId('search-empty-office')).toHaveAttribute('href', '/app/search?q=Stiege&kind=document')
   })
 
+  it.each([
+    ['office', 'Aufzug', true, 'Andere Begriffe versuchen oder nur den Anfang der Plannummer: „EP“ findet EP-03 und EP-05.'],
+    ['office', 'Aufzug', false, 'Ein anderes Wort versuchen.'],
+    ['office', 'Aufzug Schacht', false, 'Weniger Wörter versuchen.'],
+    ['project', 'Aufzug', false, 'Ein anderes Wort versuchen oder im ganzen Büro suchen.'],
+    ['project', 'Aufzug Schacht', false, 'Weniger Wörter versuchen oder im ganzen Büro suchen.'],
+  ] as const)('with nothing found in the %s for „%s“ and plan numbers known: %s, the tip fits', (kind, text, planNumbersKnown, tip) => {
+    const section = { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null }
+    german(
+      <SearchWorkspaceView
+        surface={kind === 'office' ? { kind } : { kind, projectId: PROJECT }}
+        state={{ ...EMPTY_SEARCH_STATE, text }}
+        onStateChange={() => {}}
+        fieldValue={text}
+        onFieldChange={() => {}}
+        response={{ ...SEARCH_FIXTURE_RESPONSE, building: [], stillReading: 0, understood: undefined, sections: { document: section }, planNumbersKnown }}
+        sections={{ document: sectionView(section) }}
+        loading={false}
+        failed={false}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+      />
+    )
+    expect(screen.getByText(tip)).toBeInTheDocument()
+  })
+
   it('says what a Fassung changed against the one it replaced, in the dossier’s words', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg GK 4' }} onChange={() => {}} />)
     const indexC = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000002')

@@ -18,14 +18,12 @@ import { revisionCandidatesOnShelf } from '@/lib/documents/revision-candidates'
 import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { personalShelf, type PersonalShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
-import { toListedDocuments, toListedLevelPage, type ListedDocument } from '@/lib/documents/shelf-listing'
+import { toListedDocuments, toListedLevelPage, type ListedDocument, type ListedLevelPage } from '@/lib/documents/shelf-listing'
 import { uploadToShelf, type ShelfUploadInput, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
 import { personalShelfCollectionName } from './collection'
 import { deletePersonalShelfDocumentRow, findPersonalShelfDocument } from './repository'
 
-export interface PersonalShelfListResult {
-  documents: ListedDocument[]
-  nextCursor: string | null
+export interface PersonalShelfListResult extends ListedLevelPage {
   collectionName: string
   canManage: true
 }

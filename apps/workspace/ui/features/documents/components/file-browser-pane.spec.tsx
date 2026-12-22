@@ -574,6 +574,26 @@ describe('FileBrowserPane — search zero-match', () => {
     expect(screen.queryByText('site-plan.pdf')).not.toBeInTheDocument()
   })
 
+  it('offers the spelling that finds a file or a folder, and searches for it', async () => {
+    const user = userEvent.setup()
+    const folder = { id: 'f-1', parentId: null, name: 'Tragwerk', path: 'Tragwerk' } as FolderItem
+    renderPane({ folderNav: { folders: [folder], currentFolderId: null, onNavigate: vi.fn(), readOnly: true } as unknown as PaneProps['folderNav'] })
+    const field = screen.getByRole('textbox', { name: /search files/i })
+
+    await user.type(field, 'permti')
+    await user.click(screen.getByRole('button', { name: 'Search for “permit”' }))
+    expect(field).toHaveValue('permit')
+    expect(screen.getByText('permit.pdf')).toBeInTheDocument()
+
+    await user.clear(field)
+    await user.type(field, 'Tragwrek')
+    expect(screen.getByText('Did you mean “Tragwerk”?')).toBeInTheDocument()
+
+    await user.clear(field)
+    await user.type(field, 'zzzz')
+    expect(screen.queryByTestId('files-search-suggestion')).not.toBeInTheDocument()
+  })
+
   it('restores the full list when Clear search is clicked', async () => {
     const user = userEvent.setup()
     renderPane()

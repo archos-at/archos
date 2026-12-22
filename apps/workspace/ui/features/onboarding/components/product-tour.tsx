@@ -39,6 +39,8 @@ import type { JSX } from 'react'
 const ARRIVAL_TIMEOUT_MS = 5000
 const ARRIVAL_POLL_MS = 100
 const ARRIVAL_SETTLE_MS = 400
+const OPEN_DIALOG = '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]'
+const OPEN_LAYER = `${OPEN_DIALOG}, [role="menu"]`
 
 const StartTourContext = React.createContext<(() => void) | null>(null)
 const PlacedStopsContext = React.createContext<readonly PlacedTourStop[]>([])
@@ -75,6 +77,7 @@ function ProductTourRunner({
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const { startNextStep } = useNextStep()
+  const forgetPause = usePauseUnderDialogs(tourAt(pathname))
   const phone = useIsMobile()
   const t = useTranslations(onboardingCopy, 'tour')
   const [active, setActive] = React.useState<{ tour: TourId; stops: PlacedTourStop[] } | null>(null)
@@ -89,6 +92,7 @@ function ProductTourRunner({
         width: window.innerWidth,
         height: window.innerHeight,
       })
+      forgetPause()
       setActive({ tour, stops })
       startNextStep(tour)
       if (!startedRef.current.has(tour)) {
@@ -96,7 +100,7 @@ function ProductTourRunner({
         void patchUserPreferences({ [TOUR_SEEN_KEYS[tour]]: new Date().toISOString() })
       }
     },
-    [canAccessOfficeShelf, canAccessInbox, canManageOrganization, phone, startNextStep],
+    [canAccessOfficeShelf, canAccessInbox, canManageOrganization, phone, startNextStep, forgetPause],
   )
 
   const start = React.useCallback(() => {
@@ -175,20 +179,57 @@ function ProductTourRunner({
   )
 }
 
+function usePauseUnderDialogs(here: TourId | null): () => void {
+  const { currentTour, currentStep, isNextStepVisible, startNextStep, setCurrentStep, closeNextStep } = useNextStep()
+  const [paused, setPaused] = React.useState<{ tour: string; step: number } | null>(null)
+
+  React.useEffect(() => {
+    if (!isNextStepVisible || !currentTour) return
+    return pollUntil(
+      () => document.querySelector(OPEN_DIALOG) !== null,
+      () => {
+        setPaused({ tour: currentTour, step: currentStep })
+        closeNextStep()
+      },
+    )
+  }, [isNextStepVisible, currentTour, currentStep, closeNextStep])
+
+  React.useEffect(() => {
+    if (!paused) return
+    return pollUntil(
+      () => document.querySelector(OPEN_LAYER) === null,
+      () => {
+        setPaused(null)
+        if (paused.tour !== here) return
+        startNextStep(paused.tour)
+        setCurrentStep(paused.step)
+      },
+    )
+  }, [paused, here, startNextStep, setCurrentStep])
+
+  return React.useCallback(() => setPaused(null), [])
+}
+
+function pollUntil(reached: () => boolean, then: () => void): () => void {
+  const timer = window.setInterval(() => {
+    if (!reached()) return
+    window.clearInterval(timer)
+    then()
+  }, ARRIVAL_POLL_MS)
+  return () => window.clearInterval(timer)
+}
+
 function waitForArrival(tour: TourId, start: () => void): () => void {
   const anchors = ARRIVAL_ANCHOR[tour]
   const startedAt = Date.now()
-  const timer = window.setInterval(() => {
+  return pollUntil(() => {
     const elapsed = Date.now() - startedAt
     const ready =
       anchors.length > 0
         ? anchors.some((anchor) => locateAnchor(tourAnchorSelector(anchor)) !== null)
         : elapsed >= ARRIVAL_SETTLE_MS
-    if (!ready && elapsed < ARRIVAL_TIMEOUT_MS) return
-    window.clearInterval(timer)
-    start()
-  }, ARRIVAL_POLL_MS)
-  return () => window.clearInterval(timer)
+    return (ready || elapsed >= ARRIVAL_TIMEOUT_MS) && document.querySelector(OPEN_LAYER) === null
+  }, start)
 }
 
 function locateAnchor(selector: string): AnchorBox | null {

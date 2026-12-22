@@ -224,6 +224,9 @@ const SEARCH_COLUMNS = [
   column('matching words', ['passage', 'excerpt'], (row) => at(row.passage, 'text') ?? row.passage ?? (row.name === undefined ? null : row.excerpt)),
 ]
 
+const nearestSpelling = (body: Row): string[] =>
+  typeof body.suggestion === 'string' ? [`Nothing matched; „${body.suggestion}“ is the nearest spelling that does.`] : []
+
 const search: Chosen = (body) => {
   if (!isRecord(body.sections)) return null
   const sections = Object.entries(body.sections).filter((entry): entry is [string, Row] => isRecord(entry[1]))
@@ -246,7 +249,7 @@ const search: Chosen = (body) => {
       ...(typeof body.stillReading === 'number' && body.stillReading > 0
         ? [`${body.stillReading} documents are still being read: only their names were searched.`]
         : []),
-      ...(typeof body.suggestion === 'string' ? [`Nothing matched; „${body.suggestion}“ is the nearest spelling that does.`] : []),
+      ...nearestSpelling(body),
       ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,
@@ -456,7 +459,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) =>
     factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]),
   ),
-  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS),
+  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: nearestSpelling(body) })),
   'workspace-search': search,
   'passage-check': checkedQuotes,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
