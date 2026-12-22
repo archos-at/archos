@@ -2,6 +2,7 @@ import json
 import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
@@ -38,11 +39,13 @@ class FakeWorkspace:
         self.tokens: set[str] = set()
         self.calls: list[PlacedCall] = []
         self.syncs: list[SeenSync] = []
+        self.polls = 0
         self.requests: list[tuple[str, str]] = []
         self.faults: list[str] = []
         self.refusals: list[tuple[str, int]] = []
         self.bindings: list[dict] = []
         self.clock_shift = clock_shift
+        self.before_delivery: Callable[[], None] = lambda: None
         self.changed = threading.Condition()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (_Handler,), {"workspace": self}))
         self.server.daemon_threads = True
@@ -164,10 +167,10 @@ class _Handler(BaseHTTPRequestHandler):
             workspace.changed.notify_all()
             ends = time.monotonic() + request.wait_seconds
             call = self._next_call(request)
-            mine = len(workspace.syncs)
+            mine = workspace.polls = workspace.polls + (not request.busy)
             while call is None and time.monotonic() < ends and token in workspace.tokens:
                 workspace.changed.wait(min(0.5, max(0.0, ends - time.monotonic())))
-                if len(workspace.syncs) != mine:
+                if workspace.polls != mine:
                     return
                 call = self._next_call(request)
             if call is not None:
@@ -175,6 +178,8 @@ class _Handler(BaseHTTPRequestHandler):
         if token not in workspace.tokens:
             self._send(401, {"error": "unauthorized"})
             return
+        if call is not None:
+            workspace.before_delivery()
         self._send(200, {"call": call.document if call else None, "bindings": workspace.bindings})
 
     def _next_call(self, request: SyncRequest) -> PlacedCall | None:

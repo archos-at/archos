@@ -29,6 +29,11 @@ def is_alive(pid: int) -> bool:
     return True
 
 
+def wait_for_a_quiet_long_poll(office) -> None:
+    wait_until(lambda: any(one.request.wait_seconds == 25 for one in office.workspace.syncs))
+    office.workspace.wait_for(lambda request: request.instances[0].model_revision)
+
+
 def test_a_sync_reports_the_open_project(office):
     office.workspace.wait_for(lambda request: request.instances and request.instances[0].model_revision)
     seen = office.workspace.instance()
@@ -39,13 +44,24 @@ def test_a_sync_reports_the_open_project(office):
 
 
 def test_a_changed_selection_leaves_within_a_second(office):
-    office.workspace.wait_for(lambda request: request.wait_seconds == 25 and request.instances[0].model_revision)
+    wait_for_a_quiet_long_poll(office)
     time.sleep(1)
     started = time.monotonic()
     office.archicad.person_selects(FIRST_DOOR)
     seen = office.workspace.wait_for(lambda request: request.instances[0].selection.count == 1)
     assert seen.at - started < 1.0
     assert seen.request.instances[0].selection.guids == [FIRST_DOOR]
+
+
+def test_a_call_on_its_way_survives_a_changed_selection(office):
+    wait_for_a_quiet_long_poll(office)
+
+    def select_and_be_heard() -> None:
+        office.archicad.person_selects(FIRST_DOOR)
+        office.workspace.wait_for(lambda request: request.instances[0].selection.count == 1)
+
+    office.workspace.before_delivery = select_and_be_heard
+    assert "stories" in office.workspace.result("overview")
 
 
 def test_the_revision_moves_when_the_model_does(office):

@@ -87,8 +87,7 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   const lost = await failForgottenCalls(device, new Date(now.getTime() - DELIVERY_GRACE_MS), now)
   for (const call of lost) await announce(device, call)
 
-  const instanceIds = report.instances.map((instance) => instance.instanceId)
-  const claimed = await untilAnswered(deviceTopic(device.id), () => claimNextCall(device, instanceIds, new Date()), {
+  const claimed = await untilAnswered(deviceTopic(device.id), () => claimNextCall(device, new Date()), {
     waitMs: report.waitSeconds * 1000,
     signal,
   })

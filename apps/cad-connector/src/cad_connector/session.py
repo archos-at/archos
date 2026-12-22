@@ -91,30 +91,49 @@ class Session:
 
     async def _sync(self, credential: Credential) -> Synced | None:
         self.wake.clear()
+        waits = 0 if self.busy or self.status.state != "connected" else WAIT_SECONDS
+        request = self._report(busy=self.busy, wait_seconds=waits)
+        asking = asyncio.create_task(self.workspace.sync(credential.token, request))
+        woken = asyncio.create_task(self.wake.wait())
+        telling = asyncio.create_task(self._tell_news(credential))
+        try:
+            await asyncio.wait(
+                {asking} if request.busy else {asking, woken, telling}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if not asking.done() and telling.done():
+                await telling
+            return await asking if asking.done() else None
+        finally:
+            for one in (asking, woken, telling):
+                one.cancel()
+            await asyncio.wait({asking, woken, telling})
+
+    async def _tell_news(self, credential: Credential) -> None:
+        while True:
+            await self.watch.news.wait()
+            told = await self.workspace.sync(credential.token, self._report(busy=True, wait_seconds=0))
+            self._connected(told, credential)
+
+    def _report(self, *, busy: bool, wait_seconds: int) -> SyncRequest:
         self.watch.news.clear()
         request = SyncRequest(
             connector_version=CONNECTOR_VERSION,
-            busy=self.busy,
-            wait_seconds=0 if self.busy or self.status.state != "connected" else WAIT_SECONDS,
+            busy=busy,
+            wait_seconds=wait_seconds,
             instances=self.watch.open_instances.reports(),
             problems=self.watch.open_instances.problems(),
         )
         self.watch.reported_problems = request.problems
-        asking = asyncio.create_task(self.workspace.sync(credential.token, request))
-        news = [asyncio.create_task(one.wait()) for one in (self.watch.news, self.wake)]
-        try:
-            await asyncio.wait({asking} if request.busy else {asking, *news}, return_when=asyncio.FIRST_COMPLETED)
-            return await asking if asking.done() else None
-        finally:
-            for one in (asking, *news):
-                one.cancel()
-            await asyncio.wait({asking, *news})
+        return request
+
+    def _connected(self, synced: Synced, credential: Credential) -> None:
+        self.bindings = tuple(synced.response.bindings)
+        self._show(self._status("connected", credential))
 
     async def _take(self, synced: Synced | None, credential: Credential) -> None:
         if synced is None:
             return
-        self.bindings = tuple(synced.response.bindings)
-        self._show(self._status("connected", credential))
+        self._connected(synced, credential)
         call = synced.response.call
         if call is not None and call.id not in self.received:
             self.received.add(call.id)

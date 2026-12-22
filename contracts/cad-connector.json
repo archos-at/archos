@@ -406,5 +406,5 @@
       "note": "Exports IFC to a temporary file, posts its bytes to the call's `file` endpoint, deletes it, then answers. The workspace files it as a revision or checks it and keeps nothing, as the call was made for; the connector does not know which."
     }
   },
-  "syncNotes": "busy is true from the moment a call was received until its result was accepted (2xx, or a 404 that says the call is gone); a call the workspace believes running while busy is false is settled as lost, an apply as `unknown`. modelRevision is opaque and changes when elements changed since the last sync; null when unknown. selection.guids holds the first 50. The connector ends its long poll and syncs again within a second of a changed selection."
+  "syncNotes": "busy is true from the moment a call was received until its result was accepted (2xx, or a 404 that says the call is gone); a call the workspace believes running while busy is false is settled as lost, an apply as `unknown`. modelRevision is opaque and changes when elements changed since the last sync; null when unknown. selection.guids holds the first 50. A changed selection arrives within a second in a second sync beside the open long poll, which stays open so that a call on its way is not lost; that sync says busy so that it is answered at once and brings no call."
 }

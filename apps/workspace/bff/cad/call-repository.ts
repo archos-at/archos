@@ -2,7 +2,7 @@ import 'server-only'
 import { type SQL, and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
-import { cadCalls, cadChanges, cadDevices, type CadCall, type CadDevice } from '@/lib/db/schema/cad'
+import { cadCalls, cadChanges, cadDevices, cadInstances, type CadCall, type CadDevice } from '@/lib/db/schema/cad'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import type { CadOwner } from './live'
 import { cadAppliedSchema, type CadCallError, type CadCallKind, type CadCallPurpose, type CadResult, type CadWorkDone } from './wire'
@@ -55,11 +55,14 @@ export async function insertCall(owner: CadOwner, call: NewCall, maxWaiting: num
   )
 }
 
-export async function claimNextCall(device: CadDevice, instanceIds: readonly string[], now: Date): Promise<CadCall | null> {
-  if (instanceIds.length === 0) return null
+export async function claimNextCall(device: CadDevice, now: Date): Promise<CadCall | null> {
   const owner = ownerOf(device)
   const [row] = await withTenant(owner, () => {
     const db = getDb()
+    const open = db
+      .select({ id: cadInstances.id })
+      .from(cadInstances)
+      .where(and(eq(cadInstances.organizationId, owner.organizationId), eq(cadInstances.userId, owner.userId), eq(cadInstances.deviceId, device.id)))
     const next = db
       .select({ id: cadCalls.id })
       .from(cadCalls)
@@ -69,7 +72,7 @@ export async function claimNextCall(device: CadDevice, instanceIds: readonly str
           eq(cadCalls.deviceId, device.id),
           eq(cadCalls.status, 'queued'),
           gt(cadCalls.deadlineAt, now),
-          inArray(cadCalls.instanceId, [...instanceIds])
+          inArray(cadCalls.instanceId, open)
         )
       )
       .orderBy(asc(cadCalls.createdAt), asc(cadCalls.id))

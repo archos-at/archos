@@ -236,6 +236,20 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(await reading).toEqual({ second: true })
   })
 
+  it('gives an open long poll the call for a project that was opened after the poll began', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    await machine.sync({ busy: true, instances: [] })
+    const polling = machine.sync({ waitSeconds: 10, instances: [] })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect((await machine.sync({ busy: true })).call).toBeNull()
+    const reading = model.readModel(ANNA, projectId, { view: 'overview' })
+    const { call } = await polling
+    expect(call?.kind).toBe('overview')
+    await machine.answer(call?.id ?? '', completed({ opened: true }))
+    expect(await reading).toEqual({ opened: true })
+  })
+
   it('leaves a change open for another try when its machine is cut off before it took it', async () => {
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY)
