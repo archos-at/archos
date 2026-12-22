@@ -1,8 +1,30 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
+import type * as pulumi from "@pulumi/pulumi";
 import { UPSTREAM_SOAK_EXEMPT as UPSTREAM_SOAK_EXEMPT_TABLE } from "./policy/exemptions";
 import { type PlannedResource, mockDevStack, planDevStack } from "./src/test-support/dev-stack";
 
 type Resource = PlannedResource;
+
+const OFF_BY_DEFAULT = vi.hoisted(() => new Map<string, boolean>());
+
+vi.mock("./src/config/readers", async (original) => {
+  const readers = await original<typeof import("./src/config/readers")>();
+  return {
+    ...readers,
+    bool: (cfg: pulumi.Config, key: string, fallback: boolean) => {
+      const on = readers.bool(cfg, key, fallback);
+      if (!fallback && key.endsWith("Enabled")) OFF_BY_DEFAULT.set(key, on);
+      return on;
+    },
+  };
+});
+
+const SWITCHES_WITHOUT_A_WORKLOAD = [
+  "auditLogsEnabled",
+  "backgroundWorkPgBackupsEnabled",
+  "cmsPgBackupsEnabled",
+  "pgBackupsEnabled",
+];
 
 const RESOURCES: Resource[] = mockDevStack();
 
@@ -76,6 +98,13 @@ describe("the dev stack's plan against the policy pack's mandatory workload rule
 
   it("builds the workloads", () => {
     expect(workloads().length).toBeGreaterThan(10);
+  });
+
+  it("plans every workload that is off by default, so none meets these rules first on the day it is switched on", () => {
+    const off = [...OFF_BY_DEFAULT].filter(([, on]) => !on).map(([key]) => key);
+
+    expect(OFF_BY_DEFAULT.size).toBeGreaterThan(5);
+    expect(off.sort(), "switch it on in Pulumi.dev.yaml").toEqual(SWITCHES_WITHOUT_A_WORKLOAD);
   });
 
   it("has no workload a mandatory rule refuses", () => {
