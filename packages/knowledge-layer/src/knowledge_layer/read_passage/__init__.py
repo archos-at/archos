@@ -9,12 +9,6 @@ _LAZY: dict[str, str] = {
     "RangeRefused": ".tool",
     "ReadCursor": ".tool",
     "ReadPassageConfig": ".tool",
-    "decode_cursor": ".tool",
-    "encode_cursor": ".tool",
-    "older_revision_line": ".tool",
-    "unconfirmed_revision_line": ".tool",
-    "outline_for": ".tool",
-    "read_passage": ".tool",
     "_MAX_PASSAGE_CHUNKS": ".tool",
     "_READ_PASSAGE_DESCRIPTION": ".tool",
     "_addresses": ".tool",
@@ -34,8 +28,14 @@ _LAZY: dict[str, str] = {
     "_store_silent_message": ".tool",
     "_whole_document_filters": ".tool",
     "_without_overlap": ".tool",
+    "decode_cursor": ".tool",
+    "encode_cursor": ".tool",
     "joined_tables": ".tables",
+    "older_revision_line": ".tool",
+    "outline_for": ".tool",
+    "read_passage": ".tool",
     "table_part": ".tables",
+    "unconfirmed_revision_line": ".tool",
 }
 
 __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
@@ -70,8 +70,8 @@ __all__ = [
     "encode_cursor",
     "joined_tables",
     "older_revision_line",
-    "unconfirmed_revision_line",
     "outline_for",
     "read_passage",
     "table_part",
+    "unconfirmed_revision_line",
 ]

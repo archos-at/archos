@@ -12,7 +12,7 @@ import { getAccessibleDocument } from './access'
 import { collectionFileRef } from './collection-file-ref'
 import { hasPassedScreening, internalRead } from './document-reader'
 import { changeSummaryAgainst, type RevisionBasis, type RevisionLinks } from './revision-links'
-import { loadRevisionLinks } from './revision-links-loader'
+import { loadShownRevisionLinks } from './shown-revision-links'
 import {
   markLikelyPredecessor,
   markRevisionLinked,
@@ -114,7 +114,7 @@ export async function setRevisionLink(
 
   const reader = await shelfReaderFor(session, newer)
   const [facts] = await Promise.all([
-    loadRevisionLinks(session, [newer, older], reader, { fresh: true }),
+    loadShownRevisionLinks(session, [newer, older], reader, { fresh: true }),
     refreshSearchRows(session.organizationId, [newer, older]),
   ])
   const newerRevision = facts.get(newer.id) ?? null

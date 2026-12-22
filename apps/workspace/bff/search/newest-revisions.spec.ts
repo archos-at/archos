@@ -1,10 +1,8 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { NewestRevision } from '@/lib/documents/revision-links'
-
-vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: vi.fn() }))
 
 import { newestStateFirst } from './newest-revisions'
 

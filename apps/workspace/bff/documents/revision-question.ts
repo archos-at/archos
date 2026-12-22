@@ -16,7 +16,7 @@ import type {
 import { hasPassedScreening, type DocumentReader } from './document-reader'
 import { storedFilingChoice, type FilingChoice } from './filing-choice'
 import type { RevisionLinks } from './revision-links'
-import { loadRevisionLinks } from './revision-links-loader'
+import { loadShownRevisionLinks } from './shown-revision-links'
 import { personFactsOf } from './person-facts'
 import { readCollectionDocuments } from './revision-link-names'
 import { collectionRevisions, type CollectionRevisions, type OpenPair, type SheetStates } from './revision-series-links'
@@ -51,7 +51,7 @@ async function chosenAtUpload(
 ): Promise<RevisionQuestion | null> {
   const older = await askableOlder(session, doc, olderId)
   if (!older) return null
-  const own = (await loadRevisionLinks(session, [doc], reader)).get(doc.id)
+  const own = (await loadShownRevisionLinks(session, [doc], reader)).get(doc.id)
   if (own?.supersedes.some((ref) => ref.id === older.id)) {
     await finishChosenRevision(session.organizationId, doc, older)
     return null
@@ -262,6 +262,6 @@ async function readAgain(
   const documents = (await Promise.all(pairIds(answered).map((id) => findDocumentForSession(session, id)))).filter(
     (row): row is Document => row !== null,
   )
-  const facts = await loadRevisionLinks(session, documents, await shelfReaderFor(session, doc))
+  const facts = await loadShownRevisionLinks(session, documents, await shelfReaderFor(session, doc))
   for (const { id } of documents) revisions.set(id, facts.get(id) ?? null)
 }

@@ -1,6 +1,7 @@
 import 'server-only'
 import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
@@ -17,7 +18,7 @@ import {
   type FacetKey,
   type ReferenceTargets,
 } from './document-repository'
-import { narrowReach, reachCollections, reachFor, reachShelves, resolveScope, type SearchReach } from './reach'
+import { narrowReach, reachCollections, reachFor, reachReader, reachShelves, resolveScope, type SearchReach } from './reach'
 import {
   SEARCH_KINDS,
   SEARCH_LIMIT_DEFAULT,
@@ -39,7 +40,7 @@ import {
 import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
-import { newestRevisions, newestStateFirst } from './newest-revisions'
+import { newestStateFirst } from './newest-revisions'
 import { countDocumentsStillReading, listDocumentNameWords, reachesPlanNumbers } from './first-steps-repository'
 import { correctedText, initialsOf } from './spelling'
 
@@ -390,7 +391,7 @@ async function searchDocuments(
   const uploaders = (counts?.uploader ?? []).map((entry) => entry.value)
   const [people, newest] = await Promise.all([
     resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])]),
-    newestRevisions(session, reach, result.rows),
+    newestRevisions(session, result.rows, () => reachReader(reach)),
   ])
   const listed = result.rows.map((row) => {
     const hit = toDocumentHit(

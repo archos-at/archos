@@ -10,7 +10,7 @@ import type { RevisionLinks } from './revision-links'
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn() }))
+vi.mock('./shown-revision-links', () => ({ loadShownRevisionLinks: vi.fn() }))
 vi.mock('./revision-notify', () => ({
   announceNewRevision: vi.fn().mockResolvedValue(undefined),
   announceChosenRevision: vi.fn().mockResolvedValue(undefined),
@@ -37,7 +37,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { getAccessibleDocument } from './access'
-import { loadRevisionLinks } from './revision-links-loader'
+import { loadShownRevisionLinks } from './shown-revision-links'
 import { announceChosenRevision, announceNewRevision } from './revision-notify'
 import { finishChosenRevision, linkChosenRevision, setRevisionLink } from './revision-service'
 import { declareOrLeaveToReconcile } from './declare-changed'
@@ -87,8 +87,8 @@ describe('setRevisionLink', () => {
     mockFetch.mockReset()
     mockFetch.mockResolvedValue(new Response(JSON.stringify({ superseded_by: 'Grundriss_B.pdf' }), { status: 200 }))
     vi.mocked(getAccessibleDocument).mockReset()
-    vi.mocked(loadRevisionLinks).mockReset()
-    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map())
+    vi.mocked(loadShownRevisionLinks).mockReset()
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map())
     vi.mocked(shelfReaderFor).mockResolvedValue({ kind: 'member', userId: 'user-1' })
     vi.mocked(recordAuditEvent).mockClear()
     vi.mocked(announceNewRevision).mockReset()
@@ -114,7 +114,7 @@ describe('setRevisionLink', () => {
       suggestion: null,
       changeSummary: null,
     }
-    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map([['doc-b', newerFacts], ['doc-a', olderFacts]]))
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map([['doc-b', newerFacts], ['doc-a', olderFacts]]))
 
     const result = await setRevisionLink(session, 'doc-b', 'doc-a', true, request)
 
@@ -135,7 +135,7 @@ describe('setRevisionLink', () => {
         metadata: { olderDocumentId: 'doc-a', linked: true, collectionName: 'proj_abc' },
       }),
     )
-    expect(loadRevisionLinks).toHaveBeenCalledWith(session, [NEWER, OLDER], { kind: 'member', userId: 'user-1' }, { fresh: true })
+    expect(loadShownRevisionLinks).toHaveBeenCalledWith(session, [NEWER, OLDER], { kind: 'member', userId: 'user-1' }, { fresh: true })
     expect(result).toEqual({ id: 'doc-b', revision: newerFacts, older: { id: 'doc-a', revision: olderFacts } })
   })
 
@@ -163,7 +163,7 @@ describe('setRevisionLink', () => {
       suggestion: null,
       changeSummary: { text: 'Wand verschoben.\nTür neu.', basis: { id: 'doc-a', filename: 'Grundriss_A.pdf' } },
     }
-    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map([['doc-b', newerFacts]]))
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map([['doc-b', newerFacts]]))
 
     await setRevisionLink(session, 'doc-b', 'doc-a', true, request)
 
@@ -187,7 +187,7 @@ describe('setRevisionLink', () => {
       suggestion: null,
       changeSummary: { text: 'Archiv-Stand gelöscht.', basis },
     }
-    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map([['doc-b', newerFacts]]))
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map([['doc-b', newerFacts]]))
 
     await setRevisionLink(session, 'doc-b', 'doc-a', true, request)
 
@@ -356,7 +356,7 @@ describe('the older Fassung in the index', () => {
     vi.stubGlobal('fetch', mockFetch)
     mockFetch.mockReset()
     mockFetch.mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }))
-    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map())
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map())
     vi.mocked(shelfReaderFor).mockResolvedValue({ kind: 'member', userId: 'user-1' })
     vi.mocked(setSupersededBy).mockClear()
     vi.mocked(declareOrLeaveToReconcile).mockClear()
@@ -631,7 +631,7 @@ describe('the Fassung chosen at the upload', () => {
   it('is spent when a person links the newer document by hand, or answers the chosen pair', async () => {
     documentsById(chosen(OLDER_ID), doc({ id: OLDER_ID, filename: 'Grundriss_A.pdf' }), doc({ id: 'doc-x', filename: 'Grundriss_X.pdf' }))
     vi.mocked(getAccessibleDocument).mockClear()
-    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map())
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map())
     vi.mocked(shelfReaderFor).mockResolvedValue({ kind: 'member', userId: 'user-1' })
 
     await setRevisionLink(session, 'doc-b', 'doc-x', false, request)

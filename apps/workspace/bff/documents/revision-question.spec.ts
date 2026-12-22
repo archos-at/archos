@@ -11,7 +11,7 @@ vi.mock('./access', () => ({ getAccessibleDocument: vi.fn(), findDocumentForSess
 vi.mock('./can-write', () => ({ canWriteDocument: vi.fn() }))
 vi.mock('@/lib/upload-batches/repository', () => ({ listBatchDocuments: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn() }))
-vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn() }))
+vi.mock('./shown-revision-links', () => ({ loadShownRevisionLinks: vi.fn() }))
 vi.mock('./revision-link-names', () => ({ readCollectionDocuments: vi.fn() }))
 vi.mock('./revision-service', () => ({ setRevisionLink: vi.fn(), finishChosenRevision: vi.fn().mockResolvedValue(undefined) }))
 
@@ -20,7 +20,7 @@ import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { canWriteDocument } from './can-write'
 import { readCollectionDocuments } from './revision-link-names'
-import { loadRevisionLinks } from './revision-links-loader'
+import { loadShownRevisionLinks } from './shown-revision-links'
 import { answerRevisionQuestion, CHOICE_OUTLIVES_ITS_JOB_MS, revisionQuestionOf } from './revision-question'
 import { finishChosenRevision, setRevisionLink } from './revision-service'
 
@@ -80,7 +80,7 @@ function shelf(
   vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => byId.get(id) as Document)
   vi.mocked(findDocumentForSession).mockImplementation(async (_session, id) => byId.get(id) ?? null)
   vi.mocked(listBatchDocuments).mockImplementation(async (_org, batchId) => docs.filter((row) => row.uploadBatchId === batchId))
-  vi.mocked(loadRevisionLinks).mockImplementation(
+  vi.mocked(loadShownRevisionLinks).mockImplementation(
     async (_session, subjects) =>
       new Map(subjects.filter((row) => facts[row.id]).map((row) => [row.id, facts[row.id]] as const))
   )
@@ -248,7 +248,7 @@ describe('the link question', () => {
       return { id: newerId, revision: null, older: { id: newerId.replace('new', 'old'), revision: null } }
     })
 
-    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map())
+    vi.mocked(loadShownRevisionLinks).mockResolvedValue(new Map())
 
     const answer = await answerRevisionQuestion(session, 'new-1', { older: 'old-1', answer: 'yes' }, request)
 
