@@ -23,7 +23,7 @@ import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
 import { markAnswerRestrictedUse } from '@/lib/conversations/restricted-use-repository'
 import { getDb } from '@/lib/db'
-import { countPendingInboxItems, EVERY_INBOX_TYPE } from '@/lib/inbox/repository'
+import { countInboxBadge, EVERY_INBOX_TYPE } from '@/lib/inbox/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countActiveRunsInProject } from '@/lib/tasks/repository'
@@ -78,7 +78,7 @@ async function loadWorkspaceBlock(
   const { organizationId, projectId, conversationId, userId } = context
   const [project, inboxWaiting, activeRuns, proposals, officeConventions] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
-    advisory('count the inbox', () => countPendingInboxItems(organizationId, userId, EVERY_INBOX_TYPE)),
+    advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
       ? advisory('count the project runs', () => countActiveRunsInProject(projectId, organizationId))
       : Promise.resolve(null),

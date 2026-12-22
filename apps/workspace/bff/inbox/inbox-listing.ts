@@ -15,7 +15,7 @@ import {
   type InboxSummaryResponse,
 } from './types'
 import { decodeInboxCursor, earliestDueFirst, encodeInboxCursor, microsOf, newestFirst } from './inbox-cursor'
-import { countFiltersAcross, countPendingAcross, inLane, lanesFor } from './inbox-lanes'
+import { countBadgeAcross, countFiltersAcross, inLane, lanesFor } from './inbox-lanes'
 import { markAnswersFor } from './inbox-answer-places'
 import { toItemView } from './inbox-item-view'
 import { resolveTargets, rowsWithUnreadableRuns } from './inbox-target-access'
@@ -111,7 +111,7 @@ export async function viewInboxItemAs(session: AuthorizedSession, row: InboxItem
 }
 
 export async function getInboxSummary(session: AuthorizedSession): Promise<InboxSummaryResponse> {
-  return { pending: await countPendingAcross(session, await lanesFor(session)) }
+  return countBadgeAcross(session, await lanesFor(session))
 }
 
 export async function unreadAnchorsFor(
