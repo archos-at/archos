@@ -71,7 +71,7 @@ export function EmptyState({
       className={cn(
         'flex w-full min-w-0 flex-col items-center justify-center text-center',
         variant === 'panel' ? 'rounded-surface border border-dashed bg-muted px-6 py-12' : 'py-10',
-        emptiedInPlace && 'animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none',
+        emptiedInPlace ? 'animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none' : 'arrives',
         className,
       )}
       {...props}

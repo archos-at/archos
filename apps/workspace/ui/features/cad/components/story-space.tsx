@@ -37,6 +37,7 @@ export interface StorySpaceProps extends StoryPlanProps {
   yaw: Glide
   /** 0 is the plan, 1 the story in space. */
   risen: number
+  still?: boolean
 }
 
 /** The story in space on the storeys below it: pale as glass, only what the change reaches is solid. */
@@ -50,6 +51,7 @@ export function StorySpace({
   onRest,
   yaw,
   risen,
+  still = false,
   children,
 }: StorySpaceProps): JSX.Element | null {
   const t = useTranslations(cadCopy)
@@ -92,11 +94,11 @@ export function StorySpace({
       <svg
         ref={ref}
         viewBox={`0 0 ${flat.width} ${page.toFixed(0)}`}
-        className="block h-auto w-full cursor-grab overflow-visible touch-pan-y select-none active:cursor-grabbing"
+        className={cn('block h-auto w-full overflow-visible select-none', !still && 'cursor-grab touch-pan-y active:cursor-grabbing')}
         role="group"
         aria-label={label}
         data-testid="cad-story-space"
-        {...turning}
+        {...(still ? {} : turning)}
       >
         <g aria-hidden>
           <Glass shapes={shapes} below={plan.below} toneOf={toneOf} camera={camera} risen={risen} />
@@ -136,6 +138,8 @@ export function StorySpace({
           />
         )}
       </svg>
+      {!still && (
+      <>
       <div className="text-meta text-muted-foreground mt-1 flex min-h-8 items-center justify-center gap-x-4 px-9">
         {children}
       </div>
@@ -151,6 +155,8 @@ export function StorySpace({
       >
         <RotateCw aria-hidden />
       </Button>
+      </>
+      )}
     </div>
   )
 }

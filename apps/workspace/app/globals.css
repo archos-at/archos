@@ -501,6 +501,39 @@ body {
 /* Drawing paper: a dot every 16px in faint ink. Mixed from the foreground so
    one rule reads in both themes, and kept under 10% so it is a texture the eye
    registers as "a surface to put things on", never as content. */
+/* A PAGE ARRIVING. What a navigation puts into a `page-slot` fades in: the page,
+   and before it the skeleton, which starts slowly (`ease-move`), so a page that is
+   there at once never flashes one. The old page does not linger under the new one:
+   two texts in one place read as one garbled text.
+   `@starting-style` and not a keyframe, because it applies only to what is newly
+   there; opacity and nothing else, because a transform would hold every `fixed`
+   descendant. `data-navigated` (`PageArrivals`) keeps the first page a visit opens
+   with out of it: its paint is what the person waits for. `arrives` is the same for
+   one element. Reduced motion: the global rule above. */
+@utility page-slot {
+  html[data-navigated] & > * {
+    transition: opacity var(--motion-quick) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  html[data-navigated] & > [aria-busy='true'] {
+    transition-timing-function: var(--ease-move);
+  }
+}
+
+@utility arrives {
+  html[data-navigated] & {
+    transition: opacity var(--motion-quick) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
 @utility bg-drafting-grid {
   background-image: radial-gradient(
     circle at 1px 1px,
@@ -1696,7 +1729,7 @@ body {
 }
 
 [data-slot='collapsible-content'][data-state='closed'] {
-  animation: collapsible-closed var(--motion-quick) var(--ease-exit);
+  animation: collapsible-closed var(--motion-quick) var(--ease-exit) forwards;
 }
 
 /* Sonner toasts (`components/ui/sonner.tsx`): its own motion, on our clock.
@@ -1905,5 +1938,62 @@ table[data-stack="always"] > caption {
   .markdown-content {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+}
+
+/* A menu, select or popover on a phone: a sheet at the bottom edge, in the thumb's
+   reach, over a dimmed page (`ui/components/ui/phone-sheet.ts`). Popper's inline
+   position is what `!important` overrules. */
+[data-radix-popper-content-wrapper]:has(> [data-phone-sheet]) {
+  @variant phone {
+    position: fixed !important;
+    inset: auto 0 calc(100dvh - var(--visual-viewport-bottom, 100dvh)) 0 !important;
+    transform: none !important;
+    will-change: auto !important;
+    width: auto !important;
+    max-width: 36rem;
+    min-width: 0 !important;
+    margin-inline: auto;
+  }
+}
+
+[data-phone-sheet] {
+  @variant phone {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 100% !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-y: 100% !important;
+    --tw-exit-scale: 1 !important;
+    --tw-animation-duration: var(--motion-deliberate) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: min(80dvh, calc(var(--visual-viewport-bottom, 100dvh) - 4rem)) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    translate: none !important;
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+    box-shadow: 0 0 0 100vmax var(--overlay) !important;
+
+    &[data-state='closed'] {
+      --tw-animation-duration: var(--motion-base) !important;
+    }
+
+    &::before {
+      content: '';
+      display: block;
+      flex: none;
+      width: 2.25rem;
+      height: 0.25rem;
+      margin: 0.5rem auto 0.75rem;
+      border-radius: 1rem;
+      background: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+    }
+
+    :is([role^='menuitem'], [role='option']) {
+      min-height: 3rem;
+      font-size: 1rem;
+    }
   }
 }

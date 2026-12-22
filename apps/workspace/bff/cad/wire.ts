@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { CadPicture, CadPlan } from './picture'
 import type { Unlike } from './unlike'
+import type { CadInstaller } from './setup-wire'
 
 export const CAD_PROTOCOL = 1
 export const CAD_LIMITS = {
@@ -508,14 +509,6 @@ export interface CadDeviceView {
   lastSeenAt: string | null
   live: boolean
   problems: CadDeviceProblem[]
-}
-
-export const CAD_SYSTEMS = ['windows', 'macos'] as const
-export type CadSystem = (typeof CAD_SYSTEMS)[number]
-
-export interface CadInstaller {
-  system: CadSystem
-  signed: boolean
 }
 
 export interface CadConnectionView {

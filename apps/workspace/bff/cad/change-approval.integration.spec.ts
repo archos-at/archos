@@ -86,6 +86,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let projectId = ''
   let program = new FakeProgram()
+  let holdBack: (kind: CadCallKind) => Promise<unknown> | null = () => null
   let leaveOffice: (() => Promise<void>)[] = []
 
   const execute = async <T>(session: AuthorizedSession, query: ReturnType<typeof sql>): Promise<T[]> =>
@@ -112,7 +113,12 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     const loop = (async () => {
       while (working) {
         const { call } = await sync({ waitSeconds: 1 })
-        if (call) await connector.acceptResult(await connector.requireDevice(request), call.id, program.answer(call.kind as CadCallKind, call.input as Record<string, unknown>))
+        if (!call) continue
+        const answer = async () =>
+          connector.acceptResult(await connector.requireDevice(request), call.id, program.answer(call.kind as CadCallKind, call.input as Record<string, unknown>))
+        const held = holdBack(call.kind as CadCallKind)
+        if (held) void held.then(answer)
+        else await answer()
       }
     })()
     let stopping: Promise<void> | null = null
@@ -184,6 +190,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     await execute(ANNA, sql`DELETE FROM proposed_changes`)
     for (const table of ['cad_devices', 'cad_changes', 'cad_calls']) await execute(ANNA, sql.raw(`DELETE FROM ${table}`))
     program = new FakeProgram()
+    holdBack = () => null
     for (const [at, guid] of [W1, W2, W3].entries()) {
       program.add(guid, { type: 'Wall', elementId: `W-${at + 1}`, properties: { [FIRE]: 'EI 60' }, details: { height: 2.8, relativeTopStory: 0, bottomOffset: 0 } })
     }
@@ -333,6 +340,19 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect(one.id).toBe(two.id)
       expect(program.writes).toHaveLength(2)
       expect((await revert(view.id)).id).toBe(one.id)
+    })
+
+    it('takes back once when the second click looks at the model only after the first has written', async () => {
+      await open()
+      const view = await applied(fire([W1]))
+      let looks = 0
+      const clicks: Promise<{ id: string }>[] = []
+      holdBack = (kind) => (kind === 'rehearse' && ++looks === 2 ? Promise.race(clicks) : null)
+      clicks.push(revert(view.id), revert(view.id))
+      const [one, two] = await Promise.all(clicks)
+      expect(looks).toBe(2)
+      expect(one.id).toBe(two.id)
+      expect(program.writes).toHaveLength(2)
     })
   })
 

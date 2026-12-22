@@ -139,10 +139,10 @@ def test_a_card_key_is_its_content() -> None:
 
 
 def test_the_committed_schema_is_the_one_the_models_generate() -> None:
-    from scripts.generate_wire_schema import render
+    from scripts.generate.wire_schema import render
 
     assert SCHEMA.read_text(encoding="utf-8") == render(), (
-        "contracts/wire/v2.schema.json is stale: run `uv run python scripts/generate_wire_schema.py`, "
+        "contracts/wire/v2.schema.json is stale: run `uv run python scripts/generate/wire_schema.py`, "
         "then `npm run generate:wire` in apps/workspace, and commit both."
     )
 

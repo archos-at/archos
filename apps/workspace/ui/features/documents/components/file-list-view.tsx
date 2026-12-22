@@ -334,7 +334,7 @@ const FileListRowItem = memo(function FileListRowItem({
       <TableCell className={CELL} data-row-text>
         <div className="flex min-h-8 min-w-0 items-start gap-2.5 py-1.5" /* the format on the name's first line, wrapped or not */>
           {/* The format in words, as the tile's meta writes it (8.5px in a disc was illegible); 32px, a folder's glyph column. */}
-          <span className="text-muted-foreground w-8 shrink-0 text-[11px] font-medium uppercase leading-5" aria-hidden>
+          <span className="text-muted-foreground w-8 shrink-0 text-[11px] font-medium uppercase leading-5 phone:self-center" aria-hidden>
             {file.mailThread ? <Mail className="mt-0.5 size-4" strokeWidth={1.75} data-testid="file-list-mail-thread" /> : fileExtensionLabel(file.filename) || '—'}
           </span>
           <span className="min-w-0 flex-1">

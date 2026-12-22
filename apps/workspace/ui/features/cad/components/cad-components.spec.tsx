@@ -1,13 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
-import { device } from '@/app/dev/_fixtures/cad-model'
 import { CadClientProvider } from '../hooks/client-context'
 import { useChangeSelection } from '../hooks/use-change-selection'
 import { useShownStore } from '../hooks/shown-element'
@@ -15,7 +14,6 @@ import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { NO_OFFICE } from '../lib/office'
 import { ChangeBody, ChangeDetails, type ChangeBodyProps } from './change-body'
-import { CadConnectionCard } from './connection-card'
 import { CadDoorway } from './doorway'
 import { ShownByAnswer } from './shown-by-answer'
 
@@ -91,7 +89,7 @@ const draw = (children: ReactNode, own: CadClient = client()) =>
     </AppConfigProvider>
   )
 
-const showing = (name: string) => screen.getByTitle(`${name} in Archicad zeigen`)
+const rowOf = (name: string) => screen.getByTitle(`${name} in Archicad zeigen`)
 const openRows = () => fireEvent.click(screen.getByRole('button', { name: /Werte einzeln/ }))
 
 beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
@@ -165,8 +163,8 @@ describe('a change', () => {
     const show = vi.fn<CadClient['show']>(() => new Promise((resolve) => (answer = resolve)))
     draw(<Opened change={change()} />, client({ show }))
     openRows()
-    fireEvent.click(showing('IW-2'))
-    expect(showing('IW-2').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(rowOf('IW-2'))
+    expect(rowOf('IW-2').getAttribute('aria-pressed')).toBe('true')
     await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
     expect(show.mock.calls[0][0]).toBe('p1')
     expect(show.mock.calls[0][1]).toMatchObject({
@@ -174,8 +172,8 @@ describe('a change', () => {
       groups: [{ guids: ['guid-2'] }],
     })
     await act(async () => answer({ shown: 1, notFound: 0 }))
-    fireEvent.click(showing('IW-2'))
-    expect(showing('IW-2').getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(rowOf('IW-2'))
+    expect(rowOf('IW-2').getAttribute('aria-pressed')).toBe('false')
     await waitFor(() => expect(show.mock.calls[1][1]).toMatchObject({ mode: 'clear' }))
   })
 
@@ -183,10 +181,10 @@ describe('a change', () => {
     const own = client()
     draw(<Opened change={change()} />, own)
     openRows()
-    fireEvent.click(showing('IW-1'))
-    fireEvent.keyDown(showing('IW-1'), { key: 'ArrowDown' })
-    fireEvent.keyDown(showing('IW-2'), { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(showing('IW-3'))
+    fireEvent.click(rowOf('IW-1'))
+    fireEvent.keyDown(rowOf('IW-1'), { key: 'ArrowDown' })
+    fireEvent.keyDown(rowOf('IW-2'), { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rowOf('IW-3'))
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toEqual(['guid-3'])
   })
@@ -197,7 +195,7 @@ describe('a change', () => {
       client({ show: () => Promise.resolve({ shown: 0, notFound: 1 }) })
     )
     openRows()
-    fireEvent.click(showing('IW-1'))
+    fireEvent.click(rowOf('IW-1'))
     expect(await screen.findByText('Im geöffneten Modell nicht gefunden')).toBeTruthy()
   })
 
@@ -207,7 +205,7 @@ describe('a change', () => {
       client({ show: () => Promise.reject(new ApiRequestError('raw text', 503, 'unavailable')) })
     )
     openRows()
-    fireEvent.click(showing('IW-1'))
+    fireEvent.click(rowOf('IW-1'))
     expect(await screen.findByText(/Archicad ist beschäftigt/)).toBeTruthy()
     expect(screen.queryByText(/raw text/)).toBeNull()
   })
@@ -359,17 +357,30 @@ describe('the decision about a change', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Im Modell zeigen' }))
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     openRows()
-    fireEvent.pointerEnter(showing('IW-2').parentElement as HTMLElement, { pointerType: 'mouse' })
+    fireEvent.pointerEnter(rowOf('IW-2').parentElement as HTMLElement, { pointerType: 'mouse' })
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(2))
     expect(vi.mocked(own.show).mock.calls[1][1]).toMatchObject({ zoom: false, groups: [{ guids: ['guid-2'] }] })
-    expect(showing('IW-2').getAttribute('aria-pressed')).toBe('false')
+    expect(rowOf('IW-2').getAttribute('aria-pressed')).toBe('false')
     fireEvent.pointerLeave(within(screen.getByTestId('cad-change-table')).getByRole('list'))
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(3))
     expect(vi.mocked(own.show).mock.calls[2][1].groups[0].guids).toHaveLength(3)
   })
 })
 
+const showing = (models: CadModelView[]): Promise<CadConnectionView> => Promise.resolve({ installers: [], devices: [], models })
+
 describe('the doorway', () => {
+  beforeEach(() => {
+    window.CadHost = {
+      getStatus: () => Promise.resolve(JSON.stringify({ type: 'status', state: 'connected' })),
+      connect: () => Promise.resolve(null),
+      disconnect: () => Promise.resolve(null),
+      openInBrowser: () => Promise.resolve(null),
+    }
+  })
+  afterEach(() => {
+    delete window.CadHost
+  })
   const model: CadModelView = {
     deviceId: 'd',
     instanceId: 'i',
@@ -384,7 +395,6 @@ describe('the doorway', () => {
     linkedProjectName: null,
     linkedModelId: null,
   }
-  const showing = (models: CadModelView[]) => Promise.resolve({ installers: [], devices: [], models })
 
   it('goes straight to the project a linked model belongs to', async () => {
     const onProject = vi.fn()
@@ -442,55 +452,7 @@ describe('the doorway', () => {
   })
 })
 
-describe('the way into the CAD program', () => {
-  const on = (platform: string, touchPoints = 0): void => {
-    Object.defineProperty(window.navigator, 'platform', { value: platform, configurable: true })
-    Object.defineProperty(window.navigator, 'maxTouchPoints', { value: touchPoints, configurable: true })
-  }
-  const offer = (signed = false): CadConnectionView => ({
-    installers: [
-      { system: 'windows', signed },
-      { system: 'macos', signed },
-    ],
-    devices: [],
-    models: [],
-  })
-  const page = (view: CadConnectionView) =>
-    draw(<CadConnectionCard />, client({ connection: () => Promise.resolve(view) }))
-  const button = () => screen.findByRole('link', { name: /für Archicad laden/ })
-
-  it.each([
-    ['Win32', '/api/cad/installer/windows', /Trotzdem ausführen/],
-    ['MacIntel', '/api/cad/installer/macos', /Dennoch öffnen/],
-  ])('hands out the file for %s and says what the system will ask', async (platform, address, warning) => {
-    on(platform)
-    page(offer())
-    expect((await button()).getAttribute('href')).toBe(address)
-    expect(screen.getByText(warning)).toBeTruthy()
-  })
-
-  it('shows the file at once to a connected person who came for a newer one', async () => {
-    on('Win32')
-    window.location.hash = '#cad-connection'
-    page({ ...offer(), devices: [device()] })
-    expect(await button()).toBeTruthy()
-    window.location.hash = ''
-  })
-
-  it('keeps quiet about a warning a signed file does not raise', async () => {
-    on('Win32')
-    page(offer(true))
-    await button()
-    expect(screen.queryByText(/Trotzdem ausführen/)).toBeNull()
-  })
-
-  it('sends a person at a tablet to the right computer', async () => {
-    on('MacIntel', 5)
-    page(offer())
-    expect(await screen.findByText(/an dem Sie mit Archicad arbeiten/)).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /für Archicad laden/ })).toBeNull()
-  })
-
+describe('the first start in the CAD program', () => {
   it('asks for the connection by itself on the first start only', async () => {
     window.localStorage.clear()
     const connect = vi.fn(() => Promise.resolve(null))
@@ -502,7 +464,7 @@ describe('the way into the CAD program', () => {
       openInBrowser: () => Promise.resolve(null),
     }
     const createCode = () => Promise.resolve({ code: 'c', expiresAt: '2026-12-22T10:00:00Z' })
-    const own = () => client({ createCode, connection: () => Promise.resolve(offer()) })
+    const own = () => client({ createCode, connection: () => showing([]) })
     const first = draw(<CadDoorway onProject={vi.fn()} />, own())
     await waitFor(() => expect(connect).toHaveBeenCalledExactlyOnceWith('c'))
     first.unmount()

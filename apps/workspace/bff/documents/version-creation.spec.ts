@@ -9,6 +9,7 @@ vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof i
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), insertDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  MAX_CHANGE_NOTE_CHARS: 500,
   latestRoundOf: vi.fn().mockResolvedValue(null),
   latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
   lastRefusalOf: vi.fn().mockResolvedValue(null),

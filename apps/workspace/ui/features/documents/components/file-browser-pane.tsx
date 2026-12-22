@@ -357,7 +357,7 @@ export function FileBrowserPane({
   ) : null
 
   return (
-    <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} className="flex min-h-full flex-col">
+    <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} className="arrives flex min-h-full flex-col">
       {gestures.overlay}
       {/* No banner over the results. It restated in a tinted strip what the
           listing below it already shows — how many hits, for which query —

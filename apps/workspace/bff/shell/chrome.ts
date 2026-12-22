@@ -15,6 +15,7 @@ import { lastProjectActivityByUser } from '@/lib/conversations/repository'
 import { listOpenIntakes } from '@/lib/project-intake/repository'
 import type { SetupStep } from '@/lib/project-intake/types'
 import { bestEffort } from '@/lib/best-effort'
+import { isSetupOffered } from '@/lib/cad/offer'
 import { getOrganizationDisplayName, switchableOrganizations } from '@/lib/organizations/service'
 import { findOrganization } from '@/lib/organizations/repository'
 import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
@@ -46,6 +47,7 @@ export interface ShellChrome {
   tours: TourEligibility
   whatsNew: WhatsNewNoticeState | null
   personInks: PersonInks
+  cadSetupOffered: boolean
 }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
@@ -76,6 +78,7 @@ function emptyChrome(): ShellChrome {
     tours: NO_TOURS,
     whatsNew: null,
     personInks: {},
+    cadSetupOffered: false,
   }
 }
 
@@ -124,6 +127,8 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
   const { organizationId, userId } = session
   const personInks = organizationId ? bestEffort('person inks', () => officeInks(organizationId, userId)) : Promise.resolve(null)
 
+  const cadSetupOffered = organizationId ? bestEffort('the offer to set the CAD program up', () => isSetupOffered(session as AuthorizedSession)) : null
+
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
     : Promise.resolve<ShellProjects>({ projects: [], activity: {}, openSetups: {}, createdProject: false })
@@ -171,5 +176,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     tours,
     whatsNew,
     personInks: (await personInks) ?? {},
+    cadSetupOffered: (await cadSetupOffered) ?? false,
   }
 }

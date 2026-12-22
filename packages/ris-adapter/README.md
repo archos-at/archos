@@ -15,7 +15,7 @@ back (never clobbering curated fields; fails loudly on unverifiable seeds). A ne
 `verify:` block on its entry there:
 
 ```bash
-.venv/bin/python scripts/build_ris_catalog.py   # needs the workspace venv: it imports ris_adapter and public_sources
+.venv/bin/python scripts/reference-data/build_ris_catalog.py   # needs the workspace venv: it imports ris_adapter and public_sources
 ```
 
 ## The source record: RIS is configuration (ADR-0162)

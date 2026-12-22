@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { FloatingToolbar } from '@/components/ui/floating-toolbar'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { CadOffer } from '@/features/cad'
 import { cn } from '@/lib/utils'
 
 import { measurementText } from '../lib/measure-overlay'
@@ -90,6 +91,9 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
             }
           />
         </div>
+      )}
+      {!narrow && !model.toolTab && !model.marks.open && !model.propertiesOpen && (
+        <CadOffer place="viewer" className="absolute right-3 bottom-3 z-20" />
       )}
       <ModelPanels model={model} narrow={narrow} />
       {model.search.open && (

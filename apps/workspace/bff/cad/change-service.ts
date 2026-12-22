@@ -325,8 +325,15 @@ export async function revertChange(session: AuthorizedSession, projectId: string
   const inverse = inverseOf(change)
   if (typeof inverse === 'string') throw notRevertible(inverse)
   const model = await modelOfChange(owner, change)
-  const { basis, changes, picture, rehearsed } = await rehearse(owner, model, inverse.input, timeLeft(endsAt, REHEARSE_MS))
-  const { alreadyFormer } = await requireUntouched(owner, model, change, inverse, changes, endsAt)
+  const looking = async () => {
+    const rehearsal = await rehearse(owner, model, inverse.input, timeLeft(endsAt, REHEARSE_MS))
+    return { ...rehearsal, ...(await requireUntouched(owner, model, change, inverse, rehearsal.changes, endsAt)) }
+  }
+  const [seen] = await Promise.allSettled([looking()])
+  const meanwhile = await standingRevert(owner, changeId)
+  if (meanwhile) return changeView(meanwhile)
+  if (seen.status === 'rejected') throw seen.reason
+  const { basis, changes, picture, rehearsed, alreadyFormer } = seen.value
   const { change: revert } = await insertChange(owner, {
     projectId,
     projectKey: change.projectKey,

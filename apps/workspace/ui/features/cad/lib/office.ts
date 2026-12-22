@@ -5,11 +5,12 @@ export interface CadOffice {
   name: string | null
   organizations: readonly SwitchableOrganization[]
   canCreateProjects: boolean
+  managesOffice: boolean
 }
 
-export const NO_OFFICE: CadOffice = { name: null, organizations: [], canCreateProjects: false }
+export const NO_OFFICE: CadOffice = { name: null, organizations: [], canCreateProjects: false, managesOffice: false }
 
 export const DOORWAY_PATH = '/app/cad'
-/** Where a person finds how the program and the workspace are connected. */
-export const INSTALLATION_HASH = '#cad-connection'
-export const INSTALLATION_PATH = `/app/profile${INSTALLATION_HASH}`
+/** The same page with the file in front, for a person who is connected already. */
+export const INSTALLATION_PATH = `${DOORWAY_PATH}?install=1`
+export const DEVICES_PATH = '/app/profile#cad-connection'

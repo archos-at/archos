@@ -16,7 +16,7 @@
  *
  * It serves `dist/` with the production server (`runtime/server.mjs`) on a free
  * port, so the pages are checked with the headers they ship with. Needs a
- * Chromium (scripts/chromium.mjs finds it).
+ * Chromium (scripts/browser/chromium.mjs finds it).
  */
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
@@ -24,7 +24,7 @@ import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from 'playwright'
-import { chromiumPath } from '../../../scripts/chromium.mjs'
+import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
 import sharp from 'sharp'
 import { ROUTES, UNLISTED_ROUTES } from '../src/i18n/paths.ts'
 import { layoutFaults } from './page-layout.mjs'

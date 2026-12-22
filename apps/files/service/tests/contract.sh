@@ -21,7 +21,8 @@ print(public, jwt.encode(claims, key, algorithm="EdDSA"))
 SIGN
 )
 
-cargo build --locked -p service --bin files
+# The binary the flow tests start, so nothing is compiled anew after them.
+cargo test --locked --workspace --test 'flow*' --no-run
 "${stores[@]}" exec -T database createdb -U files "$run"
 curl -fsS -o /dev/null -X PUT "$FILES_FLOW_S3_ENDPOINT/$bucket"
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"

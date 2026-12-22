@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
+import { CadOffer } from '@/features/cad'
 import { WhatsNewList, WhatsNewNotice } from '@/features/whats-new/components'
 import { WHATS_NEW_FIXTURE } from '@/features/whats-new/components/fixtures'
 import { getLocale } from '@/i18n/server'
@@ -51,6 +52,7 @@ export default async function WhatsNewDevPage({ searchParams }: WhatsNewDevPageP
       : null
   return (
     <main className="bg-background mx-auto max-w-5xl px-4 py-8 md:px-8">
+      <CadOffer place="news" className="mb-8" />
       <WhatsNewList list={list} basePath="/dev/whats-new" query={real ? { data: 'real' } : undefined} />
       <WhatsNewNotice state={notice} href="/dev/whats-new" />
     </main>

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import gc
+import os
 import shutil
 import subprocess
+import sys
 
 import pytest
 import venv_state
@@ -32,3 +35,24 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
         terminalreporter.write_line(
             "A module above is missing because uv.lock moved and .venv did not. Fix: task setup"
         )
+
+
+# 2026-12-22: re-scanning what the imports leave behind was 8 of a shard's 15 s of collection.
+gc.disable()
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    # Not the arguments' order: pytest loses a nested conftest.py's fixtures when they mix folders.
+    if not os.environ.get("HEAVIEST_FILE_FIRST"):
+        return
+    sys.path.insert(0, str(venv_state.ROOT / "ci"))
+    from test_shard import heaviest_first
+
+    files = {item.nodeid.partition("::")[0] for item in items}
+    place = {file: index for index, file in enumerate(heaviest_first(sorted(files)))}
+    items.sort(key=lambda item: place[item.nodeid.partition("::")[0]])
+
+
+def pytest_collection_finish() -> None:
+    gc.freeze()
+    gc.enable()

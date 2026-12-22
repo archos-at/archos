@@ -3,7 +3,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { installedChromium } from '../../../scripts/chromium.mjs';
+import { installedChromium } from '../../../scripts/browser/chromium.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(SITE, 'dist');

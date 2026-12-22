@@ -27,6 +27,7 @@ export interface LinkStepProps {
   onLinked: (projectId: string) => unknown
   onOpenOutside: (path: string) => void
   loadProjects?: () => Promise<ProjectListItem[]>
+  className?: string
 }
 
 const SEARCH_FROM = 6
@@ -38,6 +39,7 @@ export function LinkStep({
   onLinked,
   onOpenOutside,
   loadProjects = listProjects,
+  className,
 }: LinkStepProps): JSX.Element {
   const t = useTranslations(cadCopy)
   const client = useCadClient()
@@ -92,7 +94,7 @@ export function LinkStep({
   const newProject = (
     <BusyButton
       type="button"
-      variant={projects?.length === 0 ? 'default' : 'secondary'}
+      variant={projects?.length === 0 || !ranked.likely ? 'default' : 'secondary'}
       size="sm"
       className="h-auto min-h-8 max-w-full self-start whitespace-normal py-1.5 text-left"
       busy={linking === CREATING}
@@ -108,14 +110,11 @@ export function LinkStep({
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-6 sm:mx-auto sm:w-full sm:max-w-md"
+      className={cn('flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-6 sm:mx-auto sm:w-full sm:max-w-md', className)}
       data-testid="cad-link-step"
     >
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-section text-balance">{t('link.title')}</h2>
-        <p className="text-muted-foreground text-sm text-pretty [overflow-wrap:anywhere]">
-          {t('link.body', { model: name })}
-        </p>
+        <h2 className="text-section text-balance [overflow-wrap:anywhere]">{t('link.title', { model: name })}</h2>
         <SharingSentence />
       </div>
       {problem && (
@@ -139,10 +138,11 @@ export function LinkStep({
         </div>
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-sm">{t('link.noneAtAll')}</p>
           {canCreate ? (
             newProject
           ) : (
+            <>
+            <p className="text-sm">{t('link.noneAtAll')}</p>
             <Button
               type="button"
               size="sm"
@@ -152,6 +152,7 @@ export function LinkStep({
               <ExternalLink aria-hidden />
               {t('link.create')}
             </Button>
+            </>
           )}
         </div>
       ) : (
@@ -164,6 +165,7 @@ export function LinkStep({
               </div>
             </section>
           )}
+          {canCreate && !ranked.likely && query === '' && newProject}
           <section className="flex flex-col gap-2">
             <SectionLabel as="h3">{t('link.all')}</SectionLabel>
             {projects.length >= SEARCH_FROM && (
@@ -192,12 +194,7 @@ export function LinkStep({
               </ul>
             )}
           </section>
-          {canCreate && (
-            <section className="flex flex-col gap-2">
-              <SectionLabel as="h3">{t('link.notThere')}</SectionLabel>
-              {newProject}
-            </section>
-          )}
+          {canCreate && (ranked.likely !== null || query !== '') && newProject}
         </>
       )}
     </div>

@@ -1,7 +1,7 @@
 import { statfsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { chromium } from 'playwright-core'
-import { chromiumPath } from '../../../scripts/chromium.mjs'
+import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
 
 const MIN_FREE_MB = 1024
 

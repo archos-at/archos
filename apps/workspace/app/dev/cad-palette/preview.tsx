@@ -34,7 +34,7 @@ function Scene({ name }: { name: SceneName }): JSX.Element | null {
       {entered ? (
         <main className="p-6 text-sm">{`/app/projects/${entered}/chat?new=1`}</main>
       ) : (
-        <CadDoorway onProject={setEntered} office={scene.office} relink={scene.relink} />
+        <CadDoorway onProject={setEntered} office={scene.office} relink={scene.relink} install={scene.install} />
       )}
     </CadClientProvider>
   )

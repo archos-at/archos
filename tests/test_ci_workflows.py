@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 import subprocess
@@ -57,7 +58,19 @@ CI = load("ci.yml")
 JOBS = CI["jobs"]
 PLAN = JOBS["changes"]
 STEPS = {step["id"]: step for step in PLAN["steps"] if "id" in step}
-TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "files", "sast", "skills", "runner_e2e"]
+TIERS = [
+    "backend",
+    "workspace",
+    "site",
+    "cms",
+    "infra",
+    "packages",
+    "files",
+    "files_memory",
+    "sast",
+    "skills",
+    "runner_e2e",
+]
 BUILD = json.dumps([{"name": "backend"}])
 
 
@@ -214,14 +227,27 @@ def test_closing_a_pull_request_cancels_its_ci_run():
     assert "closed" not in CI["on"]["pull_request"].get("types", [])
 
 
-def test_a_reused_push_skips_every_check_but_still_publishes():
+def test_a_reused_push_repeats_only_the_whole_isolation_suite_and_still_publishes():
     outputs = plan(event="push", parent_green=True, hit="true")
 
     assert outputs["reused"] == "true"
     assert {outputs[tier] for tier in TIERS} == {"false"}
     assert outputs["pins"] == "[]"
-    assert [job for job in CHECKS if runs(job, event="push", outputs=outputs)] == []
+    assert [job for job in CHECKS if runs(job, event="push", outputs=outputs)] == ["workspace-rls"]
     assert runs("image-push", event="push", outputs=outputs)
+
+
+def test_only_a_pull_request_runs_part_of_the_isolation_suite():
+    step = next(step for step in JOBS["workspace-rls"]["steps"] if "RLS_CHANGED" in step.get("env", {}))
+    changed = step["env"]["RLS_CHANGED"]
+    outputs = {"rls_mode": "select", "ui_files": '["bff/a.ts"]'}
+
+    def given(event, **more):
+        return resolve(changed, github={"event_name": event}, needs={"changes": {"outputs": outputs | more}})
+
+    assert given("pull_request") == '["bff/a.ts"]'
+    assert given("pull_request", rls_mode="full") == ""
+    assert given("push") == ""
 
 
 def test_a_pull_request_result_counts_only_on_a_green_parent():
@@ -499,37 +525,97 @@ def test_the_agent_engine_job_runs_when_the_script_it_calls_changes():
     assert "ci/hatchet_engine.sh" in filters["packages"]
 
 
-def test_the_files_job_holds_no_secret_so_no_test_can_reach_a_paid_provider():
-    job = json.dumps(JOBS["files"])
+@pytest.mark.parametrize("name", ["files-lint", "files", "files-memory"])
+def test_the_files_jobs_hold_no_secret_so_no_test_can_reach_a_paid_provider(name):
+    job = json.dumps(JOBS[name])
 
     assert "secrets." not in job
     assert "_API_KEY" not in job
-    assert JOBS["files"]["permissions"] == {"contents": "read"}
+    assert JOBS[name]["permissions"] == {"contents": "read"}
 
 
-def test_the_files_job_runs_the_tasks_a_contributor_runs():
-    runs_tasks = [task for step in JOBS["files"]["steps"] for task in TASK.findall(step.get("run", ""))]
+def _tasks_of(name: str) -> list[str]:
+    return [task for step in JOBS[name]["steps"] for task in TASK.findall(step.get("run", ""))]
 
-    assert runs_tasks == [
-        "files:install",
-        "files:deny",
-        "files:lint",
-        "files:test",
+
+def test_the_files_jobs_run_the_tasks_a_contributor_runs():
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+    assert [command["task"] for command in tasks["files:test"]["cmds"]] == ["files:test:memory", "files:test:code"]
+    assert _tasks_of("files-memory") == ["files:test:memory"]
+    assert _tasks_of("files-lint") == ["files:deny", "files:lint", "files:clean:own"]
+    assert _tasks_of("files") == [
+        "files:test:code",
         "files:stores:up",
         "files:test:index",
         "files:test:contract",
+        "files:clean:own",
     ]
 
 
-def test_the_files_job_saves_its_crates_only_after_a_miss_on_a_push():
-    steps = JOBS["files"]["steps"]
-    restore = next(step for step in steps if step.get("id") == "crates")
+def test_every_test_file_of_the_file_service_is_one_a_task_runs():
+    tasks = (ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8")
+    named = [name.strip("'") for name in re.findall(r"--test ('[^']+'|[\w*]+)", tasks)]
+    found = {
+        path.parent.name if path.name == "main.rs" else path.stem
+        for pattern in ("*/tests/*.rs", "*/tests/*/main.rs")
+        for path in (ROOT / "apps" / "files").glob(pattern)
+    }
+
+    by_script = {"proof"}  # service/tests/proof.sh
+    assert found > by_script
+    assert sorted(test for test in found - by_script if not any(fnmatch.fnmatch(test, name) for name in named)) == []
+
+
+def test_the_file_service_tests_compile_one_set_of_crates():
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+    commands = [
+        command
+        for name in ("files:test:memory", "files:test:code", "files:test:index")
+        for command in tasks[name]["cmds"]
+    ]
+
+    assert [command for command in commands if "--workspace" not in command] == []
+
+
+def test_the_memory_job_measures_the_allocator_the_service_has():
+    main = (ROOT / "apps" / "files" / "service" / "src" / "main.rs").read_text(encoding="utf-8")
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+
+    assert "global_allocator" not in main, "measure the allocator main.rs names in files:test:memory instead"
+    assert "--test resident_system" in tasks["files:test:memory"]["cmds"][0]
+
+
+def test_the_memory_job_runs_when_a_crate_it_is_built_from_changes():
+    filters = yaml.safe_load((WORKFLOWS.parent / "filters.yml").read_text(encoding="utf-8"))
+    crates = ROOT / "apps" / "files"
+    built_from, queue = set(), ["memory"]
+    while queue:
+        crate = queue.pop()
+        if crate not in built_from:
+            built_from.add(crate)
+            queue += re.findall(r'path = "\.\./(\w+)"', (crates / crate / "Cargo.toml").read_text(encoding="utf-8"))
+
+    assert {f"apps/files/{crate}/**" for crate in built_from} <= set(filters["files_memory"])
+
+
+@pytest.mark.parametrize("name", ["files-lint", "files"])
+def test_the_files_jobs_save_their_crates_only_after_a_miss_on_a_push(name):
+    action = yaml.safe_load((ROOT / ".github" / "actions" / "setup-rust" / "action.yml").read_text(encoding="utf-8"))
+    restore = next(step for step in action["runs"]["steps"] if step.get("id") == "crates")
+    steps = JOBS[name]["steps"]
     save = next(step for step in steps if "actions/cache/save" in step.get("uses", ""))
 
-    assert save["if"] == "github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'"
+    saves = action["outputs"]["save"]["value"]
+    assert saves == "${{ github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true' }}"
+    assert save["if"] == "steps.rust.outputs.save == 'true'"
     assert save["with"]["path"] == restore["with"]["path"]
     assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
-    assert "Cargo.lock" not in restore["with"]["restore-keys"]
+    older = restore["with"]["restore-keys"].removeprefix("${{").removesuffix("}}")
+    assert "Cargo.lock" not in older
+    assert evaluate(older, github={"event_name": "push"}) == ""
+
+    clean = next(step for step in steps if step.get("run") == "task files:clean:own")
+    assert clean["if"] == save["if"] and steps.index(clean) < steps.index(save)
 
 
 def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
@@ -931,6 +1017,7 @@ ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
 DOCKER_OR_ROOT = re.compile(r"^(?!\s*#).*\b(docker|sudo)\b", re.M)
+RUNNER_IMAGE_HAS_RUST = "rustup" in (ROOT / "deploy" / "ci-runner" / "Dockerfile").read_text(encoding="utf-8")
 DOCKER_FREE_CALLS = ("ci/hatchet_engine.sh require-ran",)
 
 
@@ -997,11 +1084,13 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
     no_docker = resolve(step.get("env", {}).get("NO_DOCKER", "false"), vars=variables) in (True, "true")
     if not no_docker and _needs_docker(step.get("run", "")):
         return [f"Docker or root in {step.get('name') or step['run'].splitlines()[0]!r}"]
+    if not RUNNER_IMAGE_HAS_RUST and "task files:install" in step.get("run", ""):
+        return ["a Rust toolchain, which the runner image does not carry"]
     return []
 
 
 @pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
-def test_a_job_runs_on_github_exactly_when_it_needs_docker_root_a_secret_or_a_write_token(workflow):
+def test_a_job_runs_on_github_exactly_when_it_needs_what_the_cluster_lacks(workflow):
     for name, job in load(workflow)["jobs"].items():
         if workflow == "ci.yml" and name in GATE_JOBS:
             assert job["runs-on"] == "ubuntu-latest", name
@@ -1044,8 +1133,10 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
     assert hosted == {
-        "packages",
+        "runners",
+        "files-lint",
         "files",
+        "files-memory",
         "image",
         "image-push",
         "publish",
@@ -1133,7 +1224,7 @@ def test_the_file_service_image_is_scanned_before_any_job_can_push_it():
 
 
 def test_the_file_service_crates_are_checked_before_they_are_linted():
-    files = [s.get("run", "") for s in JOBS["files"]["steps"]]
+    files = [s.get("run", "") for s in JOBS["files-lint"]["steps"]]
     assert files.index("task files:deny") < files.index("task files:lint")
 
 

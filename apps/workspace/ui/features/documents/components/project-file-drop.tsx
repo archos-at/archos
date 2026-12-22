@@ -62,7 +62,7 @@ export function ProjectFileDrop({
         refusal={refusal}
         testId="project-drop-overlay"
       />
-      {children}
+      <div className="page-slot contents">{children}</div>
     </div>
   )
 }

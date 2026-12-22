@@ -149,6 +149,7 @@ export function FolderObjectMenu({
   const trigger = (
     <ActionMenu
       mode="dropdown"
+      subject={folder.name}
       entries={entries}
       trigger={
         <button
@@ -176,7 +177,7 @@ export function FolderObjectMenu({
 
   return (
     <TriggerContext.Provider value={trigger}>
-      <ActionMenu mode="context" entries={contextEntries} asChild={asChild}>
+      <ActionMenu mode="context" subject={folder.name} entries={contextEntries} asChild={asChild}>
         {asChild ? <Slot onKeyDown={onObjectKeyDown}>{children}</Slot> : <div className="contents" onKeyDown={onObjectKeyDown}>{children}</div>}
       </ActionMenu>
       {onMove && (

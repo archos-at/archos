@@ -42,6 +42,7 @@ PY_FULL = (
     ".github/actions/setup-bun/**",
     "ci/pr_selection.py",
     "scripts/rls-test-db.sh",
+    "scripts/rls-test-db/**",
     "configs/**",
     "contracts/**",
 )
@@ -82,6 +83,18 @@ UI_FULL = (
     ".github/actions/setup-bun/**",
     ".github/actions/setup-workspace/**",
     "ci/pr_selection.py",
+)
+
+RLS_FULL = (
+    UI + "migrations/**",
+    UI + "backfills/**",
+    UI + "bff/db/**",
+    UI + "tests/test-utils/**",
+    "configs/**",
+    "contracts/**",
+    "deploy/postgres/**",
+    "scripts/rls-test-db.sh",
+    "scripts/rls-test-db/**",
 )
 
 UI_INPUTS = (
@@ -271,6 +284,16 @@ def decide_ui(changed: list[str], disk_readers: DiskReaders) -> tuple[str, list[
     return "select", files, reason
 
 
+def decide_rls(changed: list[str], disk_readers: DiskReaders) -> tuple[str, str]:
+    forced = [path for path in changed if _matches(path, RLS_FULL)]
+    if forced:
+        return "full", f"{forced[0]} decides what every suite may read"
+    mode, _, reason = decide_ui(changed, disk_readers)
+    if mode == "none":
+        return "full", "no workspace file to select by"
+    return mode, reason
+
+
 def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
@@ -393,15 +416,18 @@ def main(argv: list[str]) -> int:
     changed, since, reference = cheaper(changed_paths(argv[1], previous), full_suites)
     py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded)
     ui_mode, ui_files, ui_reason = decide_ui(changed, disk_readers)
+    rls_mode, rls_reason = decide_rls(changed, disk_readers)
     print(f"changes since {since}: {len(changed)} files")
     print(f"python: {py_mode} ({py_reason})")
     print(f"ui: {ui_mode} ({ui_reason})")
+    print(f"rls: {rls_mode} ({rls_reason})")
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"since={since}\nreference={reference}\n")
             handle.write(f"py_mode={py_mode}\npy_extra={json.dumps(py_extra)}\n")
             handle.write(f"ui_mode={ui_mode}\nui_files={json.dumps(ui_files)}\n")
+            handle.write(f"rls_mode={rls_mode}\n")
     return 0
 
 

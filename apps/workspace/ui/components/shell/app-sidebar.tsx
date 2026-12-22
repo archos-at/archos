@@ -45,7 +45,6 @@ import {
 } from './project-sections'
 import { phoneBackTarget } from './phone-back'
 import { useRecordRecentProject } from './recent-projects'
-import { framesProjectPage } from './project-section-frame'
 import { PhoneFloatingBar } from './phone-floating-bar'
 import { useShellOverlays } from './shell-overlays'
 import { RailActivePill } from './rail-active-pill'
@@ -64,8 +63,8 @@ const SIDE_SLIDE_PX = 10
 
 const SIDE_VARIANTS = {
   enter: (direction: number) => ({ opacity: 0, x: direction * SIDE_SLIDE_PX }),
-  shown: { opacity: 1, x: 0 },
-  leave: (direction: number) => ({ opacity: 0, x: -direction * SIDE_SLIDE_PX, transition: direction === 0 ? motionInstant : motionSnap }),
+  shown: { pointerEvents: 'auto' as const, opacity: 1, x: 0 },
+  leave: (direction: number) => ({ pointerEvents: 'none' as const, opacity: 0, x: -direction * SIDE_SLIDE_PX, transition: direction === 0 ? motionInstant : motionSnap }),
 }
 export function railActivePillId(iconRail: boolean, side: RailMode): string {
   return `rail-active-${side}-${iconRail ? 'icon' : 'full'}`
@@ -150,6 +149,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const reduceMotion = useReducedMotion()
 
   const base = sideProjectId === null ? '' : `/app/projects/${sideProjectId}`
+  const railPath = pending === null ? pathname : mode === 'personal' ? PERSONAL_CHAT_PATH : `${base}/chat`
 
   const onChat = onSideChat(pathname, projectId, onSide)
   const iconRail = state === 'collapsed' && !isMobile && !peek
@@ -158,9 +158,13 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const menuOpen = useShellOverlays((s) => s.menuOpen)
   const setMenuOpen = useShellOverlays((s) => s.setMenuOpen)
   const paletteOpen = useShellOverlays((s) => s.paletteOpen)
+  const switchedSides = React.useEffectEvent(() => pending !== null)
   React.useEffect(() => {
-    setMenuOpen(false)
-  }, [pathname, paletteOpen, setMenuOpen])
+    if (!switchedSides()) setMenuOpen(false)
+  }, [pathname, setMenuOpen])
+  React.useEffect(() => {
+    if (paletteOpen) setMenuOpen(false)
+  }, [paletteOpen, setMenuOpen])
 
   const projectIds = React.useMemo(() => projects.map((project) => project.id), [projects])
   React.useEffect(() => {
@@ -176,7 +180,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
         href: sectionLinkHref(item, base),
         icon: item.key === 'chat' ? SquarePen : item.icon,
         label: item.key === 'chat' ? t('newChat') : sectionLabel(item, t, tCollaboration),
-        active: isSectionPathActive(item, base, pathname) && !(item.key === 'chat' && chatOpen),
+        active: isSectionPathActive(item, base, railPath) && !(item.key === 'chat' && chatOpen),
         within: item.key === 'chat' && chatOpen && !iconRail,
         waitingCount: item.key === 'files' ? inboundMail.count : null,
         waitingMore: item.key === 'files' && inboundMail.more,
@@ -189,10 +193,10 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const orgGroup = org && { ...org, items: org.items.filter((item) => iconRail || item.key !== 'search') }
   const projectItems: RailItemModel[] =
     mode === 'personal'
-      ? personalRailItems(pathname, t, chatOpen, iconRail)
+      ? personalRailItems(railPath, t, chatOpen, iconRail)
       : [
           ...groups.filter((g) => g.key !== 'org').flatMap((g) => g.items),
-          ...(sideProjectId !== null ? [projectOverviewItem(base, pathname, t)] : []),
+          ...(sideProjectId !== null ? [projectOverviewItem(base, railPath, t)] : []),
         ]
 
   const activePillId = railActivePillId(iconRail, mode)
@@ -219,14 +223,14 @@ function AppSidebarFrame(props: AppSidebarProps) {
       <PhoneFloatingBar
         onChat={onChat}
         newChatHref={sideProjectId === null ? NEW_PERSONAL_CHAT_HREF : `/app/projects/${sideProjectId}/chat?new=1`}
-        back={back && !framesProjectPage(pathname, projectId!) ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
+        back={back ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
         menuMark={phoneMenuMark}
       />
 
       <Sidebar
         collapsible="icon"
         peekOnHover
-        drawer={{ open: menuOpen, onOpenChange: setMenuOpen, label: t('phoneMenu.title') }}
+        drawer={{ open: menuOpen, onOpenChange: setMenuOpen, label: t('phoneMenu.title'), page: pathname }}
         data-scope={mode}
         aria-label={t(mode === 'personal' ? 'personalNavigation' : 'projectNavigation')}
       >
@@ -248,7 +252,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
         >
           <SidebarBrand iconRail={iconRail} />
           <div className={cn('flex', iconRail ? 'mt-2 justify-center' : 'mb-1.5')}>
-            <RailModeSwitch mode={mode} projectIds={projectIds} collapsed={iconRail} navigate={navigateSide} tourAnchor={TOUR_ANCHORS.sides} />
+            <RailModeSwitch mode={mode} projectIds={projectIds} collapsed={iconRail} inDrawer={isMobile} navigate={navigateSide} tourAnchor={TOUR_ANCHORS.sides} />
           </div>
           {projectId !== null && onSide && <ProjectRecorder projectId={projectId} />}
         </SidebarHeader>
@@ -326,7 +330,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
               the space it takes is the band's empty middle. */}
           {isMobile && canAccessInbox && (
             <SidebarMenu className="mb-2 gap-0.5">
-              <PhoneInboxRow pathname={pathname} label={tCollaboration('inbox.navLabel')} pillId={activePillId} />
+              <PhoneInboxRow pathname={railPath} label={tCollaboration('inbox.navLabel')} pillId={activePillId} />
             </SidebarMenu>
           )}
           <ConnectionBand appearance="rail" compact={iconRail} />

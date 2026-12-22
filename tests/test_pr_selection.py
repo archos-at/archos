@@ -80,7 +80,7 @@ def test_what_changes_how_every_python_test_runs_forces_the_full_suite(mod, path
 
 @pytest.mark.parametrize(
     "path",
-    ["scripts/release_notes.py", "packages/ifc-spatial-py/x.py", "deploy/posthog/weekly-report/compact.py"],
+    ["scripts/release_notes/cli.py", "packages/ifc-spatial-py/x.py", "deploy/posthog/weekly-report/compact.py"],
 )
 def test_python_outside_the_tested_packages_forces_the_full_suite(mod, path):
     assert mod.decide_python([path], TESTS, recorded=True)[0] == "full"
@@ -265,6 +265,27 @@ def test_a_ui_change_selects_its_files_and_every_disk_reader(mod):
 )
 def test_what_every_spec_loads_forces_the_full_ui_suite(mod, path):
     assert mod.decide_ui([path], READERS)[0] == "full"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "apps/workspace/migrations/0310_x.sql",
+        "apps/workspace/bff/db/index.ts",
+        "apps/workspace/tests/test-utils/spec-database.ts",
+        "deploy/postgres/rename-legacy-names.sh",
+        "scripts/rls-test-db/suites.txt",
+        "configs/knowledge-packs/at.json",
+        "apps/workspace/package.json",
+        "packages/agent/src/agent/common/source_kinds.py",
+    ],
+)
+def test_what_decides_who_reads_a_row_runs_every_isolation_suite(mod, path):
+    assert mod.decide_rls([path], READERS)[0] == "full"
+
+
+def test_another_workspace_change_selects_the_isolation_suites_it_reaches(mod):
+    assert mod.decide_rls(["apps/workspace/bff/permits/repository.ts"], READERS)[0] == "select"
 
 
 def test_a_config_the_bff_reads_still_runs_the_disk_readers(mod):
