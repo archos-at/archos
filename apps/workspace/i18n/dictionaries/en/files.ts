@@ -1010,7 +1010,7 @@ export const files = {
       notNewerExplain:
         'By its name, “{file}” is not newer than “{name}”. Filed as a new revision, it would still become the current one.',
       noHigherIndexExplain:
-        'The name of “{file}” has no higher index than “{name}”, and the date alone does not settle it. A drawing would be a new revision; the minutes of another meeting a separate document.',
+        'The name of “{file}” has no higher index than “{name}”, and the date alone does not settle it. A changed floor plan would be a new revision; the minutes of another meeting a separate document.',
       unchangedTitle: 'Unchanged – already here',
       unchangedExplain: '“{name}” is identical to this file. Nothing is uploaded.',
       archived: 'The document is archived. The new revision is added to it and only shows in the list again once the document is restored.',

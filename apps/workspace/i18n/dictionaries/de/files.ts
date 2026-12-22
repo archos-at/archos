@@ -1023,7 +1023,7 @@ export const files: typeof en.files = {
       notNewerExplain:
         '„{file}“ ist nach seinem Namen nicht neuer als „{name}“. Als neue Fassung abgelegt, würde die Datei trotzdem zur aktuellen.',
       noHigherIndexExplain:
-        '„{file}“ trägt im Namen keinen höheren Index als „{name}“, das Datum allein sagt es nicht. Ein Plan wäre eine neue Fassung, ein weiteres Protokoll ein eigenes Dokument.',
+        '„{file}“ trägt im Namen keinen höheren Index als „{name}“, das Datum allein sagt es nicht. Ein geänderter Grundriss wäre eine neue Fassung, ein weiteres Protokoll ein eigenes Dokument.',
       unchangedTitle: 'Unverändert – bereits vorhanden',
       unchangedExplain: '„{name}“ ist mit dieser Datei identisch. Es wird nichts hochgeladen.',
       archived: 'Das Dokument ist archiviert. Die neue Fassung wird ihm hinzugefügt und erscheint erst wieder in der Liste, wenn es wiederhergestellt wird.',
