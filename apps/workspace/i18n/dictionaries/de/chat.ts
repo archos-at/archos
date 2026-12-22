@@ -367,6 +367,7 @@ export const chat: typeof en.chat = {
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
     renameAria: 'Sitzung umbenennen – zum Bearbeiten klicken',
+    renameTitled: '„{title}“ umbenennen',
     renameInputAria: 'Sitzungstitel',
   },
   cards: {

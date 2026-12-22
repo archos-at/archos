@@ -152,7 +152,7 @@ describe('ChatToolbar', () => {
       mockCurrentSessionId = null
       render(<ChatToolbar sessionTitle="My Session" />)
 
-      expect(screen.getByRole('button', { name: /rename session/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'My Session' })).toBeDisabled()
     })
 
     test('the menu opens the inline editor; Enter commits via the store rename action', async () => {
