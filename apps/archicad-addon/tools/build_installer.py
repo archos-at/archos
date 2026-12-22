@@ -2,105 +2,111 @@ import argparse
 import json
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent.parent
 IDENTITY = FOLDER.parent.parent / "packages" / "brand" / "identity.json"
-SLOTS_PER_ARCHICAD = 3
+PROJECT = FOLDER / "installer" / "windows" / "Setup.csproj"
 
 
-def entry(**parameters: str) -> str:
-    unquoted = {"Type", "Check", "Flags", "AfterInstall"}
-    return "; ".join(
-        f"{name}: {value}" if name in unquoted else f'{name}: "{value}"' for name, value in parameters.items()
+def facts(pins: dict, archicads: list[str], marks: list[str]) -> str:
+    name = json.loads(IDENTITY.read_text(encoding="utf-8"))["name"]
+    texts = {
+        "ProductName": name,
+        "Title": f"{name} for Archicad",
+        "Version": pins["version"],
+        "Mark": f" ({', '.join(marks)})" if marks else "",
+        "DefaultWorkspace": pins["defaultWorkspaceUrl"],
+    }
+    numbers = {
+        "FirstArchicad": int(archicads[0]),
+        "LastArchicad": int(archicads[-1]),
+        "TapirMajor": int(pins["tapir"]["version"].split(".")[0]),
+    }
+    lines = [f"public const string {key} = {json.dumps(value)};" for key, value in texts.items()]
+    lines += [f"public const int {key} = {value};" for key, value in numbers.items()]
+    described = {"Title": texts["Title"], "Product": texts["Title"], "Company": name}
+    attributes = [
+        f"[assembly: System.Reflection.Assembly{key}({json.dumps(value)})]" for key, value in described.items()
+    ]
+    members = "\n".join(f"        {line}" for line in lines)
+    return (
+        "\n".join(attributes)
+        + f"\nnamespace PanelSetup\n{{\n    internal static class Facts\n    {{\n{members}\n    }}\n}}\n"
     )
 
 
-def entries(archicads: list[str], panels: Path, tapir: Path, connector: Path | None) -> str:
-    replaced, files, removed = ["[InstallDelete]"], ["[Files]"], ["[UninstallDelete]"]
-    for key, archicad in (
-        (f"{archicad}:{slot}", archicad) for archicad in archicads for slot in range(SLOTS_PER_ARCHICAD)
-    ):
-        folder, found = f"{{code:PanelFolder|{key}}}", f"HasArchicad('{key}')"
-        replaced.append(entry(Type="filesandordirs", Name=f"{folder}\\cad-connector", Check=found))
-        files.append(
-            entry(
-                Source=str(panels / f"WorkspacePanel_AC{archicad}.apx"),
-                DestDir=folder,
-                Check=found,
-                Flags="ignoreversion",
-            )
-        )
-        files.append(
-            entry(
-                Source=str(tapir / f"TapirAddOn_AC{archicad}_Win.apx"),
-                DestDir=f"{{code:TapirFolder|{key}}}",
-                Check=f"NeedsTapir('{key}')",
-                AfterInstall="RememberTapir",
-                Flags="ignoreversion uninsneveruninstall",
-            )
-        )
-        if connector:
-            files.append(
-                entry(
-                    Source=f"{connector}\\*",
-                    DestDir=f"{folder}\\cad-connector",
-                    Check=found,
-                    Flags="ignoreversion recursesubdirs createallsubdirs",
-                )
-            )
-        removed.append(entry(Type="files", Name=f"{folder}\\installation.json", Check=found))
-        removed.append(entry(Type="dirifempty", Name=folder, Check=found))
-    return "\n\n".join("\n".join(section) for section in (replaced, files, removed)) + "\n"
+def compile_program(stage: Path, version: str, name: str, **more: str | Path) -> Path:
+    out = stage / name
+    properties = {
+        "Facts": stage / "Facts.g.cs",
+        "Version": version,
+        **more,
+        "GenerateAssemblyTitleAttribute": "false",
+        "GenerateAssemblyProductAttribute": "false",
+        "GenerateAssemblyCompanyAttribute": "false",
+        "BaseIntermediateOutputPath": f"{(stage / 'obj' / name).as_posix()}/",
+    }
+    named = [f"-p:{key}={value}" for key, value in properties.items()]
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args  # noqa: E501
+    subprocess.run(
+        ["dotnet", "build", PROJECT, "-c", "Release", "-v", "quiet", "-nologo", "-o", out, *named], check=True
+    )
+    return next(out.glob("*.exe"))
 
 
-def stage(target: Path, generated: str) -> Path:
-    shutil.rmtree(target, ignore_errors=True)
-    target.mkdir(parents=True)
-    for source in (one for one in (FOLDER / "installer").iterdir() if one.is_file()):
-        encoding = "utf-8-sig" if source.suffix in {".iss", ".pas"} else "utf-8"
-        (target / source.name).write_text(source.read_text(encoding="utf-8"), encoding=encoding)
-    (target / "entries.iss").write_text(generated, encoding="utf-8-sig")
-    return target / "setup.iss"
+def pack(target: Path, archicads: list[str], panels: Path, tapir: Path, connector: Path | None, remover: Path) -> None:
+    files = {f"panels/WorkspacePanel_AC{one}.apx": panels / f"WorkspacePanel_AC{one}.apx" for one in archicads}
+    files |= {f"tapir/TapirAddOn_AC{one}_Win.apx": tapir / f"TapirAddOn_AC{one}_Win.apx" for one in archicads}
+    files["app/remove.exe"] = remover
+    files["app/NOTICE"] = FOLDER / "NOTICE"
+    files["app/set_tapir_online_checks.ps1"] = FOLDER / "installer" / "set_tapir_online_checks.ps1"
+    for one in sorted(connector.rglob("*")) if connector else ():
+        if one.is_file():
+            files[f"connector/{one.relative_to(connector).as_posix()}"] = one
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for name, source in files.items():
+            archive.write(source, name)
+
+
+def sign(command: list[str] | None, program: Path) -> None:
+    if command:
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args  # noqa: E501
+        subprocess.run([*command, program.resolve()], check=True)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Builds the Windows installer with Inno Setup.")
+    parser = argparse.ArgumentParser(description="Builds the Windows installer, one program that carries everything.")
     parser.add_argument("--panels", type=Path, required=True)
     parser.add_argument("--tapir", type=Path, required=True)
     parser.add_argument("--connector", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--registered", action="store_true", help="the add-on carries an id registered with Graphisoft")
-    parser.add_argument("--sign-command", help="signs the file named by $f")
-    parser.add_argument("--compiler", default="iscc")
-    parser.add_argument("--stage-only", action="store_true")
+    parser.add_argument("--sign-with", type=Path, help="a PowerShell script that signs the file it is given")
+    parser.add_argument("--pictures", action="store_true", help="also build a program that draws every screen")
     args = parser.parse_args()
 
     pins = json.loads((FOLDER / "addon.json").read_text(encoding="utf-8"))
     archicads = sorted(pins["devkits"], key=int)
     marks = [] if args.registered else ["development"]
     marks += [] if args.connector else ["without-connector"]
-    defines = {
-        "ProductName": json.loads(IDENTITY.read_text(encoding="utf-8"))["name"],
-        "Version": pins["version"],
-        "Mark": f" ({', '.join(marks)})" if marks else "",
-        "OutputName": "-".join(["workspace-panel-setup", pins["version"], *marks]),
-        "Out": str(args.out.resolve()),
-        "Notices": str(FOLDER / "NOTICE"),
-        "TapirMajor": pins["tapir"]["version"].split(".")[0],
-        "FirstArchicad": archicads[0],
-        "LastArchicad": archicads[-1],
-        "SlotsPerArchicad": str(SLOTS_PER_ARCHICAD),
-    }
-    connector = args.connector.resolve() if args.connector else None
-    generated = entries(archicads, args.panels.resolve(), args.tapir.resolve(), connector)
-    script = stage(args.out / "stage", generated)
-    if args.stage_only:
-        return
-    signing = ["/DSign", f"/Sbuild={args.sign_command}"] if args.sign_command else []
-    defined = [f"/D{name}={value}" for name, value in defines.items()]
-    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args  # noqa: E501
-    subprocess.run([args.compiler, *defined, *signing, script], check=True)
+    signing = ["pwsh", "-NoProfile", "-File", str(args.sign_with.resolve())] if args.sign_with else None
+    stage = (args.out / "stage").resolve()
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir(parents=True)
+    (stage / "Facts.g.cs").write_text(facts(pins, archicads, marks), encoding="utf-8")
+
+    remover = compile_program(stage, pins["version"], "remover")
+    sign(signing, remover)
+    payload = stage / "payload.zip"
+    pack(payload, archicads, args.panels, args.tapir, args.connector, remover)
+    program = compile_program(stage, pins["version"], "full", Payload=payload)
+    if args.pictures:
+        shutil.copy(compile_program(stage, pins["version"], "pictures", Pictures="true"), args.out / "pictures.exe")
+    target = args.out / ("-".join(["workspace-panel-setup", pins["version"], *marks]) + ".exe")
+    shutil.copy(program, target)
+    sign(signing, target)
 
 
 if __name__ == "__main__":
