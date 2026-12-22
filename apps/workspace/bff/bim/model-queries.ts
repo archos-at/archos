@@ -6,7 +6,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import { bimModels } from '@/lib/db/schema/bim'
 import { documents } from '@/lib/db/schema/documents'
-import type { BimModelStatus, BimModelSummary } from './types'
+import type { BimModelStatus, BimModelSummary, BimNewerVersion } from './types'
 
 export interface BimModelHeader {
   id: string
@@ -21,6 +21,8 @@ export interface BimModelHeader {
   summary: BimModelSummary | null
   searchKeysIndexed: boolean
   updatedAt: Date
+  extractedAt: Date | null
+  newerVersion: BimNewerVersion | null
 }
 
 const MODEL_COLUMNS = {
@@ -36,6 +38,8 @@ const MODEL_COLUMNS = {
   summary: bimModels.summary,
   searchKeysIndexed: bimModels.searchKeysIndexed,
   updatedAt: bimModels.updatedAt,
+  extractedAt: bimModels.extractedAt,
+  newerVersion: bimModels.newerVersion,
 } as const
 
 export async function findBimModelById(

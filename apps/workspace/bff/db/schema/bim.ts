@@ -19,10 +19,11 @@ import type {
   BimClassification,
   BimModelStatus,
   BimModelSummary,
+  BimNewerVersion,
   BimPropertySets,
   BimQuantitySets,
 } from '@/lib/bim/types'
-import { BIM_MODEL_STATUSES, type ElementBounds } from '@/lib/bim/types'
+import { BIM_MODEL_STATUSES, BIM_NEWER_VERSIONS, type ElementBounds } from '@/lib/bim/types'
 import type { StoredRuleInputs } from '@/lib/bim/rule-inputs'
 
 export const bimModels = pgTable(
@@ -46,6 +47,7 @@ export const bimModels = pgTable(
     searchKeysIndexed: boolean('search_keys_indexed').notNull().default(false),
     boundsRead: boolean('bounds_read').notNull().default(false),
     runId: uuid('run_id'),
+    newerVersion: text('newer_version').$type<BimNewerVersion>(),
     errorMessage: text('error_message'),
     extractedAt: timestamp('extracted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -58,6 +60,10 @@ export const bimModels = pgTable(
     statusKnown: check(
       'bim_models_status_known',
       sql`${table.status} IN (${sql.raw(BIM_MODEL_STATUSES.map((status) => `'${status}'`).join(', '))})`
+    ),
+    newerVersionKnown: check(
+      'bim_models_newer_version_known',
+      sql`${table.newerVersion} IN (${sql.raw(BIM_NEWER_VERSIONS.map((state) => `'${state}'`).join(', '))})`
     ),
   })
 )

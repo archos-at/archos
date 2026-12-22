@@ -2542,6 +2542,13 @@
       "when": 1797576420000,
       "tag": "0362_open_model_skill",
       "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1797576480000,
+      "tag": "0363_bim_newer_version",
+      "breakpoints": true
     }
   ]
 }
