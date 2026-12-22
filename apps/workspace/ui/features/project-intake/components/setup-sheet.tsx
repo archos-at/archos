@@ -19,6 +19,7 @@ import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { SETUP_DROP_PARAM, SETUP_PARAM, setupHref, withoutSetup } from '@/components/shell/setup-address'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import { useDocumentsStore } from '@/features/documents/store'
+import { UploadOrchestrator } from '@/features/documents/orchestrator'
 import { withArrivedFiles } from '../lib/arrived-files'
 import { questionRound } from '../lib/question-round'
 import { documentsAwaitReading, setupProgressOf, setupWorkOf, stepAfterReading, type SetupWork } from '../lib/setup-sheet'
@@ -238,6 +239,11 @@ function SetupSession({
   useEffect(() => {
     if (arrived) awaitReading()
   }, [arrived, awaitReading])
+
+  const readingEnded = view.status === 'ready' || view.status === 'failed'
+  useEffect(() => {
+    if (readingEnded) UploadOrchestrator.askNow()
+  }, [readingEnded])
 
   const work = setupWorkOf(view, { uploading, awaiting })
   useReadingEndedToast({ view, work, open, projectId, projectName })

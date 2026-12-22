@@ -7,6 +7,7 @@ import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/proje
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import { useDocumentsStore } from '@/features/documents/store'
+import { UploadOrchestrator } from '@/features/documents/orchestrator'
 import type { TrackedFile } from '@/features/documents/types'
 import type { IntakeSetupSessionProps } from './intake-setup'
 import { INTAKE_POLL_MS } from '../hooks/use-intake'
@@ -196,6 +197,13 @@ describe('a reading that ends in the background', () => {
     const options = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
     options.action.onClick()
     expect(address.push).toHaveBeenCalledWith(expect.stringContaining('setup=questions'), { scroll: false })
+  })
+
+  it('asks at once what became of the files, which a closed setup hears nothing about', async () => {
+    const askNow = vi.spyOn(UploadOrchestrator, 'askNow')
+    await readUntil(INTAKE_READY)
+    expect(askNow).toHaveBeenCalledTimes(1)
+    askNow.mockRestore()
   })
 
   it('says that it was interrupted', async () => {
