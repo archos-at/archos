@@ -27,8 +27,11 @@ export const CAD_CALL_KINDS = [
 ] as const
 export type CadCallKind = (typeof CAD_CALL_KINDS)[number]
 
-export const CAD_ERROR_CODES = ['drift', 'refused', 'invalid', 'archicad', 'unavailable', 'drawing', 'timeout', 'internal'] as const
+export const CAD_ERROR_CODES = ['drift', 'refused', 'invalid', 'archicad', 'unavailable', 'drawing', 'timeout', 'unlicensed', 'internal'] as const
 export type CadErrorCode = (typeof CAD_ERROR_CODES)[number]
+
+export const UNLICENSED_MESSAGE =
+  'The CAD program runs in demo mode and does not export the entire model. Start it with a licence, then ask again. Nothing was exported.'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const guid = z.guid()
@@ -56,7 +59,11 @@ export const cadCallErrorSchema = z.object({
 })
 export type CadCallError = z.infer<typeof cadCallErrorSchema>
 
-export const cadSelectionSchema = z.object({ count: z.number().int().min(0), guids: z.array(guid).max(50) })
+export const cadSelectionSchema = z.object({
+  count: z.number().int().min(0),
+  guids: z.array(guid).max(50),
+  types: z.record(z.string().max(60), z.number().int().min(1)).nullish(),
+})
 export type CadSelection = z.infer<typeof cadSelectionSchema>
 
 export const CAD_WAITING = ['question', 'drawing'] as const
@@ -83,6 +90,9 @@ export const cadInstanceSchema = z.object({
 })
 export type CadInstanceReport = z.infer<typeof cadInstanceSchema>
 
+export const cadDeviceProblemSchema = z.object({ reason: text(80), message: z.string().max(1000), instanceId: guid.nullish() })
+export type CadDeviceProblem = z.infer<typeof cadDeviceProblemSchema>
+
 export const cadSyncSchema = z.object({
   protocol: z.literal(CAD_PROTOCOL),
   connectorVersion: text(40),
@@ -93,7 +103,7 @@ export const cadSyncSchema = z.object({
     .array(cadInstanceSchema)
     .max(10)
     .refine((all) => new Set(all.map((one) => one.instanceId.toLowerCase())).size === all.length, 'An instance is reported twice.'),
-  problems: z.array(z.object({ reason: text(80), message: z.string().max(1000) })).max(10),
+  problems: z.array(cadDeviceProblemSchema).max(10),
 })
 export type CadSyncRequest = z.infer<typeof cadSyncSchema>
 
@@ -167,7 +177,7 @@ const step = z.strictObject({ command: text(200), params: z.record(z.string(), z
 
 export const cadChangeInputSchema = z
   .strictObject({
-    title: text(100).describe('What the change does, in the person’s language: it names the step in Archicad’s undo list.'),
+    title: text(100).describe('What the change does, in the language the person wrote in, whatever language their screen has: it names the step in Archicad’s undo list.'),
     properties: z
       .array(
         z.strictObject({
@@ -424,10 +434,19 @@ export interface CadDeviceView {
   connectedAt: string
   lastSeenAt: string | null
   live: boolean
-  problem: string | null
+  problems: CadDeviceProblem[]
+}
+
+export const CAD_SYSTEMS = ['windows', 'macos'] as const
+export type CadSystem = (typeof CAD_SYSTEMS)[number]
+
+export interface CadInstaller {
+  system: CadSystem
+  signed: boolean
 }
 
 export interface CadConnectionView {
+  installers: CadInstaller[]
   devices: CadDeviceView[]
   models: CadModelView[]
 }

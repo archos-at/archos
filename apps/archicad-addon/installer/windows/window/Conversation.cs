@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace PanelSetup
+{
+    /// <summary>Which moment follows which. Every trouble ends on a way on, and nothing the person presses can do harm.</summary>
+    internal sealed class Conversation
+    {
+        private const string DownloadPage = "/app/profile#cad-connection";
+        private readonly SetupWindow window;
+        private readonly Texts texts;
+        private readonly Options options;
+        private IReadOnlyList<Archicad> archicads = Array.Empty<Archicad>();
+        private Func<Task> next = () => Task.CompletedTask;
+        private bool closed;
+
+        public Conversation(SetupWindow window, Texts texts, Options options)
+        {
+            this.window = window;
+            this.texts = texts;
+            this.options = options;
+            window.Closed += (_, _) => closed = true;
+            window.Chosen += async () =>
+            {
+                Func<Task> chosen = next;
+                next = () => Task.CompletedTask;
+                await chosen();
+            };
+        }
+
+        public int ExitCode { get; private set; } = new Result(Outcome.Cancelled).ExitCode(false);
+
+        public async Task Begin()
+        {
+            if (options.Remove)
+            {
+                Offer(Screen.AskRemove(texts), Work);
+                return;
+            }
+            window.Show(Screen.Looking(texts));
+            await Look();
+        }
+
+        private void Offer(Screen screen, Func<Task> chosen)
+        {
+            next = chosen;
+            window.Show(screen);
+        }
+
+        private Task Close()
+        {
+            window.Close();
+            return Task.CompletedTask;
+        }
+
+        private async Task Look()
+        {
+            ArchicadSearch search = await Task.Run(() => ArchicadSearch.Run());
+            archicads = search.Supported;
+            if (archicads.Count > 0)
+            {
+                await Greet();
+                return;
+            }
+            int newest = search.Unsupported.FirstOrDefault();
+            if (newest > Facts.LastArchicad) Offer(Screen.TooNew(texts, newest), OpenDownloadPage);
+            else if (newest > 0) Offer(Screen.TooOld(texts, newest), Close);
+            else Offer(Screen.None(texts), LookOnce);
+            await KeepLooking();
+        }
+
+        private async Task LookOnce()
+        {
+            window.Show(Screen.Looking(texts));
+            await Task.Delay(400);
+            await Look();
+        }
+
+        /// <summary>Notices an Archicad that is opened or installed while the window waits.</summary>
+        private async Task KeepLooking()
+        {
+            Func<Task> waitingFor = next;
+            while (!closed && next == waitingFor)
+            {
+                await Task.Delay(1500);
+                ArchicadSearch search = await Task.Run(() => ArchicadSearch.Run());
+                if (closed || next != waitingFor || search.Supported.Count == 0) continue;
+                archicads = search.Supported;
+                await Greet();
+                return;
+            }
+        }
+
+        private async Task Greet()
+        {
+            var here = await Task.Run(() => new
+            {
+                Installed = UninstallEntry.InstalledVersion,
+                Complete = archicads.All(one => Directory.Exists(one.Panel)),
+                Interrupted = archicads.Any(one => one.WasInterrupted),
+                OldTapir = archicads.SelectMany(Tapir.Foreign).Any(Tapir.IsTooOld),
+            });
+            int age = Version.TryParse(here.Installed, out Version found) ? found.CompareTo(new Version(Facts.Version)) : -1;
+            if (here.Interrupted) Offer(Screen.Interrupted(texts), Work);
+            else if (here.Installed == null) Offer(Screen.Ready(texts, archicads, here.OldTapir), Work);
+            else if (age > 0) Offer(Screen.Newer(texts, archicads[0].Version), OpenArchicad);
+            else if (age < 0 || !here.Complete || here.OldTapir) Offer(Screen.Update(texts, archicads, here.OldTapir), Work);
+            else Offer(Screen.Repair(texts), Work);
+        }
+
+        private async Task Work()
+        {
+            window.Show(Worker.IsAdministrator ? Screen.Working(texts, options.Remove, 0) : Screen.Asking(texts));
+            Result result = await Worker.Run(options.WithTapirRenewed(), line => window.Dispatcher.Invoke(() => Heard(line)));
+            ExitCode = result.ExitCode(options.Remove);
+            if (closed) return;
+            next = () => Task.CompletedTask;
+            window.ComeForward();
+            if (result.Outcome == Outcome.Done || result.Outcome == Outcome.UnsuitableTapir)
+                await Task.Run(options.Remove ? PersonalSettings.Restore : (Action)PersonalSettings.Adjust);
+            switch (result.Outcome)
+            {
+                case Outcome.Done when options.Remove: Offer(Screen.Removed(texts), Close); break;
+                case Outcome.Done: Offer(Screen.Done(texts, archicads[0].Version), OpenArchicad); break;
+                case Outcome.UnsuitableTapir:
+                case Outcome.Damaged: Offer(Screen.Trouble(texts, result), OpenDownloadPage); break;
+                case Outcome.BadAddress: Offer(Screen.Trouble(texts, result), Close); break;
+                case Outcome.NoArchicad: Offer(Screen.None(texts), LookOnce); await KeepLooking(); break;
+                default: Offer(Screen.Trouble(texts, result), Work); break;
+            }
+        }
+
+        private void Heard(string line)
+        {
+            if (line == "waiting")
+            {
+                next = ShowArchicad;
+                window.Show(Screen.Open(texts, options.Remove, RunningPrograms.HasArchicadWindow()));
+            }
+            else if (line == "working")
+            {
+                window.Show(Screen.Working(texts, options.Remove, 0));
+            }
+            else if (line.StartsWith("progress ", StringComparison.Ordinal))
+            {
+                double share = int.Parse(line.Substring("progress ".Length)) / 100.0;
+                window.Show(Screen.Working(texts, options.Remove, share), share);
+            }
+        }
+
+        private Task ShowArchicad()
+        {
+            RunningPrograms.ShowArchicad();
+            next = ShowArchicad;
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Through the desktop, so that Archicad starts as the person even if this program was started as an administrator.</summary>
+        private Task OpenArchicad()
+        {
+            Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + archicads[0].Program + "\"");
+            return Close();
+        }
+
+        private Task OpenDownloadPage()
+        {
+            string workspace = options.Workspace != null && Options.IsWorkspaceAddress(options.Workspace) ? options.Workspace : Facts.DefaultWorkspace;
+            Process.Start(new ProcessStartInfo(workspace + DownloadPage) { UseShellExecute = true });
+            return Close();
+        }
+    }
+}

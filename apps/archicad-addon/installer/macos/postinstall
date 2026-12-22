@@ -41,11 +41,53 @@ install_panel() {
     fi
 }
 
+# Arguments: the version and the place it takes.
+place_tapir() {
+    local owner scratch="$state/renewing"
+    mkdir -p "$(dirname "$2")"
+    owner="$(stat -f %u:%g "$(dirname "$2")")"
+    rm -rf "$scratch"
+    ditto -x -k "$here/tapir/TapirAddOn_AC$1_Mac.zip" "$scratch"
+    rm -rf "$2"
+    mv "$scratch/TapirAddOn_AC$1_Mac.bundle" "$2"
+    rm -rf "$scratch"
+    if [ "$(id -u)" = 0 ]; then
+        chown -R "$owner" "$2"
+    fi
+    remember_tapir "$2"
+}
+
+# Keeps the older Tapir for the removal, complete before anything of it is touched.
+keep_tapir() {
+    local entry
+    entry="$replaced/$(printf '%s' "$1" | shasum -a 256 | cut -c 1-16)"
+    rm -rf "$entry.new" "$entry"
+    mkdir -p "$entry.new"
+    ditto "$1" "$entry.new/bundle"
+    printf '%s\n' "$1" > "$entry.new/path"
+    mv "$entry.new" "$entry"
+}
+
+may_renew_tapir() {
+    ! is_unattended || [ -f "$state/renew-tapir" ]
+}
+
 # Arguments: the version and the Add-Ons folder.
 install_tapir() {
     local existing own="$2/Tapir/TapirAddOn_AC$1_Mac.bundle"
+    existing="$(renewed_tapir "$2" "$1")"
+    if [ -n "$existing" ]; then
+        place_tapir "$1" "$existing"
+        return
+    fi
     existing="$(foreign_tapir "$2" "$1")"
     if [ -n "$existing" ]; then
+        if is_older_tapir "$existing" && may_renew_tapir; then
+            echo "An older Tapir is renewed and kept for the removal: $existing"
+            keep_tapir "$existing"
+            place_tapir "$1" "$existing"
+            return
+        fi
         echo "Tapir is already there and stays as it is: $existing"
         if ! is_suitable_tapir "$existing"; then
             unsuitable="$unsuitable

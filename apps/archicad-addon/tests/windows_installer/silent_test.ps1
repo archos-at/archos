@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$product = (Get-Content (Join-Path $PSScriptRoot '..\..\..\..\packages\brand\identity.json') -Raw -Encoding UTF8 | ConvertFrom-Json).name
 $graphisoft = Join-Path $env:ProgramFiles 'GRAPHISOFT'
 if (Test-Path $graphisoft) { throw "Run this on a computer without Archicad: $graphisoft exists" }
 $config = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Tapir\config.json'
@@ -41,7 +42,13 @@ function NewArchicad([int] $Version, [string] $AddOns) {
 function Sha([string] $Path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash }
 function OwnTapir([int] $Version) { Join-Path $Tapir "TapirAddOn_AC${Version}_Win.apx" }
 
+function Settings { [IO.File]::ReadAllText($config) | ConvertFrom-Json }
+
 Assert ((Install) -eq 7) 'without Archicad the setup ends with 7'
+
+NewArchicad 24 'Add-Ons' | Out-Null
+Assert ((Install) -eq 7) 'beside an Archicad that is too old the setup ends with 7'
+Remove-Item (Join-Path $graphisoft 'Archicad 24') -Recurse
 
 $first = NewArchicad 27 'Add-Ons'
 $second = NewArchicad 29 'Erweiterungen'
@@ -58,6 +65,16 @@ Assert (-not (Test-Path $panel)) 'and installs nothing'
 Stop-Process $running -Force
 $running.WaitForExit()
 
+$other = New-Object Threading.Mutex $true, 'Global\WorkspacePanelSetup'
+Assert ((Install) -eq 7) 'while another setup runs it ends with 7'
+$other.ReleaseMutex()
+$other.Dispose()
+Assert (-not (Test-Path $panel)) 'and installs nothing'
+
+$program = Join-Path $env:ProgramFiles "$product for Archicad"
+New-Item -ItemType Directory $program | Out-Null
+Set-Content (Join-Path $program 'unins000.exe') 'the uninstaller of the setup before this one'
+
 New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null
 [IO.File]::WriteAllText($config, '{"repositories":[{"displayName":"Büro"}],"localFolders":[],"onlineChecks":"daily"}')
 Assert ((Install '/WORKSPACE=https://office.example.com') -eq 0) 'a silent installation ends with 0'
@@ -69,18 +86,51 @@ Assert ((Sha (Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx')) -eq (Sha (OwnT
 if ($WithConnector) { Assert (Test-Path (Join-Path $panel 'cad-connector\cad-connector.exe')) 'the connector is beside the add-on' }
 $workspace = (Get-Content (Join-Path $panel 'installation.json') -Raw | ConvertFrom-Json).workspaceUrl
 Assert ($workspace -eq 'https://office.example.com') 'the workspace address is stored'
-$settings = [IO.File]::ReadAllText($config) | ConvertFrom-Json
+Assert (-not (Test-Path (Join-Path $program 'unins000.exe'))) 'the uninstaller of the setup before this one is replaced'
+$settings = Settings
 Assert ($settings.onlineChecks -eq 'onRequest') 'Tapir no longer updates itself'
 Assert (@($settings.repositories).Count -eq 1 -and $settings.repositories[0].displayName -eq 'Büro') 'the other Tapir settings stay'
 
 Assert ((Install) -eq 0) 'installing again ends with 0'
 Assert (Test-Path (Join-Path $panel 'installation.json')) 'and keeps the workspace address'
 
+$apx = Join-Path $panel 'WorkspacePanel_AC27.apx'
+$held = [IO.File]::Open($apx, 'Open', 'Read', 'Read')
+Assert ((Install '/WORKSPACE=https://other.example.com') -eq 6) 'while a file is held the setup ends with 6'
+$held.Dispose()
+Assert ((Test-Path $apx) -and (Get-Content (Join-Path $panel 'installation.json') -Raw) -match 'office.example.com') 'and leaves the old state whole'
+Assert ((Get-Content (Join-Path $third 'WorkspacePanel\installation.json') -Raw) -match 'office.example.com') 'in every Archicad'
+Assert (-not (Get-ChildItem $graphisoft -Recurse -Directory -Filter 'WorkspacePanel.setup')) 'and nothing half done'
+
+$workshop = Join-Path (Split-Path $first) 'WorkspacePanel.setup'
+New-Item -ItemType Directory $workshop | Out-Null
+Move-Item $panel (Join-Path $workshop 'previous')
+Assert ((Install) -eq 0) 'after a power cut in the middle the next run ends with 0'
+Assert ((Get-Content (Join-Path $panel 'installation.json') -Raw) -match 'office.example.com') 'and brings back what was there'
+
+$cut = Start-Process $Setup -ArgumentList '/VERYSILENT' -PassThru
+while (-not (Test-Path $workshop) -and -not $cut.HasExited) { Start-Sleep -Milliseconds 20 }
+Stop-Process $cut -Force
+$cut.WaitForExit()
+Assert (Test-Path $workshop) 'the setup was ended in the middle'
+Assert ((Install) -eq 0) 'and the next run ends with 0'
+Assert (-not (Test-Path $workshop)) 'and leaves nothing half done'
+Assert (Test-Path $apx) 'and the add-on is there'
+
+$running = Start-Process (Join-Path (Split-Path $first) 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
+Assert ((Uninstall) -eq 1) 'while Archicad runs the removal ends with 1'
+Assert (Test-Path $apx) 'and removes nothing'
+Stop-Process $running -Force
+$running.WaitForExit()
+
 [IO.File]::AppendAllText((Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx'), 'updated')
 Assert ((Uninstall) -eq 0) 'the silent removal ends with 0'
 Assert (@(Get-ChildItem $first -Recurse).Count -eq 0) 'nothing of the installation remains in 27'
 Assert (Test-Path (Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx')) 'a Tapir changed since then stays'
 Assert (-not (Test-Path (Join-Path $second 'WorkspacePanel'))) 'and the add-on beside it is gone'
+Assert (-not (Test-Path $program)) 'the program folder is gone'
+Assert (-not (Test-Path $uninstallKey) -and -not (Test-Path 'HKLM:\SOFTWARE\WorkspacePanel')) 'and so is what it remembered'
+Assert ((Settings).onlineChecks -eq 'daily') 'Tapir updates itself again as before'
 
 $foreign = Join-Path $first 'Tools\TapirAddOn_AC27_Win.apx'
 New-Item -ItemType Directory (Split-Path $foreign) | Out-Null
@@ -91,10 +141,30 @@ Assert (-not (Test-Path $tapir27)) 'and gets no second Tapir beside it'
 Assert ((Uninstall) -eq 0) 'the removal ends with 0'
 Assert ((Sha $foreign) -eq $before) 'and leaves that Tapir as it was'
 
+$written = (Get-Item $foreign).LastWriteTimeUtc
+Assert ((Install '/RENEWTAPIR') -eq 0) 'an old Tapir is renewed when asked'
+Assert ((Sha $foreign) -eq (Sha (OwnTapir 27))) 'where it was'
+Assert ((Install '/RENEWTAPIR') -eq 0) 'installing again ends with 0'
+Assert ((Uninstall) -eq 0) 'the removal ends with 0'
+Assert ((Sha $foreign) -eq $before -and (Get-Item $foreign).LastWriteTimeUtc -eq $written) 'and puts the old Tapir back'
+
+$disk = Join-Path $env:RUNNER_TEMP 'small.vhd'
+function EditDisk([string[]] $Lines) { ($Lines -join "`r`n") | diskpart.exe | Out-Host }
+EditDisk "create vdisk file=`"$disk`" maximum=64", "select vdisk file=`"$disk`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=X'
+$small = 'X:\GRAPHISOFT\Archicad 28'
+New-Item -ItemType Directory (Join-Path $small 'Add-Ons') | Out-Null
+Copy-Item "$env:SystemRoot\System32\PING.EXE" (Join-Path $small 'Archicad.exe')
+Assert ((Install) -eq 9) 'on a full disk the setup ends with 9'
+Assert (@(Get-ChildItem (Join-Path $small 'Add-Ons')).Count -eq 0 -and -not (Test-Path $panel)) 'and changes no Archicad'
+Assert (-not (Test-Path $uninstallKey)) 'and is not in the list of installed apps'
+EditDisk "select vdisk file=`"$disk`"", 'detach vdisk'
+
 Remove-Item $config
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\installer\set_tapir_online_checks.ps1')
-$settings = [IO.File]::ReadAllText($config) | ConvertFrom-Json
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\..\installer\set_tapir_online_checks.ps1')
+$settings = Settings
 Assert ($settings.onlineChecks -eq 'onRequest' -and @($settings.repositories).Count -eq 1) 'without Tapir settings its defaults are written'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\..\installer\set_tapir_online_checks.ps1') -Restore
+Assert (-not (Test-Path $config)) 'and taken away again'
 
 Remove-Item $graphisoft -Recurse -Force
 Write-Host 'installer: passed'

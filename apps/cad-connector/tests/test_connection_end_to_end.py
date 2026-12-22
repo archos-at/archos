@@ -52,6 +52,7 @@ def test_a_changed_selection_leaves_within_a_second(office):
     seen = office.workspace.wait_for(lambda request: request.instances[0].selection.count == 1)
     assert seen.at - started < 1.0
     assert seen.request.instances[0].selection.guids == [FIRST_DOOR]
+    assert seen.request.instances[0].selection.types == {"Door": 1}
 
 
 def test_a_call_on_its_way_survives_a_changed_selection(office):
@@ -90,6 +91,19 @@ def test_a_closed_archicad_is_no_longer_reported(office):
     office.server.stop()
     office.workspace.wait_for(lambda request: not request.instances)
     assert office.workspace.error("overview", instance=gone)["code"] == "unavailable"
+
+
+def test_closing_archicad_is_told_at_once(office):
+    office.workspace.instance()
+    office.connector.say(type="quit")
+    assert office.workspace.wait_for(lambda request: not request.instances, 5).request.busy
+
+
+def test_a_workspace_that_wants_another_protocol_is_an_outdated_connector(office):
+    office.workspace.refusals = [("/sync", 422)] * 2
+    office.archicad.person_selects(FIRST_DOOR)
+    assert office.connector.reaches("problem")["reason"] == "connector_outdated"
+    assert office.connector.reaches("connected")["reason"] is None
 
 
 def test_the_bound_project_is_named_to_the_add_on(office):

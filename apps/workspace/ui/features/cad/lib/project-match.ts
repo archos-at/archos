@@ -9,6 +9,13 @@ const words = (name: string): string[] =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length > 1)
 
+/** What a person would call the project a file belongs to: "Lindengasse_12.pln" is "Lindengasse 12". */
+export const projectNameFrom = (model: string): string =>
+  model
+    .replace(/\.pl[an]$/i, '')
+    .replace(/[_\s]+/g, ' ')
+    .trim()
+
 export function likeness(model: string, project: string): number {
   const a = new Set(words(model))
   const b = new Set(words(project))

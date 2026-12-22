@@ -91,5 +91,7 @@ int main ()
     runsTasksOnTheMainThreadInOrder ();
     CHECK (fileExists (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })));
     CHECK (!fileExists (addOnFolder ()));
+    CHECK (fileChangedAt (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })) > 0);
+    CHECK (fileChangedAt (pathInFolder (addOnFolder (), { "missing" })) == 0);
     return checks::report ("windows platform");
 }

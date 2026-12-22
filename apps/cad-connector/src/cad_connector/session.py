@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import random
 from collections.abc import Awaitable, Callable
@@ -16,6 +17,7 @@ log = logging.getLogger(__name__)
 State = Literal["starting", "not-connected", "connecting", "connected", "offline", "problem"]
 HEARTBEAT_SECONDS = 10.0
 CREDENTIAL_SECONDS = 2.0
+GOODBYE_SECONDS = 1.5
 WRONG_REQUEST = "The workspace did not accept this connector's request ({}). The connector may need an update."
 
 
@@ -26,6 +28,7 @@ class Status:
     organization_name: str | None = None
     project_name: str | None = None
     message: str | None = None
+    reason: str | None = None
 
 
 @dataclass
@@ -58,7 +61,7 @@ class Session:
             try:
                 credential = await asyncio.to_thread(self.credentials.read)
             except NoCredentialStore as error:
-                self._show(Status("problem", message=str(error)))
+                self._show(Status("problem", message=str(error), reason="no_key_store"))
                 await self._rest(CREDENTIAL_SECONDS)
                 continue
             if credential is None or credential.token == self.refused_token:
@@ -84,7 +87,7 @@ class Session:
         except (Rejected, ValueError) as error:
             self.failures += 1
             detail = str(getattr(error, "status", "unreadable answer"))
-            self._show(self._status("problem", credential, WRONG_REQUEST.format(detail)))
+            self._show(self._status("problem", credential, WRONG_REQUEST.format(detail), "connector_outdated"))
             await self._rest(backoff_seconds(self.failures, random.random()))
         else:
             self.failures = 0
@@ -128,6 +131,18 @@ class Session:
         )
         self.watch.reported = reported
         return request
+
+    async def say_goodbye(self) -> None:
+        """The workspace hears at once that the model closed, unless another Archicad here takes over."""
+        if self.status.state != "connected" or len(self.watch.open_instances.by_port) > 1:
+            return
+        credential = await asyncio.to_thread(self.credentials.read)
+        if credential is None:
+            return
+        self.watch.open_instances.by_port = {}
+        with contextlib.suppress(Unauthorized, Unreachable, Rejected, ValueError, TimeoutError):
+            async with asyncio.timeout(GOODBYE_SECONDS):
+                await self.workspace.sync(credential.token, self._report(busy=True, wait_seconds=0))
 
     def _connected(self, synced: Synced, credential: Credential) -> None:
         self.bindings = tuple(synced.response.bindings)
@@ -227,11 +242,13 @@ class Session:
                 one.cancel()
             await asyncio.wait({news, rest})
 
-    def _status(self, state: State, credential: Credential, message: str | None = None) -> Status:
+    def _status(
+        self, state: State, credential: Credential, message: str | None = None, reason: str | None = None
+    ) -> Status:
         names = {one.project_key: one.project_name for one in self.bindings}
         keys = [one.project_key for one in self.watch.open_instances.reports()]
         project = next((names[key] for key in keys if key in names), None)
-        return Status(state, credential.person_name, credential.organization_name, project, message)
+        return Status(state, credential.person_name, credential.organization_name, project, message, reason)
 
     def _show(self, status: Status) -> None:
         if status != self.status:

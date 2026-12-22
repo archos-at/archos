@@ -1,6 +1,7 @@
 import asyncio
 import re
 import time
+from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from hashlib import sha256
@@ -15,9 +16,10 @@ from cad_connector.story_elements import StoryElements
 from cad_connector.wire import SELECTION_GUIDS, CallFailed, InstanceReport, Problem, Selection
 
 FIRST_VERSION, LAST_VERSION = 25, 30
+FIRST_TAPIR = 3
 CACHE_SECONDS = 60.0
 SWITCHED: dict = {}
-BLOCKED_REASON, VERSION_REASON = "not_answering", "unsupported_version"
+BLOCKED_REASON, VERSION_REASON, TAPIR_REASON = "not_answering", "unsupported_version", "outdated_tapir"
 UNRESPONSIVE = "unresponsive"
 SUPPORTED = f"Archicad {FIRST_VERSION} to {LAST_VERSION} are supported."
 PROJECT_CHANGED = "Another project was opened in this Archicad. Read the open projects again."
@@ -73,6 +75,7 @@ class Instance:
     revision: int = 1
     revision_known: bool = False
     selection: tuple[int, tuple[str, ...]] | None = None
+    selection_types: dict[str, int] | None = None
     stories_cache: Cached[tuple[Story, ...]] | None = None
     catalogue_cache: Cached[PropertyCatalogue] | None = None
     attribute_caches: dict[str, Cached[AttributeList]] = field(default_factory=dict)
@@ -136,6 +139,22 @@ class Instance:
         guids = tuple(one["elementId"]["guid"].upper() for one in answer["elements"])
         return answer["pagination"]["total"], guids[:SELECTION_GUIDS]
 
+    async def read_selection_types(self, selection: tuple[int, tuple[str, ...]]) -> dict[str, int] | None:
+        count, guids = selection
+        if count != len(guids):
+            return None
+        if not guids:
+            return {}
+        asked = {"elements": [{"elementId": {"guid": one}} for one in guids], "fields": ["type"]}
+        try:
+            answer = await self.archicad.call("elements_get_details_of_elements", asked, seconds=GATE_SECONDS)
+        except CallFailed as error:
+            if error.code == "unavailable":
+                raise
+            return None
+        types = Counter(one["type"] for one in answer["detailsOfElements"] if "type" in one)
+        return dict(types) if types.total() == count else None
+
     def changed(self) -> None:
         self.revision += 1
 
@@ -150,15 +169,18 @@ class Instance:
             tapir_version=self.tapir_version,
             warning=self.warning[:1000] if self.warning else None,
             model_revision=f"{self.instance_id[:8]}-{self.revision}" if self.revision_known else None,
-            selection=Selection(count=selection[0], guids=list(selection[1])) if selection else None,
+            selection=selection and Selection(count=selection[0], guids=list(selection[1]), types=self.selection_types),
             waiting=self.archicad.waiting,
         )
 
     def problem(self) -> Problem | None:
-        if not self.archicad.blocked:
-            return None
-        message = f"Archicad with {self.project.name} is not answering. A dialog is probably open in it."
-        return Problem(reason=BLOCKED_REASON, message=message)
+        if self.archicad.blocked:
+            message = f"Archicad with {self.project.name} is not answering. A dialog is probably open in it."
+            return Problem(reason=BLOCKED_REASON, message=message, instance_id=self.instance_id)
+        if self.tapir_version and _major(self.tapir_version) < FIRST_TAPIR:
+            message = f"Tapir {self.tapir_version} is installed; version {FIRST_TAPIR} is needed."
+            return Problem(reason=TAPIR_REASON, message=message, instance_id=self.instance_id)
+        return None
 
 
 @dataclass
@@ -221,6 +243,11 @@ class OpenInstances:
             return known
         archicad = known.archicad if same_program else port_for(one["port"], version)
         return Instance(archicad, project, one["tapirVersion"], one["warning"])
+
+
+def _major(version: str) -> int:
+    found = re.match(r"\d+", version)
+    return int(found[0]) if found else FIRST_TAPIR
 
 
 def _unsupported(version: int) -> Problem:

@@ -11,13 +11,17 @@ if [ -f "$workspace_file" ] && ! is_workspace_address "$(given_workspace)"; then
     exit 1
 fi
 find_archicads
+if [ "${#folders[@]}" -eq 0 ] && [ -n "$unsuitable_archicad" ]; then
+    tell_person "Archicad $unsuitable_archicad does not fit. $product_name works with Archicad $first_archicad to $last_archicad. Nothing was changed." \
+        "Archicad $unsuitable_archicad passt nicht. $product_name arbeitet mit Archicad $first_archicad bis $last_archicad. Es wurde nichts geändert."
+    exit 1
+fi
 if [ "${#folders[@]}" -eq 0 ]; then
     tell_person "No Archicad from $first_archicad to $last_archicad was found on this computer." \
         "Auf diesem Computer wurde kein Archicad von $first_archicad bis $last_archicad gefunden."
     exit 1
 fi
-if is_any_archicad_running; then
-    tell_person "Archicad is running. Save your work, close Archicad and start the installation again." \
-        "Archicad ist geöffnet. Speichern Sie Ihre Arbeit, schließen Sie Archicad und starten Sie die Installation erneut."
+if is_any_archicad_running && ! wait_until_closed; then
+    echo "Archicad is running, so nothing was changed."
     exit 1
 fi

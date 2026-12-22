@@ -146,6 +146,7 @@ class ModelWatch:
     async def _look_at_selection(self, instance: Instance) -> None:
         selection = await instance.read_selection()
         if selection != instance.selection:
+            instance.selection_types = await instance.read_selection_types(selection)
             instance.selection = selection
             self.news.set()
 

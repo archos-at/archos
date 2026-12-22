@@ -233,6 +233,8 @@ void readsSmallFiles ()
     CHECK (!readSmallFile (path, contents));
     CHECK (fileExists (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })));
     CHECK (!fileExists (addOnFolder ()));
+    CHECK (fileChangedAt (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })) > 0);
+    CHECK (fileChangedAt (pathInFolder (addOnFolder (), { "missing" })) == 0);
 }
 
 void findsTheFolderTheBundleLiesIn ()

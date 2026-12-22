@@ -157,16 +157,57 @@ void restartsWithGrowingDelaysAndGivesUp ()
         CHECK_EQUAL (f.host.runNext (), expected);
     }
     f.session.connectorExited ();
-    CHECK (f.host.later.empty ());
+    CHECK_EQUAL (f.host.later.size (), 1u);
     CHECK (f.shows ("\"state\":\"problem\""));
+    CHECK (f.shows ("\"reason\":\"connector_stopped\""));
     CHECK (f.shows ("stopped several times"));
     CHECK_EQUAL (f.host.launchCount, 6);
     CHECK (!f.session.connect ("code"));
 
     f.session.retryAfterProblem ();
     CHECK_EQUAL (f.host.launchCount, 7);
+    f.host.later.clear ();
     f.session.connectorExited ();
     CHECK_EQUAL (f.host.runNext (), 1000);
+}
+
+void comesBackByItselfAfterGivingUp ()
+{
+    FakeHost host;
+    host.installed = false;
+    ConnectorSession session (host, textsIn (Language::English));
+    session.start ();
+    CHECK (session.status ().find ("\"reason\":\"connector_missing\"") != std::string::npos);
+    CHECK_EQUAL (host.runNext (), ConnectorSession::RetryMs + 0);
+    CHECK_EQUAL (host.launchCount, 0);
+    host.installed = true;
+    host.runNext ();
+    CHECK_EQUAL (host.launchCount, 1);
+    CHECK (session.status ().find ("\"state\":\"starting\"") != std::string::npos);
+}
+
+void leavesARetryThePersonWasFasterThan ()
+{
+    FakeHost host;
+    host.installed = false;
+    ConnectorSession session (host, textsIn (Language::English));
+    session.start ();
+    host.installed = true;
+    session.retryAfterProblem ();
+    host.runNext ();
+    CHECK_EQUAL (host.launchCount, 1);
+}
+
+void tellsWhichProjectThisArchicadHasOpen ()
+{
+    Fixture f;
+    CHECK (!f.shows ("openProject"));
+    f.session.projectShown ("C:\\Projekte\\Lindengasse 12.pln");
+    CHECK (f.shows ("\"openProject\":\"Lindengasse 12\""));
+    f.session.connectorSaid (Connected);
+    CHECK (f.shows ("\"openProject\":\"Lindengasse 12\""));
+    f.session.projectShown ("");
+    CHECK (f.shows ("\"openProject\":\"\""));
 }
 
 void forgivesOldCrashesAfterAStableRun ()
@@ -194,7 +235,7 @@ void reportsAMissingOrUnstartableConnector ()
     broken.launches = false;
     ConnectorSession other (broken, textsIn (Language::English));
     other.start ();
-    while (!broken.later.empty ()) {
+    while (broken.launchCount < 6) {
         broken.runNext ();
     }
     CHECK_EQUAL (broken.launchCount, 6);
@@ -247,6 +288,9 @@ int main ()
     disconnectsOnlyAfterTheDialog ();
     forgetsAnAnswerForAConnectorThatStopped ();
     restartsWithGrowingDelaysAndGivesUp ();
+    comesBackByItselfAfterGivingUp ();
+    leavesARetryThePersonWasFasterThan ();
+    tellsWhichProjectThisArchicadHasOpen ();
     forgivesOldCrashesAfterAStableRun ();
     reportsAMissingOrUnstartableConnector ();
     choosesTheLanguageOfArchicad ();

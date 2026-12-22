@@ -11,6 +11,7 @@ Installation readInstallation ()
     const std::string settings = pathInFolder (folder, { "installation.json" });
     Installation installation;
     installation.connectorProgram = pathInFolder (folder, { "cad-connector", connectorProgramName () });
+    installation.installedAt = fileChangedAt (installation.connectorProgram);
     if (!fileExists (settings)) {
         readWorkspaceOrigin (DEFAULT_WORKSPACE_URL, installation.origin);
         return installation;

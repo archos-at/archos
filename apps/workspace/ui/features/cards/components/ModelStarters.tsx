@@ -1,45 +1,135 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
+import Link from 'next/link'
+import {
+  AppWindow,
+  BrickWall,
+  ClipboardCheck,
+  DoorOpen,
+  Layers,
+  ListChecks,
+  MessageSquare,
+  MousePointer2,
+  SquareDashed,
+  TextSearch,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
+import { DOORWAY_PATH, useElementWords, useOpenModel } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadModelView } from '@/lib/cad/wire'
+import { cn } from '@/lib/utils'
+import { questionsFor, selectedType, type ModelQuestion } from '../lib/model-questions'
 
-export interface OpenModel {
-  name: string
-  selected: number
+const ICONS: Readonly<Record<ModelQuestion, LucideIcon>> = {
+  wall: BrickWall,
+  door: DoorOpen,
+  window: AppWindow,
+  zone: SquareDashed,
+  selection: MousePointer2,
+  summary: TextSearch,
+  missing: ListChecks,
+  check: ClipboardCheck,
+  overview: Layers,
 }
 
-/** First questions about the model open in the CAD program; one press puts the whole question into the message field. */
-export function ModelStarters({ model }: { model: OpenModel }): JSX.Element {
-  const t = useTranslations(cadCopy, 'starters')
-  const setComposerPrefill = useChatStore((state) => state.setComposerPrefill)
-  const kinds =
-    model.selected > 0 ? ['selection', 'check', 'missing'] : ['check', 'missing', 'overview']
+/** The start of a chat beside an open model; `children` is the start without one. */
+export function ModelStart({ children }: { children?: ReactNode }): JSX.Element {
+  const model = useOpenModel()?.model ?? null
+  return (
+    <div className="flex flex-col gap-4">
+      {model ? <ModelStarters model={model} /> : children}
+      {model && <Elsewhere />}
+    </div>
+  )
+}
+
+/** First questions about the open model and what is selected in it; one press asks. */
+export function ModelStarters({
+  model,
+}: {
+  model: Pick<CadModelView, 'projectName' | 'selection'>
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const sendOrPrefill = useChatStore((state) => state.sendOrPrefill)
+  const { selection } = model
+  const count = selection?.count ?? 0
+  const name = model.projectName || t('connect.untitled')
   return (
     <div
       role="group"
-      aria-label={t('label')}
-      className="flex flex-wrap justify-center gap-2"
+      aria-label={t('starters.label')}
+      className="flex flex-col gap-2.5"
       data-testid="model-starters"
     >
-      {kinds.map((kind) => {
-        const question = t(`questions.${kind}`, { model: model.name })
-        return (
-          <Button
-            key={kind}
-            type="button"
-            variant="secondary"
-            size="sm"
-            title={question}
-            onClick={() => setComposerPrefill(question)}
-            data-attr="cad-model-starter-ask"
-          >
-            {t(`short.${kind}`)}
-          </Button>
-        )
-      })}
+      <p className="text-muted-foreground text-center text-sm [overflow-wrap:anywhere]">
+        <span className="text-foreground font-medium">{name}</span>
+        {count > 0 && (
+          <span className="block">
+            {t('starters.selected', { elements: words.count(selectedType(selection), count) })}
+          </span>
+        )}
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        {questionsFor(selection).map((kind) => {
+          const Icon = ICONS[kind]
+          const question = t(`starters.questions.${kind}`, { model: name })
+          return (
+            <button
+              key={kind}
+              type="button"
+              title={question}
+              onClick={() => sendOrPrefill(question)}
+              data-attr="cad-model-starter-ask"
+              className={cn(
+                'bg-sheet hover:bg-sheet-hover rounded-surface flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 px-2 py-3 text-center shadow-sm',
+                FOCUS_RING_INSET
+              )}
+            >
+              <Icon className="text-brand size-6 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span className="text-xs font-medium text-balance hyphens-auto">
+                {t(`starters.short.${kind}`)}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** The way back to what the person did last, and out of a project that is not the model's. */
+function Elsewhere(): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const open = useOpenModel()
+  const projectId = open?.projectId ?? null
+  const last = useChatStore((state) => {
+    const [latest] = state.conversations
+      .filter((one) => one.userId === state.currentUserId && (one.projectId ?? null) === projectId && !one.jobId)
+      .filter((one) => one.id !== state.currentConversation?.id && (one.messages.length > 0 || new Date(one.updatedAt) > new Date(one.createdAt)))
+      .sort((a, b) => new Date(b.updatedAt ?? 0).getTime() - new Date(a.updatedAt ?? 0).getTime())
+    return latest
+  })
+  return (
+    <div className="flex flex-wrap justify-center gap-x-1 gap-y-1">
+      {last && projectId && (
+        <Button asChild variant="ghost" size="sm" className="max-w-full" data-attr="cad-last-chat">
+          <Link href={`/app/projects/${encodeURIComponent(projectId)}/chat?session=${encodeURIComponent(last.id)}`}>
+            <MessageSquare aria-hidden />
+            <span className="truncate">{t('starters.lastChat', { title: last.title ?? '' })}</span>
+          </Link>
+        </Button>
+      )}
+      {open?.inside && (
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground" data-attr="cad-other-project">
+          <Link href={`${DOORWAY_PATH}?relink=1`}>{t('starters.otherProject')}</Link>
+        </Button>
+      )}
     </div>
   )
 }

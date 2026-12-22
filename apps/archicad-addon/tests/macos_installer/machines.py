@@ -66,6 +66,9 @@ class ScriptedMachine:
         shutil.copytree(self.built / "stage" / "payload", self.root / SUPPORT, dirs_exist_ok=True)
         return self._run(scripts / "postinstall", "x.pkg", "/", self.root, **more)
 
+    def install_unattended(self) -> int:
+        return self.install(COMMAND_LINE_INSTALL="1")
+
     def uninstall(self) -> int:
         return self._run(self.root / SUPPORT / "uninstall.sh")
 
@@ -106,6 +109,9 @@ class RealMachine:
         code = self._run("installer", "-verboseR", "-pkg", self.package, "-target", "/")
         self._run("tail", "-n", "80", "/var/log/install.log")
         return code
+
+    def install_unattended(self) -> int:
+        return self.install()
 
     def uninstall(self) -> int:
         return self._run(self.root / SUPPORT / "uninstall.sh")
