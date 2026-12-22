@@ -95,7 +95,7 @@ tasks:
     desc: Lower every shrink-only ratchet baseline to the tree, so a gain cannot be spent again
     cmds:
       - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code, check_domain_language]
-        cmd: '{{.VENV_BIN}}/python{{.EXE}} scripts/{{.ITEM}}.py --update'
+        cmd: '{{.VENV_BIN}}/python{{.EXE}} ci/checks/{{.ITEM}}.py --update'
 
   lint:repo:
     desc: the pre-commit hooks (prek) across the whole repo, plus the agent-skill lockfile — the same scope CI lints
@@ -106,7 +106,7 @@ tasks:
   legacy:soon:
     desc: 'Fail when a legacy marker expires within 7 days, the warning CI gives on every PR and daily on develop: task legacy:soon [-- --today YYYY-MM-DD]'
     cmds:
-      - python3 scripts/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
+      - python3 ci/checks/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
 
   local:up:
     desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
@@ -149,6 +149,6 @@ tasks:
       - bash scripts/local-stack/local-stack.sh explore {{.CLI_ARGS}}
 
   local:measure:
-    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, against a budget (`-- /app/inbox` for one page); needs the production UI, captures land in the stack directory'
+    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, and the shift while clicking through them, against a budget (`-- /app/inbox` for one page); needs the production UI and the flags in LOCAL_STACK_MEASURE_FLAGS, and says how to start with them; captures land in the stack directory'
     cmds:
       - bash scripts/local-stack/local-stack.sh measure {{.CLI_ARGS}}

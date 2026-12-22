@@ -11,7 +11,7 @@ type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'p
 export const PENDING_READ_MS = 5000
 export const PENDING_WAIT_MS = 200_000
 
-/** The newest revision against the one before it (ADR-0215): how they were aligned, what the revision answered, and the lens. */
+/** The newest revision against the one before it (ADR-0218): how they were aligned, what the revision answered, and the lens. */
 export function useRevisionChanges({ documentId, enabled, room }: { documentId: string; enabled: boolean; room: Room }) {
   const [read, setRead] = useState<{ documentId: string; changes: RevisionChangesResponse } | null>(null)
   const [lens, setLens] = useState<{ documentId: string; on: boolean } | null>(null)

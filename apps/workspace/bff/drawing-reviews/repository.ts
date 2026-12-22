@@ -268,7 +268,7 @@ export interface BulkNoteValues {
   skipped: number
 }
 
-/** Notes changes for one person. Many at once, by area or by kind, are kept as one bulk record (ADR-0215). */
+/** Notes changes for one person. Many at once, by area or by kind, are kept as one bulk record (ADR-0218). */
 export async function insertNotes(
   organizationId: string,
   documentId: string,

@@ -272,7 +272,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
 
                         {/* The questions this answer made askable, BELOW the
                             answer and outside its surface — the product owner's
-                            ruling, and §6 of docs/architecture/post-answer-stages.md.
+                            ruling.
                             Same column, same edges, same full width as the answer and
                             the Herleitung; no new layout concept.
 

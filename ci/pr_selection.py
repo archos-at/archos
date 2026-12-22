@@ -281,7 +281,7 @@ def _python_test_files() -> dict[str, str]:
     for root in PY_TEST_ROOTS:
         for path in (ROOT / root).rglob("*.py"):
             relative = path.relative_to(ROOT).as_posix()
-            if root == "packages" and "/tests/" not in f"/{relative}" and "/testing/" not in f"/{relative}":
+            if root in ("packages", "evals") and "/tests/" not in f"/{relative}" and "/testing/" not in f"/{relative}":
                 continue
             if "/.venv/" in f"/{relative}":
                 continue

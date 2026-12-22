@@ -175,8 +175,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # injects a chunk id into each shipped chunk and its map. On 0.18.11, without a
 # release name the injection contacted nobody and logged "injecting chunk ids
 # only", so placeholders stood in. Measured on 0.20.0, inject calls the releases
-# API even without `--release-*` and exits 1 on the placeholder key
-# (docs/contributing/ci.md). The ids are UUIDv5 of the chunk's content, so an
+# API even without `--release-*` and exits 1 on the placeholder key.
+# The ids are UUIDv5 of the chunk's content, so an
 # unchanged chunk keeps its id.
 #
 # Maps and their chunks are copied to /sourcemaps (by one `cp --parents` per batch:

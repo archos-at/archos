@@ -2,8 +2,8 @@
 #
 # Run it with `task be:eval:answer-suite -- --set editions` (every row) or
 # `-- --set editions --only r3` (one group; ids work too). The checks are in
-# scripts/turn_census/edition_eval.py, the requirements in
-# docs/design/international/research/market-2026-11.md, section (d):
+# evals/turn_census/edition_eval.py, the requirements in
+# the market research of 2026-11, section (d):
 #
 #   r1  9 Länder × OIB-RL 1–6 on 10.11.2026: edition, LGBl, in-force day, RIS link (R1)
 #   r2  one Land and Richtlinie on both sides of a changeover day (R2); `pair` groups them
