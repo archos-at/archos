@@ -1,0 +1,105 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+import { cadChange, cadRead } from './cad'
+import { layOut } from './page'
+import { table } from './table'
+
+type Printed = NonNullable<ReturnType<typeof cadRead>>
+
+function said(layout: Printed | null): string {
+  if (!layout) throw new Error('no layout')
+  return layOut(
+    {
+      head: [...(layout.head ?? []), ...(layout.facts ?? [])],
+      sections: [table(layout.rows, layout.columns).section, ...(layout.sections ?? [])],
+      notes: layout.notes,
+    },
+    { limit: 20_000, page: 1, again: () => null }
+  )
+}
+
+const GUID = 'A1B2C3D4-0000-4000-8000-000000000001'
+
+describe('the open model print', () => {
+  it('names in the overview everything a change can name', () => {
+    const text = said(
+      cadRead({
+        projectName: 'Haus',
+        stories: [{ index: 2, name: '2. Obergeschoss', elevation: 6 }],
+        elementCounts: { Wall: 42 },
+        selection: { count: 1, rows: [{ guid: GUID, type: 'Wall', elementId: 'W-01', story: 2, values: {} }] },
+        composites: ['AW 38, verputzt', 'IW 12'],
+        layers: [{ name: 'Wände', elements: 42 }, { name: 'Raster', elements: 0 }],
+        zoneCategories: ['Wohnen'],
+        choices: { Category_Position: ['Außen', 'Innen'] },
+      })
+    )
+    expect(text).toContain('composites (2): "AW 38, verputzt", "IW 12"')
+    expect(text).toContain('layers with elements (1): "Wände" 42')
+    expect(text).toContain('empty layers (1): "Raster"')
+    expect(text).toContain('zone categories (1): "Wohnen"')
+    expect(text).toContain('Category_Position (2): "Außen", "Innen"')
+    expect(text).toContain('2 | 2. Obergeschoss | 6')
+    expect(text).toContain(GUID)
+  })
+
+  it('says of each element column whether it can be set', () => {
+    const text = said(
+      cadRead({
+        rows: [{ guid: GUID, type: 'Wall', elementId: 'W-01', story: 2, values: { Fire: 'EI 30', General_Width: 0.2 } }],
+        columns: [{ key: 'Fire', type: 'string', unit: null, editable: true }, { key: 'General_Width', type: 'length', unit: 'm', editable: false }],
+        unknownColumns: [],
+        groups: [
+          { type: 'Wall', idPrefix: 'AW', composite: 'AW 38', thickness: 0.38, count: 10 },
+          { type: 'Wall', idPrefix: 'AW_Lift', composite: null, thickness: 0.2, count: 4 },
+        ],
+        total: 14,
+      })
+    )
+    expect(text).toContain('can be set in `properties`: Fire')
+    expect(text).toContain('read-only: General_Width')
+    expect(text).toContain('All 14 matched elements by what they are now, all with type Wall')
+    expect(text).toContain('4 | AW_Lift | none | 0.2')
+  })
+
+  it('shows the options and the localized name of a property', () => {
+    const text = said(cadRead({ properties: [{ key: 'Category_Position', label: 'Position', type: 'singleEnum', unit: null, editable: true, options: ['Außen', 'Innen'] }], total: 1 }))
+    expect(text).toContain('Category_Position | Position | singleEnum | yes | ')
+    expect(text).toContain('Außen')
+  })
+
+  it('gives the reason of a command that cannot run', () => {
+    expect(said(cadRead({ commands: [{ name: 'elements_create_labels', access: 'refused', description: 'It cannot be undone.' }] }))).toContain(
+      'elements_create_labels | refused | It cannot be undone.'
+    )
+  })
+
+  it('lists changes of earlier questions as history, not as an answer to this one', () => {
+    const change = { id: GUID, title: 'AW 2. OG', status: 'previewed', createdAt: '2026-12-22T10:00:00.000Z', changes: [{ action: 'set', field: 'Fire', after: 'EI 30' }, { action: 'set', field: 'Fire', after: 'EI 30' }] }
+    const text = said(cadRead({ models: [{ projectName: 'Haus', selection: { count: 0 } }], unlinked: [], check: null, changes: [change] }))
+    expect(text).toContain('Changes of earlier questions')
+    expect(text).toContain('2 × Fire = EI 30')
+    expect(text).toContain('only when it sets the same values on the same elements')
+  })
+})
+
+describe('the change print', () => {
+  it('says why these elements and what was left out', () => {
+    const text = said(
+      cadChange({
+        id: GUID,
+        title: 'Außenwände 2. OG',
+        cadProjectName: 'Haus',
+        status: 'previewed',
+        reason: 'Position Außen im 2. OG.',
+        leftOut: [{ guid: GUID, what: 'Liftwand W-09', why: 'hat keinen mehrschichtigen Aufbau' }],
+        changes: [{ guid: GUID, type: 'Wall', elementId: 'W-01', story: 2, action: 'set', field: 'Construction_CompositeName', before: 'A', after: 'B' }],
+        outcome: null,
+      })
+    )
+    expect(text).toContain('reason: Position Außen im 2. OG.')
+    expect(text).toContain('"Liftwand W-09" | hat keinen mehrschichtigen Aufbau')
+  })
+})

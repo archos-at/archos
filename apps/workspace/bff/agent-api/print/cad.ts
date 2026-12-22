@@ -1,5 +1,5 @@
 import { isRecord } from '../json-record'
-import { type Row, isEmpty } from './cell'
+import { type Row, isEmpty, oneLine, quotedWord } from './cell'
 import type { Layout } from './columns'
 import type { Section } from './page'
 import { type Column, recordsIn, table } from './table'
@@ -8,9 +8,34 @@ const column = (label: string, of: (row: Row) => unknown, key = label): Column =
 const plainColumn = (label: string, key = label): Column => column(label, (row) => row[key], key)
 const valueOf = (value: unknown): unknown => (isRecord(value) || Array.isArray(value) ? JSON.stringify(value) : value)
 
+const namesOf = (value: unknown): string => (Array.isArray(value) ? value : []).map((name) => quotedWord(String(name))).join(', ')
+const listed = (label: string, names: unknown): string[] => (Array.isArray(names) && names.length > 0 ? [`${label} (${names.length}): ${namesOf(names)}`] : [])
+
+function editability(properties: readonly Row[]): string[] {
+  const keys = (editable: boolean) => properties.filter((one) => one.editable === editable).map(({ key }) => String(key))
+  return [
+    ...(keys(true).length > 0 ? [`can be set in \`properties\`: ${keys(true).join(', ')}`] : []),
+    ...(keys(false).length > 0 ? [`read-only: ${keys(false).join(', ')}`] : []),
+  ]
+}
+
+function part(rows: readonly Row[], columns: readonly Column[], title: string): Section {
+  const { section, shared } = table(rows, columns)
+  return { ...section, lead: `${shared.length > 0 ? `${title}, all with ${shared.join(', ')}` : title}\n${section.lead}` }
+}
+
 const ELEMENT_COLUMNS = [plainColumn('guid'), plainColumn('type'), plainColumn('id', 'elementId'), plainColumn('story')]
 
+const GROUP_COLUMNS = [
+  plainColumn('count'),
+  plainColumn('type'),
+  plainColumn('id starts with', 'idPrefix'),
+  column('composite', (row) => row.composite ?? 'none'),
+  plainColumn('thickness [m]', 'thickness'),
+]
+
 function elements(body: Row): Layout {
+  const groups = recordsIn(body.groups)
   const properties = recordsIn(body.columns)
   const unknown = Array.isArray(body.unknownColumns) ? body.unknownColumns : []
   return {
@@ -22,6 +47,8 @@ function elements(body: Row): Layout {
         column(isEmpty(unit) ? String(key) : `${String(key)} [${String(unit)}]`, (row) => (isRecord(row.values) ? valueOf(row.values[String(key)]) : undefined))
       ),
     ],
+    facts: editability(properties),
+    sections: groups.length > 1 ? [part(groups, GROUP_COLUMNS, `All ${String(body.total)} matched elements by what they are now`)] : [],
     ...(typeof body.total === 'number' ? { total: body.total } : {}),
     notes: unknown.length > 0 ? [`No property is called ${unknown.join(', ')}: find its key with view: properties.`] : [],
   }
@@ -31,11 +58,14 @@ const CHANGE_COLUMNS = [
   plainColumn('guid'),
   plainColumn('element', 'elementId'),
   plainColumn('type'),
+  plainColumn('story'),
   plainColumn('action'),
   plainColumn('field'),
   column('before', (row) => valueOf(row.before)),
   column('after', (row) => valueOf(row.after)),
 ]
+
+const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('guid')]
 
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 
@@ -43,15 +73,18 @@ export function cadChange(body: Row): Layout | null {
   if (!isChange(body)) return null
   const outcome = isRecord(body.outcome) ? body.outcome : {}
   const error = isRecord(outcome.error) ? outcome.error : null
+  const leftOut = recordsIn(body.leftOut)
   return {
     noun: 'changed values',
     rows: recordsIn(body.changes),
     columns: CHANGE_COLUMNS,
     head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.`],
     facts: [
+      ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
     ],
+    sections: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out')] : [],
   }
 }
 
@@ -86,9 +119,108 @@ export function cadCheck(body: Row): Layout | null {
   }
 }
 
+const STORY_COLUMNS = [plainColumn('story', 'index'), plainColumn('name'), plainColumn('elevation [m]', 'elevation')]
+
+function overview(body: Row): Layout | null {
+  if (!isRecord(body.elementCounts) || !Array.isArray(body.stories)) return null
+  const layers = recordsIn(body.layers)
+  const used = layers.filter(({ elements }) => typeof elements === 'number' && elements > 0)
+  const empty = layers.filter((layer) => !used.includes(layer))
+  const choices = isRecord(body.choices) ? Object.entries(body.choices) : []
+  const selection = isRecord(body.selection) ? body.selection : {}
+  const selected = recordsIn(selection.rows)
+  return {
+    noun: 'stories',
+    rows: recordsIn(body.stories),
+    columns: STORY_COLUMNS,
+    head: [`Open model ${quotedWord(String(body.projectName))}.`],
+    facts: [
+      `elements: ${Object.entries(body.elementCounts).map(([type, count]) => `${type} ${String(count)}`).join(', ')}`,
+      ...listed('composites', body.composites),
+      ...(used.length > 0 ? [`layers with elements (${used.length}): ${used.map(({ name, elements }) => `${quotedWord(String(name))} ${String(elements)}`).join(', ')}`] : []),
+      ...listed('empty layers', empty.map(({ name }) => name)),
+      ...listed('zone categories', body.zoneCategories),
+      ...choices.flatMap(([key, options]) => listed(key, options)),
+      `selected: ${String(selection.count ?? 0)}`,
+    ],
+    sections: selected.length > 0 ? [part(selected, ELEMENT_COLUMNS, 'Selected now')] : [],
+  }
+}
+
+const PROPERTY_COLUMNS = [
+  plainColumn('key'),
+  plainColumn('label'),
+  plainColumn('type'),
+  plainColumn('unit'),
+  column('set', (row) => (row.editable === true ? 'yes' : 'read-only'), 'editable'),
+  column('options', (row) => namesOf(row.options)),
+]
+
+function properties(body: Row): Layout | null {
+  if (!Array.isArray(body.properties)) return null
+  return {
+    noun: 'properties',
+    rows: recordsIn(body.properties),
+    columns: PROPERTY_COLUMNS,
+    ...(typeof body.total === 'number' ? { total: body.total } : {}),
+  }
+}
+
+function commands(body: Row): Layout | null {
+  if (!Array.isArray(body.commands)) return null
+  return {
+    noun: 'commands',
+    rows: recordsIn(body.commands),
+    columns: [plainColumn('name'), plainColumn('access'), plainColumn('description')],
+    notes: ['`read` runs with `view: call`, `change` as a step of a preview. `refused` cannot run, for the reason given.'],
+  }
+}
+
+const MODEL_COLUMNS = [
+  plainColumn('name', 'projectName'),
+  plainColumn('projectKey'),
+  column('selected', (row) => (isRecord(row.selection) ? row.selection.count : undefined), 'selection'),
+  plainColumn('warning'),
+]
+const HISTORY_COLUMNS = [
+  plainColumn('changeId', 'id'),
+  plainColumn('title'),
+  plainColumn('status'),
+  column('sets', (row) => setsOf(recordsIn(row.changes)), 'changes'),
+  plainColumn('created', 'createdAt'),
+]
+const MAX_SETS = 3
+
+function setsOf(changes: readonly Row[]): string {
+  const counted = new Map<string, number>()
+  for (const { action, field, after } of changes) {
+    const said = isEmpty(field) ? String(action) : `${String(field)} = ${String(valueOf(after))}`
+    counted.set(said, (counted.get(said) ?? 0) + 1)
+  }
+  const sets = [...counted].map(([said, count]) => `${count} × ${said}`)
+  return [...sets.slice(0, MAX_SETS), ...(sets.length > MAX_SETS ? [`${sets.length - MAX_SETS} more`] : [])].join(', ')
+}
+
+function status(body: Row): Layout | null {
+  if (!Array.isArray(body.models) || !Array.isArray(body.unlinked) || !Array.isArray(body.changes)) return null
+  const [unlinked, changes] = [recordsIn(body.unlinked), recordsIn(body.changes)]
+  const check = isRecord(body.check) ? body.check : null
+  return {
+    noun: 'open models of this project',
+    rows: recordsIn(body.models),
+    columns: MODEL_COLUMNS,
+    facts: check ? [`last check: ${String(check.checkedAt)}${check.changedSince === true ? ', the model changed since' : ''}`] : [],
+    sections: [
+      ...(unlinked.length > 0 ? [part(unlinked, MODEL_COLUMNS, 'Open, linked to no project')] : []),
+      ...(changes.length > 0 ? [part(changes, HISTORY_COLUMNS, 'Changes of earlier questions')] : []),
+    ],
+    notes: changes.length > 0 ? ['An earlier preview answers what the person asks now only when it sets the same values on the same elements. Otherwise make a new one.'] : [],
+  }
+}
+
 export function cadRead(body: Row): Layout | null {
   if (Array.isArray(body.rows) && Array.isArray(body.columns) && Array.isArray(body.unknownColumns)) return elements(body)
-  return cadChange(body) ?? cadCheck(body)
+  return cadChange(body) ?? cadCheck(body) ?? overview(body) ?? properties(body) ?? commands(body) ?? status(body)
 }
 
 export function cadShow(body: Row): Layout | null {
