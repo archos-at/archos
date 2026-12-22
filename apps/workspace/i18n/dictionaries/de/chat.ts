@@ -2067,6 +2067,7 @@ export const chat: typeof en.chat = {
   },
   connection: {
     restoring: 'Verbindung wird wiederhergestellt …',
+    unsaved: 'Noch nicht gespeichert, nur hier zu sehen.',
   },
   error: {
     showDetails: 'Details anzeigen',

@@ -13,6 +13,7 @@ import { updateConversationInList } from '../lib/conversation-updates'
 import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
 import { isConversationOnServer, wasMintedHere, wasOnServerBefore } from '../lib/conversation-on-server'
 import { runningTurnIn } from '../lib/turn-selectors'
+import { unsavedChat } from '../lib/unsaved-chats'
 import { isConversationErased } from '../lib/erased-conversations'
 import { CONVERSATION_LIST_PAGE } from '../lib/conversation-list-page'
 import { keepsProvisionalTitle, named } from '../lib/conversation-title'
@@ -87,6 +88,7 @@ export const createSessionServerSyncSlice: StateCreator<
           inScope(c) &&
           !listedIds.has(c.id) &&
           openBefore?.id !== c.id &&
+          !unsavedChat(c.id) &&
           wasOnServerBefore(c.id, requestedAt) &&
           new Date(c.createdAt).getTime() < requestedAt)
       const merged = conversations.filter((c) => !goneFromServer(c))

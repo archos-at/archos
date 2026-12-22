@@ -65,6 +65,7 @@ export type SessionsSlice = {
   _awaitServerAnswer: (conversationId: string, afterUserMessageId: string) => Promise<RecoveryOutcome>
   hasAnyBusySession: () => boolean
   _ensureConversationExists: () => Promise<void>
+  _saveChat: (conversationId: string) => Promise<void>
   _appendMessage: (message: ChatMessage, conversationId?: string) => Promise<void>
   _persistCardInteractions: (
     conversationId: string,

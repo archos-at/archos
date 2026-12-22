@@ -128,7 +128,7 @@ export const conversationsClient = {
         ...(projectId ? {} : { personal: true }),
       }),
     })
-    if (!res.ok) throw new Error('Failed to create conversation')
+    if (!res.ok) throw new ApiRequestError('Failed to create conversation', res.status)
     return res.json()
   },
 
@@ -208,7 +208,7 @@ export const conversationsClient = {
       },
     )
     await throwIfRightsLost(res)
-    if (!res.ok) throw new Error('Failed to create message')
+    if (!res.ok) throw new ApiRequestError('Failed to create message', res.status)
     return res.json()
   },
 
@@ -259,7 +259,7 @@ export const conversationsClient = {
         body: JSON.stringify({ provenance }),
       },
     )
-    if (!res.ok) throw new Error('Failed to update message provenance')
+    if (!res.ok) throw new ApiRequestError('Failed to update message provenance', res.status)
     return res.json()
   },
 
@@ -276,7 +276,7 @@ export const conversationsClient = {
         body: JSON.stringify({ stages }),
       },
     )
-    if (!res.ok) throw new Error('Failed to update message stages')
+    if (!res.ok) throw new ApiRequestError('Failed to update message stages', res.status)
     return res.json()
   },
 
@@ -310,7 +310,7 @@ export const conversationsClient = {
         body: JSON.stringify(body),
       },
     )
-    if (!res.ok) throw new Error('Failed to cut the stopped answer')
+    if (!res.ok) throw new ApiRequestError('Failed to cut the stopped answer', res.status)
     return res.json()
   },
 }

@@ -595,7 +595,7 @@ describe('_appendMessage conversation ensure', () => {
     expect(mockConversationsClient.create).toHaveBeenCalledWith(conv.id, 'Vertraulich', 'p1', null, true)
   })
 
-  it('retries the create on the next append when it failed', async () => {
+  it('retries the create on the next append when it failed, and saves the message it had failed for first', async () => {
     const conv = makeConversation()
     useChatStore.setState({ conversations: [conv], currentConversation: conv })
     mockConversationsClient.create.mockRejectedValueOnce(new Error('503'))
@@ -605,7 +605,7 @@ describe('_appendMessage conversation ensure', () => {
 
     await useChatStore.getState()._appendMessage(message('m2'))
     expect(mockConversationsClient.create).toHaveBeenCalledTimes(2)
-    expect(mockConversationsClient.createMessage).toHaveBeenCalledTimes(1)
+    expect(mockConversationsClient.createMessage.mock.calls.map(([, saved]) => saved.id)).toEqual(['m1', 'm2'])
   })
 })
 

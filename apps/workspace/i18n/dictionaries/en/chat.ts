@@ -2057,6 +2057,7 @@ export const chat = {
   },
   connection: {
     restoring: 'Restoring the connection …',
+    unsaved: 'Not saved yet, visible only here.',
   },
   error: {
     showDetails: 'Show details',
