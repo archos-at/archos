@@ -458,6 +458,8 @@ export const EXPOSURE = {
   'cad-read': { reason: DOOR_READ },
   'cad-change#preview': OFFERED,
   'cad-change#apply': OFFERED,
+  'cad-change#revert': OFFERED,
+  'cad-change#withdraw': OFFERED,
   'cad-change#check': OFFERED,
   'cad-change#show': OFFERED,
   'cad-change#publish': OFFERED,

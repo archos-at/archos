@@ -495,6 +495,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-list': projects,
   'cad-read': cadRead,
   'cad-change-preview': cadChange,
+  'cad-change-withdraw': cadChange,
   'cad-check': cadCheck,
   'cad-show': cadShow,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),

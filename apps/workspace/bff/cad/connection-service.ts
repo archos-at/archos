@@ -4,12 +4,13 @@ import { FEATURE_FLAGS, isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { ForbiddenError } from '@/lib/api/errors'
 import { personOf } from './ask'
-import { findLatestCheck, listRecentChanges } from './change-repository'
+import { changeFact } from './change-facts'
+import { findLatestCheck, latestReverts, listConversationChanges, listRecentChanges } from './change-repository'
 import { removeDevice } from './connector-service'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject } from './device-repository'
 import { tellPerson } from './live'
-import { changeView, checkView, deviceView, modelView } from './views'
+import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
 import type { CadCode, CadConnectionView, CadProjectView } from './wire'
 
 export function requireCadConnector(session: AuthorizedSession): void {
@@ -48,11 +49,12 @@ async function projectView(session: AuthorizedSession, projectId: string): Promi
     listRecentChanges(owner, projectId),
     findLatestCheck(owner, projectId),
   ])
+  const reverts = await latestReverts(owner, changes.map((change) => change.id))
   return {
     models: models.filter((model) => model.linkedProjectId === projectId).map(modelView),
     unlinked: models.filter((model) => model.linkedProjectId === null).map(modelView),
     check: check ? checkView(check, models) : null,
-    changes: changes.map(changeView),
+    changes: changes.map((change) => listedChangeView(change, reverts.get(change.id))),
   }
 }
 
@@ -66,6 +68,17 @@ export async function openModelsForTurn(session: AuthorizedSession, projectId: s
       linked: linkedProjectId !== null,
       selected: instance.selection?.count ?? 0,
     }))
+}
+
+const CHANGES_PER_TURN = 8
+
+/** What became of the changes prepared for this person in the conversation. */
+export async function changesForTurn(session: AuthorizedSession, conversationId: string): Promise<{ changeId: string; fact: string }[]> {
+  if (!isCadConnectorEnabled(session)) return []
+  const owner = personOf(session)
+  const changes = await listConversationChanges(owner, conversationId, CHANGES_PER_TURN)
+  const reverts = await latestReverts(owner, changes.map((change) => change.id))
+  return changes.map((change) => ({ changeId: change.id, fact: changeFact({ ...change, status: stateOf(change) }, reverts.get(change.id)) }))
 }
 
 export async function getProjectCad(session: AuthorizedSession, projectId: string): Promise<CadProjectView> {

@@ -32,7 +32,7 @@ import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/o
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import { goldenTurnFor } from '@/lib/base-knowledge/golden/turn'
-import { openModelsForTurn } from '@/lib/cad/connection-service'
+import { changesForTurn, openModelsForTurn } from '@/lib/cad/connection-service'
 import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
@@ -43,6 +43,7 @@ import { calendarDayIn } from '@/lib/format'
 import {
   MAX_WORKSPACE_PROPOSALS,
   type WorkspaceFacts,
+  appliedModelChangeOf,
   proposalOutcomeOf,
   proposalSummaryOf,
   renderWorkspaceBlock,
@@ -77,7 +78,7 @@ async function loadWorkspaceBlock(
   decided: PromptFacts,
 ): Promise<string> {
   const { organizationId, projectId, conversationId, userId } = context
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions, openModels] = await Promise.all([
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, openModels, modelChanges] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -92,7 +93,11 @@ async function loadWorkspaceBlock(
     projectId && decided.workspaceRead === 'all'
       ? advisory('list the open CAD models', () => openModelsForTurn(session, projectId))
       : Promise.resolve(null),
+    projectId && conversationId
+      ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
+      : Promise.resolve(null),
   ])
+  const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
   const facts: WorkspaceFacts = {
     organizationRole: session.role || null,
     projectRole: projectAccess?.role ?? null,
@@ -100,7 +105,10 @@ async function loadWorkspaceBlock(
     conversation: conversationId ? { id: conversationId, workspaceRead: decided.workspaceRead } : null,
     inboxWaiting,
     activeRuns,
-    proposals: (proposals ?? []).slice(0, MAX_WORKSPACE_PROPOSALS).map((row) => ({
+    proposals: (proposals ?? [])
+      .slice(0, MAX_WORKSPACE_PROPOSALS)
+      .filter((row) => !toldAsChange.has(appliedModelChangeOf(row.kind, row.payload) ?? ''))
+      .map((row) => ({
       id: row.id,
       kind: row.kind,
       status: row.status,
@@ -110,6 +118,7 @@ async function loadWorkspaceBlock(
     proposalsTruncated: (proposals?.length ?? 0) > MAX_WORKSPACE_PROPOSALS,
     officeConventions,
     openModels,
+    modelChanges: modelChanges?.map(({ fact }) => fact),
   }
   return renderWorkspaceBlock(facts)
 }

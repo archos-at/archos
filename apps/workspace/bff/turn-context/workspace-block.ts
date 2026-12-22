@@ -7,6 +7,7 @@ export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
 export const MAX_WORKSPACE_PROPOSALS = 8
 
 export const MAX_PROPOSAL_LINE_CHARS = 200
+export const MAX_MODEL_CHANGE_CHARS = 600
 
 export interface WorkspaceProposalFact {
   id: string
@@ -27,6 +28,7 @@ export interface WorkspaceFacts {
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
   openModels?: readonly OpenModelFact[] | null
+  modelChanges?: readonly string[] | null
 }
 
 export interface OpenModelFact {
@@ -98,6 +100,12 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const openModels = facts.openModels ?? []
   lines.push(...openModels.map(openModelLine))
   if (openModels.some(({ linked }) => linked)) lines.push(OPEN_MODEL_GUIDE)
+  if (facts.modelChanges && facts.modelChanges.length > 0) {
+    lines.push(
+      "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):",
+      ...facts.modelChanges.map((fact) => `- ${clip(fact, MAX_MODEL_CHANGE_CHARS)}`)
+    )
+  }
   if (facts.officeConventions && facts.officeConventions.length > 0) lines.push(...facts.officeConventions)
   return lines.join('\n')
 }
@@ -120,6 +128,13 @@ export function proposalSummaryOf(kind: ProposedChangeKind, payload: unknown): s
     return `${operation} ${count} file(s)`
   }
   return kind
+}
+
+/** The model change a proposal is there to apply. */
+export function appliedModelChangeOf(kind: ProposedChangeKind, payload: unknown): string | null {
+  if (kind !== 'operation' || !isRecord(payload) || payload.operation !== 'cad-change-apply') return null
+  const params = isRecord(payload.input) ? payload.input.params : null
+  return isRecord(params) && typeof params.changeId === 'string' ? params.changeId : null
 }
 
 export function proposalOutcomeOf(results: unknown): string | null {

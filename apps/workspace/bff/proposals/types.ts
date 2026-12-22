@@ -172,6 +172,7 @@ export const proposedChangeResultSchema = z.object({
   reason: z.string().optional(),
   conflict: proposedNameConflictSchema.optional(),
   itemId: z.string().optional(),
+  answer: z.record(z.string(), z.unknown()).optional(),
   scope: z.enum(MEMORY_SCOPES).optional(),
 })
 export type ProposedChangeResult = z.infer<typeof proposedChangeResultSchema>
@@ -290,6 +291,14 @@ export const applyProposalRequestSchema = z
 export type ApplyProposalRequest = z.infer<typeof applyProposalRequestSchema>
 
 export const applyProposalBodySchema = applyProposalRequestSchema
-  .extend({ norms: z.array(confirmedNormSchema).min(1).max(MAX_SUGGESTED_NORMS).optional() })
+  .extend({
+    norms: z.array(confirmedNormSchema).min(1).max(MAX_SUGGESTED_NORMS).optional(),
+    without: z
+      .array(z.guid())
+      .max(5000)
+      .readonly()
+      .optional()
+      .describe('For a change to the open CAD model: GUIDs of previewed elements the person takes out. The rest is applied.'),
+  })
   .strict()
 export type ApplyProposalBody = z.infer<typeof applyProposalBodySchema>

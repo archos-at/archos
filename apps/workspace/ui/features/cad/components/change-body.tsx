@@ -39,6 +39,9 @@ const STATE_GLYPH: Record<
   applied: { icon: CircleCheck, ink: 'text-success' },
   refused: { icon: CircleSlash, ink: 'text-muted-foreground' },
   unknown: { icon: CircleHelp, ink: 'text-warning' },
+  superseded: { icon: CircleSlash, ink: 'text-muted-foreground' },
+  dismissed: { icon: CircleSlash, ink: 'text-muted-foreground' },
+  withdrawn: { icon: CircleSlash, ink: 'text-muted-foreground' },
 }
 
 function ChangeStateGlyph({

@@ -196,6 +196,8 @@ export const MERGED_ROUTES = {
   'cad-change': {
     preview: 'cad-change-preview',
     apply: 'cad-change-apply',
+    revert: 'cad-change-revert',
+    withdraw: 'cad-change-withdraw',
     check: 'cad-check',
     show: 'cad-show',
     publish: 'cad-publish',

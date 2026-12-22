@@ -98,6 +98,9 @@ export const cad: typeof en.cad = {
       applied: 'In Archicad übernommen',
       refused: 'Nicht übernommen',
       unknown: 'Unklar, ob die Änderung übernommen wurde',
+      superseded: 'Durch einen neueren Vorschlag ersetzt',
+      dismissed: 'Verworfen',
+      withdrawn: 'Zurückgezogen',
     },
     verified: '{verified} von {total} Werten nachgemessen.',
     unverified:

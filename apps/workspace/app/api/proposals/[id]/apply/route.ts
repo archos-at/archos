@@ -1,28 +1,13 @@
 import { getLocale } from '@/i18n/server'
-import { BadRequestError } from '@/lib/api/errors'
-import { apiRoute } from '@/lib/api/handler'
+import { apiRoute, parseOptionalJsonBody } from '@/lib/api/handler'
 import { applyProposal } from '@/lib/proposals/service'
-import { applyProposalBodySchema, type ApplyProposalBody } from '@/lib/proposals/types'
+import { applyProposalBodySchema } from '@/lib/proposals/types'
 
 type Params = { id: string }
 
-async function applyBody(request: Request): Promise<ApplyProposalBody> {
-  const text = await request.text()
-  if (!text.trim()) return {}
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    throw new BadRequestError('Invalid JSON body')
-  }
-  const parsed = applyProposalBodySchema.safeParse(raw)
-  if (!parsed.success) throw new BadRequestError('Invalid request body', parsed.error.issues)
-  return parsed.data
-}
-
 export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const body = await applyBody(request)
+    const body = await parseOptionalJsonBody(request, applyProposalBodySchema)
     return { proposal: await applyProposal(session, params.id, request, { ...body, locale: await getLocale() }) }
   },
   {

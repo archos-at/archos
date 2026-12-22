@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db'
 import { cadShowings, type CadShowing } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { CadOwner } from './live'
+import type { CadPlan } from './picture'
 import type { CadShowInput } from './wire'
 
 const KEPT_MS = 30 * 24 * 60 * 60_000
@@ -16,6 +17,7 @@ export interface NewShowing {
   instanceId: string
   input: CadShowInput
   elements: number
+  plan: CadPlan | null
 }
 
 /** The program draws one highlight at a time: whatever was asked for last ends the one before. */

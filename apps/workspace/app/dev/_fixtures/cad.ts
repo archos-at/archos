@@ -162,6 +162,16 @@ export const change = (
         : null,
   createdAt: ago(6),
   finishedAt: status === 'previewed' || status === 'applying' ? null : ago(4),
+  picture: null,
+  rehearsed: true,
+  outdatedZones: [],
+  reason: null,
+  leftOut: [],
+  leftOutByPerson: [],
+  revertible: false,
+  revertOf: null,
+  revertedBy: null,
+  supersededBy: null,
   ...over,
 })
 

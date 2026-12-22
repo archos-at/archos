@@ -8,7 +8,7 @@ import { forgetBlobs } from '@/lib/files/blobs'
 import { uploadLinkHome } from '@/lib/files/home'
 import { selectorOf } from '@/lib/selector-token/token'
 import { stageFile } from '@/lib/storage/admission'
-import { attachFile, claimNextCall, failForgottenCalls, findCall, finishCall, removeDeviceWithCalls, returnUndelivered } from './call-repository'
+import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, removeDeviceWithCalls, returnUndelivered } from './call-repository'
 import { cadTokens } from './credential'
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, type CadBinding } from './device-repository'
 import { deviceTopic, tellPerson, wakeCaller, type CadOwner } from './live'
@@ -64,10 +64,8 @@ export async function removeDevice(owner: CadOwner, deviceId: string): Promise<v
 
 async function announce(device: CadDevice, call: CadCall): Promise<void> {
   await wakeCaller(call.id)
-  if (call.purpose?.use === 'change') {
-    const { changeId, projectId } = call.purpose
-    await tellPerson(ownerOf(device), { kind: 'cad.change', changeId, projectId })
-  }
+  if (call.purpose?.use !== 'change') return
+  for (const change of changesOfPurpose(call.purpose)) await tellPerson(ownerOf(device), { kind: 'cad.change', ...change })
 }
 
 export interface SyncAnswer {

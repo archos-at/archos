@@ -1,0 +1,69 @@
+import { guidSet, namesOf } from './change-selection'
+import type { AppliedChange } from './change-undo'
+import type { CadChangeState, CadChangeOutcome, CadChangeRow } from './wire'
+
+export interface DecidedChange extends Pick<AppliedChange, 'title' | 'changes' | 'leftOutRows' | 'outcome'> {
+  id: string
+  status: CadChangeState
+  supersededBy: string | null
+}
+
+const elementsIn = (rows: readonly CadChangeRow[]): number => {
+  const guids = guidSet(rows.flatMap((row) => row.guid ?? []))
+  return guids.size + rows.filter((row) => row.guid === null).length
+}
+
+/** One entry per element, so that an element with several values is named once. */
+const oncePerElement = (rows: readonly CadChangeRow[]): CadChangeRow[] => [...new Map(rows.map((row) => [row.guid ?? row, row])).values()]
+
+const MISSED_SHOWN = 5
+const nameOf = (rows: readonly CadChangeRow[], guid: string | null): string => namesOf(rows.filter((row) => row.guid === guid).slice(0, 1)) || 'an element'
+
+function appliedWords({ changes, outcome, leftOutRows }: DecidedChange): string[] {
+  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [] } = outcome ?? {}
+  const words = [`applied by the person to ${elementsIn(changes)} element(s)`]
+  if (verified !== undefined) words.push(`${verified} of ${verified + (unverified ?? 0)} value(s) read back as asked`)
+  if (missed.length > 0) words.push(`NOT written: ${missed.slice(0, MISSED_SHOWN).map(({ guid, message }) => `${nameOf(changes, guid)} (${message})`).join(', ')}`)
+  if (notConfirmed.length > 0) words.push(`NOT as asked when read back: ${namesOf(oncePerElement(notConfirmed))}`)
+  if (leftOutRows.length > 0) words.push(`left out by the person and NOT changed: ${namesOf(oncePerElement(leftOutRows))}`)
+  if (alsoChanged.length > 0) words.push(`changed along with it, unannounced: ${namesOf(oncePerElement(alsoChanged))}`)
+  if (outdatedZones.length > 0) words.push(`${outdatedZones.length} zone(s) still have their old outline until the person updates zones`)
+  return words
+}
+
+const said = (outcome: CadChangeOutcome | null): string[] => (outcome?.error ? [outcome.error.message] : [])
+
+function standing(change: DecidedChange, revert: DecidedChange | undefined): string[] {
+  switch (change.status) {
+    case 'previewed':
+      if (change.changes.length === 0) return ['nothing to change: the model already says so']
+      return change.outcome?.error
+        ? ['NOT applied: the person tried, and it still waits for another click', ...said(change.outcome)]
+        : ['NOT applied: waits for the person']
+    case 'superseded':
+      return [`NOT applied: replaced by the newer preview ${change.supersededBy}`]
+    case 'dismissed':
+      return ['NOT applied: dismissed by the person']
+    case 'withdrawn':
+      return ['NOT applied: you withdrew it before the person decided']
+    case 'applying':
+      return ['being written right now']
+    case 'refused':
+      return ['NOT applied: refused, nothing was changed', ...said(change.outcome)]
+    case 'unknown':
+      return ['UNKNOWN whether it was written: read the elements before you say anything about them', ...said(change.outcome)]
+    case 'applied':
+      break
+  }
+  if (revert?.status === 'applied') return ['applied, then TAKEN BACK by the person: the elements have their former values again']
+  const takingBack =
+    revert?.status === 'applying'
+      ? ['being taken back right now']
+      : revert?.status === 'unknown'
+        ? ['the person tried to take it back, and it is UNKNOWN whether that was written: read the elements first']
+        : []
+  return [...appliedWords(change), ...takingBack]
+}
+
+export const changeFact = (change: DecidedChange, revert?: DecidedChange): string =>
+  [change.id, `"${change.title}"`, ...standing(change, revert)].join(' · ')

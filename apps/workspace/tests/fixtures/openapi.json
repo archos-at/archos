@@ -37545,6 +37545,29 @@
             "description": "The change, from `act: preview`."
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "without": {
+                    "default": [],
+                    "description": "Archicad GUIDs of previewed elements the person takes out. The rest is applied exactly as previewed.",
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
@@ -37651,12 +37674,15 @@
                               }
                             }
                           ]
+                        },
+                        "useDefault": {
+                          "description": "Instead of `value`: gives the property back to its formula or default.",
+                          "const": true
                         }
                       },
                       "required": [
                         "guid",
-                        "property",
-                        "value"
+                        "property"
                       ],
                       "additionalProperties": false
                     }
@@ -37684,6 +37710,55 @@
                         "params"
                       ],
                       "additionalProperties": false
+                    }
+                  },
+                  "reason": {
+                    "description": "One sentence for the person: why this change, and why these elements.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "leftOut": {
+                    "default": [],
+                    "description": "What the person might expect in the change and is not in it, with the reason.",
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "guid": {
+                          "description": "Its Archicad GUID, when it is one element.",
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "what": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "The element or group, as the person names it."
+                        },
+                        "why": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Why it is not part of the change."
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "replaces": {
+                    "default": [],
+                    "description": "Ids of earlier previews this one corrects. They are closed and point to this one; every other open preview stays open.",
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
                     }
                   },
                   "projectKey": {
@@ -37727,6 +37802,138 @@
         },
         "x-mcp-annotations": {
           "title": "Preview a change to the open Archicad model",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/cad/changes/{changeId}/revert": {
+      "post": {
+        "operationId": "cad-change-revert",
+        "summary": "Take back an applied change in Archicad",
+        "description": "Gives the elements of an applied change the values they had before, and deletes what it created, as one undo step. The person decides it; their card of the change has the same button. Only where the change says `revertible`. Refused as `drift` when someone edited the same elements since, and as `not_revertible` when elements were deleted: Archicad’s own undo is left then.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "changeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The change, from `act: preview`."
+            },
+            "description": "The change, from `act: preview`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Take back an applied change in Archicad",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/cad/changes/{changeId}/withdraw": {
+      "post": {
+        "operationId": "cad-change-withdraw",
+        "summary": "Take back a preview before the person decides it",
+        "description": "Closes a preview nobody applied, together with its button. Do it in the same turn when you advise against a change you previewed: no button may stand under a warning. A correction needs no withdrawal: name the old preview in `replaces` of the new one. The model is not touched. Refused when the change was already applied: then propose `act: revert`.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "changeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The change, from `act: preview`."
+            },
+            "description": "The change, from `act: preview`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Take back a preview before the person decides it",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -38329,6 +38536,71 @@
                     },
                     "required": [
                       "name",
+                      "view"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stories": {
+                        "default": [],
+                        "description": "Story indexes from `view: overview`; none means all.",
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        }
+                      },
+                      "layers": {
+                        "default": [],
+                        "description": "Layer names; none means all.",
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "kinds": {
+                        "default": [],
+                        "description": "Findings to look for; none means all.",
+                        "maxItems": 11,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "labelWithoutElement",
+                            "labelTextTyped",
+                            "dimensionPointLoose",
+                            "dimensionTextTyped",
+                            "textsOverlap",
+                            "elementWithoutLabel",
+                            "zoneWithoutName",
+                            "zoneNumberTwice",
+                            "zoneStampInOtherZone",
+                            "layoutNameOffPattern",
+                            "layoutNumberTwice"
+                          ]
+                        }
+                      },
+                      "limit": {
+                        "default": 200,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 500
+                      },
+                      "view": {
+                        "const": "drawing"
+                      },
+                      "projectKey": {
+                        "description": "Which open model, when the project has several open.",
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
                       "view"
                     ],
                     "additionalProperties": false

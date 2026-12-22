@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_WORKSPACE_PROPOSALS,
   type WorkspaceFacts,
+  appliedModelChangeOf,
   proposalOutcomeOf,
   proposalSummaryOf,
   renderWorkspaceBlock,
@@ -51,6 +52,18 @@ describe('renderWorkspaceBlock', () => {
     expect(block).toContain('- a · waiting for the person · operation: Create a folder (name: Fotos)')
     expect(block).toContain('- b · failed · operation: Add a member · failed: no access')
     expect(block).toContain('- c · applied · memory: remember: Statik macht Büro Leitner')
+  })
+
+  it('says what became of the model changes of this conversation', () => {
+    const block = renderWorkspaceBlock(facts({ modelChanges: ['c1 · "Wände höher" · NOT applied: dismissed by the person'] }))
+    expect(block).toContain('this is what happened, whatever was said earlier):\n- c1 · "Wände höher" · NOT applied: dismissed by the person')
+    expect(renderWorkspaceBlock(facts({ modelChanges: [] }))).toBe(renderWorkspaceBlock(facts()))
+  })
+
+  it('knows which model change a proposal applies', () => {
+    const payload = { operation: 'cad-change-apply', input: { params: { id: 'p1', changeId: 'c1' } } }
+    expect(appliedModelChangeOf('operation', payload)).toBe('c1')
+    expect(appliedModelChangeOf('operation', { ...payload, operation: 'project-rename' })).toBeNull()
   })
 
   it('puts the office conventions last, and is unchanged without them', () => {
