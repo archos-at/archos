@@ -36,7 +36,7 @@ vi.mock('@/lib/conversations/restricted-use-repository', () => ({
 }))
 vi.mock('@/lib/conversation-context/record', () => ({ recordDecidedAnswer: vi.fn(async () => true) }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
-vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countPendingInboxItems: vi.fn(async () => 3) }))
+vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countInboxBadge: vi.fn(async () => ({ pending: 3, unread: 0 })) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/tasks/repository', () => ({ listRunsInProject: vi.fn(async () => []) }))
 vi.mock('@/lib/proposals/repository', () => ({ listConversationProposals: vi.fn(async () => []) }))
@@ -79,7 +79,7 @@ import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { decisionOf, signDecision, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
 import { markAnswerRestrictedUse, readConversationAudience } from '@/lib/conversations/restricted-use-repository'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
-import { countPendingInboxItems } from '@/lib/inbox/repository'
+import { countInboxBadge } from '@/lib/inbox/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
 import { listRunsInProject } from '@/lib/tasks/repository'
@@ -143,7 +143,7 @@ beforeEach(() => {
   vi.mocked(buildReviewDecisionsBlock).mockResolvedValue('Review decisions')
   vi.mocked(isSoloAudience).mockReturnValue(true)
   vi.mocked(readConversationAudience).mockResolvedValue({} as never)
-  vi.mocked(countPendingInboxItems).mockResolvedValue(3)
+  vi.mocked(countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
   vi.mocked(listRunsInProject).mockResolvedValue([])
   vi.mocked(listConversationProposals).mockResolvedValue([])
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
@@ -462,7 +462,7 @@ describe('POST /api/internal/turn-context', () => {
 
   it('says a shared conversation is shared, and answers without the parts it could not read', async () => {
     vi.mocked(isSoloAudience).mockReturnValueOnce(false)
-    vi.mocked(countPendingInboxItems).mockRejectedValueOnce(new Error('db down'))
+    vi.mocked(countInboxBadge).mockRejectedValueOnce(new Error('db down'))
     const response = await call()
     expect(response.status).toBe(200)
     const { data } = await response.json()

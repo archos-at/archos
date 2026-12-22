@@ -227,7 +227,7 @@ export const collaboration: typeof en.collaboration = {
   inbox: {
     bell: {
       late: '{count} überfällig',
-      news: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
+      news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
       open: 'Postfach öffnen',
       back: 'Postfach verlassen',
     },
@@ -293,6 +293,7 @@ export const collaboration: typeof en.collaboration = {
     queue: {
       waiting: 'Wartet auf Sie',
       news: 'Neuigkeiten',
+      unread: '{count} ungelesen',
       late: '{count} überfällig',
       nothingWaiting: 'Keine offenen Anfragen.',
       newsRead: 'Als gelesen markieren',

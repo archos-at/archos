@@ -13,7 +13,7 @@ export {
 
 export {
   countInboxFilters,
-  countPendingInboxItems,
+  countInboxBadge,
   findInboxItemForRecipient,
   findLiveInboxGroupKeys,
   listInboxItems,
