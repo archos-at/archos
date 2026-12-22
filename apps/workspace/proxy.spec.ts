@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { artImage } from '@/lib/art'
 
 const mockMiddleware = vi.fn()
@@ -193,6 +193,43 @@ describe('a redirect that cannot complete', () => {
 
     expect(response?.headers.getSetCookie()).toEqual([clearing])
     expect(response?.headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('a page the open app fetches after the session has ended', () => {
+  const fetched = (path: string, dest: string) =>
+    new NextRequest(`https://app.dev.piloti.at${path}`, { headers: { 'sec-fetch-dest': dest } })
+
+  test('is refused in place, so Next opens the address instead of waiting for a connection', async () => {
+    const response = await throughProxy(fetched('/app/projects?_rsc=1x', 'empty'), authkitRedirect())
+
+    expect(response?.status).toBe(401)
+    expect(response?.headers.get('location')).toBeNull()
+    expect(response?.headers.get('content-type')).toBe('text/plain')
+    expect(response?.headers.get('cache-control')).toBe('no-store')
+  })
+
+  test('says the words on which AuthKit reloads a tab the person comes back to', async () => {
+    const response = await throughProxy(fetched('/app/projects', 'empty'), authkitRedirect())
+    expect(await response?.text()).toBe('Failed to fetch')
+  })
+
+  test('still leads to the sign-in when the browser itself opens the address', async () => {
+    const response = await throughProxy(fetched('/app/projects', 'document'), authkitRedirect())
+
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+  })
+
+  test('leaves what a script fetches from the API as it was', async () => {
+    const response = await throughProxy(fetched('/api/documents', 'empty'), authkitRedirect())
+
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+  })
+
+  test('passes a signed-in answer through', async () => {
+    const response = await throughProxy(fetched('/app/projects?_rsc=1x', 'empty'), NextResponse.next())
+
+    expect(response?.status).toBe(200)
   })
 })
 

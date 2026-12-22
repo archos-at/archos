@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createHmac } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import {
   CLIENT_CAPABILITIES_META_KEY,
@@ -40,6 +40,10 @@ export interface PendingCall {
   readonly input: OperationInput
 }
 
+interface PersonsYes extends PendingCall {
+  readonly key?: string
+}
+
 interface Judged {
   readonly op: AgentOperation
   readonly input: OperationInput
@@ -52,7 +56,7 @@ function routedCall(principal: AgentPrincipal, call: PendingCall): Judged | null
 }
 
 export interface Confirmation {
-  readonly codec: RequestStateCodec<PendingCall>
+  readonly codec: RequestStateCodec<PersonsYes>
 }
 
 const confirmSchema = () => ({
@@ -77,7 +81,7 @@ function bindingOf(principal: AgentPrincipal): string {
 
 export function confirmationFor(principal: AgentPrincipal, key: Uint8Array | null = requestStateKey()): Confirmation | null {
   if (principal.credential !== 'person' || !key) return null
-  const codec = createRequestStateCodec<PendingCall>({
+  const codec = createRequestStateCodec<PersonsYes>({
     key,
     ttlSeconds: CONFIRMATION_TTL_SECONDS,
     bind: (ctx) => `${ctx.mcpReq.method}\0${bindingOf(principal)}`,
@@ -294,8 +298,8 @@ export async function confirmThenRun(
     if (refused) return refused
   }
   if (!confirmation) return run(ctx)
-  const pending = req.mcpReq.requestState<PendingCall>()
-  if (isRecord(pending)) return answered(ctx, req, confirmation, call, pending as PendingCall, run)
+  const pending = req.mcpReq.requestState<PersonsYes>()
+  if (isRecord(pending)) return answered(ctx, req, confirmation, call, pending as PersonsYes, run)
   if (!call || !declaresFormElicitation(req)) return run(ctx)
   const judged = operationToConfirm(ctx.principal, call)
   if (!judged) return run(ctx)
@@ -319,7 +323,7 @@ async function ask(
 ): Promise<InputRequiredResult> {
   const startedAt = Date.now()
   const { op, input } = judged
-  const requestState = await confirmation.codec.mint({ operation: call.operation, input: call.input }, req)
+  const requestState = await confirmation.codec.mint({ operation: call.operation, input: call.input, key: `confirmed-${randomUUID()}` }, req)
   const message = await confirmationMessage(ctx.principal, op, input)
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'confirm', status: 202, startedAt })
   return inputRequired({
@@ -333,7 +337,7 @@ async function answered(
   req: ServerContext,
   confirmation: Confirmation,
   call: PendingCall | null,
-  pending: PendingCall,
+  pending: PersonsYes,
   run: (ctx: McpCallContext) => Promise<CallToolResult>,
 ): Promise<CallToolResult | InputRequiredResult> {
   if (!call || call.operation !== pending.operation || !isDeepStrictEqual(call.input ?? {}, pending.input ?? {})) {
@@ -349,7 +353,7 @@ async function answered(
     auditDecision(ctx.principal, op, input, 'declined')
     return declinedResult(call.operation)
   }
-  const result = await run({ ...ctx, decisionSource: 'elicitation' })
+  const result = await run({ ...ctx, decisionSource: 'elicitation', ...(pending.key ? { confirmedKey: pending.key } : {}) })
   auditDecision(ctx.principal, op, input, result.isError ? 'failed' : 'applied')
   return result
 }

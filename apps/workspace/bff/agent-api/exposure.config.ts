@@ -310,6 +310,10 @@ export const EXPOSURE = {
   'issue-file-get#project-export': OFFERED,
 
   'issue-import#answer': OFFERED,
+  'issue-import#answer-to-project': OFFERED,
+  'issue-get#project-one': OFFERED,
+  'issue-change#project-update': OFFERED,
+  'people-list#issue-assignees': OFFERED,
   'issue-get#answer-draft': OFFERED,
   'conversation-get#votes': OFFERED,
   'conversation-message-change#vote-retract': OFFERED,

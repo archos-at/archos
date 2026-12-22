@@ -30,6 +30,7 @@ export default async function InboundMailPage({ params, searchParams }: InboundM
         outcome={data.outcome}
         initialQuery={data.query}
         initialList={data.list}
+        initialAddress={data.address}
         initialListFailed={data.list === null}
         mailId={null}
         initialMail={null}

@@ -10,6 +10,7 @@ import { MERGED_ROUTES } from './merged-routes'
 import { modelMarkOperations } from './model-marks'
 import { reviewOperations } from './review'
 import { reviewMeetingOperations } from './review-meetings'
+import { projectIssueOperations } from './project-issues'
 import { routeNamed } from './route-named'
 import { sheetRevisionOperations } from './sheet-revisions'
 import { sitePhotoOperations } from './site-photos'
@@ -29,6 +30,7 @@ const ROUTES = [
   ...conversationsOperations,
   ...collaborationOperations,
   ...foldersOperations,
+  ...projectIssueOperations,
 ] as const
 
 type ReviewRouteName = (typeof ROUTES)[number]['name']
@@ -169,7 +171,8 @@ export const issueGet = mergeOperations({
     'building model, each with a thread of replies. `view`: `list` (the default) every issue on one document ' +
     '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s ' +
     'open points across its documents (`id`, a project id; filter by status, assignee, due; paged by ' +
-    '`cursor`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
+    '`cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from ' +
+    '(`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found ' +
     'to show. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
     'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',
@@ -183,6 +186,7 @@ export const issueGet = mergeOperations({
     'site-photo-check': route(ISSUE_GET['site-photo-check']),
     'answer-draft': route(ISSUE_GET['answer-draft']),
     'unread-anchors': route(ISSUE_GET['unread-anchors']),
+    'project-one': route(ISSUE_GET['project-one']),
   },
 })
 
@@ -220,7 +224,8 @@ export const issueChange = mergeOperations({
     'changed; `delete` deletes your own for good; `set-aside` closes a finding with a reason so later checks do not ' +
     'raise it again, `set-aside-undo` takes that back; `remind` nudges whoever holds an item; `send-done` hands the ' +
     'items you marked done to `to` to check; `site-photo-check` asks which open marks a site photo shows, ' +
-    '`site-photo-decide` closes a mark it shows fixed or says not yet, only on the person’s word. Place one issue ' +
+    '`site-photo-decide` closes a mark it shows fixed or says not yet, only on the person’s word; `project-update` ' +
+    'reassigns, dates, rewords, resolves or reopens an issue that came from an answer (`id`, a project id; `issueId`). Place one issue ' +
     'with annotation-create, many or from a BCF file with issue-import; replies and photos: ' +
     'issue-comment-change.',
   discriminator: 'act',
@@ -233,6 +238,7 @@ export const issueChange = mergeOperations({
     'send-done': route(ISSUE_CHANGE['send-done']),
     'site-photo-check': route(ISSUE_CHANGE['site-photo-check']),
     'site-photo-decide': route(ISSUE_CHANGE['site-photo-decide']),
+    'project-update': route(ISSUE_CHANGE['project-update']),
   },
 })
 
@@ -246,12 +252,16 @@ export const issueImport = mergeOperations({
       '`list` places up to 200 issues on a document at once (`id`, a document id), all or none, each like ' +
       'annotation-create.',
     bcf: '`bcf` brings the topics of a BCF file onto a building model.',
+    'answer-to-project':
+      '`answer-to-project` hands an answer, or a finding in it, over as an open point of the project (`id`, a project id) with an ' +
+      'assignee and a due date, on no document.',
   },
   discriminator: 'from',
   variants: {
     list: route(ISSUE_IMPORT.list),
     bcf: route(ISSUE_IMPORT.bcf),
     answer: route(ISSUE_IMPORT.answer),
+    'answer-to-project': route(ISSUE_IMPORT['answer-to-project']),
   },
 })
 

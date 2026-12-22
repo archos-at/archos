@@ -256,6 +256,8 @@ async function readsEveryTarget(session: AuthorizedSession, row: ProposedChangeR
   }
 }
 
+const askedFor = (session: AuthorizedSession, row: ProposedChangeRow) => row.onBehalfOf === session.userId
+
 const alreadyDecided = (row: ProposedChangeRow) =>
   new ConflictError('This proposal has already been decided', { reason: 'proposal-decided', status: row.status })
 
@@ -274,6 +276,8 @@ async function toView(
   const directory = await loadOrganizationDirectory(session.organizationId)
   const nameOf = (userId: string | null) => (userId ? (directory.get(userId)?.name ?? null) : null)
   const undecided = row.status === 'proposed' && !claimIsLive(row)
+  const decider = undecided && (await decides(row))
+  const canDecide = decider && (await readsEveryTarget(session, row))
   const base = {
     id: row.id,
     status: row.status,
@@ -287,7 +291,8 @@ async function toView(
     decidedByName: nameOf(row.decidedBy),
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
     results: row.results ?? null,
-    canDecide: undecided && (await decides(row)) && (await readsEveryTarget(session, row)),
+    canDecide,
+    ...(decider && !canDecide && askedFor(session, row) ? { canOnlyDismiss: true as const } : {}),
   }
   const projectId = row.scope === 'project' ? projectOf(row) : row.projectId
   const typed = parseKindPayload(row.kind, row.payload)
@@ -357,7 +362,7 @@ export async function dismissProposal(session: AuthorizedSession, id: string): P
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
   await requireDecider(session, row)
-  await requireTargetsOfOperationReadable(session, row)
+  if (!askedFor(session, row)) await requireTargetsOfOperationReadable(session, row)
   const dismissed = await dismissProposedChange(session.organizationId, id, session.userId, staleBefore())
   if (!dismissed) {
     const now = await findProposedChange(session.organizationId, id)

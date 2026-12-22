@@ -474,7 +474,7 @@ describe('getRunView', () => {
       ledger: emptyRunLedger(RUN, T0),
       report: { text: null, truncated: false, filedDocumentId: null },
     })
-    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', 'project:view')
+    expect(requireProjectAccess).toHaveBeenCalledWith(session, 'project-1', 'project:view', { unavailableWhenUnread: true })
   })
 
   it('names the stream key only when asked for it', async () => {

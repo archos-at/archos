@@ -5,6 +5,7 @@ import { hitHref } from './search-hrefs'
 export const RECENT_OPENED_STORAGE = 'search.opened'
 export const recentOpenedKey = (owner: string): string => `${RECENT_OPENED_STORAGE}:${owner}`
 export const RECENT_OPENED_MAX = 5
+export const openedOwner = (organizationId: string | null | undefined, userId: string): string => `${organizationId ?? ''}:${userId}`
 
 export interface OpenedEntry {
   kind: SearchKind

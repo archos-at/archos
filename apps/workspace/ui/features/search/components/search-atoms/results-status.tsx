@@ -17,12 +17,13 @@ export function ResultsStatus({ children, busy }: { children: ReactNode; busy: b
   )
 }
 
-export function SearchNote({ children, icon: Icon, testId }: { children: ReactNode; icon: LucideIcon; testId?: string }): JSX.Element {
+export function SearchNote({ children, icon: Icon, testId, action }: { children: ReactNode; icon: LucideIcon; testId?: string; action?: ReactNode }): JSX.Element {
   return (
-    <p className="flex items-start gap-1.5 text-pretty text-xs text-muted-foreground" data-testid={testId}>
-      <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
+    <div className={cn('flex gap-1.5 text-pretty text-xs text-muted-foreground', action ? 'items-center' : 'items-start')} data-testid={testId}>
+      <Icon className={cn('size-3.5 shrink-0', !action && 'mt-px')} aria-hidden />
       <span>{children}</span>
-    </p>
+      {action}
+    </div>
   )
 }
 

@@ -97,8 +97,6 @@ export const UNDO: NextTable = {
   'inbox-item-mark-read': ({ sent }) => ({ route: 'inbox-item-mark-unread', input: { body: { itemIds: sent.itemIds } } }),
   'inbox-item-mark-unread': ({ sent }) => ({ route: 'inbox-item-mark-read', input: { body: { itemIds: sent.itemIds } } }),
   'memory-note-create': noteWritten,
-  'sharing-grant-add': ({ sent, params }) =>
-    sent.subjectUserId ? { route: 'sharing-grant-revoke', input: { params: { ...params, subjectUserId: String(sent.subjectUserId) } } } : null,
   'task-create': 'task-delete',
   'task-delegate': ({ body, params }) =>
     isRecord(body.definition) ? { route: 'task-delete', input: { params: { ...params, taskId: String(body.definition.id) } } } : null,
@@ -111,6 +109,8 @@ export const UNDO: NextTable = {
   'organization-role-create': 'organization-role-delete',
   'hold-create': 'hold-release',
 }
+
+export const REPLACES_WITHOUT_SAYING: ReadonlySet<string> = new Set<OperationName>(['sharing-grant-add'])
 
 export const FOLLOW: NextTable = {
   'document-bin-run-start': 'document-bin-run-get',

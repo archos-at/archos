@@ -9,7 +9,7 @@ from agent.common.grounding_block import render_grounding_block
 from agent.common.passage_print import TRUNCATION_MARKER
 from agent.common.quoted_lines import named
 from agent.common.source_kinds import Shelf
-from agent.common.wire_v2 import TraceLane
+from agent.common.wire_steps import TraceLane
 from ris_adapter.lookup.address import Address
 from ris_adapter.lookup.address import federal_state_sentence
 from ris_adapter.lookup.passages import DOC_CLASS

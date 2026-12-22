@@ -4,12 +4,30 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { lastProjectActivityByUser } from '@/lib/conversations/repository'
 import { documentDisplayName } from '@/lib/documents/display-name'
-import { listProjectDocumentsAddedSince } from '@/lib/documents/repository'
+import type { DocumentReader } from '@/lib/documents/document-reader'
+import { listProjectDocumentsAddedSince, type DocumentListRow } from '@/lib/documents/repository'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
+import { countOpenProjectIssues } from '@/lib/project-issues/repository'
 import type { ProjectStanding } from './project-standing-types'
 import { projectOverviewReader } from './service'
 
 export const NEW_DOCUMENTS_NAMED = 20
+const NEW_DOCUMENTS_READ = 60
+
+async function withoutReplaced(
+  session: AuthorizedSession,
+  added: DocumentListRow[],
+  reader: DocumentReader,
+): Promise<DocumentListRow[]> {
+  if (added.length === 0) return added
+  try {
+    const revisions = await loadRevisionLinks(session, added, reader)
+    return added.filter((row) => !revisions.get(row.id)?.supersededBy)
+  } catch (error) {
+    console.error('[project-standing] which revisions were replaced could not be read:', error)
+    return added
+  }
+}
 
 export async function getProjectStanding(session: AuthorizedSession, projectId: string): Promise<ProjectStanding> {
   await requireProjectAccess(session, projectId, 'project:view')
@@ -19,25 +37,23 @@ export async function getProjectStanding(session: AuthorizedSession, projectId: 
     lastProjectActivityByUser(organizationId, userId, [projectId]),
   ])
   const lastHere = activity[projectId]
-  const [added, yourPoints] = await Promise.all([
+  const [added, onDocuments, handedOver] = await Promise.all([
     lastHere === undefined
       ? []
       : listProjectDocumentsAddedSince(projectId, organizationId, {
           ...sees,
           since: new Date(lastHere),
           notBy: userId,
-          limit: NEW_DOCUMENTS_NAMED + 1,
+          limit: NEW_DOCUMENTS_READ,
         }),
     countProjectAnnotations(organizationId, projectId, { ...sees, statuses: ['open'], assigneeUserId: userId }),
+    countOpenProjectIssues(organizationId, projectId, { assigneeUserId: userId }),
   ])
-  const named = added.slice(0, NEW_DOCUMENTS_NAMED)
-  const revisions = named.length === 0 ? null : await loadRevisionLinks(session, named, sees.reader)
+  const current = await withoutReplaced(session, added, sees.reader)
   return {
     projectId,
-    newDocuments: named
-      .filter((row) => !revisions?.get(row.id)?.supersededBy)
-      .map((row) => ({ id: row.id, name: documentDisplayName(row) })),
-    moreNew: added.length > named.length,
-    yourPoints,
+    newDocuments: current.slice(0, NEW_DOCUMENTS_NAMED).map((row) => ({ id: row.id, name: documentDisplayName(row) })),
+    moreNew: current.length > NEW_DOCUMENTS_NAMED,
+    yourPoints: onDocuments + handedOver,
   }
 }

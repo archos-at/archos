@@ -10315,6 +10315,11 @@
                       }
                     }
                   },
+                  "nearProjectId": {
+                    "description": "Among equally good matches, this project’s come first. The scope stays as it is.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "sort": {
                     "description": "Default: relevance with text, else added.",
                     "type": "string",
@@ -21377,7 +21382,7 @@
       "get": {
         "operationId": "project-annotation-list",
         "summary": "List a project’s open points",
-        "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`).",
+        "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`). The first page also carries `issues`: the open points handed over from an answer, on no document.",
         "tags": [
           "review"
         ],
@@ -21627,6 +21632,312 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/issues": {
+      "post": {
+        "operationId": "project-issue-create",
+        "summary": "Hand an answer over as an open point",
+        "description": "Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. For an answer that names a place on a document use issue-import `from: answer`.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "The project chat the answer is in, from conversation-get `view: list`."
+                  },
+                  "messageId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The answer, from conversation-get `view: messages`."
+                  },
+                  "body": {
+                    "description": "What has to be settled, in the person’s words. Omit for the answer’s first paragraph.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "assigneeUserId": {
+                    "description": "Who is to settle it, from people-list `of: issue-assignees`.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dueOn": {
+                    "description": "By when, as YYYY-MM-DD.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "conversationId",
+                  "messageId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Hand an answer over as an open point",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/issues/{issueId}": {
+      "get": {
+        "operationId": "project-issue-get",
+        "summary": "Read an open point handed over from an answer",
+        "description": "The point with its status, assignee and due date, the `answer` it came from with its citations, `canChange`, and `chat` when the person may open the conversation it stands in.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "issueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The issue id, from `issues` of issue-get `view: project-list`."
+            },
+            "description": "The issue id, from `issues` of issue-get `view: project-list`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read an open point handed over from an answer",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "patch": {
+        "operationId": "project-issue-update",
+        "summary": "Reassign, date, reword, resolve or reopen an open point handed over from an answer",
+        "description": "Changes one point that came from an answer and tells the new assignee, or on closing the person who handed it over. Send `expectedStatus` as last read; 409 issue-moved-on means someone was faster.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "issueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The issue id, from `issues` of issue-get `view: project-list`."
+            },
+            "description": "The issue id, from `issues` of issue-get `view: project-list`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "description": "The new text.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "assigneeUserId": {
+                    "description": "Who is to settle it, from people-list `of: issue-assignees`; null for nobody.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dueOn": {
+                    "description": "By when, as YYYY-MM-DD; null for no date.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "`resolved` once settled, `dismissed` when it needs nothing, `open` to reopen.",
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "resolved",
+                      "dismissed"
+                    ]
+                  },
+                  "expectedStatus": {
+                    "description": "The status last read; another one now is refused (409).",
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "resolved",
+                      "dismissed"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Reassign, date, reword, resolve or reopen an open point handed over from an answer",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }
@@ -28385,6 +28696,82 @@
         }
       }
     },
+    "/api/projects/{id}/issues/assignees": {
+      "get": {
+        "operationId": "project-issue-assignee-list",
+        "summary": "List who can settle an open point in a project",
+        "description": "The people who may work on the project (`id`, a project id) and so can be the assignee of an open point; `you` marks the person themselves.",
+        "tags": [
+          "collaboration"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List who can settle an open point in a project",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/proposals/{id}/apply": {
       "post": {
         "operationId": "proposal-apply",
@@ -30473,7 +30860,7 @@
       "post": {
         "operationId": "task-delegate",
         "summary": "Hand a piece of work to a task",
-        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
         "tags": [
           "tasks"
         ],
@@ -31124,13 +31511,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Browser only.",
+              "description": "`times` adds `createdAt` and `updatedAt`; `stream` is for the browser only.",
               "type": "string",
               "enum": [
-                "stream"
+                "stream",
+                "times"
               ]
             },
-            "description": "Browser only."
+            "description": "`times` adds `createdAt` and `updatedAt`; `stream` is for the browser only."
           }
         ],
         "responses": {

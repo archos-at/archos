@@ -54,6 +54,69 @@ different numbers in different places.
 `task local:measure` slows the processor four times, so its LCP compares runs
 with each other and does not stand for a customer's.
 
+## After, 22 December 2026
+
+### Layout shift on the local stack
+
+CLS with the processor slowed four times. „Start“ is the state before #2896.
+„Before“ and „now“ are `develop` on 22 December without and with #2911, measured
+one after the other with the same command. „–“ was not measured.
+
+| Page | Desktop: start | before | now | Phone: start | before | now |
+|---|---|---|---|---|---|---|
+| Project mail, no mail yet | 0.255 | 0.223 | 0 | – | 0.147 | 0.001 |
+| Project mail, eight mails | – | 0.004 | 0.004 | – | 0.044 | 0 |
+| Automation, no task yet | 0.078 | 0.037 | 0 | 0.198 | 0.109 | 0.004 |
+| Automation, three tasks | – | 0 | 0 | – | 0.050 | 0.004 |
+| Personal shelf | 0.055 | 0.001 | 0.001 | 0.182 | 0 | 0 |
+| Office shelf | 0.052 | 0.003 | 0.001 | 0.119 | 0 | 0 |
+| Project files | 0.037 | 0 | 0 | 0.063 | 0 | 0 |
+| Project settings | 0.036 | 0.017 | 0.017 | 0.066 | 0 | 0 |
+| Project members | 0.032 | 0 | 0 | 0.066 | 0 | 0 |
+| Project chat | 0.009 | 0.022 | 0.022 | 0.024 | 0.019 | 0.019 |
+| Base knowledge | – | 0 | 0 | 0.063 | 0 | 0 |
+| A PDF opening (`/dev/pdf-passage`) | – | 0.694 | 0.012 | – | – | – |
+
+The start was measured with another script, which did not say whether a project
+was empty; the mail and automation rows are matched by their size, and the 0.255
+of mail was recorded without its device. The other pages are at 0.003 or less.
+Clicking through seven pages on the desktop shifts 0.004 at most.
+
+What moved, and what holds it now:
+
+- **Mail:** the page learned after its first paint that a project had never
+  received mail, and took its filter away. The server now sends the address with
+  the page.
+- **Automation:** „Neue Aufgabe“ arrived under the title on a phone, and the
+  list shrank from its skeleton while the runs travelled with it.
+- **PDF:** the pages were drawn before the first one had said its size, in the
+  middle of the window, and jumped to the top. The placeholder now stays until
+  the size is known.
+
+**Not at the target.** LCP with the slowed processor did not improve: the
+median page went from 3.7 to 3.8 s on the desktop and from 3.6 to 3.4 s on the
+phone, and the slowest is project files with 5.7 s.
+
+### Real offices
+
+Customer numbers stay in PostHog. All three measures read `customer_events`,
+which leaves our own offices out:
+
+| Measure | Query |
+|---|---|
+| First visit to first finished answer | per person, the first `user_signed_in` to the first `answer_completed` or `answer_finished` with `outcome` `ok`; count only people whose first `$pageview` falls together with that sign-in |
+| Week 1 return | per person, any `$pageview` on day 7 to 13 after the first one; without a `chat_message_sent` in those days it is a return without a question |
+| CLS, LCP, INP per page | p75 of `$web_vitals_CLS_value`, `_LCP_value` and `_INP_value` on `$web_vitals`, by `$pathname` with the ids taken out, always beside the number of samples |
+
+**The page on a `$web_vitals` row is where the number was sent, not where the
+shift happened.** Read `$web_vitals_CLS_event`: `attribution.largestShiftTarget`
+names the element and `navigationURL` the page it began on. That is how the PDF
+page stack was found; a cold load cannot show it, because no document is open.
+
+Still open from that list: chat messages that move while a conversation is
+open, a table row in an answer, and one jump of the whole page (`#main-content`)
+about nine seconds after opening.
+
 ## What other vendors do better
 
 | Practice | From |

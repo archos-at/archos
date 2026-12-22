@@ -42,7 +42,7 @@ describe('a facet click', () => {
   it('narrows the office-wide page to the project, which is its scope', () => {
     const state = toggleFacet(EMPTY_SEARCH_STATE, 'project', PROJECT)
     expect(state.projectId).toBe(PROJECT)
-    expect(state.filters).toEqual({})
+    expect(state.filters).toEqual(EMPTY_SEARCH_STATE.filters)
   })
 
   it('leaves a party filtered by name alone when its role is clicked', () => {
@@ -69,27 +69,32 @@ describe('the chips of the filters that are set', () => {
       'documentTypes:permit',
       'documentTypes:site_plan',
       'planDate',
-      'currentOnly',
       'facts:units::10:',
     ])
     const withoutPermit = chips[1].next
     expect(withoutPermit.filters.documentTypes).toEqual(['site_plan'])
     expect(withoutPermit.text).toBe('EP')
     expect(chips[0].next.projectId).toBeNull()
-    expect(chips[5].next.filters.facts).toBeUndefined()
+    expect(chips[4].next.filters.facts).toBeUndefined()
   })
 
   it('gives „Angaben geändert“ and each changed fact a chip of its own', () => {
-    const changed: SearchUrlState = { ...EMPTY_SEARCH_STATE, filters: { factsChanged: true, changedFacts: ['building_class', 'units'] } }
+    const changed: SearchUrlState = { ...EMPTY_SEARCH_STATE, filters: { currentOnly: true, factsChanged: true, changedFacts: ['building_class', 'units'] } }
     const chips = activeFilters(changed)
     expect(chips.map((chip) => chip.id)).toEqual(['factsChanged', 'changedFacts:building_class', 'changedFacts:units'])
     expect(chips[1].value).toEqual({ kind: 'factKey', key: 'building_class' })
-    expect(chips[1].next.filters).toEqual({ factsChanged: true, changedFacts: ['units'] })
-    expect(chips[0].next.filters).toEqual({ changedFacts: ['building_class', 'units'] })
+    expect(chips[1].next.filters).toEqual({ currentOnly: true, factsChanged: true, changedFacts: ['units'] })
+    expect(chips[0].next.filters).toEqual({ currentOnly: true, changedFacts: ['building_class', 'units'] })
   })
 
   it('clears every filter and keeps the words', () => {
-    expect(clearFilters(state)).toEqual({ ...state, filters: {}, projectId: null })
+    expect(clearFilters(state)).toEqual({ ...state, filters: { currentOnly: true }, projectId: null })
+  })
+
+  it('names older revisions once the list shows them, and removing the chip hides them again', () => {
+    const chips = activeFilters({ ...EMPTY_SEARCH_STATE, filters: {} })
+    expect(chips.map((chip) => chip.id)).toEqual(['olderRevisions'])
+    expect(chips[0].next).toEqual(EMPTY_SEARCH_STATE)
   })
 
   it('splits a typed list', () => {

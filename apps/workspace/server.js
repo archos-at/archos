@@ -79,6 +79,7 @@ const { handleWsProxyError, watchSplicedSockets } = require('./bff/proxy/ws-tear
 
 const { WS_UPGRADE_LIMIT, CHAT_TURN_LIMIT, WS_CONTROL_LIMIT } = require('./bff/limits/rules.js')
 const { createLimiter, consumeLimiter } = require('./bff/limits/factory.js')
+const { clientAddress } = require('./bff/limits/client-address.js')
 const { createFrameObserver, classifyFrame } = require('./bff/limits/ws-frames.js')
 const { stripClientContextHeaders, findOversizedWsHeader, withoutSessionCookies } = require('./bff/proxy/ws-upgrade-headers.js')
 
@@ -120,11 +121,7 @@ const frameLimiters = WS_MESSAGE_LIMITS_ENABLED
   : null
 
 const getClientKey = (req) => {
-  const forwarded = req.headers['x-forwarded-for']
-  if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0].trim()
-  }
-  return req.socket?.remoteAddress || 'unknown'
+  return clientAddress(req.headers['x-forwarded-for']) || req.socket?.remoteAddress || 'unknown'
 }
 
 /**
@@ -501,6 +498,7 @@ const startServer = async () => {
       const frameObserver = watchClientFrames(socket, sessionKey(req))
       if (frameObserver && head && head.length > 0) frameObserver.push(head)
 
+      delete req.headers['sec-websocket-extensions']
       try {
         backendProxy.ws(
           req,

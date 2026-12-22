@@ -514,11 +514,11 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(unchanged.rows[0].changedFacts).toEqual([])
     })
 
-    it('counts the documents in reach the agent has not read, whatever the filters, and none it may not see', async () => {
-      expect(await repo.countUnreadDocuments(officeReach(), false)).toBe(2)
-      expect(await repo.countUnreadDocuments(officeReach(), true)).toBe(2)
+    it('counts the documents in reach no details are recorded for, whatever the filters, and none it may not see', async () => {
+      expect(await repo.countDocumentsWithoutDetails(officeReach(), false)).toBe(2)
+      expect(await repo.countDocumentsWithoutDetails(officeReach(), true)).toBe(2)
       const p2Only: SearchReach = { ...officeReach(), projects: officeReach().projects.slice(1), officeShelf: null }
-      expect(await repo.countUnreadDocuments(p2Only, false)).toBe(0)
+      expect(await repo.countDocumentsWithoutDetails(p2Only, false)).toBe(0)
     })
 
     it('shows archived rows only when asked', async () => {
@@ -768,6 +768,19 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(rows.find((row) => keyOf[row.id] === 'A4')?.similarOnly).toBe(true)
     })
 
+    it('puts the project the reader is in first among equally good matches, and keeps the rest', async () => {
+      const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')] }
+      const order = async (nearProjectId?: string): Promise<string[]> =>
+        (await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance', nearProjectId })).rows.map((row) => keyOf[row.id])
+      const plain = await order()
+      const projectOf = (key: string): Where => SEEDS.find((seed) => seed.key === key)!.where
+      for (const [near, id] of [['p1', projectIds.p1], ['p2', projectIds.p2]] as const) {
+        const here = (key: string): boolean => projectOf(key).startsWith(near)
+        const stable = (tier: string[]): string[] => [...tier.filter(here), ...tier.filter((key) => !here(key))]
+        expect(await order(id)).toEqual([...stable(plain.slice(0, 2)), ...stable(plain.slice(2))])
+      }
+    })
+
     it('matches a plan number by its prefix, spaces and hyphens ignored', async () => {
       expect(await found(officeReach(), query({}, { text: 'EP05', contentKeys: [] }))).toEqual(keys('A1', 'A2'))
       expect(await found(officeReach(), query({}, { text: 'ap 1', contentKeys: [] }))).toEqual(keys('A13'))
@@ -880,8 +893,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
 
       expect(await write(true)).toBe(1)
       expect(await current()).not.toContain('A4')
+      expect(await repo.findsSupersededDocument(officeReach(), query({ currentOnly: true }, { text: seed.filename, contentKeys: [] }))).toBe(true)
       expect(await write(false)).toBe(1)
       expect(await current()).toContain('A4')
+      expect(await repo.findsSupersededDocument(officeReach(), query({ currentOnly: true }, { text: seed.filename, contentKeys: [] }))).toBe(false)
     })
 
     it('marks a synced shelf stale without unsyncing it, and lets the next search claim its refresh at once', async () => {
