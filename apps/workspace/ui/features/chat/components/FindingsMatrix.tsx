@@ -100,7 +100,7 @@ const FindingRow: FC<{
               <button
                 type="button"
                 aria-expanded={open}
-                className="focus-visible:ring-ring/60 flex min-h-0 w-full items-start gap-1.5 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+                className="focus-visible:ring-ring/60 flex min-h-0 w-full items-start gap-1.5 rounded-control text-left focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
               >
                 <ChevronDown
                   className={cn(

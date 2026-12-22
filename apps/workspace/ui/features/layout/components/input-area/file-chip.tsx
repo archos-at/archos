@@ -117,7 +117,7 @@ export const FileChip: FC<{
           type="button"
           onClick={() => onOpen(file)}
           aria-label={t('inputArea.openFile', { name: file.fileName })}
-          className="text-foreground/85 focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-1.5 rounded-sm focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
+          className="text-foreground/85 focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-1.5 rounded-sm focus-visible:ring-2 pointer-coarse:min-h-11"
         >
           {statusIcon}
           {thumbnail}
@@ -136,7 +136,7 @@ export const FileChip: FC<{
           onClick={() => onRetry(file.id)}
           aria-label={t('inputArea.retryUpload')}
           title={t('inputArea.retryUpload')}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 pointer-coarse:size-11"
         >
           <RotateCw className="size-3" aria-hidden="true" />
         </button>
@@ -147,7 +147,7 @@ export const FileChip: FC<{
           onClick={() => onRemove(file.id)}
           aria-label={t('inputArea.removeFile', { name: file.fileName })}
           title={t('inputArea.removeFile', { name: file.fileName })}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 pointer-coarse:size-11"
         >
           <X className="size-3" aria-hidden="true" />
         </button>

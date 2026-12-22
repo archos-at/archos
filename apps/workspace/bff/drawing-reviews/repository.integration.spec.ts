@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * Review rounds (migration 0297, ADR-0210) against a real Postgres through the restricted runtime role:
- * TEST_DATABASE_URL=postgres://app_rw@host:port/app npx vitest run bff/drawing-reviews/repository.integration.spec.ts
+ * bash scripts/rls-test-db.sh --only bff/drawing-reviews/repository.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'

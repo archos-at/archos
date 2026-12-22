@@ -11,8 +11,7 @@
  * thing under test, so this runs through the restricted runtime role
  * (ADR-0041, `task db:test:rls`), like `model-shelf.integration.spec.ts`.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/bim/model-kinds-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/bim/model-kinds-repository.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'

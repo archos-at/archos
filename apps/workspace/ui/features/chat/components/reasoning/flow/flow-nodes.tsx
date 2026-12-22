@@ -90,7 +90,7 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         aria-label={data.toggleLabel}
         data-testid="reasoning-round-toggle"
         className={cn(
-          'absolute inset-0 z-10 cursor-pointer rounded-surface outline-none',
+          'absolute inset-0 z-10 cursor-pointer rounded-surface',
           FOCUS_RING_INSET
         )}
       />
@@ -221,7 +221,7 @@ const UncitedFoldCard: FC<{
           onClick={onToggle}
           aria-expanded
           className={cn(
-            'text-muted-foreground duration-snap pointer-fine:hover:text-foreground inline-flex min-h-8 items-center gap-1 rounded-control px-1 text-left text-[13px] leading-[19px] transition-[color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
+            'text-muted-foreground duration-snap pointer-fine:hover:text-foreground inline-flex min-h-8 items-center gap-1 rounded-control px-1 text-left text-[13px] leading-[19px] transition-[color,scale] ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
             FOCUS_RING
           )}
         >
@@ -247,7 +247,7 @@ const UncitedFoldCard: FC<{
         aria-describedby={tabId}
         className={cn(
           brief ? 'min-h-10 justify-center py-2 pointer-coarse:min-h-11' : 'min-h-11 py-2.5',
-          'duration-snap pointer-fine:hover:bg-hover flex w-full min-w-0 flex-col rounded-surface px-3 text-left transition-[background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none',
+          'duration-snap pointer-fine:hover:bg-hover flex w-full min-w-0 flex-col rounded-surface px-3 text-left transition-[background-color,scale] ease-out active:scale-[0.985] motion-reduce:transition-none',
           FOCUS_RING
         )}
       >

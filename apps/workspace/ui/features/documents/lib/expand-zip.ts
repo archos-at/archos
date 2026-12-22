@@ -2,7 +2,7 @@ import type { UnzipFileInfo } from 'fflate'
 import { formatBytes } from '@/lib/format'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { stampRelativePath } from './dropped-entries'
-import { unzipNamed, type ZipMember } from './unzip-named'
+import { unzipNamed, type ZipMember } from '@/shared/utils/unzip-named'
 import { isZipArchive } from './zip-types'
 
 export const MAX_ZIP_ENTRIES = 2000

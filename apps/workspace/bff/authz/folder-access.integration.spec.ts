@@ -4,8 +4,7 @@
  * Read/write folder access against a REAL Postgres (ADR-0088, migrations 0111
  * and 0128), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/authz/folder-access.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/authz/folder-access.integration.spec.ts
  *
  * The unit specs prove the rule and that every read path passes the hidden
  * folders on; this proves the SQL that receives them leaves the documents out,

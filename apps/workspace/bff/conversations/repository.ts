@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, exists, inArray, isNotNull, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { stripJsonNullBytes } from '@/lib/text/jsonb'
@@ -136,7 +136,7 @@ export async function lastProjectActivityByUser(
   const rows = await db
     .select({
       projectId: conversations.projectId,
-      lastActivityAt: sql<string | Date>`max(${messages.createdAt})`,
+      lastActivityAt: max(messages.createdAt),
     })
     .from(messages)
     .innerJoin(
@@ -159,9 +159,7 @@ export async function lastProjectActivityByUser(
   const activity: Record<string, string> = {}
   for (const row of rows) {
     if (!row.projectId) continue
-    const at = row.lastActivityAt instanceof Date ? row.lastActivityAt : new Date(row.lastActivityAt)
-    if (Number.isNaN(at.getTime())) continue
-    activity[row.projectId] = at.toISOString()
+    if (row.lastActivityAt) activity[row.projectId] = row.lastActivityAt.toISOString()
   }
   return activity
 }

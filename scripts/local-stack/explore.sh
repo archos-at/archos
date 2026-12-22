@@ -57,15 +57,7 @@ resolve_bombadil() {
 
 resolve_chrome() {
   if [ -n "${CHROME:-}" ]; then echo "$CHROME"; return; fi
-  local candidate
-  for candidate in \
-    /opt/pw-browsers/chromium-*/chrome-linux64/chrome \
-    /opt/pw-browsers/chromium-*/chrome-linux-arm64/chrome \
-    "${HOME}"/.cache/ms-playwright/chromium-*/chrome-linux64/chrome \
-    "${HOME}"/.cache/ms-playwright/chromium-*/chrome-linux-arm64/chrome \
-    "${HOME}"/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium; do
-    if [ -x "$candidate" ]; then echo "$candidate"; return; fi
-  done
+  node "$HERE/../chromium.mjs" || command -v google-chrome || command -v chromium
 }
 
 path=${1:-}

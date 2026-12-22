@@ -3,7 +3,7 @@
  *
  * The changes the one engine found per page pair (migration 0317, ADR-0218) against a real Postgres through the
  * restricted runtime role:
- * TEST_DATABASE_URL=postgres://app_rw@host:port/app npx vitest run bff/drawing-reviews/revision-changes-repository.integration.spec.ts
+ * bash scripts/rls-test-db.sh --only bff/drawing-reviews/revision-changes-repository.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'

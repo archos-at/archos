@@ -397,7 +397,7 @@ export function ReviewPageLayer({
                 aria-label={t('review.piloti.reopen')}
                 title={t('review.piloti.reopen')}
                 onClick={() => agent.open(ask.id)}
-                className="pointer-events-auto absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                className="pointer-events-auto absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:ring-2 focus-visible:ring-ring/60"
                 style={at(ask.region.x + ask.region.w, ask.region.y)}
               >
                 {/* On the page: paper ink, which the theme does not flip. */}

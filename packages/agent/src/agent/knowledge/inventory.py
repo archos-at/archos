@@ -533,7 +533,7 @@ def render_inventory_block(
         lines.append(f"### {_heading(shelf)}")
         lines.append(_SHELF_BLURBS[shelf])
         base_total = len(rows) + dropped.get(Shelf.BASE, 0)
-        if shelf is Shelf.BASE and focused is not Shelf.BASE and base_total:
+        if shelf == Shelf.BASE and focused != Shelf.BASE and base_total:
             lines.extend(_folded_base_lines(base_total))
             lines.append("")
             continue

@@ -111,7 +111,7 @@ export const ZdrPolicySection: FC<{
               type="button"
               aria-expanded={hintOpen}
               onClick={() => setHintOpen((open) => !open)}
-              className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 -ml-1 rounded-sm px-1 text-xs underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:hidden"
+              className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 -ml-1 rounded-sm px-1 text-xs underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 sm:hidden"
             >
               {hintOpen ? t('models.zdrHintLess') : t('models.zdrHintMore')}
             </button>

@@ -27,7 +27,7 @@ def _use_by_id(uses: tuple[EditionUse, ...], entry: SourceEntry) -> EditionUse |
 
 
 def _use_by_corpus_file(uses: tuple[EditionUse, ...], entry: SourceEntry) -> EditionUse | None:
-    if not entry.citation_key or entry_shelf(entry) is not Shelf.BASE:
+    if not entry.citation_key or entry_shelf(entry) != Shelf.BASE:
         return None
     file_name, _page = parse_citation_key(entry.citation_key)
     base_name = file_name.rsplit("/", 1)[-1].lower()

@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -234,7 +235,7 @@ export function useFolderTree({
     async (folder: FolderItem): Promise<void> => {
       try {
         const binPath = foldersUrl.replace(/\/folders$/, '/bin')
-        const restored = await fetch(`${binPath}/${encodeURIComponent(folder.id)}/restore`, { method: 'POST' })
+        const restored = await changeDocuments(`${binPath}/${encodeURIComponent(folder.id)}/restore`, { method: 'POST' })
         if (!restored.ok) throw new Error(`Restore failed (${restored.status})`)
         await Promise.all([load(), reloadFiles(true)])
         toast.success(t('workspace.restoreUndone', { name: folder.name }))
@@ -272,7 +273,7 @@ export function useFolderTree({
       )
       if (!confirmed) return false
 
-      const response = await fetch(`${foldersUrl}/${folderId}`, { method: 'DELETE' })
+      const response = await changeDocuments(`${foldersUrl}/${folderId}`, { method: 'DELETE' })
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { details?: { reason?: unknown } } | null
         const reason = typeof body?.details?.reason === 'string' ? body.details.reason : null

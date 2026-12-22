@@ -4,8 +4,7 @@
  * A turn nobody watched keeps its Herleitung, against a REAL Postgres through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/turns/turn-steps.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/turns/turn-steps.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *

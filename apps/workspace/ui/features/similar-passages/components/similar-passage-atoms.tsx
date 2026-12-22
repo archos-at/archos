@@ -73,7 +73,7 @@ export const SimilarPassageButton = forwardRef<
       aria-current={current ? 'true' : undefined}
       data-similar-passage=""
       className={cn(
-        'group/passage flex w-full flex-col gap-1.5 rounded-md border px-3 py-1.5 text-left outline-none',
+        'group/passage flex w-full flex-col gap-1.5 rounded-md border px-3 py-1.5 text-left',
         'transition-colors duration-quick ease-out motion-reduce:transition-none',
         FOCUS_RING,
         current

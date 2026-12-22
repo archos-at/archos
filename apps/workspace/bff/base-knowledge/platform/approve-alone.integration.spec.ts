@@ -4,8 +4,7 @@
  * Approve alone, review later (ADR-0176) against a REAL Postgres (migration
  * 0214), through the service the route and the door both call:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/approve-alone.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/approve-alone.integration.spec.ts
  *
  * The guards, each with its positive control: the author's plain approve is
  * refused as before; the override is refused without the permission and
@@ -145,7 +144,9 @@ describe.skipIf(!url)('approving a platform change request alone (ADR-0176)', ()
     PersonDecisionRequiredError = (await import('@/lib/agent-api/person-decision')).PersonDecisionRequiredError
   })
 
-  beforeEach(() => audit.record.mockClear())
+  beforeEach(() => {
+    audit.record.mockClear()
+  })
 
   it('still refuses the author’s plain approve (four eyes)', async () => {
     const id = await submitted('plain')

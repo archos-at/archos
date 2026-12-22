@@ -15,7 +15,7 @@
  *
  *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
  *   HATCHET_CLIENT_TOKEN=… HATCHET_CLIENT_HOST_PORT=localhost:7077 HATCHET_CLIENT_TLS_STRATEGY=none \
- *     npx vitest run bff/jobs-queue/orchestrator.integration.spec.ts
+ *     bun run test:specs ./bff/jobs-queue/orchestrator.integration.spec.ts
  */
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'

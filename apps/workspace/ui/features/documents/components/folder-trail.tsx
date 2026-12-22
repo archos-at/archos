@@ -30,9 +30,9 @@ export function trailSteps(path: readonly FolderItem[]): { shown: FolderItem[]; 
   return { shown: [ancestors[0], ancestors[ancestors.length - 1]], hidden: ancestors.slice(1, -1) }
 }
 
-const STEP = 'block max-w-[16rem] truncate rounded-inline hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-quick ease-out'
+const STEP = 'block max-w-[16rem] truncate rounded-inline hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring transition-colors duration-quick ease-out'
 
-const PHONE_STEP = 'hover:text-foreground focus-visible:ring-ring -my-3 block rounded-inline py-3 focus-visible:outline-none focus-visible:ring-2'
+const PHONE_STEP = 'hover:text-foreground focus-visible:ring-ring -my-3 block rounded-inline py-3 focus-visible:ring-2'
 
 const Separator = (): JSX.Element => <ChevronRight className="size-3 shrink-0" aria-hidden />
 
@@ -73,7 +73,7 @@ export function FolderPlaceInHeader({
                 mode="dropdown"
                 entries={hidden.map((level) => ({ type: 'item' as const, id: level.id, label: level.name, onSelect: () => onNavigate(level.id) }))}
                 trigger={
-                  <button type="button" className="hover:text-foreground focus-visible:ring-ring shrink-0 rounded-inline px-0.5 transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2" aria-label={t('folders.hiddenLevels', { count: hidden.length })} title={hidden.map((level) => level.name).join(' › ')} data-testid="folder-trail-more">
+                  <button type="button" className="hover:text-foreground focus-visible:ring-ring shrink-0 rounded-inline px-0.5 transition-colors duration-quick ease-out focus-visible:ring-2" aria-label={t('folders.hiddenLevels', { count: hidden.length })} title={hidden.map((level) => level.name).join(' › ')} data-testid="folder-trail-more">
                     …
                   </button>
                 }
@@ -101,7 +101,7 @@ export function FolderPlaceInHeader({
             mode="dropdown"
             entries={folded.map((level) => ({ type: 'item' as const, id: level.id ?? 'root', label: level.name, onSelect: () => onNavigate(level.id) }))}
             trigger={
-              <button type="button" className="hover:text-foreground focus-visible:ring-ring -my-3 shrink-0 rounded-inline px-1 py-3 focus-visible:outline-none focus-visible:ring-2" aria-label={t('folders.hiddenLevels', { count: folded.length })} data-testid="folder-trail-phone-more">
+              <button type="button" className="hover:text-foreground focus-visible:ring-ring -my-3 shrink-0 rounded-inline px-1 py-3 focus-visible:ring-2" aria-label={t('folders.hiddenLevels', { count: folded.length })} data-testid="folder-trail-phone-more">
                 …
               </button>
             }

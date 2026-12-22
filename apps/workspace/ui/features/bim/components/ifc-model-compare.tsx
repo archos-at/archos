@@ -106,7 +106,7 @@ export function IfcModelCompare({
         ref={heading}
         tabIndex={-1}
         id="bim-compare-heading"
-        className="flex items-center gap-2 text-sm font-medium focus-visible:outline-none"
+        className="flex items-center gap-2 text-sm font-medium"
       >
         <GitCompare className="size-4 text-muted-foreground" aria-hidden="true" />
         {t('compare.title')}

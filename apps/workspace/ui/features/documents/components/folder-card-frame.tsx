@@ -41,7 +41,7 @@ export function FolderCardFrame({
         aria-label={openLabel}
         title={title}
         aria-pressed={pressed}
-        className="absolute inset-0 rounded-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="absolute inset-0 rounded-surface focus-visible:ring-2 focus-visible:ring-ring/50"
       />
     </div>
   )

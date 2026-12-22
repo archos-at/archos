@@ -95,7 +95,7 @@ export const LookCard: FC<LookCardProps> = ({ document, items, eager }) => {
               type="button"
               data-testid="look-explanation-trigger"
               className={cn(
-                'card-caption text-muted-foreground hover:text-foreground touch-target flex origin-left items-center gap-1 rounded-control outline-none',
+                'card-caption text-muted-foreground hover:text-foreground touch-target flex origin-left items-center gap-1 rounded-control',
                 PRESSABLE,
                 FOCUS_RING
               )}

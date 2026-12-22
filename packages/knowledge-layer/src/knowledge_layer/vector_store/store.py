@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -24,6 +25,7 @@ from .payload import ChunkRecord
 from .payload import build_payload
 from .payload import point_id
 from .schema import ALIASES
+from .schema import BM25_FOLDED_STOPWORDS
 from .schema import BM25_MODEL
 from .schema import BM25_OPTIONS
 from .schema import CHUNK_ID_FIELD
@@ -53,6 +55,8 @@ BM25_LENGTH_TTL_SECONDS = 300.0
 
 RETRY_BACKOFF_SECONDS = (0.2, 0.8, 2.0)
 READ_RETRY_BACKOFF_SECONDS = (0.2, 0.8)
+
+_FOLDED_STOPWORD = re.compile(rf"\b(?:{'|'.join(sorted(BM25_FOLDED_STOPWORDS))})\b", re.IGNORECASE)
 
 
 def _transient(error: BaseException) -> bool:
@@ -117,6 +121,40 @@ class ReadRetryingClient(QdrantClient):
 
 def bm25(text: str, length: Mapping[str, float] | None = None) -> models.Document:
     return models.Document(text=text, model=BM25_MODEL, options={**BM25_OPTIONS, **dict(length or {})})
+
+
+def bm25_query(text: str, length: Mapping[str, float] | None = None) -> models.Document:
+    return bm25(_FOLDED_STOPWORD.sub(" ", text), length)
+
+
+def _refuse_channel(channel: models.Prefetch) -> None:
+    query = channel.query
+    if isinstance(query, (models.RrfQuery, models.FusionQuery)):
+        raise ValueError(
+            "a fusion inside a prefetch is computed per shard, so its ranks differ with the shard count: "
+            "make the fusion the main query and rescore each channel before it (boost.boosted)"
+        )
+    _refuse_analysis(query)
+    nested = channel.prefetch or []
+    for inner in nested if isinstance(nested, list) else [nested]:
+        _refuse_channel(inner)
+
+
+def _refuse_analysis(query: Any) -> None:
+    if isinstance(query, models.Document) and not BM25_OPTIONS.items() <= (query.options or {}).items():
+        raise ValueError("a query analysed differently from the documents matches nothing: build it with bm25_query")
+
+
+def _refuse_fusion(query: Any) -> None:
+    if not isinstance(query, models.RrfQuery):
+        return
+    if query.rrf.k is None:
+        raise ValueError("Qdrant's RRF k defaults to 2: set it (search.RRF_K)")
+    if any(weight < 1 for weight in query.rrf.weights or []):
+        raise ValueError(
+            "an RRF weight scales the rank, so a channel weighted below 1 still votes nearly in full: "
+            "scale the scores inside the channel instead (boost.ranking_formula)"
+        )
 
 
 class QdrantStore:
@@ -333,6 +371,30 @@ class QdrantStore:
             if offset is None:
                 return
 
+    def query(
+        self,
+        alias: str,
+        query: Any,
+        *,
+        limit: int,
+        prefetch: Sequence[models.Prefetch] | None = None,
+        with_payload: bool | Sequence[str] = True,
+        **options: Any,
+    ) -> list[models.ScoredPoint]:
+        _refuse_fusion(query)
+        _refuse_analysis(query)
+        for channel in prefetch or ():
+            _refuse_channel(channel)
+        result = self.client.query_points(
+            alias,
+            query=query,
+            prefetch=list(prefetch) if prefetch is not None else None,
+            limit=limit,
+            with_payload=with_payload if isinstance(with_payload, bool) else list(with_payload),
+            **options,
+        )
+        return list(result.points)
+
     def scroll_ordered(
         self,
         scope: str,
@@ -417,4 +479,4 @@ def reset_store() -> None:
         _store = None
 
 
-__all__ = ["QdrantStore", "bm25", "get_store", "make_client", "reset_store", "TEXT_FIELD"]
+__all__ = ["QdrantStore", "bm25", "bm25_query", "get_store", "make_client", "reset_store", "TEXT_FIELD"]

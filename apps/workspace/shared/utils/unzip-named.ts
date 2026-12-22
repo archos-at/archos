@@ -1,3 +1,4 @@
+// oxlint-disable-next-line grid/no-restricted-syntax -- the one place a zip is unpacked
 import { unzipSync, type UnzipFileInfo } from 'fflate'
 
 export interface ZipMember {

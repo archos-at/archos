@@ -26,7 +26,7 @@ import { markRef, pinFace } from '../../lib/mark-ref'
 /** A row of the one list: the pin, a title on one line, and one line that says where the item stands. */
 export const ballRowClassName = (selected = false): string =>
   cn(
-    'flex h-14 w-full items-center gap-3.5 pr-3 pl-4 text-left transition-colors duration-quick ease-out outline-none',
+    'flex h-14 w-full items-center gap-3.5 pr-3 pl-4 text-left transition-colors duration-quick ease-out',
     'hover:bg-hover focus-visible:ring-ring/60 focus-visible:ring-2 focus-visible:ring-inset',
     selected && 'bg-selected hover:bg-selected',
   )

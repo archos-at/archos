@@ -10,7 +10,7 @@ import { FOCUS_RING } from '@/components/ui/focus-ring'
 
 const chipVariants = cva(
   'inline-flex items-center gap-1 rounded-full border font-medium w-fit max-w-full whitespace-nowrap shrink-0 ' +
-    'align-middle outline-none transition-[scale,opacity,background-color,border-color] duration-quick ease-out ' +
+    'align-middle transition-[scale,opacity,background-color,border-color] duration-quick ease-out ' +
     'motion-reduce:transition-none [&>svg]:pointer-events-none [&>svg]:shrink-0 ' +
     FOCUS_RING,
   {

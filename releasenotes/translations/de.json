@@ -220,6 +220,10 @@
     "de": "Ein Hinweis steht jetzt beim Absatz, den er betrifft, statt am Ende der Antwort."
   },
   {
+    "en": "A change ARCHOS only proposed no longer reads as done in the derivation, and the line above the answer names what is running now, not what has finished.",
+    "de": "Eine Änderung, die ARCHOS lediglich vorgeschlagen hat, wird in der Ableitung nicht mehr als abgeschlossen dargestellt, und die Zeile über der Antwort nennt jetzt, was gerade läuft, nicht, was bereits abgeschlossen ist."
+  },
+  {
     "en": "A change label no longer moves by a pixel when its change opens, and with a mouse it takes only clicks on itself. A Brandschutz change's red label and the count on a „△“ are now as legible in dark mode as in light.",
     "de": "Das Änderungslabel verschiebt sich beim Öffnen einer Änderung nicht mehr um ein Pixel und reagiert bei Mausbedienung nur noch auf Klicks direkt darauf. Das rote Label einer Brandschutz-Änderung und die Zahl auf einem „△“-Symbol sind im Dunkelmodus jetzt genauso gut lesbar wie im Hellmodus."
   },
@@ -350,6 +354,18 @@
   {
     "en": "A component picked from the search or zoomed to now keeps the room around it in view, beside any open panel. In 3D the camera looks down on it, so walls in front no longer hide it.",
     "de": "Eine über die Suche ausgewählte oder herangezoomte Komponente bleibt jetzt samt umgebendem Raum im Blick, auch wenn ein Panel geöffnet ist. In 3D blickt die Kamera von oben auf die Komponente, sodass Wände davor sie nicht mehr verdecken."
+  },
+  {
+    "en": "A connected AI client can follow your inbox and hear at once when something new waits for you.",
+    "de": "Ein verbundener KI-Client kann Ihren Posteingang im Blick behalten und sofort Bescheid geben, wenn etwas Neues auf Sie wartet."
+  },
+  {
+    "en": "A connected AI client can start a task in ARCHOS and follow it to the finished report, or stop it, without asking again and again.",
+    "de": "Ein angebundener KI-Client kann eine Aufgabe in ARCHOS starten und bis zum fertigen Bericht verfolgen oder sie stoppen, ohne wiederholt nachfragen zu müssen."
+  },
+  {
+    "en": "A connected AI client now sees progress while a long action or script runs in ARCHOS, instead of giving up on it.",
+    "de": "Ein verbundener KI-Client sieht jetzt den Fortschritt, während eine lange Aktion oder ein Skript in ARCHOS läuft, statt abzubrechen."
   },
   {
     "en": "A connected agent can now list the laws and guidelines your office reads, with the id each one goes by. When it asks which edition applied and gets the id wrong, the answer names the closest ids and the call that lists them.",
@@ -1400,6 +1416,10 @@
     "de": "Die Übersicht eines Projekts öffnet sich wieder, wenn Ihr Büro ein abgeschlossenes Projekt zum Vergleich hat. Zuvor konnte die Kachel für ähnliche Projekte nicht geladen werden und brachte die gesamte Übersicht mit einer Fehlerseite zum Absturz."
   },
   {
+    "en": "A proposal whose file has been deleted can be discarded.",
+    "de": "Ein Vorschlag, dessen Datei gelöscht wurde, kann verworfen werden."
+  },
+  {
     "en": "A proposed action's card in the chat now names each input in words, such as Folder or Project, instead of its technical name, in German and English.",
     "de": "Die Karte einer vorgeschlagenen Aktion im Chat benennt nun jede Eingabe auf Deutsch und Englisch ausgeschrieben, etwa als Ordner oder Projekt, statt mit ihrem technischen Namen."
   },
@@ -1980,6 +2000,10 @@
     "de": "ARCHOS kann jetzt kleine interaktive Ansichten wie Tabellen, Diagramme und Vergleiche direkt im Chat anzeigen. HTML-Dateien und Mail-Anhänge werden in der Dokumentansicht als gerenderte Vorschau geöffnet; nichts darin kann auf Ihre Dokumente oder das Internet zugreifen."
   },
   {
+    "en": "ARCHOS can propose moving or binning up to several hundred files at once, and the card names the files.",
+    "de": "ARCHOS kann vorschlagen, bis zu mehreren hundert Dateien auf einmal zu verschieben oder in den Papierkorb zu legen. Auf der Karte werden die Dateien genannt."
+  },
+  {
     "en": "ARCHOS can read the pages of an OIB guideline and the other laws and standards it knows again. Since yesterday such a read was refused with \"may not be read in this conversation\", and the answer had to rely on search hits alone.",
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
   },
@@ -2360,6 +2384,10 @@
     "de": "Eine Antwort mit Zeichnung oder Codeblock erscheint nicht mehr als roher Text."
   },
   {
+    "en": "An answer from ARCHOS to an outside agent can no longer be read by someone who has lost access to the project or has left the office.",
+    "de": "Eine Antwort von ARCHOS an eine externe Person ist für Personen, die keinen Zugriff mehr auf das Projekt haben oder das Büro verlassen haben, nicht mehr lesbar."
+  },
+  {
     "en": "An answer in a project's chat, or one finding in it, can be handed to a colleague as an open point with a due date. They find it in their inbox, among the open points and on the project's start, with the answer and its sources.",
     "de": "Eine Antwort im Chat eines Projekts oder eine daraus gewonnene Erkenntnis lässt sich einer Kollegin oder einem Kollegen als offener Punkt mit Fälligkeitsdatum übergeben. Der Punkt erscheint im Posteingang, unter den offenen Punkten und auf der Projektstartseite – samt Antwort und Quellen."
   },
@@ -2638,6 +2666,10 @@
   {
     "en": "An opened mail starts with its text: sender, confirmed domain and arrival stand in one line, and the recipients, the original and the expiry date under „Details“.",
     "de": "Eine geöffnete E-Mail zeigt zuerst ihren Text: Absender, bestätigte Domain und Eingang stehen in einer Zeile; Empfänger, Original und Ablaufdatum finden Sie unter „Details“."
+  },
+  {
+    "en": "An outside agent can no longer skip the question that asks you to confirm a deletion, and a confirmed change is made once, even when the client sends it twice.",
+    "de": "Ein externer Agent kann die Abfrage zur Bestätigung einer Löschung nicht mehr überspringen, und eine bestätigte Änderung wird nur einmal vorgenommen, auch wenn der Client sie zweimal sendet."
   },
   {
     "en": "An outside agent can now ask which OIB guidelines apply to a project and what would settle the open ones, and read the register of laws Piloti knows by number. It can also search the shared building-law corpus without choosing a project first.",
@@ -4224,6 +4256,10 @@
     "de": "Wenn Sie in mehreren Büros arbeiten, nimmt die obere Leiste über den Projekten nicht mehr das ganze Fenster ein und verdeckt die Seite nicht mehr. Sie hat wieder ihre normale Höhe, und den Wechsel zwischen Büros finden Sie jetzt im Menü hinter Ihrem Profilbild."
   },
   {
+    "en": "For work with several parts, ARCHOS writes a to-do list and ticks the items off while you watch. The list stays with the answer, and what stayed open is shown as open.",
+    "de": "Bei Aufgaben mit mehreren Teilschritten erstellt ARCHOS eine To-do-Liste und hakt die Punkte ab, während Sie zusehen. Die Liste bleibt bei der Antwort; noch offene Punkte werden als offen angezeigt."
+  },
+  {
     "en": "Forecast and prediction-report skills no longer come along automatically with every deep research run. They sit on the Skills tab, for the tasks that need them.",
     "de": "Die Skills für Prognosen und Prognoseberichte kommen nicht mehr automatisch mit jeder Tiefenrecherche mit. Sie liegen im Skills-Tab, für die Aufgaben, die sie brauchen."
   },
@@ -4448,6 +4484,10 @@
     "de": "In einem Chat ist der Thread-Titel gleich groß wie der Button „Neuer Chat“ daneben, und der funktionslose Projekt-Chip unter dem Eingabefeld ist entfernt."
   },
   {
+    "en": "In a conversation you return to after a day, a citation always points to the passage it was written from.",
+    "de": "In einem Gespräch, zu dem Sie nach einem Tag zurückkehren, verweist eine Quellenangabe immer auf die Passage, aus der sie stammt."
+  },
+  {
     "en": "In a file's detail view you can expand what was recognised: rooms, circulation, structure, building technology, build-ups and key figures, each marked as labelled on the drawing or derived from it.",
     "de": "In der Detailansicht einer Datei lassen sich die erkannten Angaben aufklappen: Räume, Erschließung, Tragwerk, Technik, Bauteilaufbauten und Kennwerte, jeweils mit dem Hinweis, ob sie beschriftet oder abgeleitet sind."
   },
@@ -4530,6 +4570,10 @@
   {
     "en": "In a shared chat Piloti searches only what everyone in it may open.",
     "de": "In einem geteilten Chat durchsucht Piloti nur, was alle Beteiligten öffnen dürfen."
+  },
+  {
+    "en": "In a shared conversation, a colleague's message no longer disturbs an answer in progress or the buttons of an open question.",
+    "de": "In einer geteilten Unterhaltung stört die Nachricht eines Kollegen nicht mehr eine laufende Antwort oder die Schaltflächen einer offenen Frage."
   },
   {
     "en": "In a view under 480 px wide, a plan that opens with nothing to show fits its drawing instead of the whole sheet, so the pane is not mostly margin.",
@@ -4850,6 +4894,10 @@
   {
     "en": "Long file names are no longer broken in the middle of a word: a name that does not fit on two lines keeps its beginning and its end, with the file extension. Folder cards are all the same height, with the full name when you point at it.",
     "de": "Lange Dateinamen werden nicht mehr mitten im Wort getrennt: Passt ein Name nicht in zwei Zeilen, bleiben Anfang und Ende samt Dateiendung sichtbar. Ordnerkarten sind alle gleich hoch; zeigen Sie auf eine Karte, wird der vollständige Name angezeigt."
+  },
+  {
+    "en": "Long scripts no longer keep other people's scripts waiting, and a large result arrives complete on a slow connection.",
+    "de": "Lange Skripte blockieren nicht mehr die Skripte anderer, und große Ergebnisse werden auch bei langsamer Verbindung vollständig übertragen."
   },
   {
     "en": "Long text documents now scroll correctly in the side preview.",
@@ -6960,6 +7008,10 @@
     "de": "Die Tools des Assistenten haben jetzt einfache Namen und kurze Beschreibungen ihrer Funktion und Rückgabe. Selten genutzte Aktionen wie das Speichern einer Memory-Notiz werden nur bei Bedarf nachgeschlagen. Bevor er eine Frage bearbeitet, liest er weniger und wählt häufiger das passende Tool."
   },
   {
+    "en": "The audit log records the address a request really came from, and no longer one the sender can make up.",
+    "de": "Das Audit-Log protokolliert die Adresse, von der eine Anfrage tatsächlich stammt, und nicht mehr eine, die der Absender frei angeben kann."
+  },
+  {
     "en": "The banner names where a report will be filed while the research is starting, when you can still stop it, and links to the finished file with „Im Projekt öffnen“. If nothing could be filed, it promises nothing.",
     "de": "Das Banner nennt den Ablageort eines Berichts schon beim Start der Recherche, solange Sie sie noch abbrechen können, und verlinkt die fertige Datei mit „Im Projekt öffnen“. Konnte nichts abgelegt werden, verspricht es nichts."
   },
@@ -7150,6 +7202,10 @@
   {
     "en": "The derivation (Herleitung) builds up more calmly while Piloti works: new steps and sources simply appear, and only the lines into the step in progress move. A finished derivation no longer moves.",
     "de": "Die Herleitung baut sich beim Arbeiten von Piloti ruhiger auf: Neue Schritte und Quellen erscheinen einfach, und nur die Linien zu dem Schritt, der gerade läuft, bewegen sich. Eine fertige Herleitung bewegt sich nicht mehr."
+  },
+  {
+    "en": "The derivation says how much a look into the workspace found, gives every step the agent's own sentence, and says why a step failed.",
+    "de": "Die Herleitung zeigt, wie viel ein Blick in den Workspace ergeben hat, beschreibt jeden Schritt mit einem eigenen Satz des Agenten und erklärt, warum ein Schritt fehlgeschlagen ist."
   },
   {
     "en": "The derivation's header no longer counts steps; the count included internal status messages and read as if Piloti had needed many attempts. It now names only the sources.",
@@ -8268,6 +8324,10 @@
     "de": "Wer piloti.at aufruft, landet jetzt auf der Piloti-Website, und Adressen mit www führen auf dieselbe Seite."
   },
   {
+    "en": "Voice control and screen readers find the project switch, the account menu, „Temporär“, the folders and the preview of an attachment by the words on them. A screen reader now also says how many items a folder holds.",
+    "de": "Sprachsteuerung und Screenreader finden den Projektumschalter, das Kontomenü, „Temporär“, die Ordner und die Vorschau eines Anhangs anhand ihrer Beschriftungen. Ein Screenreader gibt jetzt auch an, wie viele Elemente ein Ordner enthält."
+  },
+  {
     "en": "Vorarlberg's adoption of the 2019 OIB-Richtlinien names its provision, § 11 Abs. 1 BTV, and the paragraphs that deviate from OIB-Richtlinie 2 and 2.2 (Abs. 2 to 10), each read from RIS. The deviations show beside the edition, with the call that reads their wording.",
     "de": "Bei der Übernahme der OIB-Richtlinien 2019 in Vorarlberg werden die Bestimmung § 11 Abs. 1 BTV sowie die von OIB-Richtlinie 2 und 2.2 abweichenden Absätze (Abs. 2 bis 10) jeweils aus dem RIS gelesen. Die Abweichungen werden neben der Ausgabe angezeigt und können über eine Schaltfläche vorgelesen werden."
   },
@@ -8294,6 +8354,10 @@
   {
     "en": "What the conversation has already settled, such as your answers to Piloti's questions, goes into the research instead of being asked again.",
     "de": "Was im Gespräch schon geklärt wurde, etwa Ihre Antworten auf Pilotis Rückfragen, geht in die Recherche ein, statt noch einmal gefragt zu werden."
+  },
+  {
+    "en": "When ARCHOS cannot check your access for a moment, that no longer stops an answer ARCHOS is working on for an outside agent.",
+    "de": "Wenn ARCHOS Ihren Zugriff kurzzeitig nicht überprüfen kann, wird eine Antwort, die ARCHOS gerade für einen externen Agenten erstellt, nicht mehr unterbrochen."
   },
   {
     "en": "When ARCHOS has no folder to suggest for an attachment and most of this sender's earlier attachments went to one folder, that folder is filled in, marked \"Wie die letzten E-Mails von …\". Nothing is filed there without you: replies filed without a click still go only where ARCHOS suggests.",
@@ -8736,6 +8800,14 @@
     "de": "Wenn die KI kurz überlastet ist, bricht Piloti Ihre Frage nicht mehr mit einem Fehler ab, sondern wartet einen Moment und versucht es erneut."
   },
   {
+    "en": "When the AI model sends back an empty reply, ARCHOS asks it once more, and a background run that failed is shown as failed.",
+    "de": "Wenn das KI-Modell leer antwortet, fragt ARCHOS erneut nach, und ein fehlgeschlagener Hintergrundlauf wird als fehlgeschlagen angezeigt."
+  },
+  {
+    "en": "When the AI provider is down, you see a plain message instead of its internal error, and the internal summary of a long conversation no longer appears as an answer.",
+    "de": "Wenn der KI-Anbieter nicht verfügbar ist, sehen Sie eine einfache Meldung statt seines internen Fehlers, und die interne Zusammenfassung eines langen Gesprächs erscheint nicht mehr als Antwort."
+  },
+  {
     "en": "When the Piloti team answers feedback you sent, you now get a notification in your inbox and on your devices, and it opens the conversation under My feedback.",
     "de": "Wenn das Piloti-Team auf Ihr Feedback antwortet, erhalten Sie jetzt eine Benachrichtigung in Ihrem Posteingang und auf Ihren Geräten. Sie öffnet die Unterhaltung unter „Mein Feedback“."
   },
@@ -8818,6 +8890,10 @@
   {
     "en": "When the project's files cannot be loaded for the room list comparison, the dialog offers \"Try again\" instead of a dead end. How the check was made now folds away under \"How this was checked\", while what it could not read stays in view.",
     "de": "Wenn die Projektdateien für den Raumlistenvergleich nicht geladen werden können, bietet der Dialog „Erneut versuchen“, statt in einer Sackgasse zu enden. Die Beschreibung der Prüfung lässt sich jetzt unter „So wurde geprüft“ einklappen, während weiterhin sichtbar bleibt, was nicht gelesen werden konnte."
+  },
+  {
+    "en": "When the workspace does not answer in time, ARCHOS says a change may have been made and checks, instead of telling you nothing happened.",
+    "de": "Wenn der Workspace nicht rechtzeitig antwortet, weist ARCHOS darauf hin, dass möglicherweise eine Änderung vorgenommen wurde, und überprüft dies, statt Ihnen zu sagen, dass nichts passiert ist."
   },
   {
     "en": "When two documents in different folders share a name, {productName} now reads, searches and lists each one on its own: it opens the one you mean by its folder, asks which one when only the name is given, and counts search matches per document instead of adding them up under one name.",

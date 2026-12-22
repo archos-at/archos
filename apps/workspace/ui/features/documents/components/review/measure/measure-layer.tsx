@@ -150,7 +150,7 @@ function KeptMeasure({
           className={cn(
             MEASURE_LABEL_AT_CLASS,
             measureLabelClass('paper'),
-            'focus-visible:ring-ring/60 z-30 outline-none focus-visible:ring-2',
+            'focus-visible:ring-ring/60 z-30 focus-visible:ring-2',
             "pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:content-['']",
             passThrough ? 'pointer-events-none' : 'pointer-events-auto',
             selected && 'bg-paper-ink text-paper-ink-foreground'
@@ -165,7 +165,7 @@ function KeptMeasure({
 }
 
 const CHIP_PART =
-  'border-paper-ink-foreground/25 text-paper-ink-foreground/80 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline border-l px-2 py-1 outline-none pointer-coarse:min-h-11 pointer-coarse:px-3'
+  'border-paper-ink-foreground/25 text-paper-ink-foreground/80 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline border-l px-2 py-1 pointer-coarse:min-h-11 pointer-coarse:px-3'
 
 const alone = (act: () => void) => (event: ReactMouseEvent) => {
   event.stopPropagation()

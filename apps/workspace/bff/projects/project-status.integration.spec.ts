@@ -4,8 +4,7 @@
  * A closed project (ADR-0090, migration 0116) against a REAL Postgres, through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/project-status.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/project-status.integration.spec.ts
  *
  * What only the database can prove: that closing and reopening never open a
  * folder with its own access list (the real tree, the real rule, the real

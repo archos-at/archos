@@ -51,7 +51,7 @@ def _value(doc: object, field: str) -> object:
 
 
 def attached_files_paragraph(open_file: str | None) -> str | None:
-    rows = [doc for doc in get_turn_documents() if parse_shelf(_value(doc, "shelf")) is Shelf.SESSION]
+    rows = [doc for doc in get_turn_documents() if parse_shelf(_value(doc, "shelf")) == Shelf.SESSION]
     names = list(dict.fromkeys(str(name) for doc in rows if (name := _value(doc, "file_name"))))
     if not names or names == [open_file]:
         return None
