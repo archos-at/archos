@@ -1,12 +1,12 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { useMemo, useRef } from 'react'
 
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { AnimatePresence } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
-import { Chip } from '@/components/ui/chip'
+import { ChoiceCard, ChoiceCardGroup } from '@/components/ui/choice-card'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -18,10 +18,10 @@ import {
 } from '@/components/ui/select'
 import { Advanced, StepHeading } from '@/components/ui/step-form'
 import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
-import { cn } from '@/lib/utils'
 
 import {
   CADENCES,
@@ -29,9 +29,9 @@ import {
   type CronParts,
   partsToTimeValue,
   SCHEDULE_FREQUENCIES,
+  type ScheduleFrequency,
   supportedTimezones,
   timeValueToParts,
-  toggleDay,
   weekdayName,
 } from '../../lib/schedule'
 import { UpcomingRuns } from './upcoming-runs'
@@ -54,6 +54,7 @@ export function ScheduleStep({
   effectiveCron,
   error,
   locale,
+  headingRef,
 }: {
   cadence: Cadence
   onCadenceChange: (next: Cadence) => void
@@ -72,6 +73,7 @@ export function ScheduleStep({
   effectiveCron: string | null
   error: string | null
   locale: string
+  headingRef: Ref<HTMLHeadingElement>
 }): JSX.Element {
   const t = useTranslations(jobsCopy)
   const timezones = useMemo(() => supportedTimezones(), [])
@@ -81,45 +83,29 @@ export function ScheduleStep({
 
   return (
     <section data-testid="wizard-step-schedule">
-      <StepHeading title={t('builder.steps.scheduleTitle')} hint={t('builder.steps.scheduleHint')} />
+      <StepHeading ref={headingRef} title={t('builder.steps.scheduleTitle')} hint={t('builder.steps.scheduleHint')} />
 
       {/* Cards, not chips, because each answer needs a sentence: "once" and
           "recurring" are indistinguishable from their one-word labels alone,
           and a reader choosing between them is choosing between behaviours. */}
-      <div
-        role="radiogroup"
-        aria-labelledby="cadence-label"
-        className="grid gap-2 sm:grid-cols-3"
+      <ChoiceCardGroup
+        value={cadence}
+        onValueChange={(next) => onCadenceChange(next as Cadence)}
+        aria-label={t('builder.cadence.label')}
+        className="grid-cols-1 sm:grid-cols-3"
         data-testid="cadence-choice"
       >
-        <span id="cadence-label" className="sr-only">
-          {t('builder.cadence.label')}
-        </span>
         {CADENCES.map((option) => (
-          <button
+          <ChoiceCard
             key={option}
-            type="button"
-            role="radio"
-            aria-checked={cadence === option}
-            onClick={() => onCadenceChange(option)}
+            value={option}
+            label={t(`builder.cadence.${option}`)}
+            hint={t(`builder.cadence.${option}Hint`)}
+            className="min-h-0"
             data-testid={`cadence-${option}`}
-            className={cn(
-              'border-border rounded-lg border px-3 py-2.5 text-left transition-colors duration-quick ease-out',
-              'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
-              cadence === option
-                ? 'border-primary bg-primary-subtle'
-                : 'hover:border-muted-foreground/40',
-            )}
-          >
-            <span className="text-foreground block text-sm font-medium">
-              {t(`builder.cadence.${option}`)}
-            </span>
-            <span className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">
-              {t(`builder.cadence.${option}Hint`)}
-            </span>
-          </button>
+          />
         ))}
-      </div>
+      </ChoiceCardGroup>
 
       <div ref={bodyRef}>
         {cadence === 'once' && (
@@ -212,31 +198,22 @@ function RecurringSchedule({
             {/* Chips, not a dropdown: four options that fit on one line are
                 faster to compare side by side than behind a click, and the
                 chosen one stays visible while the time below it is set. */}
-            <div
-              role="radiogroup"
+            <ToggleGroup
+              type="single"
+              variant="chip"
+              value={parts.frequency}
+              onValueChange={(next) => {
+                if (next) onPartsChange({ ...parts, frequency: next as ScheduleFrequency })
+              }}
               aria-labelledby="schedule-frequency-label"
-              className="flex flex-wrap gap-2"
+              className="gap-2"
             >
               {SCHEDULE_FREQUENCIES.map((frequency) => (
-                <Chip
-                  key={frequency}
-                  size="md"
-                  interactive
-                  asChild
-                  variant={parts.frequency === frequency ? 'default' : 'outline'}
-                >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={parts.frequency === frequency}
-                    onClick={() => onPartsChange({ ...parts, frequency })}
-                    data-testid={`wizard-frequency-${frequency}`}
-                  >
-                    {t(`schedule.frequency.${frequency}`)}
-                  </button>
-                </Chip>
+                <ToggleGroupItem key={frequency} value={frequency} data-testid={`wizard-frequency-${frequency}`}>
+                  {t(`schedule.frequency.${frequency}`)}
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
           </Field>
         )}
 
@@ -315,34 +292,26 @@ function RecurringSchedule({
               {parts.frequency === 'weekly' && (
                 <Field>
                   <FieldLabel id="schedule-weekdays-label">{t('builder.weekdayLabel')}</FieldLabel>
-                  <div
-                    role="group"
+                  <ToggleGroup
+                    type="multiple"
+                    variant="chip"
+                    value={parts.weekdays.map(String)}
+                    onValueChange={(next) => {
+                      if (next.length > 0) onPartsChange({ ...parts, weekdays: next.map(Number) })
+                    }}
                     aria-labelledby="schedule-weekdays-label"
-                    className="flex flex-wrap gap-1.5"
                   >
-                    {[1, 2, 3, 4, 5, 6, 0].map((weekday) => {
-                      const on = parts.weekdays.includes(weekday)
-                      return (
-                        <Chip
-                          key={weekday}
-                          size="md"
-                          interactive
-                          asChild
-                          variant={on ? 'default' : 'outline'}
-                        >
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            aria-label={weekdayName(weekday, locale)}
-                            data-testid={`wizard-weekday-${weekday}`}
-                            onClick={() => onPartsChange({ ...parts, weekdays: toggleDay(parts.weekdays, weekday) })}
-                          >
-                            {weekdayName(weekday, locale, 'short')}
-                          </button>
-                        </Chip>
-                      )
-                    })}
-                  </div>
+                    {[1, 2, 3, 4, 5, 6, 0].map((weekday) => (
+                      <ToggleGroupItem
+                        key={weekday}
+                        value={String(weekday)}
+                        aria-label={weekdayName(weekday, locale)}
+                        data-testid={`wizard-weekday-${weekday}`}
+                      >
+                        {weekdayName(weekday, locale, 'short')}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
                   <FieldDescription>{t('builder.weekdayHint')}</FieldDescription>
                 </Field>
               )}
