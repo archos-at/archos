@@ -1,13 +1,16 @@
-from collections.abc import Mapping, Sequence
+import logging
+from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass
 
+from cad_connector.camera import are_in_one_spot, cuts_away, frame_on_plan
 from cad_connector.element_reads import as_elements, guids_by_ifc_id, read_rows
 from cad_connector.instances import Instance
 from cad_connector.story_plans import read_plan, unless_it_fails
 from cad_connector.visible_story import FLOOR_PLAN_WINDOW, MODEL_WINDOW, StoryView, View, most_common_story
 from cad_connector.wire import CallFailed, ShowGroup, ShowInput
 
-DIMMED = [200, 200, 200, 60]
+log = logging.getLogger(__name__)
+DIMMED = [200, 200, 200, 20]
 WINDOWS = {FLOOR_PLAN_WINDOW: "plan", MODEL_WINDOW: "3d"}
 NOT_HIDDEN = ("IsVisibleByLayer", "IsVisibleByRenovation")
 NOT_OPENED = "Archicad did not open the {} window. Nothing was shown."
@@ -16,8 +19,6 @@ Stories = Mapping[str, int | None]
 
 @dataclass(frozen=True)
 class Seen:
-    """What the person sees of the elements, and in which window."""
-
     window: str
     visible: frozenset[str] = frozenset()
     zoomed: bool | None = None
@@ -29,14 +30,17 @@ class Seen:
 async def show(instance: Instance, wanted: ShowInput) -> dict:
     if wanted.mode == "clear":
         await _highlight(instance, {})
+        await _calmly(instance.camera.give_back(instance.archicad))
         return {"shown": 0, "notFound": []}
     colors, missing = await _colored_elements(instance, wanted.groups)
     if not colors:
         await _mark(instance, wanted, {})
         return {"shown": 0, "notFound": missing}
     stories = {one.guid: one.story for one in await read_rows(instance, list(colors))}
-    seen = await _bring_into_view(instance, wanted, stories)
-    refused = await _mark(instance, wanted, colors if seen.visible else {})
+    seen = await _bring_into_view(instance, wanted, stories, colors)
+    refused = await _mark(instance, wanted, colors) if seen.visible and wanted.mode == "select" else []
+    if not seen.visible:
+        await _mark(instance, wanted, {})
     plan = await unless_it_fails("the floor plan", read_plan(instance, stories, {}, (), False))
     shown = len(seen.visible - set(refused))
     return {"shown": shown, "notFound": missing, **seen.as_result()} | ({"plan": plan} if plan else {})
@@ -49,24 +53,37 @@ async def _mark(instance: Instance, wanted: ShowInput, colors: dict[str, list[in
     return []
 
 
-async def _bring_into_view(instance: Instance, wanted: ShowInput, stories: Stories) -> Seen:
+async def _bring_into_view(
+    instance: Instance, wanted: ShowInput, stories: Stories, colors: dict[str, list[int]]
+) -> Seen:
+    """Painted before anything moves: the person sees the answer at once, and the way to it after that."""
     view = StoryView(instance)
     now = await view.look()
+    is_painted = wanted.mode == "select"
     seen = Seen(WINDOWS.get(now.window, "other") if now else "other")
-    for target in _places(now, wanted, stories):
+    in_one_spot = await _belong_on_plan(instance, now, wanted, stories)
+    for target in _places(now, wanted, stories, in_one_spot):
         if target != now and not await view.open(target):
             if wanted.window != "current":
                 raise CallFailed("archicad", NOT_OPENED.format("floor plan" if target.is_floor_plan else "3D"))
             continue
         now = target
+        if not is_painted:
+            await _highlight(instance, colors)
+            is_painted = True
         seen = await _seen_in(instance, target, wanted, stories)
         if seen.visible:
             break
     return seen
 
 
-def _places(now: View | None, wanted: ShowInput, stories: Stories) -> list[View]:
-    """Where to look for the elements, the best place first; the person's own window where it can show them."""
+async def _belong_on_plan(instance: Instance, now: View | None, wanted: ShowInput, stories: Stories) -> bool:
+    if now is None or not now.is_model or not wanted.zoom or len(set(stories.values()) - {None}) != 1:
+        return False
+    return await are_in_one_spot(instance.archicad, list(stories))
+
+
+def _places(now: View | None, wanted: ShowInput, stories: Stories, in_one_spot: bool) -> list[View]:
     model = View(MODEL_WINDOW, None, now.story if now else 0)
     known = [one for one in stories.values() if one is not None]
     plan = [View.of_story(most_common_story(known))] if known else []
@@ -75,7 +92,7 @@ def _places(now: View | None, wanted: ShowInput, stories: Stories) -> list[View]
     if wanted.window == "plan":
         return plan or [View.of_story(now.story if now else 0)]
     if now and now.window == MODEL_WINDOW:
-        return [now]
+        return [*(plan if in_one_spot else []), now]
     stay = [now] if now and not now.is_floor_plan and wanted.zoom else []
     return [*stay, *(plan if len(set(known)) == 1 else [model, *plan])]
 
@@ -86,8 +103,31 @@ async def _seen_in(instance: Instance, place: View, wanted: ShowInput, stories: 
     visible = await _not_hidden(instance, there, window) if there else frozenset()
     if not wanted.zoom:
         return Seen(window, visible)
-    zoomed = bool(there) and await _zoom(instance, there)
-    return Seen(window, (visible or frozenset(there)) if zoomed else frozenset(), zoomed)
+    if not place.is_floor_plan and not place.is_model:
+        zoomed = bool(there) and await _zoom(instance, there)
+        return Seen(window, (visible or frozenset(there)) if zoomed else frozenset(), zoomed)
+    zoomed = bool(visible) and await _frame(instance, place, sorted(visible))
+    return Seen(window, visible if zoomed else frozenset(), zoomed)
+
+
+async def _frame(instance: Instance, place: View, guids: list[str]) -> bool:
+    if place.is_model and await cuts_away(instance.archicad) and not await _zoom(instance, guids):
+        return False
+    framing = (
+        instance.camera.frame(instance.archicad, guids) if place.is_model else frame_on_plan(instance.archicad, guids)
+    )
+    await _calmly(framing)
+    return True
+
+
+async def _calmly(moving: Awaitable[object]) -> None:
+    """The elements are marked already: an Archicad that keeps its view costs the way to them, not the answer."""
+    try:
+        await moving
+    except CallFailed as error:
+        if error.code not in ("archicad", "refused"):
+            raise
+        log.warning("Archicad kept its view: %s", error.code)
 
 
 async def _not_hidden(instance: Instance, guids: Sequence[str], window: str) -> frozenset[str]:

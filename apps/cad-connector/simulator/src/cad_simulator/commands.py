@@ -25,6 +25,12 @@ TAPIR: dict[str, Handler] = {
     "GetQuantitiesOfElements": model_facts.quantities,
     "GetSurfaces": model_facts.surfaces,
     "Get2DBoundingBoxes": reading.bounding_boxes,
+    "Get3DBoundingBoxes": reading.solid_boxes,
+    "Get3DCutawayStatus": viewing.cutaway,
+    "Get3DProjectionSettings": viewing.projection,
+    "RebuildView": viewing.rebuild,
+    "Set3DProjectionSettings": viewing.set_projection,
+    "SetZoom": viewing.set_zoom,
     "GetAddOnVersion": lambda archicad, given: {"version": archicad.tapir_version},
     "GetAllProperties": reading.all_properties,
     "GetArchicadLocation": lambda archicad, given: {

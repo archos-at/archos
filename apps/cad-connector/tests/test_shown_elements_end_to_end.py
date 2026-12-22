@@ -1,5 +1,8 @@
+import math
+
 import pytest
 
+from cad_simulator.archicad import PERSONS_CAMERA
 from change_requests import NOWHERE
 
 pytestmark = pytest.mark.e2e
@@ -13,6 +16,9 @@ def office(shared_office):
     yield shared_office
     archicad.elements, archicad.window, archicad.selection = before, "3DModel", ()
     archicad.keeps_its_window, archicad.cut_away = False, frozenset()
+    archicad.camera = archicad.drawn_camera = dict(PERSONS_CAMERA)
+    archicad.is_perspective, archicad.plan_area = True, None
+    shared_office.workspace.result("show", {"mode": "clear"})
 
 
 def of_kind(office, *stories: int, kind: str = "Wall", count: int = 2) -> list[str]:
@@ -109,3 +115,66 @@ def test_nothing_found_opens_nothing(office):
     found = office.workspace.result("show", {"groups": [{"guids": [NOWHERE]}]})
     assert found == {"shown": 0, "notFound": [NOWHERE]}
     assert view(office) == ("FloorPlan", 0)
+
+
+def test_a_floor_plan_turns_to_the_place_of_the_elements_and_selects_nothing(office):
+    walls = of_kind(office, 2)
+    assert shown(office, walls)[1:] == ("plan", True)
+    area = office.archicad.plan_area
+    for one in (corner for guid in walls for corner in office.archicad.elements[guid].corners):
+        assert area["xMin"] < one["x"] < area["xMax"]
+        assert area["yMin"] < one["y"] < area["yMax"]
+    assert office.archicad.selection == ()
+
+
+def test_the_3d_window_looks_at_the_elements_from_above_and_from_the_same_side(office):
+    office.archicad.window = "3DModel"
+    shown(office, of_kind(office, 0, 1, 2))
+    camera = office.archicad.drawn_camera
+    place, target = camera["cameraPosition"], camera["targetPosition"]
+    across = math.dist((place["x"], place["y"]), (target["x"], target["y"]))
+    assert math.degrees(math.atan2(place["z"] - target["z"], across)) == pytest.approx(30)
+    assert place["x"] < target["x"]
+    assert place["y"] == pytest.approx(target["y"])
+    assert office.archicad.selection == ()
+
+
+def test_the_person_gets_their_own_view_back(office):
+    office.archicad.window = "3DModel"
+    shown(office, of_kind(office, 0, 1, 2))
+    shown(office, of_kind(office, 2))
+    assert office.archicad.drawn_camera["cameraPosition"] != PERSONS_CAMERA["cameraPosition"]
+    office.workspace.result("show", {"mode": "clear"})
+    assert office.archicad.drawn_camera["cameraPosition"] == PERSONS_CAMERA["cameraPosition"]
+
+
+def test_a_person_who_moved_meanwhile_stays_where_they_are(office):
+    office.archicad.window = "3DModel"
+    shown(office, of_kind(office, 0, 1, 2))
+    elsewhere = {**PERSONS_CAMERA, "cameraPosition": {"x": 1.0, "y": 2.0, "z": 3.0}}
+    office.archicad.camera = office.archicad.drawn_camera = dict(elsewhere)
+    office.workspace.result("show", {"mode": "clear"})
+    assert office.archicad.drawn_camera == elsewhere
+
+
+def test_a_view_that_has_the_elements_in_it_does_not_move(office):
+    office.archicad.window = "3DModel"
+    shown(office, of_kind(office, 0, 1, 2))
+    before = dict(office.archicad.camera)
+    shown(office, of_kind(office, 0, 1, 2))
+    assert office.archicad.camera == before
+
+
+def test_an_axonometry_stays_one(office):
+    office.archicad.window, office.archicad.is_perspective = "3DModel", False
+    assert shown(office, of_kind(office, 2)) == (2, "3d", True)
+    assert not office.archicad.is_perspective
+
+
+def test_one_door_is_shown_on_the_plan_where_no_wall_hides_it(office):
+    office.archicad.window = "3DModel"
+    door = of_kind(office, 2, kind="Door", count=1)
+    assert shown(office, door) == (1, "plan", True)
+    assert view(office) == ("FloorPlan", 2)
+    office.archicad.window = "3DModel"
+    assert shown(office, door, window="3d") == (1, "3d", True)

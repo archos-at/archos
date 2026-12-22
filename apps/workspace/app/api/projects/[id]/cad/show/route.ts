@@ -1,6 +1,6 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { showInModel } from '@/lib/cad/show-service'
-import { cadShowRequestSchema } from '@/lib/cad/wire'
+import { cadShowRequestSchema } from '@/lib/cad/show-wire'
 import { CAD_CALL_LIMIT } from '@/lib/limits/catalog'
 
 export const POST = apiRoute<{ id: string }>(

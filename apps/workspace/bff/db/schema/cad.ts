@@ -10,11 +10,11 @@ import type {
   CadLeftOut,
   CadOutdatedZone,
   CadSelection,
-  CadShowInput,
   CadStoredState,
   CadWaiting,
   CadWorkDone,
 } from '@/lib/cad/wire'
+import type { CadShowInput } from '@/lib/cad/show-wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
 import type { CadStateFrame, CadStateList, CadStateOccasion } from '@/lib/cad/states/piece'
 import { projects } from './projects'

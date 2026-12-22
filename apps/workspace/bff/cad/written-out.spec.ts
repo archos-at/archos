@@ -116,3 +116,30 @@ describe('a line that cannot be meant', () => {
     expect(parsed({})).toBe(false)
   })
 })
+
+describe('a difference', () => {
+  const HEIGHT = 'General_Height'
+  const HIGHER = { property: HEIGHT, add: 0.05, types: ['Door'] }
+  const tall = (at: number, height: unknown) => ({ guid: guidAt(at), type: 'Door', elementId: `T_${at}`, story: 1, values: { [HEIGHT]: height } })
+
+  it('is added to what each element has, and asks for no other column', async () => {
+    const readRows = vi.fn(page([tall(1, 2.05), tall(2, 2.34)]))
+    const { properties } = await writtenOut(given({ sets: [HIGHER] }), readRows)
+    expect(properties.map(({ value }) => value)).toEqual([2.1, 2.39])
+    expect(readRows).toHaveBeenCalledWith(expect.objectContaining({ types: ['Door'], columns: [HEIGHT] }))
+  })
+
+  it('names the elements that have no number, unless they are left out', async () => {
+    const rows = page([tall(1, 2.05), tall(2, null)])
+    await expect(writtenOut(given({ sets: [HIGHER] }), rows)).rejects.toThrow('1 of 2 elements have no number in General_Height: T_2')
+    const leftOut = [{ guid: guidAt(2), what: 'T_2', why: 'ohne Höhe' }]
+    expect((await writtenOut(given({ sets: [HIGHER], leftOut }), rows)).properties).toHaveLength(1)
+  })
+
+  it('stands instead of a value, never beside one', () => {
+    const parsed = (one: object) => cadChangeProposalSchema.safeParse({ title: 'x', sets: [one] }).success
+    expect(parsed(HIGHER)).toBe(true)
+    expect(parsed({ ...HIGHER, value: 2 })).toBe(false)
+    expect(parsed({ property: HEIGHT, types: ['Door'] })).toBe(false)
+  })
+})

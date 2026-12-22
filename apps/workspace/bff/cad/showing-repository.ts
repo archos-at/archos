@@ -5,7 +5,7 @@ import { cadShowings, type CadShowing } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { CadOwner } from './live'
 import type { CadPlan } from './picture'
-import type { CadShowInput } from './wire'
+import type { CadShowInput } from './show-wire'
 
 const KEPT_MS = 30 * 24 * 60 * 60_000
 

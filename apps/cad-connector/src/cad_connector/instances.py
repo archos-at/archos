@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort
 from cad_connector.attribute_names import SETTABLE, AttributeList, read_attributes, with_attributes
+from cad_connector.camera import PersonsCamera
 from cad_connector.composite_builds import CompositeBuild
 from cad_connector.model_copy import ModelCopy
 from cad_connector.property_catalogue import PropertyCatalogue, read_catalogue
@@ -98,6 +99,7 @@ class Instance:
     build_caches: dict[str, Cached[CompositeBuild]] = field(default_factory=dict)
     previews: SeenPreviews = field(default_factory=SeenPreviews)
     copy: ModelCopy | None = None
+    camera: PersonsCamera = field(default_factory=PersonsCamera)
     catalogue_reading: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property

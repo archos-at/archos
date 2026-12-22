@@ -38,7 +38,7 @@ export const UNLICENSED_MESSAGE =
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const guid = z.guid()
-const ifcGlobalId = z.string().regex(/^[0-9A-Za-z_$]{22}$/)
+export const ifcGlobalId = z.string().regex(/^[0-9A-Za-z_$]{22}$/)
 export const projectKey = z.string().regex(/^[0-9a-f]{64}$/)
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()])
 export const cadSettableSchema = z.union([z.string().max(4000), z.number(), z.boolean(), z.array(z.string().max(400)).max(100)])
@@ -133,7 +133,7 @@ export const cadWalkSchema = z.strictObject({
   direction: z.enum(['clockwise', 'counterclockwise']).default('clockwise'),
 }).refine((walk) => (walk.startRoom === undefined) !== (walk.startAt === undefined), 'Give either `startRoom` or `startAt`.')
 
-const elementsChosen = {
+export const elementsChosen = {
   types: z.array(text(60)).max(30).optional().describe('Archicad element types, e.g. Wall, Door, Window, Zone, Slab.'),
   stories: z.array(z.number().int()).max(100).optional().describe('Story indexes from `view: overview`: 0 is the ground floor, 2 the second floor above it.'),
   selected: z.boolean().optional().describe('Only what the person has selected in Archicad now.'),
@@ -231,11 +231,12 @@ export const cadSetSchema = z
   .strictObject({
     property: column,
     value: cadSettableSchema.optional(),
+    add: z.number().optional().describe('Instead of `value`: what each element gets on top of its own number, negative for less. 5 cm higher is `General_Height` with 0.05. The elements keep their differences.'),
     useDefault: z.literal(true).optional().describe('Instead of `value`: gives the property back to its formula or default.'),
     ...elementsChosen,
   })
-  .refine((one) => (one.value === undefined) === (one.useDefault === true), 'Give either `value` or `useDefault: true`.')
-  .refine(({ property: _property, value: _value, useDefault: _useDefault, ...chosen }) => Object.values(chosen).some((one) => one !== undefined), 'Say which elements: `types`, `stories`, `where`, `guids` or `selected`.')
+  .refine((one) => [one.value, one.add, one.useDefault].filter((given) => given !== undefined).length === 1, 'Give one of `value`, `add` and `useDefault: true`.')
+  .refine(({ property: _property, value: _value, add: _add, useDefault: _useDefault, ...chosen }) => Object.values(chosen).some((one) => one !== undefined), 'Say which elements: `types`, `stories`, `where`, `guids` or `selected`.')
 export type CadSet = z.infer<typeof cadSetSchema>
 
 export const cadNumberingSchema = z
@@ -256,7 +257,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(cadSetSchema)
     .max(20)
     .default([])
-    .describe(`One value for every element that matches, without reading or listing them first. ${EVERY_MODEL_HAS} A new composite leaves out elements built unlike the others, such as shaft or parapet walls, and the answer names them.`),
+    .describe(`One value, or the same difference with \`add\`, for every element that matches, without reading or listing them first. ${EVERY_MODEL_HAS} A new composite leaves out elements built unlike the others, such as shaft or parapet walls, and the answer names them.`),
   takenIn: text(200)
     .optional()
     .describe('Takes in elements built unlike the others, because the person asked for them by name: the words of their message that name them, copied, such as "including the lift shaft". "All" and "the facade" name none.'),
@@ -286,27 +287,6 @@ export const cadApplyRequestSchema = z.strictObject({
     .describe('Archicad GUIDs of previewed elements the person takes out. The rest is applied exactly as previewed.'),
 })
 export type CadApplyRequest = z.infer<typeof cadApplyRequestSchema>
-
-export const cadShowInputSchema = z.strictObject({
-  mode: z.enum(['highlight', 'select', 'clear']).default('highlight'),
-  groups: z
-    .array(
-      z.strictObject({
-        color: z.string().regex(/^#[0-9a-f]{6}$/i).default('#d92d20'),
-        guids: z.array(guid).max(2000).default([]),
-        ifcGlobalIds: z.array(ifcGlobalId).max(2000).default([]),
-      })
-    )
-    .max(8)
-    .default([])
-    .describe('Elements by colour. `highlight` paints them and dims the rest, `select` selects them all, `clear` needs none.'),
-  zoom: z.boolean().default(true),
-  window: z
-    .enum(['current', 'plan', '3d'])
-    .optional()
-    .describe('Where to show them: `current` (default) the window the person looks at, `plan` the floor plan of their story, `3d` the 3D window.'),
-})
-export type CadShowInput = z.infer<typeof cadShowInputSchema>
 
 const valueStatus = z.enum(['own', 'default', 'calculated'])
 const wallSection = z.object({ thickness: z.number(), outerFace: z.number().optional(), innerFace: z.number().optional() })
@@ -578,16 +558,16 @@ export interface CadElements {
   unknownColumns: string[]
 }
 
-const model = { projectKey: projectKey.optional().describe('Which open model, when the project has several open.') }
+export const openModelNamed = { projectKey: projectKey.optional().describe('Which open model, when the project has several open.') }
 
 export const cadReadInputSchema = z.discriminatedUnion('view', [
-  z.strictObject({ view: z.literal('overview'), ...model }),
-  cadElementsInputSchema.extend({ view: z.literal('elements'), ...model }),
-  cadPropertiesInputSchema.extend({ view: z.literal('properties'), ...model }),
-  cadCommandsInputSchema.extend({ view: z.literal('commands'), ...model }),
-  cadCommandInputSchema.extend({ view: z.literal('command'), ...model }),
-  cadCallInputSchema.extend({ view: z.literal('call'), ...model }),
-  cadDrawingInputSchema.extend({ view: z.literal('drawing'), ...model }),
+  z.strictObject({ view: z.literal('overview'), ...openModelNamed }),
+  cadElementsInputSchema.extend({ view: z.literal('elements'), ...openModelNamed }),
+  cadPropertiesInputSchema.extend({ view: z.literal('properties'), ...openModelNamed }),
+  cadCommandsInputSchema.extend({ view: z.literal('commands'), ...openModelNamed }),
+  cadCommandInputSchema.extend({ view: z.literal('command'), ...openModelNamed }),
+  cadCallInputSchema.extend({ view: z.literal('call'), ...openModelNamed }),
+  cadDrawingInputSchema.extend({ view: z.literal('drawing'), ...openModelNamed }),
   z.strictObject({ view: z.enum(['status', 'models']) }),
   z.strictObject({ view: z.literal('states'), modelId: guid.describe('A model from `view: models`.') }),
   z.strictObject({ view: z.literal('change'), changeId: guid.describe('A change from cad-change `act: preview`.') }),
@@ -598,9 +578,4 @@ type CadRead = z.output<typeof cadReadInputSchema>
 export type CadModelRead = Exclude<CadRead, { view: 'status' | 'models' | 'states' | 'change' | 'shown' | 'work' }>
 export type CadReadInput = z.input<typeof cadReadInputSchema>
 
-export const cadChangeRequestSchema = cadChangeProposalSchema.safeExtend(model)
-export const cadShowRequestSchema = cadShowInputSchema.extend({
-  ...model,
-  again: guid.optional().describe('An earlier answer: shows what it showed; `groups` then stay empty.'),
-})
-export type CadShowRequest = z.output<typeof cadShowRequestSchema>
+export const cadChangeRequestSchema = cadChangeProposalSchema.safeExtend(openModelNamed)

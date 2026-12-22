@@ -8,9 +8,12 @@ import { listLiveModels, type LiveModel } from './device-repository'
 import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
 import { findShowing, replaceShowing } from './showing-repository'
-import type { CadShowInput, CadShowRequest, CadShownView } from './wire'
+import { namedElements } from './shown-groups'
+import type { CadShownView } from './wire'
+import type { CadShowInput, CadShowRequest } from './show-wire'
 
 const SHOW_MS = 20_000
+const READ_MS = 20_000
 
 /** What the agent shows during a turn stays with its answer, which can end it or show it again. */
 export async function showInModel(
@@ -23,8 +26,9 @@ export async function showInModel(
   const owner = personOf(session)
   const earlier = again ? await findShowing(owner, projectId, again) : null
   if (again && !earlier) throw new NotFoundError('That answer showed nothing in the model, or it is too long ago.')
-  const input = earlier?.input ?? asked
   const model = await modelOf(owner, projectId, projectKey)
+  const readRows = (chosen: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: chosen, timeoutMs: READ_MS }, signal)
+  const input = earlier?.input ?? { ...asked, groups: await namedElements(asked.groups, readRows) }
   const { plan: drawn, ...answer } = await askToShow(owner, model, input, signal)
   const plan = pictureOf({ plan: drawn })?.plan ?? null
   const elements = typeof answer.shown === 'number' ? answer.shown : 0

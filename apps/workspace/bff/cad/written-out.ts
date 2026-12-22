@@ -1,25 +1,16 @@
-import { UnprocessableError, UpstreamError, type ApiError } from '@/lib/api/errors'
-import { guidKey, guidSet } from './change-selection'
+import { guidKey, guidSet, namesOf } from './change-selection'
+import { everyMatch, refusedLine as refused, type MatchedRows as Rows, type ReadRows } from './matches'
 import { numbered } from './numbering'
 import { COMPOSITE, THICKNESS, unlikeOnes, type Built } from './unlike'
-import { CAD_LIMITS, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadElements, type CadLeftOut, type CadSet } from './wire'
+import { CAD_LIMITS, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadLeftOut, type CadSet } from './wire'
 
 type Values = CadChangeInput['properties']
-type Rows = Pick<CadElements, 'rows' | 'total'>
-type ReadRows = (input: Record<string, unknown>) => Promise<Record<string, unknown>>
 type Given = Pick<CadChangeProposal, 'properties' | 'sets' | 'numbering' | 'leftOut' | 'takenIn'>
 
-const refused = (message: string, reason = 'invalid'): ApiError => new UnprocessableError(`${message} Nothing was changed.`, { reason, changed: 'none' })
-const isPage = (found: Record<string, unknown>): found is Record<string, unknown> & Rows => Array.isArray(found.rows) && typeof found.total === 'number'
 const textOf = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
 const numberOf = (value: unknown): number | null => (typeof value === 'number' ? value : null)
 
-async function matched(readRows: ReadRows, chosen: Record<string, unknown>): Promise<Rows['rows']> {
-  const found = await readRows({ ...chosen, limit: CAD_LIMITS.rows, offset: 0 })
-  if (!isPage(found)) throw new UpstreamError('The CAD program sent elements that could not be read.')
-  if (found.total > found.rows.length) throw refused(`One line reaches at most ${CAD_LIMITS.rows} elements, and ${found.total} match.`)
-  return found.rows
-}
+const matched = (readRows: ReadRows, chosen: Record<string, unknown>) => everyMatch(readRows, chosen, CAD_LIMITS.rows)
 
 function refuseTwice(lines: readonly (readonly [string, Values])[], given: Values): void {
   const key = (one: { guid: string; property: string }) => `${guidKey(one.guid)} ${one.property}`
@@ -37,16 +28,31 @@ const builtOf = ({ guid, type, elementId, values }: Rows['rows'][number]): Built
   guid, type, elementId, composite: textOf(values[COMPOSITE]), thickness: numberOf(values[THICKNESS]),
 })
 
-async function setValues({ property, value, useDefault, ...chosen }: CadSet, given: Given, readRows: ReadRows): Promise<{ values: Values; unlike: CadLeftOut[] }> {
+const TENTHS_OF_A_MILLIMETRE = 1e4
+
+/** Each element's own number and the difference: they stay as different from each other as they were. */
+function sums(rows: Rows['rows'], property: string, add: number): Values {
+  const without = rows.filter(({ values }) => numberOf(values[property]) === null)
+  if (without.length > 0) {
+    throw refused(`${without.length} of ${rows.length} elements have no number in ${property}: ${namesOf(without)}. Leave them out in \`leftOut\`, or name another property.`)
+  }
+  return rows.map(({ guid, values }) => ({
+    guid,
+    property,
+    value: Math.round(((numberOf(values[property]) ?? 0) + add) * TENTHS_OF_A_MILLIMETRE) / TENTHS_OF_A_MILLIMETRE,
+  }))
+}
+
+async function setValues({ property, value, add, useDefault, ...chosen }: CadSet, given: Given, readRows: ReadRows): Promise<{ values: Values; unlike: CadLeftOut[] }> {
   const givesBuild = property === COMPOSITE
   const named = guidSet(given.leftOut.flatMap((one) => one.guid ?? []))
-  const rows = await matched(readRows, givesBuild ? { ...chosen, columns: [COMPOSITE, THICKNESS] } : chosen)
+  const rows = await matched(readRows, { ...chosen, ...(givesBuild ? { columns: [COMPOSITE, THICKNESS] } : add === undefined ? {} : { columns: [property] }) })
   if (rows.length === 0) throw refused(`No element matches the line that sets ${property}.`)
   const apart = givesBuild && !given.takenIn ? unlikeOnes(rows.map(builtOf)) : new Map()
   const kept = rows.filter(({ guid }) => !apart.has(guid) && !named.has(guidKey(guid)))
   if (kept.length === 0) throw refused(`Every element that matches the line that sets ${property} is left out.`)
   return {
-    values: kept.map(({ guid }) => ({ guid, property, ...(useDefault ? { useDefault } : { value }) })),
+    values: add === undefined ? kept.map(({ guid }) => ({ guid, property, ...(useDefault ? { useDefault } : { value }) })) : sums(kept, property, add),
     unlike: rows
       .filter(({ guid }) => apart.has(guid) && !named.has(guidKey(guid)))
       .map(({ guid, elementId, type }) => ({ guid, what: elementId ?? type, unlike: apart.get(guid) })),

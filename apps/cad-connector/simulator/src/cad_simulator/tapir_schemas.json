@@ -1204,6 +1204,56 @@
     ]
    }
   },
+  "Get3DBoundingBoxes": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "boundingBoxes3D": {
+      "$ref": "#/BoundingBoxes3D"
+     },
+     "cancelled": {
+      "$ref": "#/CancelledFlag"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "boundingBoxes3D"
+    ]
+   }
+  },
+  "Get3DCutawayStatus": {
+   "since": 25,
+   "input": null,
+   "output": {
+    "type": "object",
+    "properties": {
+     "cutawayEnabled": {
+      "type": "boolean"
+     },
+     "cuttingPlanesVisible": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "cutawayEnabled",
+     "cuttingPlanesVisible"
+    ]
+   }
+  },
   "Get3DGeometryOfElements": {
    "since": 25,
    "input": {
@@ -1238,6 +1288,34 @@
     "additionalProperties": false,
     "required": [
      "geometries3D"
+    ]
+   }
+  },
+  "Get3DProjectionSettings": {
+   "since": 25,
+   "input": null,
+   "output": {
+    "type": "object",
+    "properties": {
+     "isPersp": {
+      "type": "boolean"
+     },
+     "cameraElementId": {
+      "$ref": "#/ElementId"
+     },
+     "activeCameraSetElementId": {
+      "$ref": "#/ElementId"
+     },
+     "perspective": {
+      "$ref": "#/PerspectiveProjectionParameters"
+     },
+     "axonometric": {
+      "$ref": "#/AxonometricProjectionParameters"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "isPersp"
     ]
    }
   },
@@ -3380,6 +3458,22 @@
     ]
    }
   },
+  "RebuildView": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "regenerate": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "ReleaseElementState": {
    "since": 25,
    "input": {
@@ -3536,6 +3630,57 @@
     ]
    }
   },
+  "Set3DProjectionSettings": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "perspective": {
+      "$ref": "#/PerspectiveProjectionParameters"
+     },
+     "axonometry": {
+      "type": "object",
+      "properties": {
+       "projectionType": {
+        "$ref": "#/AxonometryProjectionType"
+       },
+       "azimuth": {
+        "type": "number"
+       },
+       "transformationMatrix": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 12,
+        "maxItems": 12
+       },
+       "sun": {
+        "$ref": "#/ProjectionSunSettings"
+       }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "required": [
+       "perspective"
+      ]
+     },
+     {
+      "required": [
+       "axonometry"
+      ]
+     }
+    ]
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "SetDetailsOfElements": {
    "since": 25,
    "input": {
@@ -3632,6 +3777,24 @@
     "required": [
      "executionResults"
     ]
+   }
+  },
+  "SetZoom": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "zoomBox": {
+      "$ref": "#/Zoom"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "zoomBox"
+    ]
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
    }
   },
   "UpdateZones": {
@@ -4077,6 +4240,55 @@
     "MEPSystem",
     "OperationProfile",
     "BuildingMaterial"
+   ]
+  },
+  "AxonometricProjectionParameters": {
+   "type": "object",
+   "properties": {
+    "projectionType": {
+     "$ref": "#/AxonometryProjectionType"
+    },
+    "azimuth": {
+     "type": "number"
+    },
+    "transformationMatrix": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 12,
+     "maxItems": 12
+    },
+    "sun": {
+     "$ref": "#/ProjectionSunSettings"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "projectionType",
+    "azimuth",
+    "transformationMatrix",
+    "sun"
+   ]
+  },
+  "AxonometryProjectionType": {
+   "type": "string",
+   "enum": [
+    "YZ",
+    "XZ",
+    "XY",
+    "Frontal",
+    "Monometric",
+    "Isometric",
+    "Dimetric",
+    "Bottom",
+    "FrontalBottom",
+    "MonometricBottom",
+    "IsometricBottom",
+    "DimetricBottom",
+    "Parallel",
+    "Custom",
+    "Unknown"
    ]
   },
   "BatchCommand": {
@@ -4870,10 +5082,71 @@
     }
    ]
   },
+  "BoundingBox3D": {
+   "type": "object",
+   "properties": {
+    "xMin": {
+     "type": "number"
+    },
+    "yMin": {
+     "type": "number"
+    },
+    "zMin": {
+     "type": "number"
+    },
+    "xMax": {
+     "type": "number"
+    },
+    "yMax": {
+     "type": "number"
+    },
+    "zMax": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "xMin",
+    "yMin",
+    "zMin",
+    "xMax",
+    "yMax",
+    "zMax"
+   ]
+  },
+  "BoundingBox3DArrayItem": {
+   "type": "object",
+   "properties": {
+    "boundingBox3D": {
+     "$ref": "#/BoundingBox3D"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "boundingBox3D"
+   ]
+  },
+  "BoundingBox3DOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/BoundingBox3DArrayItem"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
   "BoundingBoxes2D": {
    "type": "array",
    "items": {
     "$ref": "#/BoundingBox2DOrError"
+   }
+  },
+  "BoundingBoxes3D": {
+   "type": "array",
+   "items": {
+    "$ref": "#/BoundingBox3DOrError"
    }
   },
   "CancelledFlag": {
@@ -12023,6 +12296,45 @@
     "overridden"
    ]
   },
+  "PerspectiveProjectionParameters": {
+   "type": "object",
+   "properties": {
+    "cameraPosition": {
+     "$ref": "#/Coordinate3D"
+    },
+    "targetPosition": {
+     "$ref": "#/Coordinate3D"
+    },
+    "distance": {
+     "type": "number"
+    },
+    "azimuth": {
+     "type": "number"
+    },
+    "viewCone": {
+     "type": "number"
+    },
+    "rollAngle": {
+     "type": "number"
+    },
+    "isTwoPointPersp": {
+     "type": "boolean"
+    },
+    "sun": {
+     "$ref": "#/ProjectionSunSettings"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "cameraPosition",
+    "targetPosition",
+    "distance",
+    "azimuth",
+    "viewCone",
+    "rollAngle",
+    "isTwoPointPersp"
+   ]
+  },
   "PictureAnchorPoint": {
    "type": "string",
    "enum": [
@@ -12276,6 +12588,58 @@
     "altitude",
     "north"
    ]
+  },
+  "ProjectionSunSettings": {
+   "type": "object",
+   "properties": {
+    "sunPositionOption": {
+     "type": "string",
+     "enum": [
+      "Angles",
+      "DateAndTime"
+     ]
+    },
+    "sunAzimuth": {
+     "type": "number"
+    },
+    "sunAltitude": {
+     "type": "number"
+    },
+    "year": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9999
+    },
+    "month": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 12
+    },
+    "day": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 31
+    },
+    "hour": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 23
+    },
+    "minute": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 59
+    },
+    "second": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 59
+    },
+    "summerTime": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
   },
   "PropertyCollectionType": {
    "type": "string",

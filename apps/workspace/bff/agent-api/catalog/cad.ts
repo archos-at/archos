@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema, cadShowRequestSchema } from '@/lib/cad/wire'
+import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema } from '@/lib/cad/wire'
+import { cadShowRequestSchema } from '@/lib/cad/show-wire'
 import { cadCopiesDeleteSchema, cadLinkSchema, cadModelLinkSchema, cadSharingSchema } from '@/lib/cad/link-wire'
 import type { AgentOperation, ProposalEnd } from '../operation'
 import type { OperationResult } from '../dispatch'
@@ -56,7 +57,7 @@ export const cadOperations = [
     description:
       'Works out a change and writes nothing: Archicad runs it and rolls it back. The person then sees a card with the picture, every value ' +
       'before and after and the button to apply it; only a preview made or shown again in this answer has one. So this one call is all a change takes: ' +
-      'never say that it is done. `sets` gives one value to all that match, `numbering` numbers them, `properties` sets values one by ' +
+      'never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by ' +
       'one, `steps` runs other commands. A new construction element names its favorite or its build-up (composite, profile, or building material with ' +
       'its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. Rooms beside a wall ' +
       'that changes are updated with it. No values in the answer means there was nothing to change.',
@@ -71,6 +72,13 @@ export const cadOperations = [
           title: '{count} exterior walls on the second floor get EW 38',
           reason: 'All walls the model places outside on this story.',
           sets: [{ property: 'Construction_CompositeName', value: 'EW 38', types: ['Wall'], stories: [2], where: [{ property: 'Category_Position', operator: 'eq', value: 'Exterior' }] }],
+        },
+      },
+      {
+        params: { id: EXAMPLE_PROJECT },
+        body: {
+          title: '{count} doors get 5 cm higher',
+          sets: [{ property: 'General_Height', add: 0.05, types: ['Door'] }],
         },
       },
       {
@@ -179,13 +187,15 @@ export const cadOperations = [
     summary: 'Highlight or select elements in the person’s Archicad',
     description:
       'Shows the person what you mean, in their own Archicad: `highlight` paints groups of elements in a colour each and dims the ' +
-      'rest, `select` selects them, `clear` ends a highlight. Elements by GUID or IFC GlobalId. It stays in the window the person looks at, plan or 3D; name a `window` only when they ask for ' +
+      'rest, `select` selects them, `clear` ends a highlight. One call is enough: name the elements by type, story, condition or selection, and read none ' +
+      'before; the answer says how many. It stays in the window the person looks at, plan or 3D; name a `window` only when they ask for ' +
       'one. The model is not changed. Do it whenever ' +
       'your answer is about particular elements, instead of listing them.',
     method: 'POST',
     path: '/api/projects/[id]/cad/show',
     params,
     body: cadShowRequestSchema,
+    examples: [{ params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Door'] }] } }],
     readOnly: true,
     load: () => import('@/app/api/projects/[id]/cad/show/route'),
   },

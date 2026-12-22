@@ -65,6 +65,17 @@ class WallTool:
     height: float = 2.75
 
 
+PERSONS_CAMERA = {
+    "cameraPosition": {"x": 60.0, "y": 5.0, "z": 2.0},
+    "targetPosition": {"x": 80.0, "y": 5.0, "z": 2.0},
+    "distance": 20.0,
+    "azimuth": 180.0,
+    "viewCone": 60.0,
+    "rollAngle": 0.0,
+    "isTwoPointPersp": False,
+}
+
+
 @dataclass
 class Archicad:
     version: int = LAST_VERSION
@@ -89,6 +100,10 @@ class Archicad:
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     restless: set[str] = field(default_factory=set)
     zoomed_to: tuple[str, ...] = ()
+    plan_area: dict[str, float] | None = None
+    camera: dict[str, Any] = field(default_factory=lambda: dict(PERSONS_CAMERA))
+    drawn_camera: dict[str, Any] = field(default_factory=lambda: dict(PERSONS_CAMERA))
+    is_perspective: bool = True
     checks_schemas: bool = True
     demo_mode: bool = False
     running: bool = True

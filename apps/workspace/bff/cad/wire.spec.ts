@@ -12,10 +12,10 @@ import {
   cadReadInputSchema,
   cadRehearsalSchema,
   cadResultSchema,
-  cadShowInputSchema,
   cadSyncSchema,
   fromMachine,
 } from './wire'
+import { cadShowInputSchema } from './show-wire'
 import { cadPiece, cadStateFrame } from './states/piece'
 import { hashOf, stateHash } from './states/state-hash'
 import { cadPiecesSchema, cadPiecesWantedSchema, cadStateSchema } from './states/state-wire'

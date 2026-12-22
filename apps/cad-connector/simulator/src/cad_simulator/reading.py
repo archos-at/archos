@@ -205,6 +205,18 @@ def _box(archicad: Archicad, guid: str) -> dict:
     return {"boundingBox2D": {"xMin": min(across), "xMax": max(across), "yMin": min(up), "yMax": max(up)}}
 
 
+def solid_boxes(archicad: Archicad, given: dict) -> dict:
+    return {"boundingBoxes3D": [_solid_box(archicad, guid) for guid in given_guids(given["elements"])]}
+
+
+def _solid_box(archicad: Archicad, guid: str) -> dict:
+    flat = _box(archicad, guid)
+    if "boundingBox2D" not in flat:
+        return flat
+    floor = next(one.level for one in STORIES if one.index == archicad.element(guid).story)
+    return {"boundingBox3D": {**flat["boundingBox2D"], "zMin": floor, "zMax": floor + 2.5}}
+
+
 def place_in_wall(archicad: Archicad, opening: Element) -> dict:
     wall = archicad.element(opening.details["ownerElementId"]["guid"])
     begin, end = wall.corners

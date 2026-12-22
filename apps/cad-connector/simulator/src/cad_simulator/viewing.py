@@ -67,6 +67,35 @@ def zoom(archicad: Archicad, given: dict) -> dict:
     return SUCCESS
 
 
+def set_zoom(archicad: Archicad, given: dict) -> dict:
+    if archicad.window == "3DModel":
+        return _failure("The zoom of a 3D window cannot be set.")
+    archicad.plan_area = given["zoomBox"]
+    return SUCCESS
+
+
+def projection(archicad: Archicad, given: dict) -> dict:
+    if not archicad.is_perspective:
+        return {"isPersp": False}
+    return {"isPersp": True, "perspective": dict(archicad.camera)}
+
+
+def set_projection(archicad: Archicad, given: dict) -> dict:
+    """The window goes on showing the former picture until it is rebuilt."""
+    archicad.camera = dict(given["perspective"])
+    archicad.is_perspective = True
+    return SUCCESS
+
+
+def rebuild(archicad: Archicad, given: dict) -> dict:
+    archicad.drawn_camera = dict(archicad.camera)
+    return SUCCESS
+
+
+def cutaway(archicad: Archicad, given: dict) -> dict:
+    return {"cutawayEnabled": bool(archicad.cut_away), "cuttingPlanesVisible": False}
+
+
 def _is_in_window(archicad: Archicad, guid: str) -> bool:
     element = archicad.elements.get(guid)
     if element is None or element.hidden:

@@ -3,10 +3,10 @@ import { cadEventSchema, type CadEvent } from '@/lib/cad/live-events'
 import type {
   CadConnectionView,
   CadErrorCode,
-  CadShowRequest,
   CadShownView,
   CadWorkView,
 } from '@/lib/cad/wire'
+import type { CadShowRequest } from '@/lib/cad/show-wire'
 import type { CadCode } from '@/lib/cad/link-wire'
 import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import { listProjectModels, readModelSharing } from '@/adapters/api/model-states-client'
