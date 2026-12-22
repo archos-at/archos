@@ -20,7 +20,7 @@ import { forgetSideLoads } from './session-server-sync'
 beforeEach(() => {
   forgetSideLoads()
   list.mockReset().mockResolvedValue([])
-  get.mockReset()
+  get.mockReset().mockRejectedValue(new Error('Conversation not found'))
   useChatStore.setState({ currentUserId: 'u1', conversations: [], currentConversation: null, serverSides: {}, linkAsks: {} })
 })
 afterEach(() => {

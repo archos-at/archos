@@ -195,6 +195,7 @@ export const createSessionServerSyncSlice: StateCreator<
     set({ linkAsks: { ...get().linkAsks, [id]: ask } }, false, 'linkSettled')
 
   const lookUpLink = async (projectId: string | undefined, id: string, ask: LinkAsk): Promise<void> => {
+    if (wasMintedHere(id) && !isConversationOnServer(id)) return settleLink(id, { at: ask.at, unanswered: true })
     const conversationsClient = await getConversationsClient()
     const row = await conversationsClient.get(id).catch(() => null)
     if (get().linkAsks[id] !== ask) return
