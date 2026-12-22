@@ -11,7 +11,13 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatCount } from '@/lib/format'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack } from '../hooks/use-take-back'
-import { decisionOf, type ChangeOnCard, type Conflict } from '../lib/change-decision'
+import type { CadChangeRow } from '@/lib/cad/wire'
+import {
+  decisionOf,
+  replacesFormula,
+  type ChangeOnCard,
+  type Conflict,
+} from '../lib/change-decision'
 import { summarize } from '../lib/change-table'
 
 const NAMED_CONFLICTS = 4
@@ -42,6 +48,7 @@ export function AppliedReport({
           {t('change.alsoChanged', { count: also, shown: formatCount(also, locale) })}
         </FactLine>
       )}
+      <OutdatedZones change={change} />
       {revertible && onChanged ? (
         <TakeBackButton change={change} onChanged={onChanged} />
       ) : (
@@ -51,7 +58,42 @@ export function AppliedReport({
   )
 }
 
-/** How many values were read back from the model after the change. */
+/** What a person should know before pressing the button. */
+export function BeforeApplying({
+  change,
+  rows,
+}: {
+  change: ChangeOnCard
+  rows: readonly CadChangeRow[]
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { rehearsed } = decisionOf(change)
+  const formulas = rows.filter(replacesFormula).length
+  return (
+    <div className="flex flex-col gap-1.5 empty:hidden">
+      {formulas > 0 && (
+        <FactLine icon={AlertTriangle} tone="warning" testId="cad-replaces-formula">
+          {t('change.replacesFormula', { count: formulas })}
+        </FactLine>
+      )}
+      <OutdatedZones change={change} />
+      {!rehearsed && (
+        <p className="text-meta text-muted-foreground">{t('change.notRehearsed')}</p>
+      )}
+    </div>
+  )
+}
+
+function OutdatedZones({ change }: { change: ChangeOnCard }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { outdatedZones } = decisionOf(change)
+  return outdatedZones > 0 ? (
+    <FactLine icon={AlertTriangle} tone="warning" testId="cad-outdated-zones">
+      {t('change.outdatedZones', { count: outdatedZones })}
+    </FactLine>
+  ) : null
+}
+
 export function Measured({ change }: { change: ChangeOnCard }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
@@ -170,7 +212,7 @@ export function ConflictList({
             {conflict.field && seen !== now && (
               <span className="text-muted-foreground">
                 {': '}
-                {t('change.conflict', { field: conflict.field, seen, now })}
+                {t('change.conflict', { field: words.field(conflict.field), seen, now })}
               </span>
             )}
           </li>

@@ -232,6 +232,27 @@ describe('the decision about a change', () => {
     expect(screen.getByText(/„Schritt X“/)).toBeTruthy()
   })
 
+  it('says before the button what a value overwrites, and that nothing was rehearsed', () => {
+    const calculated = rows(2).map((row) => ({ ...row, beforeCalculated: true }))
+    draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{}] })} />)
+    expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
+    expect(screen.getByTestId('cad-outdated-zones').textContent).toMatch(/1 Raum/)
+    expect(screen.getByText('Archicad konnte diese Änderung nicht vorab proben.')).toBeTruthy()
+  })
+
+  it('does not offer to show a layout, which has no place in the model', () => {
+    const layout = { ...rows(1)[0], type: 'Layout', field: 'layoutName' }
+    draw(<Opened change={change({ changes: [layout] })} />)
+    expect(screen.getByTestId('cad-change-groups').textContent).toContain('Name des Layouts')
+    expect(screen.queryByRole('button', { name: 'Im Modell zeigen' })).toBeNull()
+  })
+
+  it('names what changes in a drawing in the words of the office', () => {
+    const label = { ...rows(1)[0], type: 'Label', field: 'labelText' }
+    draw(<Opened change={change({ changes: [label] })} />)
+    expect(screen.getByTestId('cad-change-groups').textContent).toContain('Beschriftung1 Etikett')
+  })
+
   it('takes an applied change back with one press', async () => {
     const applied = change({ status: 'applied', revertible: true })
     const revert = vi.fn<CadClient['revert']>(() => Promise.resolve(applied))

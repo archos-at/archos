@@ -253,6 +253,7 @@ function GroupLine({
   const Icon = ACTION_ICON[group.action]
   const removes = group.action === 'delete'
   const verb = t(`table.${group.action === 'set' ? 'modify' : group.action}`)
+  const name = group.field ? words.field(group.field) : verb
   return (
     <div
       role="presentation"
@@ -263,7 +264,7 @@ function GroupLine({
         <Tick
           rows={group.rows}
           selection={selection}
-          label={t('table.takeAll', { name: group.field ?? verb })}
+          label={t('table.takeAll', { name })}
           className="mr-1.5 mb-0.5"
         />
       )}
@@ -271,7 +272,7 @@ function GroupLine({
         className={cn('mb-0.5 size-3.5 shrink-0', removes ? 'text-error' : 'text-muted-foreground')}
         aria-hidden
       />
-      <span className="text-name text-foreground truncate">{group.field ?? verb}</span>
+      <span className="text-name text-foreground truncate">{name}</span>
       <span className="text-meta text-muted-foreground ml-auto shrink-0 pb-0.5 pl-2 tabular-nums">
         {words.count(typeOfGroup(group), group.rows.length)}
       </span>

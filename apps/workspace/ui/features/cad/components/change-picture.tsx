@@ -70,7 +70,7 @@ function Stories({
         const { elements } = summarize(rows.filter((row) => row.story === story))
         return (
           <Button
-            key={story}
+            key={index}
             type="button"
             variant={index === chosen ? 'secondary' : 'ghost'}
             size="sm"
@@ -78,7 +78,7 @@ function Stories({
             onClick={() => onChoose(index)}
             data-attr="cad-plan-story"
           >
-            {storyName ?? t('table.story', { index: story })}
+            {storyName ?? t('table.story', { index: story ?? 0 })}
             <span className="tabular-nums">{formatCount(elements, locale)}</span>
           </Button>
         )
@@ -158,7 +158,7 @@ function ChangePlan({
   return (
     <StoryPlan
         plan={plan}
-        label={t('plan.label', { story: plan.storyName ?? t('table.story', { index: plan.story }) })}
+        label={words.plan(plan)}
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}
         confirmed={confirmed}

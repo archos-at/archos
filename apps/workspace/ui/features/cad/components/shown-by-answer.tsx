@@ -6,6 +6,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatCount } from '@/lib/format'
 import { problemOf, type CadProblem } from '../lib/client'
 import { useCadClient } from '../hooks/client-context'
+import { useElementWords } from '../hooks/use-element-words'
 import { useShownStore } from '../hooks/shown-element'
 import { useCadEvents } from '../hooks/use-cad-events'
 import { useLiveResource } from '../hooks/use-live-resource'
@@ -20,6 +21,7 @@ type ShownWithPlan = CadShownView & { plan?: Plan | null }
 export function ShownByAnswer({ projectId, answerId }: { projectId: string; answerId: string }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
+  const words = useElementWords()
   const client = useCadClient()
   const { data, problem: unread, reload, replace } = useLiveResource(`${projectId}:${answerId}`, (signal) =>
     client.shown(projectId, answerId, signal)
@@ -69,7 +71,7 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
     <div className="flex max-w-[26rem] min-w-0 flex-col gap-2">
       <StoryPlan
         plan={plan}
-        label={t('plan.label', { story: plan.storyName ?? t('table.story', { index: plan.story }) })}
+        label={words.plan(plan)}
         toneOf={({ role }) => (role === 'context' ? null : 'changes')}
       />
       {toggleButton}

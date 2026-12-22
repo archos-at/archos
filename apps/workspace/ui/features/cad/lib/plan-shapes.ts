@@ -12,7 +12,7 @@ export interface PlanShape {
 }
 
 export interface StoryPlan {
-  story: number
+  story: number | null
   storyName: string | null
   shapes: readonly PlanShape[]
 }

@@ -28,7 +28,21 @@ export const cad: typeof en.cad = {
   header: {
     file: 'IFC im Projekt ablegen',
   },
+  fields: {
+    labelText: 'Beschriftung',
+    labelFavorite: 'Favorit der Beschriftung',
+    labelPosition: 'Lage der Beschriftung',
+    labelStyle: 'Schrift der Beschriftung',
+    labelLayer: 'Ebene der Beschriftung',
+    dimensionText: 'Maßtext',
+    dimensionChain: 'Maßkette',
+    layoutName: 'Name des Layouts',
+    layoutNumber: 'Nummer des Layouts',
+  },
   types: {
+    Label: 'Etikett',
+    Dimension: 'Bemaßung',
+    Layout: 'Layout',
     Wall: 'Wand',
     Column: 'Stütze',
     Beam: 'Unterzug',
@@ -49,6 +63,9 @@ export const cad: typeof en.cad = {
     Opening: 'Öffnung',
   },
   counts: {
+    Label: '{count, plural, one {# Etikett} other {{shown} Etiketten}}',
+    Dimension: '{count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
+    Layout: '{count, plural, one {# Layout} other {{shown} Layouts}}',
     Wall: '{count, plural, one {# Wand} other {{shown} Wände}}',
     Column: '{count, plural, one {# Stütze} other {{shown} Stützen}}',
     Beam: '{count, plural, one {# Unterzug} other {{shown} Unterzüge}}',
@@ -69,6 +86,11 @@ export const cad: typeof en.cad = {
     Opening: '{count, plural, one {# Öffnung} other {{shown} Öffnungen}}',
   },
   change: {
+    replacesFormula:
+      '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
+    outdatedZones:
+      '{count, plural, one {Danach die Fläche von # Raum in Archicad aktualisieren.} other {Danach die Flächen von # Räumen in Archicad aktualisieren.}}',
+    notRehearsed: 'Archicad konnte diese Änderung nicht vorab proben.',
     times: '{count} ×',
     was: 'bisher',
     states: {

@@ -4,14 +4,18 @@ import { useMemo } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
+import type { StoryPlan } from '../lib/plan-shapes'
 import { formatPair, type ValueWords } from '../lib/values'
 
+const KNOWN_FIELDS = new Set(Object.keys(cadCopy.messages.en.fields))
 const KNOWN_TYPES = new Set(Object.keys(cadCopy.messages.en.types))
 
 export interface ElementWords {
   pair: (before: unknown, after: unknown) => { before: string; after: string }
   place: (type: string | null, story: number | null) => string
   count: (type: string | null, count: number) => string
+  field: (name: string) => string
+  plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
 }
 
 export function useElementWords(): ElementWords {
@@ -33,5 +37,10 @@ export function useElementWords(): ElementWords {
         count,
         shown: formatCount(count, locale),
       }),
+    field: (name) => (KNOWN_FIELDS.has(name) ? t(`fields.${name}`) : name),
+    plan: ({ story, storyName }) =>
+      t('plan.label', {
+        story: storyName ?? (story === null ? '' : t('table.story', { index: story })),
+      }).trim(),
   }
 }

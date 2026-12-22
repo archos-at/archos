@@ -84,7 +84,7 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
   if (rows.every(saysNothing))
     return (
       <section>
-        <p className="text-meta text-muted-foreground">{field ?? t('table.modify')}</p>
+        <p className="text-meta text-muted-foreground">{field ? words.field(field) : t('table.modify')}</p>
         <Line {...shared} id={group.key} rows={rows}>
           <span className="tabular-nums">{count}</span>
         </Line>
@@ -98,7 +98,7 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
     <section>
       <p className="flex items-baseline gap-2">
         <span className="text-meta text-muted-foreground min-w-0 flex-1 [overflow-wrap:anywhere]">
-          {field ?? t('table.modify')}
+          {field ? words.field(field) : t('table.modify')}
         </span>
         <span className="text-meta text-muted-foreground shrink-0 tabular-nums">{count}</span>
       </p>

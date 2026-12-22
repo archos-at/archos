@@ -21,7 +21,21 @@ export const cad = {
   header: {
     file: 'File IFC in the project',
   },
+  fields: {
+    labelText: 'Label text',
+    labelFavorite: 'Label favorite',
+    labelPosition: 'Label position',
+    labelStyle: 'Label text style',
+    labelLayer: 'Label layer',
+    dimensionText: 'Dimension text',
+    dimensionChain: 'Dimension chain',
+    layoutName: 'Layout name',
+    layoutNumber: 'Layout number',
+  },
   types: {
+    Label: 'Label',
+    Dimension: 'Dimension',
+    Layout: 'Layout',
     Wall: 'Wall',
     Column: 'Column',
     Beam: 'Beam',
@@ -42,6 +56,9 @@ export const cad = {
     Opening: 'Opening',
   },
   counts: {
+    Label: '{count, plural, one {# label} other {{shown} labels}}',
+    Dimension: '{count, plural, one {# dimension} other {{shown} dimensions}}',
+    Layout: '{count, plural, one {# layout} other {{shown} layouts}}',
     Wall: '{count, plural, one {# wall} other {{shown} walls}}',
     Column: '{count, plural, one {# column} other {{shown} columns}}',
     Beam: '{count, plural, one {# beam} other {{shown} beams}}',
@@ -62,6 +79,11 @@ export const cad = {
     Opening: '{count, plural, one {# opening} other {{shown} openings}}',
   },
   change: {
+    replacesFormula:
+      '{count, plural, one {# value is calculated today and will be fixed.} other {# values are calculated today and will be fixed.}}',
+    outdatedZones:
+      '{count, plural, one {Update the area of # zone in Archicad afterwards.} other {Update the areas of # zones in Archicad afterwards.}}',
+    notRehearsed: 'Archicad could not rehearse this change.',
     times: '{count} ×',
     was: 'was',
     states: {

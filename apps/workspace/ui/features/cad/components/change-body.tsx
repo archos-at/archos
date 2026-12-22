@@ -24,7 +24,7 @@ import { commonType, groupChanges, guidsOf, summarize } from '../lib/change-tabl
 import { ChangeGroups } from './change-groups'
 import { ChangePicture } from './change-picture'
 import { LeftOutList } from './change-reasons'
-import { AppliedReport, ConflictList, ConflictNames, Measured } from './change-report'
+import { AppliedReport, BeforeApplying, ConflictList, ConflictNames, Measured } from './change-report'
 import { ChangeRows } from './change-table'
 import { ShowInModel } from './show-in-model'
 
@@ -74,6 +74,9 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
       <ChangeHeadline change={change} selection={selection} />
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
       {pictured && <ChangePicture change={change} selection={selection} />}
+      {status === 'previewed' && (
+        <BeforeApplying change={change} rows={selection?.kept ?? changes} />
+      )}
       <Outcome change={change} onChanged={onChanged} />
       <NextStep change={change} onAsk={onAsk} />
     </div>
@@ -149,7 +152,9 @@ export function ChangeDetails({
   const also = useMemo(() => groupChanges(alsoChanged), [alsoChanged])
   const kept = selection?.kept ?? changes
   const guids = useMemo(
-    () => guidsOf(kept.filter((row) => status !== 'applied' || row.action !== 'delete')),
+    () => guidsOf(kept.filter(
+          (row) => row.type !== 'Layout' && (status !== 'applied' || row.action !== 'delete')
+        )),
     [kept, status]
   )
   if (changes.length === 0) return null

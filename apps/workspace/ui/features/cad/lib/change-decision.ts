@@ -3,6 +3,13 @@ import type { Composites } from './composites'
 import { sameElement } from './plan-labels'
 import type { StoryPlan } from './plan-shapes'
 
+/** What newer connectors say about a row beside its values. */
+export type RowOnCard = CadChangeRow & {
+  beforeCalculated?: boolean
+  beforeStatus?: 'own' | 'default' | 'calculated'
+  afterStatus?: 'own' | 'default' | 'calculated'
+}
+
 export interface LeftOut {
   guid?: string
   what: string
@@ -33,33 +40,57 @@ export interface ChangeDecision {
   conflicts: Conflict[]
   /** Elements that could not be read back after the change. */
   unconfirmed: string[] | null
+  rehearsed: boolean
+  outdatedZones: number
 }
 
 type OutcomeField = 'alsoChanged' | 'conflicts' | 'unconfirmed'
 
+interface Reached {
+  missed?: readonly { guid: string | null }[]
+  notConfirmed?: readonly { guid: string | null }[]
+  outdatedZones?: readonly unknown[]
+}
+
 /** A change as the card reads it: what a server does not say yet counts as absent. */
 export type ChangeOnCard = Omit<CadChangeView, 'outcome'> &
-  Partial<Omit<ChangeDecision, OutcomeField>> & {
-    outcome: (CadChangeOutcome & Partial<Pick<ChangeDecision, OutcomeField>>) | null
+  Partial<Omit<ChangeDecision, OutcomeField | 'outdatedZones'>> & {
+    picture?: { plan: StoryPlan | null; composites: Composites } | null
+    outdatedZones?: readonly unknown[]
+    outcome: (CadChangeOutcome & Partial<Pick<ChangeDecision, OutcomeField>> & Reached) | null
   }
 
-export const decisionOf = (change: ChangeOnCard): ChangeDecision => ({
-  reason: change.reason ?? null,
-  leftOut: change.leftOut ?? [],
-  leftOutByPerson: change.leftOutByPerson ?? [],
-  revertible: change.revertible ?? false,
-  revertedBy: change.revertedBy ?? null,
-  supersededBy: change.supersededBy ?? null,
-  plan: change.plan && change.plan.shapes.length > 0 ? change.plan : null,
-  plans: (change.plans ?? (change.plan ? [change.plan] : [])).filter(
-    ({ shapes }) => shapes.length > 0
-  ),
-  dismissed: change.dismissed ?? false,
-  composites: change.composites ?? {},
-  alsoChanged: change.outcome?.alsoChanged ?? [],
-  conflicts: change.outcome?.conflicts ?? [],
-  unconfirmed: change.outcome?.unconfirmed ?? null,
-})
+export function decisionOf(change: ChangeOnCard): ChangeDecision {
+  const { outcome, picture } = change
+  const plan = change.plan ?? picture?.plan ?? null
+  return {
+    reason: change.reason ?? null,
+    leftOut: change.leftOut ?? [],
+    leftOutByPerson: change.leftOutByPerson ?? [],
+    revertible: change.revertible ?? false,
+    revertedBy: change.revertedBy ?? null,
+    supersededBy: change.supersededBy ?? null,
+    plans: (change.plans ?? (plan ? [plan] : [])).filter(({ shapes }) => shapes.length > 0),
+    plan,
+    dismissed: change.dismissed ?? false,
+    composites: change.composites ?? picture?.composites ?? {},
+    alsoChanged: outcome?.alsoChanged ?? [],
+    conflicts: outcome?.conflicts ?? [],
+    unconfirmed: outcome?.unconfirmed ?? elementsIn(outcome?.notConfirmed ?? outcome?.missed),
+    rehearsed: change.rehearsed ?? true,
+    outdatedZones: (outcome?.outdatedZones ?? change.outdatedZones ?? []).length,
+  }
+}
+
+function elementsIn(rows: readonly { guid: string | null }[] | undefined): string[] | null {
+  if (!rows || rows.some(({ guid }) => guid === null)) return null
+  return [...new Set(rows.flatMap(({ guid }) => (guid ? [guid] : [])))]
+}
+
+export const replacesFormula = (row: RowOnCard): boolean =>
+  row.beforeStatus
+    ? row.beforeStatus === 'calculated' && row.afterStatus === 'own'
+    : row.beforeCalculated === true
 
 export type Closed = 'superseded' | 'dismissed' | 'withdrawn'
 
@@ -73,7 +104,6 @@ export function closedOf(change: ChangeOnCard): Closed | null {
   return supersededBy !== null ? 'superseded' : dismissed ? 'dismissed' : null
 }
 
-/** An element that does not exist yet has nothing to be taken out by. */
 export const canTakeOut = (row: CadChangeRow): row is CadChangeRow & { guid: string } =>
   row.guid !== null && row.action !== 'create'
 

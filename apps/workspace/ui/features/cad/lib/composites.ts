@@ -21,6 +21,19 @@ export interface LayerChange {
   after: Composite & { name: string }
 }
 
+interface Section {
+  thickness: number
+  outerFace?: number
+}
+type SectionRow = CadChangeRow & { section?: { before?: Section; after?: Section } }
+
+/** Only a reference line inside the wall can be drawn through both cuts. */
+function onItsLine<Wall extends Composite>(wall: Wall, section: Section | undefined): Wall {
+  const face = wall.reference ?? section?.outerFace
+  const inside = face !== undefined && face >= 0 && face <= wall.thickness
+  return { ...wall, reference: inside ? face : null }
+}
+
 const named = (value: unknown, composites: Composites): (Composite & { name: string }) | null =>
   typeof value === 'string' && Object.hasOwn(composites, value)
     ? { ...composites[value], name: value }
@@ -28,7 +41,7 @@ const named = (value: unknown, composites: Composites): (Composite & { name: str
 
 /** The build-up most elements had, and the one they get. Null when the change is not about one build-up. */
 export function layerChange(
-  rows: readonly CadChangeRow[],
+  rows: readonly SectionRow[],
   composites: Composites
 ): LayerChange | null {
   const changed = rows.filter((row) => named(row.after, composites))
@@ -37,7 +50,12 @@ export function layerChange(
   const most = valueSteps(changed)
     ?.reverse()
     .find((step) => named(step.before, composites))
-  return { before: most ? named(most.before, composites) : null, after }
+  const before = most ? named(most.before, composites) : null
+  const from: SectionRow | undefined = most?.rows[0]
+  return {
+    before: before && onItsLine(before, from?.section?.before),
+    after: onItsLine(after, (from ?? changed[0])?.section?.after),
+  }
 }
 
 const THIN = 0.04

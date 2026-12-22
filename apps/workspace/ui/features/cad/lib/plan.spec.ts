@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CadChangeRow } from '@/lib/cad/wire'
+import { decisionOf, replacesFormula, type ChangeOnCard } from './change-decision'
 import { layerChange } from './composites'
 import { anchorsOf, placeLabels, sameElement, wordsAtElements } from './plan-labels'
 import { boxOf, frameOf, joinCorners, type PlanShape, type Point } from './plan-shapes'
@@ -123,9 +124,44 @@ describe('the build-up of a wall', () => {
     expect([change?.before?.name, change?.after.name]).toEqual(['alt', 'neu'])
   })
 
+  it('lays both cuts on the reference line, and on none that lies outside the wall', () => {
+    const section = (before: number) => ({ before: { thickness: 0.3, outerFace: before }, after: { thickness: 0.5, outerFace: 0.2 } })
+    const from = (before: number) =>
+      layerChange([{ ...row({ before: 'alt', after: 'neu' }), section: section(before) }], composites)
+    expect([from(0.1)?.before?.reference, from(0.1)?.after.reference]).toEqual([0.1, 0.2])
+    expect(from(0.9)?.before?.reference).toBeNull()
+  })
+
   it('draws nothing when walls get different build-ups, or none is known', () => {
     const two = [row({ after: 'neu' }), row({ guid: 'b', after: 'alt' })]
     expect(layerChange(two, composites)).toBeNull()
     expect(layerChange([row({ after: 'constructor' })], composites)).toBeNull()
+  })
+})
+
+describe('a change as the server sends it', () => {
+  const view = (over: object) =>
+    ({ id: 'c', status: 'applied', changes: [row({})], outcome: null, ...over }) as unknown as ChangeOnCard
+
+  it('takes the drawing from the picture it came with', () => {
+    const plan = { story: null, storyName: null, shapes: [shape(box(0, 0, 1, 1))] }
+    const decision = decisionOf(view({ picture: { plan, composites: { neu: { thickness: 1, layers: [] } } } }))
+    expect(decision.plans).toEqual([plan])
+    expect(Object.keys(decision.composites)).toEqual(['neu'])
+  })
+
+  it('knows which elements were missed, once each, and says nothing when one is unnamed', () => {
+    const missed = [{ guid: 'a' }, { guid: 'a' }, { guid: 'b' }]
+    expect(decisionOf(view({ outcome: { missed } })).unconfirmed).toEqual(['a', 'b'])
+    expect(decisionOf(view({ outcome: { missed: [{ guid: null }] } })).unconfirmed).toBeNull()
+    expect(decisionOf(view({ outcome: { notConfirmed: [{ guid: 'c' }], missed } })).unconfirmed).toEqual(['c'])
+  })
+
+  it('tells a formula that is overwritten from one that comes back', () => {
+    const calculated = { ...row({}), beforeStatus: 'calculated' as const }
+    expect(replacesFormula({ ...calculated, afterStatus: 'own' })).toBe(true)
+    expect(replacesFormula({ ...calculated, afterStatus: 'default' })).toBe(false)
+    expect(replacesFormula({ ...row({}), beforeCalculated: true })).toBe(true)
+    expect(replacesFormula(row({}))).toBe(false)
   })
 })
