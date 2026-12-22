@@ -59,6 +59,18 @@ def resolve_versioned(files: Sequence[EstateFile], parsed: EstatePath) -> tuple[
     return resolve_in(files, bare), version
 
 
+def limited_to(files: Sequence[EstateFile], path: str) -> EstatePath:
+    folder = parse_estate_path(path, directory=True)
+    if folder.mount is None or not folder.folders or path.strip().endswith("/"):
+        return folder
+    wanted = fold(folder.folder)
+    if any(file.mount == folder.mount and f"{fold(file.row.folder)}/".startswith(f"{wanted}/") for file in files):
+        return folder
+    document = parse_estate_path(path)
+    resolution, _version = resolve_versioned([file for file in files if not file.restricted], document)
+    return document if resolution.file is not None or resolution.question else folder
+
+
 def _which_of(parsed: EstatePath, candidates: Sequence[EstateFile]) -> str:
     shown = sorted(file.path for file in candidates)[:MAX_SUGGESTIONS]
     paths = "\n".join(f"- {path}" for path in shown)
@@ -112,9 +124,13 @@ def glob_files(files: Sequence[EstateFile], pattern: str, path: str | None = Non
     if not wanted:
         return []
     try:
-        root = parse_estate_path(path, directory=True) if path else None
+        root = limited_to(files, path) if path else None
     except PathRefused:
         return []
+    if root is not None and root.leaf is not None:
+        named = resolve_versioned(files, root)[0].file
+        files = [named] if named is not None else []
+        root = parse_estate_path(root.path.rsplit("/", 1)[0], directory=True)
     prefix = fold(root.path) if root is not None and root.mount is not None else ""
     flags = _glob_flags()
     out: list[EstateFile] = []

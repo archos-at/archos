@@ -134,8 +134,7 @@ the producer, so the prefix means nothing, and then renames it.
 - **Qdrant:** run the read-only step-3 Qdrant check. A point still under a
   `piloti/` name belongs to a published document that was indexed before the
   rename: re-index that document, which writes its passages under the new name
-  and deletes the old ones by `document_id`. Do this before the weekly vector
-  reconcile sweep, which deletes passages whose name no row carries.
+  and deletes the old ones by `document_id`.
 - **Verify:** the Job logs `backfill.done` with `after` 0 for both, and the
   Qdrant check shows no `piloti/` point.
 - **Rollback:** reverting the release leaves the renamed rows readable, because
@@ -171,14 +170,6 @@ the producer, so the prefix means nothing, and then renames it.
   both names; the BFF reads only `document_id`. Writers keep both keys until the
   contract. Merge 2b only after 2a has run on that environment: until then, a
   reader that filters on `document_id` misses the points that lack it.
-- **Purge (step 2b):** the BFF sends `documents: [{id, file_name}]` beside
-  `file_ids` (`chunkPurgeBody`). A backend that reads `documents` deletes the
-  points whose `document_id` is the id, and the points stored under the name
-  that carry no `document_id` (an import, a point from before the field), never
-  another document's. The job records and summaries are forgotten for every name
-  a deleted point was stored under. A backend one release old reads `file_ids`.
-  The base corpus, law lookups and the vector reconcile sweep still delete by
-  name: their points have no document row.
 - **Follow-up, not in this phase (owner decision):** `document_metadata` and
   `document_revision_retained` were keyed by `(collection, filename)`, so step 3
   rewrote the namespace in Postgres, `document_metadata`,

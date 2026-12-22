@@ -42,7 +42,7 @@ the browser are skipped and named. A script this breaks breaks for every office.
 
 ## Measured
 
-Memory per run and the pod's limit: Memory per run. For more runs add replicas,
+A run above `CODE_RUNNER_SLOT_MEMORY_MIB` (768 MiB) ends in an error and its slot restarts. For more runs add replicas,
 not slots.
 
 ## The libraries

@@ -6,6 +6,7 @@ import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '@/lib/document
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { TaskRunReviewFilter } from './task-wire'
 import { TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
+import { projects } from '@/lib/db/schema/projects'
 import { documents } from '@/lib/db/schema/documents'
 import { taskDefinitions, taskRuns, type NewTaskDefinition, type NewTaskRun, type TaskDefinition, type TaskRun, type TaskRunStatus } from '@/lib/db/schema/task-model'
 
@@ -203,6 +204,21 @@ export async function touchDefinitionLastRun(definitionId: string, at: Date): Pr
     .where(eq(taskDefinitions.id, definitionId))
 }
 
+export async function ranWhenDelegated(definitionId: string, organizationId: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: taskRuns.id })
+    .from(taskRuns)
+    .where(
+      and(
+        eq(taskRuns.definitionId, definitionId),
+        eq(taskRuns.organizationId, organizationId),
+        eq(taskRuns.trigger, 'delegated'),
+      ),
+    )
+    .limit(1)
+  return rows.length > 0
+}
+
 export async function rearmOneShotsSkippedWhileParked(projectId: string, organizationId: string): Promise<TaskDefinition[]> {
   const db = getDb()
   const skipped = Object.values(SCHEDULE_SKIPPED_BECAUSE)
@@ -218,6 +234,7 @@ export async function rearmOneShotsSkippedWhileParked(projectId: string, organiz
           isNotNull(taskDefinitions.dueAt),
           eq(taskDefinitions.enabled, true),
           sql`${taskDefinitions.nextRunAt} IS NULL`,
+          sql`EXISTS (SELECT 1 FROM ${projects} p WHERE p.id = ${taskDefinitions.projectId} AND p.status = 'active' AND p.deleted_at IS NULL)`,
           sql`EXISTS (SELECT 1 FROM ${taskRuns} r WHERE r.definition_id = ${taskDefinitions.id} AND r.status = 'skipped' AND r.error IN (${sql.join(
             skipped.map((reason) => sql`${reason}`),
             sql`, `

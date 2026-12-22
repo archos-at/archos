@@ -327,13 +327,13 @@ function CrumbDropTarget({
   )
 }
 
-export function useFolderLabels(folder: FolderItem, readOnly = false): { openLabel: string; lockLabel: string | null; title: string } {
+export function useFolderLabels(folder: FolderItem, readOnly = false, where?: string): { openLabel: string; lockLabel: string | null; title: string } {
   const t = useTranslations(filesCopy)
   const ownAccessLabel = useFolderOwnAccessLabel()
   const lockLabel = folder.ownAccess ? ownAccessLabel(folder.ownAccess) : null
   return {
     lockLabel,
-    title: [folder.name, lockLabel, readOnly && t('folders.access.readOnlyHint'), folder.description].filter(Boolean).join(CLAUSE_JOIN),
+    title: [folder.name, where, lockLabel, readOnly && t('folders.access.readOnlyHint'), folder.description].filter(Boolean).join(CLAUSE_JOIN),
     openLabel: lockLabel
       ? t('folders.access.openRestricted', { name: folder.name, access: lockLabel })
       : t('folders.openFolder', { name: folder.name }),
@@ -418,7 +418,7 @@ export function FolderCard({
   where,
 }: FolderTileProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly)
+  const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly, where)
   const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
   const editing = editingProp ?? uncontrolledEditing
   const setEditing = onEditingChange ?? setUncontrolledEditing

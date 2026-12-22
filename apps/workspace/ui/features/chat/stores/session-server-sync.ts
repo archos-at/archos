@@ -1,7 +1,8 @@
 import type { StateCreator } from 'zustand'
+import type { ListedConversation } from '@/adapters/api/conversations-client'
 import type { ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
-import { linkVerdict, serverSideKey } from './server-sides'
+import { linkVerdict, serverSideKey, type LinkAsk } from './server-sides'
 import {
   clearAwaitingServerMessages,
   isAwaitingServerMessages,
@@ -11,11 +12,52 @@ import { mapServerMessagesToChatMessages } from '../lib/server-message-mapper'
 import { askedBeforeTurn, mergeRemoteMessages } from '../lib/remote-message-merge'
 import { updateConversationInList } from '../lib/conversation-updates'
 import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
-import { isConversationOnServer, wasMintedHere, wasOnServerBefore } from '../lib/conversation-on-server'
+import { isConversationOnServer, wasMintedHere, wasOnServerBefore } from '../conversation-on-server'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { isConversationErased } from '../lib/erased-conversations'
 import { CONVERSATION_LIST_PAGE } from '../lib/conversation-list-page'
 import { keepsProvisionalTitle, named } from '../lib/conversation-title'
+
+const mapped = (row: ListedConversation, known: Conversation | undefined, currentUserId: string | null): Conversation => {
+  const locked = row.contentLocked === true
+  const withheldFrom = locked ? known?.withheldFrom : undefined
+  const provisional = !locked && keepsProvisionalTitle(known, row.title)
+  return {
+    id: row.id,
+    userId: currentUserId ?? row.createdBy ?? 'unknown',
+    projectId: row.projectId ?? known?.projectId ?? null,
+    title: locked ? '' : (row.title ?? known?.title ?? ''),
+    ...(provisional && known ? { title: known.title, titleProvisional: true as const } : {}),
+    messages: known && (!locked || withheldFrom) ? known.messages : [],
+    ...(locked ? { contentLocked: true } : {}),
+    ...(withheldFrom ? { withheldFrom } : {}),
+    enabledDataSourceIds: known?.enabledDataSourceIds,
+    createdAt: new Date(row.createdAt as unknown as string),
+    updatedAt: new Date(row.updatedAt as unknown as string),
+    jobId: row.jobId ?? null,
+    temporary: row.temporary === true,
+    startedByAgent: row.startedByAgent === true,
+    shared: row.shared === true,
+    subjectResourceType: locked ? null : row.subjectResourceType === 'document' ? 'document' : (known?.subjectResourceType ?? null),
+    subjectResourceId: locked ? null : (row.subjectResourceId ?? known?.subjectResourceId ?? null),
+  }
+}
+
+const awaitsMessages = (known: Conversation | undefined, next: Conversation): boolean => {
+  if (!known) return !next.contentLocked
+  return (known.contentLocked === true && !next.contentLocked) || next.withheldFrom !== undefined
+}
+
+function withServerRow(
+  conversations: Conversation[],
+  row: ListedConversation,
+  currentUserId: string | null
+): Conversation[] {
+  const known = conversations.find((c) => c.id === row.id)
+  const next = mapped(row, known, currentUserId)
+  if (awaitsMessages(known, next)) markAwaitingServerMessages(next.id)
+  return known ? conversations.map((c) => (c === known ? next : c)) : [...conversations, next]
+}
 
 const listScopeMatcher = (
   projectId: string | undefined,
@@ -74,7 +116,9 @@ export const createSessionServerSyncSlice: StateCreator<
       const serverConvs = listed.filter((c) => !isConversationErased(c.id))
       if (place) {
         const key = serverSideKey(place, projectId)
-        set({ serverSides: { ...get().serverSides, [key]: { ids: serverConvs.map((c) => c.id), since } } }, false, 'serverSides')
+        const partial = listed.length >= CONVERSATION_LIST_PAGE
+        const listing = { ids: serverConvs.map((c) => c.id), since, ...(partial && { partial }) }
+        set({ serverSides: { ...get().serverSides, [key]: listing } }, false, 'serverSides')
       }
 
       const { conversations, currentUserId, currentConversation: openBefore } = get()
@@ -89,46 +133,9 @@ export const createSessionServerSyncSlice: StateCreator<
           openBefore?.id !== c.id &&
           wasOnServerBefore(c.id, requestedAt) &&
           new Date(c.createdAt).getTime() < requestedAt)
-      const merged = conversations.filter((c) => !goneFromServer(c))
+      const kept = conversations.filter((c) => !goneFromServer(c))
 
-      for (const serverConv of serverConvs) {
-        const idx = merged.findIndex((c) => c.id === serverConv.id)
-        const locked = serverConv.contentLocked === true
-        const withheldFrom = locked && idx >= 0 ? merged[idx].withheldFrom : undefined
-        const local: Conversation = {
-          id: serverConv.id,
-          userId: currentUserId ?? serverConv.createdBy ?? 'unknown',
-          projectId: serverConv.projectId ?? (idx >= 0 ? merged[idx].projectId : null) ?? null,
-          title: locked ? '' : (serverConv.title ?? (idx >= 0 ? merged[idx].title : '') ?? ''),
-          ...(!locked && keepsProvisionalTitle(merged[idx], serverConv.title) ? { title: merged[idx].title, titleProvisional: true as const } : {}),
-          messages: idx >= 0 && (!locked || withheldFrom) ? merged[idx].messages : [],
-          ...(locked ? { contentLocked: true } : {}),
-          ...(withheldFrom ? { withheldFrom } : {}),
-          enabledDataSourceIds: idx >= 0 ? merged[idx].enabledDataSourceIds : undefined,
-          createdAt: new Date(serverConv.createdAt as unknown as string),
-          updatedAt: new Date(serverConv.updatedAt as unknown as string),
-          jobId: serverConv.jobId ?? null,
-          temporary: serverConv.temporary === true,
-          shared: serverConv.shared === true,
-          subjectResourceType: locked
-            ? null
-            : serverConv.subjectResourceType === 'document'
-              ? 'document'
-              : ((idx >= 0 ? merged[idx].subjectResourceType : null) ?? null),
-          subjectResourceId: locked
-            ? null
-            : (serverConv.subjectResourceId ??
-              (idx >= 0 ? merged[idx].subjectResourceId : null) ??
-              null),
-        }
-        if (idx >= 0) {
-          if ((merged[idx].contentLocked && !locked) || withheldFrom) markAwaitingServerMessages(local.id)
-          merged[idx] = local
-        } else {
-          if (!locked) markAwaitingServerMessages(local.id)
-          merged.push(local)
-        }
-      }
+      const merged = serverConvs.reduce((all, row) => withServerRow(all, row, currentUserId), kept)
 
       const open = get().currentConversation
       const refreshedOpen = open ? merged.find((c) => c.id === open.id) : undefined
@@ -180,6 +187,21 @@ export const createSessionServerSyncSlice: StateCreator<
 
   const verdictOn = (key: string, id: string) => linkVerdict(get().serverSides[key], get().linkAsks[id], id)
 
+  const settleLink = (id: string, ask: LinkAsk): void =>
+    set({ linkAsks: { ...get().linkAsks, [id]: ask } }, false, 'linkSettled')
+
+  const lookUpLink = async (projectId: string | undefined, id: string, ask: LinkAsk): Promise<void> => {
+    const conversationsClient = await getConversationsClient()
+    const row = await conversationsClient.get(id).catch(() => null)
+    if (get().linkAsks[id] !== ask) return
+    if (!row || isConversationErased(id) || (row.projectId ?? undefined) !== projectId) {
+      return settleLink(id, { at: ask.at, unanswered: true })
+    }
+    const { conversations, currentUserId } = get()
+    set({ conversations: withServerRow(conversations, row, currentUserId) }, false, 'linkedConversation')
+    settleLink(id, { at: ask.at, found: true })
+  }
+
   const askForLink = (projectId: string | undefined, place: 'personal' | 'project', id: string, retried = false): Promise<void> => {
     const key = serverSideKey(place, projectId)
     const earlier = get().linkAsks[id]
@@ -190,6 +212,8 @@ export const createSessionServerSyncSlice: StateCreator<
     const answer = beganBeforeTheAsk ? inFlight.pending : loadSideOnce(projectId, place, id)
     return answer.then(() => {
       if (verdictOn(key, id) !== 'asking') return
+      const listing = get().serverSides[key]
+      if (listing?.partial && listing.since >= ask.at) return lookUpLink(projectId, id, ask)
       const newer = sideLoads.get(key)
       if (newer && !newer.settled) return newer.pending.then(() => askForLink(projectId, place, id, retried))
       if (beganBeforeTheAsk || !retried) return askForLink(projectId, place, id, !beganBeforeTheAsk)

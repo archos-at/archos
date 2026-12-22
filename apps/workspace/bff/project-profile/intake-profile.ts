@@ -273,12 +273,30 @@ function carryOverProvenance<Entry extends ProjectFact | ProjectAssumption>(
   )
 }
 
+function withoutRemovedBuildings(profile: ProjectProfile, buildings: readonly BuildingInstance[]): ProjectProfile {
+  const kept = new Set(buildings.map((building) => building.id))
+  const stays = (key: string): boolean => {
+    const buildingId = key.match(BUILDING_ID_IN_KEY)?.[1]
+    return buildingId === undefined || kept.has(buildingId)
+  }
+  const staying = <T>(entries: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(entries).filter(([key]) => stays(key)))
+  return {
+    facts: staying(profile.facts),
+    goals: staying(profile.goals),
+    unknowns: profile.unknowns.filter(stays),
+    assumptions: staying(profile.assumptions),
+  }
+}
+
 export function mergeIntakeProfile(
   built: ProjectProfile,
-  previous: ProjectProfile | null | undefined,
-  definition: ProjectIntakeDefinition
+  stored: ProjectProfile | null | undefined,
+  definition: ProjectIntakeDefinition,
+  options?: { buildings?: readonly BuildingInstance[] }
 ): ProjectProfile {
-  if (!previous) return built
+  if (!stored) return built
+  const previous = options?.buildings ? withoutRemovedBuildings(stored, options.buildings) : stored
 
   const intakeFactBaseKeys = new Set<string>(['project_name', 'building_name'])
   const intakeGoalBaseKeys = new Set<string>()

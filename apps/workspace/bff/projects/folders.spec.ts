@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildFolderPath,
+  folderPathRefusal,
   normalizeFolderName,
   normalizeFolderPath,
   validateFolderName,
@@ -23,6 +24,16 @@ describe('folder utilities', () => {
     expect(validateFolderName(' . ')).toEqual({ ok: false, error: 'Folder name is required.' })
     expect(validateFolderName('..')).toEqual({ ok: false, error: 'Folder name cannot be . or ...' })
     expect(validateFolderName('CON')).toEqual({ ok: false, error: 'Folder name is reserved.' })
+  })
+
+  it('says why a folder path is refused, by the same rule as one name', () => {
+    const deep = (levels: number) => Array.from({ length: levels }, (_, index) => `d${index}`).join('/')
+    expect(folderPathRefusal('')).toBeNull()
+    expect(folderPathRefusal(deep(12))).toBeNull()
+    expect(folderPathRefusal(deep(13))).toBe('too_deep')
+    expect(folderPathRefusal('Plans/AUX/Fire')).toBe('reserved_name')
+    expect(folderPathRefusal(`Plans/${'x'.repeat(120)}`)).toBeNull()
+    expect(folderPathRefusal(`Plans/${'x'.repeat(121)}`)).toBe('name_too_long')
   })
 
   it('builds stable slash-separated paths from parent path and name', () => {

@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, sql, type SQL } from 'drizzle-orm'
 import { announceIngestFailed, type FailedBy } from '@/lib/analytics/ingest-events'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -8,6 +8,10 @@ import { documentShelf } from '../shelf'
 import { publishShelfChanged } from '../shelf-live'
 import { readingFailureFactsOf, type ReadingFailure } from '../reading-failure'
 import { statusAccepts } from './mutations'
+
+const { status, errorMessage, ingestRetryable } = documents
+
+const ALREADY_WITHOUT_FILE = sql`(${status} = 'failed' AND ${errorMessage} IS NOT DISTINCT FROM 'bytes_missing' AND ${ingestRetryable} IS FALSE)`
 
 const BACKGROUND_JOB = sql`${documents.metadata} ->> 'bffJobId'`
 
@@ -23,7 +27,11 @@ export function markDocumentIngestFailed(
   from?: BackgroundWork,
 ): Promise<boolean> {
   const { category, retryable } = readingFailureFactsOf(reason)
-  return markFailed(documentId, organizationId, { errorMessage: reason, ingestFailureCategory: category, ingestRetryable: retryable }, failedBy, from)
+  return markFailed(documentId, organizationId, { errorMessage: reason, ingestFailureCategory: category, ingestRetryable: retryable }, failedBy, from ? backgroundWorkIs(from) : statusAccepts('fail'))
+}
+
+function backgroundWorkIs(work: BackgroundWork): SQL | undefined {
+  return and(eq(documents.status, 'processing'), sql`${BACKGROUND_JOB} = ${work.backgroundJobId}`)
 }
 
 export function markDocumentWithoutFile(documentId: string, organizationId: string, failedBy: FailedBy): Promise<boolean> {
@@ -32,6 +40,7 @@ export function markDocumentWithoutFile(documentId: string, organizationId: stri
     organizationId,
     { errorMessage: 'bytes_missing', ingestFailureCategory: 'deterministic', ingestRetryable: false },
     failedBy,
+    and(statusAccepts('fail'), sql`NOT ${ALREADY_WITHOUT_FILE}`),
   )
 }
 
@@ -40,7 +49,7 @@ async function markFailed(
   organizationId: string,
   failure: Pick<Document, 'errorMessage' | 'ingestFailureCategory' | 'ingestRetryable'>,
   failedBy: FailedBy,
-  from?: BackgroundWork,
+  where: SQL | undefined,
 ): Promise<boolean> {
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
@@ -51,7 +60,7 @@ async function markFailed(
         and(
           eq(documents.id, documentId),
           eq(documents.organizationId, organizationId),
-          from ? and(eq(documents.status, 'processing'), sql`${BACKGROUND_JOB} = ${from.backgroundJobId}`) : statusAccepts('fail'),
+          where,
         ),
       )
       .returning(),

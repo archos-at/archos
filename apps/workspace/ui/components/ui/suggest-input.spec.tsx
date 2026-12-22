@@ -54,6 +54,23 @@ describe('SuggestInput', () => {
     expect(onPick).toHaveBeenCalledWith(OPTIONS[0], 0)
   })
 
+  it('keeps the active option when a late answer lists it again, and drops it when the answer does not', async () => {
+    const onPick = vi.fn()
+    const onCommit = vi.fn()
+    const { rerender } = render(<Field onPick={onPick} onCommit={onCommit} />)
+    const field = screen.getByRole('combobox')
+    await userEvent.type(field, 'A{ArrowDown}')
+    rerender(<Field onPick={onPick} onCommit={onCommit} options={[OPTIONS[1], { ...OPTIONS[0] }]} />)
+    expect(field).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[1].id)
+    await userEvent.keyboard('{Enter}')
+    expect(onPick).toHaveBeenCalledWith(OPTIONS[0], 1)
+    expect(onCommit).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{ArrowDown}')
+    rerender(<Field onPick={onPick} onCommit={onCommit} options={[OPTIONS[0]]} />)
+    expect(field).not.toHaveAttribute('aria-activedescendant')
+  })
+
   it('closes the list on Escape and keeps the field focused; a press on an option takes it', async () => {
     const onPick = vi.fn()
     render(<Field onPick={onPick} />)

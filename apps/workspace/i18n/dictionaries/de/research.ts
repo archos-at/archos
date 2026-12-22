@@ -288,8 +288,7 @@ export const research: typeof en.research = {
     filterAll: 'Alle',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'Noch keine Deep-Research-Durchläufe',
-    noRunsDescription: 'Deep-Research-Durchläufe aus diesem Projekt erscheinen hier.',
+    startedByAgent: 'Von {productName}',
   },
 
 

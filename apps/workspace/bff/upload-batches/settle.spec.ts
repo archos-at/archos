@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./repository', () => ({
   batchIdsOfDocuments: vi.fn(),
   completeSettledBatches: vi.fn(),
+  latestBatchDocumentAt: vi.fn(),
   reopenCompletedBatches: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn().mockResolvedValue(1) }))
@@ -34,7 +35,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { queueIntakeReadsAfterUpload } from '@/lib/project-intake/trigger'
 import { makeDocument, makeProject } from '@/test-utils/db-fixtures'
-import { batchIdsOfDocuments, completeSettledBatches, reopenCompletedBatches } from './repository'
+import { batchIdsOfDocuments, completeSettledBatches, latestBatchDocumentAt, reopenCompletedBatches } from './repository'
 import { onDocumentsSettled, settleUploadBatches } from './settle'
 import { uploadReportFor } from './upload-report-service'
 
@@ -62,6 +63,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(findProjectInOrg).mockResolvedValue(makeProject({ name: 'Wohnbau Nord' }))
   vi.mocked(completeSettledBatches).mockResolvedValue([])
+  vi.mocked(latestBatchDocumentAt).mockResolvedValue(new Date('2026-10-01T10:00:00Z'))
   vi.mocked(batchIdsOfDocuments).mockResolvedValue([])
 })
 
@@ -104,6 +106,16 @@ describe('settleUploadBatches', () => {
 
     const emitted = vi.mocked(emitInboxItems).mock.calls[0][0]
     expect(emitted.map((item) => item.payload)).toEqual([{}, {}])
+  })
+
+  it('sends no "has been read" when nothing arrived: the uploader saw each file fail', async () => {
+    vi.mocked(completeSettledBatches).mockResolvedValue([batch({ expectedCount: 1, failedCount: 1 })])
+    vi.mocked(latestBatchDocumentAt).mockResolvedValue(null)
+
+    await settleUploadBatches('org-1', ['batch-1'])
+
+    expect(emitInboxItems).not.toHaveBeenCalled()
+    expect(reopenCompletedBatches).not.toHaveBeenCalled()
   })
 
   it('emits nothing when no batch completed (another reader got there first)', async () => {

@@ -24,7 +24,6 @@ from knowledge_layer import stored_pages
 from knowledge_layer.browse import MAX_CONTEXT_LINES
 from knowledge_layer.browse import MAX_MATCH_CHUNKS
 from knowledge_layer.browse import MAX_MATCH_PASSAGES
-from knowledge_layer.browse import fold
 from knowledge_layer.browse import group_matches
 from knowledge_layer.browse import phrase_pattern
 from knowledge_layer.browse import stemmed_pattern
@@ -36,8 +35,12 @@ from .backend import ToolOutput
 from .backend import _page_hit
 from .backend import _render
 from .backend import estate_file
-from .backend import glob_files
 from .backend import pages_label
+from .glob import limited_to
+from .narrowing import FilesByDocument
+from .narrowing import Narrowing
+from .narrowing import narrowing
+from .narrowing import searched_files_of
 from .render import file_licence
 
 logger = logging.getLogger(__name__)
@@ -167,6 +170,18 @@ async def search(
     return result
 
 
+def _asked_query(pattern: str, path: str | None, mode: str, stemmed: bool, context: int) -> tuple[Query, int] | str:
+    try:
+        lines = max(0, min(int(context or 0), MAX_CONTEXT_LINES))
+        query = compile_query(pattern, mode, stemmed)
+        parse_estate_path(path, directory=True)
+    except (GrepRefused, PathRefused) as refusal:
+        return str(refusal)
+    except TypeError, ValueError:
+        return f"`context` is a number of lines from 0 to {MAX_CONTEXT_LINES}."
+    return query, lines
+
+
 async def _search(
     backend: Any,
     pattern: str,
@@ -182,33 +197,30 @@ async def _search(
 ) -> ToolOutput:
     if output_mode not in OUTPUT_MODES:
         return ToolOutput('`output_mode` is "files_with_matches", "content" or "count".', status="error")
-    try:
-        context_lines = max(0, min(int(context or 0), MAX_CONTEXT_LINES))
-        query = compile_query(pattern, mode, stemmed)
-        parsed = parse_estate_path(path, directory=True) if path and path.strip() not in ("", "/") else None
-    except (GrepRefused, PathRefused) as refusal:
-        return ToolOutput(str(refusal), status="error")
-    except TypeError, ValueError:
-        return ToolOutput(f"`context` is a number of lines from 0 to {MAX_CONTEXT_LINES}.", status="error")
+    asked = _asked_query(pattern, path, mode, stemmed, context)
+    if isinstance(asked, str):
+        return ToolOutput(asked, status="error")
+    query, context_lines = asked
+    listable = await backend.listable_files()
+    parsed = limited_to(listable, path) if path and path.strip() not in ("", "/") else None
     if parsed is not None and parsed.mount is None:
         return ToolOutput(f'No place "{parsed.path}". `ls("/")` lists the places there are.', status="error")
-    listable = await backend.listable_files()
     searchable = listable + [file for file in await _restricted_files(backend) if file not in listable]
-    versioned = await _versioned_search(backend, searchable, parsed, query, output_mode, max_count, context_lines)
+    versioned = await _versioned_search(backend, listable, parsed, query, output_mode, max_count, context_lines)
     if versioned is not None:
         return versioned
-    narrowed, refusal = _narrowing(searchable, listable, parsed, glob)
+    narrowed, refusal = narrowing(searchable, listable, parsed, glob)
     if refusal:
         return ToolOutput(refusal, status="error")
     entries = scope_entries(backend.entries(), parsed)
     if narrowed is not None:
-        entries = [entry for entry in entries if entry.collection in narrowed]
+        entries = [entry for entry in entries if entry.collection in narrowed.files]
     where = parsed.path.rstrip("/") if parsed is not None else "every place"
-    searched_files = _searched(listable, parsed, narrowed)
+    searched_files = searched_files_of(listable, parsed, narrowed)
     outcome.searched = len(searched_files)
     if not entries:
         return ToolOutput(_no_match(query, where, len(searched_files), []), status="ok")
-    chunks, gaps = await _candidates(retriever, entries, query, backend.search_config, parsed, narrowed)
+    chunks, gaps = await _candidates(retriever, entries, query, backend.search_config, narrowed)
     if isinstance(chunks, ToolOutput):
         return chunks
     unsearched = {gap.mount for gap in gaps if gap.reason in ("failed", "unavailable")}
@@ -231,7 +243,7 @@ async def _search(
 
 async def _versioned_search(
     backend: Any,
-    searchable: list[EstateFile],
+    listable: list[EstateFile],
     parsed: Any,
     query: Any,
     output_mode: str,
@@ -242,7 +254,7 @@ async def _versioned_search(
         return None
     from .glob import resolve_versioned
 
-    resolution, version = resolve_versioned(searchable, parsed)
+    resolution, version = resolve_versioned(listable, parsed)
     if version is None:
         return None
     if resolution.file is None:
@@ -305,60 +317,12 @@ async def _restricted_files(backend: Any) -> list[EstateFile]:
     return [file for file in files if file is not None]
 
 
-def _narrowing(
-    searchable: Sequence[EstateFile], listable: Sequence[EstateFile], parsed: EstatePath | None, glob: str | None
-) -> tuple[dict[str, list[str]] | None, str]:
-    if parsed is None and not glob:
-        return None, ""
-    files = list(searchable)
-    if parsed is not None and parsed.leaf is not None and parsed.mount is not None:
-        from .backend import resolve_in
-
-        resolution = resolve_in(files, parsed)
-        if resolution.file is None:
-            from .backend import no_such_file
-
-            return None, resolution.question or no_such_file(parsed.path)
-        files = [resolution.file]
-    elif parsed is not None and parsed.mount is not None and parsed.folder:
-        folder = fold(parsed.folder)
-        files = [
-            file
-            for file in files
-            if file.mount == parsed.mount
-            and (fold(file.row.folder) == folder or fold(file.row.folder).startswith(folder + "/"))
-        ]
-        if not any(not file.restricted for file in files):
-            return None, f'No folder "{parsed.path}". `ls("{MOUNT_ROOTS[parsed.mount]}")` lists what is there.'
-    elif parsed is not None and parsed.mount is not None:
-        if parsed.mount and not glob:
-            return None, ""
-    if glob:
-        files = glob_files(files, glob, None)
-    narrowed: dict[str, list[str]] = {}
-    for file in files:
-        narrowed.setdefault(file.row.collection, []).append(file.row.file_name)
-    return narrowed, ""
-
-
-def _searched(listable: Sequence[EstateFile], parsed: EstatePath | None, narrowed: dict[str, list[str]] | None) -> list:
-    out = []
-    for file in listable:
-        if parsed is not None and parsed.mount is not None and file.mount != parsed.mount:
-            continue
-        if narrowed is not None and file.row.file_name not in narrowed.get(file.row.collection, ()):
-            continue
-        out.append(file)
-    return out
-
-
 async def _candidates(
     retriever: Any,
     entries: Sequence[Any],
     query: Query,
     search_config: Any,
-    parsed: EstatePath | None,
-    narrowed: dict[str, list[str]] | None,
+    narrowed: Narrowing | None,
 ) -> tuple[list[Any] | ToolOutput, list[Gap]]:
     from knowledge_layer.browse import _collection_filter
     from knowledge_layer.browse import _entry_shelf
@@ -379,7 +343,8 @@ async def _candidates(
             entry.collection,
             base=base,
             caller_filters=None,
-            files=None if narrowed is None else narrowed.get(entry.collection, []),
+            files=None if narrowed is None else narrowed.names(entry.collection),
+            left_out=() if narrowed is None else narrowed.left_out,
         )
         found = await retriever.find_text(
             entry.collection, query.store_pattern, filters=filters, limit=MAX_MATCH_CHUNKS, **options
@@ -436,7 +401,7 @@ def _merged(gaps: list[Gap]) -> list[Gap]:
 async def _verify(
     chunks: list[Any], query: Query, searchable: Sequence[EstateFile], backend: Any
 ) -> list[DocumentMatches]:
-    by_key = {(file.row.collection, file.row.file_name): file for file in searchable}
+    files = FilesByDocument(searchable)
     groups = group_matches(
         chunks, query.compiled, timeout=query.timeout, store_decides=query.stemmed, collect_strings=False
     )
@@ -446,7 +411,7 @@ async def _verify(
             collection=group.collection,
             file_name=group.file_name,
             shelf=group.shelf,
-            file=by_key.get((group.collection, group.file_name)),
+            file=files.of(group.collection, group.document_id, group.file_name),
             version=_indexed_version(group.chunks, group.shelf),
         )
         for chunk in group.chunks:
@@ -480,7 +445,8 @@ async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: 
         if remaining <= 0:
             return
         try:
-            text = await asyncio.wait_for(reader(doc.collection, doc.file_name), remaining)
+            document_id = doc.file.row.document_id if doc.file is not None else None
+            text = await asyncio.wait_for(reader(doc.collection, doc.file_name, document_id=document_id), remaining)
         except Exception:  # noqa: BLE001 - verification on the chunks stands
             return
         if text is None or not text.pages:

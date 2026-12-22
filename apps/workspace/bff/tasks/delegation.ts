@@ -14,6 +14,7 @@ import { minIntervalMinutesFromEnv, nextOccurrence, validateCron } from '@/lib/j
 import { syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { AGENT_RUN_INPUT_MAX_CHARS, emptySkillSnapshot } from '@/lib/jobs/types'
 import { formatCount } from '@/lib/format'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import {
   AGENT_REFUSAL_LOCALE,
   requireMayLeaveConversation,
@@ -162,12 +163,12 @@ export async function delegateTask(
   const requester = input.requester ?? { userId: session.userId, email: session.email }
   const title = engine.title(goal).slice(0, 200)
 
-  const cadenceTimezone = input.cadence?.timezone ?? 'UTC'
+  const scheduleTimezone = input.cadence ? (input.cadence.timezone ?? 'UTC') : await officeTimeZone(session.organizationId)
   if (input.cadence) {
-    validateCron(input.cadence.cron, cadenceTimezone, minIntervalMinutesFromEnv())
+    validateCron(input.cadence.cron, scheduleTimezone, minIntervalMinutesFromEnv())
   }
   const nextRunAt = input.cadence
-    ? nextOccurrence(input.cadence.cron, cadenceTimezone, new Date())
+    ? nextOccurrence(input.cadence.cron, scheduleTimezone, new Date())
     : null
 
   const definitionValues: NewTaskDefinition = {
@@ -187,7 +188,7 @@ export async function delegateTask(
     trigger: input.cadence ? 'schedule' : 'once',
     enabled: true,
     scheduleCron: input.cadence?.cron ?? null,
-    scheduleTimezone: cadenceTimezone,
+    scheduleTimezone,
     nextRunAt,
     dueAt: input.cadence ? null : (input.dueAt ?? null),
   }

@@ -14,6 +14,7 @@ import { newChatDropsFilePreview } from '@/features/documents/lib/ask-arrival'
 import { fileItemFromStatus } from '@/features/documents/lib/document-question'
 import { isUuid } from '@/lib/ids'
 import { dropUrlParams } from '@/shared/utils/drop-url-params'
+import { settleAddress } from '@/shared/utils/settle-address'
 import { useCitationPeek } from '@/features/documents/hooks/use-citation-peek'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { REVIEW_PARAM, showDocumentBeside } from '@/features/documents/lib/open-review'
@@ -139,7 +140,7 @@ const ProjectChatContent = ({
         const params = new URLSearchParams(searchParams?.toString() ?? '')
         params.delete('run')
         params.set('session', body.conversationId)
-        router.replace(`${pathname}?${params.toString()}${window.location.hash}`, { scroll: false })
+        settleAddress(() => router.replace(`${pathname}?${params.toString()}${window.location.hash}`, { scroll: false }))
       })
       .catch(() => undefined)
     return () => {

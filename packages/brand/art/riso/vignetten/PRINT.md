@@ -2,7 +2,7 @@
 
 Request (2026-09-26): bring the riso language into the product app
 (`apps/workspace`), restrained. Three places where the app shows nothing and says
-so, and where a picture explains the moment better than an icon disc:
+so, and where a picture explains the moment better than an icon disc.
 
 ## Printed in the brand neutrals (2026-10-29)
 

@@ -4,9 +4,7 @@ Talking to the agent feels like talking to the most experienced architect in the
 Each exemplar is one question an architect asks in the Hubergasse project,
 what the agent does to answer it, and the answer it gives, written out in full.
 
-This is the star, not today's behaviour. Several exemplars use moves that have
-not landed yet (a look card in the chat, a Herleitung step per look, a canvas
-turn in the eval harness). The gap between an
+This is the star, not today's behaviour. Several exemplars use moves that have not landed yet. The gap between an
 exemplar and a real turn is the work still to do. Do not lower an exemplar to
 match what ships today: lower it only when the star itself was wrong.
 

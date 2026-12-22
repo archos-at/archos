@@ -16,12 +16,12 @@ from knowledge_layer.search import empty_search_message
 from knowledge_layer.search import format_results
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 pytestmark = pytest.mark.usefixtures("grounding_capture")
 
@@ -282,6 +282,17 @@ class TestRankedSearchNarrowsBeforeRanking:
 
         assert out.startswith("No file in scope is filed in the folder 'Statik'")
         assert store.calls == []
+
+    async def test_each_shelf_is_asked_for_the_folder_in_its_own_spelling(self, ranked):
+        law = AvailableDocument(file_name="z.pdf", folder_path="Plaene", collection=BASE, shelf="base")
+        plan = AvailableDocument(file_name="x.pdf", folder_path="Pläne", collection=PROJECT, shelf="project")
+        store = ranked([plan, law], {PROJECT: [_ranked_chunk("x.pdf", 1)], BASE: [_ranked_chunk("z.pdf", 2, BASE)]})
+
+        out = await _ranked_search(query="Fluchtwege", folder="Pläne")
+
+        asked = {call["collection"]: _folder_keys(call["filters"]) for call in store.calls}
+        assert asked == {PROJECT: ["pläne"], BASE: ["plaene"]}
+        assert len(_cited(out)) == 2
 
     async def test_without_a_folder_the_search_carries_no_file_narrowing(self, ranked):
         store = ranked(PLAN_DOCS, {PROJECT: [_ranked_chunk("y.pdf", 1)]})

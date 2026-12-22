@@ -10,6 +10,7 @@ export function pinLabel(
   annotation: Pick<AnnotationView, 'number' | 'kind' | 'status' | 'revisionNumber'> & {
     shape?: AnnotationView['shape']
     finding?: AnnotationView['finding']
+    change?: AnnotationView['change']
   },
   agentLine: string | undefined,
   openBy: readonly RoomPeerState[] | undefined,
@@ -32,6 +33,8 @@ export function pinLabel(
   return [
     word === 'annotations.issue'
       ? t('review.pinLabelIssue', { number: annotation.number })
+      : word === 'annotations.kinds.change'
+        ? [t(word), annotation.change?.area].filter(Boolean).join(' · ')
       : t('review.pinLabel', { number: annotation.number, kind: t(word) }),
     annotation.finding ? t(`review.finding.states.${annotation.finding}`) : null,
     earlier,

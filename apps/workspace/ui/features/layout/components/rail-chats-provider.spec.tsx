@@ -95,6 +95,16 @@ describe('RailChatsProvider', () => {
     expect(captured?.allHref).toBe('/app/projects/p1/chat')
   })
 
+  test('a chat the agent started takes no place among the person’s own, and stands while it is open (KAN-91)', () => {
+    const task = conversation('task', day(10), { startedByAgent: true })
+    useChatStore.setState({ conversations: [...useChatStore.getState().conversations, task] })
+    show('/app/projects/p1/chat')
+    expect(captured?.items.map((item) => item.id)).not.toContain('task')
+
+    act(() => useChatStore.setState({ currentConversation: task }))
+    expect(captured?.items[0]?.id).toBe('task')
+  })
+
   test('Persönlich lists only the chats without a project, and its „Alle Chats“ is the personal chat', () => {
     useChatStore.setState({
       conversations: [
