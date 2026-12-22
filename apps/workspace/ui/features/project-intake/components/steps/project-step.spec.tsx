@@ -91,7 +91,14 @@ describe('ProjectStep', () => {
     const user = userEvent.setup()
     const { onDecide } = renderStep('team')
     expect(await screen.findByTestId('project-step-stage')).toHaveAttribute('data-stage', 'filed')
-    expect(screen.getByLabelText('Filed on')).toHaveValue('2024-11-14')
+    expect(screen.getByLabelText('Filed on')).toHaveValue('11/14/2024')
+    await user.clear(screen.getByLabelText('Filed on'))
+    await user.type(screen.getByLabelText('Filed on'), '02/31/2025{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('There is no 02/31/2025.')
+    expect(onDecide).not.toHaveBeenCalled()
+    await user.clear(screen.getByLabelText('Filed on'))
+    await user.type(screen.getByLabelText('Filed on'), '02/28/2025{Enter}')
+    expect(onDecide).toHaveBeenLastCalledWith([expect.objectContaining({ key: 'filed_on@p1', value: '2025-02-28' })])
     await user.click(screen.getByRole('radio', { name: 'Approved' }))
     expect(onDecide).toHaveBeenLastCalledWith([
       { key: 'decided_on@p1', action: 'clear' },

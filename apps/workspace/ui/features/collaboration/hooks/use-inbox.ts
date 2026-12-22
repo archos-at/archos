@@ -2,24 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
-import type { InboxItemView, InboxListFilter, InboxListResponse } from '@/lib/inbox/types'
+import type { InboxBadgeCounts, InboxItemView, InboxListFilter, InboxListResponse } from '@/lib/inbox/types'
 import { closeNotifications, setAppBadge, type CloseNotificationsRequest } from '@/lib/push/browser'
+import { announceHere } from '../lib/event-hub'
 import { useLiveEvents } from './use-live-events'
 
 export interface UseInboxBadgeResult {
   pending: number
+  /** News not opened yet; nothing that already waits is in it. */
+  unread: number
   connected: boolean
   refresh: () => void
 }
 
 export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClient): UseInboxBadgeResult {
-  const [pending, setPending] = useState(0)
+  const [{ pending, unread }, setCounts] = useState<InboxBadgeCounts>({ pending: 0, unread: 0 })
 
   const refresh = useCallback(async () => {
     if (!enabled) return
     try {
       const data = await client.summary()
-      setPending(Math.max(0, data.pending ?? 0))
+      setCounts({ pending: Math.max(0, data.pending), unread: Math.max(0, data.unread) })
     } catch {
       // Keep the last known count. A failed poll must not blank the badge —
     }
@@ -29,7 +32,7 @@ export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClien
     enabled,
     onEvent: (event) => {
       if (event.kind !== 'inbox.changed') return
-      if (event.pending >= 0) setPending(event.pending)
+      if (event.pending >= 0 && event.unread !== undefined) setCounts({ pending: event.pending, unread: event.unread })
       else void refresh()
     },
     onRefresh: () => void refresh(),
@@ -43,7 +46,7 @@ export function useInboxBadge(enabled: boolean, client: InboxClient = inboxClien
     if (enabled) setAppBadge(pending)
   }, [enabled, pending])
 
-  return { pending, connected, refresh: () => void refresh() }
+  return { pending, unread, connected, refresh: () => void refresh() }
 }
 
 export interface UseInboxListResult {
@@ -179,6 +182,7 @@ export function useInboxList(
         await run()
         if (closes) void closeNotifications(closes).catch(() => undefined)
         await refresh()
+        if (!connected) announceHere({ kind: 'inbox.changed', pending: -1 })
         return true
       } catch {
         setMutationError(true)
@@ -187,7 +191,7 @@ export function useInboxList(
         setMutating(false)
       }
     },
-    [refresh],
+    [refresh, connected],
   )
 
   const optimistic = useCallback(

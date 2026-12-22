@@ -85,6 +85,16 @@ describe('DateInput', () => {
     expect(everyFieldReads(screen.getByRole('form'))).toBe(true)
   })
 
+  it('puts the day back when a required field is emptied', async () => {
+    const onChange = vi.fn()
+    renderGerman(<DateInput value="2026-10-27" required onChange={onChange} aria-label="Eingereicht" />)
+    const field = screen.getByRole('textbox')
+    await userEvent.clear(field)
+    await userEvent.tab()
+    expect(field).toHaveValue('27.10.2026')
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('stops the form around it while its text is no date', async () => {
     const onSubmit = vi.fn((event: FormEvent) => event.preventDefault())
     renderGerman(

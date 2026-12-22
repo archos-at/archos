@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { namingTransactionFailures } from "../../workers/database-unavailable.js";
 import { bindingJavaScriptValues } from "../../workers/driver-values.js";
+import { committing } from "./after-commit";
 import {
   MissingTenantContextError,
   ORGANIZATION_SETTING,
@@ -114,11 +115,13 @@ function tenantScopedClient(base: ReturnType<typeof postgres>): ReturnType<typeo
           const context = getTenantContext();
           if (!context) return Promise.reject(new MissingTenantContextError());
           const requestedAt = performance.now();
-          return target.begin(async (connection) => {
-            reportSlotWait(performance.now() - requestedAt);
-            await applyContext(connection, context);
-            return fn(connection);
-          });
+          return committing((inside) =>
+            target.begin(async (connection) => {
+              reportSlotWait(performance.now() - requestedAt);
+              await applyContext(connection, context);
+              return inside(() => fn(connection));
+            }) as Promise<unknown>,
+          );
         };
       }
 

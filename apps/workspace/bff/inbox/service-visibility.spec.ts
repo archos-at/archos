@@ -26,7 +26,7 @@ vi.mock('./repository', () => ({
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   markInboxItemsRead: vi.fn(),
   markAllInboxItemsRead: vi.fn(),
   archiveInboxItem: vi.fn(),
@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.mocked(hasPlatformPermission).mockResolvedValue(false)
   vi.mocked(getPlatformOrganizationId).mockResolvedValue('org_platform')
   vi.mocked(repository.listInboxItems).mockResolvedValue([])
-  vi.mocked(repository.countPendingInboxItems).mockResolvedValue(3)
+  vi.mocked(repository.countInboxBadge).mockResolvedValue({ pending: 3, unread: 0 })
   vi.mocked(resolveResourceAccess).mockResolvedValue(reachable)
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-viewer' } as never)
   vi.mocked(unreadableRunIds).mockResolvedValue(new Set())
@@ -95,7 +95,7 @@ describe('visibleInboxTypes gate — the inbox is not collaboration-only', () =>
 
     await getInboxSummary(makeSession())
 
-    expect(repository.countPendingInboxItems).toHaveBeenCalledWith('org_1', 'user_1', [
+    expect(repository.countInboxBadge).toHaveBeenCalledWith('org_1', 'user_1', [
       ...OPERATIONAL_TYPES,
     ])
   })
