@@ -15,8 +15,8 @@
  *   node scripts/clip-check.mjs --chrome=/path/to/chrome       a Chrome or Chromium binary (default: Playwright's own)
  *
  * Exits 1 on any finding. Written for Dateien's round 6 (2026-11-10), whose previews looked right while dev cut the
- * findings box's lower edge under the path row and wrapped „Zurück zu / Index C“ inside its press
- * (docs/contributing/gotchas.md). Needs Playwright's Chromium (`bunx playwright-core install chromium`).
+ * findings box's lower edge under the path row and wrapped „Zurück zu / Index C“ inside its press.
+ * Needs Playwright's Chromium (`bunx playwright-core install chromium`).
  */
 import { chromium } from 'playwright-core'
 

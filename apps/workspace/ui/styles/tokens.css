@@ -1,9 +1,7 @@
 /* =============================================================================
    Design tokens — the single source of truth for color, radius, shadow.
 
-   Design language: warm paper monochrome (click-dummy overhaul, see
-   docs/design/click-dummy-overhaul-spec.md §4 and
-   docs/design/design-language.md). Warm paper surfaces, a near-black ink
+   Design language: warm paper monochrome (docs/design/design-language.md). Warm paper surfaces, a near-black ink
    ramp, hairline alpha-ink borders that composite correctly on any surface,
    layered soft shadows for elevation, and no accent color on ACTIONS — the
    primary action is still near-black ink. Chroma is mostly the
@@ -612,7 +610,7 @@
 
 /* =============================================================================
    The energy-certificate scale (A++ … G).
-   DOCUMENTED EXCEPTION to design-language.md §"Do-not" ("provenance
+   DOCUMENTED EXCEPTION to design-language.md ("provenance
    signals are the only chroma"): the statutory colour scale printed on every
    Austrian / EU Energieausweis, read by its colour before its letter. Graduated
    here unchanged from the retired `energy_performance` card, whose comment
@@ -654,8 +652,7 @@
 
    The brand README stays the website's rulebook; inside the app the desk is
    grey, the working page is paper and every document, card, menu and floating
-   bar is a white sheet with an edge and a shadow (docs/design/design-language.md,
-   "Paper on a desk"). Five neutrals, two lines, three elevations, one ladder of
+   bar is a white sheet with an edge and a shadow (docs/design/design-language.md). Five neutrals, two lines, three elevations, one ladder of
    radii (6 / 10 / 16 / full). Declared after the palettes above so these win.
    ============================================================================= */
 :root {

@@ -7,7 +7,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = REPO_ROOT / "skills"
-VALIDATOR = REPO_ROOT / "scripts" / "validate_skills.py"
+VALIDATOR = REPO_ROOT / "ci" / "checks" / "validate_skills.py"
 
 
 def _load_validator():

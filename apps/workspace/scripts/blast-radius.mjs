@@ -7,7 +7,7 @@
  * module is what a one-line change to it costs CI, and a new edge from a hub
  * into a subtree raises it for every module in that subtree at once. Measured
  * in October 2026: half of all modules reached 64 specs or more, and a
- * dictionary string reached 720 of 1,610 (docs/audit/blast-radius-2026-10.md).
+ * dictionary string reached 720 of 1,610.
  *
  * The graph is esbuild's: it resolves the tsconfig paths and drops type-only
  * imports the way vitest's transform does, and builds all ~4,000 modules in a
@@ -159,7 +159,7 @@ async function main(argv) {
   if (argv.includes('--update')) {
     const modules = baselineOf(reach)
     const description =
-      'Specs that reach each module reached by at least `recordFloor` specs, out of `specs`, read by apps/workspace/scripts/blast-radius.mjs. A module outside it fails at `threshold`. Rewrite with `task workspace:blast-radius -- --update` and say in the pull request why a hub grew. docs/audit/blast-radius-2026-10.md'
+      'Specs that reach each module reached by at least `recordFloor` specs, out of `specs`, read by apps/workspace/scripts/blast-radius.mjs. A module outside it fails at `threshold`. Rewrite with `task workspace:blast-radius -- --update` and say in the pull request why a hub grew.'
     writeFileSync(
       BASELINE,
       `${JSON.stringify({ description, threshold: THRESHOLD, recordFloor: RECORD_FLOOR, specs: specs.length, modules }, null, 1)}\n`

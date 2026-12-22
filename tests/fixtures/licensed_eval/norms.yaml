@@ -1,4 +1,4 @@
-# The licensed-seam eval (scripts/licensed_eval.py): norm-like documents with tables, and questions
+# The licensed-seam eval (evals/licensed_eval.py): norm-like documents with tables, and questions
 # whose answers are read off these fixtures, never from a real standard. The documents are WRITTEN
 # FOR THIS EVAL: they look like an ÖNORM page as an office's copy is ingested (clause numbers, a
 # table as Markdown rows, a footnote), and they are no real standard's text.
