@@ -54,6 +54,11 @@ TASK_GOAL_MAX_CHARS = 500
 
 _PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal waits in the person's inbox."
 
+_PROPOSED_ON_CARD = (
+    " The person already sees this proposal as a card and decides there. Do not prepare or check it again: "
+    "if nothing else was asked, finish now with one sentence that says what the card proposes."
+)
+
 
 class PresenterRefusal(Exception):
     def __init__(self, message: str) -> None:
@@ -87,7 +92,7 @@ def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, out
     outcome.update({"proposed": proposal.operation, "card": shown})
     if proposal.proposal_id not in text:
         text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
-    return text if shown else text + _PROPOSED_WITHOUT_CARD
+    return text + (_PROPOSED_ON_CARD if shown else _PROPOSED_WITHOUT_CARD)
 
 
 def _record_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:

@@ -10261,6 +10261,7 @@
         "schema": {
           "$defs": {
             "_Finding": {
+              "additionalProperties": false,
               "properties": {
                 "citation": {
                   "description": "The [N] marker the statement carries, or 'none'.",
@@ -10308,6 +10309,7 @@
               "type": "object"
             }
           },
+          "additionalProperties": false,
           "description": "The structured output.",
           "properties": {
             "findings": {
