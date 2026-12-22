@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { z } from 'zod'
 import { AWAITING_DECLARATION } from '@/lib/documents/document-status'
 import { surfaceStateOf, type SurfaceState } from '@/lib/documents/surface-state'
@@ -73,7 +74,7 @@ export async function listSessionDocuments(
 }
 
 export async function deleteSessionDocument(documentId: string): Promise<void> {
-  const response = await fetch(`/api/session/documents/${encodeURIComponent(documentId)}`, {
+  const response = await changeDocuments(`/api/session/documents/${encodeURIComponent(documentId)}`, {
     method: 'DELETE',
   })
   if (response.ok || response.status === 404) return

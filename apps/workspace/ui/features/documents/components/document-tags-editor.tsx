@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -50,7 +51,7 @@ export function DocumentTagsEditor({
       setTags(next)
       setIsSaving(true)
       try {
-        const res = await fetch(`/api/documents/${fileId}/tags`, {
+        const res = await changeDocuments(`/api/documents/${fileId}/tags`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tags: next }),

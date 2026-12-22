@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
@@ -47,7 +48,7 @@ export function DocumentTopicsEditor({
       setTopics(next)
       setSaving(true)
       try {
-        const res = await fetch(`/api/documents/${fileId}/tags`, {
+        const res = await changeDocuments(`/api/documents/${fileId}/tags`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tags, topics: next }),
