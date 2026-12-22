@@ -19,7 +19,7 @@ export const folderListQuerySchema = z.object({
   counts: z
     .literal('true')
     .optional()
-    .describe('Adds `documentCount` (filed directly in it) per folder.'),
+    .describe('Project folders only: adds `documentCount` (filed directly in it) per folder.'),
   ...folderPageShape,
 })
 

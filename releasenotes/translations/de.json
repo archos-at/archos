@@ -1564,6 +1564,10 @@
     "de": "Eine Frage zu Änderungen in den Tabellen einer OIB-Richtlinie zeigt jetzt zuerst die geänderten Tabellen. Eine Antwort, die mehrere Änderungslisten zitiert, erklärt deren Änderungsmarkierungen einmal statt unter jeder Liste."
   },
   {
+    "en": "A question and its answer are now saved later when saving fails, for example without a connection, after your sign-in has expired or when you close the tab. Until then the chat says that it is not saved yet.",
+    "de": "Eine Frage und ihre Antwort werden jetzt nachträglich gespeichert, wenn das Speichern fehlschlägt, zum Beispiel bei fehlender Verbindung, nach Ablauf Ihres Logins oder wenn Sie den Tab schließen. Bis dahin zeigt der Chat an, dass sie noch nicht gespeichert sind."
+  },
+  {
     "en": "A question another agent puts to Piloti now always ends with an answer or a reason, also when Piloti restarts while answering it.",
     "de": "Eine Frage, die ein anderer Agent Piloti jetzt stellt, wird immer mit einer Antwort oder einer Begründung abgeschlossen – auch wenn Piloti während der Beantwortung neu startet."
   },

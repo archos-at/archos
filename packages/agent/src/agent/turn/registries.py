@@ -83,10 +83,12 @@ async def turn_registries(
     temporary: bool = False,
     personal_memory: str | None = None,
     answer_message_id: str | None = None,
+    resumes: bool = False,
 ) -> AsyncIterator[TurnRegistries]:
     earlier = shown_notes or ShownNotes()
     cards = get_or_create_card_registry(conversation_id)
-    cards.clear()
+    if not resumes:
+        cards.clear()
     registries = TurnRegistries(cards=cards, shown_notes=earlier)
     session_token = set_session_registry(session_registry)
     card_token = set_card_registry(cards)

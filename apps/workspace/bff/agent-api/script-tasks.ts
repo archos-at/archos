@@ -2,7 +2,7 @@ import 'server-only'
 
 import { randomUUID } from 'node:crypto'
 import type { CallToolResult, ServerContext } from '@modelcontextprotocol/server'
-import { getCachedOrRefuse, setCachedOrRefuse } from '@/lib/cache'
+import { changeCachedOrRefuse, getCachedOrRefuse, setCachedOrRefuse } from '@/lib/cache'
 import type { DoorTask, TaskFields } from './door-task'
 import { problemFailure } from './door-problem'
 import type { AgentPrincipal } from './principal'
@@ -70,7 +70,7 @@ function endedRun(run: StoredRun, result: CallToolResult, stopped: boolean): Sto
 async function keepEnd(taskId: string, run: StoredRun): Promise<void> {
   for (let attempt = 1; attempt <= KEEP_ATTEMPTS; attempt += 1) {
     try {
-      await setCachedOrRefuse(runKey(taskId), run, SCRIPT_TASK_KEPT_MS)
+      await toldUnlessEnded(taskId, run)
       return
     } catch (error) {
       console.error('[mcp] the end of a script task was not kept', attempt, error)
@@ -79,12 +79,17 @@ async function keepEnd(taskId: string, run: StoredRun): Promise<void> {
   }
 }
 
+const hasEnded = (run: StoredRun | null): boolean => run !== null && run.status !== 'working'
+
+const toldUnlessEnded = (taskId: string, next: StoredRun): Promise<StoredRun | null> =>
+  changeCachedOrRefuse<StoredRun>(runKey(taskId), SCRIPT_TASK_KEPT_MS, (held) => (hasEnded(held) ? null : next))
+
 async function beat(taskId: string, run: StoredRun, message: string, stop: AbortController): Promise<StoredRun> {
   const now = Date.now()
   const next = { ...run, aliveAt: now, ...(message === run.message ? {} : { message, changedAt: new Date(now).toISOString() }) }
   try {
     if (await read<boolean>(cancelKey(taskId))) stop.abort()
-    await setCachedOrRefuse(runKey(taskId), next, SCRIPT_TASK_KEPT_MS)
+    if (hasEnded(await toldUnlessEnded(taskId, next))) stop.abort()
   } catch (error) {
     console.warn('[mcp] a script task missed a beat', error)
   }
@@ -148,11 +153,16 @@ export async function runAsTask(
   return { resultType: 'task', ...taskOf(taskId, started).task } as unknown as CallToolResult
 }
 
+const isLost = (run: StoredRun): boolean => run.status === 'working' && Date.now() - run.aliveAt >= LOST_AFTER_MS
+
+const brokenOff = (run: StoredRun): StoredRun => ({ ...run, status: 'completed', message: BROKEN_OFF, result: problemFailure(BROKEN_OFF, 503, 'UNAVAILABLE') })
+
 export async function readScriptTask(principal: AgentPrincipal, taskId: string): Promise<DoorTask | null> {
   const run = await read<StoredRun>(runKey(taskId))
   if (!run || run.owner !== ownerOf(principal)) return null
-  if (run.status !== 'working' || Date.now() - run.aliveAt < LOST_AFTER_MS) return taskOf(taskId, run)
-  return taskOf(taskId, { ...run, status: 'completed', message: BROKEN_OFF, result: problemFailure(BROKEN_OFF, 503, 'UNAVAILABLE') })
+  if (!isLost(run)) return taskOf(taskId, run)
+  const told = await changeCachedOrRefuse<StoredRun>(runKey(taskId), SCRIPT_TASK_KEPT_MS, (held) => (held && isLost(held) ? brokenOff(held) : null))
+  return told && taskOf(taskId, told)
 }
 
 export async function nextOfScriptTask(
