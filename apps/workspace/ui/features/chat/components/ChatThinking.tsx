@@ -33,10 +33,12 @@ import { buildCitationModel } from '../lib/citations'
 import { liveLine } from '../lib/turn-events'
 import { deriveExecutedSteps } from '../lib/executed-steps'
 import { fileWork } from '../lib/file-work'
+import { hasOpenTodo, latestTodos } from '../lib/todos'
 import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/use-elapsed-seconds'
 import { useThrottledText } from '../hooks/use-throttled-text'
 import { ReasoningFlow } from './reasoning/ReasoningFlow'
 import { SubagentGroups } from './reasoning/SubagentGroups'
+import { TodoList } from './reasoning/TodoList'
 import { derivationOverview, documentLocation } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
 import { settledHead, workParts } from '../lib/work-sentence'
@@ -196,6 +198,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   }, [steps, t, isThinking])
 
   const works = useMemo(() => fileWork(steps, isThinking), [steps, isThinking])
+  const todos = useMemo(() => latestTodos(steps), [steps])
+  const todosPinned = todos.length > 0 && (isThinking || isWaiting || hasOpenTodo(todos))
   const filesMade = works.filter((work) => work.file && work.outcome === 'made').length
 
   const hasSignal =
@@ -291,6 +295,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     isSettledAnswer(status) &&
     !researched &&
     works.length === 0 &&
+    todos.length === 0 &&
     !escalationReason?.trim() &&
     !showTechnicalSteps
   ) {
@@ -315,7 +320,14 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       </SettleFrame>
     )
   }
-  if (status === 'done' && !worst && overview.single && works.length === 0 && !showTechnicalSteps) {
+  if (
+    status === 'done' &&
+    !worst &&
+    overview.single &&
+    works.length === 0 &&
+    todos.length === 0 &&
+    !showTechnicalSteps
+  ) {
     const call = overview.single
     const parts = workParts(t, call.action)
     const card = sourceCards[0]
@@ -519,6 +531,9 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             >
               <SlideBelowScope.Provider value={settleBlocks}>
               <div ref={blocksRef} className="relative">
+                  {todos.length > 0 && !todosPinned && (
+                    <TodoList todos={todos} live={false} className="border-base border-t px-4 pb-3 pt-3" />
+                  )}
                   <div className="border-base border-t px-2 pb-3 pt-3 sm:px-4">
                     <ReasoningFlow
                       steps={steps}
@@ -578,6 +593,14 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
           )}
         </AnimatePresence>
       </Collapsible>
+
+      <AnimatePresence initial={false}>
+        {todosPinned && (
+          <HeightArrival key="todos" testId="thinking-todos">
+            <TodoList todos={todos} live={isThinking} className="px-4 pb-3 pt-1.5" />
+          </HeightArrival>
+        )}
+      </AnimatePresence>
 
       {/* The phase, said politely and at most every few seconds — outside the
           button, on a region mounted with the panel. A settled or stopped turn

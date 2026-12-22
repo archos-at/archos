@@ -21,6 +21,10 @@ export async function resolveMemberSession(requester: PinnedRequester): Promise<
   return sessionFor(requester, membership)
 }
 
+export async function stillMember({ userId, email, organizationId }: AuthorizedSession): Promise<boolean> {
+  return (await resolveMemberSession({ userId, email, organizationId })) !== null
+}
+
 export async function resolvePinnedRequesterSessionStrict(
   requester: PinnedRequester,
 ): Promise<AuthorizedSession | null> {

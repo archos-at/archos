@@ -7,6 +7,7 @@ import { documentDisplayName } from '@/lib/documents/display-name'
 import type { DocumentReader } from '@/lib/documents/document-reader'
 import { listProjectDocumentsAddedSince, type DocumentListRow } from '@/lib/documents/repository'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
+import { countOpenProjectIssues } from '@/lib/project-issues/repository'
 import type { ProjectStanding } from './project-standing-types'
 import { projectOverviewReader } from './service'
 
@@ -36,7 +37,7 @@ export async function getProjectStanding(session: AuthorizedSession, projectId: 
     lastProjectActivityByUser(organizationId, userId, [projectId]),
   ])
   const lastHere = activity[projectId]
-  const [added, yourPoints] = await Promise.all([
+  const [added, onDocuments, handedOver] = await Promise.all([
     lastHere === undefined
       ? []
       : listProjectDocumentsAddedSince(projectId, organizationId, {
@@ -46,12 +47,13 @@ export async function getProjectStanding(session: AuthorizedSession, projectId: 
           limit: NEW_DOCUMENTS_READ,
         }),
     countProjectAnnotations(organizationId, projectId, { ...sees, statuses: ['open'], assigneeUserId: userId }),
+    countOpenProjectIssues(organizationId, projectId, { assigneeUserId: userId }),
   ])
   const current = await withoutReplaced(session, added, sees.reader)
   return {
     projectId,
     newDocuments: current.slice(0, NEW_DOCUMENTS_NAMED).map((row) => ({ id: row.id, name: documentDisplayName(row) })),
     moreNew: current.length > NEW_DOCUMENTS_NAMED,
-    yourPoints,
+    yourPoints: onDocuments + handedOver,
   }
 }

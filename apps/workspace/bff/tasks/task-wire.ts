@@ -40,7 +40,7 @@ export const taskRunListQuerySchema = z.object({
 export type TaskRunListQuery = z.infer<typeof taskRunListQuerySchema>
 
 export const runViewQuerySchema = z.object({
-  include: z.enum(['stream']).optional().describe('Browser only.'),
+  include: z.enum(['stream', 'times']).optional().describe('`times` adds `createdAt` and `updatedAt`; `stream` is for the browser only.'),
 })
 export type RunViewQuery = z.infer<typeof runViewQuerySchema>
 

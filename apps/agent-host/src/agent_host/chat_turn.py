@@ -307,9 +307,12 @@ class RunningTurn:
             return "not_asker"
         if shown is not None:
             self.shown = shown
-        if self.task is not None:
-            self.task.cancel()
+        self.stop()
         return None
+
+    def stop(self) -> None:
+        if self.task is not None and not self.task.done() and not self.task.cancelling():
+            self.task.cancel()
 
     async def finish_cancelled(self) -> None:
         kept = self.fold.stopped(self.shown)

@@ -7,7 +7,7 @@ import { type DoorCall, callOfRoute, callText, fitsOnALine } from './call'
 import { type Row, isEmpty, isLong, label, plain, quoted, quotedWord } from './cell'
 import type { Answer, Section } from './page'
 import { nounOfRoute, shapeOf } from './shape'
-import { FOLLOW, type RouteCall, UNDO, idOf, nextOf } from './undo'
+import { FOLLOW, REPLACES_WITHOUT_SAYING, type RouteCall, UNDO, idOf, nextOf } from './undo'
 
 export interface Receipt {
   readonly op: AgentOperation
@@ -103,7 +103,7 @@ function undoLine(receipt: Receipt, changed: readonly Change[]): string {
     const { name, input: variant } = callOfRoute(next.route, {})
     return `To undo it, use ${name}${Object.entries(variant).map(([key, value]) => ` with ${key} ${String(value)}`).join('')}.`
   }
-  return op.method === 'PATCH' || op.method === 'PUT' ? 'The old value is not known here, so there is no call that takes this back.' : 'This cannot be undone.'
+  return op.method === 'PATCH' || op.method === 'PUT' || REPLACES_WITHOUT_SAYING.has(op.name) ? 'The old value is not known here, so there is no call that takes this back.' : 'This cannot be undone.'
 }
 
 function nameOf(body: unknown, before?: Row): string {

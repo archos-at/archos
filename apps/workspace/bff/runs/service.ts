@@ -279,7 +279,7 @@ export async function getRunView(
   runId: string,
   query: RunViewQuery = {}
 ): Promise<RunView> {
-  await requireProjectAccess(session, projectId, 'project:view')
+  await requireProjectAccess(session, projectId, 'project:view', { unavailableWhenUnread: true })
   const run = await taskRepository.findRunInProject(runId, projectId, session.organizationId)
   if (!run) throw new NotFoundError('Unknown run')
   await requireMaySeeSubject(session, projectId, run, 'Unknown run')
@@ -288,7 +288,9 @@ export async function getRunView(
     ...viewOf(run, message),
     report: await reportOf(session, run, message),
   }
-  return query.include === 'stream' ? { ...view, backendJobId: run.backendJobId } : view
+  if (query.include === 'stream') return { ...view, backendJobId: run.backendJobId }
+  if (query.include === 'times') return { ...view, createdAt: run.createdAt.toISOString(), updatedAt: run.updatedAt.toISOString() }
+  return view
 }
 
 async function runMessageOf(run: TaskRun): Promise<Message | null> {
