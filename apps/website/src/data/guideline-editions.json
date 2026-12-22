@@ -1,0 +1,1593 @@
+{
+  "checkedOn": "2026-12-22",
+  "guidelines": [
+    {
+      "key": "oib-rl-1",
+      "title": "Mechanische Festigkeit und Standsicherheit"
+    },
+    {
+      "key": "oib-rl-2",
+      "title": "Brandschutz"
+    },
+    {
+      "key": "oib-rl-2-1",
+      "title": "Brandschutz bei Betriebsbauten"
+    },
+    {
+      "key": "oib-rl-2-2",
+      "title": "Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks"
+    },
+    {
+      "key": "oib-rl-2-3",
+      "title": "Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m"
+    },
+    {
+      "key": "oib-rl-3",
+      "title": "Hygiene, Gesundheit und Umweltschutz"
+    },
+    {
+      "key": "oib-rl-4",
+      "title": "Nutzungssicherheit und Barrierefreiheit"
+    },
+    {
+      "key": "oib-rl-5",
+      "title": "Schallschutz"
+    },
+    {
+      "key": "oib-rl-6",
+      "title": "Energieeinsparung und Wärmeschutz"
+    }
+  ],
+  "territories": [
+    {
+      "slug": "burgenland",
+      "name": "Burgenland",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2021-04-10",
+          "validTo": "2026-11-05",
+          "provision": "Bgld. BauVO 2008 idF LGBl. 22/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2025-09",
+          "validFrom": "2026-11-05",
+          "validTo": null,
+          "provision": "§ 36 Abs. 1 Bgld. BauVO 2008 idF LGBl. 75/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LBG40029767/LBG40029767.html"
+        }
+      ],
+      "deviations": []
+    },
+    {
+      "slug": "kaernten",
+      "name": "Kärnten",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "K-BTV 2024, LGBl. 105/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020008/LKT40020008.html"
+        }
+      ],
+      "deviations": [
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-12",
+          "validTo": "2024-12-31",
+          "provision": "§ 2 Abs. 1 und 2 K-BTV 2019, LGBl. 74/2020",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40014894/LKT40014894.xml"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "§ 5 Abs. 1 bis 3 K-BTV 2024, LGBl. 105/2024",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020012/LKT40020012.xml"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2024-12-31",
+          "validTo": null,
+          "provision": "§ 5 Abs. 3 K-BTV 2024, LGBl. 105/2024",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LKT40020012/LKT40020012.xml"
+        }
+      ]
+    },
+    {
+      "slug": "niederoesterreich",
+      "name": "Niederösterreich",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 41/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077517/LNO40077517.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2025-09",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 NÖ BTV 2014 idF LGBl. 73/2026, Anlage 6",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088870/LNO40088870.html"
+        }
+      ],
+      "deviations": [
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": "Anlage 2 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056848/LNO40056848.xml"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "Anlage 2 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077559/LNO40077559.xml"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "Anlage 2 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 12",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088912/LNO40088912.xml"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": "Anlage 2.1 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056849/LNO40056849.xml"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "Anlage 2.1 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077560/LNO40077560.xml"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "Anlage 2.1 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 6",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/LgblAuth/LGBLA_NI_20261217_73/Anlage_A02_1.pdf"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": "Anlage 2.2 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056850/LNO40056850.xml"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "Anlage 2.2 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077561/LNO40077561.xml"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "Anlage 2.2 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 12",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088914/LNO40088914.xml"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2021-07-01",
+          "validTo": "2025-03-20",
+          "provision": "Anlage 2.3 NÖ BTV 2014 idF LGBl. 36/2021, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40056851/LNO40056851.xml"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2025-03-20",
+          "validTo": "2026-12-18",
+          "provision": "Anlage 2.3 NÖ BTV 2014 idF LGBl. 41/2025, Punkt 1",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40077562/LNO40077562.xml"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2026-12-18",
+          "validTo": null,
+          "provision": "Anlage 2.3 NÖ BTV 2014 idF LGBl. 73/2026, Punkte 1 und 6",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LNO40088915/LNO40088915.xml"
+        }
+      ]
+    },
+    {
+      "slug": "oberoesterreich",
+      "name": "Oberösterreich",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LOO40026403/LOO40026403.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LOO40026403/LOO40026403.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LOO40026403/LOO40026403.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LOO40026403/LOO40026403.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "Oö. BauTV-Novelle 2025, LGBl. 70/2025",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": null,
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LOO40021330/LOO40021330.html"
+        }
+      ],
+      "deviations": [
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": "2025-10-01",
+          "provision": "§ 2 Abs. 2 Oö. BauTV 2013 idF LGBl. 66/2020",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LOO40021326/LOO40021326.xml"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2025-10-01",
+          "validTo": null,
+          "provision": "§ 2 Abs. 2 Oö. BauTV 2013 idF LGBl. 70/2025",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LOO40026403/LOO40026403.xml"
+        }
+      ]
+    },
+    {
+      "slug": "salzburg",
+      "name": "Salzburg",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2015-03",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Sbg. BTV, LGBl. 83/2026, § 1",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031515/LSB40031515.html"
+        }
+      ],
+      "deviations": [
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2021-10-01",
+          "validTo": "2026-09-01",
+          "provision": "Anlage 1 Teil A S.BTV idF LGBl. 78/2021",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40025335/Anlage_1.pdf"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2026-09-01",
+          "validTo": null,
+          "provision": "Anlage 1 Teil A S.BTV 2025, LGBl. 83/2026",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LSB40031525/Anlage_1.pdf"
+        }
+      ]
+    },
+    {
+      "slug": "steiermark",
+      "name": "Steiermark",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "StBTV 2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LST40026363/LST40026363.html"
+        }
+      ],
+      "deviations": [
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-09-01",
+          "validTo": null,
+          "provision": "§ 3 Abs. 1 und 2 StBTV 2020, LGBl. 73/2020",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LST40026365/LST40026365.xml"
+        }
+      ]
+    },
+    {
+      "slug": "tirol",
+      "name": "Tirol",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2026-07-16",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2022-12-21",
+          "provision": "§ 38 Abs. 1 lit. b Z 1 TBV 2016 idF LGBl. 61/2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2022-12-21",
+          "validTo": "2026-07-16",
+          "provision": "§ 38 Abs. 1 lit. b Z 1 TBV 2016 idF LGBl. 102/2022",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2022-12-21",
+          "provision": "§ 38 Abs. 1 lit. b Z 2 TBV 2016 idF LGBl. 61/2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2022-12-21",
+          "validTo": "2026-07-16",
+          "provision": "§ 38 Abs. 1 lit. b Z 2 TBV 2016 idF LGBl. 102/2022",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2022-12-21",
+          "provision": "§ 38 Abs. 1 lit. b Z 3 TBV 2016 idF LGBl. 61/2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2022-12-21",
+          "validTo": "2026-07-16",
+          "provision": "§ 38 Abs. 1 lit. b Z 3 TBV 2016 idF LGBl. 102/2022",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2022-12-21",
+          "provision": "§ 38 Abs. 1 lit. b Z 4 TBV 2016 idF LGBl. 61/2020",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2022-12-21",
+          "validTo": "2026-07-16",
+          "provision": "§ 38 Abs. 1 lit. b Z 4 TBV 2016 idF LGBl. 102/2022",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2026-07-16",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2026-07-16",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2026-07-16",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2026-07-16",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2025-09",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.html"
+        }
+      ],
+      "deviations": [
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2022-12-21",
+          "provision": "§ 38 Abs. 1 lit. b Z 1 Technische Bauvorschriften idF LGBl. 61/2020",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.xml"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2022-12-21",
+          "validTo": "2026-07-16",
+          "provision": "§ 38 Abs. 1 lit. b Z 1 Technische Bauvorschriften idF LGBl. 102/2022",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.xml"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 Abs. 1 lit. b Z 1 TBV 2026 idF LGBl. 59/2026",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.xml"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2020-06-01",
+          "validTo": "2022-12-21",
+          "provision": "§ 38 Abs. 1 lit. b Z 3 Technische Bauvorschriften idF LGBl. 61/2020",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40044339/LTI40044339.xml"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2022-12-21",
+          "validTo": "2026-07-16",
+          "provision": "§ 38 Abs. 1 lit. b Z 3 Technische Bauvorschriften idF LGBl. 102/2022",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40048459/LTI40048459.xml"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 Abs. 1 lit. b Z 3 TBV 2026 idF LGBl. 59/2026",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LTI40055249/LTI40055249.xml"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2025-09",
+          "validFrom": "2026-07-16",
+          "validTo": null,
+          "provision": "§ 43 TBV 2026, LGBl. 59/2026",
+          "url": null
+        }
+      ]
+    },
+    {
+      "slug": "vorarlberg",
+      "name": "Vorarlberg",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041883/LVB40041883.html"
+        }
+      ],
+      "deviations": [
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2022-01-01",
+          "validTo": null,
+          "provision": "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021",
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
+        }
+      ]
+    },
+    {
+      "slug": "wien",
+      "name": "Wien",
+      "bindings": [
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-1",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-1",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-2",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-2-3",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-3",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-4",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-5",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": null,
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2019-04",
+          "validFrom": "2020-02-01",
+          "validTo": "2024-02-23",
+          "provision": null,
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2023-05",
+          "validFrom": "2024-02-23",
+          "validTo": "2026-07-15",
+          "provision": "WBTV 2023, LGBl. 14/2024",
+          "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+        },
+        {
+          "guideline": "oib-rl-6",
+          "edition": "2025-09",
+          "validFrom": "2026-07-15",
+          "validTo": null,
+          "provision": "LGBl. 26/2026",
+          "url": "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018254/LWI40018254.html"
+        }
+      ],
+      "deviations": []
+    }
+  ]
+}
