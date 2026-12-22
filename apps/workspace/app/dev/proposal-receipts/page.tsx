@@ -96,6 +96,9 @@ export default function ProposalReceiptsPreview() {
             <Panel title="Dateien, nur lesbar" note="Der Server sagt: diese Leserin darf es nicht entscheiden. Keine Schaltflächen, dafür der Grund.">
               <Files proposalId={DEMO.filesReadOnly} title="Zwei Dateien nach „Einreichung/Pläne“ verschieben" />
             </Panel>
+            <Panel title="Datei, die es nicht mehr gibt" note="Übernehmen geht nicht mehr; verwerfen kann die Person den Vorschlag trotzdem.">
+              <Files proposalId={DEMO.filesGone} title="Eine Datei nach „Einreichung/Pläne“ verschieben" />
+            </Panel>
 
             <Panel title="Notiz, offen" note="Art und Sicherheit, wohin sie kommt, und neben „Übernehmen“ der schmalere Weg „Nur im Projekt merken“.">
               <Memory proposalId={DEMO.memoryOpen} />

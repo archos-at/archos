@@ -19,9 +19,9 @@ from agent.common.provenance import AgentProvenance
 from agent.common.quoted_lines import QUOTE_NOTE
 from agent.common.source_kinds import Shelf
 from agent.common.turn_status import retrieval_round_scope
-from agent.common.wire_v2 import SourcesStep
-from agent.common.wire_v2 import TraceLane
-from agent.common.wire_v2 import TraceLaneSource
+from agent.common.wire_steps import SourcesStep
+from agent.common.wire_steps import TraceLane
+from agent.common.wire_steps import TraceLaneSource
 
 FIXTURE_DIR = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "citation_pipeline"
 

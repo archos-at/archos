@@ -17,7 +17,7 @@ from agent.common.decisions import decide
 from agent.common.decisions import decide_many
 from agent.common.decisions import noul
 from agent.common.decisions import score
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 

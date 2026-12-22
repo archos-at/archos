@@ -180,6 +180,15 @@ export async function setCached<T>(key: string, value: T, ttlMs: number): Promis
   }
 }
 
+export async function setCachedOrRefuse<T>(key: string, value: T, ttlMs: number): Promise<void> {
+  try {
+    await store.set(key, JSON.stringify(value ?? null), ttlMs)
+  } catch (error) {
+    counters.errors += 1
+    throw new CacheUnavailableError(key, error)
+  }
+}
+
 export async function incrementCounter(key: string, by: number, ttlMs: number): Promise<number | null> {
   try {
     if (!store.increment) return null
@@ -214,7 +223,7 @@ export async function invalidateCachedPrefix(prefix: string): Promise<boolean> {
 
 export class CacheUnavailableError extends Error {
   constructor(key: string, cause: unknown) {
-    super(`the shared cache could not be read for ${key}`, { cause })
+    super(`the shared cache could not be reached for ${key}`, { cause })
     this.name = 'CacheUnavailableError'
   }
 }

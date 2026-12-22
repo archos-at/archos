@@ -41,7 +41,7 @@ vi.mock('@/lib/turns/turn-context', async () => {
   return { ...actual, resolveTurnContext: vi.fn() }
 })
 
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import {
@@ -258,6 +258,24 @@ describe('askAgent', () => {
     expect(view.pollAfterSeconds).toBeNull()
   })
 
+  it('answers with the ask’s id, stops the turn and shows no answer when the project closed to the asker meanwhile', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue({ id: row.conversationId, projectId: PROJECT } as Conversation)
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new NotFoundError('Project not found'))
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'stopped' } as never)
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('no longer see') })
+    expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a started turn go on when the permissions could not be read', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new ServiceUnavailableError())
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('agent-ask-get') })
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
+    expect(cancelHeadlessTurn).not.toHaveBeenCalled()
+  })
+
   it('adds the sources and confidence the answer stored, read from its message', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
@@ -455,6 +473,14 @@ describe('getAsk and cancelAsk', () => {
     expect(cancelHeadlessTurn).not.toHaveBeenCalled()
   })
 
+  it('keeps an answer from its asker once they may no longer see the project', async () => {
+    row = askRow({ state: 'completed', endedAt: new Date() })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
+  })
+
   it('refuses to stop an ask that has ended (A2A TaskNotCancelableError)', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     await expect(cancelAsk(SESSION, row.id)).rejects.toBeInstanceOf(ConflictError)
@@ -472,6 +498,14 @@ describe('getAsk and cancelAsk', () => {
     ).toMatchObject({ userId: USER, conversationId: THREAD, contextKind: 'headless' })
     expect(endAsk).toHaveBeenCalledWith(ORG, row.id, { state: 'canceled' })
     expect(view.state).toBe('canceled')
+  })
+
+  it('confirms the stop to an asker who may no longer see the project', async () => {
+    row = askRow({ state: 'working' })
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'not_running' })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    expect(await cancelAsk(SESSION, row.id)).toMatchObject({ state: 'canceled', answer: null, question: null })
   })
 
   it('ends a submitted ask before it sends the stop, so a start under way sends no turn', async () => {

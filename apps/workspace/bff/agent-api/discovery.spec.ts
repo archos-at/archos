@@ -393,7 +393,7 @@ describe('call-operation', () => {
 
       const read = await readOperationBody(ctx(inProduct), 'project-list', { query: { nameContains: 'x'.repeat(300) } })
 
-      expect(read).toEqual({ refusal: expect.stringContaining('query.nameContains is too long') })
+      expect(read).toEqual({ refusal: expect.stringContaining('query.nameContains is too long'), status: 400 })
       expect(recordOperationCalled).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ operation: 'project-list', decision: 'run', status: 400 }),
@@ -406,6 +406,7 @@ describe('call-operation', () => {
 
       await expect(readOperationBody(ctx(inProduct), 'project-list', {})).resolves.toEqual({
         refusal: 'Failed on our side: project-list did not answer. Nothing was changed.',
+        status: 500,
       })
     })
   })

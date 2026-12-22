@@ -36,6 +36,7 @@ from agent.tools.execute.turn_scope import bind_to_code
 from .backend import chat_backend
 from .context import ChatTurnContext
 from .middleware.prompt import sentinel_system_message
+from .middleware.todos import TodosMiddleware
 from .stack import BuildContext
 from .stack import our_middleware
 from .summarization import ChatSummarization
@@ -110,6 +111,7 @@ def compose_deep_chat(
             chat_filesystem(backend, evict_tokens=EVICT_TOOL_TOKENS),
             ChatSummarization(model, backend),
             *our_middleware(build),
+            TodosMiddleware(),
         ],
         skills=None,
         memory=None,

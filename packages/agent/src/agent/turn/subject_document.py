@@ -14,7 +14,7 @@ from agent.common.retrieval_status import SUBJECT_NOT_STORED
 from agent.common.retrieval_status import SUBJECT_REFUSED
 from agent.common.retrieval_status import SUBJECT_UNREACHABLE
 from agent.common.retrieval_status import subject_document_step
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.knowledge.restricted_use import current_restricted_use
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY

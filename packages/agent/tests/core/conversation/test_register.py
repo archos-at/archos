@@ -9,8 +9,8 @@ from agent.common.claim_judge import Check
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Passage
 from agent.common.turn_admission import TurnAdmissionError
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import UserMessage
 from agent.core import conversation_register as register_mod

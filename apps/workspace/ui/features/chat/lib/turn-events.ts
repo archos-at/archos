@@ -5,18 +5,24 @@ import {
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
 import { workParts } from './work-sentence'
 
-type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope'>
+type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope' | 'isComplete'>
+
+const isAction = (step: LiveStep): boolean => step.kind === 'action' && Boolean(step.action) && step.scope !== 'deep'
 
 const actionLine = (step: LiveStep, t: StepEventTranslator): string | null => {
-  if (step.kind !== 'action' || !step.action || step.scope === 'deep') return null
+  if (!step.action) return null
   const parts = workParts(t, step.action)
   const line = [parts.verb, parts.object].filter(Boolean).join(' ')
   return line ? `${line} …` : null
 }
 
 export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, question: string | null): string | null => {
+  const running = steps.findLast((step) => isAction(step) && !step.isComplete)
+  const line = running && actionLine(running, t)
+  if (line) return line
   for (let i = steps.length - 1; i >= 0; i -= 1) {
-    const text = actionLine(steps[i], t) ?? stepEventLiveText(steps[i], t, question)
+    if (isAction(steps[i])) return t('thinking.evaluating')
+    const text = stepEventLiveText(steps[i], t, question)
     if (text) return text
   }
   return null

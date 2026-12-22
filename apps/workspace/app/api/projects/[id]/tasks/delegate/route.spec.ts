@@ -78,6 +78,7 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
 
     expect(response.status).toBe(201)
     expect(await response.json()).toEqual({
+      runId: 'run-1',
       taskId: 'task-1',
       kind: 'submission_check',
       title: 'Einreichcheck: Bauansuchen Haus A',

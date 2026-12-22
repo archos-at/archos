@@ -675,6 +675,14 @@ _Avoid_: „Auftrag“, for this or for a run (the word stays only for a client'
 commission to the office); job, which is a queue item in the code and nothing a
 person or an agent reads.
 
+**To-do list** (To-do-Liste):
+The items the agent works through for one request, which the person watches get
+done. It lives in the conversation and is stored with the answer. A to-do is not a
+task: nobody runs, schedules or accepts it.
+_From_: the to-do list of coding agents (LangChain's `write_todos`).
+_Code_: `todos`.
+_Avoid_: „Aufgabe“ for an item; plan, which is the outline a report is written from.
+
 **Skill**:
 A way of working the agent follows: the steps of a job, what to check, what to
 ask, what to deliver. Never a country's rules or thresholds, which the agent

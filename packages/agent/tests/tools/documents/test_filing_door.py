@@ -150,3 +150,12 @@ class TestPresent:
         answer = await filing_door.present(ToolResult(text="Error: boom", is_error=True), arguments, {})
 
         assert "Nothing was filed" in answer
+
+    async def test_a_server_failure_never_says_nothing_was_filed(self, _one_store) -> None:
+        arguments = await self._prepared(_one_store)
+        failed = ToolResult(text="Error: no answer", is_error=True, problem={"status": 500})
+
+        answer = await filing_door.present(failed, arguments, {})
+
+        assert "Nothing was filed" not in answer
+        assert "may have been filed" in answer

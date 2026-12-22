@@ -31,6 +31,11 @@ beforeEach(() => window.history.replaceState(null, '', '/'))
 const selector = (): HTMLElement => document.querySelector<HTMLElement>('[data-project-selector]')!
 
 describe('the project selector is one press', () => {
+  test('the icon rail still names the project to a screen reader', () => {
+    show(true)
+    expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
+  })
+
   test('ends under a rule in two equal buttons: the overview of every project, and a new one', async () => {
     const user = userEvent.setup()
     show()

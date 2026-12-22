@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent.common.wire_v2 import SkillStep
+from agent.common.wire_steps import SkillStep
 from agent.skills.models import Skill
 from agent.skills.runtime import SKILLS_PROMPT
 from agent.skills.runtime import SkillRuntime

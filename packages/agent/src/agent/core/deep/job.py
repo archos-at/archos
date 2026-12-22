@@ -61,7 +61,8 @@ class DeepChatJob:
             research_config=research_config,
         )
         self.harness = DeepChatHarness(
-            DeepChat(graph=graph, provider=llm_provider, tools=bound, backend=backend, research_config=research_config)
+            DeepChat(graph=graph, provider=llm_provider, tools=bound, backend=backend, research_config=research_config),
+            raises_failures=True,
         )
 
     async def run(self, state: ResearchAgentState) -> ResearchAgentState:

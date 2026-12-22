@@ -7,12 +7,12 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import CLIENT_MESSAGE
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import AnswerRetractedBody
 from agent.common.wire_v2 import EmptyValue
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import WireEvent as WIRE_EVENT_TYPE
