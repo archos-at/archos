@@ -343,6 +343,7 @@ COPY --link --from=builder --chown=1001:1001 /app/shared/config/request-body-lim
 COPY --link --from=builder --chown=1001:1001 /app/bff/limits/rules.js ./bff/limits/rules.js
 COPY --link --from=builder --chown=1001:1001 /app/bff/limits/factory.js ./bff/limits/factory.js
 COPY --link --from=builder --chown=1001:1001 /app/bff/limits/ws-frames.js ./bff/limits/ws-frames.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/limits/client-address.js ./bff/limits/client-address.js
 # Same reason: `server.js` requires it to strip client-sent x-grid-* headers from
 # the WebSocket upgrade. `server-js-runtime-copies.spec.ts` fails when a
 # `server.js` require has no COPY line here.

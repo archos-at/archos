@@ -13,10 +13,12 @@ from deepagents.middleware.summarization import SummarizationMiddleware
 from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
 
 from agent import project_context
 from agent.auth.errors import AuthError
+from agent.citations.passage_ids import passage_ids_in
 from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
 from agent.citations.session import get_session_registry
@@ -46,6 +48,7 @@ from agent.common.turn_status import get_lane_captures
 from agent.common.wire_v2 import EventBody
 from agent.core.answer_check import PendingCheck
 from agent.core.answer_check import turn_check
+from agent.core.answer_pipeline import answer_index
 from agent.core.live_answer import LiveAnswer
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
@@ -61,6 +64,7 @@ from agent.turn.answer_stream import MessagesAnswerRelay
 
 from .backend import DRAFTS_KEY
 from .build import DeepChat
+from .colleague_lines import ColleagueLines
 from .context import ChatTurnContext
 from .head import SKILLS_KEY
 from .head import turn_skills
@@ -187,14 +191,17 @@ def assembled_state(
     turn = state.model_copy(update=update)
     turn.messages = messages
     settled = (values.get(ANSWER_RESULT_KEY) or {}).get("content")
-    if isinstance(settled, str) and messages and isinstance(messages[-1], AIMessage):
-        turn.messages = [*messages[:-1], messages[-1].model_copy(update={"content": settled})]
+    index = answer_index(messages)
+    if isinstance(settled, str) and index is not None:
+        turn.messages = [*messages[:index], messages[index].model_copy(update={"content": settled})]
     return turn
 
 
 class DeepChatHarness:
-    def __init__(self, chat: DeepChat) -> None:
+    def __init__(self, chat: DeepChat, *, raises_failures: bool = False) -> None:
         self.chat = chat
+        self._raises_failures = raises_failures
+        self._lines = ColleagueLines(self._write_lines)
         self.graph = chat.graph
         self.tool_names = tuple(sorted(chat.graph.nodes["tools"].bound.tools_by_name))
 
@@ -254,9 +261,17 @@ class DeepChatHarness:
         conversation_id = project_context.get_conversation_id_from_context() or thread_id or ""
         legacy_thread = thread_id or conversation_id
         thread = deep_thread_id(legacy_thread)
+        async with self._lines.held_for_turn(thread):
+            async for item in self._turn(state, conversation_id, thread, legacy_thread):
+                yield item
+
+    async def _turn(
+        self, state: ConversationState, conversation_id: str, thread: str, legacy_thread: str
+    ) -> AsyncIterator[EventBody | ConversationState]:
         with profiled_span("shallow_research"), _turn_captures(), contextlib.ExitStack() as prefix:
             context = await self._context(state, conversation_id, thread)
             history = await self._history_or_imported(thread, legacy_thread)
+            _number_after(history)
             seen = await self.seen(context, thread, history)
             question = turn_question(state.messages) or HumanMessage(content="")
             asked = HumanMessage(content=content_to_text(question.content))
@@ -286,7 +301,9 @@ class DeepChatHarness:
             final = await self._final(state, context)
         except BudgetExceededError:
             raise
-        except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
+        except Exception as error:
+            if self._raises_failures:
+                raise
             logger.exception("Deep chat turn failed")
             final = state.model_copy(update={"routing_decision": "error"})
             final.messages = [*state.messages, AIMessage(content=_failure_text(error))]
@@ -338,8 +355,23 @@ class DeepChatHarness:
     async def append_context_message(self, thread_id: str, text: str) -> None:
         if not thread_id or not text:
             return
-        await self.graph.aupdate_state(thread_config(thread_id), {"messages": [HumanMessage(content=text)]})
+        await self._lines.add(deep_thread_id(thread_id), text)
         logger.info("Deep chat: ingested %d chars of context (thread %s)", len(text), thread_id)
+
+    async def _write_lines(self, thread: str, lines: list[str]) -> None:
+        messages = [HumanMessage(content=line) for line in lines]
+        await self.graph.aupdate_state(thread_config(thread), {"messages": messages})
+
+
+def _number_after(history: list[BaseMessage]) -> None:
+    registry = get_session_registry()
+    if registry is not None:
+        registry.continue_after(
+            passage_id
+            for message in history
+            if isinstance(message, ToolMessage)
+            for passage_id in passage_ids_in(content_to_text(message.content))
+        )
 
 
 @contextlib.contextmanager

@@ -26,6 +26,7 @@ STRAY_NUMBER_REASON = "number_beside_passage_ids"
 _ID = r"S\d{1,5}"
 PASSAGE_CITATION_RE = re.compile(rf"[^\S\n]*\[({_ID}(?:[^\S\n]*[,;][^\S\n]*{_ID})*)\](?!\()", re.IGNORECASE)
 _ID_RE = re.compile(_ID, re.IGNORECASE)
+_PLAUSIBLE_LABEL_RE = re.compile(r"\[(S\d{1,4})\]")
 _STRAY_NUMBER_RE = re.compile(r"[^\S\n]*" + INLINE_CITATION_RE.pattern)
 MIN_LANGUAGE_CONFIDENCE = 0.5
 _WEB_RECORD_RE = re.compile(r'^<Document href="([^"\n]*)">$', re.MULTILINE)
@@ -34,6 +35,10 @@ _WEB_RECORD_RE = re.compile(r'^<Document href="([^"\n]*)">$', re.MULTILINE)
 def cites_passage_ids(text: str) -> bool:
     code = code_spans(text)
     return any(not inside(match.start(1), code) for match in PASSAGE_CITATION_RE.finditer(text))
+
+
+def passage_ids_in(content: str) -> list[str]:
+    return _PLAUSIBLE_LABEL_RE.findall(content)
 
 
 def label_passages(content: str, labelled: Sequence[tuple[SourceEntry, str | None]]) -> str:

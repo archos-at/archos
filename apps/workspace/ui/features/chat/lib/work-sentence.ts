@@ -1,7 +1,7 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
 import { bindAbbreviations, nameForPerson } from './document-names'
-import { operationWording } from './workspace-operations'
+import { operationWording, outcomeUnclear } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -315,7 +315,8 @@ const verbAndObject = (
 }
 
 const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['counts']): string => {
-  const { hits, documents, files, folders } = counts ?? {}
+  const { hits, documents, files, folders, items } = counts ?? {}
+  if (action.verb === 'workspace' && items !== undefined) return t('thinking.work.found.items', { count: items })
   if (action.verb === 'list') {
     if (!action.query && files === 0 && !folders) return t('thinking.work.found.emptyFolder')
     if (action.mount === 'estate' && !action.query && files !== undefined && folders !== undefined)
@@ -359,12 +360,9 @@ export function workParts(
   if (action.status === 'running')
     return { ...parts, result: t('thinking.work.interrupted'), tone: 'interrupted' }
   if (action.status === 'error')
-    return {
-      ...parts,
-      result: t('thinking.work.failed'),
-      tone: 'error',
-      note: t('thinking.work.failedNote'),
-    }
+    return { ...parts, result: t(outcomeUnclear(action) ? 'thinking.work.noReply' : 'thinking.work.failed'), tone: 'error', note: failureNote(t, action) }
+  if (action.proposed)
+    return { verb: '', object: operationName(t, action), result: t('thinking.work.proposed'), tone: 'ok' }
   if (action.status === 'empty') {
     const result = emptyResult(t, action)
     if (action.incomplete) return { ...parts, ...incomplete(t, result, false) }
@@ -376,6 +374,18 @@ export function workParts(
   if (action.incomplete) return { ...parts, ...incomplete(t, found, true) }
   const short = reading && reading.length <= MAX_READING_RESULT_CHARS ? reading : ''
   return { ...parts, result: found || (action.verb === 'look' ? short : '') || (measured ?? ''), tone: 'ok' }
+}
+
+
+const failureNote = (t: Translator, action: StoredAction): string => {
+  if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
+  if (!action.failure) return t('thinking.work.failedNote')
+  return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)
+}
+
+export const operationName = (t: Translator, action: StoredAction): string => {
+  const wording = operationWording(action)
+  return wording ? t(`thinking.work.operation.${wording.phrase}.name`) : t('thinking.work.someChange')
 }
 
 const emptyResult = (t: Translator, action: StoredAction): string => {
@@ -399,6 +409,7 @@ const incomplete = (
 })
 
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
+  if (action.proposed) return t('thinking.work.proposedHead', { name: operationName(t, action) })
   const wording = operationWording(action)
   if (wording && !name) return t(`thinking.work.operation.${wording.phrase}.done`)
   const parts = workParts(t, action)

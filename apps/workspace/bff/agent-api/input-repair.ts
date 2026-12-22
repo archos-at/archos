@@ -74,11 +74,16 @@ function sameMeaning(key: string, names: readonly string[]): string[] {
   return names.filter((name) => groups.some((group) => group.includes(foldedName(name))))
 }
 
+const TURNS_THE_MEANING: ReadonlySet<string> = new Set(['source', 'from', 'exclude', 'excluded', 'excluding', 'not', 'without', 'before', 'after', 'old', 'previous'])
+
 function sharedWords(key: string, names: readonly string[]): string[] {
   const given = wordsOf(key)
   return names.filter((name) => {
     const words = wordsOf(name)
-    return given.every((word) => words.includes(word)) || words.every((word) => given.includes(word))
+    return (
+      given.every((word) => words.includes(word)) ||
+      (words.every((word) => given.includes(word)) && !given.some((word) => TURNS_THE_MEANING.has(word) && !words.includes(word)))
+    )
   })
 }
 

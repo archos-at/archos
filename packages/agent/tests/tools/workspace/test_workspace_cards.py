@@ -12,9 +12,11 @@ from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
+from agent.common.tool_facts import collecting_facts
 from agent.tools.workspace import cards
 from agent.tools.workspace import presenters
 from agent.tools.workspace import register as workspace
+from agent.tools.workspace.client import WorkspaceError
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -384,14 +386,39 @@ async def test_a_call_leaves_one_workspace_row_naming_the_operation(server, regi
     started, finished = _action_row(emitted)
     assert (started.verb, started.target) == ("workspace", "project-list")
     assert finished.status == "ok"
+    assert finished.counts.items == 0
 
 
-async def test_a_proposed_write_is_an_ok_row(server, registry, emitted) -> None:
+async def test_a_row_counts_a_whole_list(server, registry, emitted) -> None:
+    server.append(structured_answer({"projects": [{"id": "p1"}, {"id": "p2"}]}, "two"))
+    await workspace.run_call("project-list", {})
+    assert _action_row(emitted)[1].counts.items == 2
+
+
+async def test_a_row_does_not_count_one_page_as_the_whole(server, registry, emitted) -> None:
+    server.append(structured_answer({"projects": [{"id": "p1"}], "nextCursor": "c2"}, "one of many"))
+    await workspace.run_call("project-list", {})
+    assert _action_row(emitted)[1].counts is None
+
+
+async def test_a_row_does_not_count_what_a_restricted_folder_gave(server, registry, emitted, monkeypatch) -> None:
+    monkeypatch.setattr(presenters, "may_name", lambda _collection: False)
+    server.append(structured_answer({"projects": [{"id": "p1"}]}, "one"))
+
+    with collecting_facts() as facts:
+        facts.collections.append("restricted")
+        await workspace.run_call("project-list", {})
+
+    assert _action_row(emitted)[1].counts is None
+
+
+async def test_a_proposed_write_says_it_is_a_proposal(server, registry, emitted) -> None:
     server.append(structured_answer(proposed()))
 
     await workspace.run_call("folder-rename", CALL_INPUT)
 
-    assert _action_row(emitted)[1].status == "ok"
+    finished = _action_row(emitted)[1]
+    assert (finished.status, finished.proposed) == ("ok", True)
 
 
 async def test_a_refused_call_is_an_error_row(server, registry, emitted) -> None:
@@ -402,12 +429,41 @@ async def test_a_refused_call_is_an_error_row(server, registry, emitted) -> None
     assert _action_row(emitted)[1].status == "error"
 
 
+@pytest.mark.parametrize(
+    ("error", "failure"),
+    [
+        (WorkspaceError("busy", status=429), "busy"),
+        (WorkspaceError("away"), "unreachable"),
+        (WorkspaceError("lost", answer_lost=True), "unclear"),
+    ],
+)
+async def test_a_call_that_did_not_get_through_says_why(monkeypatch, server, emitted, error, failure) -> None:
+    def fail(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(workspace, "call_tool_result", fail)
+
+    await workspace.run_call("folder-rename", CALL_INPUT)
+
+    assert _action_row(emitted)[1].failure == failure
+
+
+@pytest.mark.parametrize("status", [403, 404])
+async def test_no_access_and_not_there_are_one_reason(server, registry, emitted, status) -> None:
+    server.append(structured_answer({"problem": {"status": status, "code": "X"}}, "x", is_error=True))
+
+    await workspace.run_call("folder-rename", CALL_INPUT)
+
+    assert _action_row(emitted)[1].failure == "unavailable"
+
+
 async def test_a_rate_limited_call_is_an_error_row(server, registry, emitted) -> None:
     server.append(structured_answer(TOO_MANY, "x", is_error=True))
 
     await workspace.run_call("folder-rename", CALL_INPUT)
 
     assert _action_row(emitted)[1].status == "error"
+    assert _action_row(emitted)[1].failure == "busy"
 
 
 async def test_a_comparison_read_from_the_drawings_carries_its_placement_to_the_card(server, registry) -> None:

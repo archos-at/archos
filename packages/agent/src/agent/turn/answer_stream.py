@@ -92,6 +92,7 @@ def token_text(token: Any) -> str:
 
 
 MODEL_NODE = "model"
+SUMMARIZATION = "summarization"
 _HANDED_MARKER_RE = re.compile(r"\[\[card:(\d+)\]\]")
 _PASSAGE_ID_HINT_RE = re.compile(r"\[S\d", re.IGNORECASE)
 
@@ -122,7 +123,9 @@ class MessagesAnswerRelay:
             return []
         if kind not in {"ai", "AIMessageChunk"} or self._closed:
             return []
-        if metadata is not None and metadata.get("langgraph_node") != self._node:
+        if metadata is not None and (
+            metadata.get("langgraph_node") != self._node or metadata.get("lc_source") == SUMMARIZATION
+        ):
             return []
         out: list[EventBody] = []
         if message.id != self._call:
