@@ -2090,6 +2090,7 @@ export const chat: typeof en.chat = {
   connection: {
     restoring: 'Verbindung wird wiederhergestellt …',
     unsaved: 'Noch nicht gespeichert, nur hier zu sehen.',
+    chatDeleted: 'Dieser Chat wurde gelöscht.',
     messageLost: 'Eine Nachricht konnte nicht gespeichert werden.',
   },
   error: {
@@ -2125,6 +2126,11 @@ export const chat: typeof en.chat = {
     sessionExpired: {
       title: 'Sitzung abgelaufen',
       message: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
+    },
+    accessLost: {
+      title: 'Kein Zugriff mehr',
+      message:
+        'Ihre Frage wurde nicht beantwortet. Sie haben auf diesen Chat keinen Zugriff mehr, oder er wurde gelöscht. Ihr Zugriff auf das Büro oder das Projekt kann sich geändert haben.',
     },
     unauthorized: {
       title: 'Nicht autorisiert',

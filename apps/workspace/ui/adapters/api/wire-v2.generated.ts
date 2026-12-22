@@ -94,7 +94,7 @@ export const rejectedSchema = z.object({ "conversation_id": z.string().min(1), "
 
 export const retrievalStepSchema = z.object({ "id": z.string().min(1).max(200), "key": z.string(), "kind": z.literal("retrieval").default("retrieval"), "prefetch": z.boolean().describe("Round 0 run before the model's first call; the Herleitung draws no row for it.").default(false), "reason": z.union([z.string().max(160), z.null()]).describe("The model's conclusion, verbatim.").default(null), "round": z.number().int().gte(0), "scope": z.enum(["chat","deep"]).default("chat"), "tools": z.array(z.string()).describe("Tool basenames this round called.").optional(), "values": z.record(z.string(), z.string()).optional() })
 
-export const runErrorSchema = z.object({ "code": z.enum(["workflow_error","auth_error","interaction_expired"]), "conversation_id": z.string().min(1), "details": z.union([z.string(), z.null()]).default(null), "message": z.string(), "seq": z.number().int().gte(0), "ts": z.number().int().gte(0), "turn_id": z.string().min(1), "type": z.literal("RUN_ERROR").default("RUN_ERROR"), "v": z.literal(2).default(2) })
+export const runErrorSchema = z.object({ "code": z.enum(["workflow_error","auth_error","access_lost","interaction_expired"]), "conversation_id": z.string().min(1), "details": z.union([z.string(), z.null()]).default(null), "message": z.string(), "seq": z.number().int().gte(0), "ts": z.number().int().gte(0), "turn_id": z.string().min(1), "type": z.literal("RUN_ERROR").default("RUN_ERROR"), "v": z.literal(2).default(2) })
 
 export const runHandoffSchema = z.object({ "run_id": z.string().min(1), "run_message_id": z.string().min(1) })
 

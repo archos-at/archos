@@ -49,6 +49,7 @@ export type ErrorCode =
   | 'connection.server_incompatible'
   | 'auth.session_expired'
   | 'auth.unauthorized'
+  | 'auth.access_lost'
   | 'agent.response_failed'
   | 'agent.response_interrupted'
   | 'agent.no_response'

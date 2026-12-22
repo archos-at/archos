@@ -42,6 +42,12 @@ describe('runErrorCard', () => {
     expect(getErrorMeta(card.code).messageKey).toBe('errorRegistry.zdrRefused.message')
   })
 
+  it('says in the reader’s language that access is gone, without a retry that cannot work', () => {
+    const card = runErrorCard({ code: 'access_lost', message: 'You no longer have access to this conversation.' })
+    expect(card).toEqual({ code: 'auth.access_lost' })
+    expect(getErrorMeta(card.code)).toMatchObject({ retryable: false, messageKey: 'errorRegistry.accessLost.message' })
+  })
+
   it('keeps every other failure on its wire code, with its message', () => {
     expect(runErrorCard({ code: 'workflow_error', message: 'boom' })).toEqual({
       code: 'agent.workflow_error',

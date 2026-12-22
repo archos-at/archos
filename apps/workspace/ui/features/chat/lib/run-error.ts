@@ -18,5 +18,6 @@ export interface RunErrorCard {
 export function runErrorCard(error: { code: string; message: string } | undefined): RunErrorCard {
   if (!error) return { code: 'agent.response_failed' }
   if (isZdrPolicyRefusal(error.message)) return { code: 'agent.zdr_refused', details: error.message }
+  if (error.code === 'access_lost') return { code: 'auth.access_lost' }
   return { code: RUN_ERROR_CODES[error.code] ?? 'agent.response_failed', message: error.message }
 }
