@@ -2216,6 +2216,10 @@
     "de": "ARCHOS führt eine Planprüfung von Anfang bis Ende durch: Pläne mit der Raumliste abgleichen, eine neue Revision mit den offenen Markierungen der alten versehen, den Plan eines Fachplaners mit Ihrem überlagern, Türen zählen, ein Baustellenfoto mit offenen Markierungen abgleichen und feststellen, welche Revision eines Plans aktuell ist. ARCHOS fragt nach, bevor es etwas markiert oder als erledigt kennzeichnet, und sagt, was es nicht lesen konnte."
   },
   {
+    "en": "ARCHOS on your Home Screen now always opens your workspace. After a sign-in ran out it could open our website instead; now it asks you to sign in.",
+    "de": "ARCHOS auf Ihrem Startbildschirm öffnet jetzt immer Ihren Arbeitsbereich. Wenn Ihre Anmeldung abgelaufen ist, öffnet sich jetzt nicht mehr unsere Website, sondern Sie werden aufgefordert, sich anzumelden."
+  },
+  {
     "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
     "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
   },
@@ -5774,6 +5778,10 @@
   {
     "en": "Open points mark a point in colour only when it is yours or overdue, and the filters are one row of rounded chips with „Alle“ to clear them. Who has a point and by when stand in their own column on the right.",
     "de": "Offene Punkte werden nur dann farblich markiert, wenn sie Ihnen zugewiesen oder überfällig sind. Die Filter stehen in einer Zeile aus abgerundeten Chips; „Alle“ setzt sie zurück. Wer für einen Punkt zuständig ist und bis wann, steht rechts jeweils in einer eigenen Spalte."
+  },
+  {
+    "en": "Opened without a connection, ARCHOS says so in your language and loads the page by itself once the connection is back, instead of showing the browser's error page.",
+    "de": "Öffnen Sie ARCHOS ohne Verbindung, weist ARCHOS Sie in Ihrer Sprache darauf hin und lädt die Seite automatisch, sobald die Verbindung wieder besteht, statt die Fehlerseite des Browsers anzuzeigen."
   },
   {
     "en": "Opening Eigenschaften from the selected component's pill now moves the keyboard into the panel, so Esc closes it straight away. Before, the focus fell to the page and Esc did nothing until the model was clicked again.",
