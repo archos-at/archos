@@ -1,3 +1,4 @@
+import { directoryNames } from '@/lib/annotations/annotation-views'
 import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
 import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
@@ -169,12 +170,13 @@ const intakeCompleted = () =>
 
 export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
   const { organizationId } = session
-  const [profile, documents, canDecide, canManage, applicableLaw, records] = await Promise.all([
+  const [profile, documents, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
     loadProfile(organizationId, row.projectId),
     readableDocuments(organizationId, row.projectId),
     holds(session, row.projectId, PROFILE_WRITE),
     row.mode === 'closing' ? holds(session, row.projectId, 'project:manage') : Promise.resolve(false),
     projectLawFor(organizationId, row.projectId), readSetupRecords(organizationId),
+    directoryNames(organizationId),
   ])
   const unread = unreadDocuments(documents, row.documentsRead)
   return buildIntakeView({
@@ -182,6 +184,7 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
     needs: withUnreadableSources(needsOf(profile, row, records), documents), records,
     unreadDocuments: unread.length,
     readingDocuments: { readable: documents, unread },
+    reader: { userId: session.userId, names },
     canDecide,
     canComplete: row.status !== 'completed' && (row.mode === 'closing' ? canManage : canDecide),
   })

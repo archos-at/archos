@@ -390,7 +390,7 @@ describe('ProfileStep', () => {
         'oib_edition',
       ])
       expect(screen.queryByTestId('profile-finding-storeys_above_ground@bldg1')).toBeNull()
-      expect(screen.getByTestId('profile-findings-counts')).toHaveTextContent('7 values · 2 by you')
+      expect(screen.getByTestId('profile-findings-counts')).toHaveTextContent('7 values · 2 confirmed')
     })
 
     it('folds the rest by topic behind one link', async () => {
@@ -399,8 +399,29 @@ describe('ProfileStep', () => {
       await userEvent.click(screen.getByRole('button', { name: 'See all 7 values by topic' }))
       const topic = screen.getByTestId('profile-topic-A')
       expect(topic).toHaveTextContent('Projektbasis')
-      expect(within(topic).getByTestId('profile-finding-site_address')).toHaveTextContent('By you')
-      expect(within(topic).getByTestId('profile-finding-project_phase')).toHaveTextContent('Your answer')
+      expect(within(topic).getByTestId('profile-finding-site_address')).toHaveTextContent('confirmed')
+      expect(within(topic).getByTestId('profile-finding-project_phase')).toHaveTextContent('entered by hand')
+    })
+
+    it.each([
+      ['a file, confirmed by the reader', { you: true, name: 'Anna Erste' }, true, 'Baubeschreibung · S. 4', 'von Ihnen bestätigt'],
+      ['a file, confirmed by a colleague', { you: false, name: 'Mia Huber' }, true, 'Baubeschreibung · S. 4', 'von Mia Huber bestätigt'],
+      ['the reader', { you: true, name: 'Anna Erste' }, false, 'von Ihnen eingegeben', null],
+      ['a colleague', { you: false, name: 'Mia Huber' }, false, 'von Mia Huber eingegeben', null],
+    ])('says that a value comes from %s', (_, confirmedBy, fromFile, source, mark) => {
+      const person = { kind: 'person' as const, userId: 'user_x', at: '2026-12-22T09:00:00.000Z' }
+      const groups = PROFILE_REVIEW.groups.map((group) => ({
+        ...group,
+        items: group.items.map((item) =>
+          item.key === 'use_units@bldg1'
+            ? { ...item, state: 'confirmed' as const, confirmedBy, evidence: fromFile ? [person, ...item.evidence] : [person] }
+            : item
+        ),
+      }))
+      setup({ ...PROFILE_REVIEW, groups }, { locale: 'de' })
+      const row = screen.getByTestId('profile-finding-use_units@bldg1')
+      expect(row).toHaveTextContent(source)
+      if (mark) expect(row).toHaveTextContent(mark)
     })
 
     it('asks nothing to be approved row by row: a value is changed or struck out', async () => {

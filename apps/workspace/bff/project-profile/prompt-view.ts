@@ -1,6 +1,7 @@
 import { findProjectProfile, findProjectProfileInOrg, findProjectPromptView } from '@/lib/projects/repository'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
 import { profileAsTheLawShows } from '@/lib/project-intake/derivation-view'
+import { contradictingAlternatives } from '@/lib/project-intake/same-statement'
 import { projectIntakeDefinitionV1 } from './intake-definition'
 import { loadDocumentRolesPromptSection } from '@/lib/document-roles/prompt-loader'
 import { loadUnreadableDocumentsSection } from './unreadable-section'
@@ -203,10 +204,11 @@ function contestedLines(profile: ProjectProfile): string[] {
     ...Object.entries(profile.assumptions).map(([key, assumption]) => ({ key, ...assumption })),
   ]
   return entries
-    .filter((entry) => (entry.alternatives?.length ?? 0) > 0)
+    .map((entry) => ({ ...entry, alternatives: contradictingAlternatives(entry.key, entry) }))
+    .filter((entry) => entry.alternatives.length > 0)
     .sort((a, b) => a.key.localeCompare(b.key))
     .map((entry) => {
-      const alternatives = (entry.alternatives ?? []).map((alternative) => {
+      const alternatives = entry.alternatives.map((alternative) => {
         const source = documentSource(alternative.evidence)
         return ` | alternativ: ${formatPromptValue(alternative.value)}${source ? ` (${source})` : ''}`
       })

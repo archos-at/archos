@@ -108,7 +108,7 @@ export const projectIntake = {
     geocoder: 'Address search',
     register: 'Address register',
     derivation: 'Derived',
-    person: 'Your answer',
+    person: 'Entered by hand',
   },
   interview: {
     heading: 'More details',

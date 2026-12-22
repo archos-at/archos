@@ -56,6 +56,10 @@ export function takeAllDecisions(groups: readonly SuggestionGroup[]): IntakeDeci
     .map((item): IntakeDecision => ({ key: item.key, action: 'confirm' }))
 }
 
+export function wasEntered(item: Pick<Suggestion, 'evidence'>): boolean {
+  return item.evidence.length > 0 && item.evidence.every((entry) => entry.kind === 'person')
+}
+
 export function shortLabel(label: string): string {
   const short = label.replace(/\s*\([^()]*\)\s*$/u, '').trim()
   return short.length > 0 ? short : label
