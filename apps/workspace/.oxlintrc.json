@@ -228,6 +228,18 @@
             // restart was three thousand warn lines.
             "selector": "CallExpression[callee.name='require'][arguments.0.value='ioredis']",
             "message": "Open Dragonfly connections through createRedisClient from @/lib/redis/connect.js: it queues a cold client's first command and logs an outage once, not every reconnect attempt."
+          },
+          {
+            // The open conversation is a new object with every flush of a
+            // streaming answer, so whoever holds it renders with each one.
+            "selector": "CallExpression[callee.name='useChatStore'] > ArrowFunctionExpression.arguments > MemberExpression.body[property.name=/^(currentConversation|conversations)$/]",
+            "message": "This component would render with every flush of a streaming answer. Select the field you show (s.currentConversation?.id), or a list through useShallow."
+          },
+          {
+            // Chips and lists remember what a document was called and whether
+            // it is still there until they are told that it changed.
+            "selector": "CallExpression[callee.name='fetch']:matches([arguments.0.value=/^.api.(session.)?documents./], [arguments.0.quasis.0.value.raw=/^.api.(session.)?documents./]):not([arguments.0.quasis.1.value.raw=/(revision-compare|request-release)$/]) > ObjectExpression > Property[key.name='method'][value.value=/^(POST|PUT|PATCH|DELETE)$/]",
+            "message": "Send a request that changes a document through changeDocuments from @/lib/documents/document-changes, so every surface that remembers the document reads it again."
           }
         ]
       }

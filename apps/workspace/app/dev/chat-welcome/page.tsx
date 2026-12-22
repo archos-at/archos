@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
@@ -87,7 +88,7 @@ export default function ChatWelcomePreviewPage() {
     if (variant === undefined) return
     const seededConversation = {
       id: 'dev-welcome-conv',
-      userId: 'default-user',
+      userId: NO_SIGN_IN_USER_ID,
       projectId: 'dev',
       title: 'Dev',
       messages: isPopulated ? populatedMessages : [],

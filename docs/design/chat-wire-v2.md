@@ -845,7 +845,7 @@ separately. The exit criterion in the definition of done is the measured diff.
   `nat run` answers one question from `configs/config_oib_openrouter.yml`.
   The old wire still works end to end in `/dev/stream-socket`. The trace-size
   delta is recorded. The WorkOS `aud` question is answered against a real token
-  and recorded in `gotchas.md`.
+  and recorded.
 
 **S1 · Backend producers → writer.**
 - **Owns:** `common/turn_status.py`, `skills/events.py`, `common/decisions.py`,
@@ -942,8 +942,8 @@ separately. The exit criterion in the definition of done is the measured diff.
   `app/api/conversations/[id]/{frames,live}/route.ts`,
   `docs/api/websocket-protocol.md` (rewritten from this doc),
   `docs/design/streaming-chat-answer.md` (wire sections),
-  `docs/architecture/post-answer-stages.md` §4, `shared/stages/frames.json`
-  (retired), and `docs/contributing/gotchas.md`.
+  `docs/architecture/post-answer-stages.md` §4 and `shared/stages/frames.json`
+  (retired).
 - **Adds:** ~+170 (the migration is ~+80).
 - **Deletes:** ~−140 source, plus the stale doc sections. Roughly neutral in
   code. That is justified: the migration is the one compatibility this cut is

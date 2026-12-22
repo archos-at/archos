@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { AppSidebar } from '@/components/shell/app-sidebar'
@@ -46,7 +47,7 @@ export default function ProjectSetupSheetPreview(): JSX.Element {
   useEffect(() => {
     const conversation = {
       id: 'dev-setup-sheet-conv',
-      userId: 'default-user',
+      userId: NO_SIGN_IN_USER_ID,
       projectId: PROJECT_ID,
       title: '',
       messages: [],

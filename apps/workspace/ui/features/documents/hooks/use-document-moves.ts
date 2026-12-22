@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
@@ -20,7 +21,7 @@ import type { AskNameConflicts } from './use-name-conflict-prompt'
 import { documentPathIn } from '../lib/folder-path-label'
 
 const patchFolder = (documentId: string, folderId: string | null, onConflict?: SentConflictChoice): Promise<Response> =>
-  fetch(`/api/documents/${documentId}/folder`, {
+  changeDocuments(`/api/documents/${documentId}/folder`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: movePatchBody(folderId, onConflict),

@@ -51,6 +51,14 @@ const FIXTURES = {
     'export const text = (page: { getTextContent(): void }) => page.getTextContent()',
     "export const redis = require('ioredis')",
   ].join('\n'),
+  'ui/canary-store.ts': [
+    'export const useOpen = () => useChatStore((s) => s.currentConversation)',
+    'export const useOpenId = () => useChatStore((s) => s.currentConversation?.id)',
+    "export const drop = (id: string) => fetch(`/api/documents/${id}`, { method: 'DELETE' })",
+    "export const file = (body: FormData) => fetch('/api/documents/upload', { method: 'POST', body })",
+    "export const read = (id: string) => fetch(`/api/documents/${id}`)",
+    "export const compare = (id: string) => fetch(`/api/documents/${id}/revision-compare`, { method: 'POST' })",
+  ].join('\n'),
   'bff/canary.spec.ts': [
     "import { getCached } from '@/lib/cache'",
     'export const load = (projectId: string) => getCached(`digest:${projectId}`, 1000, async () => 1)',
@@ -93,6 +101,7 @@ const EXPECTED = [
   ['bff/canary-repository.ts', 'eslint(no-restricted-imports)'],
   ['ui/features/cards/schematics/kit.tsx', 'grid(card-type-scale)'],
   ['ui/canary-layout.tsx', 'grid(layout-before-paint)'],
+  ['ui/canary-store.ts', 'grid(no-restricted-syntax)'],
   ['tests/canary.test.ts', 'typescript(no-explicit-any)'],
 ]
 
@@ -134,6 +143,11 @@ describe('.oxlintrc.json', () => {
   it('reports each restricted selector once', () => {
     const restricted = findings.filter(([f, r]) => f === 'bff/canary.ts' && r === 'grid(no-restricted-syntax)')
     assert.equal(restricted.length, 4)
+  })
+
+  it('reports holding the open conversation and a document changed behind its caches, and neither reads', () => {
+    const restricted = findings.filter(([f, r]) => f === 'ui/canary-store.ts' && r === 'grid(no-restricted-syntax)')
+    assert.equal(restricted.length, 3)
   })
 
   it('reports only the value import from the db in a route, and the schema barrel outside one', () => {

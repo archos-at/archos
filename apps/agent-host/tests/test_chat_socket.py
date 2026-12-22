@@ -1629,7 +1629,7 @@ async def test_the_hello_names_the_canvas_fields(harness):
     assert "steer" in accepts
 
 
-async def test_the_level_the_turn_ran_at_reaches_the_frame(persisted):
+async def test_the_level_the_turn_ran_at_is_on_its_last_frame(persisted):
     published: list[dict] = []
 
     async def publish(_conversation_id: str, frame: dict) -> bool:

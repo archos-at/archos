@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useEffect, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
@@ -25,7 +26,7 @@ const config: AppConfig = {
   fileUpload: getFileUploadConfigFromEnv(),
 }
 
-const USER = 'default-user'
+const USER = NO_SIGN_IN_USER_ID
 const HARNESS_STORAGE_KEY = 'chat-store:stream-socket'
 const CONVERSATION_ID = 'stream-socket'
 const OTHER_CONVERSATION_ID = 'stream-socket-other'

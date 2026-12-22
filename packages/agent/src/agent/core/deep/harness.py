@@ -7,6 +7,7 @@ import logging
 from collections.abc import AsyncIterator
 from collections.abc import Iterator
 from collections.abc import Mapping
+from collections.abc import Sequence
 from typing import Any
 
 from deepagents.middleware.summarization import SUMMARIZATION_EVENT_KEY
@@ -27,7 +28,9 @@ from agent.common import LLMRole
 from agent.common.action_rows import ToolStepCallback
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
+from agent.common.canned_replies import GENERIC_ERROR_MESSAGE_EN
 from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE
+from agent.common.canned_replies import ZDR_MODEL_REFUSED_MESSAGE_EN
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Passage
 from agent.common.grounding_block import end_grounding_capture
@@ -38,6 +41,7 @@ from agent.common.openrouter import is_data_policy_refusal
 from agent.common.profiler import profiled_span
 from agent.common.prompt_caching import begin_stable_prefix
 from agent.common.prompt_caching import end_stable_prefix
+from agent.common.question_language import question_language
 from agent.common.reasoning_settings import effort_of
 from agent.common.retrieval_ledger import build_retrieval_ledger
 from agent.common.tool_scope import scope_refusals
@@ -116,12 +120,13 @@ def thread_config(thread_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": deep_thread_id(thread_id)}}
 
 
-def _failure_text(error: Exception) -> str:
+def _failure_text(error: Exception, asked: Sequence[BaseMessage]) -> str:
     if isinstance(error, AuthError):
         return str(error)
+    foreign = question_language(asked).instructs
     if is_data_policy_refusal(error):
-        return ZDR_MODEL_REFUSED_MESSAGE
-    return GENERIC_ERROR_MESSAGE
+        return ZDR_MODEL_REFUSED_MESSAGE_EN if foreign else ZDR_MODEL_REFUSED_MESSAGE
+    return GENERIC_ERROR_MESSAGE_EN if foreign else GENERIC_ERROR_MESSAGE
 
 
 def _live(handed: frozenset[int]) -> LiveAnswer | None:
@@ -290,7 +295,7 @@ class DeepChatHarness:
         except Exception as error:  # noqa: BLE001 - the turn answers with an error rather than dying
             logger.exception("Deep chat turn failed")
             final = state.model_copy(update={"routing_decision": "error"})
-            final.messages = [*state.messages, AIMessage(content=_failure_text(error))]
+            final.messages = [*state.messages, AIMessage(content=_failure_text(error, state.messages))]
         finally:
             end_grounding_capture(grounding)
         yield final

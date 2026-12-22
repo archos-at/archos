@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -16,7 +17,7 @@ import { PROJECT_ID, SCENARIO_IDS, SCENARIOS, type ScenarioId } from './scenario
 
 const config: AppConfig = { authRequired: false, fileUpload: getFileUploadConfigFromEnv() }
 
-const USER = 'default-user'
+const USER = NO_SIGN_IN_USER_ID
 const HARNESS_STORAGE_KEY = 'chat-store:turn-outcomes'
 const CONVERSATION_ID = 'turn-outcomes'
 
