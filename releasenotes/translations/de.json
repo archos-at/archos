@@ -5736,6 +5736,10 @@
     "de": "Sobald eine neuere Fassung veröffentlicht ist, antwortet Piloti nicht mehr aus der ersetzten Fassung. Die ältere Fassung bleibt im Fassungsverlauf und lässt sich weiter öffnen."
   },
   {
+    "en": "Once the files of a new project are read, you ask your first question right away, with up to three suggestions from your files. Nothing has to be confirmed first.",
+    "de": "Sobald die Dateien eines neuen Projekts eingelesen sind, stellen Sie sofort Ihre erste Frage – mit bis zu drei Vorschlägen aus Ihren Dateien. Vorher muss nichts bestätigt werden."
+  },
+  {
     "en": "Once you file a mail's text into an E-Mail-Verlauf, later signed replies in that conversation are filed into it without a click, each attachment into the existing folder ARCHOS suggests for it. Only what has no existing folder or needs a look waits in the E-Mail-Eingang, and \"Beenden\" in the E-Mails tab stops it.",
     "de": "Sobald Sie den Text einer E-Mail einem E-Mail-Verlauf zuordnen, werden später signierte Antworten in dieser Unterhaltung ohne Klick darin abgelegt und Anhänge jeweils im bestehenden Ordner, den ARCHOS dafür vorschlägt. Nur E-Mails ohne bestehenden Ordner oder mit Prüfbedarf bleiben im E-Mail-Eingang; mit „Beenden“ im Tab „E-Mails“ stoppen Sie die Funktion."
   },
@@ -6254,6 +6258,10 @@
   {
     "en": "Pins and an answer's letters now stand clear of room stamps, dimensions, change labels and each other, on a short leader where they had to move, and a pin carries a paper halo so it reads on busy linework. While an answer's places or an open change show, the other pins step back, and the unexplained hollow rings are gone.",
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
+  },
+  {
+    "en": "Plans, sources and the building model now also appear as views in assistants that show views without announcing it, such as Claude in a coding session. Buttons that change something stay in ARCHOS there.",
+    "de": "Pläne, Quellen und das Gebäudemodell erscheinen jetzt auch als Ansichten in Assistenten, die Ansichten ohne Ankündigung anzeigen, etwa Claude in einer Coding-Session. Buttons, die etwas ändern, bleiben dort in ARCHOS."
   },
   {
     "en": "Pointing at a folder in the search results shows its whole path again.",
@@ -8138,6 +8146,10 @@
   {
     "en": "The product image at the top of the home page and of \"comparing plan revisions\" shows the ARCHOS name, and on the comparison page it is no longer cut off at the edges. \"Searching building law\" now shows a building-law question.",
     "de": "Das Produktbild oben auf der Startseite und bei „Planrevisionen vergleichen“ zeigt den Namen ARCHOS; auf der Vergleichsseite ist er nicht mehr an den Rändern abgeschnitten. „Baurecht durchsuchen“ zeigt jetzt eine Baurechtsfrage."
+  },
+  {
+    "en": "The project details stay open to changes on any day: contradictions stand first, at most three, and what is not known yet is a short list below.",
+    "de": "Die Projektdetails können jederzeit geändert werden: Widersprüche werden zuerst angezeigt, höchstens drei, und noch Unbekanntes darunter kurz aufgelistet."
   },
   {
     "en": "The project file list now arrives with the page instead of loading folder by folder behind grey placeholders.",

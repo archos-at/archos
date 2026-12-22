@@ -13,10 +13,12 @@ import {
   type ProjectIntakeClient,
 } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
+import { useAskProject } from '../hooks/use-ask-project'
 import { useIntake } from '../hooks/use-intake'
 import { SETUP_DROP_PARAM, SETUP_PARAM, withoutSetup } from '@/components/shell/setup-address'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import { setupProgressOf } from '../lib/setup-sheet'
+import { startsWithAQuestion } from '../lib/start'
 import { IntakeSetupSession, NoIntakeSetup } from './intake-setup'
 import { resumeSetupStep } from './intake-setup-view'
 import { isSetupStepId, type SetupStepId } from './steps/types'
@@ -215,6 +217,18 @@ function SetupSession({
     wasOpen.current = open
   }, [open, refresh])
 
+  const { complete } = intake
+  const leave = useCallback(() => {
+    onClose()
+    if (view.status === 'ready' && view.canComplete && startsWithAQuestion(view)) void complete()
+  }, [complete, onClose, view])
+
+  const askProject = useAskProject(projectId, open)
+  const ask = (question: string): void => {
+    leave()
+    askProject(question)
+  }
+
   const progress = useMemo(() => setupProgressOf(view, step), [view, step])
   const publish = useSetupProgressStore((state) => state.publish)
   useEffect(() => {
@@ -222,7 +236,7 @@ function SetupSession({
   }, [progress, projectId, publish])
 
   return (
-    <SetupSheetFrame open={open} title={title} onClose={onClose}>
+    <SetupSheetFrame open={open} title={title} onClose={leave}>
       <IntakeSetupSession
         intake={intake}
         projectId={projectId}
@@ -232,7 +246,8 @@ function SetupSession({
         dropKey={dropKey}
         onStepShown={onStepShown}
         heldStep={step}
-        onLeave={onClose}
+        onLeave={leave}
+        onAsk={ask}
       />
     </SetupSheetFrame>
   )

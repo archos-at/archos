@@ -49,6 +49,7 @@ import { CAPABILITY_LIST } from './door/capability-list'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
 import { META_TOOL_ICONS, serverIcons } from './icons'
 import { forReader } from './reader'
+import { PRESSES_META_KEY } from './records-meta'
 import { reportingProgress } from './progress'
 import { SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
@@ -57,7 +58,7 @@ import { offersRunTasks } from './run-tasks'
 import { runAsTask } from './script-tasks'
 import { TASKS_EXTENSION, askCreateInputOf, declaresTasks, offersTasks, registerTasks, runAskCreate } from './ask-calls'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
-import { UI_EXTENSION, appHostOf, offersAppViews, registerAppViews, viewMetaOf, viewToolNoteOf } from './mcp-apps'
+import { UI_EXTENSION, appHostOf, offersAppViews, offersPresses, registerAppViews, viewMetaOf, viewToolNoteOf } from './mcp-apps'
 import type { McpCallContext, McpProtocol } from './telemetry'
 
 import { IDEMPOTENCY_KEY_DESCRIPTION } from './door-idempotency'
@@ -183,6 +184,10 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext, era: McpEra):
   )
 }
 
+function sayingPresses<T extends { _meta?: Record<string, unknown> }>(ctx: McpCallContext, answer: T): T {
+  return offersPresses(ctx) ? answer : { ...answer, _meta: { ...answer._meta, [PRESSES_META_KEY]: false } }
+}
+
 function registerOperationTool(server: McpServer, ctx: McpCallContext, op: AgentOperation | BackendOperation): void {
   const view = viewMetaOf(ctx, op.name)
   const config = {
@@ -195,7 +200,7 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
   const handler = async (args: unknown, req: ServerContext) => {
     const input = (args ?? {}) as OperationInput
     const answer = await confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input)))
-    return view ? answer : forReader(ctx, answer)
+    return view ? sayingPresses(ctx, answer) : forReader(ctx, answer)
   }
   if (view) registerAppTool(server, op.name, { ...config, _meta: view }, handler)
   else server.registerTool(op.name, config, handler)
@@ -236,7 +241,7 @@ export function buildMcpServer(
     principal,
     protocol,
     ...(confirmation ? { confirmation } : {}),
-    ...(appHost ? { appHost } : {}),
+    appHost,
   }
   const websiteUrl = configuredAppOrigin()
   const capabilities = capabilitiesFor(ctx, era)

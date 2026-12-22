@@ -163,6 +163,15 @@ describe('ProjectOverview', () => {
     expect(within(hero).getByRole('link', { name: '3 questions open' })).toHaveAttribute('href', '/app/projects/p1/setup?step=questions')
   })
 
+  test('the project details stay one click away on any day', () => {
+    render(
+      <ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} setupProgress={{ status: 'completed', counts: null, openQuestions: 3, profileStays: true }} />
+    )
+    const hero = screen.getByTestId('overview-hero')
+    expect(within(hero).getByRole('link', { name: 'Project details' })).toHaveAttribute('href', '/app/projects/p1/setup?step=profile')
+    expect(within(hero).queryByRole('link', { name: '3 questions open' })).not.toBeInTheDocument()
+  })
+
   test('an open setup without counts says nothing it does not know', () => {
     render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} setupOpen />)
     expect(within(screen.getByTestId('overview-hero')).getByRole('link', { name: /Continue setup/ })).toBeInTheDocument()

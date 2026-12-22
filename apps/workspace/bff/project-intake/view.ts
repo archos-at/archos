@@ -16,6 +16,7 @@ import {
   MAX_INTAKE_NEEDS,
   type DerivationReview,
   type IntakeCounts,
+  type IntakeStart,
   type IntakeView,
   type Need,
   type ProcedureDateView,
@@ -196,6 +197,7 @@ export interface IntakeViewInput {
   unreadDocuments: number
   canDecide: boolean
   canComplete: boolean
+  start?: IntakeStart
   readingDocuments?: { readable: readonly ReadingDocument[]; unread: readonly ReadingDocument[] }
   applicableLaw?: ProjectLaw
   reader?: IntakeReader
@@ -259,6 +261,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     locationRegister: locationRegisterFor({ profile, location: row.location ?? null, mode: row.mode, needs, records: input.records }),
     setupPublished: !setupUnpublished(profile, input.records),
     ...(row.setupStep ? { setupStep: row.setupStep } : {}),
+    ...(input.start ? { start: input.start } : {}),
     readingProgress: readingProgressOf(input),
   }
 }

@@ -17,8 +17,6 @@ export function CompletedNote({ view, onAnswer }: { view: IntakeView; onAnswer?:
   const t = useTranslations(projectIntakeCopy)
   const open = questionRound(view).openIds.length
   const canAnswer = open > 0 && view.canDecide
-  const title =
-    view.mode === 'closing' ? t('complete.doneClosing') : open > 0 ? t('complete.doneOpen', { count: open }) : t('complete.done')
   return (
     <section
       role="status"
@@ -28,7 +26,7 @@ export function CompletedNote({ view, onAnswer }: { view: IntakeView; onAnswer?:
       <div className="flex min-w-0 items-start gap-3">
         <EmptyStateDisc icon={open > 0 ? CircleHelp : CheckCircle2} size="sm" />
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium">{title}</p>
+          <p className="text-sm font-medium">{t('complete.doneClosing')}</p>
           <p className="text-muted-foreground text-sm">{t(canAnswer ? 'complete.doneOpenHint' : 'complete.doneHint')}</p>
         </div>
       </div>

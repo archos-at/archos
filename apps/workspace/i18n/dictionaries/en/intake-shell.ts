@@ -36,6 +36,10 @@ export const intakeShell = {
     ariaResume: 'Continue the setup',
   },
   resume: {
+    reading: 'Documents are being read',
+    read: 'Documents have been read',
+    startNote: 'First questions and project details',
+    start: 'Open',
     paused: 'Setup: {step}',
     position: 'Step {current} of {total}',
     open: 'Setup not finished yet',
@@ -45,6 +49,7 @@ export const intakeShell = {
     continue: 'Continue',
   },
   overview: {
+    profile: 'Project details',
     reading: '{productName} is still evaluating',
     questions: '{count, plural, one {# question open} other {# questions open}}',
     review: 'Profile to check',

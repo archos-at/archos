@@ -18,7 +18,7 @@ export interface McpCallContext {
   confirmation?: Confirmation | null
   decisionSource?: DecisionSource
   confirmedKey?: string
-  appHost?: 'declared' | 'unknown'
+  appHost?: 'declared' | 'undeclared' | 'unknown'
   protocol?: McpProtocol
   via?: CallVia
   askPath?: AskPath
@@ -42,6 +42,7 @@ function protocolProperties(ctx: McpCallContext): Record<string, string | boolea
   return {
     protocol_era: ctx.protocol.era,
     client_tasks: ctx.protocol.tasks,
+    client_apps: ctx.appHost === 'declared',
     via: ctx.via ?? 'tool',
     trace_linked: ctx.protocol.traceparent !== undefined,
     ...(ctx.askPath ? { ask_path: ctx.askPath } : {}),

@@ -55,6 +55,7 @@ DISK_INPUTS = (
     "apps/workspace/bff/brand.ts",
     "apps/workspace/bff/geocoding/types.ts",
     "apps/workspace/bff/projects/month.ts",
+    "apps/workspace/bff/projects/project-starters-types.ts",
     "apps/workspace/bff/projects/project-status.ts",
     "apps/workspace/bff/site-resolution/parse.ts",
     "apps/workspace/bff/site-resolution/normalize.ts",

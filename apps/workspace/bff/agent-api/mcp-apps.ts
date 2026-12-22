@@ -12,14 +12,14 @@ import { APP_TOOLS, APP_VIEWS, operationInputOf, type AppTool, type AppToolRefus
 import { appOriginOf } from '@/lib/app-origin'
 import { executeOperation, fromOperationResult } from './discovery'
 import { RESOURCE_ICONS } from './icons'
-import { offersAppViews } from './app-host'
+import { offersAppViews, offersPresses } from './app-host'
 import { isAppToolFor, isOnDoor } from './exposure'
 import { type AgentOperation, annotationsOf } from './operation'
 import type { BackendOperation } from './backend-operations'
 import { findVisibleBackendOperation, findVisibleRouteOperation } from './policy'
 import type { McpCallContext } from './telemetry'
 
-export { UI_EXTENSION, appHostOf, declaresMcpApps, offersAppViews } from './app-host'
+export { UI_EXTENSION, appHostOf, declaresMcpApps, offersAppViews, offersPresses } from './app-host'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -53,12 +53,19 @@ export function viewDocument(view: Pick<AppView, 'file'>, dir: string = VIEWS_DI
   return read
 }
 
-export function viewOf(operation: string): AppView | undefined {
-  return APP_VIEWS.find((view) => (view.drawsResultOf as readonly string[]).includes(operation))
+type Offered = Pick<McpCallContext, 'principal' | 'appHost'>
+
+export function viewsFor(ctx: Offered): readonly AppView[] {
+  if (!offersAppViews(ctx)) return []
+  return (APP_VIEWS as readonly AppView[]).filter((view) => !view.needsPresses || offersPresses(ctx))
 }
 
-export function viewMetaOf(ctx: Pick<McpCallContext, 'principal' | 'appHost'>, operation: string): { ui: { resourceUri: string } } | undefined {
-  const view = offersAppViews(ctx) ? viewOf(operation) : undefined
+export function viewOf(operation: string, views: readonly AppView[] = APP_VIEWS): AppView | undefined {
+  return views.find((view) => (view.drawsResultOf as readonly string[]).includes(operation))
+}
+
+export function viewMetaOf(ctx: Offered, operation: string): { ui: { resourceUri: string } } | undefined {
+  const view = viewOf(operation, viewsFor(ctx))
   return view ? { ui: { resourceUri: view.uri } } : undefined
 }
 
@@ -67,8 +74,8 @@ export function viewToolNoteOf(operation: string): string {
   return view ? ` Called as its own tool, a host that renders MCP Apps ${view.toolNote}` : ''
 }
 
-function registerViewResources(server: McpServer): void {
-  for (const view of APP_VIEWS as readonly AppView[]) {
+function registerViewResources(server: McpServer, views: readonly AppView[]): void {
+  for (const view of views) {
     const ui = uiMetaOf(view)
     registerAppResource(
       server,
@@ -89,9 +96,14 @@ function refused(result: CallToolResult, refusal: AppToolRefusal): CallToolResul
 const notOffered = (tool: AppTool): CallToolResult =>
   refused({ content: [{ type: 'text', text: `${tool.name} is not offered on this connection.` }] }, { status: 404, code: 'NOT_FOUND' })
 
+function offersAppTool(ctx: McpCallContext, tool: AppTool, op: AgentOperation): boolean {
+  const drawn = viewsFor(ctx).some((view) => view.uri === tool.view)
+  return drawn && (annotationsOf(op).readOnlyHint || offersPresses(ctx)) && isAppToolFor(ctx.principal.credential, tool.name)
+}
+
 export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unknown): Promise<CallToolResult> {
   const op: AgentOperation | undefined = findOperation(tool.operation)
-  if (!op || !isOnDoor(op.name) || !offersAppViews(ctx) || !isAppToolFor(ctx.principal.credential, tool.name)) return notOffered(tool)
+  if (!op || !isOnDoor(op.name) || !offersAppTool(ctx, tool, op)) return notOffered(tool)
   const parsed = tool.input.safeParse(args ?? {})
   if (!parsed.success) {
     const text = `${tool.name}: ${parsed.error.issues[0]?.message ?? 'invalid input'}`
@@ -110,10 +122,9 @@ export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unkno
 }
 
 function registerAppTools(server: McpServer, ctx: McpCallContext): void {
-  const credential = ctx.principal.credential
   for (const tool of APP_TOOLS) {
     const op = findOperation(tool.operation)
-    if (!op || !isAppToolFor(credential, tool.name) || !findVisibleRouteOperation(ctx.principal, op.name)) continue
+    if (!op || !offersAppTool(ctx, tool, op) || !findVisibleRouteOperation(ctx.principal, op.name)) continue
     const readOnlyHint = annotationsOf(op).readOnlyHint
     registerAppTool(
       server,
@@ -135,9 +146,10 @@ export function registerAppViews(
   ctx: McpCallContext,
   registerOperationTool: (op: AgentOperation | BackendOperation) => void,
 ): void {
-  if (!offersAppViews(ctx)) return
-  registerViewResources(server)
-  for (const view of APP_VIEWS) {
+  const views = viewsFor(ctx)
+  if (views.length === 0) return
+  registerViewResources(server, views)
+  for (const view of views) {
     for (const name of view.drawsResultOf) {
       const op = findVisibleRouteOperation(ctx.principal, name) ?? findVisibleBackendOperation(ctx.principal, name)
       if (op) registerOperationTool(op)

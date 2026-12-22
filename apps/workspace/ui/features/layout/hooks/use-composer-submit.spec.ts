@@ -1,0 +1,105 @@
+import { useState } from 'react'
+import { act, renderHook, waitFor } from '@/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { useWebSocketChat } from '@/features/chat'
+import { useChatStore } from '@/features/chat/store'
+import type { MaskedText } from '@/lib/upload-screening/content-screen'
+import { useComposerSubmit } from './use-composer-submit'
+
+const sendMessage = vi.fn()
+const setScreeningHold = vi.fn()
+const clean = (text: string): MaskedText => ({ text, findings: [] }) as unknown as MaskedText
+const QUESTION = 'Welche Auflagen enthält „Baubescheid.pdf“?'
+
+type Input = Parameters<typeof useComposerSubmit>[0]
+
+function composer(overrides: Partial<Input> = {}, typed = '') {
+  const base = {
+    wsChat: { sendMessage, respondToInteraction: vi.fn(), noteSendIntent: vi.fn(), steer: vi.fn() } as unknown as ReturnType<typeof useWebSocketChat>,
+    mentions: [],
+    setMentions: vi.fn(),
+    setMentionQuery: vi.fn(),
+    canCollaborate: false,
+    threadAwaitsHuman: false,
+    currentConversationId: 'chat-open',
+    arriving: false,
+    disabled: false,
+    steering: false,
+    isResponseMode: false,
+    showStop: false,
+    pendingCount: 0,
+    heldForUpload: { held: null, holdForUpload: vi.fn(), release: vi.fn(), readyToSend: false } as unknown as Input['heldForUpload'],
+    screeningHold: null,
+    setScreeningHold,
+    screenChat: clean,
+    onStoppedTyping: vi.fn(),
+    textareaRef: { current: null },
+    sendControlSwappedAtRef: { current: 0 },
+  }
+  return renderHook(
+    (changed: Partial<Input>) => {
+      const [message, setMessage] = useState(typed)
+      useComposerSubmit({ ...base, ...overrides, ...changed, message, setMessage })
+      return message
+    },
+    { initialProps: {} }
+  )
+}
+
+const ask = () => act(async () => useChatStore.getState().askThroughComposer(QUESTION))
+
+describe('a question asked outside the composer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sendMessage.mockReturnValue(true)
+    useChatStore.setState({
+      composerPrefill: null,
+      composerDrafts: {},
+      currentConversation: { id: 'chat-open', messages: [] } as unknown as ReturnType<typeof useChatStore.getState>['currentConversation'],
+    })
+  })
+
+  it('goes into the chat that is open, once, and leaves what is typed there alone', async () => {
+    const { result } = composer({}, 'halber Satz')
+    await ask()
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    expect(sendMessage).toHaveBeenCalledWith(QUESTION)
+    expect(useChatStore.getState().currentConversation?.id).toBe('chat-open')
+    expect(result.current).toBe('halber Satz')
+  })
+
+  it('waits for the chat to arrive', async () => {
+    const { rerender } = composer({ arriving: true })
+    await ask()
+    expect(sendMessage).not.toHaveBeenCalled()
+    rerender({ arriving: false })
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith(QUESTION))
+  })
+
+  it.each<[string, Partial<Input>]>([
+    ['an answer still runs', { disabled: true }],
+    ['the chat waits for an answer from the person', { isResponseMode: true }],
+    ['files for the chat are still read', { pendingCount: 1 }],
+  ])('stands in the composer, behind what is typed, while %s', async (_, state) => {
+    const { result } = composer(state, 'halber Satz')
+    act(() => useChatStore.getState().setComposerDraft('chat-open', 'halber Satz'))
+    await ask()
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(result.current).toContain(QUESTION)
+    expect(result.current).toContain('halber Satz')
+  })
+
+  it('stands in the composer when the chat refuses it', async () => {
+    sendMessage.mockReturnValue(false)
+    const { result } = composer()
+    await ask()
+    await waitFor(() => expect(result.current).toBe(QUESTION))
+  })
+
+  it('is held like a typed one when it names personal data', async () => {
+    composer({ screenChat: (text) => ({ text, findings: [{}] }) as unknown as MaskedText })
+    await ask()
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(setScreeningHold).toHaveBeenCalledWith(expect.objectContaining({ original: QUESTION }))
+  })
+})

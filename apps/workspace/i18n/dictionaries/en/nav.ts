@@ -57,7 +57,7 @@ export const nav = {
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
     intake: 'Guided briefing for this project.',
-    setup: 'Project, filing, reading, questions, profile: {productName} reads, you check and confirm.',
+    setup: 'File your documents, {productName} reads them, you ask. Check the project details whenever you like.',
   },
   subpages: {
     'files/all': {

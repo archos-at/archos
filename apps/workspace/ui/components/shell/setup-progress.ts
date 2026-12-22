@@ -9,6 +9,8 @@ export interface SetupProgress {
   position: number
   total: number
   openQuestions: number
+  /** Set once work can start, whatever step is open: whether the files are still being read. */
+  start?: 'reading' | 'read'
   documents: { read: number; total: number } | null
 }
 
