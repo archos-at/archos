@@ -26,6 +26,7 @@ import {
   FILE_PEEK_WIDTH_MIN,
   useFilePreviewStore,
 } from '../stores/file-preview-store'
+import { followOpenChat } from '../stores/viewer-follows-chat'
 
 export const METADATA_GRACE_POLLS = 3
 
@@ -351,6 +352,7 @@ export function FilePreviewBridge({ side, children }: { side: string | null | un
   useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
   const split = useFilePeekBesideChat()
   useEffect(() => closePageLeftBehind, [])
+  useEffect(followOpenChat, [])
   return (
     <>
       <Suspense fallback={null}>

@@ -21,6 +21,7 @@ import { markInk, pinLabel } from './review-page-layer'
 import { FindingGlyph } from './finding-look'
 import type { CarriedMeta } from '../../lib/revision-changes'
 import { CarriedMetaLine } from './revision-changes/carried-meta'
+import { markRef, pinFace } from '../../lib/mark-ref'
 
 /** A row of the one list: the pin, a title on one line, and one line that says where the item stands. */
 export const ballRowClassName = (selected = false): string =>
@@ -61,7 +62,7 @@ export function BallRowContent({
       </span>
       <CommentPin
         as="span"
-        number={annotation.number}
+        number={pinFace(annotation)}
         color={markInk(annotation)}
         proposed={annotation.status === 'proposed'}
         found={foundByAgent(annotation)}
@@ -115,7 +116,7 @@ function RowMeta({
         : annotation.kind === 'question'
           ? t('review.row.answeredBy', { name })
           : t('review.row.closedBy', { name })
-    return t('review.row.closed', { number: annotation.number, ended })
+    return isChange(annotation) ? [markRef(annotation), ended].join(' · ') : t('review.row.closed', { number: annotation.number, ended })
   }
   if (annotation.finding) {
     return (

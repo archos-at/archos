@@ -1410,6 +1410,21 @@ describe('the agent’s viewer actions', () => {
     expect(run.mock.calls.map(([call]) => call.tool_call_name)).toEqual(['highlight_passage'])
   })
 
+  it('offers the place instead of opening it when the answer lands while another chat is open (KAN-111)', async () => {
+    const turnId = ask()
+    const turn = retarget(recorded, VIEWER_CONVERSATION, turnId)
+
+    deliver(turn.slice(0, finishedAt))
+    useChatStore.setState({ currentConversation: conversationOf('another-chat') })
+    deliver(turn.slice(finishedAt))
+    await settle()
+
+    expect(run).not.toHaveBeenCalled()
+    expect(Object.values(useViewerActionStore.getState().entries)).toContainEqual(
+      expect.objectContaining({ status: 'offered', reason: 'elsewhere' })
+    )
+  })
+
   it('drops what the turn held when it fails', async () => {
     const turnId = ask()
     const turn = retarget(recorded, VIEWER_CONVERSATION, turnId)

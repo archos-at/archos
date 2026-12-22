@@ -16,6 +16,7 @@ import { isAgentKind } from '@/lib/agent-kind'
 import { FindingGlyph } from './finding-look'
 import { foundByAgent, waitsOn } from '../../lib/review-balls'
 import { markWordKey } from '../../lib/mark-word'
+import { pinFace } from '../../lib/mark-ref'
 
 export const markRowClassName = (selected = false): string =>
   cn(
@@ -112,7 +113,7 @@ export function MarkRowContent({
         </span>
         <CommentPin
           as="span"
-          number={annotation.number}
+          number={pinFace(annotation)}
           color={marker === 'author' ? markInk(annotation) : needsReader ? VERDICT_RING.needsYou : VERDICT_RING.ink}
           className={cn(marker === 'verdict' && 'bg-sheet text-foreground shadow-none', marker === 'verdict' && !needsReader && 'border-[1.5px]')}
           proposed={annotation.status === 'proposed'}

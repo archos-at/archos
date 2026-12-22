@@ -145,14 +145,14 @@ export function minutesOf(input: MinutesInput): MinutesContent {
     .sort((a, b) => a.number - b.number)
 
   const revision = input.revisionNumber
-  const asked = input.annotations.filter(
-    (item) => revision !== null && item.kind !== 'change' && item.revisionNumber === revision - 1 && item.status === 'resolved' && item.doneHow === 'changed'
-  )
-  const unasked = input.annotations.filter((item) => item.kind === 'change' && revision !== null && item.change?.revision === revision)
+  const byNumber = (a: MinutesSource, b: MinutesSource) => a.number - b.number
+  const asked = input.annotations
+    .filter((item) => revision !== null && item.kind !== 'change' && item.revisionNumber === revision - 1 && item.status === 'resolved' && item.doneHow === 'changed')
+    .sort(byNumber)
+  const unasked = input.annotations.filter((item) => item.kind === 'change' && revision !== null && item.change?.revision === revision).sort(byNumber)
   const changes = [
     ...asked.map((item) => ({
       annotationId: item.id,
-      number: item.number,
       title: itemTitle(item),
       answers: item.number,
       notedBy: [],
@@ -161,14 +161,13 @@ export function minutesOf(input: MinutesInput): MinutesContent {
     })),
     ...unasked.map((item) => ({
       annotationId: item.id,
-      number: item.number,
       title: itemTitle(item),
       answers: null,
       notedBy: (item.notedBy ?? []).map((note) => note.name ?? nameOf(note.personId) ?? note.personId),
       officeOnly: isOfficeOnly(item),
       pin: pinOf(item),
     })),
-  ].sort((a, b) => a.number - b.number)
+  ]
 
   const asPerson = (person: Pick<MeetingPersonView, 'personId' | 'name' | 'label' | 'external'>): MinutesPerson => ({
     personId: person.personId,

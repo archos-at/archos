@@ -434,7 +434,8 @@ upload to a project's Ablage (with „Hochladen“ › „Outlook-Archiv importi
 „Dateien auswählen“, or dropped on the page) is not stored as one file: ARCHOS imports it, each e-mail's text into the project's
 E-Mail-Verläufe and its attachments into folders under „E-Mail-Import“. The
 import window opens and shows the send; other files you picked with it upload as
-usual. While an import runs, a line above the files says so; „Ansehen“ reopens
+usual. Where no import is offered (the project setup, Meine Ablage, an organisation
+without it) a message names the archive, and the other files upload. While an import runs, a line above the files says so; „Ansehen“ reopens
 the window. If a send broke off, upload the same file again and it carries on.
 
 File names in ZIPs made by very old Windows versions, which did not mark their

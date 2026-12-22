@@ -166,8 +166,11 @@ export function useShelfUpload({
       const { info } = target
       if (info?.truncated) toast.warning(t('workspace.dropTruncated', { count: incoming.length }))
       if (info && info.unreadable > 0) toast.warning(t('workspace.dropUnreadable', { count: info.unreadable }))
-      const { archives, rest } = takeMailArchives ? splitMailArchives(incoming) : { archives: [], rest: incoming }
-      if (takeMailArchives && archives.length > 0) takeMailArchives(archives)
+      const { archives, rest } = splitMailArchives(incoming, takeMailArchives ? undefined : refusalOf)
+      if (archives.length > 0) {
+        if (takeMailArchives) takeMailArchives(archives)
+        else toast.error(t('workspace.mailArchiveNotHere', { count: archives.length, names: archives.map((file) => file.name).join(', ') }))
+      }
       if (rest.length === 0) return
       const drop: QueuedDrop = { files: rest, folderId: target.folderId === undefined ? selectedFolderId : target.folderId }
       if (busy || queue.current.length > 0) {
@@ -179,7 +182,7 @@ export function useShelfUpload({
       setProposing(true)
       void proposeDrop(drop).finally(() => setProposing(false))
     },
-    [busy, foldersSettled, selectedFolderId, proposeDrop, takeMailArchives, t]
+    [busy, foldersSettled, selectedFolderId, proposeDrop, takeMailArchives, refusalOf, t]
   )
 
   useEffect(() => {

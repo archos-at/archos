@@ -6,6 +6,7 @@ import { FALLBACK_POLL_MS, UploadOrchestrator } from './orchestrator'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 import { getStoreTranslator } from '@/i18n/store-translator'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { markConversationMinted } from '@/features/chat/lib/conversation-on-server'
 import type { TrackedFile } from './types'
 
 const mockToast = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }))
@@ -278,6 +279,22 @@ describe('UploadOrchestrator', () => {
       expect(mockDocumentsStore.setFilesFromServer).toHaveBeenCalledWith(CHAT, [row('success')])
     })
 
+    test('lists a chat this browser has never seen files in: they were attached elsewhere (KAN-105)', async () => {
+      mockListSessionDocuments.mockResolvedValue([row('success')])
+
+      await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+
+      expect(mockDocumentsStore.setFilesFromServer).toHaveBeenCalledWith(CHAT, [row('success')])
+    })
+
+    test('asks nothing about a chat just started here that has no upload yet', async () => {
+      markConversationMinted('s_new')
+
+      await UploadOrchestrator.handleSessionChange('s_new', 'session')
+
+      expect(mockListSessionDocuments).not.toHaveBeenCalled()
+    })
+
     test('forgets the marker when the conversation is not on the server', async () => {
       mockSessionHasKnownCollection.mockReturnValue(true)
       mockListSessionDocuments.mockResolvedValue(null)
@@ -315,10 +332,9 @@ describe('UploadOrchestrator', () => {
         .mockResolvedValueOnce([row('ingesting')])
         .mockResolvedValueOnce([row('success')])
       await UploadOrchestrator.handleSessionChange(CHAT, 'session')
-
-      UploadOrchestrator.pollSessionDocuments(CHAT)
-      await vi.advanceTimersByTimeAsync(5000)
       expect(changed).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(5000)
       await vi.advanceTimersByTimeAsync(5000)
 
       expect(changed).toHaveBeenCalledTimes(1)

@@ -45,6 +45,7 @@ export interface IntakeSetupViewProps {
   stale: boolean
   canUpload: boolean
   uploading: boolean
+  processing?: boolean
   onFiles: (files: File[], info?: DropInfo) => void
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
   onChangeBuilding: ChangeBuilding
@@ -146,6 +147,7 @@ export function IntakeSetupView({
   stale,
   canUpload,
   uploading,
+  processing = false,
   onFiles,
   onDecide,
   onChangeBuilding,
@@ -261,12 +263,10 @@ export function IntakeSetupView({
               </div>
             )}
 
+            {children && <div className="mx-auto mb-6 w-full max-w-[1040px] empty:hidden">{children}</div>}
+
             {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
-            {step === 'filing' && (
-              <FilingStep {...stepProps} filing={filing}>
-                {children}
-              </FilingStep>
-            )}
+            {step === 'filing' && <FilingStep {...stepProps} processing={processing} filing={filing} />}
             {step === 'reading' && <ReadingStep {...stepProps} />}
             {step === 'questions' && <QuestionsStep {...stepProps} />}
             {step === 'profile' && <ProfileStep {...stepProps} onComplete={onComplete} onChangeBuilding={onChangeBuilding} />}

@@ -58,10 +58,9 @@ vi.mock('next/navigation', async () => {
 
 vi.mock('./steps/project-step', () => ({ ProjectStep: (props: SetupStepProps) => <StubStep id="project" {...props} /> }))
 vi.mock('./steps/filing-step', () => ({
-  FilingStep: (props: SetupStepProps & { children?: React.ReactNode; filing?: unknown }) => (
+  FilingStep: (props: SetupStepProps & { filing?: unknown }) => (
     <StubStep id="filing" {...props}>
       {props.filing ? <p>filing given</p> : null}
-      {props.children}
     </StubStep>
   ),
 }))

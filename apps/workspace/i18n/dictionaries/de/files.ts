@@ -754,6 +754,8 @@ export const files: typeof en.files = {
     dropQueued: 'Die abgelegten Dateien werden hochgeladen, sobald der laufende Upload fertig ist.',
     dropTruncated:
       'Der abgelegte Ordner war zu groß oder zu tief verschachtelt. Übernommen wurden {count, plural, one {# Datei} other {# Dateien}}; laden Sie den Rest in einem zweiten Schritt hoch.',
+    mailArchiveNotHere:
+      '{count, plural, one {„{names}“ ist ein Outlook-Archiv und kann} other {„{names}“ sind Outlook-Archive und können}} hier nicht hochgeladen werden. Speichern Sie die wichtigen Mails als PDF und laden Sie diese hoch.',
     dropUnreadable:
       '{count, plural, one {Eine abgelegte Datei konnte nicht gelesen werden} other {# abgelegte Dateien konnten nicht gelesen werden}} und {count, plural, one {wurde} other {wurden}} nicht hochgeladen. Speichern Sie sie zuerst lokal (etwa aus Outlook oder einem Cloud-Ordner).',
     view: {
@@ -1155,6 +1157,7 @@ export const files: typeof en.files = {
       quota: 'Der Speicher der Organisation ist voll, daher kann das Outlook-Archiv nicht importiert werden.',
       forbidden: 'Sie dürfen diesem Projekt keine Dokumente hinzufügen.',
       rejected: '{productName} hat dieses Outlook-Archiv nicht angenommen. Prüfen Sie, ob es eine Outlook-.pst- oder -.ost-Datei ist.',
+      notStarted: 'Der Import konnte nicht beginnen, es wurde nichts gesendet. Wählen Sie das Outlook-Archiv noch einmal.',
       connection:
         'Die Verbindung ist abgebrochen. Wählen Sie die Datei mit „Weiter senden“ erneut, um dort fortzusetzen, wo es aufgehört hat.',
       unknown: 'Das Outlook-Archiv konnte nicht gesendet werden. Versuchen Sie es mit „Weiter senden“ erneut.',

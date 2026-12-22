@@ -70,6 +70,7 @@ export function dropFileSubject(labels: { cleared: string; undo: string }): void
     mode: preview.mode,
     context: preview.context,
     subject: useChatStore.getState().composerSubject,
+    chatId: useChatStore.getState().currentConversation?.id,
   }
 
   useChatStore.getState().setComposerSubject(null)
@@ -79,6 +80,7 @@ export function dropFileSubject(labels: { cleared: string; undo: string }): void
     action: {
       label: labels.undo,
       onClick: () => {
+        if (useChatStore.getState().currentConversation?.id !== previous.chatId) return
         if (previous.file) {
           useFilePreviewStore.getState().open(previous.file, previous.mode, previous.context)
         }

@@ -211,7 +211,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       }
       const ended = view.phase !== 'running' && (previous === undefined || previous.phase === 'running')
       if (ended && view.phase === 'finished' && view.outcome === 'answered' && view.text) {
-        void releaseViewerActions(view.messageId)
+        void releaseViewerActions(view.messageId, () => store().currentConversation?.id === conversationId)
       } else if (ended) {
         dropViewerActions(view.messageId)
       }
