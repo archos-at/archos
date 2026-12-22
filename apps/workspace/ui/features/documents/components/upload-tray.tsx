@@ -12,7 +12,7 @@ import {
   type UploadPhase,
 } from '../lib/upload-progress'
 import { useElapsedSeconds, useTransferRate } from '../hooks/use-transfer-rate'
-import { useOnline } from '../hooks/use-online'
+import { useOnline } from '@/hooks/use-online'
 import { phaseLabel, trayDetail, trayHeadline } from '../lib/upload-tray-wording'
 import { findableDetail, waitingDetail, waitsItsTurn } from '../lib/in-flight-wording'
 import { FileExtChip } from './file-ext-chip'
