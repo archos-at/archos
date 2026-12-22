@@ -4248,6 +4248,10 @@
     "de": "Jeder Schritt, den {productName} in Ihrem Arbeitsbereich ausführt, sagt jetzt in Ihrer Sprache, was er tut: „Liest die Projektmitglieder“, „Benennt ein Dokument um“, „Legt einen Ordner an“ statt eines allgemeinen „Arbeitet im Arbeitsbereich“ oder eines internen Vorgangsnamens. Eine von {productName} vorgeschlagene Änderung trägt auf ihrer Karte denselben Titel, und bei Änderungen, die etwas entfernen oder ersetzen, steht das dabei, bevor Sie sie anwenden."
   },
   {
+    "en": "Every value in a project's „Steckbrief“ says where it comes from: which file it was read from, and who in the office confirmed or entered it.",
+    "de": "Jeder Wert im „Steckbrief“ eines Projekts zeigt, woher er stammt: aus welcher Datei er ausgelesen wurde und wer im Büro ihn bestätigt oder eingetragen hat."
+  },
+  {
     "en": "Every white button now has one look and darkens when you point at it. Cards and folders darken too instead of lifting, and a file tile answers with the edge of its preview, with no grey laid behind it.",
     "de": "Alle weißen Buttons haben jetzt ein einheitliches Erscheinungsbild und werden dunkler, wenn Sie mit dem Mauszeiger darauf zeigen. Auch Karten und Ordner werden dunkler statt angehoben; bei Dateikacheln wird der Rand der Vorschau hervorgehoben, ohne grauen Hintergrund."
   },
@@ -8144,6 +8148,10 @@
     "de": "Die Projektübersicht zählt archivierte und gelöschte Dateien mit. Jetzt zählt sie die Dateien, die auf der Dateiseite aufgelistet sind."
   },
   {
+    "en": "The project overview names the phase in German, for example „Ausführung“.",
+    "de": "Die Projektübersicht nennt die Phase auf Deutsch, zum Beispiel „Ausführung“."
+  },
+  {
     "en": "The project overview no longer jumps in size as your projects appear: while it loads, it already shows three rows of cards.",
     "de": "Die Projektübersicht verändert ihre Größe nicht mehr sprunghaft, wenn Ihre Projekte geladen werden: Während des Ladens zeigt sie bereits drei Kartenreihen."
   },
@@ -8250,6 +8258,10 @@
   {
     "en": "The rows in the @-mention and /-command lists now round their corners to match the list around them.",
     "de": "Die Zeilen in den @-Mention- und /-Command-Listen haben jetzt passend zu den Listen abgerundete Ecken."
+  },
+  {
+    "en": "The same address in another order or spelling, or with a staircase and a door, no longer counts as a contradiction.",
+    "de": "Dieselbe Adresse gilt bei abweichender Reihenfolge oder Schreibweise sowie mit Angabe von Stiege und Tür nicht mehr als Widerspruch."
   },
   {
     "en": "The same finding marked on several documents, such as a balcony in the floor plan and the elevation, says where else it is marked and opens it there. Met findings stay hidden in the review until you ask for them, and the open points and the protocol name each finding's state and evidence.",
