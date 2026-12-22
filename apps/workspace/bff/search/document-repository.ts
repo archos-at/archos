@@ -268,7 +268,7 @@ export function documentSearchWhere(reach: SearchReach, query: DocumentQuery): S
   )
 }
 
-function pgTextArray(values: readonly string[]): SQL {
+export function pgTextArray(values: readonly string[]): SQL {
   return values.length === 0 ? sql`ARRAY[]::text[]` : sql`ARRAY[${sql.join(values.map((value) => sql`${value}`), sql`, `)}]::text[]`
 }
 
