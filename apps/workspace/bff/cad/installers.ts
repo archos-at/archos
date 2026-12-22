@@ -1,0 +1,28 @@
+import 'server-only'
+import { NotFoundError } from '@/lib/api/errors'
+import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './wire'
+
+const VARIABLES: Readonly<Record<CadSystem, string>> = {
+  windows: 'CAD_INSTALLER_WINDOWS_URL',
+  macos: 'CAD_INSTALLER_MACOS_URL',
+}
+
+function addressOf(system: CadSystem, env: NodeJS.ProcessEnv): string | null {
+  const address = env[VARIABLES[system]]?.trim() ?? ''
+  return URL.canParse(address) && new URL(address).protocol === 'https:' ? address : null
+}
+
+/** The build names a file without a certificate `unsigned`. */
+export function listInstallers(env: NodeJS.ProcessEnv = process.env): CadInstaller[] {
+  return CAD_SYSTEMS.flatMap((system) => {
+    const address = addressOf(system, env)
+    return address ? [{ system, signed: !address.includes('unsigned') }] : []
+  })
+}
+
+export function installerAddress(system: string | undefined, env: NodeJS.ProcessEnv = process.env): string {
+  const known = CAD_SYSTEMS.find((one) => one === system)
+  const address = known ? addressOf(known, env) : null
+  if (!address) throw new NotFoundError('There is no installer for this system.')
+  return address
+}

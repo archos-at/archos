@@ -267,6 +267,10 @@ export const cad: typeof en.cad = {
     noneAtAll: 'Sie haben noch kein Projekt',
     create: 'Projekte im Browser öffnen',
     linking: 'Wird verknüpft',
+    notThere: 'Noch nicht dabei?',
+    createNamed: 'Projekt „{name}“ anlegen',
+    creating: 'Projekt wird angelegt',
+    newName: 'Neues Projekt',
   },
   station: {
     loading: 'Ihr Modell wird gesucht',
@@ -306,6 +310,7 @@ export const cad: typeof en.cad = {
       'Gültig bis {time}, für einen Rechner. Geben Sie ihn nicht weiter: Er öffnet Ihren Zugang.',
     codeOver: 'Dieser Code ist abgelaufen.',
     createAgain: 'Neuen Code erstellen',
+    codeNeeded: 'Archicad fragt nach einem Code',
     paste: 'Ich habe einen Code',
     pasteLabel: 'Code einfügen',
     pasteAction: 'Mit Code verbinden',
@@ -323,6 +328,21 @@ export const cad: typeof en.cad = {
     disconnectBody:
       '{productName} erreicht Archicad auf diesem Rechner dann nicht mehr. Ihre Modelle bleiben, wie sie sind.',
     cancel: 'Abbrechen',
+  },
+  install: {
+    action: '{productName} für Archicad laden',
+    system: { windows: 'Windows', macos: 'Mac' },
+    stepOpen: 'Öffnen Sie die geladene Datei und wählen Sie „Installieren“.',
+    stepStart: 'Starten Sie Archicad. Das {productName}-Fenster öffnet sich von selbst.',
+    stepSignIn: 'Melden Sie sich dort einmal an.',
+    warning: {
+      windows:
+        'Windows kennt die Datei noch nicht und fragt nach: Wählen Sie „Weitere Informationen“, dann „Trotzdem ausführen“.',
+      macos:
+        'macOS hält die Datei zuerst zurück: Wählen Sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ ganz unten „Dennoch öffnen“.',
+    },
+    elsewhere: 'Öffnen Sie diese Seite an dem Rechner, an dem Sie mit Archicad arbeiten.',
+    others: 'Für einen anderen Rechner:',
   },
   work: {
     filed: 'IFC im Projekt abgelegt',

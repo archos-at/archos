@@ -421,7 +421,16 @@ export interface CadDeviceView {
   problem: string | null
 }
 
+export const CAD_SYSTEMS = ['windows', 'macos'] as const
+export type CadSystem = (typeof CAD_SYSTEMS)[number]
+
+export interface CadInstaller {
+  system: CadSystem
+  signed: boolean
+}
+
 export interface CadConnectionView {
+  installers: CadInstaller[]
   devices: CadDeviceView[]
   models: CadModelView[]
 }

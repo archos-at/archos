@@ -9,6 +9,7 @@ import { findLatestCheck, latestReverts, listConversationChanges, listRecentChan
 import { removeDevice } from './connector-service'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject } from './device-repository'
+import { installerAddress, listInstallers } from './installers'
 import { tellPerson } from './live'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
 import type { CadCode, CadConnectionView, CadProjectView } from './wire'
@@ -28,7 +29,12 @@ export async function getConnection(session: AuthorizedSession, now = new Date()
   requireCadConnector(session)
   const owner = personOf(session)
   const [devices, models] = await Promise.all([listDevices(owner), listLiveModels(owner, now)])
-  return { devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+  return { installers: listInstallers(), devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+}
+
+export function getInstaller(session: AuthorizedSession, system: string | undefined): Response {
+  requireCadConnector(session)
+  return Response.redirect(installerAddress(system), 302)
 }
 
 export async function createCode(session: AuthorizedSession, now = new Date()): Promise<CadCode> {

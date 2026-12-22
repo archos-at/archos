@@ -4,6 +4,7 @@ import { useEffect, useRef, type JSX, type ReactNode } from 'react'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadInstaller } from '@/lib/cad/wire'
 import { useCadStation } from '../hooks/use-cad-station'
 import { openOutside } from '../lib/host'
 import { LinkStep } from './link-step'
@@ -50,7 +51,7 @@ function Step({ onProject, loadProjects }: CadDoorwayProps): JSX.Element {
     case 'linked':
       return <StationLoading />
     case 'not-connected':
-      return <Connect inside={host.inside} />
+      return <Connect inside={host.inside} installers={connection.data?.installers ?? []} />
     case 'unlinked':
       return (
         <LinkStep
@@ -66,18 +67,18 @@ function Step({ onProject, loadProjects }: CadDoorwayProps): JSX.Element {
   }
 }
 
-function Connect({ inside }: { inside: boolean }): JSX.Element {
+function Connect({ inside, installers }: { inside: boolean; installers: CadInstaller[] }): JSX.Element {
   const t = useTranslations(cadCopy)
   if (inside)
     return (
       <Frame>
-        <HostPairing />
+        <HostPairing asksByItself />
       </Frame>
     )
   return (
     <Frame>
       <h2 className="text-section">{t('connect.outsideTitle')}</h2>
-      <BrowserPairing />
+      <BrowserPairing installers={installers} />
     </Frame>
   )
 }

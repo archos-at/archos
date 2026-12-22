@@ -124,6 +124,8 @@ env:
   SWEEP_URL: our own BFF's sweep route, for the worker CronJob
   PUBLIC_APP_URL: our own app's public address
   LANDING_URL: our own website's address
+  CAD_INSTALLER_WINDOWS_URL: our own download of the CAD add-on, on an address of ours; the browser fetches the file and sends nothing else
+  CAD_INSTALLER_MACOS_URL: our own download of the CAD add-on, on an address of ours; the browser fetches the file and sends nothing else
   PUBLIC_SITE_URL: our own website's address
   WEBSITE_PUBLIC_URL: our own website's address
   WEBSITE_REVALIDATE_URL: our own website's revalidation route
