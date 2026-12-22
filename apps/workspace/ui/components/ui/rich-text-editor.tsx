@@ -58,7 +58,7 @@ export interface RichTextEditorProps {
 }
 
 const EDITOR_SURFACE = cn(
-  'max-w-none px-3.5 py-2.5 text-sm leading-relaxed outline-none pointer-coarse:text-base',
+  'max-w-none px-3.5 py-2.5 text-sm leading-relaxed pointer-coarse:text-base',
   '[&_p]:my-1.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0',
   '[&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5',
   '[&_blockquote]:text-muted-foreground [&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:pl-3',

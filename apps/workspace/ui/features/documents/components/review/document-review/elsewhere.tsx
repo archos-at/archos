@@ -63,7 +63,7 @@ export function Elsewhere({
           aria-label={t('review.elsewhereJump', { name: state.peer.name, page: at })}
           title={t('review.elsewhereJump', { name: state.peer.name, page: at })}
           onClick={() => onJump(state)}
-          className="pointer-events-auto inline-flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-[11px] leading-4 font-medium text-background shadow-md outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="pointer-events-auto inline-flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5 text-[11px] leading-4 font-medium text-background shadow-md focus-visible:ring-2 focus-visible:ring-ring/60"
           style={{ backgroundColor: identityInk(state.peer.userId) }}
         >
           <Arrow className="size-3" aria-hidden />

@@ -258,7 +258,7 @@ export const FileCard = memo(function FileCard({
         aria-label={ariaLabel}
         aria-busy={isBusy}
         data-testid={testId}
-        className={cn("group relative flex w-full min-w-0 flex-col overflow-visible text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50", hideFooter && "flex-1")}
+        className={cn("group relative flex w-full min-w-0 flex-col overflow-visible text-left focus-visible:ring-2 focus-visible:ring-ring/50", hideFooter && "flex-1")}
       >
         {/* The tile is on the page, no white block: a row's leftover height goes
             BELOW the meta line (the footer grows), so every meta line of a row

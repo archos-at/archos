@@ -165,6 +165,10 @@
         // See eslint-rules/field-focus-inside.mjs.
         "grid/field-focus-inside": "error",
 
+        // A class that compiles and does nothing where it stands.
+        // See eslint-rules/dead-class.mjs.
+        "grid/dead-class": "error",
+
         // A control a finger presses is 44px on a touch screen.
         // See eslint-rules/touch-target.mjs.
         "grid/touch-target": "error",
@@ -182,8 +186,8 @@
         // The other half of the tenant boundary, and the half row-level
         // security cannot backstop: `getCached` answers from the store BEFORE
         // the loader runs, so an unpartitioned key never reaches a tenant scope
-        // at all. It has already happened once (gotchas.md, "Cached project
-        // context comes back belonging to another tenant") and the keys were
+        // at all. It has already happened once: a cached project context came
+        // back belonging to another tenant, and the keys were
         // ad-hoc template strings at 28 call sites when the caching audit
         // counted them. ERROR, with a reasoned allowlist in
         // eslint-rules/global-cache-keys.mjs for the keys that really are one
@@ -219,6 +223,12 @@
             // unmarked there while the page rendered fine.
             "selector": "CallExpression[callee.property.name='getTextContent']",
             "message": "page.getTextContent() iterates a ReadableStream with for-await, which Safari before 27 cannot do. Use readPageTextItems(page) from features/knowledge/lib/pdfjs-runtime."
+          },
+          {
+            // Node's ICU puts thin spaces round the range dash where Chromium
+            // puts plain ones, so a server-rendered range never hydrates.
+            "selector": "CallExpression[callee.property.name=/^formatRange(ToParts)?$/]",
+            "message": "Intl's formatRange writes other spaces on the server than in the browser, and React fails hydration (#418). Use formatDayRange from @/lib/format."
           },
           {
             // Seven modules each built their own ioredis client: four refused

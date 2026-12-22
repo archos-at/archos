@@ -15,7 +15,7 @@ export const disclosureRowClass = ({ current, open }: { current: boolean; open: 
   cn(
     'flex w-full min-w-0 items-start gap-2 rounded-control px-2 py-1.5 text-left touch-target',
     'transition-colors duration-quick ease-out motion-reduce:transition-none',
-    'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2',
+    'focus-visible:ring-ring/60 focus-visible:ring-2',
     current ? 'bg-success-subtle' : open ? 'bg-muted/60' : 'hover:bg-muted/50'
   )
 

@@ -92,7 +92,7 @@ export default function TemporarySwitchPreview(): JSX.Element | null {
       <AppConfigProvider config={config}>
         <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
           <main
-            className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none"
+            className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
             data-testid="temporary-switch-preview"
           >
             <MainLayout isAuthenticated canCollaborate />

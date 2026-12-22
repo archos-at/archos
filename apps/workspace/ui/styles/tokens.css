@@ -127,7 +127,7 @@
      shadow-raised / -floating / -modal), kept faint. Every shadow-* utility
      reads these, so a retune is one edit in the brand package; never type a
      shadow in a component. ---- */
-  --shadow-hairline: 0 0 0 1px color-mix(in oklch, var(--ink-border) 6%, transparent);
+  --elevation-hairline: 0 0 0 1px color-mix(in oklch, var(--ink-border) 6%, transparent);
   --elevation-xs: var(--ds-shadow-raised); /* raised chip/button: the brand's app shadow scale (tokens.json shadow-*) */
   --elevation-sm: var(--ds-shadow-raised); /* card: the brand's app shadow scale (tokens.json shadow-*) */
   --elevation-md: var(--ds-shadow-floating); /* popover, menu, toast: the brand's app shadow scale (tokens.json shadow-*) */
@@ -492,7 +492,8 @@
      elevation step and the same in both themes. It is the `sm` step here. */
   --shadow: var(--elevation-sm);
   --shadow-sheet: var(--elevation-sm);
-  --shadow-2xs: var(--shadow-hairline);
+  --shadow-hairline: var(--elevation-hairline);
+  --shadow-2xs: initial;
   --shadow-press: var(--elevation-press);
   --shadow-xs: var(--elevation-xs);
   --shadow-thumb: var(--elevation-thumb);
@@ -739,7 +740,7 @@
   --input-background: var(--sheet);
   --ring: #959390; /* the mid grey, on near black: 4.7:1 on the pressed grey, 6.3:1 on the paper */
   --overlay: rgb(0 0 0 / 0.65);
-  --shadow-hairline: 0 0 0 1px var(--hairline);
+  --elevation-hairline: 0 0 0 1px var(--hairline);
 
   --text-color-primary: var(--ink);
   --text-color-base: #e1e0de;

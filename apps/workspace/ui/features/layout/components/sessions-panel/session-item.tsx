@@ -206,7 +206,7 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
               onClick={handleClick}
               aria-current={isSelected ? 'true' : undefined}
               aria-label={rowLabel}
-              className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-control text-left outline-none pointer-coarse:mr-9 after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+              className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-control text-left pointer-coarse:mr-9 after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
             >
               {/* Two-line content block: title + persistent time on line 1, the
                   calm Deep Research badge on line 2. */}

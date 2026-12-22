@@ -180,7 +180,7 @@ function ChipFace({
       data-state={state}
       data-attr={attr}
       data-on-paper={onPaper || undefined}
-      className={cn(CHIP, PRESSABLE, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer outline-none focus-visible:ring-2')}
+      className={cn(CHIP, PRESSABLE, 'hover:bg-desk focus-visible:ring-ring/60 cursor-pointer focus-visible:ring-2')}
     >
       {words}
       <ChevronRight

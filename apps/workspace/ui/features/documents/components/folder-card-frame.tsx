@@ -36,7 +36,7 @@ export function FolderCardFrame({
       onAuxClick={opensInNewTabOnMiddleClick({ folderId })}
       aria-label={openLabel}
       aria-pressed={pressed}
-      className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left transition-colors duration-quick ease-out group-hover:bg-sheet-hover motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50')}
+      className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left transition-colors duration-quick ease-out group-hover:bg-sheet-hover motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring/50')}
     >
       {children}
     </button>

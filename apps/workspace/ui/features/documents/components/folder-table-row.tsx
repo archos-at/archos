@@ -88,7 +88,7 @@ export function FolderRow({
       data-state={selection?.checked ? 'selected' : undefined}
       aria-selected={selection ? selection.checked : undefined}
       data-drop-over={drop.isOver ? '' : undefined}
-      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selection?.checked ? 'bg-selected hover:bg-selected data-[state=selected]:bg-selected' : 'hover:bg-hover', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
+      className={cn('group group/row border-b-0 [--row-end:8px] [--row-lead:50px] focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selection?.checked ? 'bg-selected hover:bg-selected data-[state=selected]:bg-selected' : 'hover:bg-hover', TABLE_ROW_HAIRLINE, dropRing(drop, true), rowProps.className)}
       {...dragProps}
       {...drop.dropProps}
     >
@@ -117,7 +117,7 @@ export function FolderRow({
             onAuxClick={opensInNewTabOnMiddleClick({ folderId: folder.id })}
             tabIndex={roving ? -1 : undefined}
             aria-label={openLabel}
-            className="focus-visible:ring-ring flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-control text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-12"
+            className="focus-visible:ring-ring flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-control text-left text-[13px] focus-visible:ring-2 pointer-coarse:min-h-12"
           >
             {/* A bare glyph, as on the folder tile, in the 32px column where a file row writes its format. */}
             <span className="flex w-8 shrink-0 items-center">
