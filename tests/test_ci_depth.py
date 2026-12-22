@@ -1,4 +1,4 @@
-"""How much of CI a run owes (ci/ci_depth.py), and which green run a full one chains from (ci/pr_selection.py)."""
+"""How much of CI a run owes (ci/ci_depth.py)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ def _load(name: str):
 
 
 depth = _load("ci_depth")
-selection = _load("pr_selection")
 
 
 def _decide(event="pull_request", light="", base="develop", author="someone", labels=frozenset()):
@@ -90,32 +89,3 @@ def test_the_label_exists_in_the_repository_labels():
     labels = (CI_DIR.parent / ".github/labels.yml").read_text(encoding="utf-8")
 
     assert f"- name: {depth.FULL_LABEL}\n" in labels
-
-
-def _api(*runs: dict, artifacts: dict | None = None):
-    artifacts = artifacts or {}
-
-    def get(path: str) -> dict:
-        if "/artifacts" in path:
-            return {"artifacts": artifacts.get(path.split("/runs/")[1].split("/", maxsplit=1)[0], [])}
-        return {"workflow_runs": list(runs)}
-
-    return get
-
-
-LIGHT_RUN = {"id": 2, "head_sha": "b" * 40}
-FULL_RUN = {"id": 1, "head_sha": "c" * 40}
-MARKER = [{"name": "ci-passed-" + "d" * 40, "expired": False}]
-
-
-def test_the_reference_is_the_newest_run_that_recorded_what_passed():
-    get = _api(LIGHT_RUN, FULL_RUN, artifacts={"1": MARKER})
-
-    assert selection.previous_green(get, "o/r", "branch", "h" * 40, lambda _sha: True) is FULL_RUN
-
-
-def test_an_expired_record_is_no_reference():
-    expired = [{"name": "ci-passed-" + "d" * 40, "expired": True}]
-    get = _api(FULL_RUN, artifacts={"1": expired})
-
-    assert selection.previous_green(get, "o/r", "branch", "h" * 40, lambda _sha: True) is None

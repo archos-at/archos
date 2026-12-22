@@ -135,25 +135,39 @@ def run(number: int, repo: str = REPO, **more) -> dict:
     return {"id": number, "status": "completed", "head_repository": {"full_name": repo}, **more}
 
 
-def test_a_failed_run_still_vouches_for_the_tiers_that_passed():
-    get = api([run(1, conclusion="failure")], {1: [{"name": "ci-passed-aa-bb", "expired": False}]})
+def record(commit: str, *keys: str, expired: bool = False) -> dict:
+    return {"name": f"ci-passed-{commit * 40}-{'-'.join(keys)}", "expired": expired}
 
-    assert tiers.passed_keys(get, repo=REPO, branches=[("topic", "pull_request")]) == {"aa", "bb"}
+
+def before(get) -> tuple[set[str], str]:
+    return tiers.passed_before(get, repo=REPO, branches=[("topic", "pull_request")])
+
+
+def test_a_failed_run_still_vouches_for_the_tiers_that_passed_but_is_no_reference():
+    assert before(api([run(1, conclusion="failure")], {1: [record("a", "aa", "bb")]})) == ({"aa", "bb"}, "")
+
+
+def test_the_reference_is_the_commit_the_newest_green_run_tested():
+    get = api(
+        [run(3, conclusion="failure"), run(2, conclusion="success"), run(1, conclusion="success")],
+        {3: [record("c", "cc")], 2: [record("b", "bb")], 1: [record("a", "aa")]},
+    )
+
+    assert before(get) == ({"aa", "bb", "cc"}, "b" * 40)
 
 
 @pytest.mark.parametrize(
     ("entry", "artifact"),
     [
-        (run(1, repo="mallory/grid"), {"name": "ci-passed-aa", "expired": False}),
-        (run(1, status="in_progress"), {"name": "ci-passed-aa", "expired": False}),
-        (run(1), {"name": "ci-passed-aa", "expired": True}),
+        (run(1, repo="mallory/grid"), record("a", "aa")),
+        (run(1, status="in_progress"), record("a", "aa")),
+        (run(1), record("a", "aa", expired=True)),
         (run(1), {"name": "backend-coverage-1", "expired": False}),
+        (run(1), {"name": "ci-passed-aa", "expired": False}),
     ],
 )
 def test_a_fork_an_unfinished_run_and_other_artifacts_vouch_for_nothing(entry, artifact):
-    get = api([entry], {1: [artifact]})
-
-    assert tiers.passed_keys(get, repo=REPO, branches=[("topic", "pull_request")]) == set()
+    assert before(api([entry], {1: [artifact]})) == (set(), "")
 
 
 def test_a_merge_looks_only_at_the_pull_request_it_merged():
@@ -168,4 +182,6 @@ def test_a_merge_looks_only_at_the_pull_request_it_merged():
 def test_the_name_of_the_record_fits_an_artifact():
     recorded = [t for t in tiers.parse_filters(FILTERS) if t not in tiers.STEP_FLAGS_AND_DIFF_SCANS] + [tiers.TREE]
 
-    assert len(tiers.PREFIX) + len(recorded) * (tiers.KEY_LENGTH + 1) < 250
+    name = f"ci-passed-{'a' * 40}" + f"-{'b' * tiers.KEY_LENGTH}" * len(recorded)
+    assert tiers.RECORD.fullmatch(name)
+    assert len(name) < 250

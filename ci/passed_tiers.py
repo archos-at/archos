@@ -20,7 +20,7 @@ from github_api import github_get
 ROOT = Path(__file__).resolve().parents[1]
 FILTERS = ".github/filters.yml"
 WORKFLOW = ".github/workflows/ci.yml"
-PREFIX = "ci-passed-"
+RECORD = re.compile(r"ci-passed-(?P<commit>[0-9a-f]{40})-(?P<keys>[0-9a-f-]+)")
 KEY_LENGTH = 12
 TREE = "tree"
 STEP_FLAGS_AND_DIFF_SCANS = ("migrations", "skills", "sast")
@@ -70,8 +70,10 @@ def tier_key(tier: str, files: dict[str, str], patterns: list[str], jobs: dict[s
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()[:KEY_LENGTH]
 
 
-def passed_keys(get: Get, *, repo: str, branches: list[tuple[str, str]]) -> set[str]:
-    found: set[str] = set()
+def passed_before(get: Get, *, repo: str, branches: list[tuple[str, str]]) -> tuple[set[str], str]:
+    """The keys the branches' last runs recorded, and the commit the newest green one tested."""
+    keys: set[str] = set()
+    tested = ""
     for branch, event in branches:
         query = urllib.parse.urlencode({"branch": branch, "event": event, "per_page": RUNS_PER_BRANCH})
         for run in get(f"/repos/{repo}/actions/workflows/ci.yml/runs?{query}").get("workflow_runs", []):
@@ -79,10 +81,13 @@ def passed_keys(get: Get, *, repo: str, branches: list[tuple[str, str]]) -> set[
                 continue
             artifacts = get(f"/repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100").get("artifacts", [])
             for artifact in artifacts:
-                name = artifact.get("name", "")
-                if name.startswith(PREFIX) and artifact.get("expired") is False:
-                    found |= set(name.removeprefix(PREFIX).split("-"))
-    return found
+                record = RECORD.fullmatch(artifact.get("name", ""))
+                if record is None or artifact.get("expired") is not False:
+                    continue
+                keys |= set(record["keys"].split("-"))
+                if run.get("conclusion") == "success":
+                    tested = tested or record["commit"]
+    return keys, tested
 
 
 def merged_branches(get: Get, *, repo: str, sha: str) -> list[str]:
@@ -124,11 +129,20 @@ def _files(commit: str) -> dict[str, str]:
     return {path: meta.split()[2] for meta, path in entries}
 
 
+def available(commit: str) -> bool:
+    """Whether the checkout has a commit: a merge commit GitHub tested is on no branch, so it is fetched."""
+    have = ["git", "cat-file", "-e", f"{commit}^{{commit}}"]
+    if subprocess.run(have, cwd=ROOT, check=False, capture_output=True).returncode == 0:
+        return True
+    fetch = ["git", "fetch", "-q", "--filter=blob:none", "origin", commit]
+    return subprocess.run(fetch, cwd=ROOT, check=False).returncode == 0
+
+
 def _tested_commit(event: str, sha: str, head: str) -> str | None:
     if event != "pull_request":
         return sha
-    if subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=ROOT, check=False).returncode != 0:
-        _git("fetch", "-q", "--filter=blob:none", "origin", sha)
+    if not available(sha):
+        return None
     return sha if head in _git("rev-list", "--parents", "-n", "1", sha).split()[1:] else None
 
 
@@ -136,17 +150,17 @@ def _workflow_at_base(base: str) -> str:
     return _git("show", f"{_git('merge-base', base, 'HEAD').strip()}:{WORKFLOW}")
 
 
-def _passed(event: str, repo: str, sha: str) -> set[str]:
+def _passed(event: str, repo: str, sha: str) -> tuple[set[str], str]:
     try:
         get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ["GITHUB_TOKEN"])
         if event == "pull_request":
             branches = [(os.environ["GITHUB_HEAD_REF"], "pull_request")]
         else:
             branches = [(branch, "pull_request") for branch in merged_branches(get, repo=repo, sha=sha)]
-        return passed_keys(get, repo=repo, branches=branches)
+        return passed_before(get, repo=repo, branches=branches)
     except Exception as error:  # noqa: BLE001 - an unread record only means a tier runs again
         print(f"::notice title=Passed tiers::lookup failed ({type(error).__name__}: {error}); nothing is skipped")
-        return set()
+        return set(), ""
 
 
 def main() -> int:
@@ -172,13 +186,16 @@ def main() -> int:
         keys[TREE] = ""
     whole = runs_whole(event, env.get("GITHUB_REF", ""))
     labelled_full = event == "pull_request" and env.get("DEPTH") == "full"
+    ignore = whole or labelled_full
+    passed, last_tested = (set(), "") if ignore else _passed(event, env["GITHUB_REPOSITORY"], sha)
+    parent_green = env.get("PARENT_GREEN") == "true"
     owed, record = decide(
         event=event,
         whole=whole,
         touched=touched,
         keys=keys,
-        passed=set() if whole or labelled_full else _passed(event, env["GITHUB_REPOSITORY"], sha),
-        parent_green=env.get("PARENT_GREEN") == "true",
+        passed=passed,
+        parent_green=parent_green,
     )
     gates = {tier: sorted(names) for tier, names in jobs.items()}
     gates[TREE] = sorted(set(jobs_of(workflow)) - {"changes", "ci-ok"})
@@ -187,6 +204,7 @@ def main() -> int:
         "reused": "false" if owed[TREE] else "true",
         "rls": outputs["workspace"] if event == "pull_request" else str(whole or "workspace" in touched).lower(),
         "engine": str(whole or bool(touched & {"backend", "packages"})).lower(),
+        "tested": last_tested if event == "pull_request" or parent_green else "",
         "record": json.dumps({key: gates[tier] for tier, key in record.items()}),
     }
     for tier in owed:
