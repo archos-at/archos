@@ -41,6 +41,7 @@ export interface PdfDocumentViewProps {
   stageOverlay?: ReactNode
   onStageMenu?: (at: { x: number; y: number }, fit: () => void) => void
   coveredFootPx?: number
+  sheetIsAboutFocus?: boolean
   focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number; box?: PageRegion['box']; fill?: boolean } | null
   onViewport?: (viewport: { page: number; y: number }) => void
   onPainted?: (paint: PagePaint) => void
