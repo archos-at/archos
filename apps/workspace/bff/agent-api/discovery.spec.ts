@@ -303,7 +303,7 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
   it('files one proposal for one idempotencyKey, also when the call is repeated', async () => {
     const othersDraft = { status: 403, ok: false, body: { error: 'not yours', code: 'FORBIDDEN', details: { op: 'update', reason: 'not-agent-own' } } }
     vi.mocked(callOperation).mockResolvedValue(othersDraft)
-    const inRun: AgentPrincipal = { ...turn, runProposals: { left: 2 } }
+    const inRun: AgentPrincipal = { ...turn, runProposals: { left: 1 } }
     const keyed = { ...delegate, input: { ...delegate.input, idempotencyKey: 'one-proposal' } }
 
     const first = await callOperationTool(ctx(inRun), keyed)
@@ -311,7 +311,8 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
 
     expect(proposeOperation).toHaveBeenCalledTimes(1)
     expect(structured(again)).toEqual(structured(first))
-    expect(inRun.runProposals?.left).toBe(1)
+    expect(text(again)).toContain('Proposed before under this key')
+    expect(inRun.runProposals?.left).toBe(0)
   })
 
   it('files no more proposals than a script run has left, from its header or its own budget', async () => {

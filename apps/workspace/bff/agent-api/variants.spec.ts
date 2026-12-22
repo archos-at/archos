@@ -7,11 +7,12 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 
 import { fileRunChange, fileRunGet, fileRunStart } from './catalog/file-run-operations'
 import { folderChange, folderList } from './catalog/folder-operations'
+import { organizationChange } from './catalog/organization-operations'
 import { needsThePerson } from './confirmation'
 import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { describeOperation, searchOperations } from './discovery'
-import { resolvePath, validateOperationInput } from './dispatch'
+import { type OperationInput, resolvePath, validateOperationInput } from './dispatch'
 import { isRouteOfferedTo } from './exposure'
 import {
   type AgentOperation,
@@ -272,6 +273,17 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     const purge = { kind: 'bin-entries', body: { scope: 'personal', kind: 'purge' } }
     expect(needsThePerson(agent, { operation: 'file-run-start', input: purge })).toBe(true)
     expect(needsThePerson(agent, { operation: 'file-run-start', input: move })).toBe(false)
+  })
+
+  it('is marked destructive only for the values the caller may see', () => {
+    expect(annotationsOf(organizationChange).destructiveHint).toBe(true)
+    expect(annotationsOf(organizationChange, ['hold-place']).destructiveHint).toBe(false)
+  })
+
+  it('asks the person before undoing a copy, which deletes the copies for good', () => {
+    const undo = (act: string) => ({ operation: 'file-run-change', input: { act, runId: RUN } as OperationInput })
+    expect(needsThePerson(agent, undo('undo-copy'))).toBe(true)
+    expect(needsThePerson(agent, undo('undo-move'))).toBe(false)
   })
 })
 

@@ -70,7 +70,8 @@ async function keepResult(cacheKey: string, kept: Kept): Promise<boolean> {
 const readKept = (cacheKey: string) => getCachedOrRefuse<Kept | null>(cacheKey, DOOR_IDEMPOTENCY_TTL_MS, async () => null, () => false)
 
 async function runClaimed(cacheKey: string, claimKey: string, run: () => Promise<Kept>): Promise<{ kept: Kept | null; ran: boolean }> {
-  if (!(await claimOrRefuse(claimKey, randomUUID(), DOOR_IDEMPOTENCY_TTL_MS))) return { kept: await readKept(cacheKey), ran: false }
+  const owner = randomUUID()
+  if (!(await claimOrRefuse(claimKey, owner, DOOR_IDEMPOTENCY_TTL_MS))) return { kept: await readKept(cacheKey), ran: false }
   let release = true
   try {
     const earlier = await readKept(cacheKey)
@@ -79,7 +80,7 @@ async function runClaimed(cacheKey: string, claimKey: string, run: () => Promise
     if (keptStatus(kept.result.status)) release = await keepResult(cacheKey, kept)
     return { kept, ran: true }
   } finally {
-    for (let attempt = 1; release && attempt <= KEEP_ATTEMPTS; attempt += 1) release = !(await releaseClaim(claimKey))
+    for (let attempt = 1; release && attempt <= KEEP_ATTEMPTS; attempt += 1) release = !(await releaseClaim(claimKey, owner))
   }
 }
 
@@ -89,19 +90,21 @@ export async function oncePerKey(
   session: AuthorizedSession,
   readOnly: boolean,
   run: () => Promise<OperationResult>,
+  proposedIn?: string,
 ): Promise<OperationResult & { replayed?: true }> {
   const key = input.idempotencyKey
   if (key === undefined || readOnly) return run()
   const merged = variantOfRoute(op.name)?.operation
   const { current: fingerprint, known } = fingerprintsOf(input, merged ? `${op.name}:` : '')
   const caller = `${session.organizationId}:${session.userId}:${merged ?? op.name}:${key}`
-  const cacheKey = `agent-door:idempotency:${caller}`
+  const space = proposedIn === undefined ? 'agent-door' : `agent-door:proposal:${proposedIn}`
+  const cacheKey = `${space}:idempotency:${caller}`
   let ran = false
   let kept: Kept | null
   try {
     kept = await readKept(cacheKey)
     if (!kept) {
-      const first = await runClaimed(cacheKey, `agent-door:idempotency-claim:${caller}`, async () => ({ fingerprint, result: await run() }))
+      const first = await runClaimed(cacheKey, `${space}:idempotency-claim:${caller}`, async () => ({ fingerprint, result: await run() }))
       kept = first.kept
       ran = first.ran
     }

@@ -291,9 +291,10 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Undo a copy run',
     description:
-      'Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the ' +
+      'Deletes every copy the run made for good, not into the bin, also one changed since; a copy that replaced another document as its new version stays. Answers at once with the ' +
       'run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.',
     method: 'POST',
+    destructive: true,
     path: '/api/documents/copy-runs/[runId]/undo',
     params: fileRunParams('copy'),
     load: () => import('@/app/api/documents/copy-runs/[runId]/undo/route'),

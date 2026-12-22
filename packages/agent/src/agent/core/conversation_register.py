@@ -33,6 +33,7 @@ from agent.common.wire_v2 import StepFinishedBody
 from agent.conversation_context import register_context_appender
 from agent.core.deep.build import build_deep_chat
 from agent.core.deep.harness import DeepChatHarness
+from agent.core.deep.resume import answers_a_question
 from agent.core.models import ConversationState
 from agent.knowledge.inventory import get_turn_documents
 from agent.knowledge.inventory import set_inventory_drops
@@ -346,6 +347,7 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
         temporary=turn.context.temporary,
         personal_memory=turn.context.personal_memory,
         answer_message_id=message_id if turn.context.stage_facts.ws_parent_id else None,
+        resumes=answers_a_question(),
     ) as registries:
         answering = answer_turn(
             turn.agent,

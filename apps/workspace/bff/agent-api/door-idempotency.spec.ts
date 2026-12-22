@@ -26,6 +26,12 @@ function memory(): CacheStore {
       entries.set(key, value)
       return true
     },
+    swap: async (key, held, next) => {
+      if (entries.get(key) !== held) return false
+      if (next === null) entries.delete(key)
+      else entries.set(key, next)
+      return true
+    },
     get: async (key) => entries.get(key) ?? null,
     set: async (key, value) => void entries.set(key, value),
     delete: async (key) => void entries.delete(key),
@@ -187,18 +193,49 @@ describe('oncePerKey', () => {
     let failing = true
     setCacheStore({
       ...store,
-      delete: async (key) => {
+      swap: async (...args) => {
         if (failing) {
           failing = false
           throw new Error('Command timed out')
         }
-        await store.delete(key)
+        return (await store.swap?.(...args)) ?? false
       },
     })
     const run = vi.fn(async (): Promise<OperationResult> => ({ status: 503, ok: false, body: {} }))
     await oncePerKey(op, { idempotencyKey: 'k' }, session, false, run)
     await oncePerKey(op, { idempotencyKey: 'k' }, session, false, run)
     expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not free a claim another call made after its own release went through unanswered', async () => {
+    const store = memory()
+    let claimed = ''
+    let taken = false
+    setCacheStore({
+      ...store,
+      setIfAbsent: async (key, value, ttlMs) => {
+        claimed = key
+        return (await store.setIfAbsent?.(key, value, ttlMs)) ?? false
+      },
+      swap: async (...args) => {
+        const swapped = (await store.swap?.(...args)) ?? false
+        if (taken) return swapped
+        taken = true
+        await store.set(claimed, 'another call', DOOR_IDEMPOTENCY_TTL_MS)
+        throw new Error('Command timed out')
+      },
+    })
+    await oncePerKey(op, { idempotencyKey: 'k' }, session, false, async () => ({ status: 503, ok: false, body: {} }))
+    expect(await store.get(claimed)).toBe('another call')
+  })
+
+  it('keeps a write, and proposals of two conversations, under one key apart', async () => {
+    setCacheStore(memory())
+    const input = (title: string) => ({ body: { title }, idempotencyKey: 'k-1' })
+    await oncePerKey(op, input('Wien'), session, false, async () => created('proposal_1'), 'chat_1')
+    expect(await oncePerKey(op, input('Graz'), session, false, async () => created('cr_1'))).toEqual(created('cr_1'))
+    expect(await oncePerKey(op, input('Wien'), session, false, async () => created('proposal_2'), 'chat_1')).toMatchObject({ replayed: true, body: { id: 'proposal_1' } })
+    expect(await oncePerKey(op, input('Wien'), session, false, async () => created('proposal_3'), 'chat_2')).toEqual(created('proposal_3'))
   })
 
   it('takes a repeat that would wait longer for the answer as the same input', async () => {

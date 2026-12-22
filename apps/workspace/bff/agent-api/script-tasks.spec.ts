@@ -36,6 +36,7 @@ const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person',
 
 const kept = new Map<string, string>()
 let cacheDown = false
+let meanwhile: (() => void) | undefined
 const reachable = () => {
   if (cacheDown) throw new Error('cache down')
 }
@@ -47,6 +48,20 @@ const memory = {
   set: async (key: string, value: string) => {
     reachable()
     kept.set(key, value)
+  },
+  setIfAbsent: async (key: string, value: string) => {
+    reachable()
+    if (kept.has(key)) return false
+    kept.set(key, value)
+    return true
+  },
+  swap: async (key: string, held: string, next: string) => {
+    reachable()
+    meanwhile?.()
+    meanwhile = undefined
+    if (kept.get(key) !== held) return false
+    kept.set(key, next)
+    return true
   },
 } as unknown as CacheStore
 
@@ -109,6 +124,7 @@ beforeEach(() => {
   setCacheStore(memory)
   kept.clear()
   cacheDown = false
+  meanwhile = undefined
   runScript.mockReset()
   runScript.mockImplementation((_ctx: unknown, _args: unknown, signal: AbortSignal) => {
     handed = signal
@@ -209,6 +225,15 @@ describe('a script as an MCP task', () => {
     finish(done)
     await vi.advanceTimersByTimeAsync(10)
     expect((await get(taskId)).result).toEqual(told)
+  })
+
+  it('tells the end that was stored while a reader was calling the script lost', async () => {
+    const taskId = await startedTask()
+    const [key, value] = [...kept.entries()][0]
+    const stale = { ...JSON.parse(value), aliveAt: Date.now() - 60_000 }
+    kept.set(key, JSON.stringify(stale))
+    meanwhile = () => void kept.set(key, JSON.stringify({ ...stale, status: 'completed', result: done }))
+    expect((await get(taskId)).result).toMatchObject({ status: 'completed', result: done })
   })
 
   it('stays a plain call when the task cannot be stored', async () => {

@@ -194,6 +194,14 @@ describe('script-run, code mode for an outside agent', () => {
     expect((result.content?.[0] as { text: string }).text).toContain('attached as workspace://script-run/out/deck.pptx')
   })
 
+  it('gives two files whose names differ only in an umlaut two addresses', async () => {
+    const files = ['Ä', 'Ö'].map((letter) => ({ path: `/workspace/Plan ${letter}.txt`, base64: 'YQ==', size: 1 }))
+    script = callsThen([], () => ({ status: 'ok', value: null, files }))
+    const result = await runScript(outside, { source: 'x' })
+    const uris = (result.content ?? []).flatMap((block) => ('resource' in block ? [block.resource.uri] : []))
+    expect(uris.map(decodeURIComponent)).toEqual(['workspace://script-run/Plan Ä.txt', 'workspace://script-run/Plan Ö.txt'])
+  })
+
   it('stages a file a look can draw, small or not, so document-look can see the deck it just made', async () => {
     linkRunFile.mockResolvedValue({ linked: { url: 'https://files.example/deck?sig=1', expiresAt: '2026-12-16T13:00:00Z', stagedFileId: 'f-deck' } })
     script = callsThen([], () => ({

@@ -36,7 +36,7 @@ import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
 import { valuesBefore } from './read-before'
-import { RUN_PROPOSALS_SPENT, returnProposal, takeProposal } from './proposal-budget'
+import { type ProposalBudget, RUN_PROPOSALS_SPENT, returnProposal, takeProposal } from './proposal-budget'
 import { shelfWordOfSearch } from './shelf-word'
 import type { ActingTurn } from './acting-session'
 import {
@@ -291,14 +291,15 @@ function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult)
   return isRecord(details) && details.reason === NOT_AGENT_OWN
 }
 
-const fileOncePerKey = (principal: AgentPrincipal, op: AgentOperation, input: OperationInput) =>
-  oncePerKey(
-    op,
-    { ...input, ...(input.idempotencyKey === undefined ? {} : { idempotencyKey: `propose:${input.idempotencyKey}` }) },
-    principal.session,
-    false,
-    async () => ({ status: 202, ok: true, body: await proposeOperation({ principal, op, input }) }),
-  )
+async function filedWithinBudget(budget: ProposalBudget | undefined, file: () => ReturnType<typeof proposeOperation>): Promise<OperationResult> {
+  if (!(await takeProposal(budget))) return { status: 429, ok: false, body: { error: RUN_PROPOSALS_SPENT, code: 'RUN_PROPOSALS_SPENT' } }
+  try {
+    return { status: 202, ok: true, body: await file() }
+  } catch (error) {
+    await returnProposal(budget)
+    throw error
+  }
+}
 
 async function proposeCall(
   ctx: McpCallContext,
@@ -307,26 +308,24 @@ async function proposeCall(
   record: (status: number) => void,
   called: string,
 ): Promise<CallToolResult> {
-  const budget = ctx.proposals ?? ctx.principal.runProposals
-  if (!(await takeProposal(budget))) {
-    record(429)
-    return problemFailure(RUN_PROPOSALS_SPENT, 429, 'RUN_PROPOSALS_SPENT')
-  }
+  const { principal } = ctx
+  const budget = ctx.proposals ?? principal.runProposals
   try {
     const parsed = validateOperationInput(op, input)
-    const filed = await fileOncePerKey(ctx.principal, op, parsed)
-    if (!filed.ok || filed.replayed) await returnProposal(budget)
+    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed }))
+    const filed = await oncePerKey(op, parsed, principal.session, false, file, principal.conversationId ?? '')
     record(filed.status)
     if (!filed.ok) {
       const { error, code } = filed.body as { error: string; code: string }
       return problemFailure(error, filed.status, code)
     }
     const { proposalId, summary } = filed.body as Awaited<ReturnType<typeof proposeOperation>>
-    const waits = `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
+    const waits = filed.replayed
+      ? `Proposed before under this key: ${oneLine(summary)} (proposal ${proposalId}). It was not proposed again. The person may have decided it since: proposal-get tells.`
+      : `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
     return withRecords(answer, { proposal: { id: proposalId, operation: called, summary } })
   } catch (error) {
-    await returnProposal(budget)
     return operationFailure(op, error, record)
   }
 }
