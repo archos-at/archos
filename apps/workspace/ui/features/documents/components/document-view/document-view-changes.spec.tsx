@@ -492,3 +492,76 @@ describe('the link question on the plan', () => {
     expect(onRevisionChanged).not.toHaveBeenCalled()
   })
 })
+
+describe('what the plan says while a new Fassung is read and compared', () => {
+  const BROKE = comparisonRow(1, { state: 'failed', reasons: [{ reason: 'interrupted', side: null, count: null }] })
+  const SAME_INDEX = { box: { x: 0.8, y: 0.85, w: 0.18, h: 0.12 }, index: { before: 'B', after: 'B' }, lines: [] }
+
+  it('asks whether it is a new Fassung once its reading ends, however it ends', async () => {
+    for (const status of ['completed', 'failed'] as const) {
+      const calls = serve({ question: null })
+      const { rerender, unmount } = render(view({ file: { ...PLAN, status: 'processing' } }))
+      await waitFor(() => expect(calls.questionReads).toBe(1))
+      rerender(view({ file: { ...PLAN, status } }))
+      await waitFor(() => expect(calls.questionReads).toBe(2))
+      unmount()
+    }
+  })
+
+  it('says that it is read and then compared', async () => {
+    serve({ changes: changesResponse([], [], { status: 'reading' }) })
+    render(view({ file: { ...PLAN, status: 'processing' } }))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('being read, then compared …'))
+  })
+
+  it('promises no comparison on a first upload, nor after its reading failed', async () => {
+    serve({ changes: changesResponse([], [], { status: 'none' }) })
+    const first = render(view())
+    await waitFor(async () => expect(await chip()).toHaveAttribute('data-state', 'none'))
+    expect(await chip()).not.toHaveTextContent(/compar/)
+    first.unmount()
+
+    serve({ changes: changesResponse([], [], { status: 'reading' }) })
+    render(view({ file: { ...PLAN, status: 'failed' } }))
+    await waitFor(async () => expect(await chip()).toHaveTextContent('not compared'))
+  })
+
+  it('says that nothing was compared yet while the question is open', async () => {
+    serve({ question: QUESTION, changes: changesResponse([], [], { status: 'none' }) })
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('not compared yet'))
+  })
+
+  it('says that nothing changed, and never when a page is missing from the comparison', async () => {
+    serve({ changes: changesResponse([comparisonRow(1, { declared: SAME_INDEX })], []) })
+    const whole = render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('no change against Index B'))
+    whole.unmount()
+
+    serve({ changes: changesResponse([comparisonRow(1, { declared: SAME_INDEX }), { ...BROKE, id: 'cmp-2', page: 2 }], []) })
+    const part = render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('no change found, not everything compared'))
+    part.unmount()
+
+    serve({ changes: changesResponse([comparisonRow(1, { declared: SAME_INDEX })], [], { pagesCut: true }) })
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('no change found, not everything compared'))
+  })
+
+  it('says that a comparison failed, and asks for it again from the list', async () => {
+    const asked: string[] = []
+    serve({
+      changes: changesResponse([BROKE], []),
+      route: (url, method) => {
+        if (!url.endsWith('/review/changes/again') || method !== 'POST') return null
+        asked.push(url)
+        return Promise.resolve(json({ queued: true }, 202))
+      },
+    })
+    render(view())
+    await waitFor(async () => expect(await chip()).toHaveTextContent('comparison failed'))
+    fireEvent.click(await chip())
+    fireEvent.click(await screen.findByRole('button', { name: 'Compare again' }))
+    await waitFor(() => expect(asked).toHaveLength(1))
+  })
+})

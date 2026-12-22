@@ -1537,6 +1537,7 @@ export const chat = {
         revisionCompare: { doing: 'Compares two revisions', done: 'Revisions compared', name: 'Compare two revisions' },
         revisionChangesRead: { doing: 'Reads what changed since the last revision', done: 'Changes read', name: 'Read the changes' },
         revisionChangesSeen: { doing: 'Notes changes as seen', done: 'Noted as seen', name: 'Note as seen' },
+        revisionCompareAgain: { doing: 'Compares two revisions again', done: 'Comparison started again', name: 'Compare two revisions again' },
         revisionAlign: { doing: 'Aligns two revisions', done: 'Revisions aligned', name: 'Align two revisions' },
         revisionLink: { doing: 'Changes a revision link', done: 'Revision link changed', name: 'Change a revision link' },
         revisionUpload: { doing: 'Uploads a new revision', done: 'New revision uploaded', name: 'Upload a new revision' },

@@ -257,7 +257,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
         }
         stageCorner={
           interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
-            <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
+            <IndexChip file={file} review={review} changes={changes} asking={asking} onOpenDocument={state.onOpenDocument} />
           ) : undefined
         }
         stageOverlay={
