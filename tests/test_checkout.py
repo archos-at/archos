@@ -35,6 +35,8 @@ def checkout(tmp_path: Path) -> Path:
     (root / "package.json").write_text("{}")
     (root / ".gitignore").write_text(".venv\nnode_modules\n")
     run(root, "git", "init", "-q")
+    run(root, "git", "config", "maintenance.auto", "false")
+    run(root, "git", "config", "gc.auto", "0")
     run(root, "git", "config", "user.email", "test@example.com")
     run(root, "git", "config", "user.name", "Test")
     run(root, "git", "add", "-A")
