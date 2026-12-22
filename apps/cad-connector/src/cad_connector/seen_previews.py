@@ -22,6 +22,9 @@ class SeenPreview:
     commands: Sequence[dict]
     states: Mapping[str, str]
     labels: Mapping[str, str]
+    seconds: float = 0.0
+    revision: int = 0
+    zones: Mapping[str, dict] | None = None
 
     @property
     def basis(self) -> str:

@@ -11,6 +11,7 @@ from cad_connector.created_elements import Creation
 from cad_connector.element_details import POINT_FIELDS, is_number
 from cad_connector.element_drafts import MIRRORED, POSITION, ROTATION, SHIFT, ElementDraft
 from cad_connector.instances import Instance, Story
+from cad_connector.phases import phase
 from cad_connector.wire import CallFailed
 
 log = logging.getLogger(__name__)
@@ -35,12 +36,22 @@ class View:
     def is_floor_plan(self) -> bool:
         return self.window == FLOOR_PLAN_WINDOW
 
+    @property
+    def is_model(self) -> bool:
+        return self.window == MODEL_WINDOW
+
+    @property
+    def ways_back(self) -> "tuple[View, ...]":
+        return (self,) if self.is_floor_plan or self.is_model else (self, View(MODEL_WINDOW, None, self.story))
+
     def shows(self, story: int) -> bool:
         return self.is_floor_plan and self.story == story
 
     def as_params(self) -> dict[str, Any]:
         if self.is_floor_plan:
             return {"windowType": FLOOR_PLAN_WINDOW, "storyIndex": self.story}
+        if self.is_model:
+            return {"windowType": MODEL_WINDOW}
         return {"windowType": self.window} | ({"databaseId": self.database} if self.database else {})
 
 
@@ -75,9 +86,6 @@ class StoryView:
         if (seen is None or not seen.shows(story)) and await self.open(wanted):
             self.now = wanted
 
-    def stay(self) -> None:
-        self.before = self.now
-
     async def give_back(self) -> None:
         """Unless the person went elsewhere meanwhile, or sees what changed on the floor plan they were looking at."""
         if self.before is None or self.now is None or self.now == self.before:
@@ -86,7 +94,9 @@ class StoryView:
             return
         seen = await self.look()
         if seen is not None and seen.shows(self.now.story):
-            await self.open(self.before)
+            for one in self.before.ways_back:
+                if await self.open(one):
+                    return
 
     async def open(self, view: View) -> bool:
         try:
@@ -105,15 +115,16 @@ async def story_view(instance: Instance) -> AsyncIterator[StoryView]:
     try:
         yield view
     finally:
-        with waiting_for_the_person(None):
+        with waiting_for_the_person(None), phase("view back"):
             await view.give_back()
 
 
 async def show_changing_story(view: StoryView, plan: Plan) -> None:
     """A batch is one undo step, so it cannot be split: of several stories, the one with the most elements is shown."""
-    stories = await changing_stories(view.instance, plan)
-    if stories:
-        await view.show(most_common_story(stories))
+    with phase("view"):
+        stories = await changing_stories(view.instance, plan)
+        if stories:
+            await view.show(most_common_story(stories))
     view.may_stay = len(set(stories)) == 1
 
 

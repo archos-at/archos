@@ -23,6 +23,7 @@ export const CAD_CALL_KINDS = [
   'rehearse',
   'apply',
   'show',
+  'zones',
   'publish',
 ] as const
 export type CadCallKind = (typeof CAD_CALL_KINDS)[number]
@@ -294,10 +295,13 @@ export const cadAppliedSchema = z.object({
   confirmedElements: z.number().int().min(0).optional(),
   notConfirmed: z.array(cadChangeRowSchema.extend({ found: z.unknown() })).max(5000).optional(),
   outdatedZones: outdatedZones.optional(),
-  updatedZones: outdatedZones.optional(),
+  zonesFollow: z.boolean().optional(),
   missed: z.array(cadMissedSchema).max(5000).optional(),
   inverse: z.array(step).max(5000).optional(),
 })
+
+export const cadZonesSchema = z.object({ updatedZones: outdatedZones, outdatedZones })
+export type CadZonesDone = z.infer<typeof cadZonesSchema>
 
 export interface CadConflict {
   guid: string | null
@@ -310,7 +314,7 @@ export interface CadConflict {
 
 type CadApplied = Omit<z.infer<typeof cadAppliedSchema>, 'changes' | 'inverse'>
 
-export interface CadChangeOutcome extends Partial<CadApplied> {
+export interface CadChangeOutcome extends Partial<CadApplied>, Partial<CadZonesDone> {
   error?: CadCallError
   conflicts?: CadConflict[]
 }
@@ -390,7 +394,7 @@ export const CAD_FILE_USES = ['check', 'file'] as const
 export type CadFileUse = (typeof CAD_FILE_USES)[number]
 
 export type CadCallPurpose =
-  | { use: 'change'; changeId: string; projectId: string; revertOf?: string }
+  | { use: 'change' | 'zones'; changeId: string; projectId: string; revertOf?: string }
   | {
       use: CadFileUse
       projectId: string

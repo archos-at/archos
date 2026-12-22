@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
+from cad_connector import phases
 from cad_connector.official_server import OfficialServer, ServerGone, ToolAnswer, ToolRefused
 from cad_connector.wire import CallFailed, Waiting
 
@@ -63,10 +64,14 @@ class ArchicadPort:
     version: int
     server: Callable[[], Awaitable[OfficialServer]]
     gate: asyncio.Lock = field(default_factory=asyncio.Lock)
+    unchanging: asyncio.Event = field(default_factory=asyncio.Event)
     patience_ends: float | None = None
     change_left: Callable[[], float] | None = None
     held_up: dict[object, HeldUp] = field(default_factory=dict)
     seconds_held_up: float = 0.0
+
+    def __post_init__(self) -> None:
+        self.unchanging.set()
 
     @property
     def blocked(self) -> bool:
@@ -87,10 +92,12 @@ class ArchicadPort:
     def changing(self, left: Callable[[], float]) -> Iterator[None]:
         """While a change runs, a question on the screen is told soon, and waited for until the change's time is up."""
         self.change_left = left
+        self.unchanging.clear()
         try:
             yield
         finally:
             self.change_left = None
+            self.unchanging.set()
 
     async def call(self, command: str, params: dict | None = None, seconds: float = READ_SECONDS) -> dict:
         return dict((await self.answer(command, params, seconds=seconds)).content)
@@ -142,11 +149,13 @@ class ArchicadPort:
         changes = self.change_left is not None
         if self.change_left is not None:
             seconds = max(LAST_LOOK_SECONDS, self.change_left())
+        asked_at = time.monotonic()
         try:
             async with asyncio.timeout(seconds if changes else min(GATE_SECONDS, seconds)):
                 await self.gate.acquire()
         except TimeoutError as error:
             raise CallFailed("unavailable", BLOCKED) from error
+        phases.sent_after(time.monotonic() - asked_at)
         arguments: dict[str, Any] = {"port": self.port}
         if params is not None:
             arguments["params"] = params

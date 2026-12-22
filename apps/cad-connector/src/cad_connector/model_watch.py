@@ -25,10 +25,12 @@ BRIDGE_PROBLEM = Problem(reason="bridge_failed", message="The connector's part t
 class Revisions:
     state_id: dict | None = None
     next_at: float | None = None
+    revision: int | None = None
 
     async def look(self, instance: Instance) -> bool:
         started = time.monotonic()
-        if self.next_at is not None and started < self.next_at:
+        written = instance.revision != self.revision
+        if self.next_at is not None and started < self.next_at and not written:
             return False
         known = instance.revision_known
         try:
@@ -38,6 +40,7 @@ class Revisions:
                 raise
             self.state_id, instance.revision_known, moved = None, False, known
         finally:
+            self.revision = instance.revision if instance.archicad.unchanging.is_set() else None
             self.next_at = time.monotonic() + max(REVISION_SECONDS, IDLE_SHARE * (time.monotonic() - started))
         return moved
 
@@ -51,9 +54,11 @@ class Revisions:
         if not any(changes[name] for name in ("newElements", "modifiedElements", "deletedElements")):
             return False
         before = self.state_id
+        instance.changed()
+        if not archicad.unchanging.is_set():
+            return True
         self.state_id = (await archicad.call("elements_capture_element_state", {}))["stateId"]
         await archicad.call("elements_release_element_state", {"stateId": before})
-        instance.changed()
         return True
 
 
@@ -93,7 +98,9 @@ class ModelWatch:
             await asyncio.sleep(PROBLEM_SECONDS)
 
     async def _discover(self) -> None:
-        if any(one.archicad.blocked for one in self.open_instances.by_port.values()):
+        if any(
+            one.archicad.blocked or not one.archicad.unchanging.is_set() for one in self.open_instances.by_port.values()
+        ):
             return
         try:
             server = await self.bridge.server()
@@ -126,12 +133,15 @@ class ModelWatch:
     async def _watch(self, instance: Instance) -> None:
         revisions, project_at = Revisions(), 0.0
         while True:
+            await instance.archicad.unchanging.wait()
             started = time.monotonic()
             try:
                 if started >= project_at:
                     await instance.confirm_project()
                     project_at = started + PROJECT_SECONDS
+                await instance.archicad.unchanging.wait()
                 await self._look_at_selection(instance)
+                await instance.archicad.unchanging.wait()
                 if await revisions.look(instance):
                     self.news.set()
                 if instance.catalogue_cache is None:

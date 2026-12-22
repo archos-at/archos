@@ -115,6 +115,7 @@ def _tapir(archicad: Archicad, command: str, given: dict) -> dict:
 
 def _run(archicad: Archicad, name: str, handler: Handler, given: dict) -> dict:
     archicad.commands_run.append(name)
+    time.sleep(archicad.seconds_per_command)
     plan = archicad.interruption
     if plan is None or plan.command != name or given.get("dryRun"):
         return _handled(archicad, handler, given)

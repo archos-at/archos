@@ -20,7 +20,9 @@ from cad_connector import (
     model_overview,
     model_publish,
     model_show,
+    phases,
     wire,
+    zone_updates,
 )
 from cad_connector.archicad_port import waiting_for_the_person
 from cad_connector.instances import Instance, OpenInstances
@@ -28,6 +30,7 @@ from cad_connector.wire import RESULT_BYTES, CallFailed
 
 log = logging.getLogger(__name__)
 ANSWER_SPARE_SECONDS = 2.0
+TIMED = frozenset({"rehearse", "apply", "zones"})
 PICTURES = frozenset({"plan", "composites"})
 
 
@@ -57,6 +60,11 @@ async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
         return await run.apply(context.instance, wanted, context.remaining)
 
 
+async def _update_zones(context: CallContext, wanted: wire.ZonesInput) -> dict:
+    with context.instance.archicad.changing(context.remaining):
+        return await zone_updates.update_zones(context.instance, wanted, context.remaining)
+
+
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "overview": (wire.OverviewInput, lambda at, _: model_overview.read_overview(at.instance)),
     "elements": (wire.ElementsInput, lambda at, wanted: element_reads.read_elements(at.instance, wanted)),
@@ -72,6 +80,7 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "rehearse": (wire.ChangeInput, _rehearse),
     "apply": (wire.ApplyInput, _apply),
     "show": (wire.ShowInput, lambda at, wanted: model_show.show(at.instance, wanted)),
+    "zones": (wire.ZonesInput, _update_zones),
     "publish": (
         wire.PublishInput,
         lambda at, wanted: model_publish.publish(at.instance, wanted, at.remaining(), at.send_file),
@@ -91,7 +100,8 @@ async def run_call(
 ) -> wire.Completed | wire.Failed:
     started = time.monotonic()
     try:
-        result = await _run(call, started + seconds - ANSWER_SPARE_SECONDS, open_instances, send_file)
+        with phases.measuring() as measured:
+            result = await _run(call, started + seconds - ANSWER_SPARE_SECONDS, open_instances, send_file)
         outcome: wire.Completed | wire.Failed = wire.Completed(result=result)
         ended = "completed"
     except CallFailed as error:
@@ -101,7 +111,8 @@ async def run_call(
         changed = "unknown" if call.kind == "apply" else "none"
         fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
         outcome, ended = _failed(fault), "internal"
-    log.info("Call %s %s: %s in %.0f ms", call.id, call.kind, ended, (time.monotonic() - started) * 1000)
+    spent = f" ({measured.told()})" if call.kind in TIMED else ""
+    log.info("Call %s %s: %s in %.0f ms%s", call.id, call.kind, ended, (time.monotonic() - started) * 1000, spent)
     return outcome
 
 
@@ -118,12 +129,14 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
     context = CallContext(open_instances.find(call.instance_id), ends_at, send_file)
     if call.kind == "apply":
         with waiting_for_the_person(context.remaining):
-            await context.instance.confirm_project()
+            with phases.phase("project"):
+                await context.instance.confirm_project()
             return await handler(context, wanted)
     try:
         async with asyncio.timeout_at(asyncio.get_running_loop().time() + context.remaining()):
             with waiting_for_the_person(context.remaining):
-                await context.instance.confirm_project()
+                with phases.phase("project"):
+                    await context.instance.confirm_project()
                 return _small_enough(await handler(context, wanted))
     except TimeoutError as error:
         raise CallFailed("timeout", "The deadline passed before Archicad was done.") from error

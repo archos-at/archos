@@ -23,6 +23,13 @@ describe('changeFact', () => {
     expect(fact).toContain('old outline: R-01, 02 Bad')
   })
 
+  it('says that rooms are still being updated, so that nobody is asked to do it', () => {
+    const zones = [{ guid: 'a', elementId: 'R-01', story: 0, name: 'Bad', number: '02' }]
+    const fact = changeFact(change({ ...applied, outcome: { verified: 3, unverified: 0, outdatedZones: zones, zonesFollow: true } }))
+    expect(fact).toContain('1 zone(s) beside it are being updated right now')
+    expect(fact).not.toContain('could NOT')
+  })
+
   it('names what the machine could not write', () => {
     const missed = [{ guid: 'g1', field: 'Höhe', message: 'The label shows: EI 60' }]
     expect(changeFact(change({ ...applied, outcome: { verified: 2, unverified: 1, missed } }))).toContain('NOT written: W-1 (The label shows: EI 60)')

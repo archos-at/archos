@@ -25,7 +25,7 @@ const zoneNames = (zones: readonly CadOutdatedZone[]): string => {
 }
 
 function appliedWords({ changes, outcome, leftOutRows }: DecidedChange): string[] {
-  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [], updatedZones = [] } = outcome ?? {}
+  const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [], updatedZones = [], zonesFollow = false } = outcome ?? {}
   const words = [`applied by the person to ${elementsIn(changes)} element(s)`]
   if (verified !== undefined) words.push(`${verified} of ${verified + (unverified ?? 0)} value(s) read back as asked`)
   if (missed.length > 0) words.push(`NOT written: ${missed.slice(0, MISSED_SHOWN).map(({ guid, message }) => `${nameOf(changes, guid)} (${message})`).join(', ')}`)
@@ -33,7 +33,8 @@ function appliedWords({ changes, outcome, leftOutRows }: DecidedChange): string[
   if (leftOutRows.length > 0) words.push(`left out by the person and NOT changed: ${namesOf(oncePerElement(leftOutRows))}`)
   if (alsoChanged.length > 0) words.push(`changed along with it, unannounced: ${namesOf(oncePerElement(alsoChanged))}`)
   if (updatedZones.length > 0) words.push(`${updatedZones.length} zone(s) beside it updated along with it: nothing left to do there`)
-  if (outdatedZones.length > 0) words.push(`${outdatedZones.length} zone(s) could NOT be updated along with it and still have their old outline: ${zoneNames(outdatedZones)}`)
+  if (zonesFollow) words.push(`${outdatedZones.length} zone(s) beside it are being updated right now: nothing to do there`)
+  else if (outdatedZones.length > 0) words.push(`${outdatedZones.length} zone(s) could NOT be updated along with it and still have their old outline: ${zoneNames(outdatedZones)}`)
   return words
 }
 

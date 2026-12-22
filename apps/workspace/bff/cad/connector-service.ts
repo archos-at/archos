@@ -11,7 +11,7 @@ import { stageFile } from '@/lib/storage/admission'
 import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, removeDeviceWithCalls, returnUndelivered } from './call-repository'
 import { cadTokens } from './credential'
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, type CadBinding } from './device-repository'
-import { deviceTopic, tellPerson, wakeCaller, type CadOwner } from './live'
+import { deviceTopic, tellPerson, wakeCaller, wakeDevice, type CadOwner } from './live'
 import { finishRelease } from './sweep'
 import { untilAnswered } from './wake'
 import type { CadResult, CadSyncRequest, cadEnrollSchema } from './wire'
@@ -64,7 +64,7 @@ export async function removeDevice(owner: CadOwner, deviceId: string): Promise<v
 
 async function announce(device: CadDevice, call: CadCall): Promise<void> {
   await wakeCaller(call.id)
-  if (call.purpose?.use !== 'change') return
+  if (call.purpose?.use !== 'change' && call.purpose?.use !== 'zones') return
   for (const change of changesOfPurpose(call.purpose)) await tellPerson(ownerOf(device), { kind: 'cad.change', ...change })
 }
 
@@ -108,6 +108,7 @@ export async function acceptResult(device: CadDevice, callId: string, result: Ca
     : result
   const call = await finishCall(device, callId, settled, new Date())
   if (!call) throw new NotFoundError('Nobody waits for this call any more.')
+  if (call.purpose?.use === 'change') await wakeDevice(device.id)
   await announce(device, call)
 }
 
