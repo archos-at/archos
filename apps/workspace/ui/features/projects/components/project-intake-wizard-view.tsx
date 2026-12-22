@@ -95,16 +95,18 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
             t={t}
           />
           <div className="mb-4 flex items-center justify-between gap-4 lg:mb-6">
-            <Progress value={progress} aria-hidden="true" className="h-1 flex-1" />
-            <span
-              className={cn(
-                'shrink-0 text-xs transition-opacity duration-quick ease-out motion-reduce:transition-none',
-                draftSaved ? 'text-success opacity-100' : 'text-muted-foreground opacity-0'
-              )}
-              aria-live="polite"
-            >
-              {t('intake.draftSaved')}
-            </span>
+            <div className="flex min-w-0 flex-1 items-center gap-4 phone:flex-col phone:items-stretch phone:gap-1.5">
+              <Progress value={progress} aria-hidden="true" className="h-1 flex-1 phone:flex-none" />
+              <span
+                className={cn(
+                  'shrink-0 text-xs transition-opacity duration-quick ease-out motion-reduce:transition-none',
+                  draftSaved ? 'text-success opacity-100' : 'text-muted-foreground opacity-0'
+                )}
+                aria-live="polite"
+              >
+                {t('intake.draftSaved')}
+              </span>
+            </div>
             <QuickStartToggle
               enabled={quickStart}
               onToggle={() => {

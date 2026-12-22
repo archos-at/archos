@@ -68,7 +68,7 @@ export const organization: typeof en.organization = {
     enterprise: {
       title: 'Enterprise',
       subtitle:
-        'Single Sign-on, Verzeichnisabgleich, Domains und Protokollexport. Nur Administratoren können das ändern.',
+        'Single Sign-on, Verzeichnisabgleich, Domains und Audit-Log-Streaming. Nur Administratoren können das ändern.',
     },
   },
   downloadLog: {

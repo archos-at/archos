@@ -31,6 +31,17 @@ describe('WholeChipsRow', () => {
     expect(screen.getByText('Building code').closest('[role="listitem"]')).not.toHaveAttribute('inert')
   })
 
+  test('a chip that would be cut inside the row is hidden and counts as folded', () => {
+    layOut({})
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(120)
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(260)
+    const onFoldedChange = vi.fn()
+    render(<WholeChipsRow label="Sources" onFoldedChange={onFoldedChange}>{chips.slice(0, 1)}</WholeChipsRow>)
+
+    expect(onFoldedChange).toHaveBeenLastCalledWith(1)
+    expect(screen.queryByRole('button', { name: 'Guideline' })).toBeNull()
+  })
+
   test('with room for every chip nothing is folded', () => {
     layOut({})
     const onFoldedChange = vi.fn()

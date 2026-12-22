@@ -105,7 +105,7 @@ export function BackControl({
   const shell = cn(
     'text-muted-foreground hover:bg-hover hover:text-foreground w-fit items-center',
     quiet
-      ? 'flex touch-target -mx-1.5 mb-1 h-4 gap-1 rounded-control px-1.5 text-meta hover:bg-transparent'
+      ? 'flex touch-target min-w-0 max-w-full -mx-1.5 mb-1 h-4 gap-1 rounded-control px-1.5 text-meta hover:bg-transparent'
       : 'inline-flex gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm pointer-coarse:py-2.5 pointer-coarse:pl-2.5 pointer-coarse:pr-4',
     'transition-[color,background-color,scale] [transition-duration:var(--motion-quick),var(--motion-quick),var(--motion-snap)] ease-out active:scale-[0.98] motion-reduce:transition-none',
     'focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
@@ -121,7 +121,7 @@ export function BackControl({
           <ArrowLeft className="size-3.5" />
         </span>
       )}
-      {label}
+      {quiet ? <span className="min-w-0 truncate">{label}</span> : label}
     </>
   )
 

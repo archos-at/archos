@@ -3,6 +3,9 @@
 import { useLayoutEffect, useRef, type JSX, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
+const isCut = (chip: HTMLElement): boolean =>
+  [chip, ...chip.querySelectorAll<HTMLElement>('*')].some((part) => part.clientWidth > 1 && part.scrollWidth > part.clientWidth + 1)
+
 /** One row of chips, each whole or not there: the ones that wrap under it are clipped and out of the tab order. */
 export function WholeChipsRow({
   label,
@@ -27,7 +30,9 @@ export function WholeChipsRow({
       element.style.maxHeight = first.offsetHeight > 0 ? `${first.offsetHeight}px` : ''
       const wrapped = chips.map((chip) => chip.offsetTop >= first.offsetTop + first.offsetHeight && chip !== first && first.offsetHeight > 0)
       chips.forEach((chip, index) => chip.toggleAttribute('inert', wrapped[index]))
-      onFoldedChange(wrapped.filter(Boolean).length)
+      const cut = isCut(first)
+      element.style.visibility = cut ? 'hidden' : ''
+      onFoldedChange(wrapped.filter(Boolean).length + (cut ? 1 : 0))
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return

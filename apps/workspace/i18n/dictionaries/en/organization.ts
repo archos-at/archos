@@ -65,7 +65,7 @@ export const organization = {
     enterprise: {
       title: 'Enterprise',
       subtitle:
-        'Single sign-on, directory sync, domains and log export. Only admins can change these.',
+        'Single sign-on, directory sync, domains and audit log streaming. Only admins can change these.',
     },
   },
   downloadLog: {
