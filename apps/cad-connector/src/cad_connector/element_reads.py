@@ -4,9 +4,10 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from cad_connector.element_groups import groups_of, kinship, only
 from cad_connector.instances import Instance, Story
 from cad_connector.property_catalogue import Property
-from cad_connector.wire import CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput
+from cad_connector.wire import ROWS, CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput
 
 FLOOR_PLAN = [{"databaseId": {"guid": "d5d16dd4-093f-4674-895d-410d634d8c7e"}}]
 HEAD_COLUMNS = [{"field": "ElementID"}, {"field": "ElementType"}, {"field": "Story"}]
@@ -58,13 +59,30 @@ async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
     columns = [properties[key] for key in dict.fromkeys(wanted.columns)]
     chosen = await _chosen_guids(instance, wanted)
     page = await _find(instance, wanted, properties, chosen)
-    rows = await with_values(instance, page.rows, columns)
+    alike = kinship(await instance.catalogue())
+    rows = await with_values(instance, page.rows, list({one.key: one for one in [*columns, *alike]}.values()))
+    matched = rows if len(rows) == page.total else await _all_matched(instance, wanted, properties, chosen, page, alike)
     return {
-        "rows": [one.model_dump(by_alias=True) for one in rows],
+        "rows": [one.model_dump(by_alias=True) for one in only(rows, columns)],
         "total": page.total,
         "columns": [one.column() for one in columns],
         "unknownColumns": [],
+        "groups": groups_of(matched),
     }
+
+
+async def _all_matched(
+    instance: Instance,
+    wanted: ElementsInput,
+    properties: dict[str, Property],
+    chosen: list[str] | None,
+    page: Page,
+    columns: Sequence[Property],
+) -> tuple[ElementRow, ...]:
+    if page.total > ROWS:
+        return ()
+    everything = wanted.model_copy(update={"offset": 0, "limit": ROWS})
+    return await with_values(instance, (await _find(instance, everything, properties, chosen)).rows, columns)
 
 
 async def _chosen_guids(instance: Instance, wanted: ElementsInput) -> list[str] | None:

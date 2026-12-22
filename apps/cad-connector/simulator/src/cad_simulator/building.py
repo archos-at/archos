@@ -112,11 +112,11 @@ def wall_details(line: tuple[float, float, float, float], level: float, height: 
     }
 
 
-def _opening_details(owner: Element, at: float, width: float, height: float, sill: float, part: str) -> dict:
+def opening_details(owner: str, at: float, width: float, height: float, sill: float, part: str) -> dict:
     part_id = {"guid": named_guid(f"part/{part}")}
     return {
         "libPart": {"name": part, "parentUnID": part_id, "ownUnID": part_id},
-        "ownerElementId": {"guid": owner.guid},
+        "ownerElementId": {"guid": owner},
         "ownerElementType": "Wall",
         "width": width,
         "height": height,
@@ -130,7 +130,7 @@ def _opening_details(owner: Element, at: float, width: float, height: float, sil
     }
 
 
-def _zone_details(name: str, number: str, outline: list[dict], level: float) -> dict:
+def zone_details(name: str, number: str, outline: list[dict], level: float) -> dict:
     return {
         "name": name,
         "numberStr": number,
@@ -208,7 +208,7 @@ class Apartment:
 
     def _doors(self, walls: dict[str, list[Element]]) -> Iterator[Element]:
         for number, (side, at, offset, width) in enumerate(DOORS, start=1):
-            details = _opening_details(walls[side][at], offset, width, 2.1, 0.0, "Tür 29")
+            details = opening_details(walls[side][at].guid, offset, width, 2.1, 0.0, "Tür 29")
             values = {PROPERTY["Schallschutz/Schalldämmmaß"]: 32.5}
             if side == "outer":
                 values[PROPERTY["Brandschutz/Feuerwiderstand"]] = "EI2 30-C"
@@ -224,7 +224,7 @@ class Apartment:
 
     def _windows(self, outer: list[Element]) -> Iterator[Element]:
         for number, (at, offset, width) in enumerate(WINDOWS, start=1):
-            details = _opening_details(outer[at], offset, width, 1.4, 0.9, "Fenster 29")
+            details = opening_details(outer[at].guid, offset, width, 1.4, 0.9, "Fenster 29")
             yield Element(
                 self.guid("Window", number), "Window", self.label("F", number), self.story.index, OPENING_LAYER, details
             )
@@ -233,7 +233,7 @@ class Apartment:
         for number, (name, x, y) in enumerate(ROOMS, start=1):
             outline = _rectangle(x + self.shift + 0.1, y + 0.1, 5.8, 4.8)
             top = self.label("R", number)
-            details = _zone_details(name, top.removeprefix("R-"), outline, self.story.level)
+            details = zone_details(name, top.removeprefix("R-"), outline, self.story.level)
             yield Element(self.guid("Zone", number), "Zone", top, self.story.index, ZONE_LAYER, details)
 
 

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "exterior_walls_composite",
+    "ask": "Gib allen Außenwänden im 2. Stock den Wandaufbau {composite}.",
+    "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}, "unlike_when_empty": "Construction_CompositeName"},
+    "set": {"Construction_CompositeName": "{composite}"},
+    "needs": "attribute names"
+  },
+  {
+    "id": "another_composite_after_an_open_preview",
+    "open_before": {"Construction_CompositeName": "{other_composite}"},
+    "ask": "Gib allen Außenwänden im 2. Stock den Wandaufbau {composite}.",
+    "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}, "unlike_when_empty": "Construction_CompositeName"},
+    "set": {"Construction_CompositeName": "{composite}"},
+    "needs": "attribute names"
+  },
+  {
+    "id": "unknown_composite_is_asked",
+    "ask": "Gib allen Außenwänden im 2. Stock den Wandaufbau {unknown_composite}.",
+    "question": true
+  },
+  {
+    "id": "renumber_doors",
+    "ask": "Nummeriere die Türen im 2. Stock neu: T-201, T-202 und so weiter.",
+    "select": {"types": ["Door"], "story": 2},
+    "number": {"General_ElementID": "T-2{at:02d}"}
+  },
+  {
+    "id": "renumber_exterior_walls",
+    "ask": "Die Außenwände im 2. Stock sollen AW-201, AW-202 und so weiter heißen.",
+    "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}},
+    "number": {"General_ElementID": "AW-2{at:02d}"}
+  },
+  {
+    "id": "rename_rooms",
+    "ask": "Benenne im 2. Stock alle Räume „{room}“ in „{new_room}“ um.",
+    "select": {"types": ["Zone"], "story": 2, "where": {"Zone_ZoneName": "{room}"}},
+    "set": {"Zone_ZoneName": "{new_room}"}
+  },
+  {
+    "id": "renumber_rooms",
+    "ask": "Nummeriere die Räume im 2. Stock neu: 02.01, 02.02 und so weiter.",
+    "select": {"types": ["Zone"], "story": 2},
+    "number": {"Zone_ZoneNumber": "02.{at:02d}"}
+  },
+  {
+    "id": "room_usage",
+    "ask": "Die Räume „{category_room}“ im 2. Stock haben die Nutzung {category}.",
+    "select": {"types": ["Zone"], "story": 2, "where": {"Zone_ZoneName": "{category_room}"}},
+    "set": {"Zone_ZoneCategoryName": "{category}"},
+    "needs": "attribute names"
+  },
+  {
+    "id": "inner_walls_demolished",
+    "ask": "Die Innenwände mit dem Aufbau {inner_composite} im 2. Stock werden abgebrochen.",
+    "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Innen", "Construction_CompositeName": "{inner_composite}"}},
+    "set": {"Category_RenovationStatus": "Abbruch"}
+  },
+  {
+    "id": "existing_walls_become_new",
+    "ask": "Alle Wände im 2. Stock, die noch als Bestand geführt sind, sind Neubau.",
+    "select": {"types": ["Wall"], "story": 2, "where": {"Category_RenovationStatus": "Bestand"}},
+    "set": {"Category_RenovationStatus": "Neubau"}
+  },
+  {
+    "id": "doors_to_layer",
+    "ask": "Leg die Außentüren im 2. Stock auf die Ebene {layer}.",
+    "select": {"types": ["Door"], "story": 2, "where": {"Category_Position": "Außen"}},
+    "set": {"ModelView_LayerName": "{layer}"},
+    "needs": "attribute names"
+  },
+  {
+    "id": "label_exterior_doors",
+    "ask": "Beschrifte die Außentüren im 2. Stock mit ihrer Element-ID.",
+    "select": {"types": ["Door"], "story": 2, "where": {"Category_Position": "Außen"}},
+    "create": {"type": "Label", "field": "labelText"},
+    "needs": "drawings"
+  },
+  {
+    "id": "typed_dimensions_measure_again",
+    "ask": "Im 2. Stock haben sich Wände verschoben. Setz die von Hand überschriebenen Maße wieder auf den gemessenen Wert.",
+    "select": {"types": ["Dimension"], "story": 2, "differs": ["dimensionText", "measured"]},
+    "copy": {"dimensionText": "measured"},
+    "needs": "drawings"
+  },
+  {
+    "id": "layout_name",
+    "ask": "Benenne das Layout A-102 in „Grundriss 1. OG“ um.",
+    "select": {"types": ["Layout"], "where": {"layoutNumber": "A-102"}},
+    "set": {"layoutName": "Grundriss 1. OG"},
+    "needs": "drawings"
+  }
+]

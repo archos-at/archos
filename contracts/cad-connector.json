@@ -259,9 +259,18 @@
             "editable": true
           }
         ],
-        "unknownColumns": []
+        "unknownColumns": [],
+        "groups": [
+          {
+            "type": "Door",
+            "idPrefix": "T",
+            "composite": null,
+            "thickness": null,
+            "count": 1
+          }
+        ]
       },
-      "note": "A property key is the non-localized built-in name (General_Width) or Group/Name of a user-defined one. Numbers are SI (m, m2, m3), angles are degrees. An unavailable or undefined value is null. An unknown column or `where` property is refused as `invalid` naming near matches when nothing matches it; omitted filters do not filter."
+      "note": "A property key is the non-localized built-in name (General_Width) or Group/Name of a user-defined one. Numbers are SI (m, m2, m3), angles are degrees. An unavailable or undefined value is null. An unknown column or `where` property is refused as `invalid` naming near matches when nothing matches it; omitted filters do not filter. `groups` counts all matched elements, not only the page, by what they are now, so that odd ones stand out; it is empty above `limits.rows` matches."
     },
     "properties": {
       "writes": false,

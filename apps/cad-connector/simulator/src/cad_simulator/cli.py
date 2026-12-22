@@ -3,9 +3,11 @@ import json
 import signal
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from cad_simulator.archicad import FIRST_VERSION, LAST_VERSION, Archicad
 from cad_simulator.building import apartment_building
+from cad_simulator.recorded import recorded_building
 from cad_simulator.server import FIRST_PORT, SWITCH_PATH, start_server
 
 
@@ -16,6 +18,9 @@ def main() -> None:
     run.add_argument("--archicad", type=int, default=LAST_VERSION, choices=range(FIRST_VERSION, LAST_VERSION + 1))
     run.add_argument("--port", type=int, default=None)
     run.add_argument("--elements", type=int, default=1, help="repeat the building until it has this many elements")
+    run.add_argument(
+        "--model", type=Path, help="open a recorded model instead, e.g. evals/cad_tasks/recorded_model.json"
+    )
     run.add_argument("--without-tapir", action="store_true")
     run.add_argument("--without-schema-check", action="store_true", help="skip checking its own answers, for timing")
     turn = modes.add_parser("turn", help="flip a switch of a running simulator, e.g. turn select T-21")
@@ -29,7 +34,7 @@ def main() -> None:
 def _run(given: argparse.Namespace) -> None:
     archicad = Archicad(
         version=given.archicad,
-        elements=apartment_building(given.elements),
+        elements=recorded_building(given.model) if given.model else apartment_building(given.elements),
         checks_schemas=not given.without_schema_check,
     )
     if given.without_tapir:

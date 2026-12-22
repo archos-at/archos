@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import io
+from dataclasses import replace
 
 import pytest
 from PIL import Image
@@ -70,6 +71,25 @@ def test_a_text_condition_selects(shared_office, operator, value, holds):
     found = shared_office.workspace.result("elements", {"types": ["Door"], "where": [condition], "limit": 500})
     kept = {one.guid for one in doors(shared_office) if holds(one.values.get(PROPERTY[FIRE]))}
     assert guids(found) == kept != set()
+
+
+def _kinds_of_walls(office, limit: int) -> dict:
+    asked = {"types": ["Wall"], "stories": [2], "limit": limit}
+    groups = office.workspace.result("elements", asked)["groups"]
+    return {(one["idPrefix"], one["composite"], one["thickness"]): one["count"] for one in groups}
+
+
+def test_a_read_groups_all_it_matched_by_what_they_are_now(shared_office):
+    archicad, before = shared_office.archicad, shared_office.archicad.elements
+    odd = next(one for one in before.values() if one.kind == "Wall" and one.story == 2)
+    bare = {key: value for key, value in odd.details.items() if key != "compositeId"} | {"begThickness": 0.2}
+    archicad.put(replace(odd, element_id="AW_Lift_01", details=bare))
+    try:
+        expected = {("W", COMPOSITES[2], 0.38): 3, ("W", COMPOSITES[4], 0.12): 3, ("AW_Lift", None, 0.2): 1}
+        assert _kinds_of_walls(shared_office, 100) == expected
+        assert _kinds_of_walls(shared_office, 2) == expected
+    finally:
+        archicad.elements = before
 
 
 def test_elements_are_found_by_ifc_id_guid_and_selection(shared_office):
