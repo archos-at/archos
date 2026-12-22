@@ -7,7 +7,7 @@ import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, isCitableStatus } from './document-status'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DocumentVersionStateBadge, documentVersionStateLabel } from './document-version-badge'
-import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
+import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry, useNewestWords } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
 import { AssignmentFaces } from './assignment-faces'
@@ -290,10 +290,11 @@ const FileListRowItem = memo(function FileListRowItem({
   const threadFacts = useMailThreadFileFacts(file)
   const approvalState = documentBadgeState(approvalSubject)
   const older = isOlderRevisionEntry(file)
+  const newest = useNewestWords()(file)
   const indexCode = indexCodeOf(file)
   const narrowFacts = [
     indexCode && t('list.indexNamed', { index: indexCode }),
-    older ? t('revisionBadge.older') : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
+    older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
     formatRelativeTime(file.createdAt, locale),
   ]
@@ -428,6 +429,8 @@ const FileListRowItem = memo(function FileListRowItem({
           {/* The editorial state in the card badge's words, silent by the same rule; an older Fassung is one badge. */}
           {older ? (
             <OlderRevisionBadge file={file} className="max-w-full truncate" />
+          ) : newest ? (
+            <UnconfirmedNewerBadge file={file} className="max-w-full truncate" />
           ) : approvalState && !file.mailThread ? (
             <DocumentVersionStateBadge
               versionState={approvalSubject.versionState}

@@ -32,6 +32,7 @@ import {
   lifecycleNeedsReader,
   type DocumentLifecycleViewer,
 } from '../lib/document-lifecycle'
+import { useRevisionUndo } from '../hooks/use-revision-undo'
 import { resolvePerson, revisionStanding } from '../lib/revision-standing'
 import {
   buildRevisionTimeline,
@@ -120,6 +121,8 @@ export function DocumentRevisions({
     onChanged: onLifecycleChanged,
   })
 
+  const offerUndo = useRevisionUndo()
+
   const [textComparison, setTextComparison] = useState<TextComparison | null>(null)
   const openMailOrigin = useOpenMailOrigin(projectId ?? '', mailThreadClient)
   const rowsRef = useRef<readonly TimelineRow[]>([])
@@ -191,13 +194,20 @@ export function DocumentRevisions({
         onRevisionChanged?.(fileId, answer.newer)
         onRevisionChanged?.(olderId, answer.older)
         if (currentId.current === fileId) setFacts(answer.newer)
+        offerUndo(linked ? 'yes' : 'no', { answered: [{ newerId: fileId, olderId }] }, (revisions) => {
+          for (const { id, revision } of revisions) {
+            if (!revision) continue
+            onRevisionChanged?.(id, revision)
+            if (id === fileId && currentId.current === fileId) setFacts(revision)
+          }
+        })
       } catch {
         if (currentId.current === fileId) toast.error(t('preview.revision.saveError'))
       } finally {
         setBusy(false)
       }
     },
-    [file.id, onRevisionChanged, t],
+    [file.id, offerUndo, onRevisionChanged, t],
   )
 
   const compareText = useCallback(

@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import replace
 from typing import Any
 
 from agent.common.source_kinds import canonical_shelf_value
@@ -12,9 +13,11 @@ from agent.knowledge.mail_facts import mail_thread_date
 from agent.knowledge.mail_facts import normalise_mail_origin
 from agent.knowledge.mail_facts import normalise_mail_thread
 from agent.knowledge.page_count import page_number
+from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.title_block import display_date
 from agent.knowledge.title_block import document_key
 from agent.knowledge.title_block import newest_first
+from knowledge_layer import revision_suggestions
 from knowledge_layer.revision_series import find_revision_series
 from knowledge_layer.revision_series import revision_label
 
@@ -51,6 +54,21 @@ MAX_ROW_REFERENCES = 8
 
 
 @dataclass(frozen=True)
+class NewerRead:
+    file_name: str
+    doubts: tuple[str, ...] = ()
+
+    @property
+    def mark(self) -> str:
+        if self.doubts:
+            return (
+                f"possibly an older Fassung of {self.file_name}, NOT certain (unclear: {', '.join(self.doubts)}): "
+                "ask the person"
+            )
+        return f"newer Fassung read: {self.file_name} (no person has confirmed it)"
+
+
+@dataclass(frozen=True)
 class FileRow:
     file_name: str
     shelf: str | None
@@ -82,6 +100,7 @@ class FileRow:
     fact_changes: tuple[str, ...] = ()
     mail_thread: Mapping[str, Any] | None = field(default=None, compare=False)
     mail_origin: Mapping[str, Any] | None = field(default=None, compare=False)
+    newer_read: NewerRead | None = field(default=None, compare=False)
 
     @property
     def document_date(self) -> str | None:
@@ -194,13 +213,26 @@ def _reading_fields(row: Any) -> dict[str, Any]:
 def file_rows(rows: Iterable[Any]) -> list[FileRow]:
     seen: set[tuple[str, str]] = set()
     out: list[FileRow] = []
+    held: dict[str, list[Any]] = {}
     for raw in rows:
         row = file_row(raw)
         if row is None or row.key in seen:
             continue
         seen.add(row.key)
+        held.setdefault(row.collection, []).append(raw)
         out.append(row)
-    return out
+    newer = {
+        (collection, revision_suggestions.row_key(found.older)): NewerRead(found.newer.file_name, found.doubts)
+        for collection, documents in held.items()
+        for found in revision_suggestions.derive_successors([_document(raw) for raw in documents])
+    }
+    return [replace(row, newer_read=newer.get((row.collection, row.document_id or row.file_name))) for row in out]
+
+
+def _document(raw: Any) -> Any:
+    if not isinstance(raw, dict):
+        return raw
+    return AvailableDocument.model_construct(**raw)
 
 
 def _in_folder(row: FileRow, folder: str) -> bool:
@@ -329,7 +361,9 @@ def title_block_marks(rows: Sequence[FileRow]) -> tuple[dict[_RowKey, str], dict
             groups.setdefault((row.collection, key), []).append(row)
     marks: dict[_RowKey, str] = {}
     series_of: dict[_RowKey, _RowKey] = {}
-    for members in groups.values():
+    for grouped in groups.values():
+        members = [row for row in grouped if not (row.newer_read and row.newer_read.doubts)]
+        marks.update({row.key: row.newer_read.mark for row in grouped if row.newer_read and row.newer_read.doubts})
         states = {
             ((m.revision_facts or {}).get("revision"), (m.revision_facts or {}).get("revision_date")) for m in members
         }

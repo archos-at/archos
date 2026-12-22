@@ -6,6 +6,7 @@ import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-ut
 import { WORDS_FROM_PX } from '../../lib/revision-change-list'
 import { changeRow, changesResponse, comparisonRow } from '../../lib/revision-change-list.fixtures'
 import { DocumentView } from './document-view'
+import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { json, mark, PLAN, QUESTION, serve } from './document-view-changes.fixtures'
 import { openDetails } from './document-view.fixtures'
 
@@ -412,7 +413,7 @@ describe('Anmerkungen carried on arrival', () => {
 describe('the link question on the plan', () => {
   it('asks whether this is a new Fassung of an earlier sheet, and „Yes" links it and reads the comparison again', async () => {
     const calls = serve({
-      question: { older: { id: 'doc-older', filename: 'EG_Index_A.pdf' }, basis: 'title_block', reason: 'Gleiche Plannummer', sheets: [{ newerId: 'doc-1', olderId: 'doc-older' }] },
+      question: QUESTION,
     })
     render(view())
     const line = await screen.findByTestId('revision-link-question')
@@ -450,6 +451,37 @@ describe('the link question on the plan', () => {
       expect.objectContaining({ suggestion: null, supersedes: [expect.objectContaining({ id: 'doc-older' })] })
     )
     expect(onRevisionChanged).toHaveBeenCalledWith('doc-older', expect.objectContaining({ supersededBy: expect.objectContaining({ id: 'doc-1' }) }))
+  })
+
+  it('names the plan on the screen beside the newest where an older one is open, instead of the chip', async () => {
+    const onOpenDocument = vi.fn()
+    serve({
+      question: {
+        ...QUESTION,
+        series: [{ number: '201', title: null, count: 3, newest: { id: 'doc-c', filename: 'c.pdf', index: 'C' } }],
+        sheets: [
+          { newerId: 'doc-c', olderId: 'doc-1' },
+          { newerId: 'doc-1', olderId: 'doc-older' },
+        ],
+      },
+    })
+    const newest = { id: 'doc-c', filename: 'c.pdf', index: 'C', standing: 'open' as const, steps: 1 }
+    render(view({ file: { ...PLAN, revisionFacts: { revision: 'B' }, revision: { ...EMPTY_REVISION_LINKS, newest } }, onOpenDocument }))
+
+    const line = await screen.findByTestId('revision-link-question')
+    expect(line).toHaveTextContent('3 revisions of sheet 201, this is Index B: is Index C the latest?')
+    expect(screen.queryByTestId('document-index-chip')).toBeNull()
+    fireEvent.click(within(line).getByRole('button', { name: 'Open Index C' }))
+    expect(onOpenDocument).toHaveBeenCalledWith('doc-c')
+  })
+
+  it('asks which one is newer where what was read clashes, and says what', async () => {
+    const calls = serve({ question: { ...QUESTION, doubts: ['title', 'order'], reversible: true } })
+    render(view())
+    const line = await screen.findByTestId('revision-link-question')
+    expect(line).toHaveTextContent('The same plan as “EG_Index_A.pdf”? The drawing titles differ. Which one is newer could not be read.')
+    fireEvent.click(within(line).getByRole('button', { name: 'The other is newer' }))
+    await waitFor(() => expect(calls.answered).toEqual([{ older: 'doc-older', answer: 'reversed' }]))
   })
 
   it('reads the question again when „Yes" linked nothing of this sheet, and neither waits for a comparison nor tells the file list', async () => {

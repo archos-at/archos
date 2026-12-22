@@ -86,13 +86,20 @@ def _summary_index(summaries: list[AvailableDocument]) -> Callable[[FileInfo], A
 
 
 def _attach_derived_suggestions(files: list[FileInfo], summaries: list[AvailableDocument]) -> None:
-    from knowledge_layer.revision_suggestions import derive_suggestions
+    from knowledge_layer.revision_suggestions import derive_successors
+    from knowledge_layer.revision_suggestions import row_key
+    from knowledge_layer.revision_suggestions import stored_successors
+    from knowledge_layer.revision_suggestions import suggestions_of
 
-    derived = derive_suggestions(summaries)
+    read = derive_successors(summaries)
+    derived = suggestions_of(read)
+    newer = {row_key(found.older): found.as_newer() for found in [*read, *stored_successors(summaries, read)]}
     for file in files:
         suggestion = derived.get(file.document_id or "") or derived.get(file.file_name)
-        if suggestion is not None and file.revision_suggestion is None:
+        stored = file.revision_suggestion
+        if suggestion is not None and (stored is None or stored["of"] != suggestion["of"]):
             file.revision_suggestion = suggestion
+        file.newer_suggestion = newer.get(file.document_id or "") or newer.get(file.file_name)
 
 
 def _open_suggestion(doc: AvailableDocument, known: dict[str, AvailableDocument]) -> dict[str, Any] | None:

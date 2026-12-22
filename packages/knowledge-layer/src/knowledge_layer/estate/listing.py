@@ -102,6 +102,8 @@ def _file_line(file: EstateFile) -> str:
         bits.append(date)
     if row.superseded_by:
         bits.append(f"ersetzt durch {row.superseded_by}")
+    elif row.newer_read:
+        bits.append(row.newer_read.mark)
     return f"{file.leaf:<34} {' · '.join(bits)}".rstrip()
 
 

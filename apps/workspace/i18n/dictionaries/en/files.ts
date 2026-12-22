@@ -1359,6 +1359,11 @@ export const files = {
     countTitle: '{count, plural, one {# revision of this document} other {# revisions of this document}}',
     older: 'Older revision',
     olderTitle: 'Replaced by “{name}”',
+    newerRead: 'Index {index} exists',
+    newerReadPlain: 'Newer revision exists',
+    newerReadTitle: '“{name}” was read as a newer revision, but nobody has confirmed it',
+    unclear: 'Revision unclear',
+    unclearTitle: '“{name}” may be another revision of this document',
   },
   compare: {
     title: 'Compare revisions',

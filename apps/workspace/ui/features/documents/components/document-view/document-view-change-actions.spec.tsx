@@ -420,6 +420,7 @@ function planB(url: string): Promise<Response> | null {
 }
 
 const QUESTION_B = {
+  ...QUESTION,
   older: { id: 'doc-older-b', filename: 'OG_Index_A.pdf' },
   basis: 'title_block' as const,
   reason: 'Gleiche Plannummer',

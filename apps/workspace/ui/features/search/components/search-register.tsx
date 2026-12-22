@@ -60,7 +60,7 @@ import {
   RegisterTitle,
   HitBadge,
   ShelfMark,
-  SupersededMark,
+  RevisionMark,
 } from './search-atoms'
 
 const NUMERIC: ReadonlySet<RegisterColumn> = new Set(['pages'])
@@ -81,6 +81,10 @@ const SETTING: Readonly<Record<RegisterColumn, Exclude<CellSetting, 'header'>>> 
 }
 
 const SUPERSEDED_REM = 5.5
+const NEWEST_REM = 8.5
+
+const revisionMarkRem = (hits: readonly DocumentHit[]): number =>
+  hits.some((hit) => hit.newest && !hit.superseded) ? NEWEST_REM : hits.some((hit) => hit.superseded) ? SUPERSEDED_REM : 0
 
 function useColumnFits(columns: readonly RegisterColumn[], hits: readonly DocumentHit[]): ColumnFit[] {
   const t = useTranslations(searchCopy)
@@ -118,7 +122,7 @@ function useColumnFits(columns: readonly RegisterColumn[], hits: readonly Docume
     const min = headerRem(t(`register.columns.${column}`))
     if (column !== 'title') return { min, want: valuesRem(hits.map((hit) => text(column, hit)), SETTING[column]) }
     const want = valuesRem(ownColumn.map((hit) => text(column, hit)), SETTING[column])
-    return { min, want: want + (ownColumn.some((hit) => hit.superseded) ? SUPERSEDED_REM : 0), rest: true }
+    return { min, want: want + (revisionMarkRem(ownColumn)), rest: true }
   })
 }
 
@@ -342,7 +346,7 @@ function RegisterLine({ hit, columns, active, id, marked }: LineProps): JSX.Elem
       case 'title':
         return (
           <RegisterCell key={column} kind="strong" title={hit.title ?? hit.name} span={span}>
-            <RegisterTitle mark={hit.superseded ? <SupersededMark /> : null}>
+            <RegisterTitle mark={hit.superseded || hit.newest ? <RevisionMark hit={hit} /> : null}>
               <RegisterLink href={documentHitHref(hit, from)}>{hit.title ?? hit.name}</RegisterLink>
             </RegisterTitle>
           </RegisterCell>
@@ -433,7 +437,7 @@ function RegisterStackLine({ hit, columns, active, id, marked }: LineProps): JSX
           <ShelfMark shelf="project" label={hit.projectName} wrap />
         ) : undefined
       }
-      aside={hit.superseded ? <SupersededMark /> : shown.has('status') && exception ? <HitBadge>{exception}</HitBadge> : undefined}
+      aside={hit.superseded || hit.newest ? <RevisionMark hit={hit} /> : shown.has('status') && exception ? <HitBadge>{exception}</HitBadge> : undefined}
       active={active}
       testId={marked ? `search-register-row-${hit.id}` : undefined}
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}

@@ -10,16 +10,20 @@ import {
   resolveRevisionLinks,
   type RevisionLinks,
   type RevisionHistoryEntry,
+  type NewestRevision,
   type RevisionLinkNames,
   type RevisionRef,
 } from './revision-links'
+import type { RevisionFacts } from './revision-facts'
 import { isUuid } from '@/lib/ids'
 import { documentNameKey, revisionCounterpartOf } from './name-match'
-import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
+import { catchUpWithReading, readCollectionDocuments, readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
+import { collectionRevisions, type CollectionRevisions } from './revision-series-links'
 import { findRevisionCounterparts, type RevisionCounterpartRow } from './repository'
 
 export interface RevisionLinksSubject extends AuthoredDocumentRow {
   id: string
+  revisionFacts?: RevisionFacts | null
 }
 
 interface VisibleRef extends RevisionRef {
@@ -113,6 +117,12 @@ export async function loadRevisionLinks(
     const collections = new Set<string>()
     for (const subject of subjects) if (collectionFileRef(subject)) collections.add(subject.collectionName)
     await Promise.all([...collections].map((collection) => refreshRevisionLinkNames(collection)))
+  } else {
+    const read = Map.groupBy(
+      subjects.filter((subject) => subject.revisionFacts && collectionFileRef(subject)),
+      (subject) => subject.collectionName,
+    )
+    await Promise.all([...read].map(([collection, sheets]) => catchUpWithReading(collection, sheets.map(({ id }) => id))))
   }
 
   const named: Array<{ subject: RevisionLinksSubject; names: RevisionLinkNames }> = []
@@ -130,6 +140,16 @@ export async function loadRevisionLinks(
     const set = wanted.get(subject.collectionName) ?? new Set<string>()
     for (const reference of referencedNames(names, subject.filename)) set.add(reference)
     wanted.set(subject.collectionName, set)
+  }
+  const revisions = new Map<string, CollectionRevisions>()
+  await Promise.all(
+    [...wanted.keys()].map(async (collectionName) => {
+      const documents = await readCollectionDocuments(collectionName)
+      if (documents) revisions.set(collectionName, collectionRevisions(documents))
+    }),
+  )
+  for (const { subject } of named) {
+    for (const { id } of revisions.get(subject.collectionName)?.newestOf(subject.id) ?? []) wanted.get(subject.collectionName)?.add(id)
   }
   const histories = new Map<string, Array<{ reference: string; names: RevisionLinkNames | null }>>()
   await Promise.all(
@@ -163,10 +183,31 @@ export async function loadRevisionLinks(
     }
     const resolved = resolveRevisionLinks(names, subject.filename, lookup)
     const history = historyFor(histories.get(subject.id) ?? [], refs, lookup, subject.id)
-    if (history.length > 0) facts.set(subject.id, { ...(resolved ?? EMPTY_REVISION_LINKS), history })
-    else if (resolved) facts.set(subject.id, resolved)
+    const newest = newestFor(subject.id, revisions.get(subject.collectionName), lookup)
+    if (!resolved && history.length === 0 && !newest) continue
+    facts.set(subject.id, {
+      ...(resolved ?? EMPTY_REVISION_LINKS),
+      ...(newest ? { newest } : {}),
+      ...(history.length > 0 ? { history } : {}),
+    })
   }
   return facts
+}
+
+/** A newer state the reader may not see is passed over, and nothing says that it is there. */
+function newestFor(
+  documentId: string,
+  revisions: CollectionRevisions | undefined,
+  lookup: (reference: string) => RevisionRef | null,
+): NewestRevision | null {
+  const seen = (revisions?.newestOf(documentId) ?? []).flatMap((step, at) => {
+    const ref = lookup(step.id)
+    return ref ? [{ ref, step, steps: at + 1 }] : []
+  })
+  const last = seen.at(-1)
+  if (!last || !revisions) return null
+  const { confirmed, doubted } = last.step
+  return { ...last.ref, index: revisions.indexOf(last.ref.id), standing: confirmed ? 'confirmed' : doubted ? 'unclear' : 'open', steps: last.steps }
 }
 
 function historyFor(

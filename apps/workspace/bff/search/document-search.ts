@@ -39,6 +39,7 @@ import {
 import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
+import { newestRevisions, newestStateFirst } from './newest-revisions'
 import { countDocumentsStillReading, listDocumentNameWords } from './first-steps-repository'
 import { correctedText, initialsOf } from './spelling'
 
@@ -319,6 +320,7 @@ async function hidesOlder(reach: SearchReach, query: DocumentQuery, nothingCurre
 }
 
 async function searchDocuments(
+  session: AuthorizedSession,
   reach: SearchReach,
   body: SearchBody,
   documents: Omit<DocumentQuery, 'text'> | null,
@@ -386,15 +388,21 @@ async function searchDocuments(
     withFacets ? documentFacetCounts(reach, query, Object.values(FACET_KEYS)) : Promise.resolve(null),
   ])
   const uploaders = (counts?.uploader ?? []).map((entry) => entry.value)
-  const people = await resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])])
-  const hits = result.rows.map((row) =>
-    toDocumentHit(
+  const [people, newest] = await Promise.all([
+    resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])]),
+    newestRevisions(session, reach, result.rows),
+  ])
+  const listed = result.rows.map((row) => {
+    const hit = toDocumentHit(
       row,
       passagesById.get(row.id) ??
         (row.matchedContentKey ? passagesByKey.get(contentKey(row.collectionName, row.filename)) : undefined),
       people.get(row.createdBy)?.name ?? null
     )
-  )
+    const newer = newest.get(row.id)
+    return newer ? { ...hit, newest: newer } : hit
+  })
+  const hits = order.sort === 'relevance' ? newestStateFirst(listed) : listed
   const nextOffset = page.offset + hits.length
   const olderHidden = page.offset === 0 && Boolean(query.filters.currentOnly) && (await hidesOlder(reach, query, result.total === 0, intent))
   return {
@@ -491,7 +499,7 @@ export async function runTimedSearch(
   await Promise.all(
     searched.map(async (kind) => {
       if (kind === 'document') {
-        const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
+        const found = await searchDocuments(session, reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
         sections.document = found.section
         facets = found.facets
         withoutDetails = found.withoutDetails
@@ -548,6 +556,7 @@ export async function listSearchDocumentsForExport(
   const reach = narrowedTo(reached, understood)
   const documents = await structuredQuery(reach, understood.filters ?? {})
   const { section } = await searchDocuments(
+    session,
     reach,
     { ...understood, cursor: undefined },
     documents,

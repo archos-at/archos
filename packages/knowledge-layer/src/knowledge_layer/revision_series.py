@@ -116,6 +116,10 @@ def parse_revision_name(filename: str) -> RevisionName | None:
     return RevisionName(key=key, index=index, date=date) if key else None
 
 
+def extension_of(filename: str) -> str:
+    return _split_extension(filename)[1]
+
+
 def series_key_of(filename: str) -> str:
     revision = parse_revision_name(filename)
     if revision is not None:

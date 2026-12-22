@@ -213,6 +213,15 @@ class FileInfo(BaseModel):
             "Absent once dismissed."
         ),
     )
+    newer_suggestion: dict[str, Any] | None = Field(
+        None,
+        description=(
+            "The next newer state of this document that was read and no person has confirmed or refused yet: by and "
+            "by_id (the newer document), confidence, reason, basis as in revision_suggestion, and doubts, what keeps "
+            "the two from being plainly one sheet ('title', 'type', 'name', 'place', 'number', 'index', 'order', "
+            "'reading'); no doubts, no key."
+        ),
+    )
     revision_facts: dict[str, Any] | None = Field(
         None,
         description=(

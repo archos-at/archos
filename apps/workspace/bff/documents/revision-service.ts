@@ -53,7 +53,7 @@ interface LinkActor {
   userId: string
 }
 
-async function putLink(actor: LinkActor, newer: Document, older: Document, linked: boolean): Promise<void> {
+async function putLink(actor: LinkActor, newer: Document, older: Document, linked: boolean, reopen = false): Promise<void> {
   if (!collectionFileRef(newer) || !collectionFileRef(older)) throw new NotFoundError()
 
   let res: Response
@@ -66,7 +66,7 @@ async function putLink(actor: LinkActor, newer: Document, older: Document, linke
         'x-organization-id': actor.organizationId,
         'x-user-id': actor.userId,
       },
-      body: JSON.stringify({ newer: newer.filename, older: older.filename, newer_id: newer.id, older_id: older.id, linked }),
+      body: JSON.stringify({ newer: newer.filename, older: older.filename, newer_id: newer.id, older_id: older.id, linked, ...(reopen ? { reopen } : {}) }),
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     })
   } catch {
@@ -86,6 +86,7 @@ export async function setRevisionLink(
   linked: boolean,
   request: Request,
   from: RevisionLinkFrom = 'details',
+  reopen = false,
 ): Promise<RevisionLinkResult> {
   if (newerId === olderId) throw new BadRequestError('A document is not its own earlier Fassung', { reason: 'same_document' })
 
@@ -96,7 +97,7 @@ export async function setRevisionLink(
   }
 
   const likely = linked && (await suggestedBasis(newer, older)) !== null
-  await putLink(session, newer, older, linked)
+  await putLink(session, newer, older, linked, reopen && !linked)
   await markSuperseded(session.organizationId, newer, older, linked)
   await settleChosenRevision(session.organizationId, newer, older, linked)
   if (linked) markRevisionLinked(session, newer.id, from, likely)
@@ -107,7 +108,7 @@ export async function setRevisionLink(
     action: 'document.revision_changed',
     targetType: 'document',
     targetId: newer.id,
-    metadata: { olderDocumentId: older.id, linked, collectionName: newer.collectionName },
+    metadata: { olderDocumentId: older.id, linked, ...(reopen && !linked ? { reopened: true } : {}), collectionName: newer.collectionName },
     request,
   })
 

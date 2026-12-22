@@ -63,7 +63,9 @@ export const sheetRevisionOperations = [
     description:
       'The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; ' +
       '`upload` when the person chose it at the upload and that link did not go through) and ' +
-      'the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.',
+      'the `sheets` one answer covers: every unconfirmed pair of this sheet and of the others in its upload, `series` counting the revisions of each and naming the newest. ' +
+      '`doubts` says what clashes in what was read: tell the person, never settle it yourself. ' +
+      'Null once linked or refused, and for anyone who cannot link both.',
     method: 'GET',
     path: '/api/documents/[id]/revision-question',
     params: documentParams,
@@ -77,7 +79,8 @@ export const sheetRevisionOperations = [
     summary: 'Answer whether a document is the next revision of another',
     description:
       'Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; ' +
-      '`no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, ' +
+      '`no` refuses the pairs of this sheet; `reversed`, where `reversible`, links the other way round. ' +
+      'To undo, link each `answered` pair with `linked: false, reopen: true`. `answered` names the pairs it settled, `skipped` the sheets another reason kept, ' +
       '`revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.',
     method: 'POST',
     path: '/api/documents/[id]/revision-question',

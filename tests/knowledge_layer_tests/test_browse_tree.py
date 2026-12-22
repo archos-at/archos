@@ -87,10 +87,19 @@ def test_current_revision_from_a_name_series():
 def test_current_revision_from_a_title_block_beats_the_name():
     facts_a = {"document_number": "A-101", "revision": "A", "revision_date": "2026-01-01"}
     facts_b = {"document_number": "A-101", "revision": "B", "revision_date": "2026-02-03"}
+    card = _cards([_doc("Plan neu.pdf", "E", revision_facts=facts_b), _doc("Plan.pdf", "E", revision_facts=facts_a)])[
+        "E"
+    ]
+    assert card.current == ("Plan neu.pdf (Index B, Stand 03.02.2026; by Plankopf) replaces Plan.pdf",)
+
+
+def test_a_shared_number_whose_names_clash_claims_no_current_revision():
+    facts_a = {"document_number": "501", "revision": "A"}
+    facts_b = {"document_number": "501", "revision": "B"}
     card = _cards(
-        [_doc("Plan neu.pdf", "E", revision_facts=facts_b), _doc("Plan alt.pdf", "E", revision_facts=facts_a)]
+        [_doc("Statik 501.pdf", "E", revision_facts=facts_b), _doc("Architektur 501.pdf", "E", revision_facts=facts_a)]
     )["E"]
-    assert card.current == ("Plan neu.pdf (Index B, Stand 03.02.2026; by Plankopf) replaces Plan alt.pdf",)
+    assert card.current == ()
 
 
 def test_current_revision_from_a_persons_confirmation():

@@ -14,6 +14,7 @@ from .designation import edition_of_title
 from .designation import held_works
 from .models import PassageTarget
 from .revisions import _current_revision
+from .revisions import _newer_read
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
@@ -101,6 +102,7 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
                 file_name=str(getattr(candidate, "file_name", "")),
                 shelf=str(shelf) if shelf is not None else None,
                 current=_current_revision(candidate, docs),
+                newer_read=_newer_read(candidate, docs),
                 mail_origin=getattr(candidate, "mail_origin", None),
                 document_id=_document_id(candidate),
                 folder_path=str(getattr(candidate, "folder_path", None) or "").strip().strip("/"),

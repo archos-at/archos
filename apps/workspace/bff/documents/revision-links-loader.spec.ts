@@ -8,12 +8,17 @@ import type { RevisionLinkNames } from './revision-links'
 import type { RevisionLinksSubject } from './revision-links-loader'
 
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
-vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn(), refreshRevisionLinkNames: vi.fn() }))
+vi.mock('./revision-link-names', () => ({
+  readRevisionLinkNames: vi.fn(),
+  refreshRevisionLinkNames: vi.fn(),
+  readCollectionDocuments: vi.fn(),
+  catchUpWithReading: vi.fn(),
+}))
 vi.mock('./repository', () => ({ findRevisionCounterparts: vi.fn() }))
 
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
 import { loadRevisionLinks } from './revision-links-loader'
-import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
+import { readCollectionDocuments, readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import { findRevisionCounterparts } from './repository'
 
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
@@ -79,6 +84,47 @@ describe('loadRevisionLinks', () => {
       suggestion: null,
       changeSummary: null,
       history: [{ id: 'doc-a', filename: 'Grundriss_A.pdf', createdAt: '2026-07-02T09:00:00.000Z', changeSummary: null }],
+    })
+  })
+
+  describe('the newest state of a sheet', () => {
+    const row = (id: string, folderId: string | null = null) => ({ id, filename: `${id}.pdf`, projectId: 'p1', folderId, createdAt: null })
+    const read = (by: string, doubts: NonNullable<RevisionLinkNames['newer']>['doubts'] = []) =>
+      names({ newer: { by, basis: 'title_block', reason: '', doubts } })
+    const collection = (of: Record<string, RevisionLinkNames | null>) => {
+      vi.mocked(readRevisionLinkNames).mockImplementation(async (ref) => of[ref.documentId ?? ''] ?? null)
+      vi.mocked(readCollectionDocuments).mockResolvedValue(
+        Object.entries(of).map(([id, own]) => ({ id, filename: `${id}.pdf`, names: own, facts: { revision: id.toUpperCase() } })),
+      )
+    }
+    const newestOfA = async () => (await loadRevisionLinks(session, [subject({ id: 'a', filename: 'a.pdf' })], reader)).get('a')?.newest
+
+    it('is the end of the chain, open while nobody confirmed it', async () => {
+      collection({ a: read('b'), b: read('c'), c: null })
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([row('b'), row('c')])
+      expect(await newestOfA()).toEqual({ id: 'c', filename: 'c.pdf', index: 'C', standing: 'open', steps: 2 })
+    })
+
+    it('is confirmed as far as people linked it', async () => {
+      collection({ a: names({ supersededBy: 'b' }), b: names({ supersededBy: 'c' }), c: null })
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([row('b'), row('c')])
+      expect(await newestOfA()).toMatchObject({ id: 'c', standing: 'confirmed' })
+    })
+
+    it('is unclear where what was read clashes', async () => {
+      collection({ a: read('b', ['title']), b: null })
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([row('b')])
+      expect(await newestOfA()).toMatchObject({ id: 'b', standing: 'unclear' })
+    })
+
+    it('says nothing of a state in a folder the reader cannot see', async () => {
+      collection({ a: read('b'), b: read('c'), c: null })
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([row('b'), row('c', 'closed')])
+      vi.mocked(getHiddenFolderIds).mockResolvedValue(['closed'])
+      expect(await newestOfA()).toEqual({ id: 'b', filename: 'b.pdf', index: 'B', standing: 'open', steps: 1 })
+
+      collection({ a: read('c'), c: null })
+      expect(await newestOfA()).toBeUndefined()
     })
   })
 

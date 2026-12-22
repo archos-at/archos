@@ -103,6 +103,7 @@ from .revisions import _current_revision  # noqa: F401
 from .revisions import _older_revision_notice  # noqa: F401
 from .revisions import _target_notices
 from .revisions import older_revision_line  # noqa: F401
+from .revisions import unconfirmed_revision_line  # noqa: F401
 from .subclauses import with_subclauses
 from .suggestions import _DID_YOU_MEAN_CUTOFF  # noqa: F401
 from .suggestions import _MAX_DID_YOU_MEAN  # noqa: F401
