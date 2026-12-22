@@ -46,9 +46,12 @@ from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
 from nat.plugin_api import register_function
 
+from ..execute.tool_data import ToolData
+from ..execute.tool_data import keep_tool_data
 from ..look.counts import note_count
 from ..look.reading import kinds_of
 from . import sorting_store
+from .answer_records import structured
 from .sheet_source import LoadedSheet
 from .sheet_source import load_sheet
 
@@ -234,6 +237,13 @@ class Answered:
     status: SettledStatus
     loaded: LoadedSheet | None = None
     measured: Measurement | None = None
+    data: ToolData | None = None
+
+
+class Records(NamedTuple):
+    content: dict[str, Any]
+    rows: int
+    noun: str
 
 
 class Reply(NamedTuple):
@@ -241,6 +251,7 @@ class Reply(NamedTuple):
     answered: bool
     measured: Measurement | None
     counted: Count | None = None
+    records: Records | None = None
 
 
 _BASIS = {"vector_verified": "confirmed", "vector_estimated": "estimated", "printed_figure": "printed"}
@@ -266,6 +277,19 @@ def _shown(operation: str, result: Answer | Count | RoomsFound) -> str:
     return render(result)
 
 
+def _records(loaded: LoadedSheet, result: Answer | Count | RoomsFound) -> Records | None:
+    if isinstance(result, RoomsFound):
+        return Records(structured(result, loaded.sheet.scan)["rooms"], len(result.rooms), "rooms")
+    if isinstance(result, Count):
+        return Records(structured(result)["count"], result.total, "places")
+    return None
+
+
+def _listed_records(operation: str, listings: tuple[Listing, ...]) -> Records | None:
+    records = [record for found in listings for record in found.records]
+    return Records({operation: records}, len(records), operation) if records else None
+
+
 def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> Reply:
     head = f"File: {loaded.file_name}, page {loaded.page}"
     if loaded.calibrations_unread:
@@ -280,9 +304,29 @@ def answer(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> Reply:
         measured = result if isinstance(result, Measurement) else None
         counted = result if isinstance(result, Count) else None
         return Reply(
-            "\n".join(lines), measured is not None or isinstance(result, Count | RoomsFound), measured, counted
+            "\n".join(lines),
+            measured is not None or isinstance(result, Count | RoomsFound),
+            measured,
+            counted,
+            _records(loaded, result),
         )
-    return Reply("\n".join([head, *(_listed(found) for found in listing(loaded, arguments))]), True, None)
+    listings = listing(loaded, arguments)
+    records = _listed_records(arguments.operation, listings)
+    return Reply("\n".join([head, *(_listed(found) for found in listings)]), True, None, records=records)
+
+
+def _data_of(loaded: LoadedSheet, operation: str, records: Records | None) -> ToolData | None:
+    if records is None:
+        return None
+    return ToolData(
+        tool="drawing_measure",
+        operation=operation,
+        about=f"{loaded.file_name}, page {loaded.page}",
+        content=records.content,
+        rows=records.rows,
+        row_noun=records.noun,
+        provenance="Read from the drawing's own text and linework; places are shares of the page, origin top left.",
+    )
 
 
 async def _answered(arguments: DrawingMeasureInput) -> Answered:
@@ -292,7 +336,7 @@ async def _answered(arguments: DrawingMeasureInput) -> Answered:
     if isinstance(loaded, str):
         return Answered(loaded, "error")
     try:
-        text, answered, measured, counted = await asyncio.wait_for(
+        text, answered, measured, counted, records = await asyncio.wait_for(
             asyncio.to_thread(answer, loaded, arguments), ANSWER_TIMEOUT_S
         )
     except TimeoutError:
@@ -308,7 +352,7 @@ async def _answered(arguments: DrawingMeasureInput) -> Answered:
     if counted is not None and loaded.document_id:
         ringed = note_count(loaded.document_id, loaded.file_name, counted, loaded.version_id)
         text = f"{text}\n{ringed}" if ringed else text
-    return Answered(text, status, loaded, measured)
+    return Answered(text, status, loaded, measured, _data_of(loaded, arguments.operation, records))
 
 
 def _placed(result: Answered) -> dict[str, Any]:
@@ -330,7 +374,11 @@ async def run_drawing_measure(arguments: DrawingMeasureInput) -> str:
         result = await _answered(arguments)
         outcome.failed = result.status == "error"
         outcome.settle(row, default=result.status, **_placed(result))
-        return result.text if outcome.failed else note_evidence(result.text)
+        if outcome.failed:
+            return result.text
+        note_evidence(result.text)
+        handed = await keep_tool_data(result.data) if result.data else ""
+        return f"{result.text}\n{handed}" if handed else result.text
     except BaseException:
         row.finish("error")
         raise

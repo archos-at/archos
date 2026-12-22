@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { personalMemory, type NewPersonalMemoryItem, type PersonalMemoryItem } from '@/lib/db/schema/personal-memory'
 
@@ -12,6 +12,8 @@ export interface PersonalMemoryFilter {
   sourceConversationId?: string
   topic?: string | null
 }
+
+type NotePatch = Partial<Omit<NewPersonalMemoryItem, 'id' | 'organizationId' | 'userId'>>
 
 export const PERSONAL_MEMORY_LIST_LIMIT = 200
 
@@ -80,7 +82,7 @@ export async function touchPersonalMemory(
 export async function updatePersonalMemory(
   owner: PersonalMemoryOwner,
   id: string,
-  patch: Partial<Pick<PersonalMemoryItem, 'kind' | 'content' | 'contentKey' | 'pinned' | 'topic'>>
+  patch: NotePatch
 ): Promise<PersonalMemoryItem | null> {
   const [row] = await getDb()
     .update(personalMemory)
@@ -96,6 +98,39 @@ export async function deletePersonalMemory(owner: PersonalMemoryOwner, id: strin
     .where(and(eq(personalMemory.id, id), ownedBy(owner)))
     .returning({ id: personalMemory.id })
   return deleted.length > 0
+}
+
+export type NoteCorrection =
+  | { outcome: 'missing' | 'curated'; item?: undefined }
+  | { outcome: 'replaced' | 'merged'; item: PersonalMemoryItem }
+
+export async function correctPersonalMemory(
+  owner: PersonalMemoryOwner,
+  quotedKey: string,
+  note: NotePatch & Pick<NewPersonalMemoryItem, 'contentKey' | 'provenanceType'>
+): Promise<NoteCorrection> {
+  return getDb().transaction(async (tx) => {
+    const held = await tx
+      .select()
+      .from(personalMemory)
+      .where(and(ownedBy(owner), inArray(personalMemory.contentKey, [quotedKey, note.contentKey])))
+      .orderBy(personalMemory.id)
+      .for('update')
+    const quoted = held.find((row) => row.contentKey === quotedKey)
+    if (!quoted) return { outcome: 'missing' }
+    const curated = quoted.pinned || quoted.provenanceType === 'user'
+    if (curated && note.provenanceType !== 'user') return { outcome: 'curated' }
+    const said = held.find((row) => row.contentKey === note.contentKey && row.id !== quoted.id)
+    if (said) await tx.delete(personalMemory).where(and(ownedBy(owner), eq(personalMemory.id, quoted.id)))
+    const byPerson = note.provenanceType === 'user' ? { provenanceType: note.provenanceType } : {}
+    const patch = said ? { pinned: said.pinned || quoted.pinned || note.pinned === true, ...byPerson } : note
+    const [item] = await tx
+      .update(personalMemory)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(and(ownedBy(owner), eq(personalMemory.id, (said ?? quoted).id)))
+      .returning()
+    return { outcome: said ? 'merged' : 'replaced', item: item! }
+  })
 }
 
 export async function selectPersonalTopics(owner: PersonalMemoryOwner): Promise<{ topic: string | null }[]> {

@@ -13,6 +13,7 @@ export const internalTurnStepsSchema = z
   .object({
     organizationId: z.string().min(1),
     frames: z.array(z.unknown()).max(MAX_TURN_STEP_FRAMES),
+    interrupted: z.literal(true).optional(),
   })
   .strict()
 
@@ -33,17 +34,19 @@ export async function recordTurnSteps(
   organizationId: string,
   conversationId: string,
   turnId: string,
-  frames: readonly unknown[]
+  frames: readonly unknown[],
+  interrupted = false
 ): Promise<{ stored: number }> {
   const conversation = await findConversationInOrg(conversationId, organizationId)
   if (!conversation) throw new NotFoundError()
   const question = await findMessageInConversation(conversationId, turnId)
   if (!question || question.role !== 'user') throw new NotFoundError()
   const thinkingSteps = sanitizeThinkingSteps(foldedTurnSteps(conversationId, turnId, frames))
-  if (!thinkingSteps) return { stored: 0 }
-  const row: Message | null = await mergeMessageMetadata(conversationId, turnId, { provenance: { thinkingSteps } }, [
+  if (!thinkingSteps && !interrupted) return { stored: 0 }
+  const provenance = { ...(thinkingSteps ? { thinkingSteps } : {}), ...(interrupted ? { interrupted } : {}) }
+  const row: Message | null = await mergeMessageMetadata(conversationId, turnId, { provenance }, [
     'provenance',
   ])
   if (!row) throw new NotFoundError()
-  return { stored: thinkingSteps.length }
+  return { stored: thinkingSteps?.length ?? 0 }
 }

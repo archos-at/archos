@@ -12,6 +12,7 @@ import { z } from 'zod'
 import { MEMBERSHIP_RETRY_MS, membershipNow } from '@/lib/auth/pinned-session'
 import { TASKS_EXTENSION, readDoorTask } from '../ask-calls'
 import type { DoorTask } from '../door-task'
+import { type BesideStream, besideStreamOf, messageOf } from './listen-beside'
 import type { AgentPrincipal } from '../principal'
 import type { McpCallContext } from '../telemetry'
 
@@ -34,6 +35,11 @@ type ListenMessage = z.infer<typeof listenSchema>
 export function asksForTasks(body: unknown): boolean {
   const message = body as { method?: unknown; params?: { notifications?: { taskIds?: unknown } } } | null
   return message?.method === 'subscriptions/listen' && Array.isArray(message.params?.notifications?.taskIds)
+}
+
+export function asksForMoreThanTasks(body: unknown): boolean {
+  const { taskIds: _tasks, ...others } = (body as { params?: { notifications?: Record<string, unknown> } } | null)?.params?.notifications ?? {}
+  return Object.values(others).some((asked) => (Array.isArray(asked) ? asked.length > 0 : Boolean(asked)))
 }
 
 export function jsonRpcError(id: string | number | null, code: number, message: string, data?: unknown, status = 200): Response {
@@ -59,6 +65,7 @@ export async function serveTaskListen(
   door: { principal: AgentPrincipal },
   signal: AbortSignal,
   onerror: (error: Error) => void,
+  listenBeside?: () => Promise<Response>,
 ): Promise<Response> {
   const parsed = listenSchema.safeParse(body)
   const id = (body as { id?: string | number } | null)?.id ?? null
@@ -88,7 +95,12 @@ export async function serveTaskListen(
     onerror(error instanceof Error ? error : new Error(String(error)))
     return jsonRpcError(message.id, ProtocolErrorCode.InternalError, 'The tasks could not be read; listen again.')
   }
-  return streamTasks(message.id, ctx, first, signal, onerror)
+  const other = await listenBeside?.()
+  const beside = other ? await besideStreamOf(other) : null
+  if (other && !beside) {
+    return other.body?.locked ? jsonRpcError(message.id, ProtocolErrorCode.InternalError, 'The subscriptions could not be opened; listen again.') : other
+  }
+  return streamTasks(message.id, ctx, first, signal, onerror, beside)
 }
 
 function streamTasks(
@@ -97,6 +109,7 @@ function streamTasks(
   first: Map<string, DoorTask>,
   signal: AbortSignal,
   onerror: (error: Error) => void,
+  beside: BesideStream | null,
 ): Response {
   const encoder = new TextEncoder()
   const stamp = { [SUBSCRIPTION_ID_META_KEY]: subscriptionId }
@@ -119,6 +132,7 @@ function streamTasks(
     closed = true
     if (keepAlive !== undefined) clearInterval(keepAlive)
     signal.removeEventListener('abort', onAbort)
+    beside?.cancel()
     try {
       controller.close()
     } catch {
@@ -144,17 +158,32 @@ function streamTasks(
     return last.ended
   }
 
+  async function followed(taskId: string, start: DoorTask): Promise<boolean> {
+    const ended = await follow(taskId, start)
+    if (!ended && beside) close(false)
+    return ended
+  }
+
+  async function forward({ frames }: BesideStream): Promise<boolean> {
+    let ended = false
+    for await (const frame of frames) {
+      if (messageOf(frame)?.result === undefined) write(frame)
+      else ended = true
+    }
+    return ended
+  }
+
   const body = new ReadableStream<Uint8Array>({
     start(streamController) {
       controller = streamController
-      send({ method: 'notifications/subscriptions/acknowledged', params: { notifications: { taskIds: [...first.keys()] }, _meta: stamp } })
-      if (first.size === 0) {
+      send({ method: 'notifications/subscriptions/acknowledged', params: { notifications: { ...beside?.granted, taskIds: [...first.keys()] }, _meta: stamp } })
+      if (first.size === 0 && !beside) {
         close(true)
         return
       }
       for (const read of first.values()) notify(read.task)
       keepAlive = setInterval(() => write(': keepalive\n\n'), TASK_LISTEN_KEEP_ALIVE_MS)
-      void Promise.all([...first.entries()].map(([taskId, read]) => follow(taskId, read))).then(
+      void Promise.all([...[...first.entries()].map(([taskId, read]) => followed(taskId, read)), ...(beside ? [forward(beside)] : [])]).then(
         (ended) => close(ended.every(Boolean)),
         (error: unknown) => {
           onerror(error instanceof Error ? error : new Error(String(error)))

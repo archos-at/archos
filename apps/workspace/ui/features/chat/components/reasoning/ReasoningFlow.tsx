@@ -8,6 +8,7 @@ import { TechnicalSteps } from './TechnicalSteps'
 import { LookStepRows } from './LookStepRow'
 import {
   placedLookIds,
+  roundGist,
   withActionRounds,
   workRounds,
   type LinkSelection,
@@ -166,7 +167,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
     <div ref={containerRef} className="flex w-full flex-col gap-3">
       <FlowInner built={built} layout={layout} live={live ?? false} />
 
-      {!live && !showTechnicalReasoning && built.nodes.some((node) => node.type === 'round' && node.data.calls) && (
+      {!live && !showTechnicalReasoning && workRounds(steps).some((round) => roundGist(round).calls > 1) && (
         <button
           type="button"
           data-testid="reasoning-every-step"

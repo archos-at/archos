@@ -49,7 +49,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
   title: 'Run a script',
   description:
     'Runs one JavaScript or TypeScript module in a sandbox with no network, as the signed-in person: many calls in one ' +
-    'step. Use it when you would make more than three calls of one kind (read ten documents, page through a list), when one ' +
+    'step. Use it for any work of more than one call (find a project and read from it, go through documents), when one ' +
     'result feeds the next call, or to filter, join and compute over large results: only what the script returns comes ' +
     'back to you. `tools` is in scope: `await tools.document_get({ view: "row", id })` (the operation name with _ for -; the ' +
     'argument is what call-operation takes as `input`), and `await Promise.all(ids.map((id) => tools.document_get({ … })))` ' +

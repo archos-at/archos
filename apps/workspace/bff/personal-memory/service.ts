@@ -1,6 +1,6 @@
 import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { ConflictError } from '@/lib/api/errors'
+import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import {
   DEFAULT_PAGE_LIMIT,
   nextOffsetCursor,
@@ -20,6 +20,7 @@ import {
 } from '@/lib/memory-topics/topic'
 import {
   deleteAllPersonalMemory,
+  correctPersonalMemory,
   deletePersonalMemory,
   deletePersonalTopic,
   findPersonalMemoryByContentKey,
@@ -51,6 +52,7 @@ export interface NewPersonalNote {
   sourceConversationId?: string | null
   sourceMessageId?: string | null
   topic?: string | null
+  supersedesContent?: string
 }
 
 export type PersonalMemoryChange = 'added' | 'edited' | 'pinned' | 'unpinned' | 'removed' | 'cleared'
@@ -102,10 +104,36 @@ export async function personalListFilter(
   }
 }
 
+const isCurated = (note: PersonalMemoryItem): boolean => note.pinned || note.provenanceType === 'user'
+
+async function correctPersonalMemoryItem(
+  owner: PersonalMemoryOwner,
+  quoted: string,
+  { supersedesContent: _quoted, ...note }: NewPersonalNote
+): Promise<{ item: PersonalMemoryItem; created: boolean }> {
+  const { content, contentKey } = await storable(owner.organizationId, note.content)
+  const topic =
+    note.topic === undefined ? {} : { topic: resolveTopic(note.topic, await ownerTopicNames(owner)) }
+  const corrected = await correctPersonalMemory(owner, personalContentKey(quoted) ?? '', {
+    ...note,
+    content,
+    contentKey,
+    ...topic,
+  })
+  if (corrected.outcome === 'missing') throw new NotFoundError('No personal note says what supersedesContent quotes')
+  if (!corrected.item) {
+    throw new ConflictError('The person wrote or pinned that note; only they change it')
+  }
+  const { outcome, item } = corrected
+  announceChange(owner, outcome === 'merged' ? 'removed' : 'edited')
+  return { item, created: outcome === 'replaced' }
+}
+
 export async function createPersonalMemoryItem(
   owner: PersonalMemoryOwner,
   note: NewPersonalNote
 ): Promise<{ item: PersonalMemoryItem; created: boolean }> {
+  if (note.supersedesContent) return correctPersonalMemoryItem(owner, note.supersedesContent, note)
   const { content, contentKey } = await storable(owner.organizationId, note.content)
   const existing = await findPersonalMemoryByContentKey(owner, contentKey)
   if (existing) {
@@ -209,7 +237,7 @@ export async function forgetPersonalMemoryItem(
   const key = personalContentKey(quoted)
   const note = key ? await findPersonalMemoryByContentKey(owner, key) : null
   if (!note) return { removedId: null, refused: 'not_found' }
-  if (note.pinned || note.provenanceType === 'user') return { removedId: null, refused: 'curated' }
+  if (isCurated(note)) return { removedId: null, refused: 'curated' }
   if (!(await deletePersonalMemory(owner, note.id))) {
     return { removedId: null, refused: 'not_found' }
   }

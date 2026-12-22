@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from agent.drawings import sheet_figures
 from agent.drawings import sheet_scale
@@ -22,6 +23,7 @@ MAX_STAMP_LINES = 8
 class Listing:
     head: tuple[str, ...]
     quoted: tuple[str, ...] = ()
+    records: tuple[dict[str, Any], ...] = ()
 
 
 def printed(figure: Figure) -> str:
@@ -33,6 +35,10 @@ def _place(sheet: Sheet, figure: Figure) -> str:
     x, y = sheet.share(figure.centre)
     turned = f" | {figure.angle}°" if figure.angle else ""
     return f"x={x:.4f} y={y:.4f}{turned}"
+
+
+def _placed(sheet: Sheet, figure: Figure) -> dict[str, Any]:
+    return {"place": list(sheet.share(figure.centre)), "angle": figure.angle}
 
 
 def _box(sheet: Sheet, box: Box) -> str:
@@ -108,7 +114,9 @@ def figures(
     )
     head = f"Printed figures, as printed (text | kind | centre as shares of the page | direction).{cut}"
     return Listing(
-        (head,), tuple(f"{printed(figure)} | {found_kind} | {_place(sheet, figure)}" for figure, found_kind in shown)
+        (head,),
+        tuple(f"{printed(figure)} | {found_kind} | {_place(sheet, figure)}" for figure, found_kind in shown),
+        tuple({"text": printed(figure), "kind": found_kind, **_placed(sheet, figure)} for figure, found_kind in shown),
     )
 
 
@@ -119,14 +127,16 @@ def rooms(sheet: Sheet, limit: int = 50) -> Listing:
     shown = stamps[:limit]
     cut = f" {len(shown)} of {len(stamps)} are listed." if len(shown) < len(stamps) else ""
     lines = []
+    records = []
     for block in shown:
         first = sheet.figures[block[0]]
-        stamp = " / ".join(printed(sheet.figures[index]) for index in block[:MAX_STAMP_LINES])
-        lines.append(f"{stamp} | {_place(sheet, first)}")
+        stamp = [printed(sheet.figures[index]) for index in block[:MAX_STAMP_LINES]]
+        lines.append(f"{' / '.join(stamp)} | {_place(sheet, first)}")
+        records.append({"lines": stamp, **_placed(sheet, first)})
     head = (
         f"Room stamps, as printed (lines top to bottom | place of the first line). Printed values, not measured.{cut}"
     )
-    return Listing((head,), tuple(lines))
+    return Listing((head,), tuple(lines), tuple(records))
 
 
 def _checked(sheet: Sheet, checks: Sequence[sheet_scale.FigureCheck], scale: float) -> list[str]:

@@ -94,6 +94,18 @@ class TestThePlan:
         plan = progress.plan_run(code, {"/workspace/in/Raumliste.xlsx"})
         assert plan == progress.RunPlan(writes=("/workspace/Raumbuch.xlsx",), written=("/workspace/Raumbuch.xlsx",))
 
+    def test_the_scripts_and_the_design_a_run_reads_are_no_files_it_makes(self) -> None:
+        code = (
+            "import {readDeck} from '/workspace/skills/pptx/scripts/read.js'; const p='/workspace/deck.pptx'; "
+            "const look = '/workspace/design/design.json'; await writeFile(p, b); return readDeck(p)"
+        )
+        assert progress.plan_run(code, set()).writes == ("/workspace/deck.pptx",)
+
+    def test_a_deck_saved_by_its_bare_name_is_a_write(self) -> None:
+        code = "import {newDeck} from '/workspace/skills/pptx/scripts/deck.js'; return await d.save('brandschutz.pptx')"
+        plan = progress.plan_run(code, set())
+        assert plan.writes == plan.written == ("/workspace/brandschutz.pptx",)
+
     def test_reading_back_an_existing_file_is_a_check(self) -> None:
         code = 'const wb = await readFile("/workspace/Raumbuch.xlsx"); return wb.length'
         plan = progress.plan_run(code, {"/workspace/Raumbuch.xlsx"})

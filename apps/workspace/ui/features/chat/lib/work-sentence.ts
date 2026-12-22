@@ -1,6 +1,8 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
 import { bindAbbreviations, nameForPerson } from './document-names'
+import { draftFileName, draftLinkPath } from './draft-links'
+import { formatOfFile } from './file-format'
 import { operationWording, outcomeUnclear } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
@@ -231,7 +233,9 @@ const searchedFor = (t: Translator, action: StoredAction): string | undefined =>
   SEARCHED_FOR.has(action.verb) && !action.mount ? quotedQuery(t, action.query) || undefined : undefined
 
 export const documentName = (action: Pick<StoredAction, 'title' | 'target'>): string =>
-  action.title?.trim() || nameForPerson(action.target) || ''
+  action.title?.trim() ||
+  (action.target && draftLinkPath(action.target) ? draftFileName(action.target) : nameForPerson(action.target)) ||
+  ''
 
 const placeObject = (
   t: Translator,
@@ -245,6 +249,8 @@ const placeObject = (
   if (isClause(pages))
     return t('thinking.work.object.clause', { target: name, pages: clauseLabel(pages) })
   const range = pageRange(pages)
+  if (formatOfFile(target) === 'powerpoint')
+    return t('thinking.work.object.slides', { target: name, pages: range, count: /\D/.test(range) ? 2 : 1 })
   return where
     ? t('thinking.work.object.where', { target: name, pages: range, where: regionWords(t, where) })
     : t('thinking.work.object.pages', { target: name, pages: range })
@@ -292,9 +298,12 @@ const verbAndObject = (
       return { verb: t('thinking.work.verb.look'), object: placeObject(t, named, pages, where) }
     case 'law':
       return { verb: t('thinking.work.verb.law'), object: target ? bindAbbreviations(target) : '' }
+    case 'model':
+      return named
+        ? { verb: t('thinking.work.verb.read'), object: placeObject(t, named, pages) }
+        : { verb: t('thinking.work.verb.model'), object: '' }
     case 'lookup':
     case 'web':
-    case 'model':
       return { verb: t(`thinking.work.verb.${verb}`), object: '' }
     case 'workspace': {
       const wording = operationWording(action)
@@ -341,6 +350,11 @@ const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['coun
   return documents !== undefined ? t('thinking.work.found.documents', { count: documents }) : ''
 }
 
+const sameWords = (a: string, b: string): boolean => {
+  const bare = (text: string) => bindAbbreviations(text).replace(/["„“”]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+  return bare(a) === bare(b)
+}
+
 export function workParts(
   t: Translator,
   action: StoredAction,
@@ -351,7 +365,8 @@ export function workParts(
   const named = verbAndObject(t, action, where)
   const object = folded ? foldedObject(t, action, folded.count) : named.object
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb
-  const detail = folded ? undefined : searchedFor(t, action)
+  const asked = folded ? undefined : searchedFor(t, action)
+  const detail = asked && sameWords(asked, object) ? undefined : asked
   const parts = {
     ...(object ? { verb, object } : { verb: '', object: t(`thinking.work.fallback.${action.verb}`) }),
     ...(detail ? { detail } : {}),

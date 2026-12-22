@@ -150,6 +150,7 @@ export interface MessageProvenance {
   citationsRemoved?: { count: number; reasons: string[] }
   researchTruncated?: true
   stopped?: true
+  interrupted?: true
   truncationReason?: TruncationReason
   degradedReasons?: AnswerDegradedReason[]
   deepResearchJobId?: string
@@ -176,6 +177,7 @@ export const PROVENANCE_WIRE_KEYS = {
   citationsRemoved: 'citations_removed',
   researchTruncated: 'research_truncated',
   stopped: 'stopped',
+  interrupted: 'interrupted',
   truncationReason: 'truncation_reason',
   degradedReasons: 'degraded_reasons',
   deepResearchJobId: 'deep_research_job_id',
@@ -563,6 +565,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
 
   if (input.researchTruncated === true) out.researchTruncated = true
   if (input.stopped === true) out.stopped = true
+  if (input.interrupted === true) out.interrupted = true
 
   const truncationReason = oneOf(input.truncationReason, TRUNCATION_REASONS)
   if (truncationReason) out.truncationReason = truncationReason

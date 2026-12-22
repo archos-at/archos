@@ -153,3 +153,16 @@ describe('recordTurnSteps', () => {
     expect(mergeMessageMetadata).not.toHaveBeenCalled()
   })
 })
+
+describe('a turn a restart cut off', () => {
+  beforeEach(() => {
+    vi.mocked(findConversationInOrg).mockResolvedValue({ id: 'c1' } as never)
+    vi.mocked(findMessageInConversation).mockResolvedValue({ id: 't1', role: 'user' } as never)
+    vi.mocked(mergeMessageMetadata).mockReset().mockResolvedValue({ id: 't1' } as never)
+  })
+
+  it('is marked on its question, also when it had taken no step yet', async () => {
+    expect(await recordTurnSteps('org_1', 'c1', 't1', [], true)).toEqual({ stored: 0 })
+    expect(mergeMessageMetadata).toHaveBeenCalledWith('c1', 't1', { provenance: { interrupted: true } }, ['provenance'])
+  })
+})

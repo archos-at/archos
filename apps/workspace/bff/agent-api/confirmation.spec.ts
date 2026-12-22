@@ -93,6 +93,7 @@ import { createAgentDoorHandler } from './mcp-server'
 import { annotationsOf } from './operation'
 import { describeTargets } from './operation-targets'
 import { proposeOperation } from './operation-proposals'
+import { PersonDecisionRequiredError } from './person-decision'
 import type { AgentPrincipal } from './principal'
 import { recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -259,6 +260,38 @@ describe('a client that declares elicitation, on a destructive write', () => {
     expect(second.result).not.toHaveProperty('structuredContent')
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'declined', decisionSource: 'elicitation' })
+  })
+})
+
+describe('a write whose own check finds that the person decides it', () => {
+  const MOVE = { name: 'label-add', arguments: { name: 'label-change', input: { act: 'add', params: { id: 'd-1' }, body: { label: 'Statik' } } } }
+  const refusal = new PersonDecisionRequiredError('Moving this')
+  const asksForThePerson = () =>
+    vi.mocked(callOperation).mockResolvedValueOnce({ status: 403, ok: false, body: { error: refusal.message, code: refusal.code, details: refusal.details } })
+
+  it('is put to the person with the reason, and runs on their yes', async () => {
+    asksForThePerson()
+    const { first, state } = await askFor(outside, MOVE)
+    expect(first.result?.resultType).toBe('input_required')
+    expect(JSON.stringify(first.result?.inputRequests)).toContain('Moving this needs your yes. An agent connected to')
+    const second = await modernCall(outside, MOVE, { extra: { inputResponses: accept(true), requestState: state } })
+    expect(second.result?.isError).toBeUndefined()
+    expect(vi.mocked(callOperation).mock.calls[1]?.[4]).toMatchObject({ decisionSource: 'elicitation' })
+  })
+
+  it('runs nothing when the person says no', async () => {
+    asksForThePerson()
+    const { state } = await askFor(outside, MOVE)
+    const second = await modernCall(outside, MOVE, { extra: { inputResponses: accept(false), requestState: state } })
+    expect(second.result?.content?.[0].text).toContain('the person did not confirm')
+    expect(callOperation).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays refused, with the way to a yes, for a client that cannot ask', async () => {
+    asksForThePerson()
+    const only = await modernCall(outside, MOVE, { capabilities: {} })
+    expect(only.result).toMatchObject({ resultType: 'complete', isError: true })
+    expect(only.result?.content?.[0].text).toContain('decide it in the app')
   })
 })
 

@@ -380,6 +380,10 @@
     "de": "Eine über die Suche ausgewählte oder herangezoomte Komponente bleibt jetzt samt umgebendem Raum im Blick, auch wenn ein Panel geöffnet ist. In 3D blickt die Kamera von oben auf die Komponente, sodass Wände davor sie nicht mehr verdecken."
   },
   {
+    "en": "A connected AI client asks you before it moves a folder to where other people can open it.",
+    "de": "Ein verbundener KI-Client fragt Sie, bevor er einen Ordner an einen Ort verschiebt, an dem andere ihn öffnen können."
+  },
+  {
     "en": "A connected AI client asks you before it undoes a copy, because that deletes the copied files for good. It also finds the right action more often.",
     "de": "Ein verbundener AI-Client fragt Sie, bevor er einen Kopiervorgang rückgängig macht, da dadurch die kopierten Dateien endgültig gelöscht werden. Außerdem findet er häufiger die richtige Aktion."
   },
@@ -392,8 +396,16 @@
     "de": "Ein angebundener KI-Client kann eine Aufgabe in ARCHOS starten und bis zum fertigen Bericht verfolgen oder sie stoppen, ohne wiederholt nachfragen zu müssen."
   },
   {
+    "en": "A connected AI client does work of many steps, such as measuring every room of a floor plan, in one go instead of one call after another, and gets the measured rooms with their areas as data it can compare and add up.",
+    "de": "Ein verbundener KI-Client führt Aufgaben mit mehreren Schritten – etwa alle Räume eines Grundrisses auszumessen – in einem Durchgang statt in mehreren aufeinanderfolgenden Aufrufen aus und erhält die vermessenen Räume samt Flächen als Daten, die er vergleichen und addieren kann."
+  },
+  {
     "en": "A connected AI client now sees progress while a long action or script runs in ARCHOS, instead of giving up on it.",
     "de": "Ein verbundener KI-Client sieht jetzt den Fortschritt, während eine lange Aktion oder ein Skript in ARCHOS läuft, statt abzubrechen."
+  },
+  {
+    "en": "A connected AI client that supports MCP Events can follow your inbox: it learns of each new item, such as a mention, a request or a finished task, and misses none while it is offline.",
+    "de": "Ein verbundener KI-Client, der MCP Events unterstützt, kann Ihren Posteingang mitverfolgen: Er wird über jeden neuen Eintrag informiert, etwa eine Erwähnung, eine Anfrage oder eine erledigte Aufgabe, und verpasst auch dann nichts, wenn er offline ist."
   },
   {
     "en": "A connected agent can now list the laws and guidelines your office reads, with the id each one goes by. When it asks which edition applied and gets the id wrong, the answer names the closest ids and the call that lists them.",
@@ -2154,6 +2166,10 @@
   {
     "en": "A „△“ on the plan that holds several changes now shows how many on its corner, as „3×“, and the open change is ringed. Change labels no longer move when a pane opens or between light and dark.",
     "de": "Ein „△“ im Plan, das mehrere Änderungen enthält, zeigt jetzt an seiner Ecke deren Anzahl als „3×“ an; die offene Änderung ist eingekreist. Änderungslabels verschieben sich nicht mehr, wenn ein Bereich geöffnet wird oder Sie zwischen hellem und dunklem Modus wechseln."
+  },
+  {
+    "en": "AI clients can find the ARCHOS connection from the address of your workspace.",
+    "de": "KI-Clients finden die ARCHOS-Verbindung anhand der Adresse Ihres Workspaces."
   },
   {
     "en": "ARCHOS can look at the files it makes in a chat again, in project chats and in personal chats. Before, every such look failed, so it handed over slides it had never seen.",
@@ -7588,8 +7604,20 @@
     "de": "Die Herleitung baut sich beim Arbeiten von Piloti ruhiger auf: Neue Schritte und Quellen erscheinen einfach, und nur die Linien zu dem Schritt, der gerade läuft, bewegen sich. Eine fertige Herleitung bewegt sich nicht mehr."
   },
   {
+    "en": "The derivation is easier to read. A step with a single action stands open, and your question is no longer repeated above the steps.",
+    "de": "Die Herleitung ist leichter zu lesen. Ein Schritt mit nur einer Aktion ist aufgeklappt, und Ihre Frage wird nicht mehr oberhalb der Schritte wiederholt."
+  },
+  {
+    "en": "The derivation names the file in every step: documents, plans, site plans, building models and files ARCHOS made. Where ARCHOS looked at a file it made, you see the pages.",
+    "de": "Die Herleitung nennt in jedem Schritt die Datei: Dokumente, Pläne, Lagepläne, Gebäudemodelle und von ARCHOS erstellte Dateien. Wenn ARCHOS eine selbst erstellte Datei berücksichtigt hat, sehen Sie die Seiten."
+  },
+  {
     "en": "The derivation of an answer shows a failed step even when a similar step worked.",
     "de": "Die Herleitung einer Antwort zeigt einen fehlgeschlagenen Schritt an, obwohl ein ähnlicher Schritt funktioniert."
+  },
+  {
+    "en": "The derivation of an answer that took longer shows how long it took.",
+    "de": "Bei Antworten, deren Erstellung länger dauert, wird die benötigte Zeit angezeigt."
   },
   {
     "en": "The derivation says how much a look into the workspace found, gives every step the agent's own sentence, and says why a step failed.",
@@ -8376,6 +8404,10 @@
     "de": "Der Skill-Editor führt Sie jetzt in drei Schritten durch: Name und Beschreibung, dann Anweisungen, dann die Prüfung. Selten benötigte Einstellungen liegen hinter „Erweitert“."
   },
   {
+    "en": "The skill for making files is now called making-files. Settings, copies and tasks that used the old name, execute, move along.",
+    "de": "Der Skill zum Erstellen von Dateien heißt jetzt making-files. Einstellungen, Kopien und Aufgaben mit dem alten Namen werden weiter ausgeführt."
+  },
+  {
     "en": "The sliding marker on a filter row or view switcher now stays inside the control it belongs to. Where two sat on one screen — the Liste/Zeitplan switcher above the Tasks filters — pressing one made the marker fly across to the other and back.",
     "de": "Der gleitende Marker in einer Filterzeile oder einem Ansichtsumschalter bleibt jetzt im jeweiligen Steuerelement. Wenn zwei davon auf einem Bildschirm angezeigt wurden – etwa der Liste/Zeitplan-Umschalter über den Tasks-Filtern –, sprang der Marker beim Betätigen eines Schalters zum anderen und wieder zurück."
   },
@@ -8816,6 +8848,10 @@
     "de": "Wenn ARCHOS Ihren Zugriff kurzzeitig nicht überprüfen kann, wird eine Antwort, die ARCHOS gerade für einen externen Agenten erstellt, nicht mehr unterbrochen."
   },
   {
+    "en": "When ARCHOS corrects something it remembers about you and the correction cannot be saved, the old note stays.",
+    "de": "Wenn ARCHOS etwas korrigiert, das es sich über Sie gemerkt hat, die Korrektur aber nicht gespeichert werden kann, bleibt die alte Notiz bestehen."
+  },
+  {
     "en": "When ARCHOS has no folder to suggest for an attachment and most of this sender's earlier attachments went to one folder, that folder is filled in, marked \"Wie die letzten E-Mails von …\". Nothing is filed there without you: replies filed without a click still go only where ARCHOS suggests.",
     "de": "Wenn ARCHOS für einen Anhang keinen Ordner vorschlagen kann und die meisten früheren Anhänge dieses Absenders in einem Ordner abgelegt wurden, wird dieser Ordner eingetragen und mit „Wie bei den letzten E-Mails von …“ gekennzeichnet. Ohne Ihr Zutun wird dort nichts abgelegt: Antworten, die ohne Klick abgelegt werden, landen weiterhin nur im von ARCHOS vorgeschlagenen Ordner."
   },
@@ -9194,6 +9230,10 @@
   {
     "en": "When an extension raises the Gebäudeklasse, the class card in a project's setup names the limits crossed in your language, no longer with German labels in the English app, and keeps each \"before → after\" pair on one line.",
     "de": "Wenn ein Zubau die Gebäudeklasse erhöht, nennt die Klassenkarte in den Projekteinstellungen die überschrittenen Grenzwerte in Ihrer Sprache, verwendet also auch in der englischen App keine deutschen Bezeichnungen mehr, und zeigt jedes „Vorher → Nachher“-Paar in einer Zeile."
+  },
+  {
+    "en": "When an update of ARCHOS interrupts an answer, the chat says so, keeps the steps already done and offers to continue. Before, it said \"Stopped\".",
+    "de": "Wenn ein Update von ARCHOS eine Antwort unterbricht, weist der Chat darauf hin, behält die bereits erledigten Schritte bei und bietet an, fortzufahren. Bisher stand dort „Stopped“."
   },
   {
     "en": "When an upload to a project has been read, its inbox notice says what it brought: how many documents of which kind, the findings it opened or settled, references the project cannot answer and pages not read in full, with a link to the project's findings.",
