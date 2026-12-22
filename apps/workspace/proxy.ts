@@ -38,7 +38,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   if (!response) return response
   warnIfSessionIsDiscarded(request, response)
   if (isScriptFetch(request) && isAuthorizeRedirect(response.headers.get('location'))) return signedOutAnswer()
-  if (isBrowserFetch(request) && startsASignIn(request, response)) return signedOutAnswer()
+  if (declaresAScriptFetch(request) && leadsWhereAScriptCannotFollow(request, response)) return signedOutAnswer()
   const signedInCookie = signedInCookieFor(request, response)
   const answer = signedOutAtTheRoot(request, response) ?? rerouteIncompleteSignIn(request, response)
   if (signedInCookie) answer.headers.append('set-cookie', signedInCookie)
@@ -100,13 +100,11 @@ function isScriptFetch(request: NextRequest): boolean {
   return request.headers.has('next-action') || request.headers.get('accept')?.includes('text/html') === false
 }
 
-/** Unlike `isScriptFetch` it never takes a monitor or curl, which can follow a redirect anywhere, for a script. */
-function isBrowserFetch(request: NextRequest): boolean {
+function declaresAScriptFetch(request: NextRequest): boolean {
   return request.headers.get('sec-fetch-dest') === 'empty'
 }
 
-/** A script cannot follow the redirect to WorkOS; Next takes the blocked request for a lost connection and repeats it without end. */
-function startsASignIn(request: NextRequest, response: Response): boolean {
+function leadsWhereAScriptCannotFollow(request: NextRequest, response: Response): boolean {
   return request.nextUrl.pathname === SIGN_IN_PATH || isSignedOutAtTheRoot(request, response)
 }
 
