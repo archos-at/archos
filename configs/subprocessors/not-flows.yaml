@@ -280,6 +280,7 @@ packages:
     - 'py:py3langid'
     - 'py:pydantic'
     - 'py:pygments'
+    - 'py:pypdfium2'
     - 'py:python-dotenv'
     - 'py:python-multipart'
     - 'py:regex'

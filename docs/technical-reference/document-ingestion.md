@@ -306,8 +306,8 @@ model call. Each answer is kept with the version of the step that gave it
 Each step's prompt and rule constants are pinned with its version in a unit test
 (`*_pinned_with_the_version_a_read_again_compares`), which fails on a change
 until the version is raised, or, when the answers already stored stay right, the
-digest is pinned again. A change to the code that judges an answer moves no
-constant, so raise the version by hand.
+digest is pinned again. The look's pin also holds what its rules decide for a
+table of pages and answers, so a change to the code that judges them moves it too.
 
 ### Memory
 
@@ -460,7 +460,10 @@ list read before carries no marks until it is read again (the operator's
 
 `passages::CUT_VERSION` names how passages are cut, and the version a
 document's passages were cut by is kept beside it (`files.document.shown_cut`).
-Raise it with any change that cuts the same page reads differently. A document
+Raise it with any change that reads or cuts the same bytes differently:
+`apps/files/passages/tests/cut_version.rs` compares what the reader and the
+cutter make of its documents with `tests/cuts/<CUT_VERSION>.json`, and fails
+until the version moves. A document
 read again („Erneut lesen“, a project's re-index, the base corpus's re-ingest)
 is cut the new way from its pages as they now read: the read keeps every page
 answer still current and asks again only what an older version of a step gave

@@ -29,6 +29,7 @@ export default {
     'layout-before-paint': layoutBeforePaint,
     'no-restricted-syntax': noRestrictedSyntax,
     'sql-parameters': sqlParameters,
+    'no-restricted-browser-syntax': noRestrictedSyntax,
     'touch-target': touchTarget,
     'click-label': clickLabel,
   },

@@ -56,6 +56,8 @@ const FIXTURES = {
     'export const hidden = not(newest)',
     'export const hold = () => tx.execute(sql`SAVEPOINT hold`)',
     'export const some = sql`id = ANY(${ids}::uuid[])`',
+    "import { unzipSync } from 'fflate'",
+    'export const unpack = unzipSync',
   ].join('\n'),
   'ui/canary-store.ts': [
     'export const useOpen = () => useChatStore((s) => s.currentConversation)',
@@ -85,6 +87,7 @@ const FIXTURES = {
     '  return isMobile ? <ul /> : <table />',
     '}',
   ].join('\n'),
+  'ui/canary-pdf.ts': "export const pdfjs = () => import('pdfjs-dist/legacy/build/pdf.mjs')",
   'tests/canary.test.ts': 'export const fixture: any = {}',
   'ui/canary-clock.spec.ts': [
     "import { expect } from 'vitest'",
@@ -118,6 +121,7 @@ const EXPECTED = [
   ['ui/features/cards/schematics/kit.tsx', 'grid(card-type-scale)'],
   ['ui/canary-layout.tsx', 'grid(layout-before-paint)'],
   ['ui/canary-store.ts', 'grid(no-restricted-syntax)'],
+  ['ui/canary-pdf.ts', 'grid(no-restricted-browser-syntax)'],
   ['tests/canary.test.ts', 'typescript(no-explicit-any)'],
 ]
 
@@ -158,7 +162,7 @@ describe('.oxlintrc.json', () => {
 
   it('reports each restricted selector once', () => {
     const restricted = findings.filter(([f, r]) => f === 'bff/canary.ts' && r === 'grid(no-restricted-syntax)')
-    assert.equal(restricted.length, 8)
+    assert.equal(restricted.length, 9)
   })
 
   it('reports holding the open conversation and a document changed behind its caches, and neither reads', () => {
