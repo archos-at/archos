@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
 import { documentQuestionArrival } from '../lib/document-question'
 import { openSubjectFile } from '../lib/open-subject-file'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 const ARRIVAL_PARAMS = ['ask', 'doc', 'file', 'shelf'] as const
 
@@ -27,6 +28,6 @@ export function useDocumentQuestionArrival(waiting: boolean): void {
     const params = new URLSearchParams(token)
     for (const key of ARRIVAL_PARAMS) params.delete(key)
     const query = params.toString()
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
   }, [waiting, searchParams, pathname, router])
 }

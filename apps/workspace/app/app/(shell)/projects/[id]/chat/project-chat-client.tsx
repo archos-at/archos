@@ -16,6 +16,7 @@ import { isUuid } from '@/lib/ids'
 import { useCitationPeek } from '@/features/documents/hooks/use-citation-peek'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { REVIEW_PARAM, showDocumentBeside } from '@/features/documents/lib/open-review'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 export interface ProjectChatClientProps {
   projectId: string
@@ -63,7 +64,7 @@ const ProjectChatContent = ({
       const params = new URLSearchParams(searchParams?.toString() ?? '')
       params.delete('new')
       const query = params.toString()
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+      settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
     }
   }, [searchParams, pathname, router, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(sessionUserId), startNewChat)
@@ -145,7 +146,7 @@ const ProjectChatContent = ({
         const params = new URLSearchParams(searchParams?.toString() ?? '')
         params.delete('run')
         params.set('session', body.conversationId)
-        router.replace(`${pathname}?${params.toString()}${window.location.hash}`, { scroll: false })
+        settleAddress(() => router.replace(`${pathname}?${params.toString()}${window.location.hash}`, { scroll: false }))
       })
       .catch(() => undefined)
     return () => {
@@ -200,7 +201,7 @@ const ProjectChatContent = ({
       params.delete('doc')
       params.delete('file')
       const query = params.toString()
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+      settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
     }
   }, [askPrefill, docPrefill, filePrefill, reviewDoc, searchParams, pathname, router, setComposerPrefill])
 

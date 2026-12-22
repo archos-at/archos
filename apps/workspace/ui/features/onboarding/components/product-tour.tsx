@@ -35,6 +35,7 @@ import {
   type TourId,
 } from '@/lib/onboarding/product-tour'
 import type { JSX } from 'react'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 const ARRIVAL_TIMEOUT_MS = 5000
 const ARRIVAL_POLL_MS = 100
@@ -118,7 +119,7 @@ function ProductTourRunner({
     }
     const requested = requestedTour(window.location.search)
     const handover = requested !== null && requested === here
-    if (requested) router.replace(withoutTourRequest(pathname, window.location.search), { scroll: false })
+    if (requested) settleAddress(() => router.replace(withoutTourRequest(pathname, window.location.search), { scroll: false }))
     const tour = handover ? requested : autoStart ? here : null
     if (!tour || (!handover && startedRef.current.has(tour))) return
     return waitForArrival(tour, () => startHere(tour, handover))

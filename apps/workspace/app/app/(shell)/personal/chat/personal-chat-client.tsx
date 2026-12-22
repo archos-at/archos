@@ -9,6 +9,7 @@ import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { linkedSession } from '@/features/chat/stores/server-sides'
 import { useDocumentQuestionArrival } from '@/features/documents/hooks/use-document-question-arrival'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 interface PersonalChatClientProps {
   canCollaborate: boolean
@@ -48,7 +49,7 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
     params.delete('new')
     params.delete('session')
     const query = params.toString()
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    settleAddress(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }))
   }, [pathname, router, searchParams, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(userId), startNewChat)
   useDocumentQuestionArrival(Boolean(newParam))
