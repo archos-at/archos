@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def checker():
-    sys.path.insert(0, str(ROOT / "scripts"))
+    sys.path.insert(0, str(ROOT / "ci" / "checks"))
     spec = importlib.util.spec_from_file_location(
-        "check_spec_env_writes", ROOT / "scripts" / "check_spec_env_writes.py"
+        "check_spec_env_writes", ROOT / "ci" / "checks" / "check_spec_env_writes.py"
     )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None

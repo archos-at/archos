@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Derive every live project's building class again from the released setup records, once, and exit
- * (`bff/project-intake/rederive.ts`, `docs/design/international/rollover-to-prod.md`, „Existing projects").
+ * (`bff/project-intake/rederive.ts`).
  *
  * Run after a country's setup records are published, from the frontend image:
  *

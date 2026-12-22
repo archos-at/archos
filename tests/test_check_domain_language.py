@@ -14,7 +14,7 @@ GERMAN = {"prose_words": ["vorschlag", "aufgabe"], "stems": ["fassung", "pruef"]
 @pytest.fixture(scope="module")
 def checker():
     spec = importlib.util.spec_from_file_location(
-        "check_domain_language", ROOT / "scripts" / "check_domain_language.py"
+        "check_domain_language", ROOT / "ci" / "checks" / "check_domain_language.py"
     )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None

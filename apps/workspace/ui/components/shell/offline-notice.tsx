@@ -15,22 +15,21 @@ function leavesThePage(event: MouseEvent): boolean {
   return to.origin === here.origin && (to.pathname !== here.pathname || to.search !== here.search)
 }
 
-/** Without a connection the browser puts its error page where the open page was. */
-function useHoldsLinks(held: boolean): void {
+function useKeepsOpenPageOnLinkClick(offline: boolean): void {
   useEffect(() => {
-    if (!held) return
+    if (!offline) return
     const hold = (event: MouseEvent): void => {
       if (leavesThePage(event)) event.preventDefault()
     }
     document.addEventListener('click', hold, { capture: true })
     return () => document.removeEventListener('click', hold, { capture: true })
-  }, [held])
+  }, [offline])
 }
 
 export function OfflineNotice(): JSX.Element {
   const online = useOnline()
   const t = useTranslations(navCopy)
-  useHoldsLinks(!online)
+  useKeepsOpenPageOnLinkClick(!online)
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex justify-center px-4">
       {!online && (

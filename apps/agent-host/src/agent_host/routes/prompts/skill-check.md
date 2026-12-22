@@ -33,7 +33,7 @@ Check skills against Anthropic guidelines and the agentskills specification. Thi
 
 # Free Tier Validation Rules
 
-> Worked valid/invalid examples for every check below are in [references/examples.md](references/examples.md). The rules are here; the examples are one file away to keep this file scannable.
+> Worked valid/invalid examples for every check below are in references/examples.md. The rules are here; the examples are one file away to keep this file scannable.
 
 Apply these checks in order. Each subsection defines patterns to match and issues to flag.
 
