@@ -1248,6 +1248,10 @@
     "de": "Ein neuer Chat öffnet sich jetzt mit Begrüßung und Eingabefeld gemeinsam in der Bildschirmmitte, statt dass die Begrüßung weit oben schwebt und das Eingabefeld am unteren Rand fixiert ist. Sobald Sie etwas fragen, wandert das Eingabefeld wieder nach unten und die Antwort nimmt die volle Höhe ein."
   },
   {
+    "en": "A new chat stays under „Letzte Chats“ when you open another one right after asking.",
+    "de": "Ein neuer Chat bleibt unter „Letzte Chats“, wenn Sie direkt nach Ihrer Frage einen anderen öffnen."
+  },
+  {
     "en": "A new chat's provisional title in „Letzte Chats“ no longer stays grey after a failed answer or a reload, and a name you give a chat while ARCHOS is naming it is kept.",
     "de": "Der vorläufige Titel eines neuen Chats wird in „Letzte Chats“ nach einer fehlgeschlagenen Antwort oder einem Neuladen nicht mehr grau angezeigt, und ein von Ihnen vergebener Name bleibt erhalten, wenn ARCHOS den Chat gerade benennt."
   },
@@ -4972,6 +4976,10 @@
     "de": "In der Listenansicht werden Ordner als Zeilen in der Dateitabelle unter denselben Spaltenüberschriften angezeigt, und alle Zeilen sind gleich hoch. Datumsangaben stehen links."
   },
   {
+    "en": "In the project menu, the Tab key now reaches the settings of the selected project, and small grey and red text is easier to read.",
+    "de": "Im Projektmenü erreichen Sie mit der Tab-Taste nun die Einstellungen des ausgewählten Projekts, und kleine graue sowie rote Schrift ist besser lesbar."
+  },
+  {
     "en": "In the quarantine you can now filter held files by what was found, select several or all shown files (up to 50 at a time), and allow, delete or check them again with the current rules in one step.",
     "de": "In der Quarantäne können Sie zurückgehaltene Dateien jetzt nach den gefundenen Inhalten filtern, mehrere oder alle angezeigten Dateien (bis zu 50 auf einmal) auswählen und sie mit einem Schritt freigeben, löschen oder mit den aktuellen Regeln erneut prüfen."
   },
@@ -6862,6 +6870,10 @@
   {
     "en": "Text in a source document can now be selected and copied, and on request a selection becomes a ready citation with document and page, in the same form as citations from answers.",
     "de": "Im Quellendokument lässt sich Text jetzt markieren und kopieren, und auf Wunsch wird eine Markierung zum fertigen Zitat mit Dokument und Seite, in derselben Form wie die Zitate aus der Antwort."
+  },
+  {
+    "en": "Text you type while a chat is still opening is kept from the first letter, and so is the next question you write while the last one is being sent.",
+    "de": "Text, den Sie eingeben, während ein Chat noch geöffnet wird, wird ab dem ersten Buchstaben gespeichert. Auch die nächste Frage, die Sie schreiben, während die vorherige gesendet wird, bleibt erhalten."
   },
   {
     "en": "Text, Markdown and CSV files can now be read directly in Piloti. A Markdown checklist appears as a checklist and a CSV file as a table, including semicolon-separated exports from a German Excel.",
@@ -9238,6 +9250,10 @@
   {
     "en": "When the chat asks you a question and you answer it the moment it appears, your answer is no longer turned away.",
     "de": "Wenn der Chat Ihnen eine Frage stellt und Sie antworten, sobald sie erscheint, wird Ihre Antwort nicht mehr zurückgewiesen."
+  },
+  {
+    "en": "When the chat you typed for does not open, your text stays in view: you can copy it, and it goes in once you open that chat.",
+    "de": "Wenn der Chat, für den Sie geschrieben haben, nicht geöffnet wird, bleibt Ihr Text sichtbar: Sie können ihn kopieren, und sobald Sie den Chat öffnen, wird er eingefügt."
   },
   {
     "en": "When the confidence check cannot run, the chip says so instead of showing a level.",
