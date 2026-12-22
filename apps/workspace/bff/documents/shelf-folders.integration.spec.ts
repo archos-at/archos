@@ -10,8 +10,7 @@
  * project and the Archiv the same row. It runs under `task db:test:rls`, through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/shelf-folders.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/shelf-folders.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'

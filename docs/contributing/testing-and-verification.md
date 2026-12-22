@@ -108,11 +108,12 @@ test, do not drop the flag.
 **The UI suite runs on `bun test` (`apps/workspace/bunfig.toml`), in four
 timed shards, locally as in CI.** `--parallel` gives each spec file a fresh
 global object and module registry, so specs do not share globals, modules or
-mocks, but a worker process runs many files. Three things follow:
+mocks, but a worker process runs many files. What follows:
 
-- An object the runtime itself made (a `Buffer` off a socket, a `URL`, a
-  `DOMException` raised by a built-in) is not an `instanceof` the file's own
-  class. Test by shape (`isAbort` in `upload-tracked-file.ts`).
+- Every case starts with the environment its file set up, on the real clock,
+  and with no answer an earlier case queued (`mockReturnValueOnce`) and did not
+  use: `config/test-runner/case-reset.ts`. Set what a case needs in the case or
+  in `beforeEach`.
 - `process.env` is shared by every spec a worker runs.
   `config/test-runner/polyfills.ts` puts it back to the worker's starting
   environment before each spec file, so a spec may set a variable without
@@ -125,6 +126,9 @@ mocks, but a worker process runs many files. Three things follow:
   so a spec may stub a DOM method or measured property without restoring it.
   The one stub it cannot undo is a member defined with `configurable: false`:
   the next file in that worker fails at load and names the member.
+- A spec whose literal date must stay in the future fails on that date. Find it
+  early with `SPEC_CLOCK_AHEAD_DAYS=1000 bun run test:specs ./<spec>`, which runs
+  the cases that far ahead, and derive the date from `Date.now()`.
 - A worker's memory grows with every file it runs, and Bun has no setting that
   replaces a worker past a limit (Vitest's `vmMemoryLimit`). The whole suite on
   three workers lost four of them to a 15 GB machine's memory (2026-11-26); a

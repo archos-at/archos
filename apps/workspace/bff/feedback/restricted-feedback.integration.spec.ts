@@ -6,8 +6,7 @@
  * database's one rule of each vote (ADR-0093, ADR-0087, ADR-0088), against a
  * REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/feedback/restricted-feedback.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/feedback/restricted-feedback.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -365,7 +364,7 @@ describe.skipIf(!url)('answer feedback from a restricted conversation, against P
     const before = await marksIn(RESTRICTED_CHAT)
     const refusal = (attempt: Promise<unknown>) =>
       attempt.then(
-        () => 'went through',
+        () => 'went through: secure_table grants every write each time it runs, so repeat the REVOKE after the call in that migration',
         (error: { cause?: { message?: string }; message?: string }) => error.cause?.message ?? error.message
       )
     expect(

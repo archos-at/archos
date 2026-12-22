@@ -42,11 +42,9 @@ vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: vi.fn().mockResolvedValue({ role: 'project-editor' }),
 }))
 
-vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+)
 
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(async () => {

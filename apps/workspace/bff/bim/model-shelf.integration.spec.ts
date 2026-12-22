@@ -21,8 +21,7 @@
  * against the real migration chain, through the restricted runtime role, like
  * the rest of the BIM SQL suite (ADR-0041, `task db:test:rls`).
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/bim/model-shelf.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/bim/model-shelf.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'

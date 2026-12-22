@@ -28,7 +28,7 @@
  *   shiftsMoved    the largest moves of elements on screen before and after ({t, v, node, dy, dh})
  *   shiftsEdge     count and largest sources that ENTERED or LEFT the viewport. Their dy/dh are of
  *                  the visible part only, so an answer rising 1,400 px from below the fold reads as
- *                  `dy +228`: look at `reading` for how far things really went (gotchas.md)
+ *                  `dy +228`: look at `reading` for how far things really went
  *   reading        the reader's line: `firstProseMaxDelta` and `lastLineMaxDelta` (px, the largest
  *                  frame-to-frame jump of the answer's first prose block / of the last visible line
  *                  while on screen, the reader's own scrolling excluded), `worst` {t, which, delta},
@@ -63,8 +63,7 @@
  *
  * The page is development only, so this measures `next dev`: several times
  * the production cost, and the React dev build. Compare runs on the same
- * server (before against after), never a dev number with a production one
- * (docs/contributing/gotchas.md).
+ * server (before against after), never a dev number with a production one.
  *
  * Chromium comes from PLAYWRIGHT_BROWSERS_PATH (default /opt/pw-browsers) or
  * CHROMIUM_PATH; nothing here downloads a browser.

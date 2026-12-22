@@ -6,8 +6,7 @@
  * click finds the open job by its payload, and a `bff-job` run takes, saves,
  * fails and finishes only the row it holds (ADR-0150).
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/jobs-queue/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/jobs-queue/repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */
