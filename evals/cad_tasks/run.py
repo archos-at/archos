@@ -24,6 +24,7 @@ from check import in_words  # noqa: E402
 from check import meant  # noqa: E402
 from check import name_group  # noqa: E402
 from check import reference  # noqa: E402
+from check import retold_faults  # noqa: E402
 from check import title_faults  # noqa: E402
 from check import unlike  # noqa: E402
 
@@ -118,6 +119,7 @@ def by_agent(model: OpenModel, task: dict[str, Any], names: dict[str, Any], ask:
     if len(new) != 1:
         return [*found, f"{len(new)} new previews instead of one"]
     found += title_faults(task, elements, names, new[0]["title"])
+    found += retold_faults(task, elements, names, done.stdout)
     return found + judged(task, elements, names, new[0], done.stdout)
 
 

@@ -16,6 +16,7 @@ from check import matched  # noqa: E402
 from check import meant  # noqa: E402
 from check import name_group  # noqa: E402
 from check import reference  # noqa: E402
+from check import retold_faults  # noqa: E402
 from check import title_faults  # noqa: E402
 from check import unlike  # noqa: E402
 from check import value_of  # noqa: E402
@@ -171,3 +172,10 @@ def test_the_title_is_in_the_language_of_the_question():
     count = len(meant(task, ELEMENTS, NAMES))
     assert title_faults(task, ELEMENTS, NAMES, f"{count} exterior walls get {NAMES['composite']}") == []
     assert title_faults(task, ELEMENTS, NAMES, f"{count} Außenwände erhalten {NAMES['composite']}")
+
+
+def test_the_answer_leaves_the_numbers_to_the_card():
+    task = BY_ID["exterior_walls_composite"]
+    count = len(meant(task, ELEMENTS, NAMES))
+    assert retold_faults(task, ELEMENTS, NAMES, f"{count} von 17 Außenwänden bekommen den Aufbau.")
+    assert retold_faults(task, ELEMENTS, NAMES, "Lift und Attika bleiben, sie haben keinen Aufbau.") == []

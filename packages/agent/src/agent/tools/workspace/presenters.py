@@ -57,7 +57,8 @@ _PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal
 
 _PROPOSED_ON_CARD = (
     " The person already sees this proposal as a card and decides there. Do not prepare or check it again: "
-    "if nothing else was asked, finish now with one sentence that says what the card proposes."
+    "if nothing else was asked, finish now with one sentence that says what was left out and why, or what there is to "
+    "decide; with neither, only that it is ready. No count in it: the numbers stand on the card."
 )
 
 

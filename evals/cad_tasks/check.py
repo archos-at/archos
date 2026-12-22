@@ -210,6 +210,14 @@ def title_faults(task: Task, elements: Iterable[Element], names: Names, title: s
     return found + [f"the title {title!r} is not in the language of the question"] if foreign else found
 
 
+def retold_faults(task: Task, elements: Iterable[Element], names: Names, answer: str) -> list[str]:
+    elements = list(elements)
+    if not unlike(task, elements, names):
+        return []
+    count = len(meant(task, elements, names))
+    return [f"retells the {count} of the card"] if re.search(rf"(?<![\w.-]){count}(?![\w-]|\.\w)", answer) else []
+
+
 def answer_faults(task: Task, elements: Iterable[Element], names: Names, answer: str) -> list[str]:
     """What is wrong with the words of the answer, which stand beside a picture of the elements."""
     said = answer.strip()
