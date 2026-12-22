@@ -15,6 +15,7 @@ const QUESTIONS: SetupProgress = {
   total: 5,
   openQuestions: 3,
   documents: { read: 23, total: 23 },
+  activity: null,
 }
 
 const publish = (projectId: string, progress: SetupProgress | null) =>
@@ -80,6 +81,23 @@ describe('SetupRailEntry', () => {
     expect(entry).toHaveTextContent('4 of 5')
     expect(entry).toHaveAttribute('href', '/app/projects/p1/chat?session=c1&setup=questions')
     expect(entry).toHaveAccessibleName('Continue the setup, step 4 of 5: Questions')
+  })
+})
+
+describe('what the setup does without the person', () => {
+  it.each<[string, Partial<SetupProgress>, string]>([
+    ['files on their way', { step: 'reading', activity: 'uploading' }, 'Uploading …'],
+    ['a running reading, with the documents it has read', { step: 'reading', activity: 'analyzing', documents: { read: 9, total: 23 } }, 'Analyzing …9 of 23'],
+    ['a finished one, with what it left open', { activity: 'ready' }, 'Analysis finished3 open'],
+    ['a finished one that left nothing open', { step: 'profile', activity: 'ready', openQuestions: 0 }, 'Analysis finished'],
+    ['an interrupted one', { step: 'reading', activity: 'failed' }, 'Analysis interrupted'],
+  ])('the sidebar says %s', (_, progress, text) => {
+    publish('p1', { ...QUESTIONS, ...progress })
+    render(<SetupRailEntry projectId="p1" />)
+    const entry = screen.getByTestId('setup-rail-entry')
+    expect(entry.textContent).toBe(text)
+    expect(entry).toHaveAccessibleName(/^Open the setup: /)
+    expect(entry).toHaveAttribute('href', `/app/projects/p1/chat?session=c1&setup=${progress.step ?? 'questions'}`)
   })
 })
 

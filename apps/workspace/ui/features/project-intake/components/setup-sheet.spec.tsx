@@ -1,15 +1,18 @@
 import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { INTAKE_COMPLETED, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
 import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import type { IntakeSetupSessionProps } from './intake-setup'
+import { INTAKE_POLL_MS } from '../hooks/use-intake'
 import { ProjectSetupSheet } from './setup-sheet'
 
 const address = vi.hoisted(() => ({ search: '', replace: vi.fn() }))
 
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: address.replace, push: vi.fn() }),
   usePathname: () => '/app/projects/p1/files',
@@ -88,11 +91,19 @@ describe('ProjectSetupSheet', () => {
   })
 
   it('writes the kept step into an address that only asks to resume', async () => {
+    client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'filing' })
+    address.search = 'setup=resume'
+    mount()
+    await screen.findByTestId('setup-session')
+    expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files?setup=filing', { scroll: false })
+  })
+
+  it('leads past a reading that finished while the setup was closed', async () => {
     client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'reading' })
     address.search = 'setup=resume'
     mount()
     await screen.findByTestId('setup-session')
-    expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files?setup=reading', { scroll: false })
+    expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files?setup=questions', { scroll: false })
   })
 
   it('keeps no step for a reader who may not decide', async () => {
@@ -153,5 +164,39 @@ describe('ProjectSetupSheet', () => {
     rerender(sheet())
     expect(await screen.findByTestId('setup-session')).toBeInTheDocument()
     expect(client.get).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a reading that ends in the background', () => {
+  beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => void vi.useRealTimers())
+
+  const readUntil = async (ended: IntakeView) => {
+    client.get.mockResolvedValueOnce({ ...INTAKE_READING, setupStep: 'reading' }).mockResolvedValue({ ...ended, setupStep: 'reading' })
+    mount()
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1?.activity).toBe('analyzing'))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(INTAKE_POLL_MS)))
+  }
+
+  it('says so once, and leaves the way to the open questions in the sidebar', async () => {
+    await readUntil(INTAKE_READY)
+    expect(useSetupProgressStore.getState().published.p1).toMatchObject({ activity: 'ready', step: 'questions' })
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(toast.success).toHaveBeenCalledWith(
+      'The documents of Haus am See are analyzed',
+      expect.objectContaining({ description: '4 questions are still open.' })
+    )
+  })
+
+  it('says that it was interrupted', async () => {
+    await readUntil({ ...INTAKE_READING, status: 'failed' })
+    expect(toast.warning).toHaveBeenCalledTimes(1)
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('stays quiet while the setup is open and shows it itself', async () => {
+    address.search = 'setup=reading'
+    await readUntil(INTAKE_READY)
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })

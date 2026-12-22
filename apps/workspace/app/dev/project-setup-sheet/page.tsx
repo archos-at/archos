@@ -2,7 +2,7 @@
 
 import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { use, useEffect, useMemo, useState } from 'react'
 import { AppSidebar } from '@/components/shell/app-sidebar'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -11,6 +11,7 @@ import { useChatStore } from '@/features/chat/store'
 import { ProjectSetupSheet } from '@/features/project-intake/components/setup-sheet'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
+import { INTAKE_READING, INTAKE_WAITING } from '../_fixtures/project-intake'
 import { QUESTIONS_READY } from '../_fixtures/project-setup-questions'
 import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { installInboxBadgeFake } from '../_fixtures/inbox-badge'
@@ -30,10 +31,24 @@ const PROJECTS = [
 const VIEW: IntakeView = { ...QUESTIONS_READY, projectId: PROJECT_ID, setupStep: 'questions' }
 const config: AppConfig = { authRequired: false, fileUpload: getFileUploadConfigFromEnv() }
 
-function fixtureClient(): ProjectIntakeClient {
+const READING_POLLS = 3
+
+/** `?scene=new`: a project just created. `?scene=reading`: a reading that ends after a few polls. */
+function sceneViews(scene: string | undefined): () => IntakeView {
+  if (scene === 'new') return () => ({ ...INTAKE_WAITING, projectId: PROJECT_ID })
+  if (scene !== 'reading') return () => VIEW
+  let polls = 0
+  return () => {
+    polls += 1
+    return { ...(polls > READING_POLLS ? QUESTIONS_READY : INTAKE_READING), projectId: PROJECT_ID, setupStep: 'reading' }
+  }
+}
+
+function fixtureClient(scene: string | undefined): ProjectIntakeClient {
+  const next = sceneViews(scene)
   const refused = (): Promise<never> => Promise.reject(new Error('the preview keeps the fixture'))
   return {
-    get: async () => VIEW,
+    get: async () => next(),
     start: refused,
     decide: refused,
     changeBuilding: refused,
@@ -42,8 +57,13 @@ function fixtureClient(): ProjectIntakeClient {
   }
 }
 
-export default function ProjectSetupSheetPreview(): JSX.Element {
-  const client = useMemo(fixtureClient, [])
+export default function ProjectSetupSheetPreview({
+  searchParams,
+}: {
+  searchParams: Promise<{ scene?: string }>
+}): JSX.Element {
+  const { scene } = use(searchParams)
+  const client = useMemo(() => fixtureClient(scene), [scene])
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const conversation = {

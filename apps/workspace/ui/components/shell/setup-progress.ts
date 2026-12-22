@@ -4,12 +4,16 @@ import { createContext, useContext } from 'react'
 import { create } from 'zustand'
 import { SETUP_STEPS, type SetupStep } from '@/lib/project-intake/types'
 
+/** What the setup does without the person: files on their way, a reading, or a reading that ended and was not looked at. */
+export type SetupActivity = 'uploading' | 'analyzing' | 'ready' | 'failed'
+
 export interface SetupProgress {
   step: SetupStep
   position: number
   total: number
   openQuestions: number
   documents: { read: number; total: number } | null
+  activity: SetupActivity | null
 }
 
 /** Every project of the shell whose setup is unfinished, with the step it was left on; null before the first step. */
@@ -41,6 +45,7 @@ export function setupStepProgress(step: SetupStep): SetupProgress {
     total: SETUP_STEPS.length,
     openQuestions: 0,
     documents: null,
+    activity: null,
   }
 }
 

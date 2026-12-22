@@ -12,6 +12,7 @@ import type { BuildingRequestOperation, IntakeDecision, IntakeView } from '@/lib
 
 export const INTAKE_POLL_MS = 5000
 export const INTAKE_WATCH_MS = 3 * 60 * 1000
+export const INTAKE_AWAIT_MS = 30 * 60 * 1000
 
 export interface UseIntakeOptions {
   projectId: string
@@ -29,6 +30,8 @@ export interface UseIntake {
   complete: () => Promise<boolean>
   refresh: () => Promise<void>
   watch: () => void
+  awaiting: boolean
+  awaitReading: () => void
 }
 
 export function useIntake({ projectId, initial, client }: UseIntakeOptions): UseIntake {
@@ -38,6 +41,7 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
   const [busy, setBusy] = useState(false)
   const [stale, setStale] = useState(false)
   const [watchUntil, setWatchUntil] = useState(0)
+  const [awaitUntil, setAwaitUntil] = useState(0)
   const [now, setNow] = useState(() => Date.now())
 
   const refresh = useCallback(async () => {
@@ -49,7 +53,8 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
     }
   }, [projectId])
 
-  const polling = view.status === 'reading' || now < watchUntil
+  const awaiting = view.status === 'waiting' && now < awaitUntil
+  const polling = view.status === 'reading' || awaiting || now < watchUntil
   useEffect(() => {
     if (!polling) return
     const timer = setInterval(() => {
@@ -115,5 +120,11 @@ export function useIntake({ projectId, initial, client }: UseIntakeOptions): Use
     setWatchUntil(at + INTAKE_WATCH_MS)
   }, [])
 
-  return { view, busy, stale, decide, changeBuilding, reread, complete, refresh, watch }
+  const awaitReading = useCallback(() => {
+    const at = Date.now()
+    setNow(at)
+    setAwaitUntil(at + INTAKE_AWAIT_MS)
+  }, [])
+
+  return { view, busy, stale, decide, changeBuilding, reread, complete, refresh, watch, awaiting, awaitReading }
 }

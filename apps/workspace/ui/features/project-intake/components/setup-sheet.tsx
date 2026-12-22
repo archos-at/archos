@@ -3,6 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { toast } from 'sonner'
 import { LoadError } from '@/components/ui/load-error'
 import { PageSheet } from '@/components/ui/page-sheet'
 import { useTranslations } from '@/i18n'
@@ -14,9 +15,12 @@ import {
 } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useIntake } from '../hooks/use-intake'
-import { SETUP_DROP_PARAM, SETUP_PARAM, withoutSetup } from '@/components/shell/setup-address'
+import { SETUP_DROP_PARAM, SETUP_PARAM, setupHref, withoutSetup } from '@/components/shell/setup-address'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
-import { setupProgressOf } from '../lib/setup-sheet'
+import { useDocumentsStore } from '@/features/documents/store'
+import { withArrivedFiles } from '../lib/arrived-files'
+import { questionRound } from '../lib/question-round'
+import { documentsAwaitReading, setupProgressOf, setupWorkOf, stepAfterReading, type SetupWork } from '../lib/setup-sheet'
 import { IntakeSetupSession, NoIntakeSetup } from './intake-setup'
 import { resumeSetupStep } from './intake-setup-view'
 import { isSetupStepId, type SetupStepId } from './steps/types'
@@ -181,7 +185,11 @@ function SetupSession({
   onClose: () => void
 }): JSX.Element {
   const intake = useIntake({ projectId, initial, client: api })
-  const { view, refresh } = intake
+  const { refresh, watch, awaiting, awaitReading } = intake
+  const trackedFiles = useDocumentsStore((state) => state.trackedFiles)
+  const files = useMemo(() => trackedFiles.filter((file) => file.collectionName === collectionName), [trackedFiles, collectionName])
+  const uploading = files.some((file) => file.status === 'uploading')
+  const view = useMemo(() => withArrivedFiles(intake.view, files), [intake.view, files])
   const router = useRouter()
   const pathname = usePathname() ?? ''
   const searchParams = useSearchParams()
@@ -202,12 +210,13 @@ function SetupSession({
     [api, canSave, projectId]
   )
 
+  const resumed = resumeSetupStep({ ...view, setupStep: step })
   useEffect(() => {
     if (!open || isSetupStepId(asked)) return
     const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.set(SETUP_PARAM, step)
+    params.set(SETUP_PARAM, resumed)
     router.replace(`${pathname}?${params.toString()}`, { scroll: false })
-  }, [asked, open, pathname, router, searchParams, step])
+  }, [asked, open, pathname, resumed, router, searchParams])
 
   const wasOpen = useRef(open)
   useEffect(() => {
@@ -215,7 +224,20 @@ function SetupSession({
     wasOpen.current = open
   }, [open, refresh])
 
-  const progress = useMemo(() => setupProgressOf(view, step), [view, step])
+  const wasUploading = useRef(uploading)
+  useEffect(() => {
+    if (wasUploading.current && !uploading) watch()
+    wasUploading.current = uploading
+  }, [uploading, watch])
+  const arrived = documentsAwaitReading(view)
+  useEffect(() => {
+    if (arrived) awaitReading()
+  }, [arrived, awaitReading])
+
+  const work = setupWorkOf(view, { uploading, awaiting })
+  useReadingEndedToast({ view, work, open, projectId, projectName })
+
+  const progress = useMemo(() => setupProgressOf(view, step, work), [view, step, work])
   const publish = useSetupProgressStore((state) => state.publish)
   useEffect(() => {
     publish(projectId, progress)
@@ -236,4 +258,40 @@ function SetupSession({
       />
     </SetupSheetFrame>
   )
+}
+
+function useReadingEndedToast({
+  view,
+  work,
+  open,
+  projectId,
+  projectName,
+}: {
+  view: IntakeView
+  work: SetupWork | null
+  open: boolean
+  projectId: string
+  projectName: string
+}): void {
+  const tShell = useTranslations(intakeShellCopy)
+  const router = useRouter()
+  const before = useRef(work)
+  useEffect(() => {
+    const ended = before.current === 'analyzing' && work === null
+    before.current = work
+    if (!ended || open || (view.status !== 'ready' && view.status !== 'failed')) return
+    const failed = view.status === 'failed'
+    const step = failed ? 'reading' : stepAfterReading(view)
+    const count = questionRound(view).openIds.length
+    const options = {
+      id: `setup-reading-${projectId}`,
+      description: failed ? tShell('ended.failedNote') : count > 0 ? tShell('ended.questions', { count }) : tShell('ended.noQuestions'),
+      action: {
+        label: tShell('ended.open'),
+        onClick: () => router.push(setupHref(projectId, window.location.pathname, window.location.search, step), { scroll: false }),
+      },
+    }
+    if (failed) toast.warning(tShell('ended.failed', { project: projectName }), options)
+    else toast.success(tShell('ended.ready', { project: projectName }), options)
+  }, [open, projectId, projectName, router, tShell, view, work])
 }

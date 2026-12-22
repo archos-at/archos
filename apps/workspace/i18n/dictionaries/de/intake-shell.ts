@@ -36,6 +36,21 @@ export const intakeShell: typeof en.intakeShell = {
     position: '{current} von {total}',
     aria: 'Einrichtung fortsetzen, Schritt {current} von {total}: {step}',
     ariaResume: 'Einrichtung fortsetzen',
+    ariaActivity: 'Einrichtung öffnen: {status}',
+  },
+  activity: {
+    uploading: 'Wird hochgeladen …',
+    analyzing: 'Wird ausgewertet …',
+    ready: 'Auswertung fertig',
+    failed: 'Auswertung unterbrochen',
+  },
+  ended: {
+    ready: 'Die Unterlagen von {project} sind ausgewertet',
+    questions: '{count, plural, one {# Rückfrage ist} other {# Rückfragen sind}} noch offen.',
+    noQuestions: 'Keine Rückfragen offen. Der Steckbrief kann geprüft werden.',
+    failed: 'Die Auswertung von {project} wurde unterbrochen',
+    failedNote: 'Was bis dahin gefunden wurde, bleibt.',
+    open: 'Fortsetzen',
   },
   resume: {
     paused: 'Einrichtung: {step}',

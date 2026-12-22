@@ -75,4 +75,5 @@ export const intakeReadingStep = {
   toFiling: 'Go to filing',
   withoutDocuments: 'Continue without documents',
   next: 'On to the questions',
+  inBackground: 'Continue in the background',
 }

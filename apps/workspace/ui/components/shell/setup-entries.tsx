@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { ArrowRight, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
+import { Spinner } from '@/components/ui/spinner'
 import { useTranslations, type Translator } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { cn } from '@/lib/utils'
@@ -18,6 +19,24 @@ function useResumeHref({ projectId, progress }: ShownSetup): string {
   return setupHref(projectId, pathname, searchParams?.toString() ?? null, progress?.step ?? SETUP_RESUME)
 }
 
+const isWorking = (progress: SetupProgress | null): boolean =>
+  progress?.activity === 'uploading' || progress?.activity === 'analyzing'
+
+function railPosition(progress: SetupProgress, tShell: Translator): string | null {
+  const { activity, documents, openQuestions } = progress
+  if (activity === 'analyzing') return documents ? tShell('entry.position', { current: documents.read, total: documents.total }) : null
+  if (activity === 'ready') return openQuestions > 0 ? tShell('notes.open', { count: openQuestions }) : null
+  if (activity) return null
+  return tShell('entry.position', { current: progress.position, total: progress.total })
+}
+
+function railShare(progress: SetupProgress): number {
+  const { activity, documents } = progress
+  if (activity === 'ready') return 100
+  const { read, total } = activity === 'analyzing' && documents ? documents : { read: progress.position, total: progress.total }
+  return Math.round((read / total) * 100)
+}
+
 export function SetupRailEntry({ projectId }: { projectId: string | null }): JSX.Element | null {
   const shown = useShownSetup(projectId)
   if (shown === null) return null
@@ -28,20 +47,26 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const href = useResumeHref(shown)
   const { progress } = shown
+  const activity = progress?.activity ?? null
+  const position = progress && railPosition(progress, tShell)
+  const label = activity ? tShell(`activity.${activity}`) : tShell('entry.label')
   return (
     <Link
       href={href}
       scroll={false}
       data-slot="setup-rail-entry"
       data-testid="setup-rail-entry"
+      data-activity={activity ?? undefined}
       aria-label={
-        progress
-          ? tShell('entry.aria', {
-              current: progress.position,
-              total: progress.total,
-              step: tShell(`steps.${progress.step}`),
-            })
-          : tShell('entry.ariaResume')
+        activity
+          ? tShell('entry.ariaActivity', { status: position ? `${label}, ${position}` : label })
+          : progress
+            ? tShell('entry.aria', {
+                current: progress.position,
+                total: progress.total,
+                step: tShell(`steps.${progress.step}`),
+              })
+            : tShell('entry.ariaResume')
       }
       className={cn(
         'hover:bg-hover touch-target mt-3 flex shrink-0 flex-col justify-center gap-1.5 rounded-control px-3 py-2 text-[13px]',
@@ -50,17 +75,17 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
     >
       <span className="flex items-center justify-between gap-2">
         <span className="text-foreground flex min-w-0 items-center gap-2 font-medium">
-          <Sparkles className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{tShell('entry.label')}</span>
+          {isWorking(progress) ? (
+            <Spinner size="xs" className="text-muted-foreground shrink-0" aria-hidden />
+          ) : (
+            <Sparkles className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+          )}
+          <span className="truncate">{label}</span>
         </span>
-        {progress && (
-          <span className="text-muted-foreground shrink-0 tabular-nums">
-            {tShell('entry.position', { current: progress.position, total: progress.total })}
-          </span>
-        )}
+        {position && <span className="text-muted-foreground shrink-0 tabular-nums">{position}</span>}
       </span>
       <Progress
-        value={progress ? Math.round((progress.position / progress.total) * 100) : 0}
+        value={progress ? railShare(progress) : 0}
         aria-hidden
         className="bg-border h-0.5"
       />
@@ -97,7 +122,10 @@ function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
     >
       <div className="min-w-0 flex-1">
         <p className="text-foreground truncate text-sm font-medium">
-          {progress ? tShell('resume.paused', { step: tShell(`steps.${progress.step}`) }) : tShell('resume.open')}
+          {progress?.activity
+            ? tShell(`activity.${progress.activity}`)
+            : progress
+              ? tShell('resume.paused', { step: tShell(`steps.${progress.step}`) }) : tShell('resume.open')}
         </p>
         <p className="text-muted-foreground text-pretty text-[13px]">
           {progress ? setupResumeDetails(progress, tShell).join(' · ') : tShell('resume.openNote')}

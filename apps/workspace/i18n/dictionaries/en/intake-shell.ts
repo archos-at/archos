@@ -34,6 +34,21 @@ export const intakeShell = {
     position: '{current} of {total}',
     aria: 'Continue the setup, step {current} of {total}: {step}',
     ariaResume: 'Continue the setup',
+    ariaActivity: 'Open the setup: {status}',
+  },
+  activity: {
+    uploading: 'Uploading …',
+    analyzing: 'Analyzing …',
+    ready: 'Analysis finished',
+    failed: 'Analysis interrupted',
+  },
+  ended: {
+    ready: 'The documents of {project} are analyzed',
+    questions: '{count, plural, one {# question is} other {# questions are}} still open.',
+    noQuestions: 'No questions are open. The profile is ready to check.',
+    failed: 'The analysis of {project} was interrupted',
+    failedNote: 'What was found until then stays.',
+    open: 'Continue',
   },
   resume: {
     paused: 'Setup: {step}',

@@ -29,7 +29,7 @@ describe('the setup in the address', () => {
 })
 
 describe('useSetupProgressStore', () => {
-  const progress: SetupProgress = { step: 'questions', position: 4, total: 5, openQuestions: 3, documents: null }
+  const progress: SetupProgress = { step: 'questions', position: 4, total: 5, openQuestions: 3, documents: null, activity: null }
 
   beforeEach(() => useSetupProgressStore.setState({ published: {} }))
 

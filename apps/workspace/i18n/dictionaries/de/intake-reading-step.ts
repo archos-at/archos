@@ -77,4 +77,5 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
   toFiling: 'Zur Ablage',
   withoutDocuments: 'Ohne Unterlagen weiter',
   next: 'Weiter zu den Rückfragen',
+  inBackground: 'Im Hintergrund weiter',
 }

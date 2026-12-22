@@ -132,6 +132,22 @@ describe('ReadingStep', () => {
       expect(screen.queryByTestId('reading-unread')).toBeNull()
     })
 
+    it.each([['reading', READING_RUNNING], ['about to read', READING_QUEUED]])('goes on in the background while it is %s', async (_, view) => {
+      const onLeave = vi.fn()
+      setup(view, { onLeave })
+      await userEvent.click(footer().getByRole('button', { name: 'Continue in the background' }))
+      expect(onLeave).toHaveBeenCalledTimes(1)
+      expect(onNext).not.toHaveBeenCalled()
+    })
+
+    it('leads on to the questions once it has finished', async () => {
+      const onLeave = vi.fn()
+      setup(READING_READY, { onLeave })
+      await userEvent.click(footer().getByRole('button', { name: 'On to the questions' }))
+      expect(onNext).toHaveBeenCalledTimes(1)
+      expect(onLeave).not.toHaveBeenCalled()
+    })
+
     it('looks for the site while no Bundesland is known', () => {
       setup(READING_SITE_SEARCHING)
       expect(milestone('site')).toHaveTextContent('Looking for the site')

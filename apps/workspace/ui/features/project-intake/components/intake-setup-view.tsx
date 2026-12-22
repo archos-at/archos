@@ -28,6 +28,7 @@ import { ProjectStep } from './steps/project-step'
 import type { ParticipantsClient } from '@/lib/projects/participants-client'
 import { QuestionsStep } from './steps/questions-step'
 import { questionRound } from '../lib/question-round'
+import { stepAfterReading } from '../lib/setup-sheet'
 import { ReadingStep } from './steps/reading-step'
 import {
   SETUP_STEP_IDS,
@@ -73,15 +74,15 @@ function hasFoundNothing(view: IntakeView): boolean {
 }
 
 export function resumeSetupStep(view: IntakeView): SetupStepId {
+  if (view.setupStep === 'reading' && view.status === 'ready') return stepAfterReading(view)
   return view.setupStep ?? defaultSetupStep(view)
 }
 
 export function defaultSetupStep(view: IntakeView): SetupStepId {
   if (view.status === 'completed') return 'profile'
-  if (hasNoDocuments(view)) return 'filing'
+  if (hasNoDocuments(view)) return 'project'
   if (view.status !== 'ready' && hasFoundNothing(view)) return 'reading'
-  if (questionRound(view).openIds.length > 0) return 'questions'
-  return 'profile'
+  return stepAfterReading(view)
 }
 
 export function setupStepSummaries(view: IntakeView, tShell: Translator): SetupStepSummary[] {
@@ -204,6 +205,7 @@ export function IntakeSetupView({
     onRefresh,
     onNext: next ? () => go(next) : undefined,
     onGoTo: go,
+    onLeave,
   }
 
   return (

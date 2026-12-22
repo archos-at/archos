@@ -160,7 +160,7 @@ describe('IntakeSetupView', () => {
 
   describe('which step it opens on', () => {
     it.each<[string, IntakeView, SetupStepId]>([
-      ['no documents yet', INTAKE_WAITING, 'filing'],
+      ['no documents yet: the project and its people first', INTAKE_WAITING, 'project'],
       ['a reading that has found something', INTAKE_READING, 'profile'],
       ['decisive questions open', INTAKE_READY, 'questions'],
       ['nothing left to ask', INTAKE_CLOSING, 'profile'],
@@ -189,7 +189,7 @@ describe('IntakeSetupView', () => {
 
     it('stays on its step while the reading changes the view underneath', () => {
       const { rerender } = setup(INTAKE_WAITING)
-      expect(shown()).toBe('filing')
+      expect(shown()).toBe('project')
       rerender(
         <IntakeSetupView
           view={INTAKE_READY}
@@ -206,7 +206,7 @@ describe('IntakeSetupView', () => {
           onRetry={onRetry}
         />
       )
-      expect(shown()).toBe('filing')
+      expect(shown()).toBe('project')
     })
   })
 
@@ -221,6 +221,12 @@ describe('IntakeSetupView', () => {
       at('?setup=resume')
       setup({ ...INTAKE_READY, setupStep: 'filing' })
       expect(shown()).toBe('filing')
+    })
+
+    it('resumes past a reading that has finished since', () => {
+      at('?setup=resume')
+      setup({ ...INTAKE_READY, setupStep: 'reading' })
+      expect(shown()).toBe('questions')
     })
 
     it('reports each step it shows, so the sheet can keep it, and closes through the caller', async () => {

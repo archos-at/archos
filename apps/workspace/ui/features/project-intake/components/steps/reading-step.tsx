@@ -51,11 +51,14 @@ export function ReadingStep({
   onReread,
   onNext,
   onGoTo,
+  onLeave,
 }: SetupStepProps): JSX.Element {
   const t = useTranslations(intakeReadingStepCopy)
   const [retrying, retry] = usePressed()
   const phase = readingPhase(view)
   const running = phase === 'reading' || phase === 'waitingWithDocuments'
+  const inBackground = running ? onLeave : undefined
+  const advance = inBackground ?? onNext
   const values = documentValues(view)
   const arrival = useArrivalOrder(values.map((value) => value.key))
   const shown = foundValues(view, arrival)
@@ -151,9 +154,9 @@ export function ReadingStep({
       ) : (
         <StepFooter
           primary={
-            onNext && (
-              <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={onNext} data-attr="intake-next">
-                {t('next')}
+            advance && (
+              <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={advance} data-attr={inBackground ? 'intake-background' : 'intake-next'}>
+                {inBackground ? t('inBackground') : t('next')}
                 <ArrowRight aria-hidden />
               </Button>
             )

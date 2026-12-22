@@ -21,6 +21,7 @@ export interface SetupStepProps {
   onRefresh?: () => Promise<void>
   onNext?: () => void
   onGoTo: (step: SetupStepId) => void
+  onLeave?: () => void
 }
 
 export interface SetupStepSummary {
