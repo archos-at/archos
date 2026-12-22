@@ -54,7 +54,7 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
   }
 
   const reader = { kind: 'member', userId: 'user_filed_Anna' } as const
-  const scanned = () => execute(sql`UPDATE documents SET status = 'completed' WHERE organization_id = ${ORG}`)
+  const scanned = () => execute(sql`UPDATE documents SET status = 'completed', screened_hash = content_hash WHERE organization_id = ${ORG}`)
   const current = (documentId: string) => ({ documentId, extractedAt: new Date(), newerVersion: null })
 
   beforeAll(async () => {
