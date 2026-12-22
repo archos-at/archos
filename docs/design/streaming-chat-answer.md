@@ -1039,8 +1039,8 @@ as it does on a desk.
 - **The anchor spacer counts the composer.** The list's bottom padding (the
   composer's height plus 1.5rem) is scroll room too, so a composer that shrinks
   after a send gives back what the spacer takes and nothing is clamped. The
-  spacer is fitted and kept until the next question or a thread swap
-  ([gotchas](../contributing/gotchas.md)).
+  spacer is fitted and kept until the next question or a thread swap:
+  released at the end of a stream, it would let the browser clamp the scroll.
 - **An observer at the end of the thread anchors every colleague's turn**,
   its question at the top, as the asker's is. At the end means following, or
   watching the last anchored turn with its end in view: anchoring stops
