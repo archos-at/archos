@@ -38717,7 +38717,7 @@
       "post": {
         "operationId": "cad-show",
         "summary": "Highlight or select elements in the person’s Archicad",
-        "description": "Shows the person what you mean, in their own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, `select` selects them, `clear` ends a highlight. Elements by GUID or IFC GlobalId. The model is not changed. Do it whenever your answer is about particular elements, instead of listing them.",
+        "description": "Shows the person what you mean, in their own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, `select` selects them, `clear` ends a highlight. Elements by GUID or IFC GlobalId. It stays in the window the person looks at, plan or 3D; name a `window` only when they ask for one. The model is not changed. Do it whenever your answer is about particular elements, instead of listing them.",
         "tags": [
           "bim"
         ],
@@ -38788,6 +38788,15 @@
                   "zoom": {
                     "default": true,
                     "type": "boolean"
+                  },
+                  "window": {
+                    "description": "Where to show them: `current` (default) the window the person looks at, `plan` the floor plan of their story, `3d` the 3D window.",
+                    "type": "string",
+                    "enum": [
+                      "current",
+                      "plan",
+                      "3d"
+                    ]
                   },
                   "projectKey": {
                     "description": "Which open model, when the project has several open.",

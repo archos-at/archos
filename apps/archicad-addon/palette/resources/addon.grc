@@ -11,11 +11,13 @@
 }
 
 'STR#' MENU_ENGLISH "Menu" {
-/* [  1] */ "{productName}^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [   ] */ "{productName}"
+/* [  1] */ "Show {productName}^E3^ES^EE^EI^ED^EL^EW^ET^EM"
 }
 
 'STR#' MENU_GERMAN "Menu" {
-/* [  1] */ "{productName}^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [   ] */ "{productName}"
+/* [  1] */ "{productName} anzeigen^E3^ES^EE^EI^ED^EL^EW^ET^EM"
 }
 
 'GDLG' PALETTE Palette | topCaption | close | grow 0 0 400 640 "{productName}" {

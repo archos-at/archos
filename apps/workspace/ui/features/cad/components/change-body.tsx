@@ -70,14 +70,19 @@ export interface ChangeBodyProps {
 export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyProps): JSX.Element {
   const t = useTranslations(cadCopy)
   const { status, changes } = change
-  const pictured =
-    status === 'refused' ? decisionOf(change).conflicts.length > 0 : status !== 'unknown'
+  const pictured = isPictured(change)
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
       <ChangeHeadline change={change} selection={selection} />
       <WaitingForPerson change={change} />
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
-      {pictured && <ChangePicture change={change} selection={selection} />}
+      {pictured && (
+        <ChangePicture
+          change={change}
+          selection={selection}
+          action={<ShowChange change={change} selection={selection} inSpace />}
+        />
+      )}
       {status === 'previewed' && (
         <BeforeApplying change={change} rows={selection?.kept ?? changes} />
       )}
@@ -95,6 +100,25 @@ function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Elem
       {change.waiting && <p className="text-sm text-pretty">{t(`change.waiting.${change.waiting}`)}</p>}
     </div>
   )
+}
+
+const isPictured = (change: ChangeOnCard): boolean =>
+  change.status === 'refused' ? decisionOf(change).conflicts.length > 0 : change.status !== 'unknown'
+
+function ShowChange({
+  change: { projectId, id, status, changes },
+  selection,
+  inSpace,
+}: Pick<ChangeBodyProps, 'change' | 'selection'> & { inSpace?: boolean }): JSX.Element {
+  const kept = selection?.kept ?? changes
+  const guids = useMemo(
+    () =>
+      guidsOf(
+        kept.filter((row) => row.type !== 'Layout' && (status !== 'applied' || row.action !== 'delete'))
+      ),
+    [kept, status]
+  )
+  return <ShowInModel projectId={projectId} changeId={id} guids={guids} inSpace={inSpace} />
 }
 
 function ChangeHeadline({
@@ -157,16 +181,10 @@ export function ChangeDetails({
 }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { id, projectId, status, changes, title, outcome } = change
-  const { leftOut, revertedBy, reason, alsoChanged, conflicts } = decisionOf(change)
+  const { leftOut, revertedBy, reason, alsoChanged, conflicts, plans } = decisionOf(change)
+  const planned = isPictured(change) && plans.length > 0
   const groups = useMemo(() => groupChanges(changes), [changes])
   const also = useMemo(() => groupChanges(alsoChanged), [alsoChanged])
-  const kept = selection?.kept ?? changes
-  const guids = useMemo(
-    () => guidsOf(kept.filter(
-          (row) => row.type !== 'Layout' && (status !== 'applied' || row.action !== 'delete')
-        )),
-    [kept, status]
-  )
   if (changes.length === 0) return null
   return (
     <Collapsible className="group/details flex min-w-0 flex-col">
@@ -205,7 +223,7 @@ export function ChangeDetails({
             selection={selection}
           />
           <LeftOutList leftOut={leftOut} />
-          <ShowInModel projectId={projectId} changeId={id} guids={guids} />
+          {!planned && <ShowChange change={change} selection={selection} />}
           <ChangeRows
             projectId={projectId}
             changeId={id}

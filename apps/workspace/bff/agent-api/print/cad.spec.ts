@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { cadChange, cadRead } from './cad'
+import { cadChange, cadRead, cadShow } from './cad'
 import { layOut } from './page'
 import { table } from './table'
 
@@ -23,6 +23,12 @@ function said(layout: Printed | null): string {
 const GUID = 'A1B2C3D4-0000-4000-8000-000000000001'
 
 describe('the open model print', () => {
+  it('says in which window the elements are shown, and that the person does not see them there', () => {
+    expect(said(cadShow({ shown: 3, notFound: [], window: '3d', zoomed: true }))).toContain('Shown in Archicad, in the 3D window: 3 elements.')
+    expect(said(cadShow({ shown: 0, notFound: [], window: 'plan', zoomed: false }))).toContain('does not see them there')
+    expect(said(cadShow({ shown: 1, notFound: [] }))).toContain('Shown in Archicad: 1 element.')
+  })
+
   it('names in the overview everything a change can name', () => {
     const text = said(
       cadRead({

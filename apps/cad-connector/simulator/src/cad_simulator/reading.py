@@ -126,6 +126,9 @@ def _column(column: dict) -> tuple[str, Callable[[Element], str]]:
     return prop.name, lambda one: properties.display_text(prop, prop.read(one))
 
 
+NO_LAYER = "00000000-0000-0000-0000-000000000000"
+
+
 def model_summary(archicad: Archicad, given: dict) -> dict:
     found = _listed(archicad, given)
     types, stories = Counter(one.kind for one in found), Counter(one.story for one in found)
@@ -139,7 +142,8 @@ def model_summary(archicad: Archicad, given: dict) -> dict:
         "byLayer": [
             {"attributeId": {"guid": attribute_guid("Layer", one)}, "name": LAYERS[one], "count": count}
             for one, count in layers.items()
-        ],
+        ]
+        + [{"attributeId": {"guid": NO_LAYER}, "count": 3}],
         "byRenovationStatus": [{"renovationStatus": "New", "count": len(found)}] if found else [],
     }
 

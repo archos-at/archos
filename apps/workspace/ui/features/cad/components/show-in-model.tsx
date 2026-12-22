@@ -11,10 +11,13 @@ export function ShowInModel({
   projectId,
   changeId,
   guids,
+  inSpace = false,
 }: {
   projectId: string
   changeId: string
   guids: readonly string[]
+  /** Opens the 3D window, where an element is seen whatever story the person has open. */
+  inSpace?: boolean
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { key, state, problem } = useShownStore()
@@ -37,7 +40,10 @@ export function ShowInModel({
       active={active}
       problem={failed ? (problem ?? 'internal') : null}
       note={active ? t(`shown.${state}`) : null}
-      onToggle={() => (active ? clear() : show({ key: all, guids }))}
+      onToggle={() =>
+        active ? clear() : show({ key: all, guids }, { zoom: true, window: inSpace ? '3d' : undefined })
+      }
+      label={inSpace ? t('shown.inSpace') : undefined}
       dataAttr="cad-change-show-all"
       state={mine ? state : 'rest'}
     />

@@ -167,7 +167,8 @@ export const cadOperations = [
     summary: 'Highlight or select elements in the person’s Archicad',
     description:
       'Shows the person what you mean, in their own Archicad: `highlight` paints groups of elements in a colour each and dims the ' +
-      'rest, `select` selects them, `clear` ends a highlight. Elements by GUID or IFC GlobalId. The model is not changed. Do it whenever ' +
+      'rest, `select` selects them, `clear` ends a highlight. Elements by GUID or IFC GlobalId. It stays in the window the person looks at, plan or 3D; name a `window` only when they ask for ' +
+      'one. The model is not changed. Do it whenever ' +
       'your answer is about particular elements, instead of listing them.',
     method: 'POST',
     path: '/api/projects/[id]/cad/show',

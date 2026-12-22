@@ -62,6 +62,17 @@ def test_a_preview_draws_its_elements_among_the_rest_of_their_story(open_office)
     assert [one["role"] for one in found["plan"]["shapes"]][-4:] == ["changed"] * 4
 
 
+def test_a_preview_tells_how_high_its_elements_stand_and_what_carries_them(open_office):
+    wall = outer_walls(open_office, 1)[0]
+    plan = open_office.workspace.result("rehearse", rebuilt(wall))["plan"]
+    drawn = {one["guid"]: one for one in plan["shapes"]}
+    assert (drawn[wall.guid]["base"], drawn[wall.guid]["height"]) == (0, wall.details["height"])
+    assert all("height" in one for one in plan["shapes"] if one["type"] != "Zone")
+    (below,) = plan["below"]
+    assert below["base"] == -3
+    assert len(below["outlines"][0]) == 4
+
+
 def test_the_rooms_of_the_plan_are_called_as_in_the_model(open_office):
     drawn = shapes(open_office.workspace.result("rehearse", rebuilt(outer_walls(open_office)[0])), "context")
     names = {guid: one.get("name") for guid, one in drawn.items() if one["type"] == "Zone"}

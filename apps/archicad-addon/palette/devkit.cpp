@@ -16,7 +16,7 @@ std::string utf8Text (const GS::UniString& text)
 
 GSErrCode registerMenu (short menu)
 {
-    return ACAPI_MenuItem_RegisterMenu (menu, 0, MenuCode_Palettes, MenuFlag_Default);
+    return ACAPI_MenuItem_RegisterMenu (menu, 0, MenuCode_UserDef, MenuFlag_Default);
 }
 
 GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
@@ -53,7 +53,7 @@ void turnOffContextMenu (DG::Browser& browser)
 
 GSErrCode registerMenu (short menu)
 {
-    return ACAPI_Register_Menu (menu, 0, MenuCode_Palettes, MenuFlag_Default);
+    return ACAPI_Register_Menu (menu, 0, MenuCode_UserDef, MenuFlag_Default);
 }
 
 GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
