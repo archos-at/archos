@@ -18,6 +18,7 @@ vars:
 
 env:
   PYTHONPATH: packages/agent/src
+  UV_LINK_MODE: copy
 
 includes:
   repo:

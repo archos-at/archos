@@ -228,7 +228,6 @@ formatters = ["ruff-check", "ruff-format"]
 disable-timestamp = true
 
 [tool.uv]
-link-mode = "copy"
 prerelease = "if-necessary-or-explicit"
 override-dependencies = [
     "authlib>=1.6.11,<2",

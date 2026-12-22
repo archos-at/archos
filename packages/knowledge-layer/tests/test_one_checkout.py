@@ -25,7 +25,7 @@ def test_the_agent_of_another_checkout_is_refused_with_the_way_out(tmp_path):
     refused = _import_with(source)
 
     assert refused.returncode != 0
-    assert "mix two checkouts" in refused.stderr and "uv sync --group dev" in refused.stderr
+    assert "mix two checkouts" in refused.stderr and "task setup" in refused.stderr
 
 
 def test_the_agent_of_the_same_checkout_is_read():

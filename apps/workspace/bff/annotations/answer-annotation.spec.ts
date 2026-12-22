@@ -189,10 +189,9 @@ describe('the answer’s sources on the annotation', () => {
   })
 
   it('names the plan of an answer stored before the stored document was kept, from its doc:id: alone', () => {
-    const before = normalizeAgentAnswerMetadata({
-      sources: AGENT_SOURCES.map((source) => ({ ...source, stored_document_id: undefined })),
-    })?.citations
-    expect((before as { sources: Record<string, unknown>[] }).sources[0]).not.toHaveProperty('stored_document_id')
+    const now = CITATIONS as { sources: Record<string, unknown>[] }
+    const before = { ...now, sources: now.sources.map(({ stored_document_id: _kept, ...source }) => source) }
+    expect(before.sources[0]).not.toHaveProperty('stored_document_id')
 
     const [point, line] = bodyOf({ citations: before }, 'Steckdosen [1], Konzept [2], Tür [3].')
     expect(line).toContain('A-101 Grundriss EG')

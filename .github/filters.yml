@@ -86,6 +86,7 @@ backend:
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
   - '.github/filters.yml'
+  - '.github/workflows/security.yml'
   - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
   - 'apps/files/passages/src/lib.rs'
@@ -198,6 +199,7 @@ backend:
   - 'deploy/posthog/alerts/platform-health.sql'
   - 'deploy/posthog/support/copy.de.json'
   - 'deploy/posthog/website/copy.de.json'
+  - 'deploy/pulumi/scripts/resolve-image-refs.sh'
   - 'deploy/pulumi/src/app/config.ts'
   - 'deploy/pulumi/src/app/public-source-fetcher.ts'
   - 'docs/README.md'

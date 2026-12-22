@@ -72,8 +72,8 @@ def test_a_change_testmon_cannot_see_runs_the_python_suites_whole(verify_plan, f
 
 
 def test_test_files_naming_a_changed_input_ride_along(verify_plan, filters) -> None:
-    tests = {"tests/test_config.py": "load('configs/config_oib_openrouter.yml')"}
-    decided = verify_plan.plan(["configs/config_oib_openrouter.yml"], filters, READERS, tests)
+    tests = {"tests/test_config.py": "read('apps/files/openapi.json')"}
+    decided = verify_plan.plan(["apps/files/openapi.json"], filters, READERS, tests)
     assert decided.py_extra == ("tests/test_config.py",)
     assert "EXTRA=tests/test_config.py" in verify_plan.command("task", decided)
 
