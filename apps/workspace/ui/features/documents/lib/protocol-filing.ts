@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { isNameTakenBody } from '@/lib/documents/name-taken'
 import { splitDocumentName } from '@/lib/documents/display-name'
 import { protocolFileNameOf, safeFileStem, type AnnotationExportFormat } from '@/lib/annotations/export-request'
@@ -53,7 +54,7 @@ export async function fileProtocol(
   form.append('projectId', target.projectId)
   if (target.folderId) form.append('folderId', target.folderId)
   form.append('onConflict', 'replace')
-  const uploaded = await fetch('/api/documents/upload', { method: 'POST', body: form })
+  const uploaded = await changeDocuments('/api/documents/upload', { method: 'POST', body: form })
   const body: unknown = await uploaded.json().catch(() => null)
   if (!uploaded.ok) throw new ProtocolFilingError(isNameTakenBody(body) ? 'name-taken' : 'upload')
   const { documentId: filedId, unchanged } = (body ?? {}) as { documentId?: unknown; unchanged?: unknown }

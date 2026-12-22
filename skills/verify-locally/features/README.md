@@ -19,10 +19,11 @@ entry point its file lists.
 
 ## Each feature file
 
-An H1 and a paragraph on what the user gets, then four sections in this order:
+An H1 and a paragraph on what the user gets, then three sections in this order:
 `Sub-features`, `How to get to it (user POV)`, `Driving it with agent-browser`
-(starting with `Preconditions:`), `Gotchas`. Explore start paths for
-`task local:explore` are in each file's last line.
+(starting with `Preconditions:`; what a step answers when it is refused stands in
+that step). Explore start paths for `task local:explore` are in each file's last
+line.
 
 ## Features
 

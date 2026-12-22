@@ -125,7 +125,7 @@ export default function WorkspacePreviewPage(): JSX.Element {
           <main
             id="main-content"
             tabIndex={-1}
-            className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none max-md:pt-[var(--phone-main-top,0px)]"
+            className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
           >
             {inProject ? <ProjectPage section={section ?? ''} place={place} /> : <NotWired />}
           </main>

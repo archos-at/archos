@@ -81,7 +81,7 @@ export function RailModeSwitch({
         title={collapsed ? label : undefined}
         data-testid={`rail-mode-${value}`}
         className={cn(
-          'text-muted-foreground hover:text-foreground relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-[4px] px-2 text-[13px] outline-none pointer-coarse:h-11',
+'text-muted-foreground hover:text-foreground relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-[4px] px-2 text-[13px] pointer-coarse:h-11',
           'transition-colors duration-quick ease-out motion-reduce:transition-none',
           value === shown && 'font-medium',
           value === shown && (value === 'personal' ? 'text-primary-foreground hover:text-primary-foreground' : 'text-foreground'),

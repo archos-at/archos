@@ -4,8 +4,7 @@
  * Admitting a read of the owner's own shelf (ADR-0193 rule 5, migration 0265)
  * against a REAL Postgres, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/conversations/personal-shelf-use.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/conversations/personal-shelf-use.integration.spec.ts
  *
  * What it proves: only the owner's collection is admitted, only under a
  * decision that allows it, only while the chat is the owner's alone; an

@@ -143,7 +143,7 @@ export function UploadSummaryMeta({
           <Link
             href={href}
             title={t(`summary.open.${summary.scope}`)}
-            className="text-foreground focus-visible:ring-ring/50 min-w-0 truncate rounded-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            className="text-foreground focus-visible:ring-ring/50 min-w-0 truncate rounded-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2"
           >
             {place}
           </Link>

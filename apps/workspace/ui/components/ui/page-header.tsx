@@ -11,7 +11,6 @@ export interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>,
   crumb?: React.ReactNode
   crumbClassName?: string
   titleStart?: React.ReactNode
-  titleStartClassName?: string
   titleEnd?: React.ReactNode
   actionInline?: boolean
   titleClassName?: string
@@ -34,7 +33,6 @@ export function PageHeader({
   crumb,
   crumbClassName,
   titleStart,
-  titleStartClassName,
   titleEnd,
   actionInline = false,
   titleClassName,
@@ -63,8 +61,7 @@ export function PageHeader({
         )}
         {titleStart || titleEnd ? (
           <div className="flex min-w-0 items-start gap-2" data-slot="page-header-title-line">
-            {/* -10px each side: a 44px target on the title's 24px line. */}
-            {titleStart && <div className={cn('-my-2.5 flex shrink-0 items-center', titleStartClassName)}>{titleStart}</div>}
+            {titleStart && <div className="contents [&>*]:-my-2.5 [&>*]:shrink-0">{titleStart}</div>}
             {heading}
             {titleEnd && <div className="-my-2.5 flex shrink-0 items-center">{titleEnd}</div>}
           </div>

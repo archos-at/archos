@@ -7,6 +7,7 @@ export type ChatStoreWithHydration = ChatStore & {
 }
 import { createMessagesSlice } from './stores/messages-store'
 import { createSessionsSlice } from './stores/sessions-store'
+import { resetDraftDataSources } from './stores/session-navigation'
 import { createInteractionSlice } from './stores/interaction-store'
 import { chatIndexKey, createResilientStorage, type PersistedChatState } from './stores/chat-storage'
 import { moveStoredChat } from './stores/chat-storage-rename'
@@ -65,6 +66,7 @@ export const useChatStore = create<ChatStoreWithHydration>()(
 
 useChatStore.subscribe((state, previous) => {
   const open = state.currentConversation
+  if (!open && previous.currentConversation) resetDraftDataSources()
   if (!open || open.id === previous.currentConversation?.id) return
   const side = sideKeyOf(open.projectId)
   if (state.lastChatBySide[side] === open.id) return

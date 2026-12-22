@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    Comparing two versions of a plan could stop part-way while other plans
+    were being read at the same time. It now finishes.

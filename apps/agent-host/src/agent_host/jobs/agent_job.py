@@ -29,6 +29,7 @@ from .callbacks import AgentEventCallback
 from .event_store import BatchingEventStore
 from .event_store import EventStore
 from .job_cancellation import CancellationMonitor
+from .job_cancellation import heartbeats
 from .job_outcome import JobOutcome
 from .job_outcome import finish
 from .job_outcome import finish_failed
@@ -211,6 +212,11 @@ async def _execute(scope: JobScope, request: JobRequest) -> None:
     if not await _claim(scope, request):
         logger.info("Job %s already terminal before start; aborting run", request.job_id)
         return
+    async with heartbeats(request.db_url, request.job_id):
+        await _execute_claimed(scope, request)
+
+
+async def _execute_claimed(scope: JobScope, request: JobRequest) -> None:
     from agent.observability import ensure_registered as register_telemetry
     from agent_host.auth.request_trace import request_trace_tag_context
     from nat.builder.workflow_builder import WorkflowBuilder
@@ -294,7 +300,6 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
             monitor=scope.monitor,
             available_documents=request.available_documents,
             data_sources=request.data_sources,
-            event_store=scope.event_store,
             user_info=run.user_info,
             clarifier_result=request.clarifier_result,
             plan_documents=scope.plan_documents,

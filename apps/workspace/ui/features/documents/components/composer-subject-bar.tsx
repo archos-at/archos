@@ -129,7 +129,7 @@ export function ComposerSubjectBar({
             onClick={onClear}
             aria-label={t('assignment.subjectClear')}
             className={cn(
-              'focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 shrink-0 rounded-control p-1.5 transition-colors ease-out focus-visible:outline-none focus-visible:ring-2',
+              'focus-visible:ring-ring/60 text-muted-foreground hover:text-foreground duration-quick pointer-coarse:inline-flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:p-0 shrink-0 rounded-control p-1.5 transition-colors ease-out focus-visible:ring-2',
               !onShowFile && 'ml-auto'
             )}
           >

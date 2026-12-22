@@ -48,7 +48,7 @@ export function ComposerFrameChip(): JSX.Element | null {
         aria-label={clear}
         title={clear}
         onClick={() => dropAskFrame(frame.documentId)}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 rounded-full p-0.5 outline-none focus-visible:ring-2 pointer-coarse:size-11 pointer-coarse:p-3"
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 rounded-full p-0.5 focus-visible:ring-2 pointer-coarse:size-11 pointer-coarse:p-3"
       >
         <X className="size-3" aria-hidden />
       </button>

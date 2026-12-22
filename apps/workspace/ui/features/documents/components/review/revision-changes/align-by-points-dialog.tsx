@@ -60,7 +60,7 @@ function PickPane({
               onClick={pick}
               aria-label={`${label}: ${t('review.revisionChanges.align.point', { n: points.length + 1 })}`}
               data-attr="review-align-point-pick"
-              className="absolute inset-0 cursor-crosshair outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              className="absolute inset-0 cursor-crosshair focus-visible:ring-2 focus-visible:ring-ring/60"
             />
             {points.map(([x, y], index) => (
               <span

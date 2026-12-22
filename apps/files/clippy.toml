@@ -1,0 +1,3 @@
+disallowed-types = [
+    { path = "object_store::path::Path", reason = "name an object through storage::store::at: Path::from percent-encodes a key with an umlaut, and a signed link then encodes it again and names an object that is not there" },
+]

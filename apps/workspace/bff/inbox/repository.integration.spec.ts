@@ -4,8 +4,7 @@
  * The inbox list's paging against a REAL Postgres, through the restricted
  * runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/inbox/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/inbox/repository.integration.spec.ts
  *
  * What it proves, a claim about SQL a mocked handle cannot disagree with:
  * reading page after page with the cursor each page hands back returns every

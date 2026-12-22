@@ -5,6 +5,7 @@ import json
 import re
 
 import pytest
+import tiktoken
 from agent_testing.seeded_skill_rows import DRIZZLE_DIR
 from agent_testing.seeded_skill_rows import EFFECTIVE_SEEDS
 from agent_testing.seeded_skill_rows import REPO_ROOT
@@ -282,7 +283,6 @@ def test_widening_the_inlined_shapes_stayed_a_priced_decision():
     assert "calculation" not in inlined
     assert len(inlined) < 10, "grid-cards is becoming the catalog; that is what describe_card is for"
 
-    tiktoken = pytest.importorskip("tiktoken")
     encoding = tiktoken.get_encoding("cl100k_base")
     cost = len(encoding.encode(render_card_details(inlined)))
     assert cost <= MAX_INLINED_SHAPE_TOKENS, (

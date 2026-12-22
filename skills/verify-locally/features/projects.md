@@ -26,20 +26,13 @@ Preconditions:
 
 - No project named `Verify Wohnhaus` exists (`curl … /api/projects`).
 
-- **Open the overview.** `agent-browser open http://localhost:3000/app/projects`, then `agent-browser wait '[data-testid="project-overview-window"]'`. A dialog named `Project overview` shows; a fresh office shows `Start your first project`.
+- **Open the overview.** `agent-browser open http://localhost:3000/app/projects`, then `agent-browser wait '[data-testid="project-overview-window"]'`. A dialog named `Project overview` shows; a fresh office shows `Start your first project`. Closing the window goes to `/app`, which opens the last place or a new personal chat.
 - **Open the create dialog.** `agent-browser find role button click --name "New project"`. A dialog titled `New project` opens, focus in `Project name`.
-- **Name it.** `agent-browser find label "Project name" fill "Verify Wohnhaus"`. `Create project` becomes enabled.
-- **Create.** `agent-browser find role button click --name "Create project"`, then `agent-browser wait --url '**/setup'`. The URL is `/app/projects/<uuid>/setup` and `[data-testid="intake-setup"]` or `[data-testid="intake-none"]` shows.
+- **Name it.** `agent-browser find label "Project name" fill "Verify Wohnhaus"`. `Create project` becomes enabled; with the state `Closed` it also needs an outcome and an end month.
+- **Create.** `agent-browser find role button click --name "Create project"`, then `agent-browser wait --url '**/setup'`. The URL is `/app/projects/<uuid>/setup` and `[data-testid="intake-setup"]` or `[data-testid="intake-none"]` shows. The redirect is the only sign of success; there is no toast.
 - **First steps.** With no project, `/app` shows `[data-testid="first-steps"]` and no tour; its `Create the first project` opens the same dialog.
 - **First questions.** Needs the file service and a model key. After an upload the setup goes on to `[data-step="reading"]` by itself; the project's chat then shows `[data-testid="project-starters-reading"]`, later `[data-testid="project-starters"]`, and a click on a button fills the message field with the whole question.
 - **Side effect.** `curl -s -H "cookie: wos-session=$COOKIE" http://localhost:3000/api/projects` lists `Verify Wohnhaus`.
-- **Listed.** `agent-browser open http://localhost:3000/app/projects`, then `agent-browser wait '[data-testid="project-overview-card"]'`: a card reads `Verify Wohnhaus`.
-
-## Gotchas
-
-- `/app/projects` renders nothing of its own; the window is the shell's. Closing it (Escape, the backdrop, the ×) navigates to `/app`, which sends a person with no recent place on to a new personal chat.
-- There is no toast on success: the redirect is the signal.
-- On a stack Bombadil explored, projects with names of random characters exist beside yours; match yours by its name.
-- `Closed` in the state toggle makes an outcome and an end month required.
+- **Listed.** `agent-browser open http://localhost:3000/app/projects`, then `agent-browser wait '[data-testid="project-overview-card"]'`: a card reads `Verify Wohnhaus`, beside randomly named ones on a stack Bombadil explored.
 
 Explore from: `/app/projects`.

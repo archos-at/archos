@@ -168,7 +168,7 @@ export function CarriedFrom({
               data-attr="review-carried-toggle"
               onClick={() => setUnfolded((open) => !open)}
               className={cn(
-                'text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium outline-none focus-visible:underline pointer-coarse:min-h-11',
+                'text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium focus-visible:underline pointer-coarse:min-h-11',
                 unfolded && 'basis-full'
               )}
             >

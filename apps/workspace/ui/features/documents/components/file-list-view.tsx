@@ -315,7 +315,7 @@ const FileListRowItem = memo(function FileListRowItem({
       onClick={() => onSelectFile(file.id)}
       onKeyDown={(event) => onRowKeyDown(event, file.id)}
       className={cn(
-        'group/row cursor-pointer border-b-0 focus-visible:outline-none [--row-end:8px] [--row-lead:50px]', TABLE_ROW_HAIRLINE,
+        'group/row cursor-pointer border-b-0 [--row-end:8px] [--row-lead:50px]', TABLE_ROW_HAIRLINE,
         lit && HIGHLIGHT_OUTLINE_INSET,
         'transition-colors duration-snap ease-out motion-reduce:transition-none',
         isSelected || checked ? 'bg-selected hover:bg-selected data-[state=selected]:bg-selected' : 'hover:bg-hover',
@@ -513,7 +513,7 @@ function SortHeader({
         type="button"
         onClick={() => onSort(nextSort(sort, column))}
         className={cn(
-          'flex w-full items-center gap-1 px-2 py-1.5 pointer-coarse:min-h-11 text-xs font-medium transition-colors duration-snap ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 motion-reduce:transition-none',
+          'flex w-full items-center gap-1 px-2 py-1.5 pointer-coarse:min-h-11 text-xs font-medium transition-colors duration-snap ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 motion-reduce:transition-none',
           align === 'right' && 'flex-row-reverse',
           isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
         )}

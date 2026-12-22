@@ -44,6 +44,31 @@ FROM (
 )
 UNION ALL
 SELECT
+    concat('[Objektspeicher] ', env, ': nur noch ', toString(slots - used), ' von ', toString(slots), ' Volumes frei, neue Büros können bald nichts hochladen') AS rule,
+    toFloat(if(slots > 0 AND slots - used < 30, 1, 0)) AS breach
+FROM (
+    SELECT
+        coalesce(sr.env, '?') AS env,
+        maxIf(last.v, last.name = 'SeaweedFS_volumeServer_max_volumes') AS slots,
+        sumIf(last.v, last.name = 'SeaweedFS_volumeServer_volumes') AS used
+    FROM (
+        SELECT m.metric_name AS name, m.series_fingerprint AS fp, argMax(m.value, m.timestamp) AS v
+        FROM posthog.metrics AS m
+        WHERE m.timestamp > now() - INTERVAL 15 MINUTE
+            AND m.metric_name IN ('SeaweedFS_volumeServer_max_volumes', 'SeaweedFS_volumeServer_volumes')
+        GROUP BY name, fp
+    ) AS last
+    INNER JOIN (
+        SELECT series_fingerprint, any(resource_attributes['deployment.environment.name']) AS env
+        FROM posthog.metric_series
+        WHERE time_bucket >= toStartOfHour(now() - INTERVAL 1 HOUR)
+            AND metric_name IN ('SeaweedFS_volumeServer_max_volumes', 'SeaweedFS_volumeServer_volumes')
+        GROUP BY series_fingerprint
+    ) AS sr ON sr.series_fingerprint = last.fp
+    GROUP BY env
+)
+UNION ALL
+SELECT
     concat('[Objektspeicher] ', env, ': in ', toString(floor(days_left)), ' Tagen voll (+',
         toString(round(per_day / 1e9, 1)), ' GB pro Tag über 7 Tage)') AS rule,
     toFloat(if(per_day > 0 AND days_left < 14, 1, 0)) AS breach

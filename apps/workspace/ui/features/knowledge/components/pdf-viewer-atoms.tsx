@@ -32,7 +32,7 @@ export function PageThumbnailButton({
       type="button"
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'group/thumb flex w-full shrink-0 flex-col items-center gap-1 rounded-md p-1.5 outline-none',
+        'group/thumb flex w-full shrink-0 flex-col items-center gap-1 rounded-md p-1.5',
         'hover:bg-hover transition-colors duration-quick ease-out',
         FOCUS_RING,
         className,

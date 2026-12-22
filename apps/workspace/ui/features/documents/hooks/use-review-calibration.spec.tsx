@@ -11,7 +11,9 @@ const FROM = { x: 0.25, y: 0.5 }
 const TO = { x: 0.75, y: 0.5 }
 const BOX = { x: 0.2, y: 0.3, w: 0.6, h: 0.4 }
 
-beforeEach(() => vi.mocked(toast).mockClear())
+beforeEach(() => {
+  vi.mocked(toast).mockClear()
+})
 
 function mount(client: CalibrationClient, options: { load?: CalibrationHost['load']; tool?: CalibrationHost['tool'] } = {}) {
   const { load = 'ready', tool = 'measure' } = options

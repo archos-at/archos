@@ -9,12 +9,13 @@ import functools
 import io
 import json
 import re
-import subprocess
 import sys
 import tokenize
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
+
+from repo_files import repo_files
 
 FILE_LIMIT = 600
 FUNCTION_LIMIT = 60
@@ -56,8 +57,7 @@ def is_checked(path: str) -> bool:
 
 
 def tracked_sources(root: Path) -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.splitlines() if is_checked(path) and (root / path).is_file()]
+    return [path for path in repo_files(root) if is_checked(path)]
 
 
 @functools.lru_cache(maxsize=1)

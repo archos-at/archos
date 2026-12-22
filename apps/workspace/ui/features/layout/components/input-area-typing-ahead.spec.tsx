@@ -313,7 +313,9 @@ describe('InputArea', () => {
             steer: mockSteer,
             canSteer: true,
           } as unknown as ReturnType<typeof useWebSocketChat>)
-        beforeEach(() => mockSteer.mockClear())
+        beforeEach(() => {
+          mockSteer.mockClear()
+        })
 
         test('says Enter steers the agent, with a small chip by the field, and keeps Stop', () => {
           offerSteering()

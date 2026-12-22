@@ -1,4 +1,4 @@
-import { unzipSync } from 'fflate'
+import { unzipNamed } from '@/shared/utils/unzip-named'
 
 export const OOXML_REFUSALS = [
   'malformed',
@@ -66,17 +66,16 @@ export function readOoxmlEntries(bytes: Uint8Array): OoxmlEntries {
   let refusal: OoxmlRefusalError | null = null
   let entries: OoxmlEntries
   try {
-    entries = unzipSync(bytes, {
-      filter: (file) => {
-        const key = file.name.toLowerCase()
-        if (seen.has(key)) refusal ??= new OoxmlRefusalError('malformed', `duplicate entry ${file.name}`)
-        seen.add(key)
-        total += file.originalSize
-        if (seen.size > MAX_ENTRIES) refusal ??= new OoxmlRefusalError('malformed', 'too many entries')
-        if (total > MAX_UNCOMPRESSED_BYTES) refusal ??= new OoxmlRefusalError('malformed', 'expands beyond the limit')
-        return refusal === null && !file.name.endsWith('/')
-      },
+    const parts = unzipNamed(bytes, (file) => {
+      const key = file.name.toLowerCase()
+      if (seen.has(key)) refusal ??= new OoxmlRefusalError('malformed', `duplicate entry ${file.name}`)
+      seen.add(key)
+      total += file.originalSize
+      if (seen.size > MAX_ENTRIES) refusal ??= new OoxmlRefusalError('malformed', 'too many entries')
+      if (total > MAX_UNCOMPRESSED_BYTES) refusal ??= new OoxmlRefusalError('malformed', 'expands beyond the limit')
+      return refusal === null && !file.name.endsWith('/')
     })
+    entries = Object.fromEntries(parts.map(({ name, bytes: part }) => [name, part]))
   } catch (error) {
     throw new OoxmlRefusalError('malformed', error instanceof Error ? error.message : 'unreadable zip')
   }

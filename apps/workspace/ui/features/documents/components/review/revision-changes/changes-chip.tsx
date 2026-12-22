@@ -47,7 +47,7 @@ export function RevisionChangesChip({
                 type="button"
                 aria-label={t('review.revisionChanges.differencesExplain')}
                 data-attr="review-changes-failed-explain"
-                className="touch-target rounded-inline focus-visible:ring-ring/60 inline-flex size-4 items-center justify-center outline-none focus-visible:ring-2"
+                className="touch-target rounded-inline focus-visible:ring-ring/60 inline-flex size-4 items-center justify-center focus-visible:ring-2"
               >
                 <Info className="size-3.5" aria-hidden />
               </button>
@@ -74,7 +74,7 @@ export function RevisionChangesChip({
       data-testid="revision-changes-chip"
       data-state="aligned"
       className={cn(
-        'rounded-control focus-visible:ring-ring/60 inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 px-2.5 text-sm whitespace-nowrap outline-none focus-visible:ring-2 pointer-coarse:h-11',
+        'rounded-control focus-visible:ring-ring/60 inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 px-2.5 text-sm whitespace-nowrap focus-visible:ring-2 pointer-coarse:h-11',
         lensOn ? 'bg-desk text-foreground' : 'text-muted-foreground hover:text-foreground'
       )}
     >

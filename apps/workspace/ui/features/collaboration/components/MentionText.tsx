@@ -36,7 +36,7 @@ const pillClasses = (isMe: boolean, isAgent: boolean, interactive: boolean, meTo
     interactive &&
       cn(
         'cursor-pointer transition-[filter,box-shadow] duration-quick ease-out hover:brightness-95 dark:hover:brightness-125',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+        'focus-visible:ring-2 focus-visible:ring-ring/50'
       )
   )
 

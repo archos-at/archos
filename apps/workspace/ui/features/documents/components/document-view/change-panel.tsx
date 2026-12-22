@@ -230,7 +230,7 @@ function ChangeRow({
         data-testid="change-list-row"
         data-attr="document-change-row"
         className={cn(
-          'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm outline-none focus-visible:ring-2 pointer-coarse:min-h-11',
+          'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-11',
           opened && 'bg-desk'
         )}
       >
@@ -409,7 +409,7 @@ export function ChangesRow({
       data-testid="document-changes-row"
       data-attr="document-changes-row-open"
       className={cn(
-        'hover:bg-desk focus-visible:ring-ring/60 flex w-full items-center gap-2 border-b px-3.5 py-2 text-left outline-none focus-visible:ring-2 pointer-coarse:min-h-11 @md:px-5',
+        'hover:bg-desk focus-visible:ring-ring/60 flex w-full items-center gap-2 border-b px-3.5 py-2 text-left focus-visible:ring-2 pointer-coarse:min-h-11 @md:px-5',
         className
       )}
     >

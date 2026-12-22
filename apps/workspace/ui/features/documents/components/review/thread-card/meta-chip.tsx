@@ -29,7 +29,7 @@ export const MetaChip = forwardRef<
         ref={ref}
         type="button"
         className={cn(
-          'hover:text-foreground inline-flex h-full min-w-0 items-center gap-1 rounded-full pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none',
+          'hover:text-foreground inline-flex h-full min-w-0 items-center gap-1 rounded-full pl-2 focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none',
           onClear ? 'pr-1' : 'pr-2'
         )}
         {...props}
@@ -40,7 +40,7 @@ export const MetaChip = forwardRef<
       {onClear && (
         <button data-attr="files-clear"
           type="button"
-          className="text-muted-foreground hover:text-foreground touch-target mr-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="text-muted-foreground hover:text-foreground touch-target mr-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/60"
           aria-label={clearLabel}
           onClick={onClear}
         >

@@ -6,8 +6,7 @@
  * importer writes the BEV fixture as a release, and the resolver reads it as
  * the restricted runtime role, under row-level security, as the route does.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/site-resolution/site-resolution.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/site-resolution/site-resolution.integration.spec.ts
  *
  * What S12 is measured by, each with its control:
  * - before any import, a typed address resolves `unverified: no_register`, and

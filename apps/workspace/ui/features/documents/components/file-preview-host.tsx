@@ -254,7 +254,7 @@ export function FilePreviewHost({
             : undefined
       }
       className={cn(
-        'flex flex-col overflow-hidden outline-none',
+        'flex flex-col overflow-hidden',
         parked && 'invisible pointer-events-none fixed top-0 left-[-120vw] z-[-1] h-[80dvh]',
         peeking && 'h-full min-h-0 min-w-0 bg-card',
         peeking && !inSplit && 'border-l border-border',

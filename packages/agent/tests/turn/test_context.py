@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import time
+import threading
 from collections.abc import Iterator
 from dataclasses import replace
 
@@ -179,34 +179,31 @@ class TestLoadTurnContext:
         assert context.tasks_allowed is False
 
     async def test_the_three_round_trips_overlap(self, monkeypatch):
+        all_started = threading.Barrier(3, timeout=30)
 
-        def slow_lessons(_cid):
-            time.sleep(0.05)
+        def lessons(_cid):
+            all_started.wait()
             return LessonsResolution(digest=None, arm="off")
 
-        def slow_digest(**_kw):
-            time.sleep(0.05)
+        def digest(**_kw):
+            all_started.wait()
 
-        async def slow_flags(**_kw):
-            await asyncio.sleep(0.05)
+        async def flags(**_kw):
+            await asyncio.to_thread(all_started.wait)
             return TurnFlags(enabled_stages=frozenset())
 
-        monkeypatch.setattr(context_mod, "resolve_platform_lessons", slow_lessons)
-        monkeypatch.setattr(context_mod, "fetch_live_memory", slow_digest)
-        monkeypatch.setattr(context_mod, "resolve_turn_flags", slow_flags)
+        monkeypatch.setattr(context_mod, "resolve_platform_lessons", lessons)
+        monkeypatch.setattr(context_mod, "fetch_live_memory", digest)
+        monkeypatch.setattr(context_mod, "resolve_turn_flags", flags)
 
-        async def load() -> None:
-            await load_turn_context(
-                _request(project_id="p1", organization_id="org"),
-                conversation_id="c1",
-                query_text="q",
-                resolve_stages=True,
-            )
+        await load_turn_context(
+            _request(project_id="p1", organization_id="org"),
+            conversation_id="c1",
+            query_text="q",
+            resolve_stages=True,
+        )
 
-        await load()
-        started = time.perf_counter()
-        await load()
-        assert time.perf_counter() - started < 0.12
+        assert not all_started.broken
 
 
 class TestTurnIdentity:
