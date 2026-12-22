@@ -1,5 +1,7 @@
 #include "connector_session.hpp"
 
+#include "project_watch.hpp"
+
 namespace workspace_panel {
 
 ConnectorSession::ConnectorSession (SessionHost& host, const Texts& texts) :
@@ -14,7 +16,7 @@ void ConnectorSession::start ()
         return;
     }
     if (!host.connectorInstalled ()) {
-        giveUp (texts.connectorMissing);
+        giveUp (texts.connectorMissing, "connector_missing");
         return;
     }
     phase = Phase::Running;
@@ -47,7 +49,7 @@ void ConnectorSession::restartOrGiveUp ()
     std::int64_t delayMs = 0;
     codeSent = false;
     if (!restarts.delayAfterExit (host.nowMs (), delayMs)) {
-        giveUp (texts.connectorStopped);
+        giveUp (texts.connectorStopped, "connector_stopped");
         return;
     }
     phase = Phase::Waiting;
@@ -59,12 +61,19 @@ void ConnectorSession::restartOrGiveUp ()
     });
 }
 
-void ConnectorSession::giveUp (const std::string& message)
+void ConnectorSession::giveUp (const std::string& message, const std::string& reason)
 {
     phase = Phase::GivenUp;
     lastStatus = ConnectorStatus ();
     lastStatus.state = ConnectorState::Problem;
     lastStatus.message = OptionalText (message);
+    lastStatus.reason = OptionalText (reason);
+    const int givenUpAfter = launches;
+    host.runLater (RetryMs, [this, givenUpAfter] {
+        if (launches == givenUpAfter) {
+            retryAfterProblem ();
+        }
+    });
 }
 
 void ConnectorSession::connectorSaid (const std::string& line)
@@ -147,9 +156,16 @@ void ConnectorSession::askToDisconnect ()
     }
 }
 
+void ConnectorSession::projectShown (const std::string& path)
+{
+    openProject = OptionalText (projectName (path));
+}
+
 std::string ConnectorSession::status () const
 {
-    return statusLine (lastStatus);
+    ConnectorStatus shown = lastStatus;
+    shown.openProject = openProject;
+    return statusLine (shown);
 }
 
 }

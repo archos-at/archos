@@ -41,6 +41,7 @@ class StatusLine(Wire):
     organization_name: str | None
     project_name: str | None
     message: str | None
+    reason: str | None
 
 
 class ConfirmLine(Wire):
@@ -75,6 +76,8 @@ class AddonPipe:
         running = asyncio.create_task(self.connector.run())
         listening = asyncio.create_task(self._listen())
         done, waiting = await asyncio.wait({running, listening}, return_when=asyncio.FIRST_COMPLETED)
+        if running in waiting:
+            await self.connector.say_goodbye()
         for one in waiting:
             one.cancel()
         await asyncio.gather(*waiting, return_exceptions=True)
@@ -125,6 +128,7 @@ class AddonPipe:
                 organization_name=status.organization_name,
                 project_name=status.project_name,
                 message=status.message,
+                reason=status.reason,
             )
         )
 

@@ -252,18 +252,33 @@ jobs:
           SIGNING_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
         run: |
           $arguments = @('--panels', 'build/panels', '--tapir', 'build/tapir', '--out', 'build/installer')
-          $arguments += @('--compiler', "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")
+          $arguments += '--pictures'
           if ($env:CONNECTOR_BUILT -eq 'true') { $arguments += @('--connector', 'build/connector/cad-connector') }
           if ($env:DEVELOPER_ID -and $env:LOCAL_ID) { $arguments += '--registered' }
-          if ($env:SIGNING_THUMBPRINT) { $arguments += @('--sign-command', "pwsh -NoProfile -File `$q$PWD\tools\sign.ps1`$q `$f") }
+          if ($env:SIGNING_THUMBPRINT) { $arguments += @('--sign-with', 'tools/sign.ps1') }
           python tools/build_installer.py @arguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item -Recurse build/installer/stage
+          Move-Item build/installer/pictures.exe build
           Get-FileHash build/installer/*.exe | Format-List
       - name: Install, update and remove it silently beside a stand-in Archicad
         run: |
           $setup = (Get-ChildItem build/installer/*.exe).FullName
-          ./tests/installer_smoke.ps1 -Setup $setup -Tapir build/tapir -WithConnector:($env:CONNECTOR_BUILT -eq 'true')
+          ./tests/windows_installer/silent_test.ps1 -Setup $setup -Tapir build/tapir -WithConnector:($env:CONNECTOR_BUILT -eq 'true')
+      - name: Install and remove it through its window
+        if: ${{ !cancelled() }}
+        run: |
+          $setup = (Get-ChildItem build/installer/*.exe).FullName
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_installer/window_test.ps1 -Setup $setup -Pictures build/pictures/seen
+      - name: Draw every screen
+        if: ${{ !cancelled() }}
+        run: Start-Process build/pictures.exe -ArgumentList build/pictures/drawn -Wait
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: installer-pictures
+          path: apps/archicad-addon/build/pictures
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archicad-addon-installer
@@ -401,6 +416,23 @@ jobs:
           path: apps/archicad-addon/build/installer/*.pkg
           retention-days: 30
           if-no-files-found: error
+      - name: Take a picture of its first page
+        continue-on-error: true
+        run: |
+          defaults write -g AppleLanguages -array de
+          mkdir -p build/pictures
+          for look in light dark; do
+            osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $([ "$look" = dark ] && echo true || echo false)"
+            open build/installer/*.pkg
+            sleep 12
+            screencapture -x "build/pictures/first-page-$look.png"
+            pkill -x Installer
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-installer-pictures
+          path: apps/archicad-addon/build/pictures
+          if-no-files-found: ignore
 
   installation-macos:
     name: Installation (${{ matrix.runner }})

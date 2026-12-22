@@ -38,6 +38,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'makes the one-time code that connects a machine: a credential the person carries to it themselves',
   },
+  'GET /api/cad/installer/[system]': {
+    category: 'other',
+    reason: 'a program the person downloads and starts on their own machine; an agent has no machine to install it on',
+  },
   'DELETE /api/cad/devices/[deviceId]': {
     category: 'other',
     reason: 'cuts one of the person’s machines off; the person does it in their settings or at the machine',

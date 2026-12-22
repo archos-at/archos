@@ -16,6 +16,7 @@ import { useChatStore } from '@/features/chat/store'
 import { NoSourcesBanner, ChatUsageNotice, useCatchUpOnReturn } from '@/features/chat'
 import { ConversationPrivacyLine } from '@/features/chat/conversation-privacy'
 import { NewChatMailLine } from './new-chat-mail-line'
+import { OpenModelNotice } from '@/features/cad'
 import { useSessionUrl } from '@/hooks/use-session-url'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { useTranslations } from '@/i18n'
@@ -239,6 +240,8 @@ export const MainLayout: FC<MainLayoutProps> = ({
                 style={composerStyle}
                 {...composerMotion}
               >
+                <OpenModelNotice />
+
                 {/* No sources warning - shown when no data sources or files available */}
                 <NoSourcesBanner isAuthenticated={isAuthenticated} />
 

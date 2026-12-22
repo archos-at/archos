@@ -47,6 +47,7 @@ export const FILINGS: Readonly<Record<string, CadWorkView>> = {
   'filed-complete': filed(true, COUNTED),
   'filed-incomplete': filed(false, SHORT),
   'filed-uncounted': filed(null, null),
+  'filed-demo': { status: 'failed', reason: 'unlicensed', message: 'dev' },
   'filed-running': { status: 'running', callId: 'call-1' },
 }
 

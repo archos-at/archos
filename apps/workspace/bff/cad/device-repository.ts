@@ -2,9 +2,10 @@ import 'server-only'
 import { and, desc, eq, gt, inArray, notInArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { cadDevices, cadInstances, cadProjectLinks, type CadDevice, type CadInstance } from '@/lib/db/schema/cad'
-import { projects } from '@/lib/db/schema/projects'
+import { projects, type Project } from '@/lib/db/schema/projects'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import type { MintedToken } from '@/lib/selector-token/token'
+import { writeProblems } from './device-problems'
 import type { CadOwner } from './live'
 import { CAD_LIMITS, type CadInstanceReport, type CadSyncRequest } from './wire'
 
@@ -94,6 +95,7 @@ export interface LiveModel {
   deviceName: string | null
   linkedProjectId: string | null
   linkedProjectName: string | null
+  linkedProjectStatus: Project['status'] | null
 }
 
 export async function listLiveModels(owner: CadOwner, now: Date): Promise<LiveModel[]> {
@@ -104,6 +106,7 @@ export async function listLiveModels(owner: CadOwner, now: Date): Promise<LiveMo
         deviceName: cadDevices.name,
         linkedProjectId: projects.id,
         linkedProjectName: projects.name,
+        linkedProjectStatus: projects.status,
       })
       .from(cadInstances)
       .innerJoin(cadDevices, eq(cadDevices.id, cadInstances.deviceId))
@@ -178,7 +181,7 @@ function differences(before: readonly CadInstance[], reported: readonly CadInsta
 
 export async function recordSync(device: CadDevice, report: CadSyncRequest, now: Date): Promise<SyncChanges> {
   const owner: CadOwner = { organizationId: device.organizationId, userId: device.userId }
-  const problem = report.problems.map((entry) => entry.message).join('\n') || null
+  const problem = writeProblems(report.problems)
   return withTenant(owner, () =>
     getDb().transaction(async (tx) => {
       await tx

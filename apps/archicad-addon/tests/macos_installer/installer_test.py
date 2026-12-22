@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -45,16 +46,22 @@ class Scenario:
         return add_ons / "Tapir" / f"TapirAddOn_AC{version}_Mac.bundle"
 
     def is_released_tapir(self, add_ons: Path, version: int) -> bool:
+        return files_in(add_ons / "Tapir") == self.released_tapir(version)
+
+    def released_tapir(self, version: int) -> dict[str, bytes]:
         with zipfile.ZipFile(self.machine.tapir / f"TapirAddOn_AC{version}_Mac.zip") as archive:
-            released = {
+            return {
                 one.filename: archive.read(one)
                 for one in archive.infolist()
                 if not one.is_dir() and not one.filename.startswith("__MACOSX/")
             }
-        return files_in(add_ons / "Tapir") == released
 
     def refusals(self) -> None:
         self.check(self.machine.install() != 0, "without Archicad nothing is installed")
+        too_old = self.new_archicad(24, "Add-Ons")
+        self.check(self.machine.install() != 0, "beside an Archicad that is too old nothing is installed")
+        self.check([one.name for one in too_old.iterdir()] == ["Files"], "and it is left alone")
+        self.machine.remove(too_old.parent)
         self.first = self.new_archicad(27, "Add-Ons")
         self.second = self.new_archicad(29, "Erweiterungen", "Standard/XReadCfg.txt")
         self.third = self.new_archicad(30, TRANSLATED)
@@ -70,7 +77,7 @@ class Scenario:
             self.check(self.machine.install() != 0, f"the address {wrong!r} is refused")
         self.machine.write(self.address, "https://Office.example.com/\n")
         self.machine.start(self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad")
-        self.check(self.machine.install() != 0, "while Archicad runs nothing is installed")
+        self.check(self.machine.install_unattended() != 0, "while Archicad runs nothing is installed")
         self.machine.stop()
         self.check(not self.panel.exists(), "and nothing was put in place")
 
@@ -110,11 +117,22 @@ class Scenario:
         old = bundle_files("TapirAddOn_AC27_Mac", "27.0.0.3001")
         for name, contents in old.items():
             self.machine.write(self.first / "Tools" / name, contents.decode())
-        self.check(self.machine.install() == 0, "beside an older Tapir the installation succeeds")
+        self.check(self.machine.install_unattended() == 0, "beside an older Tapir the installation succeeds")
         self.check(not self.tapir(self.first, 27).exists(), "and adds no second Tapir")
         self.check("is not version 3" in self.reported(), "and says that the old one does not fit")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
         self.check(files_in(self.first / "Tools") == old, "and leaves that Tapir as it was")
+        self.renewed_tapir(old)
+
+    def renewed_tapir(self, old: dict[str, bytes]) -> None:
+        self.machine.write(self.support / "renew-tapir", "")
+        released = self.released_tapir(27)
+        for again in ("", " again"):
+            self.check(self.machine.install_unattended() == 0, f"with leave to renew, it succeeds{again}")
+            self.check(files_in(self.first / "Tools") == released, "and the older Tapir is the released one now")
+            self.check(not self.tapir(self.first, 27).exists(), "and there is no second one")
+        self.check(self.machine.uninstall() == 0, "the removal succeeds")
+        self.check(files_in(self.first / "Tools") == old, "and puts the older Tapir back")
 
     def reported(self) -> str:
         return self.machine.log
@@ -138,7 +156,25 @@ class ScriptedScenario(Scenario):
         self.update()
         self.removal()
         self.foreign_tapir()
+        self.waiting()
         self.tapir_of_a_person()
+
+    def waiting(self) -> None:
+        asked = self.machine.tools / "osascript.log"
+        asked.unlink()
+        program = self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad"
+        self.machine.start(program)
+        closing = threading.Timer(1.5, self.machine.stop)
+        closing.start()
+        self.check(self.machine.install() == 0, "with Archicad open it waits, and goes on once it is closed")
+        self.check(not closing.is_alive(), "and not before")
+        self.check("Archicad ist noch offen" in asked.read_text(), "and says so in German")
+        self.check(self.machine.uninstall() == 0, "the removal succeeds")
+        self.machine.start(program)
+        (self.machine.tools / "cancelled").touch()
+        self.check(self.machine.install() != 0, "a person who cancels gets no installation")
+        self.check(not self.panel.exists(), "and nothing was put in place")
+        self.machine.stop()
 
     def tapir_of_a_person(self) -> None:
         name = "TapirAddOn_AC30_Mac"
@@ -174,6 +210,7 @@ class RealScenario(Scenario):
             self.check(True, "the installed connector starts and stops as the add-on does it")
         self.update()
         self.removal()
+        self.check(self.settings() == OWN_CONFIG, "and Tapir's online checks are as before")
         self.foreign_tapir()
         self.config.unlink()
         script = FOLDER / "installer" / "macos" / "set_tapir_online_checks.js"
@@ -183,7 +220,8 @@ class RealScenario(Scenario):
             written["onlineChecks"] == "onRequest" and len(written["repositories"]) == 1,
             "without Tapir settings its defaults are written",
         )
-        self.config.unlink()
+        subprocess.run(["osascript", "-l", "JavaScript", script, "restore"], check=True)
+        self.check(not self.config.exists(), "and taken away again")
         self.machine.remove(self.archicads)
 
     def settings(self) -> dict:

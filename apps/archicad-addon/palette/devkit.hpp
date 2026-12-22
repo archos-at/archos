@@ -5,6 +5,7 @@
 #include "DGModule.hpp"
 #include "DGBrowser.hpp"
 
+#include <cstdint>
 #include <string>
 
 #if !defined (ServerMainVers_2700)
@@ -31,5 +32,6 @@ bool isDarkMode ();
 
 GSErrCode catchProjectEvents (APIProjectEventHandlerProc* handler);
 std::string currentProject ();
+bool isFirstStartAfter (std::int64_t installedAt);
 
 }

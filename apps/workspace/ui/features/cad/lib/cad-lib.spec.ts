@@ -3,9 +3,9 @@ import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wi
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { commonest, groupChanges, guidsOf, typeOfGroup, summarize, tableLines, visibleLines } from './change-table'
 import { problemOf } from './client'
-import { readHostStatus } from './host'
+import { readHostStatus, type HostState, type HostStatus } from './host'
 import { rankProjects } from './project-match'
-import { stationOf } from './station'
+import { noticeOf, stationOf, type Circumstances } from './station'
 import { formatPair } from './values'
 
 const row = (over: Partial<CadChangeRow>): CadChangeRow => ({
@@ -109,47 +109,128 @@ describe('where the person stands', () => {
     connectedAt: '2026-01-01',
     lastSeenAt: null,
     live: true,
-    problem: null,
+    problems: [],
   }
   const connection = (over: Partial<CadConnectionView>): CadConnectionView => ({
+    installers: [],
     devices: [device],
     models: [],
     ...over,
   })
-  const host = (
-    state: 'connected' | 'not-connected' | 'offline',
-    projectName: string | null = null
-  ) => ({ state, projectName })
+  const around = (over: Partial<Circumstances> = {}): Circumstances => ({
+    host: null,
+    problem: null,
+    online: true,
+    signedOut: false,
+    office: 'Berger',
+    picked: null,
+    patience: 'fresh',
+    ...over,
+  })
+  const host = (state: HostState, over: Partial<HostStatus> = {}): HostStatus => ({
+    state,
+    organizationName: 'Berger',
+    openProject: null,
+    reason: null,
+    ...over,
+  })
+  const two = [
+    model({ linkedProjectId: 'p' }),
+    model({ instanceId: 'j', projectName: 'Haus B.pln', linkedProjectId: 'q' }),
+  ]
+  const kind = (over: Partial<CadConnectionView>, circumstances?: Partial<Circumstances>) =>
+    stationOf(connection(over), around(circumstances)).kind
 
-  it('follows the model of the window it sits in, over another linked one', () => {
-    const models = [model({ linkedProjectId: 'p' }), model({ instanceId: 'j', projectName: 'B' })]
-    expect(stationOf(connection({ models }), host('connected', 'B'))).toMatchObject({
-      kind: 'unlinked',
-      model: { projectName: 'B' },
-    })
-    expect(stationOf(connection({ models }), null)).toMatchObject({
-      kind: 'linked',
-      projectId: 'p',
-    })
+  it('follows the project open in this very program, however the file is spelled', () => {
+    const open = around({ host: host('connected', { openProject: 'haus_b' }) })
+    expect(stationOf(connection({ models: two }), open)).toMatchObject({ kind: 'linked', projectId: 'q' })
+  })
+  it('asks instead of guessing when several models could be meant, and then keeps to the answer', () => {
+    expect(kind({ models: two })).toBe('several')
+    expect(stationOf(connection({ models: two }), around({ picked: 'j' }))).toMatchObject({ projectId: 'q' })
+    const sameProject = two.map((one) => ({ ...one, linkedProjectId: 'p' }))
+    expect(stationOf(connection({ models: sameProject }), around())).toMatchObject({ projectId: 'p' })
+  })
+  it('waits for a project just opened, and never takes another one for it', () => {
+    const opened = host('connected', { openProject: 'Umbau' })
+    const models = [two[0]]
+    expect(kind({ models }, { host: opened })).toBe('connecting')
+    expect(kind({ models }, { host: opened, patience: 'waiting' })).toBe('several')
   })
   it('asks to connect this machine even while another one is connected', () => {
-    expect(
-      stationOf(connection({ models: [model({ linkedProjectId: 'p' })] }), host('not-connected'))
-        .kind
-    ).toBe('not-connected')
+    expect(kind({ models: [two[0]] }, { host: host('not-connected') })).toBe('not-connected')
+  })
+  it('names the other office a program is connected to, before any model of this one', () => {
+    const elsewhere = host('connected', { organizationName: 'Atelier Nord' })
+    expect(stationOf(connection({ models: [two[0]] }), around({ host: elsewhere }))).toMatchObject({
+      kind: 'other-office',
+      name: 'Atelier Nord',
+    })
+    const sameOffice = { host: host('connected'), patience: 'over' } as const
+    expect(kind({ devices: [] }, sameOffice)).toBe('other-office')
   })
   it('tells a machine that is off from one with nothing open', () => {
-    expect(stationOf(connection({ devices: [{ ...device, live: false }] }), null).kind).toBe('away')
-    expect(stationOf(connection({}), null).kind).toBe('no-model')
-    expect(stationOf(connection({ devices: [] }), null).kind).toBe('not-connected')
+    expect(kind({ devices: [{ ...device, live: false }] })).toBe('away')
+    expect(kind({})).toBe('no-model')
+    expect(kind({ devices: [] })).toBe('not-connected')
+  })
+  it.each([
+    ['missing_tapir', 'missing'],
+    ['outdated_tapir', 'outdated'],
+    ['unresponsive', 'blocked'],
+    ['unsupported_version', 'unsupported'],
+    ['constructor', 'trouble'],
+  ])('reads the reason %s of a machine as %s', (reason, expected) => {
+    expect(kind({ devices: [{ ...device, problems: [{ reason, message: '' }] }] })).toBe(expected)
+    expect(kind({ devices: [] }, { host: host('problem', { reason }) })).toBe(expected)
+  })
+  it('says what the page itself lacks before anything about the program', () => {
+    expect(stationOf(null, around()).kind).toBe('loading')
+    expect(stationOf(null, around({ patience: 'over' })).kind).toBe('slow')
+    expect(stationOf(null, around({ problem: 'network' })).kind).toBe('unreachable')
+    expect(stationOf(null, around({ problem: 'network', online: false })).kind).toBe('offline')
+    expect(stationOf(null, around({ problem: 'network', signedOut: true })).kind).toBe('signed-out')
+    expect(stationOf(null, around({ problem: 'denied' })).kind).toBe('switched-off')
+  })
+
+  describe('beside a chat', () => {
+    const notice = (
+      over: Partial<CadConnectionView>,
+      { status, ...where }: { status?: HostStatus; inside?: boolean; wasOpen?: boolean; projectId?: string | null }
+    ) => {
+      const now = connection(over)
+      const place = { projectId: 'p', inside: status !== undefined, wasOpen: false, ...where }
+      return noticeOf(stationOf(now, around({ host: status ?? null })), now, place)
+    }
+    const blocked = { ...device, problems: [{ reason: 'not_answering', message: '', instanceId: 'i' }] }
+
+    it('is quiet while the model of this project is open', () => {
+      expect(notice({ models: [two[0]] }, { status: host('connected') })).toBeNull()
+    })
+    it('names the model that is open instead, linked or not', () => {
+      expect(notice({ models: [two[1]] }, { status: host('connected') })).toMatchObject({ kind: 'elsewhere', projectId: 'q' })
+      expect(notice({ models: [model({})] }, { status: host('connected') })).toMatchObject({ kind: 'unlinked' })
+    })
+    it('says that the program waits, only for the model it is about', () => {
+      expect(notice({ models: [two[0]], devices: [blocked] }, { status: host('connected') })).toMatchObject({ kind: 'blocked' })
+      const about = { ...blocked, problems: [{ ...blocked.problems[0], instanceId: 'x' }] }
+      expect(notice({ models: [two[0]], devices: [about] }, { status: host('connected') })).toBeNull()
+    })
+    it('leaves a browser alone, unless the model it has seen is gone', () => {
+      expect(notice({}, {})).toBeNull()
+      expect(notice({}, { wasOpen: true })).toEqual({ kind: 'closed' })
+      expect(notice({ models: [two[0]] }, { wasOpen: true })).toBeNull()
+    })
   })
 })
 
 describe('small readings', () => {
   it('reads a host status line and refuses anything else', () => {
-    expect(readHostStatus('{"type":"status","state":"connected","projectName":"A"}')).toEqual({
+    expect(readHostStatus('{"type":"status","state":"connected","openProject":""}')).toEqual({
       state: 'connected',
-      projectName: 'A',
+      organizationName: null,
+      openProject: '',
+      reason: null,
     })
     expect(readHostStatus('{"state":"dancing"}')).toBeNull()
     expect(readHostStatus('nonsense')).toBeNull()

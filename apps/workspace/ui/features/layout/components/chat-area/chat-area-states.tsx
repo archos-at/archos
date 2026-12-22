@@ -15,7 +15,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { presenceCopy } from '@/i18n/namespaces/presence'
-import { SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
+import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
@@ -152,6 +152,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const temporary = useTemporarySwitch(conversationId).pressed
   const { greetingName, standing } = useChatArrival()
   const hour = useGreetingHour()
+  const { inside, ...signInLink } = useSignInLink()
 
   if (!isAuthenticated && !isLoading) {
     return (
@@ -174,9 +175,9 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
           ) : (
             <>
               <h1 className="text-xl font-medium">{tPresence('signedOut.title')}</h1>
-              <p className="text-muted-foreground text-sm">{tPresence('signedOut.description')}</p>
+              <p className="text-muted-foreground text-sm">{tPresence(inside ? 'signedOut.descriptionInside' : 'signedOut.description')}</p>
               <Button asChild data-attr="signed-out-sign-in-open">
-                <a href={SIGN_IN_BESIDE_THE_PAGE} target="_blank" rel="opener">
+                <a {...signInLink}>
                   {tPresence('signedOut.signIn')}
                 </a>
               </Button>

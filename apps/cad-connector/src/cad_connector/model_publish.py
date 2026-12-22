@@ -87,7 +87,7 @@ async def _exported(instance: Instance, translator: str, path: Path, seconds: fl
         await instance.archicad.call("ifc_ifc_file_operation", asked, seconds=seconds)
     except CallFailed as error:
         if error.refusal == REFUSED_BY_ARCHICAD:
-            raise CallFailed("archicad", DEMO_MODE) from error
+            raise CallFailed("unlicensed", DEMO_MODE) from error
         raise
     data = await asyncio.to_thread(path.read_bytes)
     if not data:

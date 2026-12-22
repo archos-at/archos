@@ -9,6 +9,7 @@ import { useTakenOutStore } from '@/features/cad/hooks/use-change-selection'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
+import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
 import { ProposalRequestError } from '@/lib/proposals/client'
 import type { ProposedChangeStatus, ProposedChangeView } from '@/lib/proposals/types'
 import { ProposalTransportProvider, type ProposalTransport } from '../hooks/proposal-transport'
@@ -94,6 +95,28 @@ describe('a proposed change to the open model', () => {
     await waitFor(() => expect(acceptButton()).toBeTruthy())
     fireEvent.click(acceptButton() as HTMLElement)
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+  })
+
+  it('sends one apply however often the button is pressed, and says it is under way', async () => {
+    const pressed = vi.fn()
+    draw(change('previewed', { id: 'pressed-twice' }), 'proposed', {
+      apply: () => {
+        pressed()
+        return new Promise(() => undefined)
+      },
+    })
+    await waitFor(() => expect(acceptButton()).toBeTruthy())
+    const button = acceptButton() as HTMLElement
+    fireEvent.click(button)
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(pressed).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a change still being applied without a button when the window is opened again', async () => {
+    draw(change('applying'), 'applied')
+    expect(await screen.findByTestId('cad-change')).toBeTruthy()
+    expect(acceptButton()).toBeNull()
   })
 
   it('proposes every element it was asked for, and applies all but the one pressed away', async () => {
@@ -191,8 +214,9 @@ describe('a proposed change to the open model', () => {
 })
 
 describe('a model filed as IFC', () => {
-  const file = (name: keyof typeof FILINGS) => {
-    const answer = { proposal: filingProposal('filing', FILINGS[name]) }
+  const file = (name: keyof typeof FILINGS) => show(filingProposal('filing', FILINGS[name]))
+  const show = (proposal: ProposedChangeView) => {
+    const answer = { proposal }
     const reply = () => Promise.resolve(answer)
     render(
       <Office transport={{ live: false, get: reply, apply: reply, dismiss: reply }}>
@@ -226,6 +250,17 @@ describe('a model filed as IFC', () => {
     expect(await screen.findByText('IFC im Projekt abgelegt')).toBeTruthy()
     expect(screen.queryByTestId('cad-filed-coverage')).toBeNull()
     expect(ticked()).toBeTruthy()
+  })
+
+  it('says plainly that a demo version cannot hand out the whole model', async () => {
+    const refusal = { label: 'IFC', ok: false, reason: UNLICENSED_MESSAGE }
+    show({ ...filingProposal('filing', FILINGS['filed-running']), status: 'failed', results: [refusal] })
+    expect(await screen.findByText(/Demo/)).toBeTruthy()
+    cleanup()
+    show(filingProposal('filing', { status: 'failed', reason: 'unlicensed', message: 'x' }))
+    expect(await screen.findByText(/Demo/)).toBeTruthy()
+    expect(ticked()).toBeNull()
+    expect(screen.getByTestId('proposal-decided-by').textContent).toMatch(/^Versucht von/)
   })
 
   it('claims no file while it is still being written', async () => {

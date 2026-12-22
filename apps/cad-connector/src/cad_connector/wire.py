@@ -14,7 +14,7 @@ SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
 
-ErrorCode = Literal["drift", "refused", "invalid", "archicad", "unavailable", "timeout", "internal"]
+ErrorCode = Literal["drift", "refused", "invalid", "archicad", "unavailable", "timeout", "unlicensed", "internal"]
 Changed = Literal["none", "unknown", "all"]
 Kind = Literal[
     "overview",
@@ -70,6 +70,7 @@ class EnrollResponse(Answer):
 class Selection(Wire):
     count: int
     guids: list[Guid]
+    types: dict[str, int] | None = None
 
 
 class InstanceReport(Wire):
@@ -87,6 +88,7 @@ class InstanceReport(Wire):
 class Problem(Wire):
     reason: str
     message: str
+    instance_id: str | None = None
 
 
 class SyncRequest(Wire):

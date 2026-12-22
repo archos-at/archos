@@ -7,13 +7,17 @@
     "quit": { "type": "quit" }
   },
   "toAddon": {
-    "status": { "type": "status", "state": "connected", "personName": "Anna Berger", "organizationName": "Berger Architekten", "projectName": "Lindengasse 12", "message": null },
+    "status": { "type": "status", "state": "connected", "personName": "Anna Berger", "organizationName": "Berger Architekten", "projectName": "Lindengasse 12", "message": null, "reason": null },
     "confirm": { "type": "confirm", "personName": "Anna Berger", "organizationName": "Berger Architekten" }
   },
   "states": ["starting", "not-connected", "connecting", "connected", "offline", "problem"],
+  "reasons": {
+    "about": "Why a `status` is `problem`, for the page to say in its own words. The add-on itself says the first two.",
+    "values": ["connector_missing", "connector_stopped", "connector_outdated", "no_key_store"]
+  },
   "bridge": {
     "about": "The object the palette gives the page, on whatever origin is loaded: so it holds no credential and every function is harmless there. `window.CadHost`, each function returning a promise.",
-    "getStatus": "the last `status` line, as a JSON string",
+    "getStatus": "the last `status` line, as a JSON string, with `openProject`: the name of the project open in this very Archicad, empty for one never saved",
     "connect": "takes the one-time code; Archicad itself asks the person before the connection is kept",
     "disconnect": "Archicad itself asks the person first",
     "openInBrowser": "takes a path under the workspace's own origin and opens it in the system browser"

@@ -19,6 +19,7 @@ export interface CadClient {
   readonly live: boolean
   connection(signal?: AbortSignal): Promise<CadConnectionView>
   createCode(): Promise<CadCode>
+  createProject(name: string): Promise<string>
   removeDevice(deviceId: string): Promise<void>
   link(projectId: string, projectKey: string): Promise<void>
   unlink(projectId: string, projectKey: string): Promise<void>
@@ -60,6 +61,7 @@ const PROBLEMS: Readonly<Record<CadProblem, true>> = {
   archicad: true,
   unavailable: true,
   timeout: true,
+  unlicensed: true,
   internal: true,
   superseded: true,
   dismissed: true,
@@ -132,6 +134,8 @@ export const HTTP_CAD_CLIENT: CadClient = {
   live: true,
   connection: (signal) => json('/api/cad/connection', { signal }),
   createCode: () => json('/api/cad/connection', { method: 'POST' }),
+  createProject: async (name) =>
+    (await json<{ id: string }>('/api/projects', { method: 'POST', body: { name, setup: 'self' } })).id,
   removeDevice: async (deviceId) => {
     await request(`/api/cad/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
   },

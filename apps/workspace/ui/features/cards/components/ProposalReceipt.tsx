@@ -75,6 +75,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
 
   if (proposal && proposal.status !== 'proposed') {
     const { status } = proposal
+    const attempted = status === 'applied' && decidedTone === 'dismissed' ? 'failed' : status
     return (
       <ProposalShell tone={decidedTone ?? STATUS_TONE[status]}>
         <p className={HEADLINE_CLASS[status]} data-testid="proposal-status" data-status={status}>
@@ -88,7 +89,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
         )}
         {proposal.decidedAt && (
           <p className="card-caption text-muted-foreground" data-testid="proposal-decided-by">
-            {t(`cards.proposalReceipt.decidedBy.${status}`, {
+            {t(`cards.proposalReceipt.decidedBy.${attempted}`, {
               name: proposal.decidedByName ?? t('cards.proposalReceipt.someone'),
               when: formatAbsoluteTime(proposal.decidedAt, locale),
             })}

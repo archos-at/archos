@@ -3,6 +3,7 @@ import os
 import plistlib
 import shutil
 import sys
+import time
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -38,6 +39,8 @@ def ps() -> None:
 def osascript() -> None:
     with (STATE / "osascript.log").open("a") as log:
         log.write("\n".join(GIVEN) + "\n")
+    while GIVEN[-1:] == ["workspace-panel-waits-for-archicad"] and not (STATE / "cancelled").exists():
+        time.sleep(0.05)
 
 
 def launchctl() -> None:
