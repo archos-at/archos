@@ -122,6 +122,42 @@ describe('createPersonalMemoryItem', () => {
     expect(insertPersonalMemory).toHaveBeenLastCalledWith(expect.objectContaining({ sourceMessageId: answer }))
   })
 
+  describe('that corrects another', () => {
+    const correction = { kind: 'preference' as const, content: 'Answers in one paragraph.', provenanceType: 'agent' as const, supersedesContent: 'Answers in short paragraphs.' }
+    const kept = (...notes: PersonalMemoryItem[]) =>
+      vi.mocked(findPersonalMemoryByContentKey).mockImplementation(async (_owner, key) => notes.find((item) => item.contentKey === key) ?? null)
+
+    it('replaces it in one update, so a refused write leaves the old note', async () => {
+      kept(note())
+      vi.mocked(updatePersonalMemory).mockResolvedValue(note({ content: correction.content }))
+      expect((await createPersonalMemoryItem(OWNER, correction)).item.content).toBe(correction.content)
+      expect(updatePersonalMemory).toHaveBeenCalledWith(OWNER, note().id, expect.objectContaining({ content: correction.content, contentKey: 'answers in one paragraph' }))
+      expect(vi.mocked(updatePersonalMemory).mock.calls[0]?.[2]).not.toHaveProperty('supersedesContent')
+      expect(insertPersonalMemory).not.toHaveBeenCalled()
+      expect(deletePersonalMemory).not.toHaveBeenCalled()
+    })
+
+    it('drops it when another note already says the correction', async () => {
+      const other = note({ id: '22222222-2222-4222-8222-222222222222', contentKey: 'answers in one paragraph' })
+      kept(note(), other)
+      vi.mocked(deletePersonalMemory).mockResolvedValue(true)
+      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item: other, created: false })
+      expect(deletePersonalMemory).toHaveBeenCalledWith(OWNER, note().id)
+    })
+
+    it('refuses a note that is not there, and one the person wrote or pinned unless the person corrects it', async () => {
+      await expect(createPersonalMemoryItem(OWNER, correction)).rejects.toMatchObject({ status: 404 })
+      for (const curated of [{ pinned: true }, { provenanceType: 'user' as const }]) {
+        kept(note(curated))
+        await expect(createPersonalMemoryItem(OWNER, correction)).rejects.toMatchObject({ status: 409 })
+      }
+      expect(updatePersonalMemory).not.toHaveBeenCalled()
+      vi.mocked(updatePersonalMemory).mockResolvedValue(note())
+      await createPersonalMemoryItem(OWNER, { ...correction, provenanceType: 'user' })
+      expect(updatePersonalMemory).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('leaves a restated note under the answer it was first saved under', async () => {
     const first = note({ sourceMessageId: '11111111-2222-5333-8444-555555555555' })
     vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(first)

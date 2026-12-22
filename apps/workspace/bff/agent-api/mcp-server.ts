@@ -42,7 +42,7 @@ import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersListening,
 import { DoorEventBus, listeningAs } from './door/event-bus'
 import { withinOpenStreams } from './door/open-streams'
 import { registerSkills } from './door/skills'
-import { asksForTasks, jsonRpcError, serveTaskListen } from './door/task-listen'
+import { asksForMoreThanTasks, asksForTasks, jsonRpcError, serveTaskListen } from './door/task-listen'
 import { DOOR_CACHE_HINTS } from './door/cache-hints'
 import { CAPABILITY_LIST } from './door/capability-list'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
@@ -325,8 +325,9 @@ export function createAgentDoorHandler(
         const body: unknown = await request.clone().json().catch(() => null)
         const { authInfo } = options
         const door = authInfo.extra as unknown as AgentDoorRequest
+        const others = () => serveListen((r, o) => modern.fetch(r, o), request, authInfo)
         return withinOpenStreams(door.principal.session, request.signal, () =>
-          asksForTasks(body) ? serveTaskListen(body, door, request.signal, onerror) : serveListen((r, o) => modern.fetch(r, o), request, authInfo),
+          asksForTasks(body) ? serveTaskListen(body, door, request.signal, onerror, asksForMoreThanTasks(body) ? others : undefined) : others(),
         )
       }
       if (!options.authInfo) return modern.fetch(request, options)

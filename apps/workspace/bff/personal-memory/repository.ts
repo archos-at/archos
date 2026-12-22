@@ -80,7 +80,7 @@ export async function touchPersonalMemory(
 export async function updatePersonalMemory(
   owner: PersonalMemoryOwner,
   id: string,
-  patch: Partial<Pick<PersonalMemoryItem, 'kind' | 'content' | 'contentKey' | 'pinned' | 'topic'>>
+  patch: Partial<Omit<NewPersonalMemoryItem, 'id' | 'organizationId' | 'userId'>>
 ): Promise<PersonalMemoryItem | null> {
   const [row] = await getDb()
     .update(personalMemory)

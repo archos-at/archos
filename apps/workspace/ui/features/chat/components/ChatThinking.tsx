@@ -274,7 +274,9 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !isThinking && answerDurationMs !== undefined
       ? Math.max(Math.floor(answerDurationMs / 1000), sawLive ? elapsedSeconds : 0)
       : elapsedSeconds
-  const showElapsed = sawLive && shownSeconds >= CLOCK_FROM_SECONDS && (isWaiting || (isThinking && !answering))
+  const finishedIn = !isThinking && !isWaiting && answerDurationMs !== undefined
+  const showElapsed =
+    shownSeconds >= CLOCK_FROM_SECONDS && (finishedIn || (sawLive && (isWaiting || (isThinking && !answering))))
 
   const enter = reducedMotion ? motionInstant : motionQuick
   const leave = reducedMotion ? motionInstant : motionQuickExit
@@ -495,10 +497,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 </AnimatePresence>
               </span>
               <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none" />
-              {(isThinking || isWaiting) && (
+              {(isThinking || isWaiting || (finishedIn && showElapsed)) && (
                 <span
                   data-derivation-elapsed
-                  className="w-[4ch] shrink-0 text-left text-xs font-medium tabular-nums text-muted-foreground"
+                  className={cn(
+                    'w-[4ch] shrink-0 text-left text-xs font-medium tabular-nums text-muted-foreground',
+                    finishedIn && 'hidden @sm:block'
+                  )}
                 >
                   <AnimatePresence initial={false}>
                     {showElapsed && (

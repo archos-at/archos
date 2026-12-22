@@ -14,7 +14,6 @@ import {
   type ShelfRoutes,
   type VariantRoutes,
   annotationsOf,
-  isDestructiveVariant,
   isShelfRoutes,
   shelvesOf,
 } from './operation'
@@ -81,19 +80,12 @@ export function routeDescription(routes: VariantRoutes): string {
   return shelves.map(([shelf, route]) => `${ON_SHELF[shelf]}: ${route.description}`).join(' ')
 }
 
-function valueLine(op: MergedOperation, value: string): string {
-  const routes = op.variants[value] as VariantRoutes
-  return `${value}${isDestructiveVariant(routes) ? ' (destructive)' : ''}: ${routes.summary}`
-}
-
 function defaultShown(op: MergedOperation, values: readonly string[]): boolean {
   return op.defaultValue !== null && op.defaultValue !== undefined && values.includes(op.defaultValue)
 }
 
 function discriminatorSchema(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
-  const lines = values.map((value) => valueLine(op, value))
-  const defaulted = defaultShown(op, values) ? ` Default ${op.defaultValue}.` : ''
-  return { type: 'string', enum: [...values], description: `${lines.join('; ')}.${defaulted}`.trim() }
+  return { type: 'string', enum: [...values], ...(defaultShown(op, values) ? { default: op.defaultValue } : {}) }
 }
 
 const fieldsGuide = (op: MergedOperation): string =>

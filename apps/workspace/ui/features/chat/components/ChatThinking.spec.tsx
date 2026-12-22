@@ -49,6 +49,15 @@ describe('ChatThinking', () => {
       expect(screen.queryByText('18s')).not.toBeInTheDocument()
     })
 
+    test('a long answer keeps the time it took once it is done, a quick one shows none', () => {
+      const long = render(<ChatThinking steps={[createStep()]} isThinking={false} answerDurationMs={95_000} />)
+      expect(screen.getByText('1:35')).toBeInTheDocument()
+      long.unmount()
+
+      render(<ChatThinking steps={[createStep()]} isThinking={false} answerDurationMs={9_000} />)
+      expect(screen.queryByText('9s')).not.toBeInTheDocument()
+    })
+
     test('each phrase holds long enough to be read before the next one replaces it', () => {
       vi.useFakeTimers()
       const searching = (round: number, query: string) =>

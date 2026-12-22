@@ -223,7 +223,6 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     const outline = outlineSchemaOf(fileRunStart, Object.keys(fileRunStart.variants)) as Schema
     expect(Object.keys(outline.properties)[0]).toBe('kind')
     expect(outline.properties.kind?.enum).toEqual(['move', 'copy', 'bin', 'bin-entries', 'root-sort'])
-    expect(outline.properties.kind?.description).toContain('root-sort: Propose a folder for every loose file in a shelf root')
     expect(outline.required).toEqual(['kind'])
     expect(outline.properties.shelf?.description).toContain('with kind root-sort only')
   })
@@ -261,22 +260,9 @@ const outlineOf = (op: MergedOperation): Node => outlineSchemaOf(op, Object.keys
 const routesOfValue = (op: MergedOperation, value: string) => routesOf(op.variants[value] as VariantRoutes)
 
 describe('every merged operation’s outline', () => {
-  it.each(EACH)('%s names each value with its summary', (_name, op) => {
-    const lines = outlineOf(op).properties?.[op.discriminator]?.description ?? ''
-    for (const value of Object.keys(op.variants)) expect(lines).toContain((op.variants[value] as VariantRoutes).summary)
-  })
-
   it.each(EACH)('%s says that the fields of a value stand beside it, and nests none of them', (_name, op) => {
     const { properties } = outlineOf(op)
     for (const slot of ['params', 'query', 'body']) expect(properties?.[slot], slot).toBeUndefined()
-  })
-
-  it.each(EACH)('%s marks exactly its destructive values', (_name, op) => {
-    const lines = `; ${outlineOf(op).properties?.[op.discriminator]?.description ?? ''}`
-    for (const value of Object.keys(op.variants)) {
-      const marked = lines.includes(`; ${value} (destructive):`)
-      expect(marked).toBe(isDestructiveVariant((op.variants as Readonly<Record<string, VariantRoutes>>)[value]!))
-    }
   })
 
   it.each(EACH)('%s marks every value that bins or deletes as destructive, whichever route it takes', (_name, op) => {
@@ -337,8 +323,8 @@ describe('what a merged operation says to a caller who may not see every value',
     for (const caller of ['person', 'turn'] as const) {
       const values = Object.keys(op.variants).filter((value) => seen(op, value, caller))
       if (values.length === 0 || !op.defaultValue || values.includes(op.defaultValue)) continue
-      const outline = outlineSchemaOf(op, values) as { properties: Record<string, { description: string }>; required?: string[] }
-      expect(outline.properties[op.discriminator]?.description).not.toContain(`Default ${op.defaultValue}`)
+      const outline = outlineSchemaOf(op, values) as { properties: Record<string, { default?: string }>; required?: string[] }
+      expect(outline.properties[op.discriminator]?.default).toBeUndefined()
       expect(outline.required).toContain(op.discriminator)
     }
   })
@@ -376,6 +362,14 @@ describe('a merged operation in describe-operation', () => {
   it('says which values are destructive when only some are, as search does', () => {
     expect(described(fileRunStart)).toMatchObject({ destructiveWhen: 'kind: bin, bin-entries', annotations: { destructiveHint: true } })
     expect(described(folderList)?.destructiveWhen).toBeUndefined()
+  })
+
+  it.each(EACH)('%s says what each value does once: beside the schema, not in it again', (_name, op) => {
+    const answer = describeOperation({ principal: external }, { name: op.name })
+    const shown = answer.structuredContent as { variants?: Record<string, string>; inputSchema: Node } | undefined
+    if (!shown?.variants) return
+    for (const value of visibleVariants(external, op)) expect(shown.variants[value]).toContain((op.variants[value] as VariantRoutes).summary)
+    expect(shown.inputSchema.properties?.[op.discriminator]?.description).toBeUndefined()
   })
 
   it.each(EACH)('%s marks exactly its destructive values in its value lines, and names them in destructiveWhen', (_name, op) => {

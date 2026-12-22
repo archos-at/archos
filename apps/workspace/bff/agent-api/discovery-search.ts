@@ -331,16 +331,16 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
   const hits = rank(ctx, query, domain, code)
   const shown = hits.slice(0, limit).map(({ score: _score, ...hit }) => hit)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
-  const clear = clearMatch(hits.slice(0, limit), query)
+  const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
+  const clear = hidden ? null : clearMatch(hits.slice(0, limit), query)
   const match = clear ? describedForSearch(ctx, clear.name) : null
   const next =
     shown.length === 0
       ? nothingMatched(ctx)
       : match
-        ? `${clear?.name} clearly matches; its input is above. Call call-operation with it, or describe-operation for another.`
+        ? 'Call call-operation with the clear match, or describe-operation for another.'
         : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
   const codeNote = code ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
-  const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
   const notes = [
     ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),
     ...(codeNote ? [codeNote] : []),

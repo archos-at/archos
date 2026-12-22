@@ -7357,7 +7357,7 @@
       "post": {
         "operationId": "document-move-run-start",
         "summary": "Move several documents and folders of one shelf at once",
-        "description": "Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top level), one by one: a folder with everything below it. Answers at once in `moving`; follow with file-run-get `kind: move`. A folder into itself or below itself, and what the caller may not move, is in `refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. Undo: file-run-change `act: undo-move`.",
+        "description": "Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top level), one by one: a folder with everything below it. Answers at once in `moving`; follow with file-run-get `kind: move`. A folder into itself or below itself, and what the caller may not move, is in `refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. A folder move that changes who can open it needs the person’s own yes. Undo: file-run-change `act: undo-move`.",
         "tags": [
           "documents"
         ],
@@ -12675,7 +12675,7 @@
       "patch": {
         "operationId": "project-folder-update",
         "summary": "Rename, move or describe a project folder",
-        "description": "Changes a folder's `name`, `parentId` (null: the project root) or `description` (null clears it); send only what changes. A move that changes who can open the subtree needs project:manage.",
+        "description": "Changes a folder's `name`, `parentId` (null: the project root) or `description` (null clears it); send only what changes. A move that changes who can open the subtree needs project:manage and the person’s own yes.",
         "tags": [
           "folders"
         ],
@@ -28334,7 +28334,7 @@
                     "description": "1–3 words in the person's language; reuse a topic. null: none."
                   },
                   "supersedesContent": {
-                    "description": "Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with personal-memory-change `act: forget` first.",
+                    "description": "The note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes. A project or organization note is retired; a personal note is replaced, unless the person wrote or pinned it.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2000
