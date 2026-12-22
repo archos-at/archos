@@ -6,6 +6,7 @@ export {
   PALETTE_LATE_ANSWER_MS,
   PALETTE_LATE_HOLD_MS,
   PALETTE_RETRY_VALUE,
+  PALETTE_SUGGESTION_VALUE,
   PaletteSearchResults,
   PaletteSearchStatus,
   PaletteRecentOpened,

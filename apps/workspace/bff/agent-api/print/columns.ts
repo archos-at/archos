@@ -215,6 +215,10 @@ const search: Chosen = (body) => {
       ...(typeof body.withoutDetails === 'number' && body.withoutDetails > 0
         ? [`${body.withoutDetails} documents have no type, parties or references recorded yet: filters and counts on those leave them out.`]
         : []),
+      ...(typeof body.stillReading === 'number' && body.stillReading > 0
+        ? [`${body.stillReading} documents are still being read: only their names were searched.`]
+        : []),
+      ...(typeof body.suggestion === 'string' ? [`Nothing matched; „${body.suggestion}“ is the nearest spelling that does.`] : []),
       ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,
