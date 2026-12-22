@@ -27,6 +27,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
 import { ROUTES, UNLISTED_ROUTES } from '../src/i18n/paths.ts'
+import { layoutFaults } from './page-layout.mjs'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const WIDTHS = [1280, 390]
@@ -126,6 +127,7 @@ async function checkView({ width, route, context }) {
   await page.goto(base + route, { waitUntil: 'load' })
   found.push(...(await audit(page, `${route} @${width}`)))
   found.push(...(await photoText(page, `${route} @${width}`)))
+  found.push(...(await page.evaluate(layoutFaults, width)).map((fault) => `${route} @${width}: ${fault}`))
 
   if (width < 768 && (await page.locator('.ui-mnav summary').count())) {
     await page.locator('.ui-mnav summary').click()
@@ -174,7 +176,7 @@ try {
 
   const browser = await chromium.launch()
   const contexts = await Promise.all(
-    WIDTHS.map((width) => browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })),
+    WIDTHS.map((width) => browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 768, reducedMotion: 'reduce' })),
   )
   const views = WIDTHS.flatMap((width, w) => routes.map((route) => ({ width, route, context: contexts[w] })))
   const results = new Array(views.length)

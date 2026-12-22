@@ -32,11 +32,11 @@ function routes() {
   return [...new Set(locs.map((m) => new URL(m[1]).pathname))].filter((p) => p.startsWith(ONLY)).sort();
 }
 
-const SETTLE = `(async () => {
+const settle = (width) => `(async () => {
   document.documentElement.style.scrollbarWidth = 'none';
   for (const img of document.images) img.loading = 'eager';
   await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
-  return JSON.stringify([document.documentElement.scrollWidth - innerWidth]);
+  return JSON.stringify([document.documentElement.scrollWidth - ${width}]);
 })()`;
 
 const nameOf = (path) => path.replace(/^\/+|\/+$/g, '').replace(/\//g, '-') || 'index';
@@ -79,7 +79,7 @@ async function main() {
           ab('set', 'viewport', String(width), '900');
           ab('open', server.base + path);
           ab('wait', '200');
-          const [overflow] = JSON.parse(JSON.parse(ab('--json', 'eval', SETTLE)).data.result);
+          const [overflow] = JSON.parse(JSON.parse(ab('--json', 'eval', settle(width))).data.result);
           if (overflow > 0) problems.push(`${name}: horizontal overflow ${overflow}px`);
           ab('screenshot', '--full', join(OUT, `${name}.png`));
           shots++;
