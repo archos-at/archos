@@ -350,6 +350,45 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith('/app/search?q=EP-03+A&current=0')
   })
 
+  const chosen = (): string | null => screen.getByRole('option', { selected: true }).textContent
+
+  it.each([
+    ['Büro', /^Brandschutzkonzept/],
+    ['Projekte', /^Alle Projekte/],
+    ['profil', /^Profil/],
+  ])('Enter on „%s“ opens what it most likely means: a page only when its name holds the typed words whole', async (typed, opens) => {
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization destinations={jumpTargets({ canAccessOfficeShelf: true })} projectId={PROJECT} />
+      </I18nProvider>
+    )
+    await userEvent.type(field(), typed)
+    await screen.findByTestId('palette-group-document')
+    await waitFor(() => expect(chosen()).toMatch(opens))
+    const names = screen.getAllByRole('option').map((option) => option.textContent ?? '')
+    expect(names[0]).toMatch(opens)
+    if (typed === 'Büro') expect(names.some((name) => name.startsWith('Bürobibliothek'))).toBe(true)
+  })
+
+  it('always has a row chosen: a hit the next words no longer find hands over to the search page', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    await waitFor(() => expect(chosen()).toMatch(/^Brandschutzkonzept/))
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    await userEvent.type(field(), 'zz')
+    await waitFor(() => expect(chosen()).toMatch(/^Suche mit Filtern öffnen/))
+  })
+
+  it('chooses the page that begins so when nothing else was found', async () => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    render(inProject())
+    await userEvent.type(field(), 'Autom')
+    await waitFor(() => expect(chosen()).toMatch(/^Automatisierung/))
+    await userEvent.keyboard('{Enter}')
+    expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/automation`)
+  })
+
   it('goes to a page of the app by its name, once a word of it is typed', async () => {
     render(
       <I18nProvider initialLocale="de" fixedLocale>

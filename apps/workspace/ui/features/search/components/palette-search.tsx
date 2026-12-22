@@ -37,12 +37,6 @@ export const paletteHitValue = (hit: SearchHit): string => hitValue(hitHref(hit)
 export const isPaletteHitValue = (value: string): boolean => value.startsWith(`${PALETTE_SEARCH_VALUE_PREFIX}hit:`)
 export const paletteHitHref = (value: string): string => value.slice(`${PALETTE_SEARCH_VALUE_PREFIX}hit:`.length)
 
-type CommandFilter = (value: string, search: string, keywords?: string[]) => number
-
-export function paletteFilter(defaultFilter: CommandFilter): CommandFilter {
-  return (value, search, keywords) => (value.startsWith(PALETTE_SEARCH_VALUE_PREFIX) ? 2 : defaultFilter(value, search, keywords))
-}
-
 const OpenContext = createContext<(href: string) => void>(() => {})
 
 function PaletteHitFrame({ href, testId, className, children }: ResultRowFrameProps): JSX.Element {

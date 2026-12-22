@@ -126,6 +126,23 @@ describe.skipIf(!url)('restricted folders in the overview and the role bindings'
     expect(everything?.totalFileSize).toBe(4300)
   })
 
+  it('counts and lists what the Ablage lists: nothing archived, nothing in a deleted folder', async () => {
+    const sees = { hiddenFolderIds: [], reader: REVIEWER_READER }
+    const read = () => inTenant(() => overview.getProjectOverviewData(projectId, ORG, sees))
+    await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'archived' WHERE id = ${doc['Lageplan.pdf']}::uuid`))
+    await inTenant(() => db.execute(sql`UPDATE project_folders SET deleted_at = now() WHERE id = ${folder.contracts}::uuid`))
+    try {
+      const data = await read()
+      const ablage = await inTenant(() => documentsRepository.listProjectDocuments(projectId, ORG, sees))
+      expect(ablage.map((row) => row.filename)).toEqual(['Protokoll.pdf'])
+      expect(data?.recentDocuments.map((row) => row.filename)).toEqual(['Protokoll.pdf'])
+      expect(data).toMatchObject({ documentCount: 1, totalFileSize: 200 })
+    } finally {
+      await inTenant(() => db.execute(sql`UPDATE documents SET lifecycle = 'active' WHERE organization_id = ${ORG}`))
+      await inTenant(() => db.execute(sql`UPDATE project_folders SET deleted_at = NULL WHERE organization_id = ${ORG}`))
+    }
+  })
+
   it('leaves a hidden folder out of the number on the projects grid', async () => {
     const hiddenFolderIds = await access.getRestrictedFolderIds(ORG, projectId)
 

@@ -1,6 +1,6 @@
 import 'server-only'
 
-export { DOCUMENT_LIST_LIMIT, outsideHiddenFolders, documentListColumns, listProjectDocuments, afterDocumentListCursor, readDocumentListPage, cursorCreatedAtColumn, listDocumentPage, listProjectDocumentPage } from './repository/list'
+export { DOCUMENT_LIST_LIMIT, listingWhere, outsideHiddenFolders, documentListColumns, listProjectDocuments, afterDocumentListCursor, readDocumentListPage, cursorCreatedAtColumn, listDocumentPage, listProjectDocumentPage } from './repository/list'
 export type { DocumentListRow, ListProjectDocumentsOptions, DocumentListPage } from './repository/list'
 export { afterDocumentLevelCursor, nameContains, readFamilyWhere, readDocumentLevelPage, listDocumentLevelPage } from './repository/levels'
 export type { ShelfReadFilters, DocumentLevelPage } from './repository/levels'

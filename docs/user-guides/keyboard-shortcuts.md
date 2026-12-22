@@ -135,7 +135,10 @@ says so and opens the search page with it. Before anything is typed the window
 lists the documents and hits you opened last (kept in this browser, per person
 and office), then where to go next (chat, files, automation, inbox,
 Bürobibliothek), a new project and all projects. The organisation, the profile,
-the theme and sign-out appear once you type their name, below the hits.
+the theme and sign-out appear once you type their name. A page whose name holds
+the typed words whole („Projekte“ for „Alle Projekte“) comes first and Enter
+opens it; one that only begins so („Büro“ for „Bürobibliothek“) comes after the
+hits, and is chosen when there are none.
 With hits, the last row opens all of them on the search page with its filters,
 narrowed to the chosen kind (⌘↵ from any row, and from an empty field the page
 as it is); that page has no entry in the sidebar any more. Projects are found by typing.

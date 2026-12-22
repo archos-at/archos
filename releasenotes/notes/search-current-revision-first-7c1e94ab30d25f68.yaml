@@ -18,3 +18,9 @@ fixes:
   - >
     The search field in the files missed „Brandschutzkonzept 3“ when the file is
     called Brandschutzkonzept_3.pdf. It finds it now.
+  - >
+    Enter in the search window opened a page of the app ahead of matching files,
+    „Büro“ for example. Files now come first unless you type the page's name.
+  - >
+    The project overview counted archived and deleted files. It now counts what
+    the files page lists.

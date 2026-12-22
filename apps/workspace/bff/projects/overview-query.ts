@@ -5,8 +5,9 @@ import { projects } from '@/lib/db/schema/projects'
 import type { ProjectOverviewData } from '@/features/projects/types'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { salvageProjectProfile } from '@/lib/project-profile/salvage'
-import { outsideHiddenFolders } from '@/lib/documents/repository'
-import { documentVisibleTo, type ShelfReader } from '@/lib/documents/visibility'
+import { listingWhere } from '@/lib/documents/repository'
+import { projectShelf } from '@/lib/documents/shelf'
+import type { ShelfReader } from '@/lib/documents/visibility'
 import { lifecycleViewOf } from './project-status'
 
 export interface ProjectOverviewReader {
@@ -44,21 +45,15 @@ export async function getProjectOverviewData(
     return null
   }
 
+  const listed = listingWhere(projectShelf(projectId), organizationId, { hiddenFolderIds, reader })
+
   const [stats] = await db
     .select({
       count: sql<number>`count(*)::int`.as('count'),
       totalSize: sql<number>`coalesce(sum(${documents.fileSize}), 0)::bigint`.as('total_size'),
     })
     .from(documents)
-    .where(
-      and(
-        eq(documents.projectId, projectId),
-        eq(documents.organizationId, organizationId),
-        eq(documents.scope, 'project'),
-        ...outsideHiddenFolders(hiddenFolderIds),
-        documentVisibleTo(reader)
-      )
-    )
+    .where(listed)
 
   const recentDocs = await db
     .select({
@@ -70,15 +65,7 @@ export async function getProjectOverviewData(
       createdAt: documents.createdAt,
     })
     .from(documents)
-    .where(
-      and(
-        eq(documents.projectId, projectId),
-        eq(documents.organizationId, organizationId),
-        eq(documents.scope, 'project'),
-        ...outsideHiddenFolders(hiddenFolderIds),
-        documentVisibleTo(reader)
-      )
-    )
+    .where(listed)
     .orderBy(desc(documents.createdAt))
     .limit(5)
 

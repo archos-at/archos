@@ -9,7 +9,6 @@ export {
   PaletteSearchResults,
   PaletteSearchStatus,
   PaletteRecentOpened,
-  paletteFilter,
   isPaletteHitValue,
   paletteHitValue,
   paletteHitHref,
