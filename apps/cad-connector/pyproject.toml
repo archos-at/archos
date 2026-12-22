@@ -39,10 +39,10 @@ package = [
 ]
 
 [tool.uv]
+exclude-newer = "7 days"
 default-groups = ["dev"]
 # The last release with a wheel for macOS on Intel; a build from source would link the build machine's OpenSSL.
 constraint-dependencies = ["cryptography<49; sys_platform == 'darwin' and platform_machine == 'x86_64'"]
-exclude-newer = "7 days"
 exclude-newer-package = { tapir-archicad-mcp = "2026-12-22T00:00:00Z", multiconn-archicad = "2026-12-22T00:00:00Z" }
 
 [tool.uv.sources]

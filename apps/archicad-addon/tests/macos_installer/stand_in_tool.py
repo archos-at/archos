@@ -52,4 +52,4 @@ SAYS = {"stat": "somebody", "id": "501", "sysctl": "1"}
 if NAME in SAYS:
     print(SAYS[NAME])
 else:
-    globals()[NAME]()
+    {one.__name__: one for one in (ditto, defaults, iconv, ps, osascript, launchctl, sudo)}[NAME]()

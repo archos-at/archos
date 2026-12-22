@@ -46,7 +46,7 @@ def main() -> None:
     info = plistlib.loads((contents / "Info.plist").read_bytes())
     program = contents / "MacOS" / info["CFBundleExecutable"]
     check(info["CFBundlePackageType"] == ".APX", "Archicad knows it as an add-on")
-    check((contents / "PkgInfo").read_text() == ".APXGSAP", "PkgInfo is the DevKit's")
+    check((contents / "PkgInfo").read_text().strip() == ".APXGSAP", "PkgInfo is the DevKit's")
     check(info["LSMinimumSystemVersion"] == args.minimum_system, "Info.plist names the oldest macOS")
     built_for = said_by("lipo", "-archs", program).split()
     check(sorted(built_for) == sorted(args.architectures), f"it is built for {' and '.join(built_for)}")

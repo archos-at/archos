@@ -65,4 +65,14 @@ inline bool stopBlocking (const Descriptor& descriptor)
     return flags >= 0 && fcntl (descriptor.get (), F_SETFL, flags | O_NONBLOCK) == 0;
 }
 
+// macOS sends SIGPIPE to the whole process, where a thread that blocks it does not keep it from the host.
+inline bool failInsteadOfSignalling (const Descriptor& descriptor)
+{
+#ifdef F_SETNOSIGPIPE
+    return fcntl (descriptor.get (), F_SETNOSIGPIPE, 1) == 0;
+#else
+    return static_cast<bool> (descriptor);
+#endif
+}
+
 }

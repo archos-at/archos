@@ -52,7 +52,7 @@ public:
         Pipe toChild;
         Pipe fromChild;
         if (!toChild.open () || !fromChild.open () || !wakeUps.open () || !stopBlocking (toChild.writeEnd) || !stopBlocking (fromChild.readEnd) ||
-            !stopBlocking (wakeUps.readEnd) || !stopBlocking (wakeUps.writeEnd)) {
+            !stopBlocking (wakeUps.readEnd) || !stopBlocking (wakeUps.writeEnd) || !failInsteadOfSignalling (toChild.writeEnd)) {
             return false;
         }
         if (!group.start (command.program, command.arguments, toChild.readEnd, fromChild.writeEnd)) {
@@ -92,7 +92,7 @@ private:
     std::int64_t closeAtMs = 0;
     std::thread exchange;
 
-    // The thread blocks every signal: the host's handlers never run on it, and writing to a child that is gone is an error, not a SIGPIPE.
+    // The thread blocks every signal: the host's handlers never run on it, and on Linux writing to a child that is gone is an error, not a SIGPIPE.
     void startExchange ()
     {
         sigset_t all;
