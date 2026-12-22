@@ -91,9 +91,10 @@ export function searchPageHref(
   text: string,
   projectId: string | null = null,
   kinds: readonly SearchKind[] | null = null,
-  olderRevisions = false
+  olderRevisions = false,
+  nearProjectId: string | null = null
 ): string {
-  const state = withOlderRevisions({ ...EMPTY_SEARCH_STATE, text, projectId, kinds: kinds ? [...kinds] : null }, olderRevisions)
+  const state = withOlderRevisions({ ...EMPTY_SEARCH_STATE, text, projectId, kinds: kinds ? [...kinds] : null, nearProjectId }, olderRevisions)
   const query = writeSearchParams(state).toString()
   return query ? `/app/search?${query}` : '/app/search'
 }

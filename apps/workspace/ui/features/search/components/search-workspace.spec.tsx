@@ -269,6 +269,32 @@ describe('SearchWorkspaceView', () => {
     expect(screen.queryByTestId('search-empty-retry')).not.toBeInTheDocument()
   })
 
+  it('says which project comes first, takes that off on request, and says nothing where another order rules', async () => {
+    const onChange = vi.fn()
+    const view = (state: Partial<SearchUrlState>): ReactElement => (
+      <SearchWorkspaceView
+        surface={{ kind: 'office' }}
+        state={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg', nearProjectId: PROJECT, ...state }}
+        onStateChange={onChange}
+        fieldValue="Fluchtweg"
+        onFieldChange={() => {}}
+        response={{ ...SEARCH_FIXTURE_RESPONSE, facets: { project: [{ value: PROJECT, label: 'Wohnhaus Seestadt', count: 3 }] } }}
+        sections={{ document: sectionView(SEARCH_FIXTURE_RESPONSE.sections.document!) }}
+        loading={false}
+        failed={false}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+      />
+    )
+    const near = german(view({}))
+    expect(screen.getByTestId('search-note-near')).toHaveTextContent('Bei gleich guten Treffern steht „Wohnhaus Seestadt“ zuerst.')
+    await userEvent.click(screen.getByTestId('search-near-off'))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Fluchtweg', nearProjectId: null }))
+    near.unmount()
+    german(view({ sort: 'name' }))
+    expect(screen.queryByTestId('search-note-near')).not.toBeInTheDocument()
+  })
+
   it('says what a Fassung changed against the one it replaced, in the dossier’s words', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg GK 4' }} onChange={() => {}} />)
     const indexC = screen.getByTestId('search-hit-document-d0000000-0000-4000-8000-000000000002')
