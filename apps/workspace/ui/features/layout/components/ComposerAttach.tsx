@@ -53,7 +53,8 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   const effortChosen = useRef(false)
   const effortDescriptionId = useId()
   const refusalId = useId()
-  const effortHere = touch ? effort : null
+  const effortHere = effort ?? null
+  const menu = touch || effortHere !== null
   const refused = refusal !== null
 
   const handleChange = (source: AttachSource) => (event: ChangeEvent<HTMLInputElement>) => {
@@ -69,11 +70,11 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
       variant="ghost"
       size="icon"
       className="text-subtle size-[34px] rounded-lg"
-      disabled={touch ? disabled : disabled || refused}
+      disabled={menu ? disabled : disabled || refused}
       aria-label={t('inputArea.attachFiles')}
       aria-describedby={effortHere ? effortDescriptionId : undefined}
       title={refusal ?? t('inputArea.selectFiles')}
-      onClick={touch ? undefined : () => fileInputRef.current?.click()}
+      onClick={menu ? undefined : () => fileInputRef.current?.click()}
       data-testid="composer-attach"
     >
       <Paperclip className="size-4" aria-hidden="true" />
@@ -125,7 +126,7 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
         </span>
       )}
 
-      {touch ? (
+      {menu ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild disabled={disabled}>
             {paperclip}
@@ -145,6 +146,8 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
               if (paperclipRef.current) effortHere?.open(paperclipRef.current)
             }}
           >
+            {touch && (
+              <>
             <DropdownMenuItem
               disabled={refused || !photos.available}
               onSelect={() => cameraInputRef.current?.click()}
@@ -178,6 +181,8 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
                     : 'photos.unavailableNotEnabled'
                 )}
               </p>
+            )}
+              </>
             )}
             <DropdownMenuItem
               disabled={refused}
