@@ -90,6 +90,17 @@ export function cadChange(body: Row): Layout | null {
   }
 }
 
+const inFileOfModel = (rows: readonly Row[]): string => rows.map((row) => `${String(row.type)} ${String(row.inFile)} of ${String(row.inModel)}`).join(', ')
+
+const isShort = (row: Row): boolean => Number(row.inFile) < Number(row.inModel)
+
+function coverageFacts(coverage: unknown): string[] {
+  if (!Array.isArray(coverage)) return ['not counted: how much of the open model the exported file holds']
+  const counted = recordsIn(coverage)
+  const short = counted.filter(isShort)
+  return [`in the exported file: ${inFileOfModel(counted)}`, ...(short.length > 0 ? [`INCOMPLETE, tell the person: ${inFileOfModel(short)}`] : [])]
+}
+
 const FINDING_COLUMNS = [plainColumn('globalId'), plainColumn('name'), plainColumn('storey', 'storeyName'), plainColumn('reading')]
 
 export function cadCheck(body: Row): Layout | null {
@@ -112,6 +123,7 @@ export function cadCheck(body: Row): Layout | null {
     columns: [plainColumn('rule', 'ruleId'), plainColumn('title'), plainColumn('met', 'passed'), plainColumn('not met', 'failed'), plainColumn('undecidable')],
     head: [`Checked ${String(check.cadProjectName)} as it was open at ${String(check.checkedAt)}: ${String(report.elementCount)} elements.`],
     facts: [
+      ...coverageFacts(report.coverage),
       `building class: ${String(report.buildingClass ?? 'not stated in the project')}`,
       `main use: ${String(report.mainUse ?? 'not stated in the project')}`,
       ...(report.truncated === true ? ['the model was larger than the check reads; the rest was not judged'] : []),

@@ -11,6 +11,8 @@ from pydantic import ValidationError
 from cad_connector import (
     change_run,
     command_reads,
+    drawing_findings,
+    drawing_run,
     element_reads,
     model_image,
     model_overview,
@@ -23,6 +25,7 @@ from cad_connector.wire import RESULT_BYTES, CallFailed
 
 log = logging.getLogger(__name__)
 ANSWER_SPARE_SECONDS = 2.0
+PICTURES = frozenset({"plan", "composites"})
 
 
 @dataclass(frozen=True)
@@ -39,7 +42,14 @@ Handler = Callable[[CallContext, Any], Awaitable[dict]]
 
 
 async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
+    if drawing_run.is_drawing_change(wanted):
+        return (await drawing_run.preview(context.instance, wanted)).as_result()
     return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
+
+
+async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
+    run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
+    return await run.apply(context.instance, wanted, context.remaining)
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
@@ -50,8 +60,12 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "command": (wire.CommandInput, lambda at, wanted: command_reads.describe_command(at.instance, wanted)),
     "call": (wire.CallInput, lambda at, wanted: command_reads.call_command(at.instance, wanted)),
     "image": (wire.ImageInput, lambda at, wanted: model_image.read_image(at.instance, wanted)),
+    "drawing": (
+        drawing_findings.DrawingInput,
+        lambda at, wanted: drawing_findings.read_drawing(at.instance, wanted),
+    ),
     "rehearse": (wire.ChangeInput, _rehearse),
-    "apply": (wire.ApplyInput, lambda at, wanted: change_run.apply(at.instance, wanted, at.remaining)),
+    "apply": (wire.ApplyInput, _apply),
     "show": (wire.ShowInput, lambda at, wanted: model_show.show(at.instance, wanted)),
     "publish": (
         wire.PublishInput,
@@ -102,10 +116,17 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
 
 
 def _small_enough(result: dict) -> dict:
-    size = len(json.dumps(result, ensure_ascii=False).encode())
+    size = _bytes(result)
+    if size > RESULT_BYTES and result.keys() & PICTURES:
+        result = {name: value for name, value in result.items() if name not in PICTURES}
+        size = _bytes(result)
     if size > RESULT_BYTES:
         raise command_reads.too_large(size)
     return result
+
+
+def _bytes(result: dict) -> int:
+    return len(json.dumps(result, ensure_ascii=False).encode())
 
 
 def _explained(error: ValidationError) -> str:

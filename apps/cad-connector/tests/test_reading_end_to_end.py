@@ -6,8 +6,9 @@ from dataclasses import replace
 import pytest
 from PIL import Image
 
-from cad_connector.wire import RESULT_BYTES
-from cad_simulator.attributes import COMPOSITES, ZONE_CATEGORIES
+from cad_connector.model_publish import covered, general_translator
+from cad_connector.wire import RESULT_BYTES, ElementRow
+from cad_simulator.attributes import COMPOSITES, ZONE_CATEGORIES, attribute_guid
 from cad_simulator.building import FIRST_DOOR, PROPERTY
 
 pytestmark = pytest.mark.e2e
@@ -82,10 +83,10 @@ def _kinds_of_walls(office, limit: int) -> dict:
 def test_a_read_groups_all_it_matched_by_what_they_are_now(shared_office):
     archicad, before = shared_office.archicad, shared_office.archicad.elements
     odd = next(one for one in before.values() if one.kind == "Wall" and one.story == 2)
-    bare = {key: value for key, value in odd.details.items() if key != "compositeId"} | {"begThickness": 0.2}
-    archicad.put(replace(odd, element_id="AW_Lift_01", details=bare))
+    layered = {"structureType": "Composite", "compositeId": {"guid": attribute_guid("Composite", 2)}}
+    archicad.put(replace(odd, element_id="AW_Lift_01", details=dict(odd.details) | layered))
     try:
-        expected = {("W", COMPOSITES[2], 0.38): 3, ("W", COMPOSITES[4], 0.12): 3, ("AW_Lift", None, 0.2): 1}
+        expected = {("W", None, 0.38): 3, ("W", None, 0.12): 3, ("AW_Lift", COMPOSITES[2], 0.38): 1}
         assert _kinds_of_walls(shared_office, 100) == expected
         assert _kinds_of_walls(shared_office, 2) == expected
     finally:
@@ -121,8 +122,8 @@ def test_the_words_of_an_option_find_its_property(shared_office):
 
 def test_an_overview_names_what_a_change_can_choose_from(shared_office):
     found = shared_office.workspace.result("overview")
-    assert set(found["composites"]) == set(COMPOSITES)
-    assert set(found["zoneCategories"]) == set(ZONE_CATEGORIES)
+    assert set(found["composites"]) == set(COMPOSITES.values())
+    assert set(found["zoneCategories"]) == set(ZONE_CATEGORIES.values())
     on_layers = {one["name"]: one["elements"] for one in found["layers"]}
     assert on_layers["Räume"] == found["elementCounts"]["Zone"]
     assert found["choices"]["Category_Position"] == ["Außen", "Innen", "Nicht definiert"]
@@ -137,10 +138,10 @@ def test_commands_are_listed_with_a_short_word_on_each(shared_office):
 
 
 def test_a_refused_command_is_listed_with_its_reason(shared_office):
-    found = shared_office.workspace.result("commands", {"keywords": ["create label"]})["commands"]
-    label = next(one for one in found if one["name"] == "elements_create_labels")
-    assert label["access"] == "refused"
-    assert "is refused: it changes the project outside the batch" in label["description"]
+    found = shared_office.workspace.result("commands", {"keywords": ["create stairs"]})["commands"]
+    stairs = next(one for one in found if one["name"] == "elements_create_stairs")
+    assert stairs["access"] == "refused"
+    assert "is refused: it changes the project outside the batch" in stairs["description"]
 
 
 def test_a_command_shows_the_schema_of_one_step(shared_office):
@@ -187,7 +188,11 @@ def test_showing_highlights_selects_and_clears(shared_office):
     second = doors(shared_office)[1]
     groups = [{"color": "#d92d20", "guids": [FIRST_DOOR, NOWHERE]}, {"ifcGlobalIds": [second.ifc_global_id]}]
     steps_before = list(archicad.undo_steps)
-    assert ask("show", {"groups": groups}) == {"shown": 2, "notFound": [NOWHERE]}
+    shown = ask("show", {"groups": groups})
+    plan = shown.pop("plan")
+    marked = {one["guid"] for one in plan["shapes"] if one["role"] == "changed"}
+    assert shown == {"shown": 2, "notFound": [NOWHERE]}
+    assert marked == {one for one in (FIRST_DOOR, second.guid) if archicad.elements[one].story == plan["story"]}
     assert archicad.highlight.colors[FIRST_DOOR][:3] == (217, 45, 32)
     assert set(archicad.zoomed_to) == {FIRST_DOOR, second.guid}
     assert ask("show", {"mode": "select", "groups": groups, "zoom": False})["shown"] == 2
@@ -202,8 +207,48 @@ def test_publishing_sends_the_ifc_and_keeps_no_file(shared_office):
     assert call.done.wait(60)
     assert call.file.startswith(b"ISO-10303-21;")
     assert call.file_type == "application/x-step"
-    assert call.outcome["result"] == {"bytes": len(call.file), "sha256": hashlib.sha256(call.file).hexdigest()}
+    result = call.outcome["result"]
+    assert (result["bytes"], result["sha256"]) == (len(call.file), hashlib.sha256(call.file).hexdigest())
     assert list(shared_office.connector.folder.rglob("*.ifc")) == []
+
+
+def test_publishing_files_the_entire_model_whatever_the_person_has_selected(shared_office):
+    asked = {"fileName": "Wohnhaus Lindengasse.ifc", "translator": None}
+    whole = shared_office.workspace.place("publish", asked)
+    assert whole.done.wait(60)
+    shared_office.archicad.person_selects(FIRST_DOOR)
+    try:
+        call = shared_office.workspace.place("publish", asked)
+        assert call.done.wait(60)
+        assert call.file.count(b"=IFCDOOR(") == whole.file.count(b"=IFCDOOR(") > 1
+        there = len(doors(shared_office))
+        assert {"type": "Door", "inModel": there, "inFile": there} in call.outcome["result"]["coverage"]
+    finally:
+        shared_office.archicad.person_selects()
+
+
+def test_in_demo_mode_nothing_is_filed_instead_of_a_part(shared_office):
+    shared_office.archicad.demo_mode = True
+    try:
+        error = shared_office.workspace.error("publish", {"fileName": "x.ifc", "translator": None})
+    finally:
+        shared_office.archicad.demo_mode = False
+    assert (error["code"], error["changed"]) == ("archicad", "none")
+    assert "demo mode" in error["message"]
+
+
+def test_what_the_file_leaves_out_is_counted():
+    guids = ["68D179FF-F31D-4390-B282-42B43895CA41", "17B59B33-632C-4253-ACAB-2F3D64E797EB", NOWHERE]
+    building = [ElementRow(guid=one, type="Wall", element_id=None, story=0) for one in guids]
+    ifc = b"#1=IFCWALL('1eqNd$ynr3aBA2GhGubSf1',#2,'W1');#2=IFCWALL('0',#2,'17b59b33-632c-4253-acab-2f3d64e797eb');"
+    assert covered(ifc, building) == [{"type": "Wall", "inModel": 3, "inFile": 2}]
+
+
+def test_the_general_translator_is_taken_whatever_the_office_added():
+    names = ["STRAKON", "Allgemeiner Übersetzer IFC4-reduziert", "IFC4 Reference View", "Allgemeiner Übersetzer IFC2x3"]
+    assert general_translator([*names, "Allgemeiner Übersetzer IFC4"]) == "Allgemeiner Übersetzer IFC4"
+    assert general_translator(["Solibri", "General Translator IFC2x3"]) == "General Translator IFC2x3"
+    assert general_translator(["Büro"]) == "Büro"
 
 
 @pytest.mark.parametrize(

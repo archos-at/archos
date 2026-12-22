@@ -17,6 +17,7 @@ const setup = () => {
         close: vi.fn(),
         busy: () => busy.has(conversationId),
         ask: vi.fn(),
+        reply: vi.fn(),
         deliver: vi.fn(),
         cancel: vi.fn(),
         steer: vi.fn(() => true),

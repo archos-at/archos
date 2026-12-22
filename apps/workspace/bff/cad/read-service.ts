@@ -4,6 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { getProjectCad } from './connection-service'
 import { getWork } from './export-service'
 import { getChange, readModel } from './model-service'
+import { getShown } from './show-service'
 import type { cadReadInputSchema } from './wire'
 
 export function readCad(
@@ -17,6 +18,8 @@ export function readCad(
       return getProjectCad(session, projectId)
     case 'change':
       return getChange(session, projectId, input.changeId)
+    case 'shown':
+      return getShown(session, projectId, input.answerId)
     case 'work':
       return getWork(session, projectId, input.callId)
     default:

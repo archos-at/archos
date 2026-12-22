@@ -1,7 +1,9 @@
 import pytest
 from check import HERE, RECORDED, TASKS, faults, fields_of, guid_of, meant, name_group, reference, unlike
 
-from cad_simulator.recorded import recorded_building
+from cad_simulator.recorded import recorded_building, recorded_layouts
+from change_requests import change
+from drawing_requests import DELETE, PLACE_LABELS, REWRITE_DIMENSIONS, one_step, renaming
 
 pytestmark = pytest.mark.e2e
 NAMES, ELEMENTS = RECORDED["names"], RECORDED["elements"]
@@ -11,22 +13,32 @@ CHANGING = [one for one in TASKS if (fields_of(one) or one.keys() & {"create", "
 @pytest.fixture(scope="module")
 def recorded_office(shared_office):
     archicad = shared_office.archicad
-    before, archicad.elements = archicad.elements, recorded_building(HERE / "recorded_model.json")
+    model, before = HERE / "recorded_model.json", (archicad.elements, archicad.layouts)
+    archicad.elements, archicad.layouts = recorded_building(model), recorded_layouts(model)
     yield shared_office
-    archicad.elements = before
+    archicad.elements, archicad.layouts = before
 
 
-def _waits(task) -> list:
-    needs = task.get("needs")
-    return [pytest.mark.xfail(reason=f"needs {needs}", strict=False)] if needs else []
+def right_change(task) -> dict:
+    chosen = [(one, {"elementId": {"guid": guid_of(one)}}) for one in meant(task, ELEMENTS, NAMES)]
+    if "delete" in task:
+        return one_step(DELETE, {"elements": [held for _, held in chosen]})
+    if "create" in task:
+        labels = [{"parentElementId": held["elementId"], "text": one["elementId"]} for one, held in chosen]
+        return one_step(PLACE_LABELS, {"labelsData": labels})
+    if "dimensionText" in fields_of(task):
+        measured = [{"index": 1, "content": "MeasuredValue"}]
+        items = [{**held, "witnessPointTexts": measured} for _, held in chosen]
+        return one_step(REWRITE_DIMENSIONS, {"dimensionsWithDetails": items})
+    values = reference(task, ELEMENTS, NAMES)
+    if "layoutName" in fields_of(task):
+        return renaming(*((one["guid"], {"newName": one["value"]}) for one in values))
+    return change(*values)
 
 
-@pytest.mark.parametrize("task", [pytest.param(one, id=one["id"], marks=_waits(one)) for one in CHANGING])
+@pytest.mark.parametrize("task", CHANGING, ids=lambda task: task["id"])
 def test_a_preview_of_the_right_change_meets_the_criteria(recorded_office, task):
-    gone = [{"elementId": {"guid": guid_of(one)}} for one in meant(task, ELEMENTS, NAMES) if "delete" in task]
-    steps = [{"command": "elements_delete_elements", "params": {"elements": gone}}] if gone else []
-    wanted = {"title": task["id"], "properties": reference(task, ELEMENTS, NAMES), "steps": steps}
-    found = recorded_office.workspace.result("rehearse", wanted)
+    found = recorded_office.workspace.result("rehearse", right_change(task))
     told = " ".join(name_group(one) for one in unlike(task, ELEMENTS, NAMES))
     assert found["changes"]
     assert faults(task, ELEMENTS, NAMES, found["changes"], told) == []

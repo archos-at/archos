@@ -23,6 +23,8 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { wireFixtureLines } from '@/test-utils/wire-v2-fixtures'
+import { askAnswerMessageId } from './answer-ids'
+import { replyTurnId } from './reply-turn'
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -113,6 +115,28 @@ describe.skipIf(!url)('a turn’s Herleitung, stored by the server', () => {
     await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, QUESTION, FRAMES))
 
     expect(await reloadedQuestion()).toEqual(browser)
+  })
+
+  it('keeps the question’s steps and adds those of the reply to a prompt, once, for this organization only', async () => {
+    const asked = steps.foldedTurnSteps(THREAD, QUESTION, FRAMES)
+    const prompt = askAnswerMessageId(THREAD, QUESTION)
+    const reply = replyTurnId(THREAD, prompt, 'int-1')
+    const replied = FRAMES.map((frame) => ({ ...frame, turn_id: reply }))
+    await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, QUESTION, FRAMES))
+    await as(ORG, () =>
+      repo.insertMessages([
+        { id: prompt, conversationId: THREAD, role: 'assistant', content: 'Welche?', metadata: { prompt: { promptId: 'int-1' } } },
+      ])
+    )
+
+    await expect(as(OTHER_ORG, () => steps.recordTurnSteps(OTHER_ORG, THREAD, reply, replied))).rejects.toThrow()
+    await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, reply, replied))
+    await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, reply, replied))
+
+    const shown = (await reloadedQuestion())!
+    expect(shown.slice(0, asked.length)).toEqual(asked)
+    expect(shown.slice(asked.length).map((step) => step.userMessageId)).toEqual(asked.map(() => reply))
+    expect(new Set(shown.map((step) => step.id)).size).toBe(shown.length)
   })
 
   it('writes nothing for a context with no person that names no system reader: Anna’s chat is hidden from it (0269)', async () => {

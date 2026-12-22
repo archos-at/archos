@@ -1,0 +1,18 @@
+---
+# area: answers
+# date: 2026-12-22
+improvements:
+  - >
+    When the agent prepares a change for you to approve, its card now appears as
+    soon as it is ready, not only once the whole answer is written.
+fixes:
+  - >
+    After you answered a question from the agent, the chat only said “Thinking …”
+    until the answer was there. You now see each step again, also after a reload
+    or in a second tab.
+  - >
+    An answer that was cut off now offers one way on instead of two.
+  - >
+    Beside a change to your model, the chat no longer repeats the proposal under
+    “Where the work stands”, counts failed calls or says that a search found no
+    sources.

@@ -21,7 +21,8 @@ def test_a_rehearsal_shows_the_change_and_writes_nothing(open_office):
     before = open_office.archicad.elements
     found = open_office.workspace.result("rehearse", change(setting(), setting(90, ANGLE)))
     door = {"guid": FIRST_DOOR, "type": "Door", "elementId": "T-21", "story": 0}
-    assert found["changes"] == [{**door, "action": "set", "field": FIRE, "before": None, "after": RATED}]
+    value = {"before": None, "after": RATED, "beforeStatus": "default", "beforeCalculated": True, "afterStatus": "own"}
+    assert found["changes"] == [{**door, "action": "set", "field": FIRE, **value}]
     assert found["unchanged"] == 1
     assert re.fullmatch("[0-9a-f]{64}", found["basis"])
     assert open_office.archicad.elements == before
@@ -95,7 +96,7 @@ def test_a_change_by_the_person_in_between_is_drift(open_office, edit):
         (change(setting("x", "Brandschutz/Brandabschnitt berechnet")), "invalid", "not editable"),
         (change(setting(), setting("EI 90")), "invalid", "twice"),
         (change(setting("vielleicht", "Brandschutz/Fluchtweg")), "invalid", "Fluchtweg"),
-        (change(steps=({"command": MOVE, "params": {"elements": []}},)), "invalid", "MoveElements"),
+        (change(steps=({"command": MOVE, "params": {"elements": []}},)), "invalid", "elementsWithMoveVectors"),
         (change(steps=({"command": MOVE, "params": {"databaseId": {}}},)), "invalid", "databaseId"),
         (change(steps=({"command": "project_get_stories", "params": {}},)), "refused", "access read"),
         (change(steps=({"command": "app_quit_archicad", "params": {}},)), "refused", "app_quit_archicad"),

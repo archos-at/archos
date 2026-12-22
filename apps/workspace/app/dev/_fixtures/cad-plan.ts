@@ -1,0 +1,257 @@
+import type { ChangeOnCard } from '@/features/cad'
+import type { CadChangeRow } from '@/lib/cad/wire'
+
+type Plan = NonNullable<ChangeOnCard['plan']>
+type Shape = Plan['shapes'][number]
+type Role = Shape['role']
+type Point = Shape['points'][number]
+
+const guidOf = (index: number): string =>
+  `${index.toString(16).padStart(8, '0')}-2222-4222-8222-222222222222`
+
+interface Element {
+  guid: string
+  type: string
+  id: string
+  part: 'facade' | 'core' | 'inner' | 'door' | 'window' | 'room'
+  points: Point[]
+  name?: string
+}
+
+let count = 0
+const element = (
+  type: string,
+  part: Element['part'],
+  id: string,
+  points: Point[],
+  name?: string
+): Element => ({ guid: guidOf(++count), type, part, id, points, name })
+
+const box = (left: number, bottom: number, right: number, top: number): Point[] => [
+  [left, bottom],
+  [right, bottom],
+  [right, top],
+  [left, top],
+]
+
+const along = (a: Point, b: Point, thick: number): Point[] => {
+  const half = thick / 2
+  return a[1] === b[1]
+    ? box(Math.min(a[0], b[0]), a[1] - half, Math.max(a[0], b[0]), a[1] + half)
+    : box(a[0] - half, Math.min(a[1], b[1]), a[0] + half, Math.max(a[1], b[1]))
+}
+
+const facade = (id: number, a: Point, b: Point): Element =>
+  element('Wall', 'facade', `AW-${String(id).padStart(2, '0')}`, along(a, b, 0.45))
+const core = (id: string, a: Point, b: Point): Element =>
+  element('Wall', 'core', id, along(a, b, 0.2))
+const inner = (id: number, a: Point, b: Point, thick = 0.12): Element =>
+  element('Wall', 'inner', `IW-${String(id).padStart(2, '0')}`, along(a, b, thick))
+const door = (id: number, x: number, y: number, upright = false): Element =>
+  element(
+    'Door',
+    'door',
+    `T-${String(id).padStart(2, '0')}`,
+    upright ? box(x - 0.12, y - 0.45, x + 0.12, y + 0.45) : box(x - 0.45, y - 0.12, x + 0.45, y + 0.12)
+  )
+const glass = (id: number, x: number, y: number, upright = false): Element =>
+  element(
+    'Window',
+    'window',
+    `F-${String(id).padStart(2, '0')}`,
+    upright ? box(x - 0.23, y - 0.8, x + 0.23, y + 0.8) : box(x - 0.8, y - 0.23, x + 0.8, y + 0.23)
+  )
+const room = (id: string, name: string, points: Point[]): Element =>
+  element('Zone', 'room', id, points, name)
+
+/** An invented storey of a housing block: two flats around a stairwell. */
+const STORY: Element[] = [
+  room('2.01', 'Zimmer', box(0.2, 0.2, 4, 4.4)),
+  room('2.02', 'Zimmer', box(0.2, 4.5, 4, 8.8)),
+  room('2.03', 'Wohnküche', box(4.1, 0.2, 9.9, 5.2)),
+  room('2.04', 'Bad', box(4.1, 6.5, 6.6, 8.8)),
+  room('2.05', 'Gang', box(4.1, 5.3, 9.9, 6.4)),
+  room('2.06', 'Wohnküche', box(10.1, 0.2, 15.9, 5.2)),
+  room('2.07', 'Gang', box(10.1, 5.3, 15.9, 6.4)),
+  room('2.08', 'Bad', box(13.4, 6.5, 15.9, 8.8)),
+  room('2.09', 'Zimmer', box(16, 0.2, 19.8, 4.4)),
+  room('2.10', 'Zimmer', box(16, 4.5, 19.8, 8.8)),
+  room('2.11', 'Stiegenhaus', box(6.8, 9.2, 11, 12.8)),
+  room('2.12', 'Lift', box(11.3, 9.3, 13, 11.6)),
+  facade(1, [0, 0], [10, 0]),
+  facade(2, [10, 0], [20, 0]),
+  facade(3, [20, 0], [20, 4.5]),
+  facade(4, [20, 4.5], [20, 9]),
+  facade(5, [20, 9], [13.3, 9]),
+  facade(6, [6.7, 9], [0, 9]),
+  facade(7, [0, 9], [0, 4.5]),
+  facade(8, [0, 4.5], [0, 0]),
+  facade(9, [6.7, 9], [10, 9]),
+  facade(10, [10, 9], [13.3, 9]),
+  core('AW-Stiege-01', [6.7, 9], [6.7, 13]),
+  core('AW-Stiege-02', [6.7, 13], [11.15, 13]),
+  core('AW-Lift-01', [11.15, 11.7], [13.1, 11.7]),
+  core('AW-Lift-02', [13.1, 11.7], [13.1, 9]),
+  core('AW-Lift-03', [11.15, 13], [11.15, 9]),
+  inner(1, [4.05, 0], [4.05, 9]),
+  inner(2, [0, 4.45], [4.05, 4.45]),
+  inner(3, [4.05, 5.25], [10, 5.25]),
+  inner(4, [4.05, 6.45], [10, 6.45]),
+  inner(5, [6.65, 6.45], [6.65, 9]),
+  inner(6, [10, 0], [10, 9], 0.25),
+  inner(7, [10, 5.25], [15.95, 5.25]),
+  inner(8, [10, 6.45], [15.95, 6.45]),
+  inner(9, [13.35, 6.45], [13.35, 9]),
+  inner(10, [15.95, 0], [15.95, 9]),
+  inner(11, [15.95, 4.45], [20, 4.45]),
+  door(1, 8.2, 9),
+  door(2, 11.9, 9),
+  door(3, 4.05, 3.7, true),
+  door(4, 4.05, 5.9, true),
+  door(5, 5.3, 6.45),
+  door(6, 7.2, 5.25),
+  door(7, 8.2, 6.45),
+  door(8, 12.8, 5.25),
+  door(9, 11.9, 6.45),
+  door(10, 14.6, 6.45),
+  door(11, 15.95, 5.9, true),
+  door(12, 15.95, 3.7, true),
+  glass(1, 2, 0),
+  glass(2, 5.8, 0),
+  glass(3, 8.3, 0),
+  glass(4, 11.8, 0),
+  glass(5, 14.3, 0),
+  glass(6, 18, 0),
+  glass(7, 0, 2.2, true),
+  glass(8, 0, 6.8, true),
+  glass(9, 20, 2.2, true),
+  glass(10, 20, 6.8, true),
+]
+
+const planWith = (roleOf: (one: Element) => Role, story = 2, storyName = '2. OG'): Plan => ({
+  story,
+  storyName,
+  shapes: STORY.map((one) => ({
+    guid: one.guid,
+    type: one.type,
+    points: one.points,
+    closed: true,
+    role: roleOf(one),
+    name: one.name ?? null,
+  })),
+})
+
+const rowsOf = (
+  chosen: readonly Element[],
+  valuesOf: (one: Element, index: number) => Pick<CadChangeRow, 'field' | 'before' | 'after'>[],
+  action: CadChangeRow['action'] = 'set'
+): CadChangeRow[] =>
+  chosen.flatMap((one, index) =>
+    valuesOf(one, index).map((values) => ({
+      guid: one.guid,
+      type: one.type,
+      elementId: one.id,
+      story: 2,
+      action,
+      ...values,
+    }))
+  )
+
+type Scene = Pick<ChangeOnCard, 'title' | 'changes' | 'reason' | 'leftOut' | 'plan' | 'composites'>
+
+const OLD = 'AW 25 HLZ + 18 WDVS'
+const NEW = 'AW 38 HLZ + 14 WDVS'
+const outer = STORY.filter(({ part }) => part === 'facade' || part === 'core')
+
+export const WALL_SCENE = {
+  title: `10 Außenwände im 2. OG bekommen ${NEW}`,
+  reason: 'Die übrigen Geschosse haben diesen Aufbau schon.',
+  leftOut: [{ what: '3 Wände im Dachgeschoss', why: 'Sie gehören nicht zum 2. OG.' }],
+  changes: rowsOf(outer, ({ part }) => [
+    { field: 'Aufbau', before: part === 'core' ? '20 cm Stahlbeton' : OLD, after: NEW },
+  ]),
+  plan: planWith(({ part }) =>
+    part === 'facade' ? 'changed' : part === 'core' ? 'odd' : 'context'
+  ),
+  composites: {
+    [OLD]: {
+      thickness: 0.45,
+      reference: 0.185,
+      layers: [
+        { name: 'Außenputz', thickness: 0.005, core: false },
+        { name: 'Dämmung', thickness: 0.18, core: false },
+        { name: 'Hochlochziegel', thickness: 0.25, core: true },
+        { name: 'Innenputz', thickness: 0.015, core: false },
+      ],
+    },
+    [NEW]: {
+      thickness: 0.52,
+      reference: 0.14,
+      layers: [
+        { name: 'Dämmung', thickness: 0.14, core: false },
+        { name: 'Hochlochziegel', thickness: 0.38, core: true },
+      ],
+    },
+  },
+} satisfies Scene
+
+const doors = STORY.filter(({ part }) => part === 'door')
+export const DOOR_SCENE = {
+  title: '12 Türen im 2. OG bekommen neue Nummern, ab dem Stiegenhaus im Uhrzeigersinn',
+  reason: null,
+  leftOut: [],
+  changes: rowsOf(doors, (one, index) => [
+    { field: 'Türnummer', before: one.id, after: `T2.${String(index + 1).padStart(2, '0')}` },
+  ]),
+  plan: planWith(({ part }) => (part === 'door' ? 'changed' : 'context')),
+  composites: {},
+} satisfies Scene
+
+const offices = STORY.filter(({ id, part }) => part === 'room' && ['2.09', '2.10'].includes(id))
+export const ROOM_SCENE = {
+  title: '2 Zimmer im 2. OG werden Büros',
+  reason: null,
+  leftOut: [],
+  changes: rowsOf(offices, ({ name }) => [{ field: 'Nutzung', before: name, after: 'Büro' }]),
+  plan: planWith((one) => (offices.includes(one) ? 'changed' : 'context')),
+  composites: {},
+} satisfies Scene
+
+const gone = STORY.filter(({ id }) => ['IW-04', 'IW-05', 'T-05', 'T-07'].includes(id))
+export const DEMOLITION_SCENE = {
+  title: '4 Elemente beim linken Bad als Abbruch, samt 2 Türen',
+  reason: null,
+  leftOut: [],
+  changes: rowsOf(gone, () => [
+    { field: 'Umbaustatus', before: 'Bestand', after: 'Abbruch' },
+  ]),
+  plan: planWith((one) => (gone.includes(one) ? 'demolished' : 'context')),
+  composites: {},
+} satisfies Scene
+
+const slender = STORY.filter(({ part }) => part === 'window')
+const windowsOn = (story: number, chosen: readonly Element[]): CadChangeRow[] =>
+  rowsOf(chosen, () => [{ field: 'Brüstungshöhe', before: 0.9, after: 1 }]).map((row) => ({
+    ...row,
+    story,
+    guid: story === 2 ? row.guid : `${row.guid?.slice(0, -1)}${story}`,
+  }))
+const upper = planWith(({ part }) => (part === 'window' ? 'changed' : 'context'), 3, 'DG')
+export const STORIES_SCENE = {
+  title: '14 Fenster bekommen 1 m Brüstung',
+  reason: null,
+  leftOut: [],
+  changes: [...windowsOn(2, slender), ...windowsOn(3, slender.slice(0, 4))],
+  plans: [
+    planWith(({ part }) => (part === 'window' ? 'changed' : 'context')),
+    {
+      ...upper,
+      shapes: upper.shapes.map((shape) => {
+        const at = slender.findIndex(({ guid }) => guid === shape.guid)
+        return at >= 0 && at < 4
+          ? { ...shape, guid: `${shape.guid?.slice(0, -1)}3` }
+          : { ...shape, role: 'context' as const }
+      }),
+    },
+  ],
+} satisfies Partial<ChangeOnCard>

@@ -33,7 +33,7 @@ import {
   sentenceKind,
   workParts,
 } from './work-sentence'
-import { outcomeUnclear } from './workspace-operations'
+import { operationWording, outcomeUnclear } from './workspace-operations'
 
 const SHELF_KEYS: Record<string, string> = {
   project: 'project',
@@ -291,6 +291,10 @@ const openPoint = (
   const card = row.action.target ? cardForTarget(row.action.target, cards) : undefined
   const action = card ? { ...row.action, title: cardName(card) } : row.action
   if (outcomeUnclear(action)) return t('thinking.node.basis.openUnclear', { name: operationName(t, action) })
+  if (action.failure === 'not_open') return t('thinking.node.basis.openModelNotOpen')
+  if (action.failure === 'not_answering') return t('thinking.node.basis.openModelNotAnswering')
+  if (action.status === 'error' && operationWording(action))
+    return t('thinking.node.basis.openFailedOperation', { name: operationName(t, action) })
   if (action.status === 'error') return t('thinking.node.basis.openFailed', { call: callNoun(t, action) })
   if (interrupted) return t('thinking.node.basis.openInterrupted', { call: callNoun(t, action) })
   if (action.incomplete)

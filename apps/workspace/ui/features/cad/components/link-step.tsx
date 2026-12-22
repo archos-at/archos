@@ -77,7 +77,7 @@ export function LinkStep({
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-6"
+      className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-6 sm:mx-auto sm:w-full sm:max-w-md"
       data-testid="cad-link-step"
     >
       <div className="flex flex-col gap-1.5">
@@ -94,9 +94,8 @@ export function LinkStep({
       {failed ? (
         <LoadError onRetry={() => setRound(round + 1)} />
       ) : projects === null ? (
-        <div className="flex flex-col gap-2" aria-hidden>
-          <Skeleton className="h-11 w-full" />
-          <Skeleton className="h-11 w-full" />
+        <div className="flex flex-col gap-1.5" aria-hidden>
+          <Skeleton className="h-4 w-24" />
           <Skeleton className="h-11 w-full" />
         </div>
       ) : projects.length === 0 ? (
@@ -117,7 +116,7 @@ export function LinkStep({
           {ranked.likely && (
             <section className="flex flex-col gap-1.5">
               <SectionLabel as="h3">{t('link.likely')}</SectionLabel>
-              <div className="bg-sheet rounded-control shadow-sm">
+              <div className="bg-sheet rounded-control -mx-2 shadow-sm">
                 <ProjectRow project={ranked.likely} busy={linking} onPress={link} />
               </div>
             </section>

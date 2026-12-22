@@ -31,29 +31,36 @@ export const useShownStore = create<ShownStore>(() => ({
 const HIGHLIGHT = '#d92d20'
 const MAX_IDS = 2000
 const SETTLE_MS = 70
+const REST_MS = 280
 
 let turn = 0
 let running: AbortController | null = null
+let resting: ReturnType<typeof setTimeout> | undefined
+let peeking = false
+let held: ElementToShow | null = null
 
 export function focusedKey(projectId: string): string | undefined {
   const { focus } = useShownStore.getState()
   return focus?.projectId === projectId ? focus.projectKey : undefined
 }
 
+/** `show` stays until it is ended; `peek` lasts while the pointer rests on a row, then what was shown comes back. */
 export function useShowElement(projectId: string): {
-  show: (element: ElementToShow) => void
+  show: (element: ElementToShow, how?: { zoom: boolean }) => void
   clear: () => void
   toggle: (element: ElementToShow) => void
+  peek: (element: ElementToShow) => void
+  endPeek: () => void
 } {
   const client = useCadClient()
 
   const send = useCallback(
-    async (key: string | null, input: Omit<ShowRequest, 'projectKey'>) => {
+    async (key: string | null, input: Omit<ShowRequest, 'projectKey'>, quiet = false) => {
       const mine = ++turn
       running?.abort()
       const controller = new AbortController()
       running = controller
-      useShownStore.setState({ key, state: 'showing', problem: null })
+      if (!quiet) useShownStore.setState({ key, state: 'showing', problem: null })
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
       if (mine !== turn) return
       try {
@@ -62,37 +69,75 @@ export function useShowElement(projectId: string): {
           { ...input, projectKey: focusedKey(projectId) },
           controller.signal
         )
-        if (mine === turn)
+        if (mine === turn && !quiet)
           useShownStore.setState({
             state: key !== null && answer.shown === 0 ? 'missing' : 'shown',
           })
       } catch (error) {
-        if (mine === turn && !isAbort(error))
+        if (mine === turn && !quiet && !isAbort(error))
           useShownStore.setState({ state: 'failed', problem: problemOf(error) })
       }
     },
     [client, projectId]
   )
 
+  const paint = useCallback(
+    ({ key, guids = [], ifcGlobalIds = [] }: ElementToShow, how: { zoom: boolean; quiet: boolean }) =>
+      void send(
+        key,
+        {
+          mode: 'highlight',
+          zoom: how.zoom,
+          groups: [
+            {
+              color: HIGHLIGHT,
+              guids: guids.slice(0, MAX_IDS),
+              ifcGlobalIds: ifcGlobalIds.slice(0, MAX_IDS),
+            },
+          ],
+        },
+        how.quiet
+      ),
+    [send]
+  )
+  const wipe = useCallback(
+    (quiet: boolean) => void send(null, { mode: 'clear', zoom: false, groups: [] }, quiet),
+    [send]
+  )
+  const hold = useCallback((element: ElementToShow | null) => {
+    clearTimeout(resting)
+    peeking = false
+    held = element
+  }, [])
   const show = useCallback(
-    ({ key, guids = [], ifcGlobalIds = [] }: ElementToShow) =>
-      void send(key, {
-        mode: 'highlight',
-        zoom: true,
-        groups: [
-          {
-            color: HIGHLIGHT,
-            guids: guids.slice(0, MAX_IDS),
-            ifcGlobalIds: ifcGlobalIds.slice(0, MAX_IDS),
-          },
-        ],
-      }),
-    [send]
+    (element: ElementToShow, { zoom } = { zoom: true }) => {
+      hold(element)
+      paint(element, { zoom, quiet: false })
+    },
+    [hold, paint]
   )
-  const clear = useCallback(
-    () => void send(null, { mode: 'clear', zoom: false, groups: [] }),
-    [send]
+  const clear = useCallback(() => {
+    hold(null)
+    wipe(false)
+  }, [hold, wipe])
+  const peek = useCallback(
+    (element: ElementToShow) => {
+      clearTimeout(resting)
+      if (useShownStore.getState().key === element.key) return
+      resting = setTimeout(() => {
+        peeking = true
+        paint(element, { zoom: false, quiet: true })
+      }, REST_MS)
+    },
+    [paint]
   )
+  const endPeek = useCallback(() => {
+    clearTimeout(resting)
+    if (!peeking) return
+    peeking = false
+    if (held && held.key === useShownStore.getState().key) paint(held, { zoom: false, quiet: false })
+    else wipe(true)
+  }, [paint, wipe])
   const toggle = useCallback(
     (element: ElementToShow) => {
       const now = useShownStore.getState()
@@ -101,5 +146,5 @@ export function useShowElement(projectId: string): {
     },
     [clear, show]
   )
-  return { show, clear, toggle }
+  return { show, clear, toggle, peek, endPeek }
 }

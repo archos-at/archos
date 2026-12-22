@@ -5,10 +5,12 @@ from collections.abc import AsyncIterator
 import pytest
 import pytest_asyncio
 
+from cad_connector import drawing_run
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.official_server import OfficialServer, start_official_server
 from cad_connector.wire import CallFailed
 from cad_simulator.schema_check import DEFINITIONS
+from drawing_requests import UNREHEARSED
 
 CATALOGUE = """
 import json, sys
@@ -80,8 +82,14 @@ def test_titles_pages_and_versions_are_the_server_s(catalogue):
 
 
 def test_exactly_the_commands_a_batch_can_roll_back_may_change_the_model():
-    changing = {one.title for one in command_policy().commands.values() if one.access == "change"}
-    assert changing == set(DEFINITIONS["BatchCommandName"]["enum"])
+    changing = [one for one in command_policy().commands.values() if one.access == "change"]
+    assert {one.title for one in changing if one.rehearsed} == set(DEFINITIONS["BatchCommandName"]["enum"])
+
+
+def test_exactly_the_drawing_changes_are_written_without_a_rehearsal():
+    unrehearsed = {one.name for one in command_policy().commands.values() if not one.rehearsed}
+    assert unrehearsed == UNREHEARSED == drawing_run.CHANGES.keys()
+    assert all(command_policy().commands[one].access == "change" for one in unrehearsed)
 
 
 def test_no_readable_command_sounds_like_a_writer():

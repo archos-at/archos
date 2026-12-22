@@ -238,7 +238,12 @@ export interface CadCheckRule {
   unknowns: CadFinding[]
 }
 
+export const cadCoverage = z.array(z.object({ type: text(80), inModel: z.number().int().nonnegative(), inFile: z.number().int().nonnegative() })).max(60)
+/** How many of the model's building elements the exported file holds; null when the connector did not count them. */
+export type CadCoverage = z.infer<typeof cadCoverage>[number]
+
 export interface CadCheckReport {
+  coverage: CadCoverage[] | null
   buildingClass: number | null
   mainUse: string | null
   elementCount: number
@@ -281,6 +286,8 @@ export const cadCheckInputSchema = z.strictObject({
 export interface CadFiledView {
   documentId: string
   filename: string
+  complete: boolean | null
+  coverage: CadCoverage[] | null
 }
 
 export interface CadModelView {
@@ -323,6 +330,12 @@ export interface CadProjectView {
   unlinked: CadModelView[]
   check: CadCheckView | null
   changes: CadChangeView[]
+}
+
+/** What an answer showed in the model; `showing` while the CAD program still highlights it. */
+export interface CadShownView {
+  elements: number
+  showing: boolean
 }
 
 export interface CadPending {
@@ -375,11 +388,16 @@ export const cadReadInputSchema = z.discriminatedUnion('view', [
   cadCallInputSchema.extend({ view: z.literal('call'), ...model }),
   z.strictObject({ view: z.literal('status') }),
   z.strictObject({ view: z.literal('change'), changeId: guid.describe('A change from cad-change `act: preview`.') }),
+  z.strictObject({ view: z.literal('shown'), answerId: guid.describe('An earlier answer that showed elements.') }),
   z.strictObject({ view: z.literal('work'), callId: guid.describe('The `callId` a check or a filing still running answered with.') }),
 ])
 type CadRead = z.output<typeof cadReadInputSchema>
-export type CadModelRead = Exclude<CadRead, { view: 'status' | 'change' | 'work' }>
+export type CadModelRead = Exclude<CadRead, { view: 'status' | 'change' | 'shown' | 'work' }>
 export type CadReadInput = z.input<typeof cadReadInputSchema>
 
 export const cadChangeRequestSchema = cadChangeInputSchema.safeExtend(model)
-export const cadShowRequestSchema = cadShowInputSchema.extend(model)
+export const cadShowRequestSchema = cadShowInputSchema.extend({
+  ...model,
+  again: guid.optional().describe('An earlier answer: shows what it showed; `groups` then stay empty.'),
+})
+export type CadShowRequest = z.output<typeof cadShowRequestSchema>

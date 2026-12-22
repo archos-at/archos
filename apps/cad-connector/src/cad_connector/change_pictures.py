@@ -1,0 +1,83 @@
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from typing import Any
+
+from cad_connector.attribute_names import COMPOSITE, COMPOSITE_KEY
+from cad_connector.change_plan import Plan
+from cad_connector.change_rows import AnnouncedRow
+from cad_connector.instances import Instance
+from cad_connector.story_plans import named_zones, read_builds, read_plan, unless_it_fails, zones_behind
+from cad_connector.wall_sections import section_after, section_of
+
+SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMaterialId", "structureType")
+FACES = ("outerFace", "innerFace")
+MOVED = 0.0005
+
+
+async def with_sections(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> list[AnnouncedRow]:
+    """Puts the thickness and the faces before and after beside the first row that changes the build of an element."""
+    resized = {guid: one for guid, one in plan.drafts.items() if one.told.keys() & set(SIZED)}
+    if not resized:
+        return list(rows)
+    named = {leaves.get("compositeId") for one in resized.values() for leaves in (one.before, one.after)}
+    guids = sorted(one for one in named if isinstance(one, str))
+    builds = await unless_it_fails("the layers of a composite", read_builds(instance, guids)) or {}
+    sections = {}
+    for guid, draft in resized.items():
+        section = {"before": section_of(draft.before), "after": section_after(draft.before, draft.after, builds)}
+        if section["before"] and section["after"]:
+            sections[guid] = section
+            draft.expect_thickness(section["after"]["thickness"])
+    return [_with_section(one, sections) for one in rows]
+
+
+def _with_section(one: AnnouncedRow, sections: dict[str, dict]) -> AnnouncedRow:
+    if one.change is None or one.change.path not in SIZED or one.change.guid not in sections:
+        return one
+    section = sections.pop(one.change.guid)
+    return replace(one, row=one.row.model_copy(update={"section": section}))
+
+
+async def zones_left_behind(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict] | None:
+    """The zones a moving wall face leaves out of date, or None where no face is known to move."""
+    walls = [
+        (one.row.story, plan.drafts[one.row.guid].before, moving)
+        for one in rows
+        if one.row.section and one.row.story is not None and (moving := _moving(one.row.section))
+    ]
+    if not walls:
+        return None
+    return await unless_it_fails("the zones behind a wall", zones_behind(instance, walls))
+
+
+def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:
+    before, after = section["before"], section["after"]
+    return [one for one in FACES if one in before and one in after and abs(after[one] - before[one]) > MOVED]
+
+
+async def pictures_of(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, Any]:
+    marked = {one.row.guid: one.row.story for one in rows if one.row.guid}
+    drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations))
+    composites = await unless_it_fails("the composites", _named_composites(instance, rows))
+    zones = await zones_left_behind(instance, plan, rows)
+    found = {
+        "plan": drawn,
+        "composites": composites or None,
+        "outdatedZones": None if zones is None else named_zones(zones),
+    }
+    return {name: value for name, value in found.items() if value is not None}
+
+
+async def _named_composites(instance: Instance, rows: Sequence[AnnouncedRow]) -> dict[str, dict]:
+    named: set[Any] = set()
+    for row in (one.row for one in rows):
+        if row.field == COMPOSITE_KEY:
+            named |= {row.before, row.after}
+        elif row.action == "create" and isinstance(row.after, dict):
+            named.add(row.after.get(COMPOSITE_KEY))
+    names = sorted(one for one in named if isinstance(one, str))
+    if not names:
+        return {}
+    known = (await instance.attributes(COMPOSITE)).by_name
+    builds = await read_builds(instance, [known[name].guid for name in names if name in known])
+    return {name: builds[known[name].guid].drawn() for name in names if name in known and known[name].guid in builds}

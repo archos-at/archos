@@ -49,7 +49,9 @@ import { MemoryNotedChip } from '../MemoryNotedChip'
 import { ViewerActionRow } from '../ViewerActionRow'
 import { turnMemoryItems } from '../../lib/turn-memory'
 import { usePersonalTurnNotes } from '../../stores/turn-notes-store'
-import { answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
+import { anatomyBesideCards, answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
+import { proposesModelChange } from '../../lib/model-change-answer'
+import { awaitsDecision } from '@/lib/turns/stopped-answer'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { AnswerActions } from '../AnswerActions'
@@ -271,13 +273,14 @@ export function useAgentResponseController({
   const [unplacedDrawnLive, setUnplacedDrawnLive] = useState(false)
   if (live && unplacedIsFinal && !unplacedDrawnLive) setUnplacedDrawnLive(true)
   const drawUnplaced = unplacedIsFinal && (!cutShort || unplacedDrawnLive)
-  const anatomyBelow = useMemo(() => {
-    if (!anatomy) return []
-    if (anatomy.callout && hasPlacedCalloutMarker(body)) {
-      return anatomy.below.filter((card) => card.type !== 'callout')
-    }
-    return anatomy.below
-  }, [anatomy, body])
+  const unplacedShown = drawUnplaced
+    ? fallbackCardIndices
+    : fallbackCardIndices.filter((index) => awaitsDecision(cards?.[index]))
+  const decidedProposals = useDecidedProposals((state) => state.byId)
+  const anatomyBelow = useMemo(
+    () => anatomyBesideCards(anatomy, { cards, decidedProposals, calloutPlaced: hasPlacedCalloutMarker(body) }),
+    [anatomy, body, cards, decidedProposals]
+  )
   const arrivalPrefix = messageId ?? fallbackId
   const renderCardSlot = useCallback(
     (index: number) => {
@@ -316,7 +319,6 @@ export function useAgentResponseController({
   )
   const hasAnswerSources = useMemo(() => answerDocuments(documents).length > 0, [documents])
 
-  const decidedProposals = useDecidedProposals((state) => state.byId)
   const personalNotes = usePersonalTurnNotes(conversationId, messageId)
   const memoryItems = useMemo(
     () => turnMemoryItems({ stages, cards, cardInteractions, decidedProposals, personalNotes }),
@@ -522,9 +524,9 @@ export function useAgentResponseController({
           ))}
         </HeightArrival>
       )}
-      {drawUnplaced && cards && fallbackCardIndices.length > 0 && (
+      {cards && unplacedShown.length > 0 && (
         <HeightArrival key="unplaced-cards" className="mt-1 [&>:last-child]:mb-0">
-          {fallbackCardIndices.map((index) => {
+          {unplacedShown.map((index) => {
             const card = cards[index]
             if (!card) return null
             return (
@@ -606,7 +608,7 @@ export function useAgentResponseController({
     confidenceCheck,
     answerConfidenceVersion,
     confidencePending,
-    lookupFoundNothing,
+    lookupFoundNothing: lookupFoundNothing && !proposesModelChange(cards),
     citationsRemoved,
     readSources,
     researchTruncated,

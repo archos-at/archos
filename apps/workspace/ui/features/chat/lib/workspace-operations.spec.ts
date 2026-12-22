@@ -59,9 +59,7 @@ describe('what a workspace call came to', () => {
 
   test('a proposal is named as one and never as done', () => {
     const proposed = remove({ proposed: true })
-    expect(settledHead(tDe, proposed)).toBe('Vorgeschlagen: Chat löschen')
     expect(workPartsText(workParts(tDe, proposed))).toBe('Chat löschen: vorgeschlagen')
-    expect(settledHead(tDe, remove({}))).not.toContain('Vorgeschlagen')
   })
 
   test('a proposed and a finished call of one operation stay two rows', () => {

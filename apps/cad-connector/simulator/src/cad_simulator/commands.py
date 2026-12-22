@@ -1,6 +1,6 @@
 import time
 
-from cad_simulator import attributes, reading, viewing
+from cad_simulator import drawing, layout_book, reading, viewing
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
@@ -9,6 +9,8 @@ TAPIR: dict[str, Handler] = {
     **BATCHABLE,
     "CaptureElementState": viewing.capture_state,
     "ChangeSelectionOfElements": viewing.change_selection,
+    "CreateAssociativeDimensions": drawing.create_dimensions,
+    "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
     "ExecuteCommands": execute_commands,
     "Get2DBoundingBoxes": reading.bounding_boxes,
@@ -17,24 +19,34 @@ TAPIR: dict[str, Handler] = {
     "GetArchicadLocation": lambda archicad, given: {
         "archicadLocation": f"C:\\Program Files\\GRAPHISOFT\\Archicad {archicad.version}\\Archicad.exe"
     },
-    "GetAttributesByType": attributes.attributes_by_type,
+    "GetAttributesByType": reading.attributes_by_type,
+    "GetConnectedElements": reading.connected_elements,
     "GetCurrentViewImage": viewing.view_image,
+    "GetCurrentWindowDrawingScale": drawing.drawing_scale,
     "GetCurrentWindowType": viewing.current_window,
-    "GetDetailsOfElements": reading.details_of_elements,
+    "GetDatabaseIdFromNavigatorItemId": layout_book.databases_of_items,
+    "GetDetailsOfElements": drawing.drawn_details,
+    "GetDimensionData": drawing.dimension_data,
     "GetElementChangesSince": viewing.changes_since,
     "GetElementPreviewImage": viewing.element_preview,
     "GetElementTable": reading.element_table,
     "GetElementsByIFCIds": reading.elements_by_ifc_ids,
     "GetElementsByType": reading.elements_by_type,
+    "GetFavoritesByType": drawing.favorites_by_type,
     "GetIFCExportTranslators": viewing.translators,
+    "GetLayoutSettings": layout_book.layout_settings,
     "GetModelSummary": reading.model_summary,
+    "GetNavigatorItemTree": layout_book.item_tree,
     "GetProjectInfo": reading.project_info,
     "GetSelectedElements": viewing.selected_elements,
     "GetStories": reading.stories,
     "GetTypedPropertyValuesOfElements": reading.typed_property_values,
     "HighlightElements": viewing.highlight,
     "IFCFileOperation": viewing.ifc_file,
+    "ModifyAssociativeDimensions": drawing.modify_dimensions,
+    "ModifyLabels": drawing.modify_labels,
     "ReleaseElementState": viewing.release_state,
+    "RenameNavigatorItem": layout_book.rename_item,
     "SaveCurrentWindowAsImage": viewing.save_window,
     "ZoomToElements": viewing.zoom,
 }
@@ -45,6 +57,7 @@ OFFICIAL: dict[str, Handler] = {
         "buildNumber": 4000 + archicad.version,
         "languageCode": "AUT",
     },
+    "API.GetCompositeAttributes": reading.composite_attributes,
     "API.GetPropertyIds": reading.property_ids,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},
 }

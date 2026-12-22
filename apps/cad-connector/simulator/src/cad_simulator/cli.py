@@ -7,7 +7,8 @@ from pathlib import Path
 
 from cad_simulator.archicad import FIRST_VERSION, LAST_VERSION, Archicad
 from cad_simulator.building import apartment_building
-from cad_simulator.recorded import recorded_building
+from cad_simulator.layouts import layout_book
+from cad_simulator.recorded import recorded_building, recorded_layouts
 from cad_simulator.server import FIRST_PORT, SWITCH_PATH, start_server
 
 
@@ -35,6 +36,7 @@ def _run(given: argparse.Namespace) -> None:
     archicad = Archicad(
         version=given.archicad,
         elements=recorded_building(given.model) if given.model else apartment_building(given.elements),
+        layouts=recorded_layouts(given.model) if given.model else layout_book(),
         checks_schemas=not given.without_schema_check,
     )
     if given.without_tapir:

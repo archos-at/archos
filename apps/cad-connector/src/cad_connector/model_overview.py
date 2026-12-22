@@ -2,7 +2,6 @@ from cad_connector.element_reads import FLOOR_PLAN, read_rows
 from cad_connector.instances import Instance
 from cad_connector.wire import CallFailed
 
-ATTRIBUTES_BY_TYPE = "attributes_get_attributes_by_type"
 CHOICES = ("Category_Position", "Category_RenovationStatus", "Category_StructuralFunction")
 
 
@@ -28,12 +27,11 @@ async def read_overview(instance: Instance) -> dict:
 
 async def _attribute_names(instance: Instance, kind: str) -> list[str]:
     try:
-        answer = await instance.archicad.everything(ATTRIBUTES_BY_TYPE, {"attributeType": kind}, "attributes")
+        return sorted((await instance.attributes(kind)).by_name)
     except CallFailed as error:
         if error.code == "refused":
             return []
         raise
-    return sorted(one["name"] for one in answer["attributes"] if one["name"].isprintable())
 
 
 async def _choices(instance: Instance) -> dict[str, list[str]]:

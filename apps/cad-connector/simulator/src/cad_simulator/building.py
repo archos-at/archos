@@ -1,3 +1,4 @@
+import itertools
 import math
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
@@ -5,11 +6,13 @@ from typing import Any
 from uuid import UUID
 
 from cad_simulator.attributes import (
-    COMPOSITES,
+    BRICK,
+    COMPOSITE_SKINS,
+    CONCRETE,
+    CORE_MATERIALS,
     OPENING_LAYER,
     SLAB_LAYER,
     WALL_LAYER,
-    ZONE_CATEGORIES,
     ZONE_LAYER,
     attribute_guid,
 )
@@ -104,7 +107,16 @@ def _rectangle(x: float, y: float, width: float, depth: float) -> list[dict]:
     return [_point(x, y), _point(x + width, y), _point(x + width, y + depth), _point(x, y + depth)]
 
 
-def wall_details(line: tuple[float, float, float, float], level: float, height: float, thickness: float) -> dict:
+def offset_from_outside(place: str, thickness: float, composite: int | None = None) -> float:
+    skins = COMPOSITE_SKINS.get(composite, ())
+    before_core = itertools.takewhile(lambda skin: skin[0] not in CORE_MATERIALS, skins)
+    outside = {"Outside": 0.0, "Center": thickness / 2, "CoreOutside": sum(one for _, one in before_core)}
+    return round(outside[place], 6)
+
+
+def wall_details(
+    line: tuple[float, float, float, float], level: float, height: float, thickness: float, place: str = "Outside"
+) -> dict:
     return {
         "geometryType": "Straight",
         "begCoordinate": _point(line[0], line[1]),
@@ -115,6 +127,11 @@ def wall_details(line: tuple[float, float, float, float], level: float, height: 
         "offset": 0.0,
         "begThickness": thickness,
         "endThickness": thickness,
+        "referenceLineLocation": place,
+        "offsetFromOutside": offset_from_outside(place, thickness),
+        "flipped": True,
+        "structureType": "Basic",
+        "buildingMaterialId": {"guid": attribute_guid("BuildingMaterial", BRICK)},
     }
 
 
@@ -140,7 +157,7 @@ def zone_details(name: str, number: str, outline: list[dict], level: float) -> d
     return {
         "name": name,
         "numberStr": number,
-        "categoryAttributeId": {"guid": attribute_guid("ZoneCategory", ZONE_CATEGORIES[0])},
+        "categoryAttributeId": {"guid": attribute_guid("ZoneCategory", 1)},
         "stampPosition": outline[0],
         "isManual": True,
         "polygonOutline": outline,
@@ -194,6 +211,8 @@ class Apartment:
             "zCoordinate": self.story.level,
             "polygonOutline": outline,
             "holes": [],
+            "structureType": "Basic",
+            "buildingMaterialId": {"guid": attribute_guid("BuildingMaterial", CONCRETE)},
         }
         values = {PROPERTY["Brandschutz/Feuerwiderstand"]: "REI 60", PROPERTY["Material/Schichten"]: ("Stahlbeton",)}
         yield Element(self.guid("Slab", 1), "Slab", self.label("D", 1), self.story.index, SLAB_LAYER, details, values)
@@ -203,11 +222,10 @@ class Apartment:
         values = {
             PROPERTY["Brandschutz/Feuerwiderstand"]: "REI 60" if thickness > 0.2 else "EI 30",
             PROPERTY["Material/Schichten"]: ("Putz", "Ziegel", "Putz"),
+            PROPERTY["Kategorie/Position"]: "Außen" if thickness > 0.2 else "Innen",
         }
-        outside = thickness > 0.2
-        values[PROPERTY["Kategorie/Position"]] = "Außen" if outside else "Innen"
-        details = wall_details(moved, self.story.level, STOREY_HEIGHT - 0.25, thickness)
-        details["compositeId"] = {"guid": attribute_guid("Composite", COMPOSITES[2 if outside else 4])}
+        place = "Outside" if thickness > 0.2 else "Center"
+        details = wall_details(moved, self.story.level, STOREY_HEIGHT - 0.25, thickness, place)
         return Element(
             self.guid("Wall", number), "Wall", self.label("W", number), self.story.index, WALL_LAYER, details, values
         )

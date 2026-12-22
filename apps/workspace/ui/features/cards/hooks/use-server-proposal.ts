@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { proposalChannelKey, proposalEventSchema, type ProposalEvent } from '@/lib/proposals/live-events'
-import type { ApplyProposalRequest, ProposedChangeKind, ProposedChangeView } from '@/lib/proposals/types'
+import type { ProposedChangeKind, ProposedChangeView } from '@/lib/proposals/types'
 import { useChannel } from '@/features/realtime/use-channel'
 import { useDecidedProposals } from '../decided-proposals'
-import { useProposalTransport } from './proposal-transport'
+import { useProposalTransport, type ApplyDecision } from './proposal-transport'
 
 export type ProposalOfKind<K extends ProposedChangeKind> = Extract<ProposedChangeView, { kind: K }>
 
@@ -27,7 +27,7 @@ export interface ServerProposal<K extends ProposedChangeKind> {
   refusalCode: string | null
   busy: ProposalBusy | null
   overtaken: boolean
-  decide: (action: 'apply' | 'dismiss', body?: ApplyProposalRequest) => Promise<void>
+  decide: (action: 'apply' | 'dismiss', body?: ApplyDecision) => Promise<void>
   refresh: () => void
 }
 
@@ -140,7 +140,7 @@ export function useServerProposal<K extends ProposedChangeKind>(
 
   const inFlight = useRef(false)
   const decide = useCallback(
-    async (action: 'apply' | 'dismiss', body?: ApplyProposalRequest): Promise<void> => {
+    async (action: 'apply' | 'dismiss', body?: ApplyDecision): Promise<void> => {
       if (inFlight.current || live.current.busy) return
       inFlight.current = true
       setRefused(null)

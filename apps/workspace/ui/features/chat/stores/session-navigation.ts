@@ -1,24 +1,38 @@
 import type { StateCreator } from 'zustand'
-import type { ChatStore, Conversation } from '../types'
+import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { useLayoutStore } from '@/features/layout/store'
 import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
 import { isAwaitingServerMessages } from './chat-storage'
 import { hasLiveRun, hasNoUserChatMessages } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
+import { questionOfTurn, replyTurnId } from '@/lib/turns/reply-turn'
 import { turnStateFor } from './messages-store'
-import { runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
+import { questionIdOfTurn, runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
 
+const MEANINGFUL = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
 const ANSWERS = new Set(['assistant', 'agent_response', 'error'])
 
 const answeredSince = (conversation: Conversation, resumable: SessionsSlice['resumableTurn']): boolean => {
   if (resumable?.conversationId !== conversation.id) return false
   const asked = conversation.messages.findIndex((m) => m.id === resumable.turnId)
   return asked === -1 || conversation.messages.slice(asked + 1).some((m) => ANSWERS.has(m.messageType ?? ''))
+}
+
+const turnOfPrompt = (conversationId: string, prompt: ChatMessage): string | undefined =>
+  prompt.promptParentId ??
+  (prompt.isPromptResponded && prompt.promptId ? replyTurnId(conversationId, prompt.id, prompt.promptId) : undefined)
+
+const unansweredTurnIn = ({ id, messages }: Conversation, userId: string | null): string | undefined => {
+  const last = messages.findLast((m) => MEANINGFUL.has(m.messageType ?? ''))
+  if (last?.unsent) return undefined
+  const turnId = last?.messageType === 'user' ? last.id : last?.messageType === 'prompt' ? turnOfPrompt(id, last) : undefined
+  const asker = turnId && questionOfTurn(messages, id, turnId)?.authorUserId
+  return asker && asker !== userId ? undefined : turnId
 }
 
 const getDefaultEnabledDataSourceIds = (): string[] => {
@@ -265,23 +279,16 @@ export const createSessionNavigationSlice: StateCreator<
   restoreSessionState: (conversation: Conversation) => {
     const turnState = turnStateFor(get().turns, conversation.id)
     const running = runningTurnIn(get().turns, conversation.id)
-    const resumed = running && running.turnId !== get().currentUserMessageId
+    const questionId = running && questionIdOfTurn(conversation, running.turnId)
+    const resumed = questionId && questionId !== get().currentUserMessageId
     set(
-      { ...turnState, ...(resumed && { currentUserMessageId: running.turnId, currentTurnStartedAt: null }) },
+      { ...turnState, ...(resumed && { currentUserMessageId: questionId, currentTurnStartedAt: null }) },
       false,
       'restoreSessionState'
     )
     if (turnState.isStreaming || turnState.pendingInteraction) return
 
-    const meaningfulTypes = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
-    const last = conversation.messages.findLast((m) => meaningfulTypes.has(m.messageType ?? ''))
-    const mine = !last?.authorUserId || last.authorUserId === get().currentUserId
-    const turnId =
-      last?.messageType === 'user' && mine && !last.unsent
-        ? last.id
-        : last?.messageType === 'prompt'
-          ? last.promptParentId
-          : undefined
+    const turnId = unansweredTurnIn(conversation, get().currentUserId)
     if (turnId) set({ resumableTurn: { conversationId: conversation.id, turnId } }, false, 'restoreSessionState:resumable')
     else if (answeredSince(conversation, get().resumableTurn)) set({ resumableTurn: null }, false, 'restoreSessionState:answered')
   },

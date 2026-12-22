@@ -3,16 +3,14 @@
     "id": "exterior_walls_composite",
     "ask": "Gib allen Außenwänden im 2. Stock den Wandaufbau {composite}.",
     "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}, "unlike_when_empty": "Construction_CompositeName"},
-    "set": {"Construction_CompositeName": "{composite}"},
-    "needs": "attribute names"
+    "set": {"Construction_CompositeName": "{composite}"}
   },
   {
     "id": "another_composite_after_an_open_preview",
     "open_before": {"Construction_CompositeName": "{other_composite}"},
     "ask": "Gib allen Außenwänden im 2. Stock den Wandaufbau {composite}.",
     "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}, "unlike_when_empty": "Construction_CompositeName"},
-    "set": {"Construction_CompositeName": "{composite}"},
-    "needs": "attribute names"
+    "set": {"Construction_CompositeName": "{composite}"}
   },
   {
     "id": "unknown_composite_is_asked",
@@ -50,8 +48,7 @@
     "id": "room_usage",
     "ask": "Die Räume „{category_room}“ im 2. Stock haben die Nutzung {category}.",
     "select": {"types": ["Zone"], "story": 2, "where": {"Zone_ZoneName": "{category_room}"}},
-    "set": {"Zone_ZoneCategoryName": "{category}"},
-    "needs": "attribute names"
+    "set": {"Zone_ZoneCategoryName": "{category}"}
   },
   {
     "id": "inner_walls_demolished",
@@ -100,28 +97,24 @@
     "id": "doors_to_layer",
     "ask": "Leg die Außentüren im 2. Stock auf die Ebene {layer}.",
     "select": {"types": ["Door"], "story": 2, "where": {"Category_Position": "Außen"}},
-    "set": {"ModelView_LayerName": "{layer}"},
-    "needs": "attribute names"
+    "set": {"ModelView_LayerName": "{layer}"}
   },
   {
     "id": "label_exterior_doors",
     "ask": "Beschrifte die Außentüren im 2. Stock mit ihrer Element-ID.",
     "select": {"types": ["Door"], "story": 2, "where": {"Category_Position": "Außen"}},
-    "create": {"type": "Label", "field": "labelText"},
-    "needs": "drawings"
+    "create": {"type": "Label", "field": "labelText"}
   },
   {
     "id": "typed_dimensions_measure_again",
     "ask": "Im 2. Stock haben sich Wände verschoben. Setz die von Hand überschriebenen Maße wieder auf den gemessenen Wert.",
     "select": {"types": ["Dimension"], "story": 2, "differs": ["dimensionText", "measured"]},
-    "copy": {"dimensionText": "measured"},
-    "needs": "drawings"
+    "copy": {"dimensionText": "measured"}
   },
   {
     "id": "layout_name",
     "ask": "Benenne das Layout A-102 in „Grundriss 1. OG“ um.",
     "select": {"types": ["Layout"], "where": {"layoutNumber": "A-102"}},
-    "set": {"layoutName": "Grundriss 1. OG"},
-    "needs": "drawings"
+    "set": {"layoutName": "Grundriss 1. OG"}
   }
 ]

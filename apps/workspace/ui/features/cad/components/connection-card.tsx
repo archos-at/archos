@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { AlertTriangle, Laptop, MonitorOff } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Laptop, MonitorOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { LoadError } from '@/components/ui/load-error'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
@@ -13,7 +14,7 @@ import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
-import { CLAUSE_JOIN, formatCalendarDate } from '@/lib/format'
+import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { useCadHost } from '../hooks/use-cad-host'
@@ -109,17 +110,15 @@ export function CadConnectionCard(): JSX.Element {
             </ul>
           </section>
         )}
+        {(data !== null || offersHost) && (
         <section className="flex flex-col gap-3">
           {offersHost ? (
             <HostPairing />
           ) : (
-            <>
-              <SectionLabel as="h3">{t('connect.outsideTitle')}</SectionLabel>
-              <p className="text-muted-foreground text-sm">{t('connect.outsideBody')}</p>
-              <BrowserPairing />
-            </>
+            <HowToConnect first={devices.length === 0} />
           )}
         </section>
+        )}
       </CardContent>
       <ConfirmDialog
         open={leaving !== null}
@@ -132,6 +131,40 @@ export function CadConnectionCard(): JSX.Element {
         confirmTestId="cad-machine-disconnect-confirm"
       />
     </Card>
+  )
+}
+
+/** The way in is open for a person's first machine, and one press away for every further one. */
+function HowToConnect({ first }: { first: boolean }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  if (first)
+    return (
+      <>
+        <SectionLabel as="h3">{t('connect.outsideTitle')}</SectionLabel>
+        <BrowserPairing />
+      </>
+    )
+  return (
+    <Collapsible className="group/connect flex flex-col">
+      <CollapsibleTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2 self-start px-2"
+          data-attr="cad-machine-add-toggle"
+        >
+          <ChevronRight
+            className="text-muted-foreground duration-quick transition-transform ease-out group-data-[state=open]/connect:rotate-90 motion-reduce:transition-none"
+            aria-hidden
+          />
+          {t('connect.another')}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-3">
+        <BrowserPairing />
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -184,20 +217,20 @@ function DeviceRow({
             </span>
           )}
           {state === 'away' && (
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1.5">
               <MonitorOff className="size-3.5" aria-hidden />
               {t('connect.stateAway')}
-              {device.lastSeenAt && (
-                <>
-                  {CLAUSE_JOIN}
-                  {t('station.lastSeen')} <TimeAgo date={device.lastSeenAt} locale={locale} />
-                </>
-              )}
             </span>
           )}
         </p>
         <p className="text-meta text-muted-foreground">
-          {t('connect.connectedSince', { date: formatCalendarDate(device.connectedAt, locale) })}
+          {state === 'away' && device.lastSeenAt ? (
+            <>
+              {t('station.lastSeen')} <TimeAgo date={device.lastSeenAt} locale={locale} />
+            </>
+          ) : (
+            t('connect.connectedSince', { date: formatCalendarDate(device.connectedAt, locale) })
+          )}
         </p>
       </div>
       <Button

@@ -1,9 +1,9 @@
-import type { CadClient } from '@/features/cad'
+import type { CadClient, ChangeOnCard } from '@/features/cad'
+import { WALL_SCENE } from './cad-plan'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type {
   CadChangeRow,
   CadChangeState,
-  CadChangeView,
   CadCheckRule,
   CadCheckView,
   CadConnectionView,
@@ -99,10 +99,51 @@ export const MIXED_ROWS: CadChangeRow[] = [
   row(502, { guid: null, type: 'Column', elementId: null, action: 'create', field: null }),
 ]
 
+const conflictOf = ({ guid, type, elementId, field, before }: CadChangeRow) => ({
+  guid,
+  type,
+  elementId,
+  field,
+  seen: before,
+  now: 'AW 30 HLZ + 16 WDVS',
+})
+export const CONFLICTS = WALL_SCENE.changes.slice(0, 2).map(conflictOf)
+
+const SHOWN_PLAN = {
+  ...WALL_SCENE.plan,
+  shapes: WALL_SCENE.plan.shapes.map((shape) =>
+    shape.role === 'odd' ? { ...shape, role: 'context' as const } : shape
+  ),
+}
+
+/** A change with its drawing; an applied one holds only what was not odd. */
+export function drawn(
+  scene: Pick<ChangeOnCard, 'title' | 'changes'> & Partial<ChangeOnCard>,
+  status: CadChangeState,
+  over: Partial<ChangeOnCard> = {}
+): ChangeOnCard {
+  const odd = new Set(
+    scene.plan?.shapes.flatMap(({ guid, role }) => (role === 'odd' ? [guid] : [])) ?? []
+  )
+  const changes =
+    status === 'previewed' ? scene.changes : scene.changes.filter(({ guid }) => !odd.has(guid))
+  return change(status, {
+    ...scene,
+    changes,
+    ...(status === 'applied'
+      ? {
+          outcome: { verified: changes.length, unverified: 0, undoName: scene.title },
+          revertible: true,
+        }
+      : {}),
+    ...over,
+  })
+}
+
 export const change = (
   status: CadChangeState,
-  over: Partial<CadChangeView> = {}
-): CadChangeView => ({
+  over: Partial<ChangeOnCard> = {}
+): ChangeOnCard => ({
   id: `change-${status}`,
   projectId: PROJECT_ID,
   cadProjectName: 'Lindengasse 12, Einreichung',
@@ -152,6 +193,7 @@ export const check = (over: Partial<CadCheckView> = {}): CadCheckView => ({
   report: {
     buildingClass: 4,
     mainUse: 'Wohnen',
+    coverage: [{ type: 'Wall', inModel: 255, inFile: 255 }, { type: 'Door', inModel: 83, inFile: 83 }],
     elementCount: 1284,
     truncated: false,
     rulesNotApplicable: 7,
@@ -236,8 +278,9 @@ const soon = <T>(value: T, wait = 60): Promise<T> =>
 const refuse = (reason: string): Promise<never> =>
   Promise.reject(new ApiRequestError('dev', 503, reason))
 
-export function fakeCadClient(scene: CadScene, changes: readonly CadChangeView[] = []): CadClient {
+export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): CadClient {
   let linked = scene.connection
+  let showing = true
   return {
     live: false,
     connection: () =>
@@ -260,10 +303,31 @@ export function fakeCadClient(scene: CadScene, changes: readonly CadChangeView[]
       linked = connection({ models: [unlinked] })
       return soon(undefined)
     },
-    show: () =>
-      scene.show === 'failed'
-        ? refuse('unavailable')
-        : soon({ shown: scene.show === 'missing' ? 0 : 1, notFound: 0 }, 250),
+    shown: () => soon({ elements: 10, showing, plan: SHOWN_PLAN }),
+    show: (_project, { mode }) => {
+      if (scene.show === 'failed') return refuse('unavailable')
+      showing = mode !== 'clear'
+      return soon({ shown: scene.show === 'missing' ? 0 : 1, notFound: 0 }, 250)
+    },
+    revert: (_project, id) => {
+      const at = changes.findIndex((entry) => entry.id === id)
+      const found = changes[at]
+      if (!found) return refuse('gone')
+      if (id === 'edited-since')
+        return soon<ChangeOnCard>(
+          {
+            ...found,
+            status: 'refused',
+            outcome: {
+              error: { code: 'drift', message: 'x', changed: 'none' },
+              conflicts: CONFLICTS,
+            },
+          },
+          700
+        )
+      changes[at] = { ...found, revertible: false, revertedBy: 'later' }
+      return soon(changes[at], 900)
+    },
     change: (_project, id) => {
       const found = changes.find((entry) => entry.id === id)
       return found ? soon(found) : refuse('gone')

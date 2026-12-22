@@ -20,7 +20,7 @@ export function HostPairing({ connected = false }: { connected?: boolean }): JSX
   const [pasting, setPasting] = useState(false)
   const [code, setCode] = useState('')
   return (
-    <div className="flex flex-col items-start gap-4" data-testid="cad-pairing" data-place="inside">
+    <div className="flex w-full flex-col items-start gap-4" data-testid="cad-pairing" data-place="inside">
       <EmptyStateDisc icon={Plug} />
       <div className="flex flex-col gap-1.5">
         <h2 className="text-section">{t('connect.insideTitle')}</h2>
@@ -30,7 +30,7 @@ export function HostPairing({ connected = false }: { connected?: boolean }): JSX
         type="button"
         busy={waiting}
         busyLabel={t('connect.insideWaiting')}
-        icon={<Plug aria-hidden />}
+        className="max-w-full px-4"
         onClick={() => void connect()}
         data-attr="cad-machine-connect"
       >
@@ -96,8 +96,8 @@ export function BrowserPairing(): JSX.Element {
       <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
         <li>{t('connect.stepOpen')}</li>
         <li>{t('connect.stepSignIn')}</li>
-        <li>{t('connect.stepCode')}</li>
       </ol>
+      <p className="text-muted-foreground text-sm text-pretty">{t('connect.stepCode')}</p>
       <OneTimeCode />
     </div>
   )

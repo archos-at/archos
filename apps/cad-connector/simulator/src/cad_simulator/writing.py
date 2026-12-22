@@ -1,8 +1,24 @@
+import math
+from dataclasses import replace
 from uuid import uuid4
 
 from cad_simulator import properties
 from cad_simulator.archicad import BAD_PARAMETERS, Archicad, CommandError
-from cad_simulator.building import STORIES, WALL_LAYER, Element, wall_details
+from cad_simulator.attributes import (
+    ATTRIBUTES,
+    COMPOSITE_THICKNESS,
+    LAYERS,
+    OPENING_LAYER,
+    WALL_LAYER,
+    attribute_guid,
+)
+from cad_simulator.building import (
+    STORIES,
+    Element,
+    offset_from_outside,
+    opening_details,
+    wall_details,
+)
 from cad_simulator.properties import NOT_AVAILABLE, UNDEFINED
 from cad_simulator.reading import element_ids, given_guids, property_for
 
@@ -51,17 +67,7 @@ def _set_value(archicad: Archicad, given: dict) -> dict:
 
 
 def _renamed(element: Element, name: str) -> Element:
-    return Element(
-        element.guid,
-        element.kind,
-        name,
-        element.story,
-        element.layer,
-        element.details,
-        element.values,
-        element.stamp + 1,
-        element.hidden,
-    )
+    return replace(element, element_id=name, stamp=element.stamp + 1)
 
 
 def move_elements(archicad: Archicad, given: dict) -> dict:
@@ -86,7 +92,32 @@ def _move(archicad: Archicad, given: dict) -> dict:
         moved["zCoordinate"] = element.details["zCoordinate"] + vector["z"]
     if "centerOffset" in element.details:
         moved["centerOffset"] = element.details["centerOffset"] + vector["x"]
-    archicad.put(element.with_details(**moved))
+    changed = element.with_details(**moved)
+    archicad.put(replace(changed, guid=str(uuid4()).upper(), stamp=1) if given.get("copy") else changed)
+    return SUCCESS
+
+
+def rotate_elements(archicad: Archicad, given: dict) -> dict:
+    before = archicad.elements
+    results = [_attempt(_rotate, archicad, one) for one in given["elementsWithRotations"]]
+    archicad.undoable("Rotate Elements", before)
+    return {"executionResults": results}
+
+
+def _rotate(archicad: Archicad, given: dict) -> dict:
+    element, turn = archicad.element(given["elementId"]["guid"]), given["rotation"]
+    origin = turn["origin"]
+    begin, end = (
+        math.atan2(turn[name]["y"] - origin["y"], turn[name]["x"] - origin["x"]) for name in ("beginPoint", "endPoint")
+    )
+    cos, sin = math.cos(end - begin), math.sin(end - begin)
+
+    def turned(point: dict) -> dict:
+        x, y = point["x"] - origin["x"], point["y"] - origin["y"]
+        return {"x": origin["x"] + x * cos - y * sin, "y": origin["y"] + x * sin + y * cos}
+
+    names = [name for name in ("begCoordinate", "endCoordinate", "stampPosition") if name in element.details]
+    archicad.put(element.with_details(**{name: turned(element.details[name]) for name in names}))
     return SUCCESS
 
 
@@ -161,9 +192,42 @@ def _modify_wall(archicad: Archicad, given: dict) -> dict:
     if element.kind != "Wall":
         raise CommandError("The element is not a wall.")
     changes = {name: given[name] for name in WALL_FIELDS if name in given}
-    if "thickness" in given:
-        changes |= {"begThickness": given["thickness"], "endThickness": given["thickness"]}
-    archicad.put(element.with_details(**changes))
+    index, thickness = None, given.get("thickness")
+    if "compositeId" in given:
+        index = _attribute_index("Composite", given["compositeId"])
+        thickness = COMPOSITE_THICKNESS[index]
+    if thickness is not None:
+        outside = offset_from_outside(element.details["referenceLineLocation"], thickness, index)
+        changes |= {"begThickness": thickness, "endThickness": thickness, "offsetFromOutside": outside}
+    archicad.put(_restructured(element, given).with_details(**changes))
+    return SUCCESS
+
+
+def _attribute_index(kind: str, given: dict) -> int:
+    for index in ATTRIBUTES[kind]:
+        if attribute_guid(kind, index) == given["guid"].upper():
+            return index
+    raise CommandError(f"The {kind} does not exist.")
+
+
+def _restructured(element: Element, given: dict) -> Element:
+    if "compositeId" not in given:
+        return element
+    details = {key: value for key, value in element.details.items() if key != "buildingMaterialId"}
+    return replace(element, details={**details, "structureType": "Composite", "compositeId": given["compositeId"]})
+
+
+def modify_slabs(archicad: Archicad, given: dict) -> dict:
+    before = archicad.elements
+    results = [_attempt(_modify_slab, archicad, one) for one in given["slabsWithDetails"]]
+    archicad.undoable("Modify Slabs", before)
+    return {"executionResults": results}
+
+
+def _modify_slab(archicad: Archicad, given: dict) -> dict:
+    element = archicad.element(given["elementId"]["guid"])
+    changes = {name: given[name] for name in ("thickness", "polygonOutline") if name in given}
+    archicad.put(_restructured(element, given).with_details(**changes))
     return SUCCESS
 
 
@@ -178,5 +242,61 @@ def _modify_zone(archicad: Archicad, given: dict) -> dict:
     element = archicad.element(given["elementId"]["guid"])
     if element.kind != "Zone":
         raise CommandError("The element is not a zone.")
-    archicad.put(element.with_details(**{name: given[name] for name in ZONE_FIELDS if name in given}))
+    changes = {name: given[name] for name in ZONE_FIELDS if name in given}
+    archicad.put(element.with_details(**changes))
     return SUCCESS
+
+
+def set_details(archicad: Archicad, given: dict) -> dict:
+    before = archicad.elements
+    results = [_attempt(_set_details, archicad, one) for one in given["elementsWithDetails"]]
+    archicad.undoable("SetDetailsOfElementsCommand", before)
+    return {"executionResults": results}
+
+
+def _set_details(archicad: Archicad, given: dict) -> dict:
+    element, details = archicad.element(given["elementId"]["guid"]), given["details"]
+    layer = details.get("layerIndex", element.layer)
+    if layer not in LAYERS:
+        raise CommandError("The layer does not exist.")
+    changed = replace(
+        element,
+        layer=layer,
+        story=details.get("floorIndex", element.story),
+        element_id=details.get("id", element.element_id),
+    )
+    archicad.put(changed.with_details(**details.get("typeSpecificDetails", {})))
+    return SUCCESS
+
+
+def create_doors(archicad: Archicad, given: dict) -> dict:
+    return _create_openings(archicad, given["doorsData"], "Door", "Tür 29")
+
+
+def create_windows(archicad: Archicad, given: dict) -> dict:
+    return _create_openings(archicad, given["windowsData"], "Window", "Fenster 29")
+
+
+def _create_openings(archicad: Archicad, items: list[dict], kind: str, part: str) -> dict:
+    before, created = archicad.elements, []
+    for given in items:
+        owner = archicad.element(given["ownerWallId"]["guid"])
+        size = (given.get("width", 0.9), given.get("height", 2.1), given.get("sillHeight", 0.0))
+        details = opening_details(owner.guid, given["centerOffset"], *size, part)
+        guid = str(uuid4()).upper()
+        name = given.get("id", f"{kind[0]}-neu")
+        archicad.put(Element(guid, kind, name, owner.story, OPENING_LAYER, details))
+        created.append({"elementId": {"guid": guid}})
+    archicad.undoable(f"Create {kind}s", before)
+    return {"elements": created}
+
+
+def create_hatches(archicad: Archicad, given: dict) -> dict:
+    before, created = archicad.elements, []
+    for one in given["hatchesData"]:
+        guid = str(uuid4()).upper()
+        details = {"error": "Not yet supported element type"}
+        archicad.put(Element(guid, "Hatch", one.get("id", ""), one.get("floorInd", 0), WALL_LAYER, details))
+        created.append({"elementId": {"guid": guid}})
+    archicad.undoable("Create Hatches", before)
+    return {"elements": created}
