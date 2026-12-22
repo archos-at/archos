@@ -9,7 +9,7 @@ from cad_simulator.layouts import Layout
 from cad_simulator.properties import PROPERTIES
 
 KINDS = ("Wall", "Door", "Zone")
-RADIUS, HALF = 10.0, 0.05
+RADIUS, HALF, HALF_ROOM = 10.0, 0.05, 1.0
 STORED = {one.built_in or f"{one.group}/{one.name}": one.guid for one in PROPERTIES if one.derive is None}
 LEVEL = {one.index: one.level for one in STORIES}
 
@@ -78,7 +78,7 @@ def _details(one: dict, owners: dict[str, dict], middle: tuple[float, float]) ->
         return opening_details(owners[one["guid"]]["guid"], HALF, 0.9, 2.1, 0.0, "Tür 29")
     if one["type"] == "Zone":
         category = _attribute("ZoneCategory", values["Zone_ZoneCategoryName"])
-        corners = ((-HALF, -HALF), (HALF, -HALF), (HALF, HALF), (-HALF, HALF))
+        corners = ((-HALF_ROOM, -HALF_ROOM), (HALF_ROOM, -HALF_ROOM), (HALF_ROOM, HALF_ROOM), (-HALF_ROOM, HALF_ROOM))
         outline = [{"x": x + right, "y": y + up} for right, up in corners]
         room = zone_details(values["Zone_ZoneName"], values["Zone_ZoneNumber"], outline, level)
         return room | {"categoryAttributeId": category}

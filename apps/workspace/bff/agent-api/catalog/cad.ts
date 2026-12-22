@@ -36,7 +36,7 @@ export const cadOperations = [
       'the options for position and renovation status, element counts and the selected elements. `elements` rows by type, story, selection, ' +
       'GUID or property condition, with the `columns` you name, which of them can be set, and all matches grouped ' +
       'by composite, thickness and name, so that odd ones ' +
-      'stand out; the column `Place_Clockwise` puts them in the order of a walk round the story. `drawing` what labels, ' +
+      'stand out; the column `Place_Clockwise` or `walk` puts them in the order of a walk round the story. `drawing` what labels, ' +
       'dimensions, zones and layouts no longer say about the model. `properties` finds property keys by a ' +
       'word of the name or of one of its options: offices name their own. `commands` finds further ' +
       'Archicad commands by English keywords, those that cannot run with the reason; `command` shows one’s input, `call` runs one ' +
@@ -56,7 +56,7 @@ export const cadOperations = [
     summary: 'Preview a change to the open Archicad model',
     description:
       'Works out what a change would do and writes nothing: Archicad runs it and rolls it back. One preview holds everything the person ' +
-      'asked for. `properties` sets values by element and property; `steps` runs commands `view: commands` marks `change`. `title` is ' +
+      'asked for. `properties` sets values by element and property; `numbering` numbers many elements in one line, in the order of a walk; `steps` runs commands `view: commands` marks `change`. `title` is ' +
       'the change in one sentence, `reason` why these elements, `leftOut` what the person might expect and does not get, with why. ' +
       'Answers the change with its `id` and every value before and after. When the answer says it waits for the person, they see it ' +
       'already, with a button to apply it: say in one short sentence what it would do, the number of elements first, never that it is ' +

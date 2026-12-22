@@ -61,6 +61,7 @@ const fire = (guids: string[], value = 'EI 90', over: Partial<CadChangeProposal>
   steps: [],
   leftOut: [],
   replaces: [],
+  numbering: [],
   ...over,
 })
 const heights = (guids: string[], height: number, over: Partial<CadChangeProposal> = {}): CadChangeProposal => ({
@@ -69,6 +70,7 @@ const heights = (guids: string[], height: number, over: Partial<CadChangeProposa
   steps: [{ command: 'elements_modify_walls', params: { wallsWithDetails: guids.map((guid) => ({ elementId: { guid }, height })) } }],
   leftOut: [],
   replaces: [],
+  numbering: [],
   ...over,
 })
 
@@ -197,6 +199,17 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const { view } = await ask(fire([W1], 'EI 90', { reason: 'Trennwand zum Stiegenhaus', leftOut }))
       expect(await look(view.id)).toMatchObject({ reason: 'Trennwand zum Stiegenhaus', leftOut, leftOutByPerson: [], revertible: false, status: 'previewed', supersededBy: null })
       expect(program.asked.map(({ input }) => Object.keys(input).sort())).toEqual([['properties', 'steps', 'title']])
+    })
+
+    it('writes a numbering out in the order of the walk, and keeps plain values that can be applied in part', async () => {
+      const numbering = [{ property: 'General_ElementID', first: 'W-09', types: ['Wall'], walk: { startAt: W3, direction: 'clockwise' as const }, except: [W2] }]
+      await open()
+      const { view, proposal } = await ask({ ...fire([]), title: '2 Wände', numbering })
+      const asked = program.asked.find(({ kind }) => kind === 'elements')?.input
+      expect(asked).toEqual({ types: ['Wall'], walk: { startAt: W3, direction: 'clockwise' }, limit: 500, offset: 0 })
+      expect(view.changes.map(({ guid, after }) => [guid, after])).toEqual([[W3, 'W-09'], [W1, 'W-10']])
+      expect(await click(proposal.id, [W3])).toMatchObject({ status: 'applied' })
+      expect(program.writes.at(-1)?.properties).toEqual([{ guid: W1, property: 'General_ElementID', value: 'W-10' }])
     })
 
     it('passes the drawing to the person, never to the agent, and does without one it cannot read', async () => {
@@ -557,7 +570,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('deletes what it created', async () => {
       await open()
       const steps = [{ command: 'elements_create_walls', params: { walls: [{ height: 3 }] } }]
-      const view = await applied({ title: 'Neue Wand', properties: [], steps, leftOut: [], replaces: [] })
+      const view = await applied({ title: 'Neue Wand', properties: [], steps, leftOut: [], replaces: [], numbering: [] })
       expect(program.elements.size).toBe(4)
       expect(await revert(view.id)).toMatchObject({ status: 'applied' })
       expect(program.elements.size).toBe(3)
@@ -577,7 +590,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('says why it cannot bring back what was deleted', async () => {
       await open()
       const steps = [{ command: 'elements_delete_elements', params: { elements: [{ elementId: { guid: W1 } }] } }]
-      const view = await applied({ title: 'Abbruch', properties: [], steps, leftOut: [], replaces: [] })
+      const view = await applied({ title: 'Abbruch', properties: [], steps, leftOut: [], replaces: [], numbering: [] })
       expect(view.revertible).toBe(false)
       await expect(revert(view.id)).rejects.toMatchObject({ status: 422, message: expect.stringContaining('deleted'), details: { reason: 'not_revertible', why: 'deleted_elements' } })
     })

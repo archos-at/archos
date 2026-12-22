@@ -124,8 +124,11 @@ class TestNumbering:
     def test_refuses_a_walk_that_starts_elsewhere(self):
         assert "not beside the start" in judged(self.task, self.renumbered(right_rows(self.task), 7))[0]
 
-    def test_may_start_with_the_door_on_the_other_side_of_the_start(self):
-        assert judged(self.task, self.renumbered(right_rows(self.task), 1)) == []
+    def test_starts_with_the_door_of_the_start_and_with_either_neighbour_where_none_is_known(self):
+        other = self.renumbered(right_rows(self.task), -1)
+        assert "has the first number, not T_042" in judged(self.task, other)[-1]
+        walk = {key: said for key, said in self.task["walk"].items() if key != "first"}
+        assert not any("first number" in fault for fault in judged({**self.task, "walk": walk}, other))
 
 
 @pytest.mark.parametrize("task", [one for one in TASKS if one not in CHANGING], ids=lambda task: task["id"])

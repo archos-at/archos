@@ -249,14 +249,11 @@ async def _named_values(
     properties = await named_properties(instance, [one.property for one in wanted])
     named: list[NamedValue] = []
     plain: list[WantedValue] = []
-    seen: set[tuple[str, str]] = set()
+    _refuse_twice(wanted)
     for one in wanted:
         prop = properties[one.property]
         if not prop.editable:
             raise CallFailed("invalid", f"{prop.key} is not editable.")
-        if (one.guid, prop.key) in seen:
-            raise CallFailed("invalid", f"{prop.key} of element {one.guid} is set twice.")
-        seen.add((one.guid, prop.key))
         if one.use_default and isinstance(prop, AttributeProperty):
             raise CallFailed("invalid", f"{prop.key} has no default to go back to. Name the {prop.label} instead.")
         value = None if one.use_default else prop.written(one.value)
@@ -265,6 +262,16 @@ async def _named_values(
         else:
             plain.append(WantedValue(one.guid, prop, value, one.use_default))
     return named, plain
+
+
+def _refuse_twice(wanted: Sequence[PropertyValue]) -> None:
+    entries: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for at, one in enumerate(wanted):
+        value = "useDefault" if one.use_default else repr(one.value)
+        entries[one.guid, one.property].append(f"properties[{at}] = {value}")
+    twice = [f"{key} of element {guid}: {' and '.join(said)}" for (guid, key), said in entries.items() if len(said) > 1]
+    if twice:
+        raise CallFailed("invalid", f"Set each property of an element once. Set twice: {'; '.join(twice)}.")
 
 
 async def _attribute_steps(

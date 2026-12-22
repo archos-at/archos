@@ -105,7 +105,13 @@ const rowsPage = {
   offset: z.number().int().min(0).default(0).describe('Rows to skip, for the next page.'),
 }
 
-export const cadElementsInputSchema = z.strictObject({
+export const cadWalkSchema = z.strictObject({
+  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, e.g. of the stairwell. Its own doors come first.'),
+  startAt: guid.optional().describe('Instead of `startRoom`: the element the walk starts at, such as the entrance door.'),
+  direction: z.enum(['clockwise', 'counterclockwise']).default('clockwise'),
+}).refine((walk) => (walk.startRoom === undefined) !== (walk.startAt === undefined), 'Give either `startRoom` or `startAt`.')
+
+const elementsChosen = {
   types: z.array(text(60)).max(30).optional().describe('Archicad element types, e.g. Wall, Door, Window, Zone, Slab.'),
   stories: z.array(z.number().int()).max(100).optional().describe('Story indexes from `view: overview`.'),
   selected: z.boolean().optional().describe('Only what the person has selected in Archicad now.'),
@@ -122,6 +128,11 @@ export const cadElementsInputSchema = z.strictObject({
     .max(10)
     .optional()
     .describe('Conditions that must all hold. Numbers are SI: metres, square metres, cubic metres; angles in degrees.'),
+}
+
+export const cadElementsInputSchema = z.strictObject({
+  ...elementsChosen,
+  walk: cadWalkSchema.optional().describe(`Rows in the order of a walk once round each story, for at most ${CAD_LIMITS.rows} matches.`),
   columns: z.array(column).max(30).optional().describe('Property keys to return, from `view: properties`.'),
   ...rowsPage,
 })
@@ -161,28 +172,30 @@ export const cadDrawingInputSchema = z.strictObject({
 
 const step = z.strictObject({ command: text(200), params: z.record(z.string(), z.unknown()) })
 
-export const cadChangeInputSchema = z
-  .strictObject({
-    title: text(100).describe('What the change does, in the person’s language: it names the step in Archicad’s undo list.'),
-    properties: z
-      .array(
-        z.strictObject({
-          guid,
-          property: column,
-          value: cadSettableSchema.optional(),
-          useDefault: z.literal(true).optional().describe('Instead of `value`: gives the property back to its formula or default.'),
-        }).refine((one) => (one.value === undefined) === (one.useDefault === true), 'Give either `value` or `useDefault: true`.')
-      )
-      .max(CAD_LIMITS.propertyValues)
-      .default([])
-      .describe('Property values to set, one element and property each. Only properties `view: properties` calls editable.'),
-    steps: z
-      .array(step)
-      .max(CAD_LIMITS.steps)
-      .default([])
-      .describe('Archicad commands with access `change`, run in order, each with the params `view: command` shows.'),
-  })
-  .refine((change) => change.properties.length + change.steps.length > 0, 'Name at least one property value or one step.')
+const changeFields = z.strictObject({
+  title: text(100).describe('What the change does, in the person’s language: it names the step in Archicad’s undo list.'),
+  properties: z
+    .array(
+      z.strictObject({
+        guid,
+        property: column,
+        value: cadSettableSchema.optional(),
+        useDefault: z.literal(true).optional().describe('Instead of `value`: gives the property back to its formula or default.'),
+      }).refine((one) => (one.value === undefined) === (one.useDefault === true), 'Give either `value` or `useDefault: true`.')
+    )
+    .max(CAD_LIMITS.propertyValues)
+    .default([])
+    .describe('Property values to set, one element and property each. Only properties `view: properties` calls editable.'),
+  steps: z
+    .array(step)
+    .max(CAD_LIMITS.steps)
+    .default([])
+    .describe('Archicad commands with access `change`, run in order, each with the params `view: command` shows.'),
+})
+export const cadChangeInputSchema = changeFields.refine(
+  (change) => change.properties.length + change.steps.length > 0,
+  'Name at least one property value or one step.'
+)
 export type CadChangeInput = z.infer<typeof cadChangeInputSchema>
 
 const leftOutSchema = z.strictObject({
@@ -192,7 +205,25 @@ const leftOutSchema = z.strictObject({
 })
 export type CadLeftOut = z.infer<typeof leftOutSchema>
 
-export const cadChangeProposalSchema = cadChangeInputSchema.safeExtend({
+export const cadNumberingSchema = z
+  .strictObject({
+    property: column.describe('What gets the number, e.g. General_ElementID or Zone_ZoneNumber.'),
+    first: text(100)
+      .regex(/\d/, 'Name a first number with a digit in it, e.g. T-201.')
+      .describe('The first number as the person wants it, e.g. "T-201" or "02.01". Its last digits count up and keep their width.'),
+    ...elementsChosen,
+    walk: cadWalkSchema.optional().describe('The order of the numbers: once round each story. Without it, `guids` stand in the order of the numbers.'),
+    except: z.array(guid).max(CAD_LIMITS.rows).default([]).describe('Matched elements that get no number and are not counted.'),
+  })
+  .refine((one) => one.walk !== undefined || one.guids !== undefined, 'Say where the numbers start: `walk` with `startRoom` or `startAt`, or `guids` in the order of the numbers.')
+export type CadNumbering = z.infer<typeof cadNumberingSchema>
+
+export const cadChangeProposalSchema = changeFields.extend({
+  numbering: z
+    .array(cadNumberingSchema)
+    .max(20)
+    .default([])
+    .describe('Numbers elements in one line instead of one `properties` entry each: which ones, the first number and where the walk starts.'),
   reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
   leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person might expect in the change and is not in it, with the reason.'),
   replaces: z
@@ -200,7 +231,10 @@ export const cadChangeProposalSchema = cadChangeInputSchema.safeExtend({
     .max(20)
     .default([])
     .describe('Ids of earlier previews this one corrects. They are closed and point to this one; every other open preview stays open.'),
-})
+}).refine(
+  (change) => change.properties.length + change.numbering.length + change.steps.length > 0,
+  'Name at least one property value, one numbering or one step.'
+)
 export type CadChangeProposal = z.infer<typeof cadChangeProposalSchema>
 
 export const cadApplyRequestSchema = z.strictObject({

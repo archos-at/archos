@@ -1,15 +1,15 @@
 import itertools
 import time
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 
 from cad_connector.attribute_names import AttributeList, AttributeProperty
 from cad_connector.element_groups import groups_of, kinship, only
-from cad_connector.element_places import PLACE, in_order, places_of
+from cad_connector.element_places import PLACE, Places, in_order, read_places, walked, with_place
 from cad_connector.instances import Instance, Story
 from cad_connector.property_catalogue import Property
-from cad_connector.wire import ROWS, CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput
+from cad_connector.wire import ROWS, CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput, Walk
 
 FLOOR_PLAN = [{"databaseId": {"guid": "d5d16dd4-093f-4674-895d-410d634d8c7e"}}]
 HEAD_COLUMNS = [{"field": "ElementID"}, {"field": "ElementType"}, {"field": "Story"}]
@@ -25,6 +25,7 @@ OPERATORS = {
 ORDERED = ("lt", "lte", "gt", "gte")
 BLANK_CONDITIONS = 2
 TABLE_ROWS = 5000
+ROOM_NAME = "Zone_ZoneName"
 
 
 @dataclass(frozen=True)
@@ -61,14 +62,15 @@ async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
     properties = await named_properties(instance, [*keys, *(one.property for one in wanted.where)])
     columns = [properties[key] for key in keys]
     chosen = await _chosen_guids(instance, wanted)
-    page = await _find(instance, wanted, properties, chosen)
+    page = await (_walk if wanted.walk else _find)(instance, wanted, properties, chosen)
     alike = kinship(await instance.catalogue())
     rows = await with_values(instance, page.rows, list({one.key: one for one in [*columns, *alike]}.values()))
     matched = rows if len(rows) == page.total else await _all_matched(instance, wanted, properties, chosen, page, alike)
     shown = only(rows, columns)
     if PLACE.key in wanted.columns:
         columns.append(PLACE)
-        shown = in_order(shown, await _places(instance, shown))
+        places = await _places(instance, shown)
+        shown = with_place(shown if wanted.walk else in_order(shown, places), places)
     return {
         "rows": [one.model_dump(by_alias=True) for one in shown],
         "total": page.total,
@@ -78,11 +80,54 @@ async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
     }
 
 
-async def _places(instance: Instance, rows: Sequence[ElementRow]) -> dict[str, int | None]:
+async def _walk(
+    instance: Instance, wanted: ElementsInput, properties: dict[str, Property], chosen: list[str] | None
+) -> Page:
+    everything = wanted.model_copy(update={"offset": 0, "limit": ROWS})
+    found = await _find(instance, everything, properties, chosen)
+    if found.total > ROWS:
+        raise CallFailed(
+            "invalid", f"walk orders at most {ROWS} elements, and {found.total} match. Name fewer stories."
+        )
+    if not found.rows:
+        return found
+    starts = await _starts(instance, wanted.walk, {one.story for one in found.rows})
+    places = await _places(instance, found.rows, starts.values())
+    rows = walked(found.rows, places, starts, wanted.walk.direction)
+    return Page(tuple(rows[wanted.offset : wanted.offset + wanted.limit]), found.total)
+
+
+async def _starts(instance: Instance, walk: Walk, stories: Collection[int | None]) -> dict[int | None, str]:
+    if walk.start_at:
+        return dict.fromkeys(stories, walk.start_at)
+    name = (await named_properties(instance, [ROOM_NAME]))[ROOM_NAME]
+    starts: dict[int | None, str] = {}
+    for story in sorted(one for one in stories if one is not None):
+        rooms = await with_values(instance, await rows_of_story(instance, story, ["Zone"]), [name])
+        named = [one.guid for one in rooms if _folded(one.values[ROOM_NAME]) == _folded(walk.start_room)]
+        if len(named) != 1:
+            raise CallFailed("invalid", _no_single_room(story, walk.start_room, named, rooms))
+        starts[story] = named[0]
+    return starts
+
+
+def _folded(name: object) -> str:
+    return str(name or "").strip().casefold()
+
+
+def _no_single_room(story: int, name: str, named: Sequence[str], rooms: Sequence[ElementRow]) -> str:
+    if named:
+        several = f"walk.startRoom: story {story} has {len(named)} rooms named {name!r}: {', '.join(named)}."
+        return f"{several} Give walk.startAt with the GUID of one of them instead."
+    names = sorted({str(one.values[ROOM_NAME]) for one in rooms if one.values[ROOM_NAME]})
+    return f"walk.startRoom: story {story} has no room named {name!r}. Its rooms: {', '.join(names) or 'none'}."
+
+
+async def _places(instance: Instance, rows: Sequence[ElementRow], starts: Iterable[str] = ()) -> Places:
     stories = sorted({one.story for one in rows if one.story is not None})
     on_them = {"databases": FLOOR_PLAN, "filter": {"types": ["Wall"], "floorIndices": stories}, "limit": TABLE_ROWS}
     walls = (await _table(instance, on_them)).rows if stories else ()
-    return await places_of(instance.archicad, rows, walls)
+    return await read_places(instance.archicad, rows, walls, starts)
 
 
 async def _all_matched(

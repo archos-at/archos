@@ -38,6 +38,7 @@ import {
   tiedTogether,
 } from './errors'
 import { tellPerson, type CadOwner } from './live'
+import { writtenOut } from './numbering'
 import { pictureOf } from './picture'
 import { releaseCalls } from './sweep'
 import { changeView } from './views'
@@ -114,13 +115,15 @@ async function requireReplaceable(owner: CadOwner, projectId: string, replaces: 
 export async function previewChange(
   session: AuthorizedSession,
   projectId: string,
-  { projectKey, reason, leftOut, replaces, ...input }: CadChangeProposal & { projectKey?: string },
+  { projectKey, reason, leftOut, replaces, numbering, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
 ): Promise<CadChangeView> {
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   await requireReplaceable(owner, projectId, replaces)
   const model = await modelOf(owner, projectId, projectKey)
+  const readRows = (asked: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal)
+  const input = { ...given, properties: await writtenOut(given.properties, numbering, readRows) }
   const { basis, changes, picture, rehearsed, outdatedZones } = await rehearse(owner, model, input, REHEARSE_MS, signal)
   const { change, superseded } = await insertChange(owner, {
     projectId,

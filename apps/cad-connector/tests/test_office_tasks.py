@@ -1,5 +1,5 @@
 import pytest
-from check import HERE, RECORDED, TASKS, faults, fields_of, guid_of, meant, name_group, reference, unlike
+from check import HERE, RECORDED, TASKS, _is_matched, faults, fields_of, guid_of, meant, name_group, reference, unlike
 
 from cad_simulator.recorded import recorded_building, recorded_layouts
 from change_requests import change
@@ -56,6 +56,43 @@ def test_the_read_sets_the_odd_exterior_walls_apart(recorded_office):
         ("AW_Stiege", True, 0.2),
     }
     assert sum(one["count"] for one in found["groups"]) == found["total"] == 17
+
+
+@pytest.mark.parametrize("task", [one for one in CHANGING if "walk" in one], ids=lambda task: task["id"])
+def test_a_walk_reads_the_elements_in_the_order_of_their_numbers(recorded_office, task):
+    start = next(one for one in ELEMENTS if _is_matched(one, task["walk"]["from"], NAMES))
+    where = [
+        {"property": key, "operator": "eq", "value": said} for key, said in task["select"].get("where", {}).items()
+    ]
+    chosen = {"types": task["select"]["types"], "stories": [task["select"]["story"]], "where": where}
+    room = start["values"].get("Zone_ZoneName")
+    asked = {**chosen, "walk": {"startRoom": room} if room else {"startAt": start["guid"]}, "limit": 500}
+    rows = recorded_office.workspace.result("elements", asked)["rows"]
+    (field, scheme), known = next(iter(task["number"].items())), {guid_of(one): one for one in ELEMENTS}
+    numbers = [
+        {"guid": one["guid"], "property": field, "value": scheme.format(at=at)} for at, one in enumerate(rows, 1)
+    ]
+    after = {one["guid"]: one["value"] for one in numbers}
+    assert len(after) == len(meant(task, ELEMENTS, NAMES))
+    previewed = [
+        {
+            **row,
+            "action": "set",
+            "field": field,
+            "after": after[row["guid"]],
+            "elementId": known[row["guid"]]["elementId"],
+        }
+        for row in rows
+    ]
+    assert faults(task, ELEMENTS, NAMES, previewed) == []
+
+
+@pytest.mark.parametrize(
+    ("room", "said"), [("Kapelle", "no room named 'Kapelle'. Its rooms: "), ("Bad", "2 rooms named 'Bad'")]
+)
+def test_a_walk_starts_only_at_a_room_that_the_story_has_once(recorded_office, room, said):
+    asked = {"types": ["Door"], "stories": [2], "walk": {"startRoom": room}}
+    assert said in recorded_office.workspace.error("elements", asked)["message"]
 
 
 def test_doors_are_read_in_the_order_of_a_walk_round_the_story(recorded_office):

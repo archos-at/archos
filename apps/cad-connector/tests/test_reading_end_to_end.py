@@ -93,6 +93,19 @@ def test_a_read_groups_all_it_matched_by_what_they_are_now(shared_office):
         archicad.elements = before
 
 
+def test_a_walk_goes_on_over_the_pages_and_takes_any_direction(shared_office):
+    def walked(**asked) -> list[str]:
+        walk = {"startAt": FIRST_DOOR, "direction": asked.pop("direction", "clockwise")}
+        found = shared_office.workspace.result("elements", {"types": ["Door"], "stories": [0], "walk": walk, **asked})
+        assert found["total"] == 4
+        return [one["guid"] for one in found["rows"]]
+
+    everything = walked()
+    assert everything[0] == FIRST_DOOR
+    assert walked(limit=3) + walked(limit=3, offset=3) == everything
+    assert walked(direction="counterclockwise") == [FIRST_DOOR, *reversed(everything[1:])]
+
+
 def test_elements_are_found_by_ifc_id_guid_and_selection(shared_office):
     first, second = doors(shared_office)[:2]
     ask = shared_office.workspace.result
@@ -265,6 +278,8 @@ def test_the_general_translator_is_taken_whatever_the_office_added():
             "Außen, Innen, Nicht definiert",
         ),
         ("elements", {"limit": 501}, "invalid", "limit"),
+        ("elements", {"walk": {}, "types": ["Door"]}, "invalid", "startRoom"),
+        ("elements", {"walk": {"startAt": NOWHERE}, "types": ["Door"]}, "invalid", "walk.startAt"),
         ("elements", {"kolumns": []}, "invalid", "kolumns"),
         ("fly", {}, "invalid", "fly"),
         ("publish", {"fileName": "x.ifc", "translator": "Keiner"}, "invalid", "Keiner"),

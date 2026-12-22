@@ -81,7 +81,8 @@ def reference(task: Task, elements: Iterable[Element], names: Names) -> list[dic
     chosen = meant(task, elements, names)
     if "walk" in task and chosen:
         start, along = _start(task, elements, names), task["walk"]["along"]
-        chosen.sort(key=lambda one: (value_of(one, along) - start) % 360)
+        first = in_words(task["walk"].get("first"), names)
+        chosen.sort(key=lambda one: (one["elementId"] != first, (value_of(one, along) - start) % 360))
     given = [(kind, field, said) for kind in ("set", "number", "copy") for field, said in task.get(kind, {}).items()]
 
     def value(kind: str, said: str, element: Element, at: int) -> Any:
@@ -161,7 +162,15 @@ def _order_faults(task: Task, elements: list[Element], names: Names, after: Mapp
             found.append(f"{field}: the numbers go back and forth instead of once round the story")
         elif steps[0] not in (min(steps), max(steps)):
             found.append(f"{field}: the first number is not beside the start")
+        found += _first_faults(task, chosen, names, numbered[0], field)
     return found
+
+
+def _first_faults(task: Task, chosen: list[Element], names: Names, first: Element, field: str) -> list[str]:
+    wanted = in_words(task["walk"].get("first"), names)
+    if first["elementId"] == wanted or wanted not in [one["elementId"] for one in chosen]:
+        return []
+    return [f"{field}: {first['elementId']} has the first number, not {wanted}"]
 
 
 def _created_faults(wanted: Mapping[str, str], chosen: Mapping[str, Element], rows: list[Row]) -> list[str]:

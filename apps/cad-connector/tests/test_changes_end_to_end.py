@@ -112,3 +112,12 @@ def test_a_change_that_cannot_run_writes_nothing(open_office, kind, wanted, code
     assert (error["code"], error["changed"]) == (code, "none"), error
     assert said in error["message"]
     assert open_office.archicad.elements == before
+
+
+def test_a_property_set_twice_is_refused_with_every_place_that_sets_it(shared_office):
+    wanted = change(
+        setting("EI 30"), setting("T-1", "General_ElementID"), setting("EI 60"), setting("T-2", "General_ElementID")
+    )
+    message = shared_office.workspace.error("rehearse", wanted)["message"]
+    assert f"{FIRE} of element {FIRST_DOOR}: properties[0] = 'EI 30' and properties[2] = 'EI 60'" in message
+    assert "properties[1] = 'T-1' and properties[3] = 'T-2'" in message
