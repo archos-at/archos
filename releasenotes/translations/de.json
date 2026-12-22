@@ -1332,6 +1332,10 @@
     "de": "Ein Projekt hat jetzt eine Seite mit ähnlichen früheren Projekten: abgeschlossene Projekte, die Sie öffnen können und die ihm am ähnlichsten sind, samt Gemeinsamkeiten, der Ausgabe der OIB-Richtlinien, nach der sie geplant wurden, den Forderungen der Behörde und den dokumentierten Entscheidungen."
   },
   {
+    "en": "A project now opens with its newest documents and the open points that wait for you, below the question field.",
+    "de": "Beim Öffnen eines Projekts sehen Sie jetzt unter dem Fragefeld die neuesten Dokumente und offenen Punkte, die auf Sie warten."
+  },
+  {
     "en": "A project whose creation failed partway through is no longer left unreachable for the person who created it.",
     "de": "Ein Projekt, dessen Anlegen auf halbem Weg scheiterte, bleibt für die Person, die es angelegt hat, nicht mehr unerreichbar."
   },
@@ -6136,6 +6140,10 @@
     "de": "Die Suche findet alles, was das Büro hat, von überall mit Strg+K: Dokumente nach ihrem Namen, nach ihrer Art und nach ihrem Inhalt, mit der passenden Fundstelle und Seite, dazu Anmerkungen, Ordner, Projekte und Unterhaltungen. Sie durchsucht alle Projekte und die Büroablage auf einmal oder nur ein Projekt oder einen Ordner."
   },
   {
+    "en": "Search in the files finds „Bodengutachten 3“ when the file is called Bodengutachten_3.pdf, a move from the menu can be undone, and Escape closes an open document.",
+    "de": "Die Dateisuche findet „Bodengutachten 3“ auch dann, wenn die Datei Bodengutachten_3.pdf heißt. Eine Verschiebung über das Menü lässt sich rückgängig machen, und mit Escape schließen Sie ein geöffnetes Dokument."
+  },
+  {
     "en": "Searches and passage reads take explicit state, edition, document and place arguments, return only publisher-marked changes, and compare two documents verbatim.",
     "de": "Suchanfragen und Passagenabrufe benötigen explizite Angaben zu Status, Ausgabe, Dokument und Fundstelle, geben nur vom Herausgeber gekennzeichnete Änderungen zurück und vergleichen zwei Dokumente wortgetreu."
   },
@@ -8672,6 +8680,10 @@
     "de": "Wenn die Suche in den Bauvorschriften keine Antwort auf Ihre Frage findet, teilt Piloti Ihnen jetzt mit, dass keine passende Textstelle gefunden wurde, statt anhand lose verwandter Texte zu antworten."
   },
   {
+    "en": "When the chat asks you a question and you answer it the moment it appears, your answer is no longer turned away.",
+    "de": "Wenn der Chat Ihnen eine Frage stellt und Sie antworten, sobald sie erscheint, wird Ihre Antwort nicht mehr zurückgewiesen."
+  },
+  {
     "en": "When the confidence check cannot run, the chip says so instead of showing a level.",
     "de": "Wenn die Konfidenzprüfung nicht ausgeführt werden kann, zeigt der Chip dies an, statt eine Stufe anzuzeigen."
   },
@@ -9202,6 +9214,10 @@
   {
     "en": "Word, Excel and PowerPoint files now open in the document viewer as a PDF preview, and a reference to one opens that preview instead of only offering a download. Download still gives you the original file, unchanged.",
     "de": "Word-, Excel- und PowerPoint-Dateien öffnen sich jetzt im Dokumentbetrachter als PDF-Vorschau, und ein Verweis auf eine solche Datei öffnet diese Vorschau, statt nur einen Download anzubieten. Der Download liefert weiterhin die unveränderte Originaldatei."
+  },
+  {
+    "en": "Words typed right after starting a new chat were lost, and recent chats were missing when a project was opened on its files. Both work now.",
+    "de": "Wörter, die direkt nach dem Start eines neuen Chats eingegeben wurden, gingen verloren. Außerdem fehlten zuletzt verwendete Chats, wenn ein Projekt in der Dateienansicht geöffnet wurde. Beides funktioniert jetzt."
   },
   {
     "en": "Writing in an annotation's thread or answering it from your inbox no longer zooms the page in on an iPhone or iPad. Sending, saving or cancelling puts the keyboard focus back on the button you started from.",
