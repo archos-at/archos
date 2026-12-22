@@ -405,7 +405,11 @@ Who a message is addressed to is decided by the **server** at persist time
 tier, so routing never becomes a model's judgement. Delivery is best-effort:
 the message is already persisted by the BFF, so a dropped context message costs
 the agent a line of memory and the thread nothing. The stored text is capped at
-4000 chars (`agent/conversation_context.py`).
+4000 chars (`agent/conversation_context.py`). A line that lands while a tool runs is
+stored between the call and its result; every model request puts the result back
+behind its call (`results_behind_their_calls`). A line that lands on an open
+question with buttons ends the pause, and a later click still arrives as the
+label, not its number (`clicked_label`).
 
 ### Turn retrieval intent (`focus_file_name` / `focus_shelf` / `source_preset`)
 

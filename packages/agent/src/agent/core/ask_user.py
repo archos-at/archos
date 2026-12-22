@@ -21,6 +21,7 @@ from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.core.answer_pipeline import this_turn
+from agent.core.deep.resume import ASK_USER
 from agent.core.deep.resume import NOT_ANSWERED as CLOSED_UNANSWERED
 
 logger = logging.getLogger(__name__)
@@ -146,8 +147,6 @@ def _reply_for(answer: str, option_count: int) -> str:
     logger.info("ask_user: user answered a %d-option question", option_count)
     return f'The user answered: "{answer}". Continue your answer using this. Do not ask again this turn.'
 
-
-ASK_USER = "ask_user"
 
 NOT_ANSWERED = (
     "The person did not answer the question; they wrote the new message that follows instead. Decide from "

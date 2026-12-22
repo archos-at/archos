@@ -1,0 +1,22 @@
+---
+# area: answers
+# date: 2026-12-22
+improvements:
+  - >
+    A connected AI client now sees progress while a long action or script runs
+    in ARCHOS, instead of giving up on it.
+fixes:
+  - >
+    An outside agent can no longer skip the question that asks you to confirm a
+    deletion, and a confirmed change is made once, even when the client sends it
+    twice.
+  - >
+    When the workspace does not answer in time, ARCHOS says a change may have
+    been made and checks, instead of telling you nothing happened.
+  - >
+    In a shared conversation, a colleague's message no longer disturbs an answer
+    in progress or the buttons of an open question.
+  - >
+    When the AI provider is down, you see a plain message instead of its
+    internal error, and the internal summary of a long conversation no longer
+    appears as an answer.

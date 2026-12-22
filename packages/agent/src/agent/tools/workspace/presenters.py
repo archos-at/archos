@@ -184,6 +184,8 @@ async def _delegate_present(result: ToolResult, arguments: dict[str, Any], outco
     body = (arguments.get("input") or {}).get("body") or {}
     goal, kind = str(body.get("goal") or ""), str(body.get("kind") or "")
     if result.is_error or not isinstance(result.structured, dict) or not result.structured.get("taskId"):
+        if result.failed_on_server:
+            return f"Error creating the task: {result.text} Read the project's tasks before you say it was not created."
         return f"Error creating the task: {result.text}. Nothing was created; " + _NOT_ACCEPTED
     created = result.structured
     outcome["card"] = emit_task_card(created, goal=goal, kind=kind)

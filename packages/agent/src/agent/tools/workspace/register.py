@@ -201,6 +201,20 @@ def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> Non
     emit_step_span(f"workspace.{step}", request, outcome)
 
 
+def _unreached(error: WorkspaceError, step: str) -> str:
+    if error.status == 429:
+        return RATE_LIMITED
+    if step == "call" and error.outcome_unknown:
+        return (
+            f"Error reaching the workspace: {error}. If this call was to change something, the change may have been "
+            "made: read the current state before you say whether it worked, and do not repeat the call."
+        )
+    return (
+        f"Error reaching the workspace: {error}. Nothing was changed. Tell the person it did not work, and do "
+        "not retry in the same answer."
+    )
+
+
 async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> ModelContent:
     outcome = outcome if outcome is not None else ActionOutcome()
     noted_facts().from_door = True
@@ -231,12 +245,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
     except WorkspaceError as exc:
         outcome.failed = True
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"error": str(exc), "status": exc.status})
-        if exc.status == 429:
-            return RATE_LIMITED
-        return (
-            f"Error reaching the workspace: {exc}. Nothing was changed. Tell the person it did not work, and do "
-            "not retry in the same answer."
-        )
+        return _unreached(exc, step)
     text = result.text
     outcome.failed = result.is_error
     observed: dict[str, Any] = {"chars": len(text)}

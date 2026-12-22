@@ -52,6 +52,11 @@ _SAME_NAME = (
     "otherwise ask for another `title` or `folder`."
 )
 
+_FILING_UNKNOWN = (
+    "Error filing: {error}. It may have been filed all the same: read the project's documents before you say so, and "
+    "tell the user that the draft is in the working directory."
+)
+
 _CALL_FAILED = "Error filing: {error}. Nothing was filed; tell the user that the draft is in the working directory."
 
 
@@ -96,6 +101,8 @@ def _failure(result: ToolResult) -> str:
         return _unknown_folder(details)
     if reason == "same-name":
         return _SAME_NAME
+    if result.failed_on_server:
+        return _FILING_UNKNOWN.format(error=result.reason)
     return _CALL_FAILED.format(error=result.reason)
 
 

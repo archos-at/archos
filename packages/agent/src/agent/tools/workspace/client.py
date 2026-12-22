@@ -67,6 +67,11 @@ class ToolResult:
     def reason(self) -> str:
         return self.text.removeprefix(ERROR_PREFIX)
 
+    @property
+    def failed_on_server(self) -> bool:
+        status = (self.problem or {}).get("status")
+        return self.is_error and isinstance(status, int) and status >= 500
+
     def model_content(self, text: str) -> ModelContent:
         if not self.images:
             return text
@@ -79,8 +84,9 @@ def image_block(image: Attached) -> dict[str, Any]:
 
 
 class WorkspaceError(bff_http.BffError):
-    def __init__(self, message: str, *, status: int | None = None) -> None:
+    def __init__(self, message: str, *, status: int | None = None, answer_lost: bool = False) -> None:
         super().__init__(message, status=status)
+        self.outcome_unknown = answer_lost or (status is not None and status >= 500)
 
 
 def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = None) -> dict[str, str]:
@@ -237,4 +243,4 @@ def call_tool_result(
         raise
     except Exception as exc:  # noqa: BLE001 - transport or parse; the tool words it for the model
         logger.warning("Workspace MCP could not be reached or read", exc_info=True)
-        raise WorkspaceError("the workspace server could not be reached") from exc
+        raise WorkspaceError("the workspace server could not be reached", answer_lost=True) from exc
