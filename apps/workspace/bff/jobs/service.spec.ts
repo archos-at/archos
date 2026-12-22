@@ -82,7 +82,7 @@ vi.mock('@/lib/skills/service', () => ({
 vi.mock('@/lib/tasks/service', () => ({
   previousDecisionsBlock: vi.fn(async () => ''),
   decodeCursorParam: vi.fn(() => null),
-  toTaskRunViews: vi.fn(async (_organizationId: string, runs: readonly TaskRun[]) =>
+  toTaskRunViews: vi.fn(async (_session: unknown, _projectId: string, runs: readonly TaskRun[]) =>
     runs.map((run) => ({ id: run.id, status: run.status, trigger: run.trigger })),
   ),
 }))
@@ -96,6 +96,14 @@ vi.mock('@/lib/tasks/repository', () => ({
   touchDefinitionLastRun: vi.fn(),
   insertRun: vi.fn(),
   findRunByBackendJobId: vi.fn(),
+  ranWhenDelegated: vi.fn(),
+}))
+
+vi.mock('@/lib/tasks/basis-access', () => ({
+  readableBasis: vi.fn(async () => new Map()),
+  withKeptHidden: vi.fn(async (_reader: unknown, edited: unknown) => edited),
+  sessionBasisReader: vi.fn((_session: unknown, projectId: string) => ({ projectId })),
+  memberBasisReader: vi.fn((_organizationId: string, userId: string, projectId: string) => ({ userId, projectId })),
 }))
 
 const captureServer = vi.hoisted(() => vi.fn(() => true))
@@ -120,6 +128,7 @@ import { createRunMessage } from '@/lib/runs/service'
 import { taskThreadConversationId } from '@/lib/tasks/task-thread'
 import { previousDecisionsBlock } from '@/lib/tasks/service'
 import * as repository from '@/lib/tasks/repository'
+import { readableBasis, withKeptHidden } from '@/lib/tasks/basis-access'
 import { submitJob, JobSubmitError, JobSubmitSkippedError } from './backend-client'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -430,6 +439,101 @@ describe('updateJob', () => {
     expect(captureServer).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'task_pinned' }))
   })
 
+  describe('a change that leaves the time alone', () => {
+    const DAY_MS = 86_400_000
+    const oneOff = (due: Date, overrides: Partial<TaskDefinition> = {}) =>
+      vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ trigger: 'once', dueAt: due, ...overrides }))
+    const written = () => vi.mocked(repository.updateDefinition).mock.calls[0][2]
+
+    it.each([{ pinned: true }, { name: 'Neuer Name' }, { prompt: 'Neu' }, { enabled: false }, { enabled: true }])(
+      'takes %j on a one-off whose date has passed, and arms nothing',
+      async (patch) => {
+        const dueAt = new Date(Date.now() - DAY_MS)
+        oneOff(dueAt)
+
+        await updateJob(session, PROJECT, DEFINITION, patch)
+
+        expect(written()).toMatchObject({ trigger: 'once', dueAt, nextRunAt: null })
+      },
+    )
+
+    it.each([{ pinned: true }, { name: 'Neuer Name' }, { enabled: false }])(
+      'never arms a delegated task that ran at once, on %j',
+      async (patch) => {
+        oneOff(new Date(Date.now() + DAY_MS))
+
+        await updateJob(session, PROJECT, DEFINITION, patch)
+
+        expect(written().nextRunAt).toBeNull()
+      },
+    )
+
+    it('resumes a paused one-off for its date, but not a delegated one that already ran', async () => {
+      const dueAt = new Date(Date.now() + DAY_MS)
+      oneOff(dueAt, { enabled: false })
+      vi.mocked(repository.ranWhenDelegated).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+      await updateJob(session, PROJECT, DEFINITION, { enabled: true })
+      await updateJob(session, PROJECT, DEFINITION, { enabled: true })
+
+      const next = vi.mocked(repository.updateDefinition).mock.calls.map(([, , patch]) => patch.nextRunAt)
+      expect(next).toEqual([dueAt, null])
+      expect(repository.ranWhenDelegated).toHaveBeenCalledWith(DEFINITION, 'org_1')
+    })
+
+    it('reads the date the editor sends back to the minute as the same date', async () => {
+      const dueAt = new Date('2026-09-18T21:59:59.999Z')
+      oneOff(dueAt)
+
+      await updateJob(session, PROJECT, DEFINITION, { name: 'Neu', scheduleCron: null, dueAt: new Date('2026-09-18T21:59:00Z') })
+
+      expect(written()).toMatchObject({ dueAt, nextRunAt: null })
+    })
+
+    it('still refuses a new date in the past, and arms a new one in the future', async () => {
+      oneOff(new Date(Date.now() - DAY_MS))
+      await expect(updateJob(session, PROJECT, DEFINITION, { dueAt: new Date(Date.now() - 2 * DAY_MS) })).rejects.toThrow(/future/i)
+
+      const dueAt = new Date(Date.now() + DAY_MS)
+      await updateJob(session, PROJECT, DEFINITION, { dueAt })
+      expect(written()).toMatchObject({ dueAt, nextRunAt: dueAt })
+    })
+
+    it('keeps the next turn of a schedule through a rename, and finds one again on resume', async () => {
+      const nextRunAt = new Date(Date.now() + DAY_MS)
+      const recurring = { trigger: 'schedule' as const, scheduleCron: '0 8 * * 1' }
+      vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ ...recurring, nextRunAt }))
+      await updateJob(session, PROJECT, DEFINITION, { name: 'Neu' })
+      expect(written().nextRunAt).toBe(nextRunAt)
+
+      vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ ...recurring, enabled: false }))
+      await updateJob(session, PROJECT, DEFINITION, { enabled: true })
+      expect(vi.mocked(repository.updateDefinition).mock.calls[1][2].nextRunAt).toBeInstanceOf(Date)
+    })
+  })
+
+  it('keeps a file of the basis the editor may not open, and tells them only that it is there', async () => {
+    const hidden = { documents: [{ documentId: 'doc-fees', name: 'Honorar.pdf' }], guidelines: [] }
+    const existing = definitionRow()
+    vi.mocked(repository.findDefinition).mockResolvedValue({ ...existing, plan: { ...existing.plan, grounding: hidden } })
+    vi.mocked(withKeptHidden).mockResolvedValueOnce(hidden)
+
+    const view = await updateJob(session, PROJECT, DEFINITION, { grounding: null })
+
+    expect(withKeptHidden).toHaveBeenCalledWith({ projectId: PROJECT }, null, hidden)
+    expect(vi.mocked(repository.updateDefinition).mock.calls[0][2].plan?.grounding).toEqual(hidden)
+    expect(view.grounding).toEqual({ documents: [], guidelines: [], hiddenDocuments: 1 })
+  })
+
+  it('runs on the files the requester may read, judged for them and not for who starts it', async () => {
+    const existing = definitionRow({ requesterUserId: 'user_owner' })
+    const grounding = { documents: [{ documentId: 'doc-fees', name: 'Honorar.pdf' }], guidelines: [] }
+    await fireJob({ ...existing, plan: { ...existing.plan, grounding } }, 'manual', 'user_1')
+
+    expect(readableBasis).toHaveBeenCalledWith({ userId: 'user_owner', projectId: PROJECT }, [grounding])
+    expect(vi.mocked(submitJob).mock.calls[0][0].input).not.toContain('Honorar.pdf')
+  })
+
   it('unpins on `pinned: false` and leaves the pin alone on a patch without it', async () => {
     vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ pinnedAt: new Date() }))
 
@@ -686,6 +790,16 @@ describe('fireScheduledJob', () => {
     expect(result).toEqual({ fired: false, reason: 'project-paused' })
     expect(submitJob).not.toHaveBeenCalled()
     expect(vi.mocked(repository.insertRun).mock.calls[0][0]).toMatchObject({ status: 'skipped', error: 'Project is paused' })
+  })
+
+  it('skips a schedule whose project is in the recently deleted, so a restore can re-arm it (ADR-0098)', async () => {
+    vi.mocked(findProjectInOrg).mockResolvedValueOnce(null)
+
+    const result = await fireScheduledJob(definitionRow({ trigger: 'once', dueAt: new Date('2026-09-01T08:00:00Z') }))
+
+    expect(result).toEqual({ fired: false, reason: 'project-deleted' })
+    expect(submitJob).not.toHaveBeenCalled()
+    expect(vi.mocked(repository.insertRun).mock.calls[0][0]).toMatchObject({ status: 'skipped', error: 'Project is deleted' })
   })
 
   it('fires and reports the backend id', async () => {

@@ -78,7 +78,9 @@ the „Weitermachen" rail, and its schedules record a skipped run
 (`runsOnSchedule`), as a closed project's do. A recurring schedule takes its
 next turn after a resume; a dated one-shot, which the scheduler's claim retires
 before it fires, is re-armed by the move back to active
-(`rearmOneShotsSkippedWhileParked`), so a pause or close never loses it. Pausing
+(`rearmOneShotsSkippedWhileParked`), so a pause or close never loses it. A
+deleted project's schedules are skipped the same way, and `restoreProject`
+re-arms its one-shots when the project comes back active. Pausing
 asks nothing, and its toast offers the undo. `paused_at` is set exactly when
 paused (CHECK).
 

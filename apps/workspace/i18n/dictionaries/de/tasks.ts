@@ -94,6 +94,8 @@ export const tasks: typeof en.tasks = {
     documentCount: '{count, plural, one {# Datei} other {# Dateien}}',
     guidelineCount: '{count, plural, one {# Richtlinie} other {# Richtlinien}}',
     noGuideline: 'keine Richtlinie',
+    hiddenDocuments: '{count, plural, one {Zur Grundlage gehört eine Datei, die Sie nicht öffnen können.} other {Zur Grundlage gehören # Dateien, die Sie nicht öffnen können.}}',
+    hiddenKept: '{count, plural, one {Zur Grundlage gehört eine Datei, die Sie nicht öffnen können. Sie bleibt beim Speichern erhalten.} other {Zur Grundlage gehören # Dateien, die Sie nicht öffnen können. Sie bleiben beim Speichern erhalten.}}',
   },
   board: {
     upcoming: 'Als Nächstes',

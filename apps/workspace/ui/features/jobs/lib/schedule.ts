@@ -155,7 +155,7 @@ export function whenSummary(
   options: { withTimezone?: boolean } = {},
 ): string {
   if (!job.scheduleCron && job.dueAt) {
-    const at = formatAbsoluteTime(job.dueAt, locale)
+    const at = formatAbsoluteTime(job.dueAt, locale, job.scheduleTimezone)
     const summary = t('list.onceOn', { time: at })
     return options.withTimezone === false
       ? summary

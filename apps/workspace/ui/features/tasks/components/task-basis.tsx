@@ -5,6 +5,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import type { TaskView } from '@/lib/tasks/task-wire'
+import { HiddenBasis } from './hidden-basis'
 import type { NewerDocument } from '../lib/grounding-diff'
 
 export function TaskBasis({ task, newer }: { task: TaskView; newer: NewerDocument[] }): JSX.Element {
@@ -42,6 +43,7 @@ export function TaskBasis({ task, newer }: { task: TaskView; newer: NewerDocumen
               ))}
             </div>
           )}
+          <HiddenBasis count={task.grounding.hiddenDocuments} />
           {newer.length > 0 && (
             <p className="text-muted-foreground text-sm" data-testid="task-basis-newer">
               {t('pane.newerCount', { count: newer.length })}

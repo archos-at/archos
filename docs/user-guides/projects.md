@@ -133,6 +133,10 @@ read them and their history. Each job has:
 - an optional **schedule**: 5-field cron in a timezone you pick, or a single due
   date, or neither — then it runs only when you press **Run now**.
 
+A file of the basis that sits in a folder you may not read is not named: the
+task and its runs say only that the basis includes a file you may not open, and
+it stays in the basis when you edit the task.
+
 There is no output choice and no skill picker. Every task you create now
 researches and files a report into the project; a task that should follow a
 playbook names it in the prompt with `/name`, the same way you would in a chat,
@@ -211,7 +215,7 @@ You move a project from its **Overview**: the **Project status** card shows the 
 
 ### Pausing a project
 
-**Pause** asks nothing, because nothing about who may do what changes; the confirmation offers **Undo**. While paused, scheduled tasks are skipped, not queued. **Resume** brings it back to **Active**: a recurring task runs again at its next turn, and a one-time task whose date passed while the project was paused runs right away.
+**Pause** asks nothing, because nothing about who may do what changes; the confirmation offers **Undo**. While paused, scheduled tasks are skipped, not queued. **Resume** brings it back to **Active**: a recurring task runs again at its next turn, and a one-time task whose date passed while the project was paused runs right away. The same holds for a project restored from **Recently deleted**.
 
 ### Closing a project
 

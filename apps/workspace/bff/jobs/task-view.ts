@@ -1,10 +1,8 @@
 import 'server-only'
-import { memberReader } from '@/lib/documents/visibility'
+import { readableBasis, sessionBasisReader, withKeptHidden } from '@/lib/tasks/basis-access'
 import { normalizeGrounding, type TaskGrounding } from '@/lib/tasks/grounding'
 import {
-  groundingDocumentIds,
   groundingViewOf,
-  readableDocuments,
   requireGroundingReadable,
   type ReadableDocument,
 } from '@/lib/tasks/grounding-store'
@@ -45,10 +43,6 @@ export function toTaskView(
   }
 }
 
-export function readableFor(organizationId: string, userId: string, groundings: (TaskGrounding | null | undefined)[]): Promise<Readable> {
-  return readableDocuments(organizationId, memberReader(userId), groundings.flatMap(groundingDocumentIds))
-}
-
 export async function checkedGrounding(
   session: AuthorizedSession,
   projectId: string,
@@ -56,14 +50,24 @@ export async function checkedGrounding(
 ): Promise<{ grounding: TaskGrounding | null; readable: Readable }> {
   const grounding = normalizeGrounding(input)
   if (!grounding) return { grounding: null, readable: new Map() }
-  const readable = await readableFor(session.organizationId, session.userId, [grounding])
+  const readable = await readableBasis(sessionBasisReader(session, projectId), [grounding])
   requireGroundingReadable(grounding, readable, projectId)
   return { grounding, readable }
 }
 
+export async function editedGrounding(
+  session: AuthorizedSession,
+  projectId: string,
+  input: TaskGrounding | null | undefined,
+  stored: TaskGrounding | null | undefined,
+): Promise<TaskGrounding | null> {
+  const { grounding } = await checkedGrounding(session, projectId, input)
+  return withKeptHidden(sessionBasisReader(session, projectId), grounding, stored)
+}
+
 export async function taskViewFor(session: AuthorizedSession, definition: TaskDefinition): Promise<TaskView> {
   const [readable, templates] = await Promise.all([
-    readableFor(session.organizationId, session.userId, [definition.plan.grounding]),
+    readableBasis(sessionBasisReader(session, definition.projectId), [definition.plan.grounding]),
     templatesFor(session.organizationId, [definition.plan]),
   ])
   return toTaskView(definition, readable, templates)

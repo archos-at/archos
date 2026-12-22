@@ -130,7 +130,7 @@ function TaskBoardRow({
   const tj = useTranslations(jobsCopy)
   const { locale } = useLocale()
   const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null).length
-  const documents = task.grounding?.documents.length ?? 0
+  const documents = (task.grounding?.documents.length ?? 0) + (task.grounding?.hiddenDocuments ?? 0)
   const guidelines = task.grounding?.guidelines.length ?? 0
   const basis = task.grounding
     ? [

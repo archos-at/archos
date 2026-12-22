@@ -6,12 +6,13 @@ import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-fla
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { GroundingSnapshot, RunTaskBody } from '@/lib/tasks/grounding'
 import { groundingBlock, planDocumentsOf } from '@/lib/tasks/grounding-store'
-import { checkedGrounding, readableFor, taskViewFor, toTaskView } from './task-view'
+import { readableBasis, sessionBasisReader } from '@/lib/tasks/basis-access'
+import { checkedGrounding, editedGrounding, taskViewFor, toTaskView } from './task-view'
 import { captureTemplateLink, planAfterPromptPatch, samePrompt, templatesFor, withFollowedPrompt } from '@/lib/task-templates/follow'
 import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
 import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { isProjectClosed, runsOnSchedule, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
+import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { submitBackgroundRun } from './background-run'
@@ -19,11 +20,11 @@ import { resolveRunContext } from './run-context'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { JobOutput } from '@/lib/db/schema/jobs'
-import type { DefinitionTrigger, TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
+import type { TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { snapshotOf, type SkillSnapshot } from '@/lib/skills/types'
 import { canonicalSkillName } from '@/lib/skills/legacy-names'
-import { nextOccurrence, validateCron, validateDueAt, minIntervalMinutesFromEnv } from './schedule'
+import { newSchedule, patchedSchedule } from './task-schedule'
 import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backend-client'
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
@@ -61,39 +62,6 @@ async function resolveAttachedSkill(
   return { skillName: snapshot.name, skillSnapshot: snapshotOf(snapshot) }
 }
 
-function computeNextRunAt(
-  scheduleCron: string | null,
-  timezone: string,
-  enabled: boolean,
-): Date | null {
-  if (!scheduleCron) return null
-  const next = nextOccurrence(scheduleCron, timezone, new Date())
-  return enabled ? next : null
-}
-
-function resolveScheduleInputs(
-  scheduleCron: string | null,
-  scheduleTimezone: string,
-  dueAt: Date | null,
-  enabled: boolean,
-): { nextRunAt: Date | null } {
-  if (scheduleCron) {
-    validateCron(scheduleCron, scheduleTimezone, minIntervalMinutesFromEnv())
-    return { nextRunAt: computeNextRunAt(scheduleCron, scheduleTimezone, enabled) }
-  }
-  if (dueAt) {
-    validateDueAt(dueAt)
-    return { nextRunAt: enabled ? dueAt : null }
-  }
-  return { nextRunAt: null }
-}
-
-function triggerFor(scheduleCron: string | null, dueAt: Date | null): DefinitionTrigger {
-  if (scheduleCron) return 'schedule'
-  if (dueAt) return 'once'
-  return 'manual'
-}
-
 async function requireDefinitionAccess(
   session: AuthorizedSession,
   projectId: string,
@@ -117,7 +85,7 @@ export async function listJobs(
     cursor: decodeCursorParam(query.cursor),
   })
   const [readable, templates] = await Promise.all([
-    readableFor(session.organizationId, session.userId, page.rows.map((row) => row.plan.grounding)),
+    readableBasis(sessionBasisReader(session, projectId), page.rows.map((row) => row.plan.grounding)),
     templatesFor(session.organizationId, page.rows.map((row) => row.plan)),
   ])
   return {
@@ -155,7 +123,7 @@ export async function createJob(
     userId: session.userId,
     projectId,
   })
-  const { nextRunAt } = resolveScheduleInputs(scheduleCron, scheduleTimezone, dueAt, enabled)
+  const schedule = newSchedule({ scheduleCron, scheduleTimezone, dueAt, enabled })
   const { grounding, readable } = await checkedGrounding(session, projectId, input.grounding)
   const templateId = input.templateId ?? null
   const templates = await templatesFor(session.organizationId, [{ templateId }])
@@ -175,12 +143,7 @@ export async function createJob(
     },
     requesterUserId: session.userId,
     requesterEmail: session.email,
-    trigger: triggerFor(scheduleCron, dueAt),
-    enabled,
-    scheduleCron,
-    scheduleTimezone,
-    dueAt,
-    nextRunAt,
+    ...schedule,
   })
   await syncScheduledRun(definition)
   return toTaskView(definition, readable, templates)
@@ -197,19 +160,9 @@ export async function updateJob(
   if (!existing || existing.projectId !== projectId) throw new NotFoundError('Task not found.')
 
   const scheduleCron = patch.scheduleCron !== undefined ? patch.scheduleCron : existing.scheduleCron
-  const dueAt = patch.dueAt !== undefined ? patch.dueAt : existing.dueAt
   await requireDefinitionAccess(session, projectId, scheduleCron !== null)
   if (patch.pinned !== undefined) await requireProjectAccess(session, projectId, 'project:skills:manage')
-
-  const scheduleTimezone = patch.scheduleTimezone ?? existing.scheduleTimezone
-  const enabled = patch.enabled ?? existing.enabled
-  const effectiveDueAt = scheduleCron ? null : dueAt
-  const { nextRunAt } = resolveScheduleInputs(
-    scheduleCron,
-    scheduleTimezone,
-    effectiveDueAt,
-    enabled,
-  )
+  const schedule = await patchedSchedule(existing, patch, () => repository.ranWhenDelegated(jobId, session.organizationId))
 
   let plan = await planAfterPromptPatch(session.organizationId, existing.plan, patch)
   if (patch.skillName !== undefined || patch.dataSources !== undefined) {
@@ -231,7 +184,7 @@ export async function updateJob(
   }
 
   if (patch.grounding !== undefined) {
-    const { grounding } = await checkedGrounding(session, projectId, patch.grounding)
+    const grounding = await editedGrounding(session, projectId, patch.grounding, plan.grounding)
     const { grounding: _dropped, ...rest } = plan
     plan = grounding ? { ...rest, grounding } : rest
   }
@@ -239,12 +192,7 @@ export async function updateJob(
   const definition = await repository.updateDefinition(jobId, session.organizationId, {
     title: patch.name,
     plan,
-    trigger: triggerFor(scheduleCron, effectiveDueAt),
-    enabled,
-    scheduleCron,
-    scheduleTimezone,
-    dueAt: effectiveDueAt,
-    nextRunAt,
+    ...schedule,
     ...(patch.pinned === undefined ? {} : { pinnedAt: patch.pinned ? (existing.pinnedAt ?? new Date()) : null }),
     updatedAt: new Date(),
   })
@@ -291,7 +239,7 @@ export async function runJobNow(
   if (!definition.enabled) throw new ConflictError('This task is disabled.')
   const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined
   const run = await fireJob(definition, 'manual', session.userId, pinned)
-  const [view] = await toTaskRunViews(session.organizationId, [run])
+  const [view] = await toTaskRunViews(session, projectId, [run])
   return { run: view }
 }
 
@@ -528,21 +476,21 @@ export async function fireScheduledJob(
 ): Promise<{
   fired: boolean
   jobId?: string
-  reason?: 'disabled' | 'feature-disabled' | 'project-closed' | 'project-paused' | 'skipped' | 'error'
+  reason?: 'disabled' | 'feature-disabled' | 'project-closed' | 'project-paused' | 'project-deleted' | 'skipped' | 'error'
 }> {
   if (!definition.enabled) {
     return { fired: false, reason: 'disabled' }
   }
   const project = await findProjectInOrg(definition.projectId, definition.organizationId)
-  if (project && !runsOnSchedule(project)) {
-    const closed = isProjectClosed(project)
+  const parked = parkedBecause(project)
+  if (parked) {
     await recordRun(definition, 'schedule', 'scheduler', randomUUID(), {
       status: 'skipped',
       backendJobId: null,
-      error: closed ? SCHEDULE_SKIPPED_BECAUSE.closed : SCHEDULE_SKIPPED_BECAUSE.paused,
+      error: SCHEDULE_SKIPPED_BECAUSE[parked],
       conversationId: null,
     })
-    return { fired: false, reason: closed ? 'project-closed' : 'project-paused' }
+    return { fired: false, reason: `project-${parked}` }
   }
   const [skillsOn, automationOn] = await Promise.all([
     isOrgFeatureEnabled(FEATURE_FLAGS.skills, definition.organizationId),

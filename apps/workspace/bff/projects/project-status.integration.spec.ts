@@ -249,13 +249,21 @@ describe.skipIf(!url)('a closed project against Postgres', () => {
     const skippedForAnotherReason = await oneShot('Ohne Freischaltung')
     await run(skippedForAnotherReason.id, 'skipped', 'Automation disabled for organization')
 
-    expect(await tasks.rearmOneShotsSkippedWhileParked(projectId, ORG)).toHaveLength(1)
+    const skippedWhileDeleted = await oneShot('Aus dem Papierkorb')
+    await run(skippedWhileDeleted.id, 'skipped', SCHEDULE_SKIPPED_BECAUSE.deleted)
+
+    await inTenant(() => db.execute(sql`UPDATE projects SET deleted_at = now() WHERE id = ${projectId}::uuid`))
+    expect(await tasks.rearmOneShotsSkippedWhileParked(projectId, ORG)).toHaveLength(0)
+    await inTenant(() => db.execute(sql`UPDATE projects SET deleted_at = NULL WHERE id = ${projectId}::uuid`))
+
+    expect(await tasks.rearmOneShotsSkippedWhileParked(projectId, ORG)).toHaveLength(2)
     const due = await inTenant(() =>
       db.execute<{ title: string; armed: boolean }>(
         sql`SELECT title, next_run_at IS NOT NULL AS armed FROM task_definitions WHERE project_id = ${projectId}::uuid ORDER BY title`
       )
     )
     expect(Array.from(due).map((row) => `${row.title}:${row.armed}`)).toEqual([
+      'Aus dem Papierkorb:true',
       'Bescheid prüfen:true',
       'Ohne Freischaltung:false',
       'Schon gelaufen:false',

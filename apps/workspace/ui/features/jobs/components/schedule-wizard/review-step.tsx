@@ -23,6 +23,7 @@ import type { WizardValues } from '../../lib/wizard-state'
 export function ReviewStep({
   values,
   grounding,
+  hiddenDocuments,
   skillName,
   sourceCount,
   cadence,
@@ -35,6 +36,7 @@ export function ReviewStep({
 }: {
   values: WizardValues
   grounding: TaskGrounding
+  hiddenDocuments: number
   skillName: string | null
   sourceCount: number
   cadence: Cadence
@@ -53,7 +55,7 @@ export function ReviewStep({
   const rhythm = scheduleSummary(t, effectiveCron, timezone, locale, { withTimezone: false })
   const dueAtText = effectiveDueAt ? formatAbsoluteTime(effectiveDueAt.toISOString(), locale) : ''
 
-  const hasBasis = grounding.documents.length > 0 || grounding.guidelines.length > 0
+  const hasBasis = grounding.documents.length + grounding.guidelines.length + hiddenDocuments > 0
   const summary = hasBasis
     ? skillName
       ? t('builder.reviewSentenceBasisSkill', { skill: skillDisplayName(skillName) })
@@ -82,6 +84,9 @@ export function ReviewStep({
       <dl className="border-border mt-4 divide-y rounded-lg border">
         <ReviewRow label={t('builder.nameLabel')} value={values.name.trim()} />
         <ReviewRow label={t('builder.scheduleSection')} value={whenValue} />
+        {hiddenDocuments > 0 && (
+          <ReviewRow label={tTasks('grounding.legend')} value={tTasks('grounding.hiddenDocuments', { count: hiddenDocuments })} testId="wizard-review-hidden" />
+        )}
         {grounding.documents.length > 0 && (
           <ReviewRow
             label={tTasks('grounding.documents')}

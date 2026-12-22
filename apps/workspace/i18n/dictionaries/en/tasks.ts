@@ -92,6 +92,8 @@ export const tasks = {
     documentCount: '{count, plural, one {# file} other {# files}}',
     guidelineCount: '{count, plural, one {# guideline} other {# guidelines}}',
     noGuideline: 'no guideline',
+    hiddenDocuments: '{count, plural, one {The basis includes a file you may not open.} other {The basis includes # files you may not open.}}',
+    hiddenKept: '{count, plural, one {The basis includes a file you may not open. It stays when you save.} other {The basis includes # files you may not open. They stay when you save.}}',
   },
   board: {
     upcoming: 'Up next',
