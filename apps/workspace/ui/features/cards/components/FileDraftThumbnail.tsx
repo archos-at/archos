@@ -55,7 +55,7 @@ export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({ type, name, ur
       data-drawn={drawn ? 'true' : undefined}
       data-state={wantsPage ? page.state : undefined}
       className={cn(
-        'relative flex h-[124px] w-24 shrink-0 flex-col items-center justify-center gap-1.5 overflow-hidden',
+        'relative flex h-[124px] w-24 shrink-0 phone:h-[72px] phone:w-14 phone:gap-0.5 flex-col items-center justify-center gap-1.5 overflow-hidden',
         'rounded-surface bg-sheet shadow-sm transition-shadow duration-quick ease-out hover:shadow-sheet-pointer',
         'motion-reduce:transition-none',
         FOCUS_RING,
@@ -83,7 +83,7 @@ export const FileDraftThumbnail: FC<FileDraftThumbnailProps> = ({ type, name, ur
         />
       ) : (
         <>
-          <Glyph className="size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+          <Glyph className="size-6 phone:size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden />
           <span className="text-[11px] leading-4 font-medium text-muted-foreground" aria-hidden>
             {(type.extension || type.format).toUpperCase()}
           </span>

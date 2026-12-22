@@ -238,7 +238,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
         onRemoved={() => setJustRemoved(true)}
         className="absolute right-2 top-2"
       />
-      <div className="flex min-w-0 gap-4 pr-8">
+      <div className="flex min-w-0 gap-4 pr-8 phone:gap-3">
         {type.preview !== 'html' && (
           <FileDraftThumbnail
             type={type}
@@ -274,15 +274,17 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 >
                   {stateLabel}
                 </motion.span>
-              ) : refused && type.preview !== 'html' ? (
-                <span data-testid="file-draft-refusal">
-                  {type.format === 'csv' ? t('cards.fileDraft.csvNotFileable') : t('cards.fileDraft.notFileable')}
-                </span>
               ) : null}
             </AnimatePresence>
           </p>
         </div>
       </div>
+
+      {refused && type.preview !== 'html' && !life.superseded && !filing.filedKnown && (
+        <p className="card-caption text-muted-foreground" data-testid="file-draft-refusal">
+          {type.format === 'csv' ? t('cards.fileDraft.csvNotFileable') : t('cards.fileDraft.notFileable')}
+        </p>
+      )}
 
       {type.preview === 'html' && !life.superseded && !shownFiled && urls && conversationId && (
         <InlineDraftView title={title} name={name} urls={urls} loadSource={loadDraftSource} />

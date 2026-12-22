@@ -9,6 +9,10 @@ import { cn } from '@/lib/utils'
 import { motion, springGlide } from '@/components/motion'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { CountPill } from '@/components/ui/count-pill'
+import { SectionPicker } from './section-picker'
+
+/** More places than this and a phone's strip hides most of them past its edge. */
+const STRIP_FITS_A_PHONE = 4
 
 /** A phone draws every row of places the same way: words, and a rule under the open one. */
 const UNDERLINE_ON_PHONE = 'phone:top-auto phone:h-0.5 phone:rounded-none phone:bg-foreground phone:shadow-none'
@@ -59,16 +63,20 @@ export function SectionNav({
 }: SectionNavProps): JSX.Element {
   const currentPathname = usePathname()
   const pathname = pathnameOverride ?? currentPathname
+  const picked = items.length > STRIP_FITS_A_PHONE
 
   return (
     <nav aria-label={label} data-testid={testId}>
+      {picked && (
+        <SectionPicker label={label} items={items} isActive={(href) => isSectionActive(pathname, href, rootHref)} />
+      )}
       {/* Mobile / tablet: a scrolling strip. */}
       <SectionStrip
         label={label}
         items={items}
         pillId={pillId}
         isActive={(href) => isSectionActive(pathname, href, rootHref)}
-        className={cn(orientation === 'rail' && 'lg:hidden')}
+        className={cn(orientation === 'rail' && 'lg:hidden', picked && 'phone:hidden')}
         track={track}
         words={words}
         wordsOnPhone={wordsOnPhone}

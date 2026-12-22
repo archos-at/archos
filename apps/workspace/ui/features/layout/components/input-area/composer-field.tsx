@@ -9,16 +9,19 @@ import { ChatScreeningNotice } from '@/features/chat/components/ChatScreeningNot
 import { OtherProjectsNotice } from '@/features/chat/components/OtherProjectsNotice'
 import { LiveDictationStrip } from '@/features/dictation'
 import { InvokedSkillChip } from '@/features/skills/components/InvokedSkillChip'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useEnterSends } from '../../hooks/use-enter-sends'
 import type { InputAreaController } from './use-input-area-controller'
 
-export function ComposerField({ controller }: { controller: InputAreaController }) {
+export function ComposerField({ controller, resting = false }: { controller: InputAreaController; resting?: boolean }) {
   const enterSends = useEnterSends()
+  const phone = useMediaQuery(PHONE_QUERY)
   return (
     <>
       <Textarea
         ref={controller.textareaRef}
-        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base"
+        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base phone:group-data-resting/composer:w-0 phone:group-data-resting/composer:flex-1 phone:group-data-resting/composer:overflow-hidden phone:group-data-resting/composer:py-2.5 phone:group-data-resting/composer:whitespace-nowrap"
         value={controller.message}
         onChange={(e) => controller.handleValueChange(e.target.value, e.target.selectionStart)}
         onKeyDown={(e) => {
@@ -33,7 +36,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
         onPaste={controller.handlePaste}
         onSelect={controller.rememberDictationCaret}
         onBlur={controller.rememberDictationCaret}
-        placeholder={controller.getPlaceholder()}
+        placeholder={resting && phone ? controller.restingPlaceholder : controller.getPlaceholder()}
         disabled={controller.fieldLocked}
         aria-describedby={controller.typingAhead ? controller.typeAheadHintId : undefined}
         rows={1}

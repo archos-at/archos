@@ -607,6 +607,7 @@ export function useInputAreaController({
     typeAheadHintId,
     fieldLocked: draftLocked && !signingIn,
     getPlaceholder,
+    restingPlaceholder: showStop || !canChatInProject || !isAuthenticated ? getPlaceholder() : tChat('composer.placeholderResting'),
     mentionData,
     mentionsLoading,
     handleValueChange,

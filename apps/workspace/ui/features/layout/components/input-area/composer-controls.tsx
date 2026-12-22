@@ -13,6 +13,8 @@ import { AddresseeIndicator } from '@/features/collaboration/components/Addresse
 import type { InputAreaController } from './use-input-area-controller'
 import { COMPOSER_ACTIONS, COMPOSER_ROW, EFFORT_IN_ROW } from './composer-helpers'
 
+const LEAVES_AT_REST = 'phone:group-data-resting/composer:hidden'
+
 export function ComposerControls({ controller }: { controller: InputAreaController }) {
   const effortDial = useRef<EffortDialHandle>(null)
   const [effortInMenu, setEffortInMenu] = useState<string | null>(null)
@@ -113,6 +115,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                         answer to its own question: the chat is the same, and a
                         person who decides then that nothing should be kept must
                         find the switch where it always is. */}
+            <div className={cn('contents', LEAVES_AT_REST)}>
             <TemporaryChatToggle
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
@@ -133,6 +136,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               hidden={controller.isResponseMode}
               focusOnHide={controller.textareaRef}
             />
+            </div>
 
             {/* Attach: the file picker with a mouse; on a touch screen a menu
                         that opens the camera, the photo library or the documents. */}
@@ -180,7 +184,8 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             <Button
               size="icon"
               className={cn(
-                'relative size-9 shrink-0 rounded-lg shadow-md active:scale-[0.96]'
+                'relative size-9 shrink-0 rounded-lg shadow-md active:scale-[0.96]',
+                controller.sendGlyph === 'send' && LEAVES_AT_REST
               )}
               disabled={
                 controller.showStop
@@ -235,6 +240,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                   standing among buttons, and must not read as one. */}
         {controller.canMention && (
           <AddresseeIndicator
+            className={LEAVES_AT_REST}
             mentions={controller.activeMentions}
             awaitingHuman={controller.threadAwaitsHuman}
             onMentionSomeone={
