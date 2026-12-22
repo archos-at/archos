@@ -876,13 +876,9 @@ Accepted residuals:
 
 - Between the terminal and the settle (the 300 to 500 ms finish) the composer
   already shows Send, so Stop is not offered there.
-- The server names `cancel_turn.shown` in its hello's `accepts` only while
-  `WIRE_V2_ADDITIVE_FIELDS` is on. It is on by default; `off` is the
-  rollback to the release that kept tabs of the strict bundle parsing frames
-  ([chat wire v2, Compatibility](chat-wire-v2.md#compatibility-additive-changes-are-safe)).
-  With it off the page sends no `shown`, and the agent stores everything
-  streamed so far; the same holds for a socket on an older agent during a
-  rolling deploy. The browser stores its cut under the same id, and whichever
+- The page sends `shown` only to a server whose hello names
+  `cancel_turn.shown` in `accepts`. An older agent during a rolling deploy does
+  not, and then stores everything streamed so far. The browser stores its cut under the same id, and whichever
   write reaches the BFF first wins the row, so a reload may show more than the
   reader saw. A Stop that crossed the finished answer is still cut by the BFF,
   which needs neither field.
@@ -1039,8 +1035,7 @@ as it does on a desk.
 - **The anchor spacer counts the composer.** The list's bottom padding (the
   composer's height plus 1.5rem) is scroll room too, so a composer that shrinks
   after a send gives back what the spacer takes and nothing is clamped. The
-  spacer is fitted and kept until the next question or a thread swap
-  ([gotchas](../contributing/gotchas.md)).
+  spacer is fitted and kept until the next question or a thread swap.
 - **An observer at the end of the thread anchors every colleague's turn**,
   its question at the top, as the asker's is. At the end means following, or
   watching the last anchored turn with its end in view: anchoring stops

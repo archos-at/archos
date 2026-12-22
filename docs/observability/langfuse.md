@@ -679,8 +679,7 @@ never reads a trace's body, so this is the whole cost.
   the turn runs. PostHog rotates the id after 30 idle minutes, so it is read per
   turn.
 * The page sends the id only to a server whose hello lists
-  `user_message.posthog_session_id` in `accepts`, which is withheld while
-  `WIRE_V2_ADDITIVE_FIELDS` is off. It is on by default; set off, the link is gone.
+  `user_message.posthog_session_id` in `accepts`.
 
 ### How to enable
 

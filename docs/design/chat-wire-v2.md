@@ -364,22 +364,6 @@ field, a new required field, a known `CUSTOM` whose value no longer parses.
 `contracts/wire/v2/newer-events.jsonl` holds the tolerated drift; the UI spec
 reads it, the Python test refuses it.
 
-**The release that shipped the lenient read was staged.** The bundle before
-it generated every server-to-client schema `.strict()`. A tab of that bundle
-still open after the deploy refused a hello that names `accepts` (its socket
-ends `outdated`) and a `RUN_FINISHED` whose result has `reasoning_effort` (the
-turn never ends). So for that one release the server withheld both behind
-`WIRE_V2_ADDITIVE_FIELDS`, off by default (`STAGED_SERVER_FIELDS`,
-`agent_host/chat_wire.py`). Every bundle since parses leniently, so the flag is
-now on by default; `off` is the rollback. A new tab works without the two
-fields: with no `accepts` it sends no `shown`, so a Stop stores everything
-streamed so far; a Stop that crossed the finished answer is still cut by the
-BFF (`cutStoppedAnswer`), which needs neither field; and the answer shows the
-level the asker chose, while the stored row keeps the resolved one. The flag
-and the list go once the rollback is no longer needed. Per-client gating was not available: the hello is the server's
-first frame and the client sends nothing before it, so the server cannot know
-which bundle it talks to.
-
 ## b. Producers: where every one of them emits
 
 **The mechanism is LangGraph's own writer.** The conversation graph runs under
@@ -861,7 +845,7 @@ separately. The exit criterion in the definition of done is the measured diff.
   `nat run` answers one question from `configs/config_oib_openrouter.yml`.
   The old wire still works end to end in `/dev/stream-socket`. The trace-size
   delta is recorded. The WorkOS `aud` question is answered against a real token
-  and recorded in `gotchas.md`.
+  and recorded.
 
 **S1 · Backend producers → writer.**
 - **Owns:** `common/turn_status.py`, `skills/events.py`, `common/decisions.py`,
@@ -958,8 +942,8 @@ separately. The exit criterion in the definition of done is the measured diff.
   `app/api/conversations/[id]/{frames,live}/route.ts`,
   `docs/api/websocket-protocol.md` (rewritten from this doc),
   `docs/design/streaming-chat-answer.md` (wire sections),
-  `docs/architecture/post-answer-stages.md` §4, `shared/stages/frames.json`
-  (retired), and `docs/contributing/gotchas.md`.
+  `docs/architecture/post-answer-stages.md` §4 and `shared/stages/frames.json`
+  (retired).
 - **Adds:** ~+170 (the migration is ~+80).
 - **Deletes:** ~−140 source, plus the stale doc sections. Roughly neutral in
   code. That is justified: the migration is the one compatibility this cut is
