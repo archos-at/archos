@@ -1,0 +1,73 @@
+#!/bin/bash
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="${3%/}"
+. "$here/settings.sh"
+. "$here/archicad.sh"
+
+install_connector() {
+    local processor=x86_64
+    if [ "$(sysctl -n hw.optional.arm64 2> /dev/null || true)" = 1 ]; then
+        processor=arm64
+    fi
+    rm -rf "$state/cad-connector"
+    if [ -d "$here/connector/$processor" ]; then
+        ditto "$here/connector/$processor" "$state/cad-connector"
+    fi
+}
+
+# Arguments: the version and the Add-Ons folder.
+install_panel() {
+    local panel="$2/WorkspacePanel" bundle="WorkspacePanel_AC$1.bundle" address
+    mkdir -p "$panel"
+    rm -rf "${panel:?}/$bundle" "$panel/cad-connector"
+    ditto "$here/panels/$bundle" "$panel/$bundle"
+    if [ -d "$state/cad-connector" ]; then
+        ln -s "$state/cad-connector" "$panel/cad-connector"
+    fi
+    address="$(given_workspace)"
+    if [ -n "$address" ]; then
+        printf '{"workspaceUrl": "%s"}\n' "$address" > "$panel/installation.json"
+    fi
+}
+
+# Arguments: the version and the Add-Ons folder.
+install_tapir() {
+    local existing own="$2/Tapir/TapirAddOn_AC$1_Mac.bundle"
+    existing="$(foreign_tapir "$2" "$1")"
+    if [ -n "$existing" ]; then
+        echo "Tapir is already there and stays as it is: $existing"
+        if ! is_suitable_tapir "$existing"; then
+            unsuitable="$unsuitable
+$existing"
+        fi
+        return
+    fi
+    rm -rf "$own"
+    mkdir -p "$2/Tapir"
+    ditto -x -k "$here/tapir/TapirAddOn_AC$1_Mac.zip" "$2/Tapir"
+    remember_tapir "$own"
+}
+
+stop_online_checks() {
+    local person
+    if [ ! -s "$tapir_record" ] || ! person="$(person_at_the_screen)"; then
+        return
+    fi
+    if ! as_person "$person" osascript -l JavaScript "$state/set_tapir_online_checks.js"; then
+        echo "Tapir's onlineChecks could not be set for $person"
+    fi
+}
+
+unsuitable=""
+find_archicads
+install_connector
+for ((index = 0; index < ${#folders[@]}; index++)); do
+    install_panel "${versions[$index]}" "${add_ons[$index]}"
+    install_tapir "${versions[$index]}" "${add_ons[$index]}"
+done
+stop_online_checks
+if [ -n "$unsuitable" ]; then
+    tell_person "The Tapir add-on already installed here is not version $tapir_major, so $product_name cannot connect to this Archicad yet. Update Tapir from its menu in Archicad:$unsuitable" \
+        "Das hier bereits installierte Tapir-Add-On hat nicht die Version $tapir_major. $product_name kann sich deshalb noch nicht mit diesem Archicad verbinden. Aktualisieren Sie Tapir über sein Menü in Archicad:$unsuitable"
+fi

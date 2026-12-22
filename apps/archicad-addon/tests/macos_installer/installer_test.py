@@ -1,0 +1,206 @@
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import unicodedata
+import zipfile
+from pathlib import Path
+
+from machines import FOLDER
+from machines import SUPPORT
+from machines import RealMachine
+from machines import ScriptedMachine
+from machines import bundle_files
+
+TRANSLATED = "Расширения ArchiCAD"
+DECOMPOSED = unicodedata.normalize("NFD", "애드온")
+OWN_CONFIG = {"repositories": [{"displayName": "Büro"}], "localFolders": [], "onlineChecks": "daily"}
+
+
+def files_in(folder: Path) -> dict[str, bytes]:
+    return {str(one.relative_to(folder)): one.read_bytes() for one in folder.rglob("*") if one.is_file()}
+
+
+class Scenario:
+    def __init__(self, machine: ScriptedMachine | RealMachine):
+        self.machine = machine
+        self.archicads = machine.root / "Applications" / "GRAPHISOFT"
+        self.support = machine.root / SUPPORT
+        self.address = self.support / "workspace-address"
+
+    def check(self, holds: bool, what: str) -> None:
+        if not holds:
+            print(self.machine.log[-8000:])
+            raise SystemExit(f"FAILED: {what}")
+        print(f"ok: {what}")
+
+    def new_archicad(self, version: int, add_ons: str, marker: str = "Files/readme.txt") -> Path:
+        folder = self.archicads / f"Archicad {version}"
+        self.machine.program(folder / f"Archicad {version}.app" / "Contents" / "MacOS" / "Archicad")
+        self.machine.write(folder / add_ons / marker, "")
+        return folder / add_ons
+
+    def tapir(self, add_ons: Path, version: int) -> Path:
+        return add_ons / "Tapir" / f"TapirAddOn_AC{version}_Mac.bundle"
+
+    def is_released_tapir(self, add_ons: Path, version: int) -> bool:
+        with zipfile.ZipFile(self.machine.tapir / f"TapirAddOn_AC{version}_Mac.zip") as archive:
+            released = {
+                one.filename: archive.read(one)
+                for one in archive.infolist()
+                if not one.is_dir() and not one.filename.startswith("__MACOSX/")
+            }
+        return files_in(add_ons / "Tapir") == released
+
+    def refusals(self) -> None:
+        self.check(self.machine.install() != 0, "without Archicad nothing is installed")
+        self.first = self.new_archicad(27, "Add-Ons")
+        self.second = self.new_archicad(29, "Erweiterungen", "Standard/XReadCfg.txt")
+        self.third = self.new_archicad(30, TRANSLATED)
+        self.fourth = self.new_archicad(28, DECOMPOSED)
+        self.panel = self.first / "WorkspacePanel"
+        for wrong in (
+            "https://office.example.com/path",
+            'https://a"b',
+            "http://office.example.com",
+            "https://a\nhttps://b",
+        ):
+            self.machine.write(self.address, wrong)
+            self.check(self.machine.install() != 0, f"the address {wrong!r} is refused")
+        self.machine.write(self.address, "https://Office.example.com/\n")
+        self.machine.start(self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad")
+        self.check(self.machine.install() != 0, "while Archicad runs nothing is installed")
+        self.machine.stop()
+        self.check(not self.panel.exists(), "and nothing was put in place")
+
+    def installation(self) -> None:
+        self.check(self.machine.install() == 0, "the installation succeeds")
+        for add_ons, version in ((self.first, 27), (self.second, 29), (self.third, 30), (self.fourth, 28)):
+            program = f"WorkspacePanel/WorkspacePanel_AC{version}.bundle/Contents/MacOS/WorkspacePanel_AC{version}"
+            self.check((add_ons / program).is_file(), f"the add-on for {version} is in {add_ons.name}")
+            self.check(
+                self.is_released_tapir(add_ons, version), f"Tapir for {version} is byte-identical to the release"
+            )
+        self.check(self.stored_address() == "https://office.example.com", "the workspace address is stored")
+
+    def stored_address(self) -> str:
+        return json.loads((self.panel / "installation.json").read_text())["workspaceUrl"]
+
+    def update(self) -> None:
+        self.machine.remove(self.address)
+        changed = self.tapir(self.second, 29) / "Contents" / "MacOS" / "TapirAddOn_AC29_Mac"
+        self.machine.write(changed, "updated since")
+        self.check(self.machine.install() == 0, "installing again succeeds")
+        self.check(self.stored_address() == "https://office.example.com", "and keeps the workspace address")
+        self.check(changed.read_text() == "updated since", "and a Tapir changed since then")
+        self.check(self.is_released_tapir(self.first, 27), "and has one unchanged Tapir where it was")
+
+    def removal(self) -> None:
+        self.machine.start(self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad")
+        self.check(self.machine.uninstall() != 0, "while Archicad runs nothing is removed")
+        self.machine.stop()
+        self.check(self.machine.uninstall() == 0, "the removal succeeds")
+        self.check([one.name for one in self.first.iterdir()] == ["Files"], "nothing of the installation remains in 27")
+        self.check(self.tapir(self.second, 29).exists(), "a Tapir changed since then stays")
+        self.check(not (self.second / "WorkspacePanel").exists(), "and the add-on beside it is gone")
+        self.check(not self.support.exists(), "the shared folder is gone")
+
+    def foreign_tapir(self) -> None:
+        old = bundle_files("TapirAddOn_AC27_Mac", "27.0.0.3001")
+        for name, contents in old.items():
+            self.machine.write(self.first / "Tools" / name, contents.decode())
+        self.check(self.machine.install() == 0, "beside an older Tapir the installation succeeds")
+        self.check(not self.tapir(self.first, 27).exists(), "and adds no second Tapir")
+        self.check("is not version 3" in self.reported(), "and says that the old one does not fit")
+        self.check(self.machine.uninstall() == 0, "the removal succeeds")
+        self.check(files_in(self.first / "Tools") == old, "and leaves that Tapir as it was")
+
+    def reported(self) -> str:
+        return self.machine.log
+
+
+class ScriptedScenario(Scenario):
+    def run(self) -> None:
+        self.refusals()
+        asked = self.machine.tools / "osascript.log"
+        texts = asked.read_text()
+        self.check("wurde kein Archicad von 25 bis 30 gefunden" in texts, "a dialog gives the reason in German")
+        asked.unlink()
+        self.check(
+            self.machine.install(COMMAND_LINE_INSTALL="1") == 0, "an installation from the command line succeeds"
+        )
+        self.check("display alert" not in asked.read_text(), "and opens no dialog")
+        self.check("set_tapir_online_checks.js" in asked.read_text(), "and sets Tapir's online checks")
+        self.installation()
+        connector = self.panel / "cad-connector" / "cad-connector"
+        self.check(connector.read_text() == "arm64", "the connector for this processor is beside the add-on")
+        self.update()
+        self.removal()
+        self.foreign_tapir()
+        self.tapir_of_a_person()
+
+    def tapir_of_a_person(self) -> None:
+        name = "TapirAddOn_AC30_Mac"
+        own = self.machine.root / "Users/somebody/Library/Application Support/Tapir/AC30"
+        for file, contents in bundle_files(name, "3.1.0").items():
+            self.machine.write(own / file, contents.decode())
+        self.machine.log = ""
+        self.check(self.machine.install() == 0, "beside a person's own Tapir the installation succeeds")
+        self.check(not self.tapir(self.third, 30).exists(), "and adds no second Tapir")
+        self.check(f"{name}.bundle\n" in self.machine.log and str(own) in self.machine.log, "and says which one stays")
+
+
+class RealScenario(Scenario):
+    config = Path.home() / "Documents" / "Tapir" / "config.json"
+
+    def run(self, with_connector: bool) -> None:
+        for taken in (self.archicads, self.support, self.config):
+            if taken.exists():
+                raise SystemExit(f"Run this on a Mac without Archicad: {taken} exists")
+        self.config.parent.mkdir(parents=True, exist_ok=True)
+        self.config.write_text(json.dumps(OWN_CONFIG), encoding="utf-8")
+        self.refusals()
+        self.installation()
+        self.check(self.settings() == {**OWN_CONFIG, "onlineChecks": "onRequest"}, "only Tapir's online checks change")
+        if with_connector:
+            connector = self.panel / "cad-connector" / "cad-connector"
+            subprocess.run([sys.executable, FOLDER / "tools" / "check_connector.py", connector], check=True)
+            self.check(True, "the installed connector starts and stops as the add-on does it")
+        self.update()
+        self.removal()
+        self.foreign_tapir()
+        self.config.unlink()
+        script = FOLDER / "installer" / "macos" / "set_tapir_online_checks.js"
+        subprocess.run(["osascript", "-l", "JavaScript", script], check=True)
+        written = self.settings()
+        self.check(
+            written["onlineChecks"] == "onRequest" and len(written["repositories"]) == 1,
+            "without Tapir settings its defaults are written",
+        )
+        self.config.unlink()
+        self.machine.remove(self.archicads)
+
+    def settings(self) -> dict:
+        return json.loads(self.config.read_text(encoding="utf-8"))
+
+    def reported(self) -> str:
+        return Path("/var/log/install.log").read_text(encoding="utf-8", errors="replace")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Installs, updates and removes beside a stand-in Archicad.")
+    parser.add_argument("--package", type=Path, help="the finished package, for this Mac instead of a stand-in disk")
+    parser.add_argument("--tapir", type=Path)
+    parser.add_argument("--with-connector", action="store_true")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as folder:
+        if args.package:
+            RealScenario(RealMachine(Path(folder), args.package, args.tapir)).run(args.with_connector)
+        else:
+            ScriptedScenario(ScriptedMachine(Path(folder))).run()
+    print("installer: passed")
+
+
+if __name__ == "__main__":
+    main()

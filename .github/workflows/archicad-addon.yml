@@ -31,9 +31,13 @@ env:
 
 jobs:
   core:
-    name: Add-on core (Linux)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    name: Add-on core (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-15, macos-15-intel]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +88,46 @@ jobs:
         with:
           name: archicad-addon-${{ matrix.archicad }}
           path: apps/archicad-addon/build/out/out/*.apx
+          retention-days: 14
+          if-no-files-found: error
+
+  addon-macos:
+    name: Add-on for Archicad ${{ matrix.archicad }} (macOS)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { archicad: 25, runner: macos-15-intel }
+          - { archicad: 26, runner: macos-15 }
+          - { archicad: 27, runner: macos-15 }
+          - { archicad: 28, runner: macos-15 }
+          - { archicad: 29, runner: macos-15 }
+          - { archicad: 30, runner: macos-15 }
+    env:
+      ARCHICAD: ${{ matrix.archicad }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Fetch the pinned Archicad API DevKit
+        run: python tools/fetch.py devkit "$ARCHICAD" --out build/kit
+      - name: Build
+        run: |
+          cmake -S . -B build/out -DCMAKE_BUILD_TYPE=Release -DAC_VERSION="$ARCHICAD" -DAC_API_DEVKIT_DIR="$PWD/build/kit/devkit-$ARCHICAD/Support" -DADDON_DEVELOPER_ID="$DEVELOPER_ID" -DADDON_LOCAL_ID="$LOCAL_ID"
+          cmake --build build/out --parallel
+      - name: Test
+        run: ctest --test-dir build/out --output-on-failure --no-tests=error
+      - name: Pack the bundle with its file modes
+        run: tar -C build/out/out -cf "build/WorkspacePanel_AC$ARCHICAD.tar" "WorkspacePanel_AC$ARCHICAD.bundle"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-addon-${{ matrix.archicad }}
+          path: apps/archicad-addon/build/*.tar
           retention-days: 14
           if-no-files-found: error
 
@@ -226,3 +270,159 @@ jobs:
           path: apps/archicad-addon/build/installer/*.exe
           retention-days: 30
           if-no-files-found: error
+
+  connector-macos:
+    name: Connector (macOS, ${{ matrix.processor }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { processor: arm64, runner: macos-15 }
+          - { processor: x86_64, runner: macos-15-intel }
+    env:
+      PROCESSOR: ${{ matrix.processor }}
+      UV_PYTHON_PREFERENCE: only-managed
+    defaults:
+      run:
+        working-directory: apps/cad-connector
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Freeze the connector
+        run: |
+          uv run --locked --no-default-groups --group package pyinstaller --noconfirm --distpath ../archicad-addon/build/connector packaging/cad-connector.spec
+          test "$(lipo -archs ../archicad-addon/build/connector/cad-connector/cad-connector)" = "$PROCESSOR"
+      - name: Start and stop it as the add-on does
+        run: uv run --no-project python ../archicad-addon/tools/check_connector.py ../archicad-addon/build/connector/cad-connector/cad-connector
+      - name: Run the frozen connector against a simulated Archicad and the Keychain
+        env:
+          CAD_CONNECTOR_BUILD: ${{ github.workspace }}/apps/archicad-addon/build/connector/cad-connector
+        run: uv run --locked pytest tests/test_frozen_end_to_end.py
+      - name: Pack it with its links and file modes
+        run: tar -C ../archicad-addon/build/connector -cf "../archicad-addon/build/$PROCESSOR.tar" cad-connector
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-connector-${{ matrix.processor }}
+          path: apps/archicad-addon/build/*.tar
+          retention-days: 14
+          if-no-files-found: error
+
+  installer-macos:
+    name: Installer (macOS)
+    needs: [core, addon-macos, connector-macos, connector-tests]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-addon-*
+          path: apps/archicad-addon/build/packed/panels
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-connector-*
+          path: apps/archicad-addon/build/packed/connector
+          merge-multiple: true
+      - name: Unpack the add-ons and the connectors
+        run: |
+          mkdir -p build/panels build/connector/arm64 build/connector/x86_64
+          for archive in build/packed/panels/*.tar; do tar -C build/panels -xf "$archive"; done
+          for processor in arm64 x86_64; do tar -C "build/connector/$processor" -xf "build/packed/connector/$processor.tar"; done
+      - name: Fetch the pinned Tapir add-ons
+        run: python tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
+      - name: Import the signing certificates, when there are any
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          CERTIFICATES: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+        run: |
+          if [ -z "$CERTIFICATES" ] || [ -z "$NOTARY_KEY" ]; then
+            echo "::notice::No signing certificates or no notary key, so nothing is signed"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          printf '%s' "$CERTIFICATES" | base64 -D > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          rm "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          for kind in Application Installer; do
+            identity="$(security find-identity -v "$keychain" | sed -n "s/.*\"\(Developer ID $kind: .*\)\".*/\1/p" | sed -n 1p)"
+            test -n "$identity"
+            echo "$kind=$identity" >> "$GITHUB_OUTPUT"
+          done
+      - name: Sign the add-ons and the connectors
+        if: steps.signing.outputs.Application != ''
+        env:
+          SIGNING_IDENTITY: ${{ steps.signing.outputs.Application }}
+        run: ./tools/sign_macos.sh build/panels/*.bundle build/connector/*/cad-connector
+      - name: Build the package
+        env:
+          INSTALLER_IDENTITY: ${{ steps.signing.outputs.Installer }}
+        run: |
+          arguments=(--panels build/panels --tapir build/tapir --connector build/connector --out build/installer)
+          if [ -n "$DEVELOPER_ID" ] && [ -n "$LOCAL_ID" ]; then arguments+=(--registered); fi
+          if [ -n "$INSTALLER_IDENTITY" ]; then arguments+=(--signing-identity "$INSTALLER_IDENTITY"); fi
+          python tools/build_macos_installer.py "${arguments[@]}"
+          shasum -a 256 build/installer/*.pkg
+      - name: Have it notarized
+        if: steps.signing.outputs.Installer != ''
+        env:
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          printf '%s' "$NOTARY_KEY" | base64 -D > "$RUNNER_TEMP/notary.p8"
+          xcrun notarytool submit build/installer/*.pkg --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+          rm "$RUNNER_TEMP/notary.p8"
+          xcrun stapler staple build/installer/*.pkg
+          spctl --assess --type install --verbose build/installer/*.pkg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-installer
+          path: apps/archicad-addon/build/installer/*.pkg
+          retention-days: 30
+          if-no-files-found: error
+
+  installation-macos:
+    name: Installation (${{ matrix.runner }})
+    needs: installer-macos
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-installer
+          path: apps/archicad-addon/build/installer
+      - name: Fetch the pinned Tapir add-ons
+        run: python tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
+      - name: Install, update and remove it beside a stand-in Archicad
+        run: python tests/macos_installer/installer_test.py --package build/installer/*.pkg --tapir build/tapir --with-connector

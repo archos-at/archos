@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+import os
+import plistlib
+import shutil
+import sys
+import unicodedata
+import zipfile
+from pathlib import Path
+
+NAME, GIVEN = Path(sys.argv[0]).name, sys.argv[1:]
+STATE = Path(sys.argv[0]).parent
+
+
+def ditto() -> None:
+    if GIVEN[:2] == ["-x", "-k"]:
+        zipfile.ZipFile(GIVEN[2]).extractall(GIVEN[3])
+    else:
+        shutil.copytree(GIVEN[0], GIVEN[1], symlinks=True, dirs_exist_ok=True)
+
+
+def defaults() -> None:
+    if GIVEN[:2] == ["read", "-g"]:
+        print('(\n    "de-AT"\n)')
+    else:
+        print(plistlib.loads(Path(f"{GIVEN[1]}.plist").read_bytes())[GIVEN[2]])
+
+
+def iconv() -> None:
+    sys.stdout.write(unicodedata.normalize("NFC", sys.stdin.read()))
+
+
+def ps() -> None:
+    running = STATE / "running"
+    print("/sbin/launchd")
+    print(running.read_text() if running.exists() else "/usr/sbin/cron")
+
+
+def osascript() -> None:
+    with (STATE / "osascript.log").open("a") as log:
+        log.write("\n".join(GIVEN) + "\n")
+
+
+def launchctl() -> None:
+    os.execvp(GIVEN[2], GIVEN[2:])
+
+
+def sudo() -> None:
+    os.execvp(GIVEN[2], GIVEN[2:])
+
+
+SAYS = {"stat": "somebody", "id": "501", "sysctl": "1"}
+if NAME in SAYS:
+    print(SAYS[NAME])
+else:
+    globals()[NAME]()

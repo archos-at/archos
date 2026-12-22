@@ -57,7 +57,7 @@ def entries(archicads: list[str], panels: Path, tapir: Path, connector: Path | N
 def stage(target: Path, generated: str) -> Path:
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    for source in (FOLDER / "installer").iterdir():
+    for source in (one for one in (FOLDER / "installer").iterdir() if one.is_file()):
         encoding = "utf-8-sig" if source.suffix in {".iss", ".pas"} else "utf-8"
         (target / source.name).write_text(source.read_text(encoding="utf-8"), encoding=encoding)
     (target / "entries.iss").write_text(generated, encoding="utf-8-sig")
