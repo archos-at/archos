@@ -1,6 +1,6 @@
 {
   "files": {
-    "packages/agent/src/agent/common/wire_v2.py": 950,
+    "packages/agent/src/agent/common/wire_v2.py": 819,
     "packages/ris-adapter/src/ris_adapter/register.py": 610
   },
   "functions": {

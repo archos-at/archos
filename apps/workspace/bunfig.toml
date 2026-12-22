@@ -9,5 +9,6 @@ preload = [
   "./config/test-runner/aliases.ts",
   "./config/test-runner/polyfills.ts",
   "./config/test-runner/disk-inputs.ts",
+  "./tests/test-utils/spec-database.ts",
   "./config/test-runner/setup.ts",
 ]

@@ -94,7 +94,7 @@ export const ToolbarField = forwardRef<HTMLInputElement, ComponentProps<'input'>
       ref={ref}
       data-slot="toolbar-field"
       className={cn(
-        'border-input bg-input-background text-foreground placeholder:text-muted-foreground h-7 min-w-0 rounded-control border px-2 text-xs tabular-nums outline-none',
+        'border-input bg-input-background text-foreground placeholder:text-muted-foreground h-7 min-w-0 rounded-control border px-2 text-xs tabular-nums',
         'pointer-coarse:h-11 pointer-coarse:text-base',
         FIELD_FOCUS_RING,
         className,

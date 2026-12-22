@@ -885,6 +885,9 @@
             "canDecide": {
               "type": "boolean"
             },
+            "canOnlyDismiss": {
+              "const": true
+            },
             "kind": {
               "const": "file_operation"
             },
@@ -1260,6 +1263,9 @@
             "canDecide": {
               "type": "boolean"
             },
+            "canOnlyDismiss": {
+              "const": true
+            },
             "kind": {
               "const": "memory"
             },
@@ -1496,6 +1502,9 @@
             "canDecide": {
               "type": "boolean"
             },
+            "canOnlyDismiss": {
+              "const": true
+            },
             "kind": {
               "const": "project_profile"
             },
@@ -1718,6 +1727,9 @@
             },
             "canDecide": {
               "type": "boolean"
+            },
+            "canOnlyDismiss": {
+              "const": true
             },
             "kind": {
               "const": "operation"
@@ -1965,6 +1977,9 @@
             "canDecide": {
               "type": "boolean"
             },
+            "canOnlyDismiss": {
+              "const": true
+            },
             "kind": {
               "const": "office_shelf_norm"
             },
@@ -2211,6 +2226,9 @@
                 },
                 "canDecide": {
                   "type": "boolean"
+                },
+                "canOnlyDismiss": {
+                  "const": true
                 },
                 "kind": {
                   "const": "file_operation"
@@ -2587,6 +2605,9 @@
                 "canDecide": {
                   "type": "boolean"
                 },
+                "canOnlyDismiss": {
+                  "const": true
+                },
                 "kind": {
                   "const": "memory"
                 },
@@ -2823,6 +2844,9 @@
                 "canDecide": {
                   "type": "boolean"
                 },
+                "canOnlyDismiss": {
+                  "const": true
+                },
                 "kind": {
                   "const": "project_profile"
                 },
@@ -3045,6 +3069,9 @@
                 },
                 "canDecide": {
                   "type": "boolean"
+                },
+                "canOnlyDismiss": {
+                  "const": true
                 },
                 "kind": {
                   "const": "operation"
@@ -3291,6 +3318,9 @@
                 },
                 "canDecide": {
                   "type": "boolean"
+                },
+                "canOnlyDismiss": {
+                  "const": true
                 },
                 "kind": {
                   "const": "office_shelf_norm"

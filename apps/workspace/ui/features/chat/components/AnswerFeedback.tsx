@@ -226,7 +226,7 @@ export const AnswerFeedbackReasons: FC<AnswerFeedbackReasonsProps> = ({
           <ToggleGroupItem
             key={key}
             value={key}
-            className="data-[state=on]:bg-foreground data-[state=on]:text-background h-7 px-2.5 text-xs data-[state=on]:border-transparent data-[state=on]:shadow-2xs pointer-coarse:h-11"
+            className="data-[state=on]:bg-foreground data-[state=on]:text-background h-7 px-2.5 text-xs data-[state=on]:border-transparent data-[state=on]:shadow-hairline pointer-coarse:h-11"
           >
             {t(`feedback.reasons.${key}`)}
           </ToggleGroupItem>

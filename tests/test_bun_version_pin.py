@@ -1,11 +1,11 @@
 import importlib.util
 import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SETUP_BUN = REPO_ROOT / ".github" / "actions" / "setup-bun" / "action.yml"
@@ -20,10 +20,7 @@ def _pinned() -> str:
 
 
 def _dockerfiles() -> list[Path]:
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*Dockerfile*"], cwd=REPO_ROOT, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    return sorted(REPO_ROOT / name for name in listed.split("\0") if name and (REPO_ROOT / name).is_file())
+    return [REPO_ROOT / name for name in repo_files(REPO_ROOT, "*Dockerfile*")]
 
 
 def test_the_images_copy_bun_from_somewhere() -> None:
@@ -112,7 +109,9 @@ def test_the_bump_picks_the_newest_day_both_packages_published() -> None:
 def test_the_bump_rewrites_runner_and_types_together() -> None:
     text = WORKSPACE_PACKAGE.read_text(encoding="utf-8")
     moved = json.loads(_bump().rewrite(text, "1.4.5-canary.20261213.1", "1.5.0-canary.20261213T141105"))
-    assert moved["scripts"]["test:specs"] == "TZ=UTC bunx bun@1.4.5-canary.20261213.1 test --timeout=50000"
+    assert moved["scripts"]["test:specs"].endswith(
+        "TZ=UTC bunx bun@1.4.5-canary.20261213.1 test --isolate --timeout=50000"
+    )
     assert moved["devDependencies"]["bun-types"] == "1.5.0-canary.20261213T141105"
 
 

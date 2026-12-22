@@ -230,7 +230,7 @@ const move = (sts: string, replicas: number, size: string, bytes: number) => mov
 
 const GI = 2 ** 30;
 
-describe("the volume move", { timeout: 60_000 }, () => {
+describe("the volume move", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "volume-move-"));
     writeFileSync(join(dir, "kubectl"), FAKE_KUBECTL);

@@ -243,6 +243,10 @@ const search: Chosen = (body) => {
       ...(typeof body.withoutDetails === 'number' && body.withoutDetails > 0
         ? [`${body.withoutDetails} documents have no type, parties or references recorded yet: filters and counts on those leave them out.`]
         : []),
+      ...(typeof body.stillReading === 'number' && body.stillReading > 0
+        ? [`${body.stillReading} documents are still being read: only their names were searched.`]
+        : []),
+      ...(typeof body.suggestion === 'string' ? [`Nothing matched; „${body.suggestion}“ is the nearest spelling that does.`] : []),
       ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,
@@ -321,7 +325,7 @@ const overview: Chosen = (body) => {
   const missing = Array.isArray(display.missingInfo)
     ? display.missingInfo.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
     : []
-  if (missing.length > 0) facts.push(`Missing info: ${missing.join('; ')}.`)
+  if (missing.length > 0) facts.push(`Missing info: ${missing.map(oneLine).join('; ')}.`)
   const recent = recordsIn(body.recentDocuments)
   const sections: Section[] = recent.length > 0 ? [table(recent, recentColumns, `Recent documents (${recent.length}):`).section] : []
   return {
@@ -429,6 +433,21 @@ const classification: Chosen = (body) => {
   }
 }
 
+const QUOTE_COLUMNS = [
+  column('cited as', 'numbers', (row) => (Array.isArray(row.numbers) ? row.numbers.join(', ') : undefined)),
+  column('verdict'),
+  column('page'),
+  column('quote'),
+  column('document', 'name'),
+  column('documentId'),
+  column('link', 'url'),
+]
+
+const checkedQuotes: Chosen = (body) => {
+  const rows = recordsIn(at(body.answer, 'sources'))
+  return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
+}
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-overview-get': overview,
   'classification-evaluate': classification,
@@ -439,6 +458,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   ),
   'document-list': list('documents', 'documents', DOCUMENT_COLUMNS),
   'workspace-search': search,
+  'passage-check': checkedQuotes,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
   'knowledge-base-get': list('files', 'files', CORPUS_COLUMNS, (body) => factLine('In the shared knowledge', counted(body.summary))),
   'norm-list': list('norms', 'norms', NORM_COLUMNS),

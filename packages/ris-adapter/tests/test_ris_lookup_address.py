@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import time
-
 import pytest
 from ris_adapter.lookup.address import FEDERAL_STATE_FROM_ARGUMENT
 from ris_adapter.lookup.address import FEDERAL_STATE_FROM_INSTRUMENT
@@ -184,10 +182,9 @@ class TestTheListReaderAgainstPracticeInputs:
     def test_the_word_that_introduced_a_reference_is_not_part_of_the_law(self, instrument):
         assert parse_address("x", instrument, "").law == "BO Wien"
 
-    def test_a_run_of_unclosed_references_is_read_in_linear_time(self):
-        started = time.perf_counter()
-        parse_address("x", "§ 3 BO Wien (s." + " (s." * 40 + "x", "")
-        assert time.perf_counter() - started < 1.0
+    def test_a_run_of_unclosed_references_does_not_backtrack(self):
+        address = parse_address("x", "§ 3 BO Wien (s." + " (s." * 5_000 + "x", "")
+        assert address.sections == ("3",)
 
     def test_a_subsection_between_two_paragraphs_does_not_end_the_list(self):
         address = parse_address("x", "§ 5 Abs 2 und § 7 BO Wien", "")

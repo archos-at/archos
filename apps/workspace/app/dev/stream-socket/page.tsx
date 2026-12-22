@@ -1,20 +1,16 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useEffect, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
-import { ChatArea } from '@/features/layout/components'
 import { InputArea } from '@/features/layout/components/InputArea'
-import { useComposerMetrics } from '@/features/layout/hooks/use-composer-metrics'
-import { ComposerScrim } from '@/features/layout/components/ComposerScrim'
-import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
-import { motion } from '@/components/motion'
-import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
+import { FloatingThread } from '../_fixtures/floating-thread'
 import { isErrorPhase, isStreamScenario, type ErrorPhase, type StreamScenario } from '../_fixtures/v2-scenarios'
 import { answerMessageId, buildTurnScript, type FrameKind, type TurnScript } from './turn-script'
 import { installFakeTurnServer, type FakeTurnServer, type ResumeTurn } from './fake-turn-server'
@@ -25,7 +21,7 @@ const config: AppConfig = {
   fileUpload: getFileUploadConfigFromEnv(),
 }
 
-const USER = 'default-user'
+const USER = NO_SIGN_IN_USER_ID
 const HARNESS_STORAGE_KEY = 'chat-store:stream-socket'
 const CONVERSATION_ID = 'stream-socket'
 const OTHER_CONVERSATION_ID = 'stream-socket-other'
@@ -296,8 +292,6 @@ export default function StreamSocketPage() {
   const search = useSearchParams()
   const query = search.toString()
   const [ready, setReady] = useState(false)
-  const isThreadEmpty = useChatStore((state) => selectThreadPhase(state) === 'empty')
-  const { composerRef, columnVars, composerStyle, composerMotion } = useComposerMetrics(isThreadEmpty)
 
   useEffect(() => {
     const params = readParams(new URLSearchParams(query))
@@ -430,27 +424,11 @@ export default function StreamSocketPage() {
   return (
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={config}>
-        {/* The product's chat column (`MainLayout`): the composer FLOATS over
-            the thread's foot, with the product's scrims, and publishes its height, which the thread pads
-            for and the jump button and status dock sit above. In flow, below
-            the thread, it measured a layout the product does not have, and
-            everything placed from `--composer-h` floated mid-screen. */}
-        <div className={`bg-background relative flex h-screen flex-col overflow-hidden ${CHAT_COLUMN_FULL_HEIGHT}`} style={columnVars}>
-          {ready && (
-            <>
-              <ChatArea isAuthenticated />
-              <ComposerScrim />
-              <motion.div
-                ref={composerRef}
-                className="absolute inset-x-0 z-10 flex flex-col"
-                style={composerStyle}
-                {...composerMotion}
-              >
-                <InputArea isAuthenticated connectionMode="websocket" />
-              </motion.div>
-            </>
-          )}
-        </div>
+        <FloatingThread
+          ready={ready}
+          className="bg-background h-screen flex-none overflow-hidden"
+          composer={<InputArea isAuthenticated connectionMode="websocket" />}
+        />
       </AppConfigProvider>
     </I18nProvider>
   )

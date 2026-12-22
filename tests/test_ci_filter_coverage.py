@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from repo_files import repo_files
 from wcmatch import glob
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,8 +59,7 @@ def _tier_patterns() -> list[str]:
 
 
 def _tracked() -> list[str]:
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.split("\0") if path]
+    return repo_files(ROOT)
 
 
 def _matcher(patterns: list[str] | str) -> Callable[[str], bool]:

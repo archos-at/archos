@@ -3,6 +3,7 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboxItems, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
+import { atInstant } from '@/lib/db/predicates'
 import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, typeFilter } from './inbox-item-predicates'
 import { storedInboxTypesOf } from './types'
 
@@ -138,7 +139,7 @@ export async function unarchiveInboxItemsArchivedAt(
       and(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
-        eq(inboxItems.archivedAt, at),
+        atInstant(inboxItems.archivedAt, at),
         typeFilter(types),
       ),
     )

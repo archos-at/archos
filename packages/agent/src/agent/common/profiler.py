@@ -379,7 +379,7 @@ def _close_turn_span(
     if not inline_flush:
         return
     try:
-        profiler.flush(wait=True)
+        profiler.flush(wait=not bff_http.on_event_loop())
     except Exception:
         logger.warning("Failed to flush profiler spans at end of turn", exc_info=True)
 

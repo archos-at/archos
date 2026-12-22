@@ -7,7 +7,9 @@ import { useTranslations } from '@/i18n'
 import { presenceCopy } from '@/i18n/namespaces/presence'
 import { requestConnectionCheck, useConnectionPresence } from '@/shared/hooks/use-connection-presence'
 import { cn } from '@/lib/utils'
-import { ConnectionPresenceIndicator } from './connection-presence-indicator'
+import { useSignInWait } from '@/shared/hooks/use-sign-in-wait'
+import { SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
+import { ConnectionPresenceIndicator, type ShownPresence } from './connection-presence-indicator'
 
 const APPEARANCE = {
   band: 'h-7 justify-center px-4 pointer-coarse:h-11',
@@ -25,7 +27,9 @@ export function ConnectionBand({
   compact?: boolean
 }): JSX.Element {
   const t = useTranslations(presenceCopy)
-  const presence = useConnectionPresence()
+  const connection = useConnectionPresence()
+  const postponedSignIn = useSignInWait() === 'postponed'
+  const presence: ShownPresence = connection === 'connected' && postponedSignIn ? 'signedOut' : connection
   const quiet = presence === 'connected'
   return (
     <div
@@ -58,6 +62,20 @@ export function ConnectionBand({
         >
           {t('retry')}
         </button>
+      )}
+      {presence === 'signedOut' && !compact && (
+        <a
+          href={SIGN_IN_BESIDE_THE_PAGE}
+          target="_blank"
+          rel="opener"
+          data-attr="connection-sign-in-open"
+          className={cn(
+            'text-foreground touch-target shrink-0 rounded-control text-xs font-medium underline underline-offset-2',
+            appearance === 'rail' ? 'ml-[27px]' : 'ml-2'
+          )}
+        >
+          {t('signedOut.signIn')}
+        </a>
       )}
     </div>
   )

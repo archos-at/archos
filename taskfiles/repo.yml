@@ -1,6 +1,11 @@
 version: '3'
 
 tasks:
+  hooks:install:
+    desc: Install the git hooks every worktree of this clone shares; each commit then runs its own checkout's prek (task setup runs this)
+    cmds:
+      - bash scripts/checkout.sh hooks
+
   agents:setup:
     desc: Publish every skill in apm.yml into the harness directories it targets
     cmds:
@@ -15,7 +20,11 @@ tasks:
         if [ "$have" != "{{.AGENT_BROWSER_VERSION}}" ]; then
           npm i -g agent-browser@{{.AGENT_BROWSER_VERSION}}
         fi
-      - agent-browser doctor || true
+      - |
+        agent-browser doctor || {
+          chromium=$(node scripts/chromium.mjs) &&
+            echo "agents:browser: agent-browser found no Chrome that starts. Playwright's does: export AGENT_BROWSER_EXECUTABLE_PATH=$chromium"
+        } || true
 
   agents:audit:
     desc: Fail when apm.lock.yaml is stale against skills/, or the deployed skills have drifted
@@ -94,7 +103,7 @@ tasks:
   baselines:tighten:
     desc: Lower every shrink-only ratchet baseline to the tree, so a gain cannot be spent again
     cmds:
-      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code, check_domain_language]
+      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code]
         cmd: '{{.VENV_BIN}}/python{{.EXE}} ci/checks/{{.ITEM}}.py --update'
 
   lint:repo:

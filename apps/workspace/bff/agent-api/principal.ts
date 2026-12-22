@@ -10,7 +10,7 @@ import {
   verifyBearerToken,
 } from '@modelcontextprotocol/server'
 import { type JWTVerifyGetKey, createRemoteJWKSet, errors as joseErrors, jwtVerify } from 'jose'
-import { ApiError } from '@/lib/api/errors'
+import { ApiError, ServiceUnavailableError } from '@/lib/api/errors'
 import { requireVerifiedContext, requirePinnedSession } from '@/lib/api/internal-envelope'
 import { resolveMemberSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -31,7 +31,7 @@ import {
 import { SENSITIVITIES, type Sensitivity } from './operation'
 import { earnedGrant } from './sensitive-grant'
 import type { AgentDoor } from './exposure'
-import { type ProposalBudget, runProposalsLeftOf } from './proposal-budget'
+import { type ProposalBudget, runIdOf, runProposalsLeftOf } from './proposal-budget'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
 import { decisionFromRequest } from '@/lib/conversation-context'
@@ -87,9 +87,11 @@ async function sensitiveOptInsOf(organizationId: string): Promise<Sensitivity[]>
 
 export const ANSWER_MESSAGE_HEADER = 'x-answer-message-id'
 
-function runProposalsOf(request: Request): { runProposals?: ProposalBudget } {
+function runProposalsOf(request: Request, session: AuthorizedSession): { runProposals?: ProposalBudget } {
   const left = runProposalsLeftOf(request)
-  return left === undefined ? {} : { runProposals: { left } }
+  if (left === undefined) return {}
+  const runId = runIdOf(request)
+  return { runProposals: { left, ...(runId ? { run: `${session.organizationId}:${session.userId}:${runId}` } : {}) } }
 }
 
 export interface AuthChallenge {
@@ -133,6 +135,12 @@ function acceptedAudienceOf(aud: unknown, accepted: readonly string[]): URL | nu
   return match ? new URL(match) : null
 }
 
+function keysUnavailable(error: unknown): boolean {
+  if (error instanceof OAuthError) return false
+  if (!(error instanceof joseErrors.JOSEError)) return true
+  return error instanceof joseErrors.JWKSTimeout || error instanceof joseErrors.JWKSInvalid || error.code === joseErrors.JOSEError.code
+}
+
 export function tokenVerifier(
   domain: string,
   issuer: string,
@@ -160,6 +168,7 @@ export function tokenVerifier(
           extra: { sub: payload.sub ?? null, orgId: stringClaim(payload.org_id) },
         }
       } catch (error) {
+        if (keysUnavailable(error)) throw new ServiceUnavailableError('The sign-in keys could not be fetched, so the token was not checked. Try again shortly.')
         const reason = error instanceof joseErrors.JOSEError ? error.message : 'token could not be verified'
         throw new OAuthError(OAuthErrorCode.InvalidToken, reason)
       }
@@ -187,6 +196,7 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
       resourceMetadataUrl,
     })
   } catch (error) {
+    if (error instanceof ServiceUnavailableError) throw error
     return challenge(bearerAuthChallengeResponse(error, { resourceMetadataUrl }))
   }
 
@@ -277,7 +287,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
       conversationId: context.conversationId,
       projectId: context.projectId,
       answerMessageId: answerMessageIdOf(request),
-      ...runProposalsOf(request),
+      ...runProposalsOf(request, session),
       decision,
       signedTurn: signedTurnOf(request, decision),
     }

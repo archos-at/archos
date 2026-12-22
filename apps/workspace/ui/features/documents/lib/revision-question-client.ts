@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import type { RevisionQuestion, RevisionQuestionAnswer } from '@/lib/documents/document-wire'
 import { RevisionRequestError } from './revision-request'
 
@@ -18,7 +19,7 @@ export async function answerRevisionQuestion(
 ): Promise<RevisionQuestionOutcome> {
   let res: Response
   try {
-    res = await fetch(`/api/documents/${encodeURIComponent(documentId)}/revision-question`, {
+    res = await changeDocuments(`/api/documents/${encodeURIComponent(documentId)}/revision-question`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ older, answer }),

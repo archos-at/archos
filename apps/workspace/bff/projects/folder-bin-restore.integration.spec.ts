@@ -199,6 +199,20 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(await visibleDocumentNames(pl)).toContain('Archiv.pdf')
     })
 
+    it('takes the subfolders along when the folder comes back in another place', async () => {
+      const pathBefore = String((await folderState(folder.old))?.path)
+      const parentPath = String((await folderState(folder.contracts))?.path)
+      await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.contracts })
+      await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
+
+      const restored = await bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.contracts })
+
+      expect(restored.restoredTo).toBe('root')
+      const root = String((await folderState(folder.contracts))?.path)
+      expect(root).not.toBe(parentPath)
+      expect(await folderState(folder.old)).toMatchObject({ deleted_at: null, path: `${root}${pathBefore.slice(parentPath.length)}` })
+    })
+
     it('refuses while a living sibling holds the name, and changes nothing', async () => {
       await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
       await insertFolder('Pläne', null, 'Pläne', null)

@@ -152,7 +152,7 @@ export const DocumentsDialog: FC<DocumentsDialogProps> = (props) => {
                       aria-label={t('documents.markRead', { name: planDocumentLabel(doc) })}
                       onClick={() => setRole(doc, role === 'basis' ? null : 'basis')}
                       className={cn(
-                        'focus-visible:ring-ring/60 rounded-md focus-visible:outline-none focus-visible:ring-2'
+                        'focus-visible:ring-ring/60 rounded-md focus-visible:ring-2'
                       )}
                     >
                       <Chip size="sm" variant={role === 'basis' ? 'default' : 'outline'}>
@@ -167,7 +167,7 @@ export const DocumentsDialog: FC<DocumentsDialogProps> = (props) => {
                       onClick={() =>
                         setRole(doc, role === 'excluded' ? null : 'excluded')
                       }
-                      className="focus-visible:ring-ring/60 rounded-md focus-visible:outline-none focus-visible:ring-2"
+                      className="focus-visible:ring-ring/60 rounded-md focus-visible:ring-2"
                     >
                       <Chip size="sm" variant={role === 'excluded' ? 'destructive' : 'outline'}>
                         <Ban className="size-3" aria-hidden />

@@ -246,6 +246,22 @@ async def test_an_unreachable_server_is_a_sentence_not_a_crash(monkeypatch, sent
     assert "could not be reached" in await workspace.run_search("x")
 
 
+@pytest.mark.parametrize("status", [None, 502])
+async def test_a_call_whose_answer_was_lost_is_never_reported_as_not_done(monkeypatch, sent, status) -> None:
+    def _lost(request: Any, timeout: float) -> _Response:
+        if status is None:
+            raise TimeoutError("timed out")
+        raise urllib.error.HTTPError(request.full_url, status, "Bad Gateway", {}, io.BytesIO(b"{}"))
+
+    monkeypatch.setattr(bff_http._opener, "open", _lost)
+    bind(monkeypatch, turn_of("anna"))
+
+    text = await workspace.run_call("conversation-change", {"act": "update", "title": "Neu"})
+
+    assert "Nothing was changed" not in text
+    assert "may have been made" in text
+
+
 def test_an_event_stream_answer_is_read() -> None:
     sse = f"event: message\ndata: {result('from sse')}\n\n"
 

@@ -181,10 +181,9 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
           <span
             aria-hidden
             data-slot="project-initials"
-            className="text-xs leading-none font-semibold"
-          >
-            {projectInitials(name)}
-          </span>
+            data-initials={projectInitials(name)}
+            className="text-xs leading-none font-semibold before:content-[attr(data-initials)]"
+          />
         ) : (
           <>
             <MiddleTruncate

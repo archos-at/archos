@@ -244,7 +244,6 @@ export function ProjectSectionFrame({
   const allFiles = files && (subpage ?? 'files/all') === 'files/all'
   const opened = files && pathname.split('/').filter(Boolean).length > 5
   const projectStep = <span className="max-w-[16rem] shrink-0 truncate" title={projectName}>{projectName}</span>
-  const backClassName = pageBack ? 'hidden phone:flex' : 'md:hidden'
   const backLink = back && (
     <Link
       href={back.href}
@@ -279,7 +278,6 @@ export function ProjectSectionFrame({
             places={<FilesTabs projectId={projectId} inboundMail={inboundMail} pathname={pathname} />}
             placesOnPhone={!opened}
             titleStart={backLink}
-            titleStartClassName={backClassName}
           />
         ) : (
         <div className={cn(SECTION_HEADER_CLASS, segment === 'automation' ? 'phone:pt-5' : 'phone:pt-3', SECTION_CONTENT_WIDTH)}>
@@ -288,7 +286,6 @@ export function ProjectSectionFrame({
             crumb={known && !phone ? projectStep : undefined}
             crumbClassName={phone ? 'text-[13px] leading-5' : 'max-md:hidden'}
             subtitle={sectionSubtitle}
-            titleStartClassName={backClassName}
             titleStart={backLink}
             action={actions}
             actionInline={phone}

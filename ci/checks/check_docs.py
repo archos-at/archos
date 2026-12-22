@@ -27,14 +27,17 @@ PAGE_DIRS = ("docs/compliance/", "docs/deployment/")
 DATED = re.compile(r"\d{4}-\d{2}")
 DATED_DIR = "docs/compliance/"
 
-GUIDE_BYTES = 4_500
+GUIDE = "AGENTS.md"
+GUIDE_BYTES = 2_500
 PAGE_BYTES = 20_000
 OVER_BUDGET = frozenset(
     {
         DECISIONS,
-        "CONTEXT.md",
         "VISION.md",
         "docs/compliance/dpa-subprocessor-annex.md",
+        # Recovery procedures: cut to a budget once, they lost the paragraphs between the commands.
+        "docs/deployment/kubernetes.md",
+        "docs/deployment/qdrant-runbook.md",
         "evals/turn_census/north-star-answers.md",
     }
 )
@@ -53,11 +56,14 @@ NAMES_PAGES_FREELY = (
     ":!ci/*baseline*",
 )
 
+FENCE = re.compile(r"\s*(```|~~~)")
+HEADING = re.compile(r"(#{1,6}) ")
 LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)")
 SPAN = re.compile(r"`([^`\n]+)`")
 PATH_SHAPE = re.compile(r"^[A-Za-z0-9._\-/\[\]]+$")
 PAGE_NAME = re.compile(r"(?<![\w./-])[a-z][\w-]*\.md\b")
 SUFFIXES = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".sql", ".yml", ".yaml", ".sh", "/")
+WORKAROUNDS = re.compile(r"^#+ .*\bgotchas?\b", re.IGNORECASE | re.MULTILINE)
 TASK = re.compile(r"\btask ([a-z0-9][\w.-]*(?::[\w.-]+)+)")
 ADR = re.compile(r"\bADR-(\d{4})\b")
 ROW = re.compile(r"^\| (\d{4}) \|", re.MULTILINE)
@@ -90,7 +96,7 @@ def check_page_belongs(files: set[str]) -> list[str]:
 
 
 def check_budget(path: str, size: int) -> list[str]:
-    limit = GUIDE_BYTES if PurePosixPath(path).name == "AGENTS.md" else PAGE_BYTES
+    limit = GUIDE_BYTES if path == GUIDE else PAGE_BYTES
     if path in OVER_BUDGET or size <= limit:
         return []
     return [
@@ -99,11 +105,45 @@ def check_budget(path: str, size: int) -> list[str]:
     ]
 
 
+def check_whole(path: str, text: str) -> list[str]:
+    errors, before, fenced = [], None, False
+    for number, line in enumerate([*text.splitlines(), "# end"], 1):
+        if FENCE.match(line):
+            fenced = not fenced
+            before = (number, 0, "")
+            continue
+        if fenced or not line.strip():
+            continue
+        level = len(HEADING.match(line)[1]) if HEADING.match(line) else 0
+        if before and level:
+            if before[1] >= level:
+                errors.append(f"{path}:{before[0]}: a heading with nothing under it. Write the section or delete it.")
+            elif before[2].rstrip().endswith(":"):
+                errors.append(f"{path}:{before[0]}: announces something that does not follow. Restore or reword it.")
+        before = (number, level, line)
+    return errors
+
+
+def check_one_guide(files: set[str]) -> list[str]:
+    return [
+        f"{path}: a guide beside the root one. Agents with folder guides scored lower than with {GUIDE} alone: "
+        "make the rule a test, a type or a lint, or say it at the code it is about."
+        for path in sorted(files)
+        if PurePosixPath(path).name == GUIDE and path != GUIDE
+    ]
+
+
 def check_guide_loads(path: str, files: set[str]) -> list[str]:
     bridge = PurePosixPath(path).with_name("CLAUDE.md").as_posix()
     if bridge in files and "@AGENTS.md" in Path(bridge).read_text(encoding="utf-8").splitlines():
         return []
     return [f"{path}: Claude Code reads only CLAUDE.md. Commit {bridge} with the line '@AGENTS.md'."]
+
+
+def check_workarounds(path: str, text: str) -> list[str]:
+    if not WORKAROUNDS.search(text):
+        return []
+    return [f"{path}: a list of gotchas. Fix each cause, or make it a check that names the fix; then drop the heading."]
 
 
 def check_links(path: str, text: str, paths: set[str]) -> list[str]:
@@ -221,14 +261,14 @@ def main() -> int:
     known = tails(paths)
     tasks = task_names()
     numbers, retired, errors = decision_numbers(Path(DECISIONS).read_text(encoding="utf-8"))
-    errors += check_page_belongs(files) + check_cited_decisions(numbers, retired) + check_named_pages(files)
+    errors += check_page_belongs(files) + check_one_guide(files) + check_guide_loads(GUIDE, files)
+    errors += check_cited_decisions(numbers, retired) + check_named_pages(files)
     for path in pages(files):
         text = Path(path).read_text(encoding="utf-8")
         errors += check_budget(path, len(text.encode())) + check_links(path, text, paths)
+        errors += check_whole(path, text) + check_workarounds(path, text)
         if path != DECISIONS and not DATED.search(path):
             errors += check_paths(path, text, known) + check_tasks(path, text, tasks)
-        if PurePosixPath(path).name == "AGENTS.md":
-            errors += check_guide_loads(path, files)
     if errors:
         print(
             "\n".join([f"Docs check FAILED ({len(errors)}):", *(f"  - {error}" for error in errors)]), file=sys.stderr

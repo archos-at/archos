@@ -209,7 +209,7 @@ describe("g0Findings", () => {
   });
 });
 
-describe("the command line", { timeout: 30_000 }, () => {
+describe("the command line", () => {
   it("stops on a missing input rather than guessing one", () => {
     const result = spawnSync("bun", [join(__dirname, "inbound-mail-smoke.ts"), "g0"], {
       encoding: "utf8",

@@ -5,7 +5,6 @@ from typing import Any
 
 from agent.common.plan_documents import PlanDocuments
 
-from .event_store import EventStore
 from .job_cancellation import CancellationMonitor
 from .job_cancellation import run_with_cancellation
 
@@ -18,7 +17,6 @@ async def _run_agent(
     monitor: CancellationMonitor,
     available_documents: list[dict] | None = None,
     data_sources: list[str] | None = None,
-    event_store: EventStore | None = None,
     user_info: dict | None = None,
     clarifier_result: str | None = None,
     plan_documents: PlanDocuments | None = None,
@@ -32,7 +30,7 @@ async def _run_agent(
         raise TypeError(f"Agent {type(agent).__name__} does not have a run method")
     params = list(inspect.signature(agent.run).parameters)
     if params and params[0] in ("input_text", "query", "input"):
-        return await run_with_cancellation(agent.run(input_text), monitor, event_store=event_store)
+        return await run_with_cancellation(agent.run(input_text), monitor)
     fields = {
         "user_info": user_info,
         "clarifier_result": clarifier_result,
@@ -46,7 +44,7 @@ async def _run_agent(
         state = _model_state(state_cls, input_text, data_sources, available_documents, fields)
     else:
         state = _dict_state(input_text, data_sources, available_documents, fields)
-    return await _run_with_reader_controls(agent, state, monitor, event_store)
+    return await run_with_cancellation(agent.run(state), monitor)
 
 
 def _model_state(state_cls: type, input_text: str, data_sources, available_documents, fields: dict) -> Any:
@@ -80,7 +78,3 @@ def _dict_state(input_text: str, data_sources, available_documents, fields: dict
         if fields[name] is not None:
             state[name] = fields[name]
     return state
-
-
-async def _run_with_reader_controls(agent, state: Any, monitor: CancellationMonitor, event_store) -> Any:
-    return await run_with_cancellation(agent.run(state), monitor, event_store=event_store)

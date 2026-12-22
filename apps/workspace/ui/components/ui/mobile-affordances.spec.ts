@@ -221,7 +221,7 @@ describe('a dialog footer is pinned by the primitive, not by hand', () => {
 const globals = postcss.parse(readFileSync(srcJoin('app', 'globals.css'), 'utf8'))
 
 describe('a focus ring is for the keyboard', () => {
-  it('keeps the global :focus-visible outline unlayered, so outline-none cannot drop it', () => {
+  it('keeps the global :focus-visible outline unlayered, so no utility can drop it', () => {
     const layered = layeredRules(globals)
     const rings = rulesWithSelectors(globals, [':focus-visible']).filter((rule) =>
       declarationValues(rule, 'outline').includes('2px solid var(--ring)'),

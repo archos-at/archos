@@ -150,7 +150,6 @@ def _resolve_credential(base_url: str, model: str, organization_id: str | None) 
     except ImportError:
         logger.debug("credential_resolution unavailable; falling back to a direct env read")
     except Exception as e:
-        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         logger.warning("Reranker credential resolution failed (%s); trying the env directly", type(e).__name__)
 
     env_key = os.environ.get("RERANKER_API_KEY", "") or os.environ.get(_KEY_ENV, "")
@@ -400,7 +399,6 @@ def resolve_cross_encoder(
         organization_id=organization_id,
     )
     if not reranker.configured:
-        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         logger.warning(
             "Reranker provider %r is configured but no API key resolved (RERANKER_API_KEY / %s); "
             "falling back to the LLM judge.",

@@ -98,7 +98,8 @@ def test_every_model_call_under_routes_is_an_observed_generation():
     assert not untraced, (
         f"These routes post to {MODEL_ENDPOINT} outside `async with {WRAPPER}(...)`, so the call is "
         f"invisible in Langfuse: {untraced}. Wrap the request and `.finish()` the reply "
-        "(agent.observability.direct_trace)."
+        "(agent.observability.direct_trace). A helper that posts takes the URL as an argument: the "
+        "endpoint is spelled inside the `async with` body, where this check reads it."
     )
 
 

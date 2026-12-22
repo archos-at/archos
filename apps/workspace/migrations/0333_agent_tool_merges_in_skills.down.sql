@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0333: reading-drawings back to the text 0331 wrote (revision
 -- 9db8fa0b...), on the same row, with a `files` audit row. An edit made
 -- in Platform -> Skills after 0333 is overwritten.

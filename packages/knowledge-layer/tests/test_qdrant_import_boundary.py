@@ -113,3 +113,36 @@ def test_the_client_check_would_see_a_lookup_by_name(tmp_path):
         'client_of = getattr(retriever, "_get_chroma_client", None)\n',
     )
     assert "scripts/_planted_chroma_client_check.py" in _chroma_users(CHROMA_CLIENT_USE, tmp_path)
+
+
+STORE_ONLY = {
+    re.compile(r"\.(?:query_points|query_points_groups|query_batch_points|search_groups)\("): (
+        "ask through QdrantStore.query, which refuses the shapes Qdrant answers with a wrong ranking; "
+        "group a flat fused ranking in order (search.grouped_search), a group query fuses again per round"
+    ),
+    re.compile(r"\bQdrantClient\("): (
+        "build it with make_client: without cloud_inference the client embeds a BM25 document locally"
+    ),
+}
+
+
+def _past_the_store(repo: pathlib.Path = REPO) -> list[str]:
+    package = repo / "packages" / "knowledge-layer" / "src" / "knowledge_layer" / "vector_store"
+    return [
+        f"{path.relative_to(repo)}: {fix}"
+        for path in sorted(package.rglob("*.py"))
+        if path != package / "store.py"
+        for pattern, fix in STORE_ONLY.items()
+        if pattern.search(path.read_text(encoding="utf-8"))
+    ]
+
+
+def test_every_ranked_query_and_every_client_goes_through_the_store():
+    assert _past_the_store() == []
+
+
+def test_the_store_check_sees_a_group_query_and_a_client_of_its_own(tmp_path):
+    package = "packages/knowledge-layer/src/knowledge_layer/vector_store"
+    _plant(tmp_path, f"{package}/groups.py", "client.query_points_groups(alias, group_by='scope')\n")
+    _plant(tmp_path, f"{package}/own.py", "client = QdrantClient(url)\n")
+    assert [line.split(": ")[0].rsplit("/", 1)[-1] for line in _past_the_store(tmp_path)] == ["groups.py", "own.py"]

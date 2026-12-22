@@ -26,7 +26,7 @@ export function OwnDomainDkimLine({ share, className }: { share: number | null; 
             href={helpUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="decoration-foreground/40 hover:decoration-foreground rounded-inline underline underline-offset-[3px] outline-none transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
+            className="decoration-foreground/40 hover:decoration-foreground rounded-inline underline underline-offset-[3px] transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
           >
             {t('address.ownDomain.missing')}
             <ExternalLink className="ml-1 inline size-3 align-[-1px]" aria-hidden />

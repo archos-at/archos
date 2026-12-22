@@ -4,8 +4,7 @@
  * The base knowledge records against a REAL Postgres (migration 0202,
  * ADR-0163), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/store/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/store/repository.integration.spec.ts
  *
  * What the SQL itself must hold, whatever the service does: another office
  * reads none of an office's records (with a positive control: the owner does);

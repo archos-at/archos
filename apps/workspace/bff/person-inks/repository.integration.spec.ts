@@ -4,8 +4,7 @@
  * A person's ink against a REAL Postgres (migration 0298, ADR-0211), through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/person-inks/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/person-inks/repository.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'

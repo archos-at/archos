@@ -114,7 +114,7 @@ async function reconcilePermissions(run: Run): Promise<void> {
   for (const permission of existing) {
     if (declared.has(permission.slug) || retired.has(permission.slug)) continue
     if (!OUR_NAMESPACES.test(permission.slug)) continue
-    note(`  UNKNOWN  ${permission.slug} — in WorkOS, absent from the catalog and not retired`)
+    note(`  UNKNOWN  ${permission.slug} — in WorkOS, absent from the catalog and not retired: add it to RETIRED_PERMISSIONS (bff/authz/retired-permissions.ts) and the next deploy deletes it`)
     drift.push(`permission in WorkOS but neither in the catalog nor retired: ${permission.slug}`)
   }
 }

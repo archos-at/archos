@@ -2,6 +2,7 @@ import type { en } from '../en'
 
 export const nav: typeof en.nav = {
   offline: 'Keine Verbindung. Was Sie geöffnet haben, bleibt. Neue Seiten laden erst, wenn sie wieder da ist.',
+  serverUnreachable: 'Unser Server antwortet gerade nicht. Neue Seiten laden von selbst, sobald er wieder antwortet.',
   projectNavigation: 'Projektnavigation',
   projectSections: 'Projektbereiche',
   railMode: 'Persönlich oder Projekt',
@@ -94,7 +95,7 @@ export const nav: typeof en.nav = {
   },
   projectSwitcher: {
     select: 'Projekt auswählen',
-    switchCurrent: 'Projekt wechseln (aktuell: {name})',
+    switchCurrent: 'Projekt wechseln, aktuell {name}',
     switchHeading: 'Projekt wechseln',
     projectSettings: 'Projekteinstellungen von {name}',
     projectSettingsTitle: 'Projekteinstellungen',

@@ -34,7 +34,7 @@ describe('the project selector is one press', () => {
   test('icon rail: the same press as a 36px tile of the initials, the one place they stand', () => {
     show(true)
     expect(selector()).toHaveClass('bg-sheet', 'shadow-press', 'size-9')
-    expect(selector().querySelector('[data-slot="project-initials"]')).toHaveTextContent('WS')
+    expect(selector().querySelector('[data-slot="project-initials"]')).toHaveAttribute('data-initials', 'WS')
     expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
   })
 

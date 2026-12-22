@@ -50,7 +50,6 @@ function FindingRow({
         <CollapsibleTrigger
           className={cn(
             'duration-snap hover:bg-hover flex w-full items-start gap-3 px-6 py-3 text-left transition-colors motion-reduce:transition-none',
-            'outline-none',
             FOCUS_RING_INSET
           )}
         >

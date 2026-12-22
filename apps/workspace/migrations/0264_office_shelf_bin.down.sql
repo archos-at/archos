@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Undo 0264. ORDER: roll the frontend back first; the newer build bins office shelf folders.
 --
 -- Lossy: an office shelf folder in the bin comes back where it lies, its documents unread until re-indexed;

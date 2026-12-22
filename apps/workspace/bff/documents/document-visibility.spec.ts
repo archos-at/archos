@@ -98,6 +98,9 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
   'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
     'The files the models of the document being deleted name, after its delete read it through its reader. File ids only.',
+  'lib/bim/model-shape-store.ts#filesOfModel|bimModels':
+    'The ids of the kept shape and the source of a model `getModelShapePart` read through its reader (`getAccessibleModel`, then `getAccessibleDocument`).',
+  'lib/bim/model-shape-store.ts#shapedElements|bimElements': 'Elements of the same model, read through its reader first.',
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
     'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':

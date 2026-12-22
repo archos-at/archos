@@ -98,4 +98,18 @@ describe('ChunkReloadGuard', () => {
 
     expect(reloadCount).toBe(1)
   })
+
+  it('waits for the connection before reloading, so a chunk lost offline does not replace the page with the browser error page', () => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    render(<ChunkReloadGuard />)
+
+    dispatchError(CHUNK_ERROR)
+    dispatchRejection({ message: 'Failed to fetch dynamically imported module: /_next/x.js' })
+    expect(reloadCount).toBe(0)
+
+    online.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    expect(reloadCount).toBe(1)
+  })
 })

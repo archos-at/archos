@@ -33,6 +33,8 @@ from agent.common.human_prompt import extract_user_response
 from agent.common.merged_routes import as_merged_call
 from agent.common.steering import current_steer_inbox
 from agent.common.wire_interaction import InteractionOption
+from agent.common.wire_steps import StatusStep
+from agent.common.wire_steps import ToolStep
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
@@ -44,12 +46,10 @@ from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import StateSnapshotBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import TextMessageStartBody
-from agent.common.wire_v2 import ToolStep
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WireSource
 from agent.common.write_fence import TurnFenced
@@ -337,7 +337,6 @@ async def test_any_other_wire_version_is_closed_4426(harness, query):
 
 async def test_the_first_frame_is_hello_before_any_client_message(harness, monkeypatch):
     monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "on")
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -537,6 +536,66 @@ async def test_a_newer_question_supersedes_and_stops_the_stale_turn(harness):
 
     assert sock.events("t1")[-1]["outcome"] == "cancelled"
     assert sock.events("t2")[0]["type"] == "RUN_STARTED"
+
+
+class SlowToStop:
+    def __init__(self, stubborn: str) -> None:
+        self.stubborn = stubborn
+        self.teardown = asyncio.Event()
+        self.ran: list[str] = []
+
+    async def turn(self, request, ask):
+        self.ran.append(request.message_id)
+        try:
+            yield TextMessageStartBody(message_id="m")
+            yield TextMessageContentBody(message_id="m", delta="Der Fluchtweg ist 35 m lang.")
+            await asyncio.Event().wait()
+        finally:
+            if request.message_id == self.stubborn:
+                await self.teardown.wait()
+
+
+async def test_the_newest_of_two_waiting_questions_is_the_one_that_runs(harness):
+    slow = SlowToStop("t1")
+    h = harness(slow.turn, ChatRegistry(force_multi_replica_for_tests(InMemoryTransport())))
+    first, second, third = h.connect(), h.connect(), h.connect()
+
+    first.client(type="user_message", message_id="t1", text="a")
+    await until(lambda: "t1" in slow.ran)
+    second.client(type="user_message", message_id="t2", text="b")
+    await asyncio.sleep(0.05)
+    third.client(type="user_message", message_id="t3", text="c")
+    await asyncio.sleep(0.05)
+    slow.teardown.set()
+
+    await until(lambda: "t3" in slow.ran, timeout=5)
+    assert third.rejected() == []
+
+
+async def test_a_second_stop_keeps_what_the_first_one_was_saving(harness, persisted, monkeypatch):
+    closing, sent = asyncio.Event(), asyncio.Event()
+    finish = chat_turn.RunningTurn.finish
+
+    async def slow_finish(self, finished):
+        closing.set()
+        await sent.wait()
+        await finish(self, finished)
+
+    monkeypatch.setattr(chat_turn.RunningTurn, "finish", slow_finish)
+    sock = harness(Gate().turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
+
+    sock.client(type="cancel_turn", turn_id="t1")
+    await until(closing.is_set)
+    sock.client(type="cancel_turn", turn_id="t1")
+    await asyncio.sleep(0.05)
+    sent.set()
+
+    await until(lambda: _last(sock) in ("RUN_FINISHED", "RUN_ERROR"))
+    assert sock.events()[-1]["outcome"] == "cancelled"
+    await until(lambda: bool(persisted))
+    assert "§ 87" in persisted[0]["text"]
 
 
 @pytest.mark.parametrize(
@@ -1651,17 +1710,7 @@ def test_the_row_is_the_typed_result_in_wire_spelling():
     }
 
 
-async def test_the_hello_names_nothing_it_accepts_while_the_additive_fields_are_off(harness, monkeypatch):
-    monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "off")
-    sock = harness().connect()
-    await until(lambda: sock.frames)
-
-    assert sock.frames[0]["value"] == {"build": "abc1234"}
-
-
-async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch):
-    monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
+async def test_the_hello_names_the_canvas_fields(harness):
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -1671,12 +1720,7 @@ async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch
     assert "steer" in accepts
 
 
-@pytest.mark.parametrize(("flag", "sent"), [(None, True), ("off", False), ("on", True), ("1", True)])
-async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(persisted, monkeypatch, flag, sent):
-    if flag is None:
-        monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
-    else:
-        monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", flag)
+async def test_the_level_the_turn_ran_at_is_on_its_last_frame(persisted):
     published: list[dict] = []
 
     async def publish(_conversation_id: str, frame: dict) -> bool:
@@ -1687,7 +1731,7 @@ async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(pers
     await wire.send(RunFinishedBody(outcome="answered", result=_result(text="Fertig.", reasoning_effort="low")))
 
     [frame] = published
-    assert ("reasoning_effort" in frame["result"]) is sent
+    assert frame["result"]["reasoning_effort"] == "low"
     assert wire.replay() == published
 
 

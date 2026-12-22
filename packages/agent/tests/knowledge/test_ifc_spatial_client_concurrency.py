@@ -163,9 +163,8 @@ def test_the_second_question_about_one_building_does_not_queue_behind_another_pa
     blocker.start()
     try:
         assert parsing.wait(20)
-        started = time.perf_counter()
         assert engine.open_model(ORGANISATION, _source("a")) == known
-        assert time.perf_counter() - started < 1.0
+        assert blocker.is_alive(), "the known building waited for the other building's parse"
     finally:
         release.set()
         blocker.join(60)

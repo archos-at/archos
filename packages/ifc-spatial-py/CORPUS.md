@@ -10,8 +10,6 @@ timed and its peak RSS recorded.
 
 ```
 cd packages/ifc-spatial-py && PYTHONPATH=src python3 -m pytest tests -q
-
-# 135 passed
 ```
 
 **The corpus is not in this repository and must never be.** These are other

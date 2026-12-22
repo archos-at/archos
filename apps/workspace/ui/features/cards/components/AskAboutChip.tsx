@@ -62,7 +62,7 @@ export const AskAboutChip: FC<AskAboutChipProps> = ({ subject, missing, classNam
         'bg-card text-muted-foreground shadow-xs text-[11px] font-medium',
         'transition-colors duration-quick ease-out motion-reduce:transition-none',
         'hover:bg-sheet-hover hover:text-foreground',
-        'focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2',
+        'focus-visible:ring-ring/50 focus-visible:ring-2',
         'pointer-coarse:h-11 pointer-coarse:px-3',
         className
       )}

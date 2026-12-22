@@ -256,6 +256,22 @@ describe('memory proposal with a proposal_id', () => {
     expect(screen.queryByRole('button', { name: 'Remember in the project only' })).toBeNull()
   })
 
+  it('offers only Discard for a change whose target is gone, and says why', async () => {
+    const user = userEvent.setup()
+    serve(memoryProposal({ canDecide: false, canOnlyDismiss: true }))
+    server.use(
+      http.post(`/api/proposals/${PROPOSAL_ID}/dismiss`, () =>
+        HttpResponse.json({ proposal: memoryProposal(decidedByAnna('dismissed')) })
+      )
+    )
+    render(memoryCard)
+
+    expect(await screen.findByTestId('proposal-unavailable')).toHaveTextContent('no longer exists')
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByText('Discarded. Nothing was remembered.')).toBeInTheDocument()
+  })
+
   it('shows what a refusal said when nothing could be remembered', async () => {
     serve(
       memoryProposal(

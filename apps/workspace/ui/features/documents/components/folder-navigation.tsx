@@ -31,6 +31,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { useFolderDragProps, useFolderDropTarget, type DropDocuments, type FileDropAim } from '../hooks/use-document-drag'
 import { folderKey, type SelectionKey } from '../lib/selection-key'
 import { SelectionMark } from './selection-mark'
+import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { FOLDER_SHEET, FOLDER_WELL, FolderCardFrame } from './folder-card-frame'
 import { FileTileBody, TileShell } from './file-tile'
@@ -326,12 +327,13 @@ function CrumbDropTarget({
   )
 }
 
-export function useFolderLabels(folder: FolderItem): { openLabel: string; lockLabel: string | null } {
+export function useFolderLabels(folder: FolderItem, readOnly = false): { openLabel: string; lockLabel: string | null; title: string } {
   const t = useTranslations(filesCopy)
   const ownAccessLabel = useFolderOwnAccessLabel()
   const lockLabel = folder.ownAccess ? ownAccessLabel(folder.ownAccess) : null
   return {
     lockLabel,
+    title: [folder.name, lockLabel, readOnly && t('folders.access.readOnlyHint'), folder.description].filter(Boolean).join(CLAUSE_JOIN),
     openLabel: lockLabel
       ? t('folders.access.openRestricted', { name: folder.name, access: lockLabel })
       : t('folders.openFolder', { name: folder.name }),
@@ -416,7 +418,7 @@ export function FolderCard({
   where,
 }: FolderTileProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const { openLabel, lockLabel } = useFolderLabels(folder)
+  const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly)
   const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
   const editing = editingProp ?? uncontrolledEditing
   const setEditing = onEditingChange ?? setUncontrolledEditing
@@ -461,6 +463,7 @@ export function FolderCard({
         editing={editing}
         onOpen={open}
         openLabel={openLabel}
+        title={title}
         pressed={selection?.checked}
       >
         {/* 56px, 48px on a phone where it stands one to a row, radius 10, elevation 1, a chevron at its end (the ⋯ comes

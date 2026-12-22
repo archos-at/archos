@@ -73,7 +73,7 @@ describe('listProfiledConversations', () => {
         title: 'Bauantrag Wien',
         turnCount: 2,
         totalDurationMsRaw: '4200',
-        lastActiveAt: '2026-01-01T00:00:02.000Z',
+        lastActiveAt: new Date('2026-01-01T00:00:02.000Z'),
       },
     ])
 
@@ -101,7 +101,7 @@ describe('listProfiledConversations', () => {
       title: null,
       turnCount: 1,
       totalDurationMsRaw: '10',
-      lastActiveAt: '2026-01-01T00:00:00.000Z',
+      lastActiveAt: new Date('2026-01-01T00:00:00.000Z'),
     }))
     mockSelect(driverRows)
 

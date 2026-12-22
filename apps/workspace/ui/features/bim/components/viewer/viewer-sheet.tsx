@@ -178,7 +178,7 @@ function BottomSheet({
               }
               collapse.onSnapChange(expanded ? 'peek' : 'full')
             }}
-            className="focus-visible:ring-ring/60 min-h-11 min-w-0 flex-1 touch-none px-3 pb-2 pt-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            className="focus-visible:ring-ring/60 min-h-11 min-w-0 flex-1 touch-none px-3 pb-2 pt-2 text-left focus-visible:ring-2 focus-visible:ring-inset"
             {...handleProps}
           >
             {bar}

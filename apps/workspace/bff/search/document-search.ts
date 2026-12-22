@@ -39,6 +39,8 @@ import {
 import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
+import { countDocumentsStillReading, listDocumentNameWords } from './first-steps-repository'
+import { correctedText, initialsOf } from './spelling'
 
 const CONTENT_FILES_PER_COLLECTION = 20
 const CONTENT_CANDIDATES = 200
@@ -426,6 +428,28 @@ function sectionOf<T extends SearchResponse['sections'][SearchKind]>(
   } as NonNullable<T>
 }
 
+async function stillReadingOrUnknown(reach: SearchReach, includeArchived: boolean): Promise<number | null> {
+  try {
+    return await countDocumentsStillReading(reach, includeArchived)
+  } catch (error) {
+    console.warn('[search] could not count the documents still being read', error)
+    return null
+  }
+}
+
+async function suggestedText(reach: SearchReach, text: string, filters: DocumentFilters, kinds: readonly SearchKind[]): Promise<string | null> {
+  const initials = initialsOf(text)
+  if (initials.length === 0) return null
+  const names = [...(await listDocumentNameWords(reach, filters, initials)), ...reach.projects.flatMap(({ project }) => project.name.split(/\s+/))]
+  const suggestion = correctedText(text, names)
+  if (!suggestion) return null
+  if (kinds.includes('project') && searchProjects(reach, suggestion, { limit: 1, offset: 0 }).total > 0) return suggestion
+  if (!kinds.includes('document')) return null
+  const query: DocumentQuery = { filters, text: { text: suggestion, contentKeys: [] }, citedBy: null, citing: null }
+  const { total } = await searchDocumentPage(reach, query, { sort: 'relevance', dir: 'desc', limit: 1, offset: 0 })
+  return total > 0 ? suggestion : null
+}
+
 export interface SearchTiming {
   totalMs: number
   sqlMs: number
@@ -457,6 +481,7 @@ export async function runTimedSearch(
   const searched = kinds.filter((kind) => !setAside[kind])
   const documents = searched.includes('document') || searched.includes('annotation') ? await structuredQuery(reach, body.filters ?? {}) : null
 
+  const reading = offset === 0 && searched.includes('document') ? stillReadingOrUnknown(reach, body.filters?.includeArchived === true) : Promise.resolve(0)
   const freshness = refreshStaleShelves(reach.organizationId, reachShelves(reach))
   const sections: SearchResponse['sections'] = {}
   let facets: SearchResponse['facets'] = null
@@ -489,12 +514,16 @@ export async function runTimedSearch(
       }
     })
   )
+  const nothing = Object.values(sections).every((section) => section.total === 0 && !section.olderHidden)
+  const suggestion = text && offset === 0 && nothing && !resolved?.parts.length ? await suggestedText(reach, text, body.filters ?? {}, searched) : null
   const response: SearchResponse = {
     scope,
     setAside,
     sections,
     facets,
     withoutDetails,
+    stillReading: await reading,
+    ...(suggestion ? { suggestion } : {}),
     building: (await freshness).building,
     contentPartial,
     ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),
