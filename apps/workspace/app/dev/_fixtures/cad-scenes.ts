@@ -68,7 +68,7 @@ const selected = (count: number, types?: Record<string, number>): CadScene =>
 export const SCENES = {
   linked: inside(),
   unlinked: inside({ connection: connection({ models: [unlinked] }), host: { state: 'connected', openProject: 'Lindengasse_12_Wohnbau' } }),
-  relink: inside({ relink: true }),
+  relink: inside({ relink: true, connection: connection({ models: [model({ linkedProjectId: 'project-0' })] }) }),
   loading: inside({ connection: 'loading' }),
   connecting: inside({ connection: nothing, host: { state: 'connecting' } }),
   slow: inside({ connection: nothing, host: { state: 'connecting' } }),

@@ -109,10 +109,10 @@ export function placeLabels(
   return crowded && dots.length > 0 ? { labels: [], dots } : { labels, dots: [] }
 }
 
-const ANCHORS = 5
+const ANCHORS = 14
 const DOT = 11
 
-/** A few names to find one's way by: first the rooms that exist once, such as the stairwell. */
+/** The rooms' names, where they fit: first those that exist once, such as the stairwell. */
 export function anchorsOf(
   shapes: readonly PlanShape[],
   { labels, dots }: PlacedLabels,
@@ -130,7 +130,6 @@ export function anchorsOf(
     }),
     ...dots.map(({ at }) => around(at, DOT, DOT)),
   ]
-  const told = new Set<string>()
   return named
     .map((one) => ({ ...one, ...centreOf(one.shape.points, frame), times: often.get(one.name) ?? 0 }))
     .sort(
@@ -148,10 +147,10 @@ export function anchorsOf(
         own.right <= frame.width &&
         own.bottom >= 0 &&
         own.top <= frame.height
-      if (!fits || told.size >= ANCHORS || told.has(name) || boxes.some((one) => overlap(own, one)))
+      if (!fits || boxes.some((one) => overlap(own, one)))
         return []
-      told.add(name)
       boxes.push(own)
       return [{ at: centre, name }]
     })
+    .slice(0, ANCHORS)
 }

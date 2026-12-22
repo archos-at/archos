@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useEffect, type JSX } from 'react'
 import { FolderInput } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -8,9 +8,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   ChangeBody,
   ChangeDetails,
+  FiledCoverage,
   commonType,
   closedOf,
+  problemOf,
   useCadChange,
+  useCadWork,
   useChangeSelection,
   useElementWords,
 } from '@/features/cad'
@@ -22,7 +25,7 @@ import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
-import { filingOf, proposedChangeOf } from '../lib/cad-proposal'
+import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
 import type { OperationReceiptProps } from './operation-receipts'
 import { ProposalReceipt } from './ProposalReceipt'
 import { OperationReceipt } from './ProposalReceipts'
@@ -50,14 +53,18 @@ function ChangeProposal({
   const status = server.proposal?.status ?? 'proposed'
   const decided = status !== 'proposed' && status !== 'dismissed'
 
+  const refused = server.problem ? problemOf(server.failure) : null
+  useEffect(() => {
+    if (refused) void reload()
+  }, [refused, reload])
+
   const withdrawn = change ? closedOf(change) : null
   const closed = withdrawn ?? (change?.status === 'previewed' && status === 'dismissed' ? status : null)
   if (closed && !(decided && change?.status === 'previewed'))
-    return (
-      <p className="text-muted-foreground text-sm" role="status" data-testid="cad-change-closed">
-        {t(`change.${closed}`)}
-      </p>
-    )
+    return <ClosedLine>{t(`change.${closed}`)}</ClosedLine>
+  const gone = server.problem === 'load' && refused === 'gone'
+  if (gone && (change ? change.status === 'previewed' : problem === 'gone'))
+    return <ClosedLine>{t('problems.gone')}</ClosedLine>
 
   if (change && (decided || change.status !== 'previewed')) {
     const told =
@@ -81,6 +88,10 @@ function ChangeProposal({
   }
   const unreadable = change === null && problem !== null
   const empty = change?.changes.length === 0
+  const refusal =
+    refused && server.problem !== 'load' && server.refusalCode !== 'TEMPORARY_CONVERSATION'
+      ? t(`problems.${refused}`)
+      : null
   const applying = server.busy?.action === 'apply'
   const chosen =
     server.proposal?.canDecide && !applying && !empty ? selection : undefined
@@ -92,6 +103,7 @@ function ChangeProposal({
       <ProposalReceipt
         server={server}
         oneButton
+        refusal={refusal}
         open={
           change ? (
             <ChangeBody change={change} selection={applying ? selection : chosen} />
@@ -105,7 +117,7 @@ function ChangeProposal({
           )
         }
         accept={
-          unreadable || empty
+          !change || empty
             ? null
             : {
                 label: t(deletes ? 'change.acceptDelete' : 'change.accept', { elements }),
@@ -114,11 +126,7 @@ function ChangeProposal({
               }
         }
         acceptBlocked={
-          !change && !unreadable
-            ? t('change.loading')
-            : change && !empty && selection.kept.length === 0
-              ? t('change.nothingLeft')
-              : undefined
+          change && !empty && selection.kept.length === 0 ? t('change.nothingLeft') : undefined
         }
         prompt={null}
         headline={(proposal) =>
@@ -129,6 +137,12 @@ function ChangeProposal({
     </div>
   )
 }
+
+const ClosedLine = ({ children }: { children: string }): JSX.Element => (
+  <p className="text-muted-foreground text-sm" role="status" data-testid="cad-change-closed">
+    {children}
+  </p>
+)
 
 function NotStarted({ title }: { title: string }): JSX.Element {
   const t = useTranslations(cadCopy)
@@ -145,6 +159,18 @@ export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps):
   const t = useTranslations(cadCopy)
   const tChat = useTranslations(chatCopy)
   const server = useServerProposal(proposalId, 'operation')
+  const { proposal } = server
+  const answered = filingAnswerOf(proposal?.results?.[0]?.answer)
+  const callId = answered?.status === 'running' ? answered.callId : null
+  const { work, problem: lost } = useCadWork(filingOf(proposal?.payload.input ?? input).projectId, callId)
+  const filing = work ?? answered
+  const filed = filing?.status === 'filed' ? filing.document : null
+  const state =
+    filed?.complete === false
+      ? 'incomplete'
+      : filing?.status === 'running' || filing?.status === 'failed'
+        ? filing.status
+        : 'filed'
   return (
     <ProposalReceipt
       server={server}
@@ -152,8 +178,8 @@ export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps):
       title={t('header.file')}
       open={
         <FilingPlace
-          input={server.proposal?.payload.input ?? input}
-          targets={server.proposal?.targets}
+          input={proposal?.payload.input ?? input}
+          targets={proposal?.targets}
         />
       }
       headline={(proposal) =>
@@ -163,7 +189,23 @@ export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps):
             ? proposal.results?.some(({ ok, reason }) => !ok && reason === UNLICENSED_MESSAGE)
               ? t('problems.unlicensed')
               : tChat('cards.proposalReceipt.failed')
-            : t('work.filed')
+            : filing?.status === 'failed' && filing.reason === 'unlicensed'
+              ? t('problems.unlicensed')
+              : t(`work.${state}`)
+      }
+      decidedTone={
+        proposal?.status === 'applied' && state !== 'filed'
+          ? state === 'failed'
+            ? 'dismissed'
+            : 'pending'
+          : undefined
+      }
+      decidedBody={() =>
+        filed ? (
+          <FiledCoverage coverage={filed.coverage} />
+        ) : lost ? (
+          <p className="text-sm">{t('work.unsure')}</p>
+        ) : null
       }
     />
   )

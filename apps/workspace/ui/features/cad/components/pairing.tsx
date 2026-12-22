@@ -19,9 +19,9 @@ export function HostPairing({ connected = false }: { connected?: boolean }): JSX
   const { waiting, problem, connect } = useHostPairing(connected)
   const [code, setCode] = useState('')
   return (
-    <div className="flex w-full flex-col items-start gap-4" data-testid="cad-pairing" data-place="inside">
+    <div className="flex w-full flex-col items-center gap-4" data-testid="cad-pairing" data-place="inside">
       <StationPicture kind="not-connected" />
-      <h2 className="text-section text-pretty">{t('connect.insideTitle')}</h2>
+      <h2 className="text-section text-center text-balance">{t('connect.insideTitle')}</h2>
       <BusyButton
         type="button"
         busy={waiting}

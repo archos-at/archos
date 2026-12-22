@@ -1,12 +1,16 @@
+import type { JSX, ReactNode } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, fakeCadClient, PROJECT_ID, SCENES } from '@/app/dev/_fixtures/cad'
 import { WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { FILINGS, filingProposal, refusedAs } from '@/app/dev/_fixtures/cad-proposals'
 import { CadClientProvider, type ChangeOnCard } from '@/features/cad'
 import { useTakenOutStore } from '@/features/cad/hooks/use-change-selection'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
+import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
+import { ProposalRequestError } from '@/lib/proposals/client'
 import type { ProposedChangeStatus, ProposedChangeView } from '@/lib/proposals/types'
 import { ProposalTransportProvider, type ProposalTransport } from '../hooks/proposal-transport'
 import { OperationProposalReceipt } from './operation-receipts'
@@ -28,7 +32,31 @@ const proposal = (status: ProposedChangeStatus, changeId: string): ProposedChang
     decidedByName: null,
   }) as unknown as ProposedChangeView
 
-function draw(held: ChangeOnCard, decided: ProposedChangeStatus) {
+const Office = ({
+  changes = [],
+  transport,
+  children,
+}: {
+  changes?: ChangeOnCard[]
+  transport: ProposalTransport
+  children: ReactNode
+}): JSX.Element => (
+  <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+    <I18nProvider initialLocale="de" fixedLocale>
+      <CadClientProvider value={fakeCadClient(SCENES.linked, changes)}>
+        <ProposalTransportProvider value={transport}>{children}</ProposalTransportProvider>
+      </CadClientProvider>
+    </I18nProvider>
+  </AppConfigProvider>
+)
+
+const notThere = () => Promise.reject(new ProposalRequestError(404, 'NOT_FOUND', 'gone'))
+
+function draw(
+  held: ChangeOnCard,
+  decided: ProposedChangeStatus,
+  over: Partial<ProposalTransport> = {}
+) {
   const apply = vi.fn<ProposalTransport['apply']>(() =>
     Promise.resolve({ proposal: proposal('applied', held.id) })
   )
@@ -37,22 +65,17 @@ function draw(held: ChangeOnCard, decided: ProposedChangeStatus) {
     get: () => Promise.resolve({ proposal: proposal(decided, held.id) }),
     apply,
     dismiss: () => Promise.resolve({ proposal: proposal('dismissed', held.id) }),
+    ...over,
   }
   render(
-    <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-      <I18nProvider initialLocale="de" fixedLocale>
-        <CadClientProvider value={fakeCadClient(SCENES.linked, [held])}>
-          <ProposalTransportProvider value={transport}>
-            <OperationProposalReceipt
-              proposalId={`proposal-${held.id}`}
-              title={held.title}
-              operation="cad-change-apply"
-              input={{ params: { id: PROJECT_ID, changeId: held.id } }}
-            />
-          </ProposalTransportProvider>
-        </CadClientProvider>
-      </I18nProvider>
-    </AppConfigProvider>
+    <Office changes={[held]} transport={transport}>
+      <OperationProposalReceipt
+        proposalId={`proposal-${held.id}`}
+        title={held.title}
+        operation="cad-change-apply"
+        input={{ params: { id: PROJECT_ID, changeId: held.id } }}
+      />
+    </Office>
   )
   return apply
 }
@@ -74,19 +97,43 @@ describe('a proposed change to the open model', () => {
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
   })
 
-  it('leaves the odd elements out at first and applies exactly the rest, with one press', async () => {
-    const apply = draw(drawn(WALL_SCENE, 'previewed'), 'proposed')
-    fireEvent.click(await screen.findByRole('checkbox', { name: /^AW-01\b/ }))
-    fireEvent.click(await screen.findByRole('button', { name: '9 Wände ändern' }))
-    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
-    const stays = WALL_SCENE.changes.filter(
-      ({ elementId }) => elementId === 'AW-01' || /Stiege|Lift/.test(elementId ?? '')
-    )
-    expect(new Set(apply.mock.calls[0][1]?.without)).toEqual(new Set(stays.map(({ guid }) => guid)))
+  it('sends one apply however often the button is pressed, and says it is under way', async () => {
+    const pressed = vi.fn()
+    draw(change('previewed', { id: 'pressed-twice' }), 'proposed', {
+      apply: () => {
+        pressed()
+        return new Promise(() => undefined)
+      },
+    })
+    await waitFor(() => expect(acceptButton()).toBeTruthy())
+    const button = acceptButton() as HTMLElement
+    fireEvent.click(button)
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(pressed).toHaveBeenCalledTimes(1)
   })
 
-  it('takes the odd elements in with one press', async () => {
-    draw(drawn(WALL_SCENE, 'previewed', { id: 'all-in' }), 'proposed')
+  it('shows a change still being applied without a button when the window is opened again', async () => {
+    draw(change('applying'), 'applied')
+    expect(await screen.findByTestId('cad-change')).toBeTruthy()
+    expect(acceptButton()).toBeNull()
+  })
+
+  it('proposes every element it was asked for, and applies all but the one pressed away', async () => {
+    const apply = draw(drawn(WALL_SCENE, 'previewed'), 'proposed')
+    expect(await screen.findByRole('button', { name: '15 Wände ändern' })).toBeTruthy()
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(15)
+    fireEvent.click(screen.getByRole('checkbox', { name: /^AW-01\b/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '14 Wände ändern' }))
+    await waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+    const out = WALL_SCENE.changes.filter(({ elementId }) => elementId === 'AW-01')
+    expect(apply.mock.calls[0][1]?.without).toEqual(out.map(({ guid }) => guid))
+  })
+
+  it('points out the elements unlike the others, and leaves them out with one press and back', async () => {
+    draw(drawn(WALL_SCENE, 'previewed', { id: 'unlike' }), 'proposed')
+    expect(await screen.findByText('5 sehen anders aus')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Weglassen' }))
     expect(await screen.findByRole('button', { name: '10 Wände ändern' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dazunehmen' }))
     expect(await screen.findByRole('button', { name: '15 Wände ändern' })).toBeTruthy()
@@ -94,7 +141,7 @@ describe('a proposed change to the open model', () => {
 
   it('has nothing to apply once every element is taken out', async () => {
     const apply = draw(drawn(WALL_SCENE, 'previewed', { id: 'none-left' }), 'proposed')
-    await screen.findByRole('button', { name: '10 Wände ändern' })
+    await screen.findByRole('button', { name: '15 Wände ändern' })
     for (const tick of screen.getAllByRole('checkbox', { checked: true })) fireEvent.click(tick)
     expect(await screen.findByText('Kein Element ausgewählt.')).toBeTruthy()
     fireEvent.click(acceptButton() as HTMLElement)
@@ -102,7 +149,7 @@ describe('a proposed change to the open model', () => {
   })
 
   it('shrinks to one line without a button once a newer proposal has replaced it', async () => {
-    draw(drawn(WALL_SCENE, 'previewed', { id: 'old', supersededBy: 'newer' }), 'proposed')
+    draw({ ...drawn(WALL_SCENE, 'previewed', { id: 'old' }), status: 'superseded' }, 'proposed', { get: notThere })
     expect((await screen.findByTestId('cad-change-closed')).textContent).toBe(
       'Ein neuerer Vorschlag hat diesen ersetzt.'
     )
@@ -110,18 +157,17 @@ describe('a proposed change to the open model', () => {
   })
 
   it('shrinks the same way for every state in which the server closed it', async () => {
-    const closed = { ...drawn(WALL_SCENE, 'previewed', { id: 'gone' }), status: 'withdrawn' }
-    draw(closed as unknown as ChangeOnCard, 'proposed')
+    draw({ ...drawn(WALL_SCENE, 'previewed', { id: 'gone' }), status: 'withdrawn' }, 'proposed')
     expect((await screen.findByTestId('cad-change-closed')).textContent).toMatch(/^Zurückgezogen/)
     expect(acceptButton()).toBeNull()
   })
 
   it('ticks only the elements that were read back', async () => {
     const [missing] = WALL_SCENE.changes
-    const outcome = { verified: 9, unverified: 1, unconfirmed: [missing.guid ?? ''] }
+    const outcome = { verified: 14, unverified: 1, notConfirmed: [{ ...missing, found: null }] }
     draw(drawn(WALL_SCENE, 'applied', { id: 'one-missing', outcome }), 'applied')
-    expect(await screen.findByText('Fertig, 9 von 10 Wände')).toBeTruthy()
-    expect(screen.getAllByTestId('cad-plan-tick')).toHaveLength(9)
+    expect(await screen.findByText('Fertig, 14 von 15 Wänden')).toBeTruthy()
+    expect(screen.getAllByTestId('cad-plan-tick')).toHaveLength(14)
     expect(screen.getAllByTestId('cad-plan-unconfirmed')).toHaveLength(1)
   })
 
@@ -142,5 +188,83 @@ describe('a proposed change to the open model', () => {
     draw(change('previewed'), 'failed')
     expect(await screen.findByText('Am Modell wurde nichts geändert.')).toBeTruthy()
     expect(acceptButton()).toBeNull()
+  })
+
+  it('says why a press was refused, and never to try again for a reason it does not know', async () => {
+    const refusals = [
+      [refusedAs(422, 'inseparable'), /nur gemeinsam ändern/],
+      [refusedAs(503, 'already_applied'), /schon übernommen/],
+      [refusedAs(422, 'something_new'), /Fragen Sie im Chat nach/],
+    ] as const
+    for (const [refusal, said] of refusals) {
+      draw(change('previewed'), 'proposed', { apply: () => Promise.reject(refusal) })
+      await waitFor(() => expect(acceptButton()).toBeTruthy())
+      fireEvent.click(acceptButton() as HTMLElement)
+      expect((await screen.findByTestId('proposal-refused')).textContent).toMatch(said)
+      expect(screen.queryByText(/noch einmal|erneut/)).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('stays calm when the proposal is gone and its change does not say why', async () => {
+    draw(change('previewed'), 'proposed', { get: notThere })
+    expect((await screen.findByTestId('cad-change-closed')).textContent).toMatch(/nicht mehr vorhanden/)
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+})
+
+describe('a model filed as IFC', () => {
+  const file = (name: keyof typeof FILINGS) => show(filingProposal('filing', FILINGS[name]))
+  const show = (proposal: ProposedChangeView) => {
+    const answer = { proposal }
+    const reply = () => Promise.resolve(answer)
+    render(
+      <Office transport={{ live: false, get: reply, apply: reply, dismiss: reply }}>
+        <OperationProposalReceipt
+          proposalId="filing"
+          title="IFC"
+          operation="cad-publish"
+          input={{ params: { id: PROJECT_ID } }}
+        />
+      </Office>
+    )
+  }
+  const ticked = () => document.querySelector('[data-outcome="accepted"]')
+
+  it('names how much of the model is in the file', async () => {
+    file('filed-complete')
+    expect(await screen.findByText('255 von 255 Wänden')).toBeTruthy()
+    expect(ticked()).toBeTruthy()
+  })
+
+  it('has no tick when something is missing, and names only what is', async () => {
+    file('filed-incomplete')
+    expect(await screen.findByText('IFC abgelegt, aber nicht vollständig')).toBeTruthy()
+    const lines = [...screen.getByTestId('cad-filed-coverage').children].map((line) => line.textContent)
+    expect(lines).toEqual(['0 von 61 Räumen', '238 von 255 Wänden'])
+    expect(ticked()).toBeNull()
+  })
+
+  it('says nothing about completeness when nobody counted', async () => {
+    file('filed-uncounted')
+    expect(await screen.findByText('IFC im Projekt abgelegt')).toBeTruthy()
+    expect(screen.queryByTestId('cad-filed-coverage')).toBeNull()
+    expect(ticked()).toBeTruthy()
+  })
+
+  it('says plainly that a demo version cannot hand out the whole model', async () => {
+    const refusal = { label: 'IFC', ok: false, reason: UNLICENSED_MESSAGE }
+    show({ ...filingProposal('filing', FILINGS['filed-running']), status: 'failed', results: [refusal] })
+    expect(await screen.findByText(/Demo/)).toBeTruthy()
+    cleanup()
+    show(filingProposal('filing', { status: 'failed', reason: 'unlicensed', message: 'x' }))
+    expect(await screen.findByText(/Demo/)).toBeTruthy()
+    expect(ticked()).toBeNull()
+  })
+
+  it('claims no file while it is still being written', async () => {
+    file('filed-running')
+    expect(await screen.findByText('Archicad schreibt die IFC noch')).toBeTruthy()
+    expect(ticked()).toBeNull()
   })
 })

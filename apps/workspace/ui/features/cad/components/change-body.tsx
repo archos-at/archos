@@ -19,7 +19,7 @@ import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords } from '../hooks/use-element-words'
-import { decisionOf, staysAtFirst, type ChangeOnCard } from '../lib/change-decision'
+import { decisionOf, type ChangeOnCard } from '../lib/change-decision'
 import { commonType, groupChanges, guidsOf, summarize } from '../lib/change-table'
 import { ChangeGroups } from './change-groups'
 import { ChangePicture } from './change-picture'
@@ -94,31 +94,29 @@ function ChangeHeadline({
   const words = useElementWords()
   const { locale } = useLocale()
   const { status, title, changes, outcome } = change
-  const { revertedBy, unconfirmed } = decisionOf(change)
+  const { revertedBy, missing } = decisionOf(change)
   const total = summarize(changes).elements
   const count = selection?.elements ?? total
-  const sentence = withoutCount(title, [total, total - staysAtFirst(change).length])
+  const sentence = withoutCount(title, total)
   const counted = sentence !== title
   if (status === 'previewed')
     return (
       <div role="status" className="text-section [overflow-wrap:anywhere] text-pretty">
-        {total > 0 && (
+        {counted && (
           <span className="mr-1.5 text-3xl leading-none font-semibold tabular-nums">
             {formatCount(count, locale)}
           </span>
         )}
-        {total === 0 || counted ? sentence : nounOf(words.count(commonType(changes), count))}
-        {total > 0 && !counted && <p className="text-sm font-normal">{title}</p>}
+        {sentence}
       </div>
     )
-  const elements = words.count(commonType(changes), total)
-  const missing = unconfirmed?.length ?? 0
+  const type = commonType(changes)
   const said = revertedBy
     ? t('change.takenBack')
     : status === 'applied'
       ? missing > 0
-        ? t('change.partlyDone', { confirmed: formatCount(total - missing, locale), elements })
-        : t('change.done', { elements })
+        ? t('change.done', { elements: words.part(type, total - missing, total) })
+        : t('change.done', { elements: words.count(type, total) })
       : t(`change.states.${status}`)
   return (
     <div className="flex min-w-0 items-center gap-2" role="status">
@@ -136,12 +134,10 @@ function ChangeHeadline({
 }
 
 /** The number stands large before the sentence, so the sentence does not repeat it. */
-function withoutCount(title: string, counts: readonly number[]): string {
+function withoutCount(title: string, count: number): string {
   const [first, ...rest] = title.split(' ')
-  return counts.some((count) => String(count) === first) ? rest.join(' ') : title
+  return String(count) === first ? rest.join(' ') : title
 }
-
-const nounOf = (counted: string): string => counted.replace(/^\S+\s/, '')
 
 /** Everything about the change in words, for whoever wants to read it. */
 export function ChangeDetails({

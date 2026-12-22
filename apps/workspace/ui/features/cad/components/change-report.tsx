@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { AlertTriangle, Undo2 } from 'lucide-react'
+import { AlertTriangle, Link2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -11,12 +11,12 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatCount } from '@/lib/format'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack } from '../hooks/use-take-back'
-import type { CadChangeRow } from '@/lib/cad/wire'
+import type { CadChangeRow, CadConflict } from '@/lib/cad/wire'
 import {
+  alsoChangedOf,
   decisionOf,
   replacesFormula,
   type ChangeOnCard,
-  type Conflict,
 } from '../lib/change-decision'
 import { summarize } from '../lib/change-table'
 
@@ -31,10 +31,10 @@ export function AppliedReport({
   onChanged?: () => void | Promise<void>
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { locale } = useLocale()
-  const { alsoChanged, revertible, revertedBy } = decisionOf(change)
+  const words = useElementWords()
+  const { revertible, revertedBy } = decisionOf(change)
+  const { followed, unexpected } = alsoChangedOf(change)
   const unverified = change.outcome?.unverified ?? 0
-  const also = summarize(alsoChanged).elements
   if (revertedBy) return null
   return (
     <div className="flex flex-col items-start gap-2">
@@ -43,9 +43,17 @@ export function AppliedReport({
           {t('change.unverified', { count: unverified })}
         </FactLine>
       )}
-      {also > 0 && (
+      {followed.length > 0 && (
+        <FactLine icon={Link2} testId="cad-followed">
+          {t('change.followed', {
+            count: summarize(followed).elements,
+            elements: words.kinds(followed),
+          })}
+        </FactLine>
+      )}
+      {unexpected.length > 0 && (
         <FactLine icon={AlertTriangle} tone="warning" testId="cad-also-changed">
-          {t('change.alsoChanged', { count: also, shown: formatCount(also, locale) })}
+          {t('change.alsoChanged', { elements: words.kinds(unexpected) })}
         </FactLine>
       )}
       <OutdatedZones change={change} />
@@ -158,7 +166,7 @@ function TakeBackButton({
             {t(problem === 'drift' ? 'change.notTakenBack' : `problems.${problem}`)}
           </p>
         )}
-        {(refused || problem === 'drift') && (
+        {(refused || problem === 'drift' || problem === 'not_revertible') && (
           <UndoStep known={Boolean(change.outcome?.undoName)} />
         )}
       </div>
@@ -170,7 +178,7 @@ function TakeBackButton({
 export function ConflictNames({
   conflicts,
 }: {
-  conflicts: readonly Conflict[]
+  conflicts: readonly CadConflict[]
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
@@ -194,7 +202,7 @@ export function ConflictNames({
 export function ConflictList({
   conflicts,
 }: {
-  conflicts: readonly Conflict[]
+  conflicts: readonly CadConflict[]
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
