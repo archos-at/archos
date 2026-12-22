@@ -5,7 +5,6 @@ export const tasks: typeof en.tasks = {
     label: 'Automatisierung',
     tasks: 'Automatisierungen',
     recommended: 'Empfohlen',
-    skills: 'Skills',
   },
   recommended: {
     filterLabel: 'Vorlagen filtern',

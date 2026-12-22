@@ -3,7 +3,6 @@ export const tasks = {
     label: 'Automation',
     tasks: 'Automations',
     recommended: 'Recommended',
-    skills: 'Skills',
   },
   recommended: {
     filterLabel: 'Filter templates',
