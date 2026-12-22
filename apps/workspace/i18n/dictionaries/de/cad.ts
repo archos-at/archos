@@ -53,7 +53,6 @@ export const cad: typeof en.cad = {
   types: {
     Label: 'Etikett',
     Dimension: 'Bemaßung',
-    Layout: 'Layout',
     Wall: 'Wand',
     Column: 'Stütze',
     Beam: 'Unterzug',
@@ -76,7 +75,6 @@ export const cad: typeof en.cad = {
   counts: {
     Label: '{count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
-    Layout: '{count, plural, one {# Layout} other {{shown} Layouts}}',
     Wall: '{count, plural, one {# Wand} other {{shown} Wände}}',
     Column: '{count, plural, one {# Stütze} other {{shown} Stützen}}',
     Beam: '{count, plural, one {# Unterzug} other {{shown} Unterzüge}}',
@@ -99,7 +97,6 @@ export const cad: typeof en.cad = {
   parts: {
     Label: '{part} von {count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{part} von {count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
-    Layout: '{part} von {count, plural, one {# Layout} other {{shown} Layouts}}',
     Wall: '{part} von {count, plural, one {# Wand} other {{shown} Wänden}}',
     Column: '{part} von {count, plural, one {# Stütze} other {{shown} Stützen}}',
     Beam: '{part} von {count, plural, one {# Unterzug} other {{shown} Unterzügen}}',

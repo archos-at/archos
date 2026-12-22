@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from cad_connector import (
     change_run,
     command_reads,
-    drawing_run,
     element_reads,
     model_overview,
     model_publish,
@@ -48,16 +47,13 @@ Handler = Callable[[CallContext, Any], Awaitable[dict]]
 
 
 async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
-    if drawing_run.is_drawing_change(wanted):
-        return (await drawing_run.preview(context.instance, wanted)).as_result()
     with context.instance.archicad.changing(context.remaining):
         return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
 
 
 async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
-    run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
     with context.instance.archicad.changing(context.remaining):
-        applied = await run.apply(context.instance, wanted, context.remaining, context.still_connected)
+        applied = await change_run.apply(context.instance, wanted, context.remaining, context.still_connected)
     context.instance.applied(wanted.title, applied)
     return applied
 

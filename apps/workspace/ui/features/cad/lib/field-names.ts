@@ -11,6 +11,7 @@ const SAME_AS: Readonly<Record<string, FieldWord>> = {
   Zone_ZoneCategoryCode: 'Zone_ZoneCategoryName',
   Category_StructuralFunction: 'structuralFunction',
   numberStr: 'Zone_ZoneNumber',
+  runs: 'text',
   General_Height: 'height',
   General_Width: 'width',
   General_Area: 'area',

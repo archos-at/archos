@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from itertools import groupby
@@ -20,6 +20,7 @@ ONLY_AFTER = "Archicad refuses it in the rehearsal, where step {} has not run: {
 NOT_TRIED = "This was not carried out."
 TOO_LATE = "Too little time was left."
 Remaining = Callable[[], float]
+ShowStory = Callable[[Sequence[PlannedStep]], Awaitable[None]]
 
 
 @dataclass(frozen=True)
@@ -105,7 +106,12 @@ async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: T
 
 
 async def run_steps(
-    instance: Instance, plan: Plan, history: History, remaining: Remaining, before_writing: BeforeWriting
+    instance: Instance,
+    plan: Plan,
+    history: History,
+    remaining: Remaining,
+    before_writing: BeforeWriting,
+    show: ShowStory,
 ) -> Ran:
     """Runs what can be undone in one step together and the rest one by one, and stops at the first refusal."""
     ran = Ran()
@@ -117,7 +123,8 @@ async def run_steps(
             if begun:
                 await before_writing()
                 await history.before_the_next()
-            attempt = partial(_run_stage, instance, plan, stage, history.name, ran, remaining)
+            run = partial(_run_stage, instance, plan, stage, history.name, ran, remaining)
+            attempt = partial(_run_shown, show, run, stage)
             await (instance.archicad.once_free(attempt) if begun else attempt())
             await history.after(None if stage[0].rehearsed else stage[0].command, refused=bool(ran.refused))
         except NoAnswer as error:
@@ -157,6 +164,11 @@ def _stages(steps: Sequence[PlannedStep]) -> Iterator[list[PlannedStep]]:
             yield list(some)
         else:
             yield from ([one] for one in some)
+
+
+async def _run_shown(show: ShowStory, run: Callable[[], Awaitable[None]], stage: Sequence[PlannedStep]) -> None:
+    await show(stage)
+    await run()
 
 
 async def _run_stage(

@@ -124,10 +124,7 @@ function ShowChange({
 }: Pick<ChangeBodyProps, 'change' | 'selection'> & { inSpace?: boolean }): JSX.Element {
   const kept = selection?.kept ?? changes
   const guids = useMemo(
-    () =>
-      guidsOf(
-        kept.filter((row) => row.type !== 'Layout' && (status !== 'applied' || row.action !== 'delete'))
-      ),
+    () => guidsOf(kept.filter((row) => status !== 'applied' || row.action !== 'delete')),
     [kept, status]
   )
   return <ShowInModel projectId={projectId} changeId={id} guids={guids} inSpace={inSpace} />

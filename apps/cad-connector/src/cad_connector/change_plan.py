@@ -217,7 +217,7 @@ async def make_plan(instance: Instance, wanted: ChangeInput, new: NewAttributes)
     steps = tuple([await _planned(instance, number, one, new) for number, one in left])
     await refuse_typed_thickness(instance, wanted.properties)
     named, values = await _named_values(instance, wanted.properties)
-    hosts = created_elements.host_guids((step.title, item) for step in steps for item in step.items)
+    hosts = created_elements.host_guids(item for step in steps if step.action == "create" for item in step.items)
     touched = [guid for step in steps for guid in step.touched()]
     read = await read_details(instance, [*touched, *hosts, *(one.guid for one in named)])
     known = {*(guid for step in steps for guid in map(own_guid, step.items)), *hosts, *(one.guid for one in named)}
@@ -311,7 +311,7 @@ def _creation(
     made: Mapping[int, Sequence[dict]],
     drafts: Mapping[str, ElementDraft],
 ) -> Creation:
-    host = created_elements.host_of(item, details, made) if step.title in OPENINGS else {}
+    host = created_elements.host_of(item, details, made)
     if step.title in OPENINGS:
         created_elements.refuse_opening_outside(step.said, step.title, item, host, drafts)
     left = from_tool_settings(item, step.fields)

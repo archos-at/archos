@@ -6,7 +6,7 @@ import pytest
 from cad_simulator import commands
 from cad_simulator.building import PROPERTY
 from change_requests import FIRE, change, rehearsed, setting
-from drawing_requests import placing
+from drawing_requests import placing_each
 
 pytestmark = pytest.mark.e2e
 
@@ -27,7 +27,7 @@ def walls(office, story: int) -> list[str]:
 
 CHANGES = {
     "values": lambda office: change(setting("EI2 90-C")),
-    "labels": lambda office: placing(walls(office, 0)[0], walls(office, 2)[0], text="T"),
+    "labels": lambda office: placing_each(walls(office, 0)[0], walls(office, 2)[0], text="T"),
 }
 
 

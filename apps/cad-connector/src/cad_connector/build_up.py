@@ -31,6 +31,8 @@ def from_tool_settings(item: Mapping, fields: Fields) -> tuple[str, ...]:
     if item.get(FAVORITE):
         return ()
     given = {name for name, value in item.items() if value is not None}
+    if "text" in given:
+        given.add("libraryPartName")
     if given & {COMPOSITE, PROFILE}:
         given |= {name for name in _measures(MATERIAL, fields)}
     if set(BOTH_ENDS) <= given:

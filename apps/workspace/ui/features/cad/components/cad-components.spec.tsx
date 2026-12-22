@@ -338,16 +338,16 @@ describe('the decision about a change', () => {
   })
 
   it('does not offer to show a layout, which has no place in the model', () => {
-    const layout = { ...rows(1)[0], type: 'Layout', field: 'layoutName' }
+    const layout = { ...rows(1)[0], guid: null, type: null, elementId: 'E-04 Ansichten', field: 'Layout umbenennen', before: null, after: null }
     draw(<Opened change={change({ changes: [layout] })} />)
-    expect(screen.getByTestId('cad-change-groups').textContent).toContain('Name des Layouts')
+    expect(screen.getByTestId('cad-change-groups').textContent).toContain('Layout umbenennen')
     expect(screen.queryByRole('button', { name: 'Im Modell zeigen' })).toBeNull()
   })
 
   it('names what changes in a drawing in the words of the office', () => {
-    const label = { ...rows(1)[0], type: 'Label', field: 'labelText' }
+    const label = { ...rows(1)[0], type: 'Label', field: 'text' }
     draw(<Opened change={change({ changes: [label] })} />)
-    expect(screen.getByTestId('cad-change-groups').textContent).toContain('Beschriftung1 Etikett')
+    expect(screen.getByTestId('cad-change-groups').textContent).toContain('Text1 Etikett')
   })
 
   it('takes an applied change back with one press', async () => {
