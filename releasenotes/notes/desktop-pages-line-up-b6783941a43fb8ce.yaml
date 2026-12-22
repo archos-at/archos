@@ -1,0 +1,19 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    On a computer, the title of every page stands in the same place, and the
+    organization pages use the full width.
+  - >
+    Under an answer, sources are shown whole or not at all. If some do not fit,
+    a click on the number of sources opens all of them.
+  - >
+    The project brief starts with its first question near the top. Before, two
+    headings stood above it.
+  - >
+    The project overview shows the five most recent files.
+fixes:
+  - >
+    A document whose preview picture fails to load shows a drawing of its file
+    type. Before, it showed a broken picture.

@@ -4,7 +4,7 @@ import { undoable } from '@/components/ui/undo-toast'
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Archive, MailOpen } from 'lucide-react'
+import { Archive, MailOpen, Inbox } from 'lucide-react'
 import { toast } from 'sonner'
 import { BackControl } from '@/components/shell/back-link'
 import { Button } from '@/components/ui/button'
@@ -270,6 +270,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
       {!list.loading && !list.error && entries.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center pb-16" data-testid="inbox-entries">
           <EmptyState
+            icon={Inbox}
             title={t(empty[0])}
             description={t(empty[1], { count: unread })}
             action={
