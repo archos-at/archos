@@ -193,8 +193,8 @@ describe('a reading that ends in the background', () => {
       'The documents of Haus am See are analyzed',
       expect.objectContaining({ description: '4 questions are still open.' })
     )
-    const { action } = vi.mocked(toast.success).mock.calls[0][1] as { action: { onClick: () => void } }
-    action.onClick()
+    const options = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
+    options.action.onClick()
     expect(address.push).toHaveBeenCalledWith(expect.stringContaining('setup=questions'), { scroll: false })
   })
 
