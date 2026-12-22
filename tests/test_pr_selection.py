@@ -435,3 +435,17 @@ def test_every_named_test_file_belongs_to_a_suite_that_runs_it(mod):
     named = [path for path in mod._python_test_files() if Path(path).name.startswith("test_")]
 
     assert [p for p in named if not p.startswith(roots) and not p.startswith("packages/ifc-spatial-py/")] == []
+
+
+def test_only_a_change_to_the_job_that_runs_a_suite_runs_that_suite_in_full(mod):
+    now = (ROOT / mod.WORKFLOW).read_text(encoding="utf-8")
+
+    def before(job: str) -> str:
+        return now.replace(f"\n  {job}:\n", f"\n  {job}:\n    # as it was\n")
+
+    assert mod.rewired(now, now) == set()
+    assert mod.rewired(before("workspace-e2e"), now) == set()
+    assert mod.rewired(before("workspace-test"), now) == {"ui"}
+    assert mod.rewired(before("workspace-rls"), now) == {"rls"}
+    assert mod.rewired(before("backend-affected"), now) == {"py"}
+    assert set(mod.jobs_of(now)).issuperset(job for jobs in mod.SUITE_JOBS.values() for job in jobs)

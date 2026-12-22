@@ -17,6 +17,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from passed_tiers import jobs_of
+
 ROOT = Path(__file__).resolve().parents[1]
 UI = "apps/workspace/"
 
@@ -363,12 +365,29 @@ def previous_green(get: Get, repo: str, branch: str, head: str, is_ancestor: Cal
     return None
 
 
-Reference = tuple[list[str], str, str]
+Reference = tuple[list[str], str, str, str]
+WORKFLOW = ".github/workflows/ci.yml"
+SUITE_JOBS = {
+    "py": ("backend", "backend-coverage", "backend-suites", "backend-affected"),
+    "ui": ("workspace-test",),
+    "rls": ("workspace-rls",),
+}
+
+
+def rewired(before: str, now: str) -> set[str]:
+    """The suites whose own job is defined differently: a selection would prove little about the new one."""
+    old, new = jobs_of(before), jobs_of(now)
+    return {suite for suite, jobs in SUITE_JOBS.items() if any(old.get(job) != new.get(job) for job in jobs)}
 
 
 def changed_paths(base: str, previous: dict | None) -> list[Reference]:
     merge_base = _git("merge-base", base, "HEAD").strip()
-    whole = (_names("diff", "--name-only", "--no-renames", merge_base, "HEAD"), f"the base {merge_base[:12]}", "base")
+    whole = (
+        _names("diff", "--name-only", "--no-renames", merge_base, "HEAD"),
+        f"the base {merge_base[:12]}",
+        "base",
+        merge_base,
+    )
     if previous is None:
         return [whole]
     own = _names("diff", "--name-only", "--no-renames", previous["head_sha"], "HEAD")
@@ -376,7 +395,8 @@ def changed_paths(base: str, previous: dict | None) -> list[Reference]:
     since = (started - BASE_SLACK).isoformat()
     from_base = _names("log", "--format=", "--name-only", f"--since={since}", base)
     since_green = sorted(set(own) | set(from_base))
-    return [whole, (since_green, f"the last green run at {previous['head_sha'][:12]}", "green")]
+    green = previous["head_sha"]
+    return [whole, (since_green, f"the last green run at {green[:12]}", "green", green)]
 
 
 def cheaper(candidates: list[Reference], cost: Callable[[list[str]], int]) -> Reference:
@@ -395,7 +415,7 @@ def recorded_database(get: Get) -> bool:
 
 USAGE = (
     "usage: pr_selection.py BASE\n"
-    "environment (all optional): REWIRED, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_HEAD_REF"
+    "environment (all optional): GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_HEAD_REF"
 )
 
 
@@ -405,7 +425,6 @@ def main(argv: list[str]) -> int:
         return 2
     token = os.environ.get("GITHUB_TOKEN", "")
     previous, recorded = None, False
-    rewired = set(json.loads(os.environ.get("REWIRED") or "[]"))
     if token:
         from github_api import github_get
 
@@ -430,14 +449,17 @@ def main(argv: list[str]) -> int:
     def full_suites(paths: list[str]) -> int:
         return (decide_python(paths, test_files, recorded)[0] == "full") + (decide_ui(paths, disk_readers)[0] == "full")
 
-    changed, since, reference = cheaper(changed_paths(argv[1], previous), full_suites)
+    changed, since, reference, commit = cheaper(changed_paths(argv[1], previous), full_suites)
     py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded)
     ui_mode, ui_files, ui_reason = decide_ui(changed, disk_readers)
     rls_mode, rls_reason = decide_rls(changed, disk_readers)
-    if "backend" in rewired:
-        py_mode, py_extra, py_reason = "full", [], "a job that runs it changed"
-    if "workspace" in rewired:
-        ui_mode, ui_files, ui_reason = rls_mode, _, rls_reason = "full", [], "a job that runs it changed"
+    redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), (ROOT / WORKFLOW).read_text(encoding="utf-8"))
+    if "py" in redefined:
+        py_mode, py_extra, py_reason = "full", [], "the job that runs it changed"
+    if "ui" in redefined:
+        ui_mode, ui_files, ui_reason = "full", [], "the job that runs it changed"
+    if "rls" in redefined:
+        rls_mode, rls_reason = "full", "the job that runs it changed"
     print(f"changes since {since}: {len(changed)} files")
     print(f"python: {py_mode} ({py_reason})")
     print(f"ui: {ui_mode} ({ui_reason})")
