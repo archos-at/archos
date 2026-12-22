@@ -76,9 +76,6 @@ CALL_TOOL = SERVER_TOOLS["call"].replace("-", "_")
 
 DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
 
-_DOOR_STEP_FIELDS = {"describe": ("name", "field"), "report_missing": ("description", "category")}
-
-
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."
 
 _NO_ENVELOPE = (
@@ -110,9 +107,15 @@ def _local_schema(schema: Any) -> Any:
     return schema
 
 
+_SERVER_TOOL_TEXTS = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
+
+_DOOR_STEP_FIELDS = {
+    step: tuple(_SERVER_TOOL_TEXTS[tool]["inputSchema"]["properties"]) for tool, step in DOOR_STEPS.items()
+}
+
+
 def _meta_tools() -> dict[str, dict[str, Any]]:
-    tools = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
-    return {step: tools[SERVER_TOOLS[step]] for step in MODEL_TOOLS}
+    return {step: _SERVER_TOOL_TEXTS[SERVER_TOOLS[step]] for step in MODEL_TOOLS}
 
 
 DESCRIPTIONS = {step: _local_names(tool["description"]) for step, tool in _meta_tools().items()}
@@ -366,6 +369,8 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
 
 async def call_operation(name: str, input: dict[str, Any] | None = None) -> ModelContent:  # noqa: A002 - the server's own argument name
     given = dict(input or {})
+    if name.strip().replace("_", "-") == CALL_OPERATION and isinstance(given.get("name"), str):
+        return await call_operation(given["name"], given.get("input"))
     key = given.get(IDEMPOTENCY_KEY) or idempotency_key()
     return await run_call(name, {**given, IDEMPOTENCY_KEY: key} if key else given)
 

@@ -33,16 +33,18 @@ class Policy:
     reasons: Mapping[str, str]
     commands: Mapping[str, Command]
 
-    def is_offered(self, name: str, version: int) -> bool:
-        command = self.commands.get(name)
-        return command is not None and command.access != "refused" and command.runs_in(version)
+    def why_not_offered(self, name: str, version: int) -> str | None:
+        command = self.commands[name]
+        if command.access == "refused":
+            return f"{name} is refused: it {self.reasons[command.reason]}."
+        return None if command.runs_in(version) else _wrong_version(command, version)
 
     def allowed(self, name: str, access: tuple[Access, ...], version: int) -> Command:
         command = self.commands.get(name)
         if command is None:
             raise CallFailed("refused", f"{name} is not a reviewed Archicad command.")
         if command.access == "refused":
-            raise CallFailed("refused", f"{name} is refused: it {self.reasons[command.reason]}.")
+            raise CallFailed("refused", self.why_not_offered(name, version))
         if command.access not in access:
             raise CallFailed("refused", f"{name} has access {command.access}, which this call does not run.")
         if not command.runs_in(version):

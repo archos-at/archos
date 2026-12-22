@@ -11,6 +11,7 @@ BATCHABLE: dict[str, Handler] = {
     "CreateWalls": writing.create_walls,
     "DeleteElements": writing.delete_elements,
     "ModifyWalls": writing.modify_walls,
+    "ModifyZones": writing.modify_zones,
     "MoveElements": writing.move_elements,
     "SetPropertyValuesOfElements": writing.set_property_values,
 }

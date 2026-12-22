@@ -4,12 +4,19 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
+from cad_simulator.attributes import (
+    COMPOSITES,
+    OPENING_LAYER,
+    SLAB_LAYER,
+    WALL_LAYER,
+    ZONE_CATEGORIES,
+    ZONE_LAYER,
+    attribute_guid,
+)
 from cad_simulator.properties import PROPERTIES, named_guid
 
 FIRST_DOOR = "A1B2C3D4-0000-4000-8000-000000000001"
 STOREY_HEIGHT = 3.0
-WALL_LAYER, OPENING_LAYER, SLAB_LAYER, ZONE_LAYER = 1, 2, 3, 4
-LAYERS = {WALL_LAYER: "Wände", OPENING_LAYER: "Öffnungen", SLAB_LAYER: "Decken", ZONE_LAYER: "Räume"}
 IFC_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
 PROPERTY = {f"{one.group}/{one.name}": one.guid for one in PROPERTIES}
 
@@ -127,7 +134,7 @@ def _zone_details(name: str, number: str, outline: list[dict], level: float) -> 
     return {
         "name": name,
         "numberStr": number,
-        "categoryAttributeId": {"guid": named_guid("zone-category")},
+        "categoryAttributeId": {"guid": attribute_guid("ZoneCategory", ZONE_CATEGORIES[0])},
         "stampPosition": outline[0],
         "isManual": True,
         "polygonOutline": outline,
@@ -191,7 +198,10 @@ class Apartment:
             PROPERTY["Brandschutz/Feuerwiderstand"]: "REI 60" if thickness > 0.2 else "EI 30",
             PROPERTY["Material/Schichten"]: ("Putz", "Ziegel", "Putz"),
         }
+        outside = thickness > 0.2
+        values[PROPERTY["Kategorie/Position"]] = "Außen" if outside else "Innen"
         details = wall_details(moved, self.story.level, STOREY_HEIGHT - 0.25, thickness)
+        details["compositeId"] = {"guid": attribute_guid("Composite", COMPOSITES[2 if outside else 4])}
         return Element(
             self.guid("Wall", number), "Wall", self.label("W", number), self.story.index, WALL_LAYER, details, values
         )

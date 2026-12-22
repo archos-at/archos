@@ -1,6 +1,6 @@
 import time
 
-from cad_simulator import reading, viewing
+from cad_simulator import attributes, reading, viewing
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
@@ -16,6 +16,7 @@ TAPIR: dict[str, Handler] = {
     "GetArchicadLocation": lambda archicad, given: {
         "archicadLocation": f"C:\\Program Files\\GRAPHISOFT\\Archicad {archicad.version}\\Archicad.exe"
     },
+    "GetAttributesByType": attributes.attributes_by_type,
     "GetCurrentViewImage": viewing.view_image,
     "GetCurrentWindowType": viewing.current_window,
     "GetDetailsOfElements": reading.details_of_elements,

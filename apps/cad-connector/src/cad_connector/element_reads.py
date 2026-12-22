@@ -34,19 +34,6 @@ def as_elements(guids: Iterable[str]) -> list[dict]:
     return [{"elementId": {"guid": guid}} for guid in guids]
 
 
-async def read_overview(instance: Instance) -> dict:
-    summary = await instance.archicad.call("elements_get_model_summary", {"databases": FLOOR_PLAN})
-    stories = await instance.stories()
-    count, guids = await instance.read_selection()
-    rows = await read_rows(instance, guids)
-    return {
-        "projectName": instance.project.name,
-        "stories": [{"index": one.index, "name": one.name, "elevation": one.elevation} for one in stories],
-        "elementCounts": {one["elementType"]: one["count"] for one in summary["byType"]},
-        "selection": {"count": count, "rows": [one.model_dump(by_alias=True) for one in rows]},
-    }
-
-
 async def read_properties(instance: Instance, wanted: PropertiesInput) -> dict:
     found = (await instance.catalogue()).search(wanted.search)
     return {"properties": [one.described() for one in found[: wanted.limit]], "total": len(found)}
@@ -143,7 +130,7 @@ def _alternatives(condition: Condition, prop: Property) -> list[list[dict]]:
         raise CallFailed("invalid", f"{condition.property} is not a number, so {condition.operator} cannot compare it.")
     if condition.operator == "contains" and prop.is_numeric:
         raise CallFailed("invalid", f"{condition.property} is a number, so contains cannot search it.")
-    return [[_criterion(prop, OPERATORS[condition.operator], prop.criterion_text(condition.value))]]
+    return [[_criterion(prop, OPERATORS[condition.operator], prop.chosen_text(condition.operator, condition.value))]]
 
 
 def _criterion(prop: Property, operator: str, value: str | None = None) -> dict:

@@ -198,6 +198,26 @@ async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> 
     assert arguments[3] == {"description": "cannot do b"}
 
 
+async def test_a_described_variant_reaches_the_server(monkeypatch, sent) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    await workspace.run_call("describe-operation", {"name": "a", "variant": "preview"})
+
+    (request,) = sent
+    assert json.loads(request.data)["params"]["arguments"] == {"name": "a", "variant": "preview"}
+
+
+@pytest.mark.parametrize("wrapped", ["call_operation", "call-operation"])
+async def test_a_call_wrapped_in_a_call_runs_the_inner_operation(monkeypatch, sent, wrapped) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    await workspace.call_operation(wrapped, {"name": "a", "input": {"view": "overview"}})
+
+    (request,) = sent
+    params = json.loads(request.data)["params"]
+    assert params["name"] == "call-operation"
+    assert params["arguments"]["name"] == "a"
+    assert params["arguments"]["input"]["view"] == "overview"
+
+
 @pytest.mark.parametrize("headers", [{}, {"x-request-context": "h"}, {"x-request-context-sig": "s"}])
 async def test_without_a_full_envelope_nothing_is_sent(monkeypatch, sent, headers) -> None:
     bind(monkeypatch, headers)

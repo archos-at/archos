@@ -8,7 +8,16 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from cad_connector import change_run, command_reads, element_reads, model_image, model_publish, model_show, wire
+from cad_connector import (
+    change_run,
+    command_reads,
+    element_reads,
+    model_image,
+    model_overview,
+    model_publish,
+    model_show,
+    wire,
+)
 from cad_connector.instances import Instance, OpenInstances
 from cad_connector.wire import RESULT_BYTES, CallFailed
 
@@ -34,7 +43,7 @@ async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
-    "overview": (wire.OverviewInput, lambda at, _: element_reads.read_overview(at.instance)),
+    "overview": (wire.OverviewInput, lambda at, _: model_overview.read_overview(at.instance)),
     "elements": (wire.ElementsInput, lambda at, wanted: element_reads.read_elements(at.instance, wanted)),
     "properties": (wire.PropertiesInput, lambda at, wanted: element_reads.read_properties(at.instance, wanted)),
     "commands": (wire.CommandsInput, lambda at, wanted: command_reads.list_commands(at.instance, wanted)),

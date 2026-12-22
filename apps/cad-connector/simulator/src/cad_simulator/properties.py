@@ -2,7 +2,8 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
-from uuid import NAMESPACE_URL, uuid5
+
+from cad_simulator.attributes import LAYERS, NAME_OF, named_guid
 
 if TYPE_CHECKING:
     from cad_simulator.building import Element
@@ -12,10 +13,6 @@ NOT_AVAILABLE = object()
 MEASURES = {"length": "Length", "area": "Area", "volume": "Volume", "angle": "Angle"}
 PLAIN_TYPES = {"integer": "Integer", "string": "String", "boolean": "Boolean"}
 NUMERIC = {"number", "integer", *MEASURES}
-
-
-def named_guid(name: str) -> str:
-    return str(uuid5(NAMESPACE_URL, f"cad-simulator/{name}")).upper()
 
 
 @dataclass(frozen=True)
@@ -49,6 +46,19 @@ class Property:
         return self.derive is None and self.guid not in element.values
 
 
+def _attribute_name(field_name: str) -> Callable[["Element"], str]:
+    def read(element: "Element") -> str:
+        return NAME_OF.get(element.details.get(field_name, {}).get("guid"), "")
+
+    return read
+
+
+def _layer_name(element: "Element") -> str:
+    return LAYERS[element.layer]
+
+
+POSITIONS = ("Außen", "Innen", "Nicht definiert")
+RENOVATION_STATES = ("Nicht definiert", "Bestand", "Abbruch", "Neubau")
 OPENINGS = ("Door", "Window")
 ESCAPE_ROUTES = ("kein Fluchtweg", "erster Fluchtweg", "zweiter Fluchtweg")
 FEATURES = ("Türschließer", "Panikbeschlag", "Obertürschließer", "Glasausschnitt")
@@ -106,7 +116,6 @@ PROPERTIES = (
         "string",
         built_in="Zone_ZoneName",
         applies_to=("Zone",),
-        editable=False,
         derive=lambda one: one.details["name"],
     ),
     Property(
@@ -115,8 +124,43 @@ PROPERTIES = (
         "string",
         built_in="Zone_ZoneNumber",
         applies_to=("Zone",),
-        editable=False,
         derive=lambda one: one.details["numberStr"],
+    ),
+    Property(
+        "Zone",
+        "Raumkategorie",
+        "string",
+        built_in="Zone_ZoneCategoryCode",
+        applies_to=("Zone",),
+        editable=False,
+        derive=_attribute_name("categoryAttributeId"),
+    ),
+    Property(
+        "Konstruktion",
+        "Mehrschichtiger Aufbau",
+        "string",
+        built_in="Construction_CompositeName",
+        applies_to=("Wall", "Slab"),
+        editable=False,
+        derive=_attribute_name("compositeId"),
+    ),
+    Property("Darstellung", "Ebene", "string", built_in="ModelView_LayerName", editable=False, derive=_layer_name),
+    Property(
+        "Kategorie",
+        "Position",
+        "singleEnum",
+        built_in="Category_Position",
+        applies_to=("Wall", "Slab", "Door", "Window"),
+        options=POSITIONS,
+        default="Nicht definiert",
+    ),
+    Property(
+        "Kategorie",
+        "Umbaustatus",
+        "singleEnum",
+        built_in="Category_RenovationStatus",
+        options=RENOVATION_STATES,
+        default="Neubau",
     ),
     Property("Brandschutz", "Feuerwiderstand", "string", applies_to=("Door", "Window", "Wall", "Slab")),
     Property("Brandschutz", "Rauchdicht", "boolean", applies_to=OPENINGS, default=False),

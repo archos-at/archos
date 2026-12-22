@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 from cad_connector.wire import RESULT_BYTES
+from cad_simulator.attributes import COMPOSITES, ZONE_CATEGORIES
 from cad_simulator.building import FIRST_DOOR, PROPERTY
 
 pytestmark = pytest.mark.e2e
@@ -92,10 +93,34 @@ def test_properties_are_searched(shared_office):
     assert len(found["properties"][0]["options"]) > 1
 
 
-def test_commands_are_listed_without_the_refused(shared_office):
+def test_the_words_of_an_option_find_its_property(shared_office):
+    first = shared_office.workspace.result("properties", {"search": "Außen"})["properties"][0]
+    assert (first["key"], first["label"]) == ("Category_Position", "Kategorie/Position")
+    assert first["options"] == ["Außen", "Innen", "Nicht definiert"]
+
+
+def test_an_overview_names_what_a_change_can_choose_from(shared_office):
+    found = shared_office.workspace.result("overview")
+    assert set(found["composites"]) == set(COMPOSITES)
+    assert set(found["zoneCategories"]) == set(ZONE_CATEGORIES)
+    on_layers = {one["name"]: one["elements"] for one in found["layers"]}
+    assert on_layers["Räume"] == found["elementCounts"]["Zone"]
+    assert found["choices"]["Category_Position"] == ["Außen", "Innen", "Nicht definiert"]
+    assert "Abbruch" in found["choices"]["Category_RenovationStatus"]
+
+
+def test_commands_are_listed_with_a_short_word_on_each(shared_office):
     found = shared_office.workspace.result("commands", {"keywords": ["stairs"]})["commands"]
-    assert {one["access"] for one in found} <= {"read", "change"}
-    assert all(one["description"] for one in found) and found
+    offered = [one for one in found if one["access"] != "refused"]
+    assert {one["access"] for one in offered} <= {"read", "change"}
+    assert offered and all(one["description"] for one in found)
+
+
+def test_a_refused_command_is_listed_with_its_reason(shared_office):
+    found = shared_office.workspace.result("commands", {"keywords": ["create label"]})["commands"]
+    label = next(one for one in found if one["name"] == "elements_create_labels")
+    assert label["access"] == "refused"
+    assert "is refused: it changes the project outside the batch" in label["description"]
 
 
 def test_a_command_shows_the_schema_of_one_step(shared_office):
@@ -168,6 +193,12 @@ def test_publishing_sends_the_ifc_and_keeps_no_file(shared_office):
         ("elements", {"where": [{"property": "Breite", "operator": "lt", "value": 1}]}, "invalid", "Breite"),
         ("elements", {"where": [{**NARROW, "operator": "less"}]}, "invalid", "where.0.operator"),
         ("elements", {"where": [{"property": FIRE, "operator": "lt", "value": 1}]}, "invalid", "not a number"),
+        (
+            "elements",
+            {"where": [{"property": "Category_Position", "operator": "eq", "value": "Exterior"}]},
+            "invalid",
+            "Außen, Innen, Nicht definiert",
+        ),
         ("elements", {"limit": 501}, "invalid", "limit"),
         ("elements", {"kolumns": []}, "invalid", "kolumns"),
         ("fly", {}, "invalid", "fly"),

@@ -14,6 +14,7 @@ VALUES = {"Integer": "integer", "Real": "number", "String": "string", "Boolean":
 CHOICES = {"SingleChoiceEnumeration": "singleEnum", "MultipleChoiceEnumeration": "multiEnum"}
 NUMERIC = frozenset({"number", "integer", *UNITS})
 NEAR_MATCHES = 5
+IS_AN_OPTION, IN_THE_NAME, IN_AN_OPTION, NOT_FOUND = range(4)
 TRUE_FALSE = {"true": True, "false": False}
 
 
@@ -43,7 +44,8 @@ class Property:
         return {"key": self.key, "type": self.type, "unit": UNITS.get(self.base_type), "editable": self.editable}
 
     def described(self) -> dict:
-        return self.column() | {"options": list(self.options) if self.options is not None else None}
+        options = list(self.options) if self.options is not None else None
+        return self.column() | {"label": self.label, "options": options}
 
     def shown(self, item: Mapping[str, Any]) -> Any:
         value = item.get("propertyValue", {})
@@ -60,6 +62,16 @@ class Property:
     def _option(self, identifier: Mapping[str, str]) -> str:
         text = identifier.get("displayValue") or identifier.get("nonLocalizedValue", "")
         return (self.option_names or {}).get(text, text)
+
+    def chosen_text(self, operator: str, value: Any) -> str:
+        if self.options is None:
+            return self.criterion_text(value)
+        if operator == "contains":
+            if any(folded(_plain(value)) in folded(one) for one in self.options):
+                return _plain(value)
+            raise self._no_such_option(value)
+        parts = _plain(value).split(";") if self.type == "multiEnum" else [_plain(value)]
+        return "; ".join(self._known_option(one.strip()) for one in parts)
 
     def criterion_text(self, value: Any) -> str:
         if self.type == "angle":
@@ -94,9 +106,15 @@ class Property:
         return texts
 
     def _known_option(self, value: str) -> str:
-        if self.options is not None and value not in self.options:
-            raise CallFailed("invalid", f"{self.key} takes one of: {', '.join(self.options)}.")
-        return value
+        if self.options is None or value in self.options:
+            return value
+        alike = [one for one in self.options if folded(one) == folded(value)]
+        if len(alike) != 1:
+            raise self._no_such_option(value)
+        return alike[0]
+
+    def _no_such_option(self, value: Any) -> CallFailed:
+        return CallFailed("invalid", f"{self.key} has no option {value}. It takes one of: {', '.join(self.options)}.")
 
     def as_tapir_text(self, value: Any) -> str:
         if isinstance(value, list):
@@ -145,6 +163,17 @@ def folded(text: str) -> str:
     return "".join(one for one in decomposed if not unicodedata.combining(one))
 
 
+def _closeness(prop: Property, wanted: str) -> int:
+    options = [folded(one) for one in prop.options or ()]
+    if wanted and wanted in options:
+        return IS_AN_OPTION
+    name, words = folded(f"{prop.key} {prop.label}"), wanted.split()
+    if all(word in name for word in words):
+        return IN_THE_NAME
+    everything = " ".join([name, *options])
+    return IN_AN_OPTION if all(word in everything for word in words) else NOT_FOUND
+
+
 @dataclass(frozen=True)
 class PropertyCatalogue:
     by_key: Mapping[str, Property]
@@ -162,8 +191,9 @@ class PropertyCatalogue:
         return CallFailed("invalid", f"There is no property {key} in this project.{hint}")
 
     def search(self, text: str) -> list[Property]:
-        words = folded(text).split()
-        return [one for one in self.by_key.values() if all(word in folded(f"{one.key} {one.label}") for word in words)]
+        wanted = folded(text).strip()
+        ranked = [(_closeness(one, wanted), one) for one in self.by_key.values()]
+        return [one for rank, one in sorted(ranked, key=lambda found: found[0]) if rank < NOT_FOUND]
 
 
 async def read_catalogue(archicad: ArchicadPort) -> PropertyCatalogue:

@@ -3,7 +3,8 @@ from collections.abc import Callable, Iterable
 
 from cad_simulator import properties
 from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError
-from cad_simulator.building import LAYERS, STORIES, Element
+from cad_simulator.attributes import LAYERS
+from cad_simulator.building import STORIES, Element
 from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property, named_guid
 
 BY_GUID = {one.guid: one for one in PROPERTIES}

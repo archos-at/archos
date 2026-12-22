@@ -8,7 +8,9 @@ from cad_simulator.reading import element_ids, given_guids, property_for
 
 SUCCESS = {"success": True}
 READ_ONLY = -2130312312
-WALL_FIELDS = ("begCoordinate", "endCoordinate", "height", "bottomOffset", "offset")
+WALL_FIELDS = ("begCoordinate", "endCoordinate", "height", "bottomOffset", "offset", "compositeId")
+ZONE_FIELDS = ("name", "numberStr", "categoryAttributeId", "height")
+IN_THE_DETAILS = {"Zone_ZoneName": "name", "Zone_ZoneNumber": "numberStr"}
 
 
 def _attempt(change, archicad: Archicad, given: dict) -> dict:
@@ -40,6 +42,9 @@ def _set_value(archicad: Archicad, given: dict) -> dict:
         value = properties.parse_text(prop, given["propertyValue"]["value"])
     except ValueError as error:
         raise CommandError(f"Failed to set property value for element: {error}") from error
+    if prop.built_in in IN_THE_DETAILS:
+        archicad.put(element.with_details(**{IN_THE_DETAILS[prop.built_in]: value}))
+        return SUCCESS
     is_name = prop.built_in == "General_ElementID"
     archicad.put(_renamed(element, value) if is_name else element.with_value(prop.guid, value))
     return SUCCESS
@@ -159,4 +164,19 @@ def _modify_wall(archicad: Archicad, given: dict) -> dict:
     if "thickness" in given:
         changes |= {"begThickness": given["thickness"], "endThickness": given["thickness"]}
     archicad.put(element.with_details(**changes))
+    return SUCCESS
+
+
+def modify_zones(archicad: Archicad, given: dict) -> dict:
+    before = archicad.elements
+    results = [_attempt(_modify_zone, archicad, one) for one in given["zonesWithDetails"]]
+    archicad.undoable("Modify Zones", before)
+    return {"executionResults": results}
+
+
+def _modify_zone(archicad: Archicad, given: dict) -> dict:
+    element = archicad.element(given["elementId"]["guid"])
+    if element.kind != "Zone":
+        raise CommandError("The element is not a zone.")
+    archicad.put(element.with_details(**{name: given[name] for name in ZONE_FIELDS if name in given}))
     return SUCCESS
