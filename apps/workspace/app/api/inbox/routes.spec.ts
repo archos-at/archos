@@ -26,6 +26,7 @@ vi.mock('@/lib/inbox/service', () => ({
   listInbox: vi.fn(async () => ({ items: [], pending: 2, counts: { requests: 1, news: 0, unread: 2 }, hasMore: true, nextCursor: 'next' })),
   markRead: vi.fn(async () => RESULT),
   markAllRead: vi.fn(async () => RESULT),
+  markNewsRead: vi.fn(async () => RESULT),
   markAnchorItemsReadFor: vi.fn(async () => RESULT),
   markMarksSetReadFor: vi.fn(async () => RESULT),
   markRevisionReadFor: vi.fn(async () => RESULT),
@@ -43,6 +44,7 @@ import {
   markAllRead,
   markAnchorItemsReadFor,
   markMarksSetReadFor,
+  markNewsRead,
   markRead,
   markRevisionReadFor,
   unarchiveAll,
@@ -100,6 +102,16 @@ describe('POST /api/inbox/read', () => {
     expect(markRevisionReadFor).not.toHaveBeenCalled()
     expect(markAnchorItemsReadFor).not.toHaveBeenCalled()
     expect(markAllRead).not.toHaveBeenCalled()
+  })
+
+  it('reads all the news on its own word, and not together with everything', async () => {
+    const send = (body: unknown) =>
+      serve(INBOX_READ_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const upTo = '2026-12-22T08:00:00.123Z'
+    expect((await send({ news: true, upTo })).status).toBe(200)
+    expect(markNewsRead).toHaveBeenCalledExactlyOnceWith(expect.anything(), upTo)
+    expect((await send({ news: true })).status).toBe(400)
+    expect((await send({ news: true, upTo, all: true })).status).toBe(400)
   })
 
   it('reads a document’s rows about a new Fassung when that Fassung is opened', async () => {

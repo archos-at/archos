@@ -64,6 +64,7 @@ export interface InboxClient {
   summary(): Promise<InboxSummaryResponse>
   markRead(itemIds: readonly string[]): Promise<InboxMutationResult>
   markAllRead(): Promise<InboxMutationResult>
+  markNewsRead(upTo: string): Promise<InboxMutationResult>
   markMarkRead(mark: MarkRef): Promise<InboxMutationResult>
   markMarksSetRead(documentId: string): Promise<InboxMutationResult>
   markRevisionRead(documentId: string): Promise<InboxMutationResult>
@@ -105,6 +106,7 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
     summary: () => call(`${BASE}/summary`, undefined, summarySchema),
     markRead: (itemIds) => call(INBOX_READ_PATH, post({ itemIds }), mutationResultSchema),
     markAllRead: () => call(INBOX_READ_PATH, post({ all: true }), mutationResultSchema),
+    markNewsRead: (upTo) => call(INBOX_READ_PATH, post({ news: true, upTo }), mutationResultSchema),
     markMarkRead: ({ documentId, annotationId }) =>
       call(
         INBOX_READ_PATH,

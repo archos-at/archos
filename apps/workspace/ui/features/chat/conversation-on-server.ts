@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react'
 const notOnServer = new Set<string>()
 const mintedHere = new Set<string>()
 const confirmedAt = new Map<string, number>()
+const seenOnServer = new Set<string>()
 const listeners = new Set<() => void>()
 
 function emit(): void {
@@ -26,6 +27,7 @@ export function markConversationMinted(conversationId: string): void {
 }
 
 export function markConversationOnServer(conversationId: string): void {
+  seenOnServer.add(conversationId)
   if (!notOnServer.delete(conversationId)) return
   confirmedAt.set(conversationId, Date.now())
   emit()
@@ -34,6 +36,10 @@ export function markConversationOnServer(conversationId: string): void {
 /** This tab opened it, so until a message is sent the server holds nothing this tab lacks. */
 export function wasMintedHere(conversationId: string): boolean {
   return mintedHere.has(conversationId)
+}
+
+export function isConfirmedOnServer(conversationId: string): boolean {
+  return seenOnServer.has(conversationId)
 }
 
 export function wasOnServerBefore(conversationId: string, time: number): boolean {
@@ -69,6 +75,7 @@ export function useConversationOnServer(conversationId: string | null | undefine
 
 export function resetConversationsOnServer(): void {
   confirmedAt.clear()
+  seenOnServer.clear()
   if (notOnServer.size === 0) return
   notOnServer.clear()
   emit()

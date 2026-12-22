@@ -3,7 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Archive } from 'lucide-react'
+import { Archive, MailOpen } from 'lucide-react'
 import { toast } from 'sonner'
 import { BackControl } from '@/components/shell/back-link'
 import { Button } from '@/components/ui/button'
@@ -242,6 +242,12 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          {tab === 'news' && unread > 0 && (
+            <Button variant="ghost" size="sm" className="text-muted-foreground shrink-0" disabled={list.mutating} onClick={() => void list.markNewsRead()} data-testid="inbox-news-mark-read">
+              <MailOpen aria-hidden />
+              {t('inbox.markNewsRead')}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

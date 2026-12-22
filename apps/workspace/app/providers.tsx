@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { AuthKitProvider } from '@workos-inc/authkit-nextjs/components'
+import { SessionStanding } from '@/adapters/auth'
 import { MotionConfig } from 'motion/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/sonner'
@@ -10,6 +11,7 @@ import { pageHoldsTypedText } from '@/shared/session/typed-text'
 import { AppConfigProvider, type AppConfig, useAppConfig } from '@/shared/context'
 import { useLayoutStore } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
+import { useUnsavedChats } from '@/features/chat/hooks/use-unsaved-chats'
 import type { ThemeMode } from '@/features/layout'
 import { I18nProvider, useLocale, type Locale } from '@/i18n'
 import { THEME_COLOR } from './theme-boot'
@@ -199,6 +201,7 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
     <AppConfigProvider config={config}>
       <I18nProvider initialLocale={locale}>
         <AuthKitProvider onSessionExpired={reloadIntoSignIn}>
+          <SessionStanding>
           {/* reducedMotion="user" disables transform/layout animations for users
               with prefers-reduced-motion, app-wide. */}
           <MotionConfig reducedMotion="user">
@@ -211,6 +214,7 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
             <Toaster />
             <SignedOutDialog />
           </MotionConfig>
+          </SessionStanding>
         </AuthKitProvider>
       </I18nProvider>
     </AppConfigProvider>
@@ -219,5 +223,6 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
 
 const ConversationsHydrator = ({ children }: { children: ReactNode }): ReactNode => {
   useConversationsInit()
+  useUnsavedChats()
   return <>{children}</>
 }

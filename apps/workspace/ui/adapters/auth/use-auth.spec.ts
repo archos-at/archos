@@ -2,6 +2,9 @@ import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useAuth } from './use-auth'
 
+const absence = { current: null as null | 'signed-out' }
+vi.mock('./session-standing', () => ({ useSessionAbsence: () => absence.current }))
+
 const session = { user: null as null | { id: string; firstName: string; lastName: string; email: string }, loading: false }
 const token = { accessToken: undefined as string | undefined, loading: false, error: null as null | Error }
 
@@ -20,6 +23,7 @@ const anna = { id: 'u-1', firstName: 'Anna', lastName: 'Berger', email: 'anna@ex
 describe('useAuth', () => {
   beforeEach(() => {
     config.authRequired = true
+    absence.current = null
     session.user = null
     session.loading = false
     Object.assign(token, { accessToken: undefined, loading: false, error: null })
@@ -39,14 +43,15 @@ describe('useAuth', () => {
     expect(result.current).toMatchObject({ isAuthenticated: true, isLoading: false })
   })
 
-  test('a token that failed settles the load without a sign-in', () => {
+  test('a token that failed is not yet a sign-out: the load stays open until the server has said who is signed in', () => {
     session.user = anna
     token.error = new Error('refresh failed')
     const { result } = renderHook(() => useAuth())
-    expect(result.current).toMatchObject({ isAuthenticated: false, isLoading: false, error: 'refresh failed' })
+    expect(result.current).toMatchObject({ isAuthenticated: false, isLoading: true, error: 'refresh failed' })
   })
 
-  test('a visitor with no session, once both loads are done, is signed out and settled, so the sign-in prompt shows', () => {
+  test('a visitor the server knows to be signed out is settled, so the sign-in prompt shows', () => {
+    absence.current = 'signed-out'
     const { result } = renderHook(() => useAuth())
     expect(result.current).toMatchObject({ isAuthenticated: false, isLoading: false, user: null })
   })

@@ -78,6 +78,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     loadMoreFailed: false,
     loadMore: vi.fn(),
     markRead: vi.fn(async () => {}),
+    markNewsRead: vi.fn(async () => {}),
     markUnread: vi.fn(async () => {}),
     archiveAll: vi.fn(async () => '2026-11-24T10:00:00.000Z'),
     unarchiveAll: vi.fn(async () => true),
@@ -177,6 +178,17 @@ describe('InboxWorkspace', () => {
     await userEvent.click(screen.getByTestId('inbox-opened-archive'))
     expect(ids()).toHaveLength(1)
     expect(screen.queryByTestId('inbox-tab-count-news')).toBeNull()
+  })
+
+  test('reads all the news with one press, which is there only while some is unread', async () => {
+    page.search = 'tab=news'
+    const list = serve('news', [news, seen], { counts: { requests: 0, news: 90, unread: 70 } })
+    const view = render(<InboxWorkspace />)
+    await userEvent.click(screen.getByTestId('inbox-news-mark-read'))
+    expect(list.markNewsRead).toHaveBeenCalledTimes(1)
+    serve('news', [seen], { counts: { requests: 0, news: 90, unread: 0 } })
+    view.rerender(<InboxWorkspace />)
+    expect(screen.queryByTestId('inbox-news-mark-read')).toBeNull()
   })
 
   describe('where one pane fits', () => {

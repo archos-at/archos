@@ -85,6 +85,11 @@ export const search = {
     ask: 'Did you mean “{text}”?',
     search: 'Search for “{text}”',
   },
+  near: {
+    named: 'Among equally good matches, “{project}” comes first.',
+    unnamed: 'Among equally good matches, the project you came from comes first.',
+    off: 'Don’t prefer it',
+  },
   older: {
     hidden: 'Older revisions match too and are hidden.',
     onlyOlder: 'Only an older revision that has been replaced matches.',

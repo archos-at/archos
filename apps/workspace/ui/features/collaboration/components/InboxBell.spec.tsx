@@ -68,6 +68,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     loadMoreFailed: false,
     loadMore: vi.fn(),
     markRead: vi.fn(async () => {}),
+    markNewsRead: vi.fn(async () => {}),
     markUnread: vi.fn(async () => {}),
     archiveAll: vi.fn(async () => null),
     unarchiveAll: vi.fn(async () => true),

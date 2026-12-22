@@ -234,7 +234,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     [remember, response, opening, onOpenChange, router],
   )
   const onlyOlder = firstHit === null && Object.values(search.response?.sections ?? {}).some((section) => section.olderHidden)
-  const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder)
+  const allHref = searchPageHref(words, null, asked.kinds ?? null, onlyOlder, projectId)
   const awaitingAnswer = words !== '' && !search.failed && (search.loading || search.answered !== words)
   const [heldEnter, setHeldEnter] = React.useState<string | null>(null)
   React.useEffect(() => {

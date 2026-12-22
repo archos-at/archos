@@ -11,6 +11,10 @@
   pointer-events: auto;
 }
 
+[data-sonner-toast] {
+  pointer-events: auto;
+}
+
 body[style*='pointer-events: none']::after {
   content: '';
   position: fixed;
