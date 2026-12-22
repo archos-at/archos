@@ -242,7 +242,7 @@ export function ReviewPageLayer({
     if (tool === 'point' && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= POINT_SLOP) {
       setDrag(null)
       sendDraft(null)
-      withoutMouseEventsAfterTap(event.currentTarget)
+      if (event.pointerType === 'touch') withoutMouseEventsAfterTap(event.currentTarget)
       review.setDraft({ page, shape: 'point', x: start.x, y: start.y, w: null, h: null })
       backToNavigate(event.pointerType)
       return

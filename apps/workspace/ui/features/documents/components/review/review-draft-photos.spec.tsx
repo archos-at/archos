@@ -1,11 +1,15 @@
 import { act } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { toast } from 'sonner'
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { Toaster } from '@/components/ui/sonner'
+import { setPageOwner } from '@/shared/session/page-owner'
+import * as session from '@/shared/session/who-is-signed-in'
+import type { WhoIsSignedIn } from '@/shared/session/who-is-signed-in'
+import { draftsLeftOpen } from '../../lib/drafts-left-open'
 import { useChatStore } from '@/features/chat/store'
 import { captureSurface, Harness, scriptedRoom, serve, view } from './review.fixtures'
 
@@ -205,5 +209,71 @@ describe('a new point with its photos', () => {
     expect(photosIn(moved)).toHaveLength(1)
     await userEvent.click(within(moved).getByTestId('review-draft-add'))
     await waitFor(() => expect(posted[0]).toMatchObject({ x: 0.5, photoIds: ['photo-1'] }))
+  })
+
+  describe('when the document is left while the point is being set', () => {
+    async function leaveWhileSending() {
+      const answer = Promise.withResolvers<Response>()
+      server.use(http.post('/api/documents/:id/annotations', () => answer.promise, { once: true }))
+      const { unmount } = open()
+      await screen.findByTestId('review-empty')
+      const draft = await pointAt()
+      await userEvent.type(within(draft).getByTestId('review-draft-body'), 'Geländer fehlt')
+      pick(draft, jpeg())
+      await ready(draft, 1)
+      await userEvent.click(within(draft).getByTestId('review-draft-add'))
+      unmount()
+      open()
+      await screen.findByTestId('review-empty')
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+      expect(screen.queryByTestId('review-draft')).toBeNull()
+      return answer
+    }
+
+    it('is gone once the point is set, so that nobody sets it twice', async () => {
+      const answer = await leaveWhileSending()
+      await act(async () => answer.resolve(HttpResponse.json({ annotation: view({ id: 'new' }) }, { status: 201 })))
+      await waitFor(() => expect(draftsLeftOpen.size).toBe(0))
+      expect(screen.queryByTestId('review-draft')).toBeNull()
+      expect(deleted).toEqual([])
+    })
+
+    it('stands there again with words and photos when setting it failed', async () => {
+      const answer = await leaveWhileSending()
+      await act(async () => answer.resolve(HttpResponse.error()))
+      const back = await screen.findByTestId('review-draft')
+      expect(within(back).getByTestId('review-draft-body')).toHaveValue('Geländer fehlt')
+      await ready(back, 1)
+      await userEvent.click(within(back).getByTestId('review-draft-add'))
+      await waitFor(() => expect(posted[0]?.photoIds).toEqual(['photo-1']))
+    })
+  })
+
+  describe('when the document is opened again by whoever is signed in then', () => {
+    const anna = { userId: 'user_anna', organizationId: 'org_1' }
+    afterEach(() => setPageOwner(null))
+
+    async function reopenedBy(now: WhoIsSignedIn) {
+      setPageOwner(anna)
+      vi.spyOn(session, 'whoIsSignedIn').mockResolvedValue(now)
+      const { unmount } = open()
+      await screen.findByTestId('review-empty')
+      const draft = await pointAt()
+      await userEvent.type(within(draft).getByTestId('review-draft-body'), 'Geländer fehlt')
+      unmount()
+      open()
+      await screen.findByTestId('review-empty')
+    }
+
+    it('gives the draft back to the person who wrote it', async () => {
+      await reopenedBy(anna)
+      expect(await screen.findByTestId('review-draft-body')).toHaveValue('Geländer fehlt')
+    })
+
+    it('drops it for anybody else', async () => {
+      await reopenedBy({ userId: 'user_bert', organizationId: 'org_1' })
+      await waitFor(() => expect(draftsLeftOpen.size).toBe(0))
+      expect(screen.queryByTestId('review-draft')).toBeNull()
+    })
   })
 })

@@ -43,6 +43,20 @@ describe('marking on a touch screen', () => {
     expect(lifted.defaultPrevented).toBe(true)
   })
 
+  it('leaves a later tap alone when the point was set with a mouse or a pen', async () => {
+    serve([])
+    render(<Harness transport={scriptedRoom().transport} />)
+    await screen.findByTestId('review-empty')
+    for (const pointerType of ['mouse', 'pen']) {
+      await userEvent.click(screen.getByRole('button', { name: 'point tool' }))
+      const capture = captureSurface()
+      press(capture, 1, [80, 120], [80, 120], pointerType)
+      const lifted = new Event('touchend', { bubbles: true, cancelable: true })
+      capture.dispatchEvent(lifted)
+      expect(lifted.defaultPrevented).toBe(false)
+    }
+  })
+
   it('takes a drag with „Anmerkung" in hand for a frame, as a touch screen sets one (decision 8)', async () => {
     serve([])
     render(<Harness transport={scriptedRoom().transport} />)

@@ -103,7 +103,7 @@ export function useDocumentReview(
   const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, canMention, setAttempt, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
   useEffect(() => {
-    if (load === 'ready' && canAnnotate && !selectedId) comeBack()
+    if (load === 'ready' && canAnnotate && !selectedId) return comeBack()
   }, [load, canAnnotate, selectedId, comeBack])
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })

@@ -5,8 +5,10 @@ import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DraftMention } from '@/lib/mentions/mention-text'
+import { isSamePerson, pageOwner } from '@/shared/session/page-owner'
+import { whoIsSignedIn } from '@/shared/session/who-is-signed-in'
 import { reviewToast } from '../components/review/review-toaster'
-import { draftsLeftOpen, type DraftPutAway } from '../lib/drafts-left-open'
+import { draftsLeftOpen, type DraftLeftOpen, type DraftPutAway } from '../lib/drafts-left-open'
 import type { ReviewDraft } from '../lib/review-types'
 import { useAnnotationPhotos, type AnnotationPhotos } from './use-annotation-photos'
 
@@ -35,7 +37,7 @@ export function useDraftWork(documentId: string) {
   const t = useTranslations(filesCopy)
   const [draft, show] = useState<ReviewDraft | null>(null)
   const [turn, setTurn] = useState(0)
-  const open = useRef<{ draft: ReviewDraft | null; text: DraftText | null; sending: boolean }>({ draft: null, text: null, sending: false })
+  const open = useRef<{ draft: ReviewDraft | null; text: DraftText | null; sending: Promise<boolean> | null }>({ draft: null, text: null, sending: null })
   const undo = useRef<{ away: DraftPutAway; toastId: string | number } | null>(null)
   const photosNow = useRef<AnnotationPhotos | null>(null)
 
@@ -47,10 +49,23 @@ export function useDraftWork(documentId: string) {
 
   const lift = useCallback((): DraftPutAway | null => {
     const { draft: current, text } = open.current
-    open.current = { draft: null, text: null, sending: false }
+    open.current = { draft: null, text: null, sending: null }
     const photos = photosNow.current?.putAway() ?? []
     return current && (photos.length > 0 || wordsOf(current, text)) ? { draft: current, text, photos } : null
   }, [])
+
+  const leave = useCallback(
+    (left: DraftLeftOpen) => {
+      draftsLeftOpen.set(documentId, left)
+      void left.sending?.then((written) => {
+        left.sending = null
+        if (!written || draftsLeftOpen.get(documentId) !== left) return
+        draftsLeftOpen.delete(documentId)
+        photosNow.current?.letGo(left.photos)
+      })
+    },
+    [documentId]
+  )
 
   useEffect(
     () => () => {
@@ -59,11 +74,12 @@ export function useDraftWork(documentId: string) {
         endUndo(last.away)
         toast.dismiss(last.toastId)
       }
+      const { sending } = open.current
       const left = lift()
-      if (left && !left.draft.answer) draftsLeftOpen.set(documentId, left)
+      if (left && !left.draft.answer) leave({ ...left, owner: pageOwner(), sending })
       else if (left) photosNow.current?.letGo(left.photos)
     },
-    [documentId, endUndo, lift]
+    [endUndo, leave, lift]
   )
 
   const photos = useAnnotationPhotos(documentId)
@@ -72,7 +88,7 @@ export function useDraftWork(documentId: string) {
   }, [photos])
 
   const putBack = useCallback((away: DraftPutAway) => {
-    open.current = { draft: away.draft, text: away.text, sending: false }
+    open.current = { draft: away.draft, text: away.text, sending: null }
     photosNow.current?.takeBack(away.photos)
     setTurn((current) => current + 1)
     show(away.draft)
@@ -122,23 +138,22 @@ export function useDraftWork(documentId: string) {
   }, [setDraft])
 
   const sent = useCallback(() => {
-    open.current = { draft: null, text: null, sending: false }
+    open.current = { draft: null, text: null, sending: null }
     show(null)
   }, [])
 
-  const sendDraft = useCallback(
-    async <T,>(write: () => Promise<T>): Promise<T> => {
-      open.current.sending = true
-      try {
-        const written = await write()
-        draftsLeftOpen.delete(documentId)
-        return written
-      } finally {
-        open.current.sending = false
-      }
-    },
-    [documentId]
-  )
+  const sendDraft = useCallback(async <T,>(write: () => Promise<T>): Promise<T> => {
+    const writing = write()
+    open.current.sending = writing.then(
+      () => true,
+      () => false
+    )
+    try {
+      return await writing
+    } finally {
+      open.current.sending = null
+    }
+  }, [])
 
   /** The draft's words went to the agent as a question; photos cannot go along and stay to be brought back. */
   const askedWith = useCallback(
@@ -151,9 +166,20 @@ export function useDraftWork(documentId: string) {
 
   const comeBack = useCallback(() => {
     const left = draftsLeftOpen.get(documentId)
-    if (!left || open.current.draft) return
-    draftsLeftOpen.delete(documentId)
-    putBack(left)
+    if (!left) return
+    let cancelled = false
+    const bringHome = async (): Promise<void> => {
+      await left.sending
+      const now = left.owner ? await whoIsSignedIn() : null
+      if (cancelled || now === 'unknown' || draftsLeftOpen.get(documentId) !== left || open.current.draft) return
+      draftsLeftOpen.delete(documentId)
+      if (now === null || (left.owner && isSamePerson(now, left.owner))) putBack(left)
+      else photosNow.current?.letGo(left.photos)
+    }
+    void bringHome()
+    return () => {
+      cancelled = true
+    }
   }, [documentId, putBack])
 
   const text = useCallback(() => open.current.text, [])
