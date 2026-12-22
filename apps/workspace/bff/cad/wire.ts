@@ -102,8 +102,8 @@ export type CadResult = z.infer<typeof cadResultSchema>
 
 const column = z.string().trim().min(1).max(200)
 const EVERY_MODEL_HAS =
-  'Properties every model has: General_ElementID (the number of an element), Construction_CompositeName, General_Thickness, ModelView_LayerName, ' +
-  'Category_Position (outside or inside), Category_RenovationStatus, Zone_ZoneName, Zone_ZoneNumber, Zone_ZoneCategoryName (the usage of a room); others by `view: properties`.'
+  'Properties every model has: General_ElementID (the ID, such as T-201), Construction_CompositeName, General_Thickness, ModelView_LayerName, ' +
+  'Category_Position (outside or inside), Category_RenovationStatus, Zone_ZoneName, Zone_ZoneNumber, Zone_ZoneCategoryName (the usage of a room). Offices add their own, such as a door number or a fire rating: `view: properties` finds them.'
 const rowsPage = {
   limit: z.number().int().min(1).max(CAD_LIMITS.rows).default(100).describe(`Rows to return, at most ${CAD_LIMITS.rows}.`),
   offset: z.number().int().min(0).default(0).describe('Rows to skip, for the next page.'),
@@ -246,7 +246,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(cadNumberingSchema)
     .max(20)
     .default([])
-    .describe('Numbers elements in one line instead of one `properties` entry each: which ones, the first number and where the walk starts.'),
+    .describe('Numbers every element that matches in one line, shaft and parapet walls as well: which ones, the first number and where the walk starts.'),
   reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
   leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person excluded or might expect and is not in the change, with the reason. Matches of `sets` and `numbering` named here by guid stay as they are.'),
   replaces: z
