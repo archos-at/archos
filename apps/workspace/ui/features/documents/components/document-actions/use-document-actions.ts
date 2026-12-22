@@ -1,5 +1,6 @@
 'use client'
 
+import { shelfRefusalOf } from '../../lib/move-refusal'
 import { undoAction } from '../../lib/last-undo'
 import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
@@ -312,8 +313,13 @@ export function useDocumentActions({
           const back = await changeDocuments(`/api/documents/${document.id}/folder`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: movePatchBody(from),
+            body: movePatchBody(from, undefined, folderId),
           }).catch(() => null)
+          if (back && !back.ok && (await shelfRefusalOf(back)) === 'movedSince') {
+            notifyDocumentsChanged()
+            toast.error(tFiles('folders.moveUndoMovedSince'))
+            return
+          }
           if (!back?.ok) {
             toast.error(t('actions.moveError'))
             return

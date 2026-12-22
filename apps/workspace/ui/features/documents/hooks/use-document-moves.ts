@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { documentDisplayName } from '@/lib/documents/display-name'
+import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { FileItem, FolderItem } from '../file-types'
 import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
@@ -20,11 +21,11 @@ import {
 import type { AskNameConflicts } from './use-name-conflict-prompt'
 import { documentPathIn } from '../lib/folder-path-label'
 
-const patchFolder = (documentId: string, folderId: string | null, onConflict?: SentConflictChoice): Promise<Response> =>
+const patchFolder = (documentId: string, folderId: string | null, onConflict?: SentConflictChoice, expectedFolderId?: string | null): Promise<Response> =>
   changeDocuments(`/api/documents/${documentId}/folder`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: movePatchBody(folderId, onConflict),
+    body: movePatchBody(folderId, onConflict, expectedFolderId),
   })
 
 const storedFilename = async (response: Response, conflict: NameConflict): Promise<string> => {
@@ -73,6 +74,7 @@ export function useDocumentMoves(
     (refusal: ShelfRefusal | null): string => {
       if (refusal === 'ifcRestricted') return t('folders.access.ifcRefused')
       if (refusal === 'readOnly') return t('folders.moveRefusedReadOnly')
+      if (refusal === 'movedSince') return t('folders.moveUndoMovedSince')
       if (refusal === 'gone') return t('folders.moveRefusedGone')
       return t('actions.moveError')
     },
@@ -112,10 +114,10 @@ export function useDocumentMoves(
     [askConflicts, folderLabel, folders]
   )
 
-  const undo = useRef<(documentId: string, folderId: string | null) => Promise<void>>(async () => {})
+  const undo = useRef<(documentId: string, folderId: string | null, expectedFolderId: string | null) => Promise<void>>(async () => {})
 
   const dropInFolder = useCallback(
-    async (documentId: string, folderId: string | null, { undoable = true }: { undoable?: boolean } = {}) => {
+    async (documentId: string, folderId: string | null, { undoes }: { undoes?: { from: string | null } } = {}) => {
       const file = seen.current.get(documentId) ?? files.find((candidate) => candidate.id === documentId)
       if (!file || (file.folderId ?? null) === folderId) return
       const previousFolderId = file.folderId ?? null
@@ -125,18 +127,18 @@ export function useDocumentMoves(
       seen.current.set(documentId, { ...file, folderId })
       inFlight.current += 1
       try {
-        const response = await patchFolder(documentId, folderId)
+        const response = await patchFolder(documentId, folderId, undefined, undoes?.from)
         const conflict = askConflicts ? await nameConflictOfResponse(response) : null
         if (conflict) {
           moved(documentId, previousFolderId)
           seen.current.set(documentId, file)
           let asking = conflict
           let choice = (await askAbout([{ file, conflict: asking }], folderId)).get(documentId)
-          let resolved = choice ? await patchFolder(documentId, folderId, choice) : null
+          let resolved = choice ? await patchFolder(documentId, folderId, choice, undoes?.from) : null
           for (let narrowed = resolved && (await replaceUnavailableOfResponse(resolved)); narrowed; ) {
             asking = { ...asking, choices: narrowed }
             choice = (await askAbout([{ file, conflict: asking }], folderId)).get(documentId)
-            resolved = choice ? await patchFolder(documentId, folderId, choice) : null
+            resolved = choice ? await patchFolder(documentId, folderId, choice, undoes?.from) : null
             narrowed = resolved && (await replaceUnavailableOfResponse(resolved))
           }
           if (!choice || !resolved) return
@@ -151,24 +153,26 @@ export function useDocumentMoves(
           return
         }
         await throwUnlessOk(response)
-        if (!undoable) {
+        if (undoes) {
           toast.success(t('folders.movedBack', { name, folder: folderLabel(folderId) }))
           return
         }
         toast.success(t('actions.moved', { name, folder: folderLabel(folderId) }), {
-          action: undoAction(t('folders.moveUndo'), () => undo.current(documentId, previousFolderId)),
+          action: undoAction(t('folders.moveUndo'), () => undo.current(documentId, previousFolderId, folderId)),
         })
       } catch (error) {
         moved(documentId, previousFolderId)
         seen.current.set(documentId, file)
-        toast.error(refusalMessage(refusalOf(error)))
+        const refusal = refusalOf(error)
+        if (refusal === 'movedSince') notifyDocumentsChanged()
+        toast.error(refusalMessage(refusal))
       } finally {
         inFlight.current -= 1
       }
     },
     [files, moved, folderLabel, refusalMessage, askConflicts, askAbout, settleResolved, t]
   )
-  undo.current = (documentId, folderId) => dropInFolder(documentId, folderId, { undoable: false })
+  undo.current = (documentId, folderId, from) => dropInFolder(documentId, folderId, { undoes: { from } })
 
   return { moved, dropInFolder, isMoving }
 }
