@@ -166,7 +166,7 @@ describe('ProjectSectionFrame', () => {
       expect(back).toHaveAttribute('href', '/app/projects/p1/settings')
       expect(back).toHaveAccessibleName('Back to Project settings')
       expect(back).toHaveClass('size-11', 'md:hidden')
-      expect(titleLine().firstElementChild).toHaveClass('md:hidden')
+      expect(titleLine().firstElementChild).toHaveClass('contents')
     })
 
     test('Dateien’s places are tabs and have no way back; an opened mail hands the header its own, the one arrow', () => {
@@ -180,7 +180,7 @@ describe('ProjectSectionFrame', () => {
       expect(back).toHaveAttribute('href', '/app/projects/p1/files/mail?status=handled')
       expect(back).toHaveAccessibleName('Back to Project mail')
       expect(back).toHaveClass('hidden', 'phone:flex')
-      expect(titleLine().firstElementChild).toHaveClass('hidden', 'phone:flex')
+      expect(titleLine().firstElementChild).toHaveClass('contents')
     })
   })
 })
