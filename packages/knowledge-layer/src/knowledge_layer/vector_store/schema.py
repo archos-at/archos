@@ -23,6 +23,7 @@ LEXICAL = "lexical"
 
 BM25_MODEL = "qdrant/bm25"
 BM25_OPTIONS: dict[str, Any] = {"language": "german", "ascii_folding": True}
+BM25_FOLDED_STOPWORDS = frozenset({"daß", "für", "können", "könnte", "über", "während", "würde", "würden"})
 
 BM25_LENGTH_KEY = "bm25_length"
 BM25_DEFAULT_LENGTH: dict[str, float] = {"k": 1.2, "b": 0.75, "avg_len": 256.0}
