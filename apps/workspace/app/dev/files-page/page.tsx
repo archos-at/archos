@@ -27,9 +27,19 @@ const uploading = (): File[] => [
 
 primeInboundMailWaiting(PROJECT_ID, { count: 3, more: false })
 
+const sameModelTwice = [
+  makeFile('model-copy', 'Lindengasse 12 v29 2.ifc', 'IFC4-Modell, vier Geschoße.', {
+    contentType: 'application/octet-stream',
+    status: 'processing',
+    inFlight: { stage: 'model-read' },
+    modelCopy: { at: '2026-12-22T14:29:00Z', by: 'Anna Berger' },
+  }),
+  makeFile('model-by-hand', 'Lindengasse 12 v29.ifc', 'IFC4-Modell, vier Geschoße.', { contentType: 'application/octet-stream' }),
+]
+
 function previewProject(params: URLSearchParams): PreviewProject {
   const real = params.get('project') === 'real'
-  const shelf = real ? REAL_FILES : BROWSER_FILES
+  const shelf = real ? REAL_FILES : params.has('models') ? sameModelTwice : BROWSER_FILES
   const files = params.has('offer') ? [makeFile('model', 'Lindengasse_12_Einreichung.ifc', 'IFC4-Modell, vier Geschoße.', { contentType: 'application/octet-stream' }), ...shelf] : shelf
   return {
     id: PROJECT_ID,

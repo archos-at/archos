@@ -24,6 +24,7 @@ export function StageCanvas({
   error,
   onRetry,
   onClose,
+  onSeeElements,
   hasModels,
   model,
   source,
@@ -35,6 +36,7 @@ export function StageCanvas({
   error: string | null
   onRetry: () => void
   onClose?: () => void
+  onSeeElements?: () => void
   hasModels: boolean
   model: { status: string; errorMessage: string | null } | null
   source: { data: string | null; error: string | null; reload: () => void }
@@ -85,7 +87,7 @@ export function StageCanvas({
       />
     )
   }
-  const notice = viewportNotice(viewport, t)
+  const notice = viewportNotice(viewport, t, onSeeElements)
   if (notice) return notice
   if (source.error) {
     return (
@@ -93,6 +95,7 @@ export function StageCanvas({
         icon={MonitorX}
         title={t('viewer.unavailable.title')}
         description={t('viewer.unavailable.description')}
+        detail={t('viewer.unavailable.cause.download')}
         action={<ViewerRetry onClick={source.reload} />}
       />
     )

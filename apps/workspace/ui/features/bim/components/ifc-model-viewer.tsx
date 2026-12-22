@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import dynamic from 'next/dynamic'
-import { Boxes, MonitorX, RotateCcw } from 'lucide-react'
+import { Boxes, ListTree, MonitorX, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
@@ -75,14 +75,32 @@ export function IfcModelViewer({
 
 export function viewportNotice(
   viewport: Pick<ModelViewport, 'webGpu' | 'status' | 'download'>,
-  t: ReturnType<typeof useTranslations>
+  t: ReturnType<typeof useTranslations>,
+  onSeeElements?: () => void
 ): JSX.Element | null {
+  const withoutPicture = onSeeElements && (
+    <Button variant="secondary" size="sm" onClick={onSeeElements} data-attr="model-without-picture">
+      <ListTree className="size-3.5" aria-hidden="true" />
+      {t('viewer.noGraphics.action')}
+    </Button>
+  )
   if (!viewport.webGpu) {
     return (
       <ViewerNotice
         icon={MonitorX}
         title={t('viewer.unsupported.title')}
         description={t('viewer.unsupported.description')}
+        action={withoutPicture}
+      />
+    )
+  }
+  if (viewport.status.phase === 'error' && viewport.status.cause === 'gpu') {
+    return (
+      <ViewerNotice
+        icon={MonitorX}
+        title={t('viewer.noGraphics.title')}
+        description={t('viewer.noGraphics.description')}
+        action={withoutPicture}
       />
     )
   }

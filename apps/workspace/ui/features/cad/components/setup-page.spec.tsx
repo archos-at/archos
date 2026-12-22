@@ -85,6 +85,29 @@ describe('the page that leads into the CAD program', () => {
     expect(screen.queryByText(/6 Wände ändern/)).toBeNull()
   })
 
+  it('says before the installation that a linked model is copied into its project, where the office does that', async () => {
+    page('browser-new')
+    await download()
+    expect(screen.getByTestId('cad-setup-copies')).toBeTruthy()
+    cleanup()
+    const { connection } = SCENES['browser-new']
+    draw({ connection: { ...connection, sharesModels: false } }, <CadDoorway onProject={onProject} />)
+    await download()
+    expect(screen.queryByTestId('cad-setup-copies')).toBeNull()
+  })
+
+  it('says the same to a person and to the office’s IT about Archicad being open and about the rights', async () => {
+    page('browser-admin')
+    await download()
+    expect(screen.getByText('Ist Archicad noch offen, wartet die Installation, bis Sie es schließen.')).toBeTruthy()
+    fireEvent.click(await download())
+    expect(screen.getByText(/Verlangt es ein Kennwort, das Sie nicht haben, hilft Ihre IT/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: ROLLOUT }))
+    const text = (await screen.findByTestId('cad-rollout-text')).textContent
+    expect(text).toContain('Wer die Datei selbst öffnet, wird gebeten, Archicad zu schließen.')
+    expect(text).toContain('Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet.')
+  })
+
   it('answers the press: where the file is, what it looks like, and that the first step is now', async () => {
     page('browser-new')
     const link = await download()
@@ -177,6 +200,21 @@ describe('the page that leads into the CAD program', () => {
     expect(await screen.findByText(/an dem Sie mit Archicad arbeiten/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /\/app\/cad/ })).toBeTruthy()
     noDownload()
+  })
+
+  it('lets a person at a phone send themselves the link, and does not ask them to wait there', async () => {
+    at('iPhone', 5)
+    page('browser-new')
+    const send = await screen.findByRole('link', { name: 'Link an mich schicken' })
+    expect(decodeURIComponent(send.getAttribute('href') ?? '')).toContain(`${window.location.origin}/app/cad`)
+    expect(screen.queryByText(/geht es hier weiter/)).toBeNull()
+    cleanup()
+    const share = vi.fn(() => Promise.resolve())
+    Object.defineProperty(window.navigator, 'share', { value: share, configurable: true })
+    page('browser-new')
+    fireEvent.click(await screen.findByRole('button', { name: 'Link an mich schicken' }))
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: `${window.location.origin}/app/cad` }))
+    Reflect.deleteProperty(window.navigator, 'share')
   })
 
   it('says so where there is no file for this system, and still hands out the other', async () => {

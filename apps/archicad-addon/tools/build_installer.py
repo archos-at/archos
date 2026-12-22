@@ -107,7 +107,8 @@ def main() -> None:
     program = compile_program(stage, pins["version"], "full", Payload=payload)
     if args.pictures:
         shutil.copy(compile_program(stage, pins["version"], "pictures", Pictures="true"), args.out / "pictures.exe")
-    target = args.out / ("-".join(["workspace-panel-setup", pins["version"], *file_marks]) + ".exe")
+    target = args.out / "-".join(file_marks) / f"workspace-panel-setup-{pins['version']}.exe"
+    target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(program, target)
     sign(signing, target)
 

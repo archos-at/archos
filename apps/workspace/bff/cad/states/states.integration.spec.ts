@@ -192,7 +192,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect((await send(BEN, bensKey, [wall, window])).answer.status).toBe('kept')
     expect(await execute(sql`SELECT DISTINCT document_id FROM document_versions WHERE project_id = ${projectId}`)).toHaveLength(1)
     const [model] = await views.listSharedModels(ANNA, projectId)
-    expect(model).toMatchObject({ sharing: 'on', current: null, newest: { by: BEN.userId } })
+    expect(model).toMatchObject({ sharing: 'on', current: null, fileShowsNewest: true, newest: { by: BEN.userId } })
   })
 
   it('knows a shared model by its address, and never takes two files of one name for the same model', async () => {

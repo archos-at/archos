@@ -1,0 +1,12 @@
+---
+# area: bim
+# date: 2026-12-22
+improvements:
+  - >
+    A model copied from Archicad now shows in the file list whose copy it is and from when, and only the newest one says that it matches what is open in Archicad.
+    You can switch the copying off at the model itself and read there what the office still sees.
+fixes:
+  - >
+    When a model cannot be drawn in 3D, the page now says why and leads you to its rooms and elements.
+  - >
+    Going to another page of the project now closes the open file, and a model that has been read no longer stays at “Being read”.

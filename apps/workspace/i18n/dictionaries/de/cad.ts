@@ -1,3 +1,4 @@
+import { cadInstall } from './cad-install'
 import type { en } from '../en'
 
 const problems = {
@@ -395,10 +396,13 @@ export const cad: typeof en.cad = {
     copied: 'Letzte Kopie {time}',
     copiedBy: 'Letzte Kopie {time}, {name}',
     none: 'Noch keine Kopie im Projekt',
-    current: 'aktuell',
+    current: 'so wie jetzt offen',
     paused: 'Kopieren ist ausgeschaltet',
     off: 'Das Büro hat das Kopieren ausgeschaltet',
     switch: 'Ins Projekt kopieren',
+    whileOn: 'Solange das Modell offen ist, kommen Änderungen von selbst als Kopie ins Projekt, für alle dort sichtbar. Schalten Sie es aus, bleiben vorhandene Kopien sichtbar.',
+    whileOff: 'Es kommt keine neue Kopie ins Projekt. Die letzte ({time}) sehen dort weiterhin alle.',
+    whileOffNone: 'Es kommt keine Kopie ins Projekt. Das Büro sieht von diesem Modell nichts.',
     switchNamed: '„{model}“ ins Projekt kopieren',
     sameTitle: 'Liegt dieses Modell schon im Projekt?',
     sameBody: 'Wenn Sie die Datei umbenannt oder verschoben haben, führen Sie hier das vorhandene Modell weiter.',
@@ -439,6 +443,8 @@ export const cad: typeof en.cad = {
     devices: 'Ihre verbundenen Rechner',
     connectedSince: 'Verbunden seit {date}',
     device: 'Rechner',
+    deviceOf: { windows: 'Windows-Rechner', macos: 'Mac' },
+    networkName: 'im Netzwerk „{name}“',
     stateLive: 'Jetzt verbunden',
     stateAway: 'Läuft nicht',
     stateTrouble: 'Problem in Archicad',
@@ -517,6 +523,7 @@ export const cad: typeof en.cad = {
     title: '{productName} in Archicad',
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
     versions: 'Für Archicad 25 bis 30',
+    copies: 'Verknüpfen Sie Ihr Modell mit einem Projekt, kommt eine Kopie dorthin, die alle im Projekt öffnen können.',
     watching: 'Lassen Sie diese Seite offen. Sobald Archicad verbunden ist, geht es hier weiter.',
     connected: 'Archicad ist verbunden',
     ready: 'Archicad ist eingerichtet',
@@ -532,65 +539,7 @@ export const cad: typeof en.cad = {
       accept: 'Wartet auf Ihr Ja',
     },
   },
-  install: {
-    action: 'Für {system} laden',
-    system: { windows: 'Windows', macos: 'Mac' },
-    which: 'Auf welchem Rechner läuft Ihr Archicad?',
-    taken: 'Die Datei kommt in Ihre Downloads.',
-    takenElsewhere: 'Die Datei kommt in Ihre Downloads. Öffnen Sie sie auf dem anderen Rechner.',
-    again: 'Nicht angekommen? Noch einmal laden',
-    now: 'Jetzt diese Datei öffnen und „Installieren“ wählen:',
-    asks: {
-      windows: 'Fragt Windows, ob die App Änderungen vornehmen darf: „Ja“.',
-      macos: 'Fragt der Mac nach Ihrem Kennwort, geben Sie es ein.',
-    },
-    stepOpen: 'Datei öffnen und „Installieren“ wählen.',
-    stepStart: 'Archicad starten. {productName} öffnet sich darin von selbst.',
-    stepSignIn: 'Dort einmal anmelden.',
-    warning: {
-      windows:
-        'Windows kennt die Datei noch nicht und fragt nach: „Weitere Informationen“, dann „Trotzdem ausführen“.',
-      macos:
-        'macOS hält die Datei zuerst zurück: Systemeinstellungen, „Datenschutz & Sicherheit“, ganz unten „Dennoch öffnen“.',
-    },
-    notYet: {
-      windows: 'Für Windows gibt es {productName} in Archicad noch nicht.',
-      macos: 'Für den Mac gibt es {productName} in Archicad noch nicht.',
-    },
-    none: 'Hier liegt noch keine Installationsdatei. Hat Ihre IT {productName} schon installiert, starten Sie Archicad und melden Sie sich dort an.',
-    elsewhere: 'Öffnen Sie diese Seite an dem Rechner, an dem Sie mit Archicad arbeiten.',
-    others: 'Für einen anderen Rechner:',
-    office: {
-      toggle: 'Für das ganze Büro: Anleitung für Ihre IT',
-      card: 'Auf allen Rechnern des Büros einrichten. Das macht Ihre IT.',
-      body: 'Schicken Sie Ihrer IT die Datei und diesen Text. Alles Nötige steht darin.',
-      file: 'Datei für {system} laden',
-      copy: 'Text kopieren',
-      copied: 'Kopiert. Fügen Sie ihn in eine E-Mail ein.',
-      notCopied: 'Der Browser lässt das Kopieren nicht zu. Der Text ist markiert: Strg+C oder ⌘C.',
-      text: {
-        title: '{productName} in Archicad auf unseren Rechnern einrichten',
-        file: '{system}: Die Datei „{file}“ bekommen Sie von mir. In ihrem Ordner als Administrator ausführen:',
-        before: 'Vorher:',
-        versions: 'Archicad 25 bis 30 ist installiert und geschlossen. Läuft es, ändert der Befehl nichts.',
-        rights: 'Administratorrechte sind nötig. Einmal je Rechner genügt, für alle Personen daran.',
-        unsigned: {
-          windows: 'Die Windows-Datei ist noch nicht signiert. Windows oder der Virenschutz kann davor warnen.',
-          macos: 'Die Mac-Datei ist noch nicht signiert. macOS kann sie zurückhalten.',
-        },
-        after: 'Hat es geklappt?',
-        result: {
-          windows:
-            'Windows: Der Befehl endet mit 0, und unter den installierten Apps steht „{productName} for Archicad“. 5 heißt: keine Administratorrechte. 7: Archicad läuft, oder es fehlt eine passende Version. 20: installiert, aber das vorhandene Tapir ist zu alt; mit dem Zusatz /RENEWTAPIR wiederholen.',
-          macos: 'Mac: Der Befehl endet mit 0. Sonst steht der Grund in /var/log/install.log.',
-        },
-        opens: '{productName} öffnet sich beim nächsten Start von Archicad. Jede Person meldet sich dort einmal mit ihrem eigenen Zugang an.',
-        later: 'Später:',
-        update: 'Aktualisieren: die neue Datei mit demselben Befehl ausführen.',
-        remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
-      },
-    },
-  },
+  install: cadInstall,
   offer: {
     line: 'Sie arbeiten in Archicad? {productName} sieht dort Ihr offenes Modell.',
     action: 'Einrichten',

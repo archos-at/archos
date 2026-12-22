@@ -28,7 +28,7 @@ describe('the computers of the office', () => {
     draw(<OfficeComputersCard seesAll client={client()} />)
     const [, stolen] = await screen.findAllByTestId('office-computer')
     expect(stolen).toHaveTextContent('Jonas Weiß')
-    expect(stolen).toHaveTextContent('Lenovo ThinkPad X1 Carbon · Windows · NB-0417')
+    expect(stolen).toHaveTextContent('Lenovo ThinkPad X1 Carbon · Windows · im Netzwerk „NB-0417“')
     expect(stolen).toHaveTextContent('Zuletzt gesehen')
     expect(stolen).toHaveTextContent('Zuletzt offen: Wohnbau Lindengasse, 1 Projekt, das Sie nicht öffnen dürfen')
   })

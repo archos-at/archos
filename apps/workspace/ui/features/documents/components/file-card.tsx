@@ -17,6 +17,8 @@ import { fileExtensionLabel, inferDocumentKind } from '../document-kind'
 import { DocumentKindThumbnail } from './document-kind-thumbnail'
 import { AuthorshipLine } from './authorship-line'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
+import { ModelCopyNote } from './model-copy-note'
+import { isModelRead } from '../lib/in-flight-wording'
 import { DocumentVersionStateBadge } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
@@ -203,9 +205,9 @@ export const FileCard = memo(function FileCard({
   const isFailed = file.status === 'failed'
   const failureText = useIngestFailureText(isFailed ? file.errorMessage : null)
   const failureReason = isFailed ? (failureText ?? t('ingestFailure.unknown')) : undefined
-  const showStatus = !!file.status && !isCitableStatus(file.status)
+  const showStatus = !!file.status && !isCitableStatus(file.status) && !isModelRead(file.inFlight)
   const showSummary = !match && !isFailed && Boolean(hideFooter)
-  const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status)
+  const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status) && !isModelRead(file.inFlight)
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
@@ -297,6 +299,7 @@ export const FileCard = memo(function FileCard({
                 `Unvergeben` live and that slot answers a different question:
                 who is responsible for it. */}
             <AuthorshipLine authoredBy={file.authoredBy} className="mt-0.5" />
+            {file.modelCopy && <ModelCopyNote copy={file.modelCopy} className="mt-0.5" />}
             {file.sourceDeletedAt && <SourceDeletedNote at={file.sourceDeletedAt} className="mt-0.5" />}
             {/* The editorial state, on the same side as the byline and nowhere
                 near the footer, for exactly that reason: „freigegeben" is a

@@ -246,6 +246,33 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('ModelView — without a picture', () => {
+  const nothingToSteer = (): void => {
+    expect(screen.queryByTestId('model-tools')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '3D' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Storeys' })).not.toBeInTheDocument()
+  }
+
+  it('leads a browser without graphics to the rooms and elements', async () => {
+    setWebGpu(false)
+    render(<Harness />)
+    const onward = await screen.findByRole('button', { name: 'See rooms and elements' })
+    nothingToSteer()
+    await userEvent.click(onward)
+    expect(screen.getByTestId('model-tool-panel')).toHaveAttribute('data-tab', 'structure')
+  })
+
+  it('says that the file cannot be reached, and asks for it again on a press', async () => {
+    state.sourceError = 'unavailable'
+    render(<Harness />)
+    expect(await screen.findByText(/The model file cannot be reached right now/)).toBeInTheDocument()
+    nothingToSteer()
+    sourceReload.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: /try again/i }))
+    expect(sourceReload).toHaveBeenCalledOnce()
+  })
+})
+
 describe('ModelView — the bar', () => {
   it('carries Measure and Section as square glyphs named for a screen reader, and no rail of storeys', async () => {
     render(<Harness />)

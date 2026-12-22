@@ -260,15 +260,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item -Recurse build/installer/stage
           Move-Item build/installer/pictures.exe build
-          Get-FileHash build/installer/*.exe | Format-List
+          Get-ChildItem build/installer -Recurse -Filter *.exe | Get-FileHash | Format-List
       - name: Install, update and remove it silently beside a stand-in Archicad
         run: |
-          $setup = (Get-ChildItem build/installer/*.exe).FullName
+          $setup = (Get-ChildItem build/installer -Recurse -Filter *.exe).FullName
           ./tests/windows_installer/silent_test.ps1 -Setup $setup -Tapir build/tapir -WithConnector:($env:CONNECTOR_BUILT -eq 'true')
       - name: Install and remove it through its window
         if: ${{ !cancelled() }}
         run: |
-          $setup = (Get-ChildItem build/installer/*.exe).FullName
+          $setup = (Get-ChildItem build/installer -Recurse -Filter *.exe).FullName
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_installer/window_test.ps1 -Setup $setup -Pictures build/pictures/seen
       - name: Draw every screen
         if: ${{ !cancelled() }}
@@ -282,7 +282,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archicad-addon-installer
-          path: apps/archicad-addon/build/installer/*.exe
+          path: apps/archicad-addon/build/installer/**/*.exe
           retention-days: 30
           if-no-files-found: error
 
@@ -397,7 +397,9 @@ jobs:
           if [ -n "$DEVELOPER_ID" ] && [ -n "$LOCAL_ID" ]; then arguments+=(--registered); fi
           if [ -n "$INSTALLER_IDENTITY" ]; then arguments+=(--signing-identity "$INSTALLER_IDENTITY"); fi
           python tools/build_macos_installer.py "${arguments[@]}"
-          shasum -a 256 build/installer/*.pkg
+          package=$(find build/installer -name 'workspace-panel-setup-*.pkg')
+          shasum -a 256 "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
       - name: Have it notarized
         if: steps.signing.outputs.Installer != ''
         env:
@@ -406,14 +408,14 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
         run: |
           printf '%s' "$NOTARY_KEY" | base64 -D > "$RUNNER_TEMP/notary.p8"
-          xcrun notarytool submit build/installer/*.pkg --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+          xcrun notarytool submit "$PACKAGE" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
           rm "$RUNNER_TEMP/notary.p8"
-          xcrun stapler staple build/installer/*.pkg
-          spctl --assess --type install --verbose build/installer/*.pkg
+          xcrun stapler staple "$PACKAGE"
+          spctl --assess --type install --verbose "$PACKAGE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-installer
-          path: apps/archicad-addon/build/installer/*.pkg
+          path: apps/archicad-addon/build/installer/**/workspace-panel-setup-*.pkg
           retention-days: 30
           if-no-files-found: error
       - name: Take a picture of its first page
@@ -423,7 +425,7 @@ jobs:
           mkdir -p build/pictures
           for look in light dark; do
             osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $([ "$look" = dark ] && echo true || echo false)"
-            open build/installer/*.pkg
+            open "$PACKAGE"
             sleep 12
             screencapture -x "build/pictures/first-page-$look.png"
             pkill -x Installer
@@ -457,4 +459,4 @@ jobs:
       - name: Fetch the pinned Tapir add-ons
         run: python tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
       - name: Install, update and remove it beside a stand-in Archicad
-        run: python tests/macos_installer/installer_test.py --package build/installer/*.pkg --tapir build/tapir --with-connector
+        run: python tests/macos_installer/installer_test.py --package "$(find build/installer -name '*.pkg')" --tapir build/tapir --with-connector

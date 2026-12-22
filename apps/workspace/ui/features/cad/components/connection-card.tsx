@@ -158,7 +158,7 @@ function DeviceRow({
     <li className={cn(ROW_HAIRLINE, 'flex min-h-14 items-center gap-3 py-2')} data-state={state}>
       <div className="min-w-0 flex-1">
         <p className="text-name truncate">{title}</p>
-        {beside && <p className="text-meta text-muted-foreground truncate">{beside}</p>}
+        {beside && <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{beside}</p>}
         <p className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-1.5">
           {state === 'live' && (
             <span className="text-success flex items-center gap-1.5 font-medium">

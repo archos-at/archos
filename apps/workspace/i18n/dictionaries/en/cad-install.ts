@@ -1,0 +1,60 @@
+export const cadInstall = {
+  action: 'Download for {system}',
+  system: { windows: 'Windows', macos: 'Mac' },
+  which: 'Which computer does your Archicad run on?',
+  taken: 'The file goes to your downloads.',
+  takenElsewhere: 'The file goes to your downloads. Open it on the other computer.',
+  again: 'Nothing there? Download again',
+  now: 'Now open this file and choose “Install”:',
+  asks: {
+    windows: 'If Windows asks whether the app may make changes: “Yes”. If it wants a password you do not have, your IT can help.',
+    macos: 'If the Mac asks for a password, enter yours. If you may not install anything on this Mac, your IT can help.',
+  },
+  stepOpen: 'Open the file and choose “Install”.',
+  whileOpen: 'If Archicad is still open, the installation waits until you close it.',
+  stepStart: 'Start Archicad. {productName} opens inside it by itself.',
+  stepSignIn: 'Sign in there once.',
+  warning: {
+    windows: 'Windows does not know the file yet and asks: “More info”, then “Run anyway”.',
+    macos:
+      'macOS holds the file back at first: System Settings, “Privacy & Security”, “Open Anyway” at the bottom.',
+  },
+  notYet: {
+    windows: '{productName} in Archicad is not available for Windows yet.',
+    macos: '{productName} in Archicad is not available for the Mac yet.',
+  },
+  none: 'There is no installation file here yet. If your IT has already installed {productName}, start Archicad and sign in there.',
+  elsewhere: 'You set it up on the computer where you work with Archicad. Send yourself the link and open it there.',
+  send: 'Send me the link',
+  others: 'For another computer:',
+  office: {
+    toggle: 'For the whole office: instructions for your IT',
+    card: 'Set it up on every computer of the office. Your IT does this.',
+    body: 'Send your IT the file and this text. It holds everything they need.',
+    file: 'Download the file for {system}',
+    copy: 'Copy text',
+    copied: 'Copied. Paste it into an e-mail.',
+    notCopied: 'The browser does not allow copying. The text is selected: Ctrl+C or ⌘C.',
+    text: {
+      title: 'Setting up {productName} in Archicad on our computers',
+      file: '{system}: I will send you the file “{file}”. In its folder, run as administrator:',
+      before: 'Before:',
+      versions: 'Archicad 25 to 30 is installed and closed. While it runs, this command changes nothing. Anyone who opens the file themselves is asked to close Archicad.',
+      rights: 'Administrator rights are needed, also when a person opens the file themselves. Once per computer is enough, for everyone who uses it.',
+      unsigned: {
+        windows: 'The Windows file is not signed yet. Windows or the virus protection may warn about it.',
+        macos: 'The Mac file is not signed yet. macOS may hold it back.',
+      },
+      after: 'Did it work?',
+      result: {
+        windows:
+          'Windows: the command ends with 0, and the installed apps list “{productName} for Archicad”. 5 means no administrator rights. 7: Archicad is running, or no fitting version was found. 20: installed, but the Tapir already there is too old; run it again with /RENEWTAPIR added.',
+        macos: 'Mac: the command ends with 0. Otherwise the reason is in /var/log/install.log.',
+      },
+      opens: '{productName} opens the next time Archicad starts. Each person signs in there once with their own account.',
+      later: 'Later:',
+      update: 'Updating: run the new file with the same command.',
+      remove: 'Removing ({system}), with Archicad closed:',
+    },
+  },
+}

@@ -62,11 +62,16 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
   )
 }
 
+/** Without a picture there is nothing to steer: the tools would lie over the words that say why. */
+const hasNoPicture = ({ source, viewport }: ModelViewController): boolean =>
+  !viewport.webGpu || source.error !== null || viewport.status.phase === 'error'
+
 function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
   const camera = model.viewport.camera
   const kind = camera.section?.axis ? 'section' : 'plan'
   const drawn = kind === 'plan' ? [model.storey, model.t('view.plan')] : [model.t('view.section'), model.t(`viewer.view.${camera.view}`)]
   const planTitle = [model.model?.filename?.replace(/\.(ifc|ifczip)$/i, ''), ...drawn].filter(Boolean).join(' · ')
+  const noPicture = hasNoPicture(model)
   const plan = usePlanDownload(model.model?.filename ?? null, planTitle, kind)
   return (
     <div
@@ -83,9 +88,9 @@ function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boo
     >
       <ModelCanvasLayer model={model} plan={plan} />
       <ModelPointLayer model={model} narrow={narrow} />
-      <ModelBar model={model} plan={plan} />
+      {!noPicture && <ModelBar model={model} plan={plan} />}
       {!model.toolTab && <ModelModeSwitch model={model} />}
-      {!narrow && !model.toolTab && (
+      {!narrow && !model.toolTab && !noPicture && (
         <div data-viewer-cover="left" className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
           <ModelStoreys
             levels={model.levels}
@@ -138,26 +143,28 @@ function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element
   const { mode, t, viewport } = model
   return (
     <div className="pointer-events-none absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 *:pointer-events-auto">
-      <ToggleGroup
-        type="single"
-        segmented
-        aria-label={t('view.mode')}
-        data-testid="model-mode"
-        className="ring-border shadow-sm ring-1"
-        value={mode}
-        disabled={viewport.status.phase !== 'ready'}
-        onValueChange={(next) => {
-          if (next === 'plan' && mode !== 'plan') model.showPlan()
-          if (next === 'model' && mode !== 'model') model.showModel()
-        }}
-      >
-        <ToggleGroupItem value="plan" size="sm" className="px-3 text-xs" data-attr="model-mode-plan">
-          {t('view.plan')}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="model" size="sm" className="px-3 text-xs" data-attr="model-mode-model">
-          {t('view.model')}
-        </ToggleGroupItem>
-      </ToggleGroup>
+      {!hasNoPicture(model) && (
+        <ToggleGroup
+          type="single"
+          segmented
+          aria-label={t('view.mode')}
+          data-testid="model-mode"
+          className="ring-border shadow-sm ring-1"
+          value={mode}
+          disabled={viewport.status.phase !== 'ready'}
+          onValueChange={(next) => {
+            if (next === 'plan' && mode !== 'plan') model.showPlan()
+            if (next === 'model' && mode !== 'model') model.showModel()
+          }}
+        >
+          <ToggleGroupItem value="plan" size="sm" className="px-3 text-xs" data-attr="model-mode-plan">
+            {t('view.plan')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="model" size="sm" className="px-3 text-xs" data-attr="model-mode-model">
+            {t('view.model')}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
       <ModelStand model={model} />
     </div>
   )
@@ -187,6 +194,7 @@ function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: P
             isLoading={lookup.isLoading}
             error={lookup.error}
             onRetry={lookup.reload}
+            onSeeElements={() => model.openTool('structure')}
             hasModels={(models?.length ?? 0) > 0}
             model={shown}
             source={source}
@@ -514,7 +522,9 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
           {...visibilityActions(viewport, () => model.setView({ element: undefined }), model.focusViewport, model.asOneStep)}
         />
   ) : null
+  const noPicture = hasNoPicture(model)
   if (narrow) {
+    if (noPicture && !panel) return null
     if (panel) return <div className={bottom}>{panel}</div>
     return (
       <div className={cn(RAIL_COLUMN, 'right-3')}>
@@ -525,9 +535,11 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
   return (
     <div data-viewer-cover="right" className={side}>
       {panel && <div className="pointer-events-auto flex h-full items-start">{panel}</div>}
-      <div className="flex h-full items-center pb-13">
-        <ModelRail model={model} touch={model.touch} />
-      </div>
+      {!noPicture && (
+        <div className="flex h-full items-center pb-13">
+          <ModelRail model={model} touch={model.touch} />
+        </div>
+      )}
     </div>
   )
 }

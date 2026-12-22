@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type JSX, type ReactNode } from 'react'
-import { Check, Download, FileDown } from 'lucide-react'
+import { Check, Download, FileDown, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import { useTranslations } from '@/i18n'
@@ -47,6 +47,7 @@ export function InstallerOffer({ installers }: { installers: readonly CadInstall
       ) : (
         <>
           <p className="text-sm text-pretty">{t('install.elsewhere')}</p>
+          <SendLink address={`${window.location.origin}${DOORWAY_PATH}`} />
           <CopyableValue value={`${window.location.origin}${DOORWAY_PATH}`} className="text-left text-sm" />
         </>
       )}
@@ -75,6 +76,30 @@ export function InstallerOffer({ installers }: { installers: readonly CadInstall
         </div>
       )}
     </div>
+  )
+}
+
+/** The phone's own way to send something, or an e-mail where the browser has none. */
+function SendLink({ address }: { address: string }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const label = (
+    <>
+      <Send aria-hidden />
+      {t('install.send')}
+    </>
+  )
+  if (typeof navigator.share === 'function')
+    return (
+      <Button type="button" size="lg" onClick={() => void navigator.share({ title: t('setup.title'), url: address }).catch(() => undefined)} data-attr="cad-installer-send">
+        {label}
+      </Button>
+    )
+  return (
+    <Button asChild size="lg" data-attr="cad-installer-send">
+      <a href={`mailto:?subject=${encodeURIComponent(t('setup.title'))}&body=${encodeURIComponent(address)}`} data-attr="cad-installer-send">
+        {label}
+      </a>
+    </Button>
   )
 }
 
@@ -120,6 +145,7 @@ function Steps({ first, started }: { first: CadInstaller | null; started: boolea
           </span>
         )}
         {first && !first.signed && <Aside>{t(`install.warning.${first.system}`)}</Aside>}
+        <Aside>{t('install.whileOpen')}</Aside>
         {started && first && <Aside>{t(`install.asks.${first.system}`)}</Aside>}
       </Step>
       <Step number={2}>{t('install.stepStart')}</Step>

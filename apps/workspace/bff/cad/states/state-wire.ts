@@ -41,6 +41,7 @@ export interface CadSharedModelView {
   newest: { at: string; by: string | null; message: string | null } | null
   /** Whether the newest state is what the reader has open now; null when they have not got it open. */
   current: boolean | null
+  fileShowsNewest: boolean
 }
 
 export interface CadStateView {
