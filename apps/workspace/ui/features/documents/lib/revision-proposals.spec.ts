@@ -21,6 +21,7 @@ function planned(
             candidates: [target('b')],
             of: target('b'),
             newer: proposal.newer ?? true,
+            higherIndex: true,
             unambiguous: proposal.unambiguous,
             chosen: proposal.chosen,
           },

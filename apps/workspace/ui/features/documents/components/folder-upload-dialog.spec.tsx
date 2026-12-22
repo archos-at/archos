@@ -392,11 +392,12 @@ describe('FolderUploadDialog — upload screening', () => {
   })
 })
 
-function offered(name: string, ids: string[], overrides: { newer?: boolean; unambiguous?: boolean } = {}) {
+function offered(name: string, ids: string[], overrides: { newer?: boolean; higherIndex?: boolean; unambiguous?: boolean } = {}) {
   return {
     name,
     candidates: ids.map((id) => ({ id, filename: `${id}.pdf`, displayName: null, label: `Index ${id.toUpperCase()}` })),
     newer: overrides.newer ?? true,
+    higherIndex: overrides.higherIndex ?? overrides.newer ?? true,
     unambiguous: overrides.unambiguous ?? ids.length === 1,
   }
 }
@@ -557,6 +558,23 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     }
   })
 
+  it('calls files that differ by date only possible revisions, unticked, and says why', () => {
+    const minutes = pathed('Export/Protokoll_2026-08-12.pdf')
+    const plan = buildFolderUploadPlan({
+      files: [minutes, pathed('Export/Other.pdf')],
+      documents: [],
+      folders: [],
+      currentFolderId: null,
+      revisionOffers: new Map([[minutes.name, offered(minutes.name, ['m'], { higherIndex: false, unambiguous: false })]]),
+    })
+    renderPlan(plan)
+
+    expect(screen.getByTestId('folder-upload-revisions')).toHaveTextContent('1 possible new revision')
+    expect(screen.queryByTestId('folder-upload-revisions-detected')).not.toBeInTheDocument()
+    expect(screen.getByTestId('folder-upload-revision-unclear-row')).toHaveTextContent('No higher index in the name than “m.pdf”')
+    expect(screen.getByTestId('folder-upload-revision-choice')).toHaveAttribute('data-state', 'unchecked')
+  })
+
   it('shows the chosen document in the field once the reader has chosen one', () => {
     const several = pathed('Export/Schnitt_AA_Index_D.pdf')
     const plan = buildFolderUploadPlan({
@@ -677,6 +695,17 @@ describe('FolderUploadDialog — one file that continues a document', () => {
     expect(screen.getByTestId('folder-upload-revision-pick')).toHaveTextContent('Choose the document…')
     expect(screen.getByTestId('folder-upload-sole-revision')).toBeDisabled()
     expect(screen.getByTestId('folder-upload-sole-separate')).toBeEnabled()
+  })
+
+  it('leads with the separate document when only the date is newer, and says that the date does not settle it', () => {
+    const file = loose('Protokoll_2026-08-12.pdf')
+    render(<Answering file={file} offer={offered(file.name, ['c'], { higherIndex: false, unambiguous: false })} onConfirm={vi.fn()} />)
+
+    expect(screen.getByText('Is “Protokoll_2026-08-12.pdf” a new revision?')).toBeInTheDocument()
+    expect(screen.getByText(/has no higher index than “c\.pdf”/)).toBeInTheDocument()
+    expect(screen.getByTestId('folder-upload-sole-separate').className).toContain('bg-primary')
+    expect(screen.getByTestId('folder-upload-sole-revision').className).not.toContain('bg-primary')
+    expect(screen.getByTestId('folder-upload-sole-revision')).toBeEnabled()
   })
 
   it('leads with the separate document when the file is not newer than the one it would continue', () => {

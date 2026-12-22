@@ -29,6 +29,7 @@ export interface PlannedRevision {
   candidates: RevisionTarget[]
   of: RevisionTarget
   newer: boolean
+  higherIndex: boolean
   unambiguous: boolean
   chosen: boolean
 }
@@ -383,6 +384,7 @@ function withRevision(planned: PlannedFile, input: FolderUploadPlanInput, contes
       candidates,
       of: candidates.find((candidate) => candidate.id === choice?.targetId) ?? candidates[0],
       newer: offer.newer,
+      higherIndex: offer.higherIndex,
       unambiguous,
       chosen: choice?.chosen ?? unambiguous,
     },

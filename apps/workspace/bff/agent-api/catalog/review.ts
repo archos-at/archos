@@ -489,7 +489,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Find documents a new file could replace',
     description:
-      'For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.',
+      'For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. `unambiguous` is true only for a higher index in the name and one candidate; otherwise, as with a newer date alone, ask the person before linking. Read-only; feeds document-revision-change `act: link`.',
     method: 'POST',
     path: '/api/documents/revision-candidates',
     body: revisionCandidatesRequestSchema,
