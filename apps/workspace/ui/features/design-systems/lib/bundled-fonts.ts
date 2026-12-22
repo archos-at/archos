@@ -1,7 +1,7 @@
 import localFont from 'next/font/local'
 import type { TypefaceFamily } from '@/shared/typefaces'
 
-const archivo = localFont({
+const technicalSans = localFont({
   src: [
     { path: '../../../../shared/typefaces/Archivo-Regular.ttf', weight: '400', style: 'normal' },
     { path: '../../../../shared/typefaces/Archivo-Italic.ttf', weight: '400', style: 'italic' },
@@ -42,7 +42,7 @@ const ebGaramond = localFont({
 })
 
 export const BUNDLED_FONTS: Readonly<Record<TypefaceFamily, string>> = {
-  Archivo: archivo.style.fontFamily,
+  ['Archivo']: technicalSans.style.fontFamily,
   'IBM Plex Sans': plexSans.style.fontFamily,
   'Source Serif 4': sourceSerif.style.fontFamily,
   'EB Garamond': ebGaramond.style.fontFamily,
