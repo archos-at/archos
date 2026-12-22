@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0225: a quarantined row leaves only through a release again, as 0122
 -- wrote it. No row changes. A row a re-screen already sent on stays where it
 -- is, held by its verdict until its reading ends.
