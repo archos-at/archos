@@ -5,7 +5,7 @@ import { getUserPreferences } from '@/lib/user-preferences/service'
 import { personOf } from './ask'
 import { listDevices } from './device-repository'
 import { listInstallers } from './installers'
-import { OFFER_ENDED_KEY } from './wire'
+import { OFFER_ENDED_KEY } from './setup-wire'
 
 /** The office has the program and a file to hand out. */
 export const canOfferSetup = (session: AuthorizedSession): boolean => isCadConnectorEnabled(session) && listInstallers().length > 0

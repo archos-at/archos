@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import type { CadSystem } from '@/lib/cad/wire'
+import type { CadSystem } from '@/lib/cad/setup-wire'
 
 export type ThisComputer = CadSystem | 'handheld' | 'other'
 

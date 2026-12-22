@@ -28,7 +28,6 @@ export interface SetupPageProps {
   cad: CadStation
   office: CadOffice
   relink: boolean
-  /** The person came for the file, though a computer is connected. */
   install: boolean
   onProject: (projectId: string) => void
   loadProjects?: () => Promise<ProjectListItem[]>
@@ -116,7 +115,6 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
   )
 }
 
-/** The one line that changes by itself while the person installs and starts the program. */
 function Live({
   station,
   office,
@@ -186,7 +184,6 @@ function Live({
   )
 }
 
-/** For an office the program is not switched on for: the same picture, one plain sentence and the way back. */
 export function SetupSwitchedOff(): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
@@ -205,11 +202,11 @@ export function SetupSwitchedOff(): JSX.Element {
 }
 
 const SetupFrame = ({ children }: { children: ReactNode }): JSX.Element => {
-  const t = useTranslations(cadCopy, 'setup')
+  const t = useTranslations(cadCopy)
   return (
     <main className="bg-background h-dvh min-w-0 overflow-y-auto" data-testid="cad-setup-page">
       <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 py-5 sm:px-8">
-        <Link href={FIRST_PLACE} aria-label={t('back')} className="text-foreground rounded-control self-start">
+        <Link href={FIRST_PLACE} aria-label={t('setup.back')} className="text-foreground rounded-control self-start">
           <Logo size="small" />
         </Link>
         <div className="grid flex-1 content-start items-center gap-8 py-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:content-center lg:gap-14">

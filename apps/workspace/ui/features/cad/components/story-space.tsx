@@ -37,7 +37,6 @@ export interface StorySpaceProps extends StoryPlanProps {
   yaw: Glide
   /** 0 is the plan, 1 the story in space. */
   risen: number
-  /** A picture only: nothing to turn or press. */
   still?: boolean
 }
 

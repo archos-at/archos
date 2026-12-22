@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type JSX, type ReactNode } from 'react'
 import { create } from 'zustand'
-import { OFFER_ENDED_KEY } from '@/lib/cad/wire'
+import { OFFER_ENDED_KEY } from '@/lib/cad/setup-wire'
 import { patchUserPreferences } from '@/lib/user-preferences/client'
 import { useThisComputer } from './use-this-computer'
 

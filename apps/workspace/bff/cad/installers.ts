@@ -1,6 +1,6 @@
 import 'server-only'
 import { NotFoundError } from '@/lib/api/errors'
-import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './wire'
+import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
 
 const VARIABLES: Readonly<Record<CadSystem, string>> = {
   windows: 'CAD_INSTALLER_WINDOWS_URL',

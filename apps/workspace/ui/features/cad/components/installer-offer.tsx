@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadInstaller } from '@/lib/cad/wire'
+import type { CadInstaller } from '@/lib/cad/setup-wire'
 import { isDesk, useThisComputer } from '../hooks/use-this-computer'
 import { DOORWAY_PATH } from '../lib/office'
 import { fileAddress, silentCommand } from '../lib/office-rollout'
@@ -90,10 +90,10 @@ const Steps = ({ children }: { children: JSX.Element[] | (JSX.Element | string)[
 
 /** For the person who looks after the office: the file and the one command their IT needs. */
 export function OfficeRollout({ installers }: { installers: readonly CadInstaller[] }): JSX.Element {
-  const t = useTranslations(cadCopy, 'install')
+  const t = useTranslations(cadCopy)
   return (
     <>
-      <p className="text-muted-foreground text-sm text-pretty">{t('office.body')}</p>
+      <p className="text-muted-foreground text-sm text-pretty">{t('install.office.body')}</p>
       {installers.map((installer) => (
         <div key={installer.system} className="flex min-w-0 flex-col items-start gap-1" data-testid="cad-rollout">
           <a
@@ -102,7 +102,7 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
             className="text-sm underline underline-offset-4"
             data-attr="cad-rollout-file"
           >
-            {t('office.file', { system: t(`system.${installer.system}`) })}
+            {t('install.office.file', { system: t(`install.system.${installer.system}`) })}
           </a>
           <CopyableValue
             value={silentCommand(installer, window.location.origin)}

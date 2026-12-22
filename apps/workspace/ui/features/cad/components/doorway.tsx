@@ -21,11 +21,8 @@ export const BRIDGE_PATIENCE_MS = 5_000
 export interface CadDoorwayProps {
   onProject: (projectId: string) => void
   office?: CadOffice
-  /** The person came to give a linked model to another project. */
   relink?: boolean
-  /** The person came for the installation file. */
   install?: boolean
-  /** The address says the CAD program opened it. */
   fromProgram?: boolean
   loadProjects?: () => Promise<ProjectListItem[]>
 }

@@ -1,5 +1,6 @@
 import type { CadOffice } from '@/features/cad'
-import type { CadConnectionView, CadInstaller, CadModelView } from '@/lib/cad/wire'
+import type { CadConnectionView, CadModelView } from '@/lib/cad/wire'
+import type { CadInstaller } from '@/lib/cad/setup-wire'
 import { device, model, PROJECT_ID } from './cad-model'
 
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()

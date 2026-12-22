@@ -15,7 +15,8 @@ import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject, ty
 import { installerAddress, listInstallers } from './installers'
 import { tellPerson, type CadOwner } from './live'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
-import { OFFER_ENDED_KEY, cadOverviewSchema, type CadCode, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
+import { OFFER_ENDED_KEY } from './setup-wire'
+import { cadOverviewSchema, type CadCode, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
 
 export function requireCadConnector(session: AuthorizedSession): void {
   if (!isCadConnectorEnabled(session)) {

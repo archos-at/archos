@@ -1,4 +1,4 @@
-import type { CadInstaller, CadSystem } from '@/lib/cad/wire'
+import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
 
 export const fileAddress = (system: CadSystem): string => `/api/cad/installer/${system}`
 
