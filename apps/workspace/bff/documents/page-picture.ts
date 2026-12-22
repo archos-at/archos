@@ -7,7 +7,7 @@ import { getAccessibleDocument } from './access'
 import { answered, passedOn } from './file-answers'
 import { fileOf } from './file-of'
 
-export async function pagePicture(session: AuthorizedSession, documentId: string, page: number, longSide?: number): Promise<Response> {
+export async function storedPagePicture(session: AuthorizedSession, documentId: string, page: number, longSide?: number): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
   const drawn = await answered(
     files.picture(doc.organizationId, fileOf(doc), page, longSide),

@@ -55,5 +55,7 @@ export const newerSheet = (): string =>
 
 const paragraph = (y: number, widths: readonly number[]) => widths.map((width, index) => `<rect x="96" y="${y + index * 20}" width="${width}" height="6" fill="#b9b6b1"/>`).join('')
 
+const CLAUSE = ['Haupttreppen dienen als Fluchtweg für alle Geschoße.', 'Die nutzbare Laufbreite beträgt mindestens 1,20 m, gemessen', 'zwischen den Handläufen. Einengungen durch Türen sind', 'nicht zulässig.']
+
 export const letterSheet = (): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="707" height="1000" viewBox="0 0 707 1000"><rect width="707" height="1000" fill="#fff"/>${word(96, 130, 'Brandschutzkonzept', 30, 600)}${word(96, 164, 'Wohnhaus Lindengasse, Haus B', 17)}${paragraph(220, [515, 500, 515, 480, 300])}${word(96, 380, '3.2 Fluchtwege', 20, 600)}${paragraph(410, [515, 505, 490, 515, 515, 210])}${box(96, 560, 515, 210, 0)}${line('M96 602h515M96 644h515M96 686h515M96 728h515M330 560v210', 1)}${paragraph(810, [515, 500, 340])}</svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" width="707" height="1000" viewBox="0 0 707 1000"><rect width="707" height="1000" fill="#fff"/>${word(96, 130, 'Brandschutzkonzept', 30, 600)}${word(96, 164, 'Wohnhaus Lindengasse, Haus B', 17)}${paragraph(220, [515, 500, 515, 480, 300])}${word(96, 380, '3.2 Fluchtwege', 20, 600)}${CLAUSE.map((text, index) => word(96, 418 + index * 24, text, 16)).join('')}${box(96, 560, 515, 210, 0)}${line('M96 602h515M96 644h515M96 686h515M96 728h515M330 560v210', 1)}${paragraph(810, [515, 500, 340])}</svg>`

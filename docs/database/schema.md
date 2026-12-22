@@ -2710,7 +2710,8 @@ nothing), the declared `schema_version`, an
 `index_file_id`, `digest_file_id` and `source_file_id` (migration 0323): the
 full JSON index, the Markdown digest the model's document is read from and the
 gzipped source, each a file of the file service, NULL while a run has not
-landed, and a
+landed, a `shape_file_id` (migration 0353): the triangles the 3D view draws,
+made on the first request for them and NULL until then, and a
 `summary` jsonb holding the spatial tree, storeys, type counts, totals and the
 validation findings.
 

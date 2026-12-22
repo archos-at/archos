@@ -1265,9 +1265,9 @@ sequenceDiagram
 | Piece | What | Where |
 |---|---|---|
 | The resource | One HTML document, the same for every office: script and styles inline, CSP declared empty (no origin to load, connect to or frame; `file-drop` alone connects to this app's origin, to send the person's files to their upload link), no permission, `prefersBorder: false`. Listed in `resources/list` and read with `text/html;profile=mcp-app` | built by `scripts/build-mcp-app-views.ts` into `apps/workspace/mcp-app-views/` (`bun run build:mcp-apps`; `build` and `dev:next` run it; gitignored; copied into the image) |
-| The views | `proposal-card` (`proposal-get`, `proposal-list`), `plan-compare` (`document-revision-compare`), `answer-evidence` (`agent-ask-get`), `open-points` (`project-annotation-list`), `file-drop` (`project-folder-list`). Which operation earns one, and which were declined: [ADR-0228](../adr/0228-a-view-is-built-where-a-picture-or-a-press-says-more-than-text.md) | `APP_VIEWS` |
+| The views | `proposal-card` (`proposal-get`, `proposal-list`), `plan-compare` (`document-revision-compare`), `answer-evidence` (`agent-ask-get`, `document-find` `mode: quotes`), `model-view` (`bim-model-query`), `open-points` (`project-annotation-list`), `file-drop` (`project-folder-list`). Which operation earns one, and which were declined: [ADR-0228](../adr/0228-a-view-is-built-where-a-picture-or-a-press-says-more-than-text.md) | `APP_VIEWS` |
 | The link | Each operation a view draws, `proposal-get` for one, carries `_meta.ui.resourceUri` (and the deprecated flat `ui/resourceUri`). In `search` mode it is listed beside the meta-tools: a host links a view to a tool, and `call-operation` runs every operation | `drawsResultOf` in `APP_VIEWS` |
-| The buttons | `proposal-card-apply`, `proposal-card-dismiss`: `_meta.ui.visibility: ["app"]`, not catalog operations (no search hit, `call-operation` answers unknown). The other views have theirs: `plan-compare-page`, `answer-evidence-page`, `open-points-page`, `open-points-update`, `file-drop-link`, `file-drop-file`. Each runs the operation it names, its arguments placed by `places`, through `executeOperation`, so the route's `authz`, rate limit and schema decide; a refusal carries `{ status, code, details }` | `APP_TOOLS`; exposure `app: true` |
+| The buttons | `proposal-card-apply`, `proposal-card-dismiss`: `_meta.ui.visibility: ["app"]`, not catalog operations (no search hit, `call-operation` answers unknown). The other views have theirs: `plan-compare-page`, `plan-compare-point`, `answer-evidence-page`, `answer-evidence-place`, `model-view-shape`, `model-view-element`, `open-points-page`, `open-points-update`, `file-drop-link`, `file-drop-file`. Each runs the operation it names, its arguments placed by `places`, through `executeOperation`, so the route's `authz`, rate limit and schema decide; a refusal carries `{ status, code, details }` | `APP_TOOLS`; exposure `app: true` |
 | Who gets it | An outside agent on an office door whose client can draw it: on the 2026-07-28 era, one whose request capabilities name `io.modelcontextprotocol/ui` with `text/html;profile=mcp-app` (read off each request's `_meta` before the SDK serves it); on the 2025 era, which carries no capabilities, every outside client, as before. Not the agent (it draws its own cards and never decides a proposal), not the platform door | `declaresMcpApps`, `appHostOf`, `offersAppViews`, `isAppToolFor` |
 | A model's own decision | `proposal-apply` and `proposal-dismiss` carry `personDecides`: an outside agent's call is put to the person first through elicitation, like a destructive write, on a 2026-07-28 client that declares form elicitation; elsewhere it runs as before | `confirmation.ts` |
 | Telemetry | A press is `agent_operation_called` / `agent-tool-call` with `decision_source: app` from a client that declared MCP Apps, `app-unverified` from one that declared nothing (the 2025 era); either is the host's word, not a signed answer like `elicitation`. The decision is the proposal's (`piloti.proposal.decided`, the decider the person) | `telemetry.ts` |
@@ -1283,7 +1283,19 @@ where the host gives a variable (`host-theme.ts`, the table in ADR-0142), and
 leaves out the Markdown renderer (a view draws no `Text` leaf) and what works
 only inside the office, the composer's chip and the PDF viewer (`STAND_INS` in
 `scripts/build-mcp-app-views.ts`); `view-build.spec.ts` fails when one comes
-back. The five are 0.9 to 2.2 MiB.
+back. The six are 0.9 to 2.4 MiB.
+
+**Citations.** `agent-ask-get` files, per source, the `numbers` the answer's text cites it by, the
+`quote` behind them and its `regions` on the page. A licensed copy's source has its place and no
+quote (`withoutLicensedQuotes`). An outside assistant that answers from the person's documents itself
+calls `document-find` `mode: quotes` with its answer and each quote; `passage-check/find-quote.ts`
+looks for the words on the page and answers `verbatim`, `absent`, `unread` or `no-document`. The
+same view draws both.
+
+**The building.** `bim-model-get` `view: shape` serves the model as gzipped parts
+(`bim/model-shape.ts`): welded triangles, fold lines, storeys, and an index by GlobalId. They are
+made on the first request, stored beside the document (`bim_models.shape_file_id`) and removed with
+it. `model-view` colours the elements a `bim-model-query` result names.
 
 **What a view may not count on.** The host's sandbox: no form submission (use a
 button and the Enter key), no cookie, no request but the file drop's. A person's

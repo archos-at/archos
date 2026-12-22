@@ -58,7 +58,7 @@ describe('OpenPointsView', () => {
     const marks = [point(1, { status: 'proposed' }), point(2, { status: 'resolved' }), point(3, { canEdit: false })]
     render(<OpenPointsView app={specApp(() => answerOf({})).app} input={INPUT} result={answerOf({ marks, nextCursor: null })} />)
     const names = screen.getAllByTestId('open-point').map((row) => within(row).queryAllByRole('button').slice(1).map((button) => button.textContent))
-    expect(names).toEqual([['Accept', 'Dismiss'], ['Reopen'], []])
+    expect(names).toEqual([['Accept', 'Dismiss', 'Ask about this'], ['Reopen'], []])
   })
 
   it('reads on from the cursor with the assistant’s own filter', async () => {

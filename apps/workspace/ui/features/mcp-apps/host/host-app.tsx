@@ -9,7 +9,7 @@ import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import type { AppViewName } from '@/lib/agent-api/catalog/app-views'
 import { applyHostTheme } from './host-theme'
 
-export type HostApp = Pick<App, 'callServerTool' | 'updateModelContext' | 'openLink' | 'requestDisplayMode'>
+export type HostApp = Pick<App, 'callServerTool' | 'updateModelContext' | 'sendMessage' | 'getHostCapabilities' | 'openLink' | 'requestDisplayMode'>
 
 export interface ViewProps {
   app: HostApp

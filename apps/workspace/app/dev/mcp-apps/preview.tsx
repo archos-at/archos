@@ -1,11 +1,13 @@
 'use client'
 
+import { useMemo } from 'react'
 import type { McpUiHostContext } from '@modelcontextprotocol/ext-apps/app-bridge'
 import type { AppViewName } from '@/lib/agent-api/catalog/app-views'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import { answered, evidenceDoor, fileDoor, planDoor, pointsDoor, proposalDoor } from './fake-doors'
-import { ANSWERED_ASK, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
+import { answered, evidenceDoor, fileDoor, modelDoor, planDoor, pointsDoor, proposalDoor } from './fake-doors'
+import { checkedHouse, HOUSE_MODEL, roomsOfHouse, type DrawnHouse } from './house-model'
+import { ANSWERED_ASK, CHECKED_ANSWER, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
 import { HostFrame, type Scene } from './host-frame'
 
 const styles = { variables: HOST_STYLES }
@@ -63,6 +65,30 @@ const files = (label: string, hostContext: McpUiHostContext): Scene => ({
   connects: true,
 })
 
+const checked = (label: string, hostContext: McpUiHostContext): Scene => ({
+  label,
+  says: 'I checked the quotes against your documents.',
+  hostContext,
+  input: {},
+  result: answered(CHECKED_ANSWER),
+  door: () => evidenceDoor,
+})
+
+const model = (label: string, hostContext: McpUiHostContext, house: DrawnHouse, result: Record<string, unknown>): Scene => ({
+  label,
+  says: 'Here is where it is in the building.',
+  hostContext,
+  input: { params: { modelId: HOUSE_MODEL.id } },
+  result: answered(result),
+  door: () => modelDoor(house),
+})
+
+const modelScenes = (house: DrawnHouse): Array<readonly [AppViewName, Scene]> => [
+  ['model-view', model('model check', GERMAN, house, checkedHouse(house))],
+  ['model-view', model('model check, dark', DARK, house, checkedHouse(house))],
+  ['model-view', model('model rooms', GERMAN, house, roomsOfHouse(house))],
+]
+
 const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['proposal-card', proposal('host theme, light', LIGHT, OPERATION_PROPOSAL)],
   ['proposal-card', proposal('host theme, dark', DARK, OPERATION_PROPOSAL)],
@@ -73,16 +99,18 @@ const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['plan-compare', plan('plan compare, dark', DARK)],
   ['answer-evidence', evidence('answer evidence', GERMAN)],
   ['answer-evidence', evidence('answer evidence, dark', DARK)],
+  ['answer-evidence', checked('checked answer', GERMAN)],
   ['open-points', points('open points', GERMAN)],
   ['open-points', points('open points, dark', DARK)],
   ['file-drop', files('file drop', GERMAN)],
   ['file-drop', files('file drop, dark', DARK)],
 ]
 
-export function McpAppsPreview({ documents }: { documents: Readonly<Record<AppViewName, string>> }) {
+export function McpAppsPreview({ documents, house }: { documents: Readonly<Record<AppViewName, string>>; house: DrawnHouse }) {
+  const scenes = useMemo(() => [...SCENES, ...modelScenes(house)], [house])
   return (
     <main className="bg-background flex min-h-screen flex-wrap items-start gap-8 p-8">
-      {SCENES.map(([view, scene]) => (
+      {scenes.map(([view, scene]) => (
         <HostFrame key={scene.label} html={documents[view]} scene={scene} />
       ))}
     </main>

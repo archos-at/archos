@@ -1,5 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/client'
 import { z } from 'zod'
+import { QUOTE_VERDICTS } from '@/lib/passage-check/wire'
+import { parsePageRegions } from '@/shared/page-region'
 import { ASK_STATES } from '@/lib/agent-asks/ask-states'
 import { SOURCE_KINDS } from '@/shared/vocabularies.generated'
 import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
@@ -11,8 +13,13 @@ const sourceSchema = z.object({
   name: z.string(),
   page: z.number().optional(),
   clause: z.string().optional(),
-  url: z.string(),
+  url: z.string().optional(),
   binding: z.string().optional(),
+  citation: z.string().optional(),
+  numbers: z.array(z.number()).optional(),
+  quote: z.string().optional(),
+  regions: z.unknown().optional().transform(parsePageRegions),
+  verdict: z.enum(QUOTE_VERDICTS).optional(),
 })
 export type EvidenceSource = z.infer<typeof sourceSchema>
 
@@ -21,9 +28,12 @@ const askSchema = z.object({
   url: z.string().optional(),
   question: z.string().nullable().optional(),
   reason: z.string().nullable().optional(),
+  author: z.literal('assistant').optional(),
   answer: z
     .object({
+      text: z.string().nullable().optional(),
       sources: z.array(sourceSchema).optional(),
+      doubts: z.array(z.object({ statement: z.string(), reason: z.string() })).optional(),
       confidence: z.object({ level: z.enum(['low', 'medium', 'high']), reason: z.string().optional(), cappedReason: z.string().optional() }).optional(),
       confidencePending: z.boolean().optional(),
       drawnCards: z.unknown().optional(),
@@ -51,3 +61,8 @@ export function evidenceOfResult(result: Pick<CallToolResult, 'structuredContent
   const { drawnCards, ...evidence } = answer
   return { ...ask, answer: { ...evidence, cards: cardsOf(drawnCards) } }
 }
+
+type PlaceCopy = (key: 'answerEvidence.page', values: { page: number }) => string
+
+export const placeOf = ({ clause, page }: Pick<EvidenceSource, 'clause' | 'page'>, t: PlaceCopy): string =>
+  [clause, page !== undefined && t('answerEvidence.page', { page })].filter(Boolean).join(', ')

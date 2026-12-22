@@ -85,18 +85,39 @@ export const COMPARE = {
 
 export const LETTER = 'c2d3e4f5-6071-4b8c-9d0e-1f2a3b4c5d6e'
 
+export const LETTER_QUOTE = 'Die nutzbare Laufbreite beträgt mindestens 1,20 m, gemessen zwischen den Handläufen.'
+export const LETTER_PLACE = [{ box: [0.133, 0.424, 0.78, 0.447] }, { box: [0.133, 0.448, 0.425, 0.471] }]
+
+export const CHECKED_ANSWER = {
+  state: 'completed',
+  author: 'assistant',
+  question: 'Wie breit muss die Haupttreppe in Haus B sein?',
+  answer: {
+    text: 'Das Brandschutzkonzept verlangt **1,20 m** nutzbare Laufbreite [1]. Einengungen sind bis 10 cm erlaubt [2].',
+    sources: [
+      { numbers: [1], documentId: LETTER, storedDocumentId: LETTER, kind: 'project', name: 'Brandschutzkonzept Haus B.pdf', page: 3, quote: LETTER_QUOTE, verdict: 'verbatim', regions: LETTER_PLACE, url: 'https://app.example.test/passage/3' },
+      { numbers: [2], documentId: LETTER, storedDocumentId: LETTER, kind: 'project', name: 'Brandschutzkonzept Haus B.pdf', page: 3, quote: 'Einengungen bis 10 cm sind zulässig.', verdict: 'absent', url: 'https://app.example.test/passage/3' },
+    ],
+  },
+}
+
 export const ANSWERED_ASK = {
   id: '6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a9b',
   state: 'completed',
   url: 'https://app.example.test/chat/6e7f8a9b',
   question: 'Ist die Treppe in Haus B als Haupttreppe zulässig?',
   answer: {
-    text: 'Nein. Die nutzbare Laufbreite von 110 cm liegt unter den geforderten 120 cm.',
+    text: [
+      '**Nein, nicht in der geplanten Breite.** Die nutzbare Laufbreite muss mindestens 1,20 m betragen [1], so fordert es auch das Brandschutzkonzept [2]. Im Plan sind es 1,10 m [3].',
+      'Was zu tun ist:\n\n- Den Lauf um 10 cm verbreitern oder den zweiten Handlauf in die Wand legen [2].\n- Die Türe zum Stiegenhaus so setzen, dass sie nicht in den Lauf aufschlägt.',
+      '## Quellen\n\n[1] OIB-Richtlinie 4, Pkt. 2.4.3\n[2] Brandschutzkonzept Haus B.pdf, S. 3\n[3] Grundriss OG1 Index C.pdf, S. 1',
+    ].join('\n\n'),
+    doubts: [{ statement: 'Die Türe zum Stiegenhaus schlägt in den Lauf auf.', reason: 'Der Plan zeigt die Türe, aber keine Quelle nennt ihre Aufschlagrichtung.' }],
     confidence: { level: 'medium', reason: 'Die Laufbreite ist aus dem Plan abgelesen, nicht vor Ort gemessen.' },
     sources: [
-      { kind: 'building_law', name: 'OIB-Richtlinie 4', clause: 'Pkt. 2.4.3', page: 6, url: 'https://app.example.test/passage/1', binding: 'Verbindlich in Wien' },
-      { kind: 'project', storedDocumentId: COMPARE.newer, name: 'Grundriss OG1 Index C.pdf', page: 1, url: 'https://app.example.test/passage/2' },
-      { kind: 'project', storedDocumentId: LETTER, name: 'Brandschutzkonzept Haus B.pdf', page: 3, url: 'https://app.example.test/passage/3' },
+      { kind: 'building_law', name: 'OIB-Richtlinie 4', clause: 'Pkt. 2.4.3', page: 6, url: 'https://app.example.test/passage/1', numbers: [1], quote: 'Die nutzbare Breite von Haupttreppen hat mindestens 1,20 m zu betragen.', citation: 'OIB-Richtlinie 4, Pkt. 2.4.3, S. 6', binding: 'Verbindlich in Wien' },
+      { kind: 'project', storedDocumentId: COMPARE.newer, name: 'Grundriss OG1 Index C.pdf', page: 1, numbers: [3], regions: [{ box: [0.14, 0.75, 0.33, 0.87] }], url: 'https://app.example.test/passage/2' },
+      { kind: 'project', storedDocumentId: LETTER, name: 'Brandschutzkonzept Haus B.pdf', page: 3, numbers: [2], quote: LETTER_QUOTE, url: 'https://app.example.test/passage/3' },
     ],
     drawnCards: [
       {

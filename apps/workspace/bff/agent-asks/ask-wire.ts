@@ -1,3 +1,4 @@
+import type { PageRegion } from '@/shared/page-region'
 import { z } from 'zod'
 import { conversationIdSchema } from '@/lib/session-documents/conversation-id'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -172,6 +173,16 @@ export interface AskSource {
   url: string
   citation: string
   binding?: string
+  numbers?: number[]
+  /** The passage as the source prints it; left out for a licensed copy. */
+  quote?: string
+  /** Where the passage stands on its page, as shares of the page. */
+  regions?: PageRegion[]
+}
+
+export interface AskDoubt {
+  statement: string
+  reason: string
 }
 
 export interface AskConfidence {
@@ -185,6 +196,7 @@ export interface AskAnswerEvidence {
   sources?: AskSource[]
   confidence?: AskConfidence
   confidencePending?: true
+  doubts?: AskDoubt[]
 }
 
 export interface AskView {

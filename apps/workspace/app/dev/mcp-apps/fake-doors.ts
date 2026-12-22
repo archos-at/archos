@@ -1,7 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/client'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { NAME_CONFLICT_REASON } from '@/lib/documents/name-conflict-wire'
-import { LETTER, OPEN_POINTS } from './fixtures'
+import { HOUSE_MODEL, type DrawnHouse } from './house-model'
+import { LETTER, LETTER_PLACE, OPEN_POINTS } from './fixtures'
 import { letterSheet, newerSheet, olderSheet } from './sheets'
 
 export type Door = (name: string, args: Record<string, unknown>) => CallToolResult
@@ -46,11 +47,17 @@ const picture = (svg: string): CallToolResult => ({
 export const planDoor =
   (olderId: string): Door =>
   (name, args) => {
+    if (name === 'plan-compare-point') return answered({ annotation: { id: 'a-1', ...args } })
     if (name === 'plan-compare-page') return picture(args.id === olderId ? olderSheet() : newerSheet())
     return refused(404, 'NOT_FOUND')
   }
 
-export const evidenceDoor: Door = (name, args) => (name === 'answer-evidence-page' ? picture(args.id === LETTER ? letterSheet() : newerSheet()) : unknownTool)
+export const evidenceDoor: Door = (name, args) => {
+  if (name === 'answer-evidence-place') return answered({ state: 'completed', answer: { text: null, sources: [{ name: 'Brandschutzkonzept Haus B.pdf', page: 3, regions: LETTER_PLACE }] } })
+  return evidencePage(name, args)
+}
+
+const evidencePage: Door = (name, args) => (name === 'answer-evidence-page' ? picture(args.id === LETTER ? letterSheet() : newerSheet()) : unknownTool)
 
 export const pointsDoor: Door = (name, args) => {
   if (name === 'open-points-page') return picture(newerSheet())
@@ -74,3 +81,14 @@ export function fileDoor(): Door {
     return answered({ document: { id: `d-${names.size}` } })
   }
 }
+
+export const modelDoor =
+  ({ parts, elements }: DrawnHouse): Door =>
+  (name, args) => {
+    if (name === 'model-view-shape') {
+      const blob = parts[Number(args.part) - 1]
+      return blob ? { content: [{ type: 'resource', resource: { uri: 'workspace://operation/bim-model-shape-get/shape', mimeType: 'application/gzip', blob } }] } : refused(404, 'NOT_FOUND')
+    }
+    const element = elements.find((one) => one.globalId === args.globalId)
+    return name === 'model-view-element' && element ? answered({ op: 'element', model: HOUSE_MODEL, summary: '', element, units: { length: { symbol: 'mm' }, area: { symbol: 'm²' }, volume: { symbol: 'm³' } } }) : unknownTool
+  }

@@ -8,6 +8,7 @@ export const PLAN_COMPARE_URI = 'ui://workspace/plan-compare'
 export const ANSWER_EVIDENCE_URI = 'ui://workspace/answer-evidence'
 export const OPEN_POINTS_URI = 'ui://workspace/open-points'
 export const FILE_DROP_URI = 'ui://workspace/file-drop'
+export const MODEL_VIEW_URI = 'ui://workspace/model-view'
 
 export interface AppView {
   readonly uri: string
@@ -45,11 +46,12 @@ export const APP_VIEWS = [
     name: 'answer-evidence',
     title: PRODUCT_NAME + ' answer: sources and drawings',
     description:
-      'What an answer of ' + PRODUCT_NAME + ' rests on, drawn from the agent-ask-get result: its confidence, its sources with their pages, its diagrams and calculations.',
+      'What an answer rests on, drawn from the agent-ask-get or passage-check result: the answer with its citations, each passage marked on its page, what nothing backs, its confidence, diagrams and calculations.',
     file: 'answer-evidence.html',
-    drawsResultOf: ['agent-ask-get'],
+    drawsResultOf: ['agent-ask-get', 'passage-check'],
     toolNote:
-      'shows the answer’s sources, confidence, diagrams and calculations. Wait for the answer with call-operation; call this tool once, after it is "completed".',
+      'shows the person the answer with each citation opening the passage on its page, and what no source backs. An ask: wait for the answer with ' +
+      'call-operation and call this tool once, after it is "completed". An answer of your own: call passage-check once with it and its quotes.',
   },
   {
     uri: OPEN_POINTS_URI,
@@ -70,12 +72,25 @@ export const APP_VIEWS = [
     toolNote: 'lets the person drop files from their own computer into one of the folders. Call it when they want to bring files in.',
     sendsFilesToTheApp: true,
   },
+  {
+    uri: MODEL_VIEW_URI,
+    name: 'model-view',
+    title: 'Building model',
+    description: 'The building in 3D, drawn from the bim-model-query result, with the elements, rooms or rule findings of the answer coloured in it.',
+    file: 'model-view.html',
+    drawsResultOf: ['bim-model-query'],
+    toolNote:
+      'shows the building in 3D with the elements the answer names coloured: `compliance` what fails and what is undecidable, `elements` what matches, ' +
+      '`schedule` the rooms with their areas. Read and count with call-operation; call this tool once, when the person should see where.',
+  },
 ] as const satisfies readonly AppView[]
 
 export type AppViewName = (typeof APP_VIEWS)[number]['name']
 
 const proposalIdArgument = z.guid().describe('The proposal id, from the result the card shows.')
 const documentIdArgument = z.guid().describe('The document id, from the result the view shows.')
+
+const modelIdArgument = z.guid().describe('The model id, from the result the view shows.')
 
 export interface AppTool {
   readonly name: string
@@ -87,6 +102,8 @@ export interface AppTool {
   readonly places: Readonly<Record<string, `params.${string}` | `query.${string}` | `body.${string}`>>
   readonly sendsBody?: true
 }
+
+const DRAWS_A_MODEL = 'Read by the building model to draw itself, as bim-model-get `view: shape` does.'
 
 const DRAWS_A_PAGE = {
   operation: 'document-page-picture-get',
@@ -140,6 +157,66 @@ export const APP_TOOLS = [
     title: 'Draw the page a source cites',
     description: 'Read by the view of an answer to draw a cited page, as document-get `view: page-picture` does.',
     ...DRAWS_A_PAGE,
+  },
+  {
+    name: 'answer-evidence-place',
+    view: ANSWER_EVIDENCE_URI,
+    operation: 'passage-check',
+    title: 'Find where a cited passage stands on its page',
+    description: 'Read by the view of an answer to mark a cited passage on its page, as document-find `mode: quotes` does.',
+    input: z
+      .object({ quotes: z.array(z.object({ documentId: documentIdArgument, page: z.number().int().min(1).optional(), quote: z.string().min(4).max(2_000) }).strict()).length(1) })
+      .strict(),
+    places: { quotes: 'body.quotes' },
+  },
+  {
+    name: 'plan-compare-point',
+    view: PLAN_COMPARE_URI,
+    operation: 'annotation-create',
+    title: 'Keep a change as an open point',
+    description: 'Pressed by the person on a change in the plan comparison. Sets a point on the newer sheet with their words, as issue-change `act: create` does.',
+    input: z
+      .object({
+        documentId: documentIdArgument,
+        page: z.number().int().min(1),
+        shape: z.literal('region'),
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+        w: z.number().min(0).max(1),
+        h: z.number().min(0).max(1),
+        body: z.string().trim().min(1).max(2_000),
+        proposed: z.literal(false),
+      })
+      .strict(),
+    places: {
+      documentId: 'params.id',
+      page: 'body.page',
+      shape: 'body.shape',
+      x: 'body.x',
+      y: 'body.y',
+      w: 'body.w',
+      h: 'body.h',
+      body: 'body.body',
+      proposed: 'body.proposed',
+    },
+  },
+  {
+    name: 'model-view-shape',
+    view: MODEL_VIEW_URI,
+    operation: 'bim-model-shape-get',
+    title: 'Read a part of the building to draw',
+    description: DRAWS_A_MODEL,
+    input: z.object({ modelId: modelIdArgument, part: z.number().int().min(1) }).strict(),
+    places: { modelId: 'params.modelId', part: 'query.part' },
+  },
+  {
+    name: 'model-view-element',
+    view: MODEL_VIEW_URI,
+    operation: 'bim-model-query',
+    title: 'Read the element the person picked',
+    description: 'Read by the building model for the element the person picked, as bim-model-query `op: element` does.',
+    input: z.object({ modelId: modelIdArgument, op: z.literal('element'), globalId: z.string().min(1).max(64) }).strict(),
+    places: { modelId: 'params.modelId', op: 'body.op', globalId: 'body.globalId' },
   },
   {
     name: 'open-points-page',

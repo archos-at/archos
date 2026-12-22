@@ -3,8 +3,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { pagePicture, refuse } = vi.hoisted(() => ({ pagePicture: vi.fn(), refuse: vi.fn() }))
-vi.mock('@/lib/documents/page-picture', () => ({ pagePicture }))
+const { storedPagePicture, refuse } = vi.hoisted(() => ({ storedPagePicture: vi.fn(), refuse: vi.fn() }))
+vi.mock('@/lib/documents/page-picture', () => ({ storedPagePicture }))
 vi.mock('@/lib/base-knowledge/door-guard', () => ({ refuseLicensedFileForAgent: refuse }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(async () => ({ userId: 'user_1', organizationId: 'org_1', role: 'member', permissions: [] })),
@@ -17,19 +17,19 @@ const get = (page: string, query = '') =>
   GET(new Request(`https://app.example.test/api/documents/d-1/pages/${page}/picture${query}`) as never, { params: Promise.resolve({ id: 'd-1', page }) } as never)
 
 beforeEach(() => {
-  pagePicture.mockReset().mockImplementation(async () => new Response('jpeg'))
+  storedPagePicture.mockReset().mockImplementation(async () => new Response('jpeg'))
   refuse.mockReset().mockResolvedValue(undefined)
 })
 
 describe('GET a page’s picture', () => {
   it('draws the page asked for, as large as asked for', async () => {
     expect((await get('3', '?longSide=4000')).status).toBe(200)
-    expect(pagePicture).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 'd-1', 3, 4000)
+    expect(storedPagePicture).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 'd-1', 3, 4000)
   })
 
   it.each([['0'], ['x'], ['1.5']])('refuses page %s as the caller’s mistake', async (page) => {
     expect((await get(page)).status).toBe(400)
-    expect(pagePicture).not.toHaveBeenCalled()
+    expect(storedPagePicture).not.toHaveBeenCalled()
   })
 
   it('refuses a picture larger than the file service draws', async () => {
@@ -39,6 +39,6 @@ describe('GET a page’s picture', () => {
   it('draws nothing of a licensed copy for an agent', async () => {
     refuse.mockRejectedValueOnce(new ForbiddenError('Licensed copy'))
     expect((await get('1')).status).toBe(403)
-    expect(pagePicture).not.toHaveBeenCalled()
+    expect(storedPagePicture).not.toHaveBeenCalled()
   })
 })

@@ -125,13 +125,22 @@ what ARCHOS proposes for the Lindengasse project“.
 - **One kind is decided in ARCHOS.** A change to the project context (its
   facts) is compared with the current values, which only ARCHOS can show. The
   card says so; open the project in ARCHOS to decide it.
-- **More than proposals.** The same assistants show four more views, when you ask
+- **More than proposals.** The same assistants show five more views, when you ask
   for what they draw. Two versions of a plan, laid over each other under
-  a slider, with each change numbered and shown before and after. What an answer
-  from ARCHOS rests on: its drawings, how sure it is, the pages it cites. The
+  a slider, with each change numbered and shown before and after; a press keeps a
+  change as an open point on the new sheet. What an answer
+  from ARCHOS rests on: press a number in the text and the cited passage opens,
+  marked on its page. The building model, with the elements you asked about in
+  colour: which doors are too narrow, where the rooms of a storey lie. The
   open points of a project as pins on their plan, which you accept, settle or
   dismiss with a note. And the project's folders, to drop files from your
   computer onto: they go straight to ARCHOS, not through the assistant.
+- **Checking your assistant's own answer.** When your assistant answers from your
+  documents itself, ask it to check its quotes. The same view then shows which
+  ones stand word for word in the document, on which page, and which do not.
+  A right quote can still be read wrongly: the check compares words.
+- **Asking on.** "Ask about this" on a passage, a change, a point or a building
+  element puts it into the chat, in assistants that allow it.
 - **A colleague was faster.** If someone decided the proposal in the meantime,
   the card shows who decided and when instead of an error.
 

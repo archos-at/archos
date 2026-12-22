@@ -12,6 +12,7 @@ import type { OperationName } from '@/lib/agent-api/catalog'
 import { formatCalendarDay, localCalendarDay } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { callTool, tellAssistant, ToolRefusal } from '../host/call-tool'
+import { AskAbout } from '../host/ask-about'
 import { Notice, Unreadable, Waiting, type ViewProps } from '../host/host-app'
 import { PointSheet } from './point-sheet'
 import {
@@ -157,6 +158,11 @@ function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRo
           </div>
         )}
       </div>
+      {current && !deciding && !closed && (
+        <div className="pl-9">
+          <AskAbout app={app} question={t('openPoints.askAbout', { number: point.number, place: t('openPoints.place', { document: point.documentName, page: point.page }), body: point.body })} />
+        </div>
+      )}
       {deciding && (
         <DecisionNote
           app={app}

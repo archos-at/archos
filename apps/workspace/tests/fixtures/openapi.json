@@ -26293,6 +26293,113 @@
         }
       }
     },
+    "/api/passages/check": {
+      "post": {
+        "operationId": "passage-check",
+        "summary": "Check that quotes stand in the documents they are taken from, and show the answer with them",
+        "description": "Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), `absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer that rests on their documents: correct what comes back `absent`. It compares words and does not judge whether they support the answer. Stores nothing.",
+        "tags": [
+          "conversations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "description": "The question that was answered, shown above the answer.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "answer": {
+                    "description": "The answer as Markdown, citing each quote by its `number` in square brackets, as in \"at least 1.20 m [1]\".",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "quotes": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "description": "The number the answer cites it by; its place in the list when left out.",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99
+                        },
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The document it is quoted from: `id` from document-list, workspace-search or document-find."
+                        },
+                        "page": {
+                          "description": "The page it stands on. Left out, the whole document is searched.",
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "quote": {
+                          "type": "string",
+                          "minLength": 4,
+                          "maxLength": 2000,
+                          "description": "The words exactly as the document prints them, in its own language; \"[...]\" for what was left out."
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "quote"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "quotes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Check that quotes stand in the documents they are taken from, and show the answer with them",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/passages/similar": {
       "post": {
         "operationId": "passage-similar-search",
@@ -36595,6 +36702,80 @@
         },
         "x-mcp-annotations": {
           "title": "Ask a structured question of a BIM model",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/bim/models/{modelId}/shape": {
+      "get": {
+        "operationId": "bim-model-shape-get",
+        "summary": "Read a model as the shapes it is drawn from",
+        "description": "For a caller that draws the building: one part (`part`, from 1) of its elements as triangles and edges, a gzip file in the format of model-shape-wire.ts, whose header names the storeys, each element’s GlobalId and how many parts there are. Holds no property and answers no question: ask bim-model-query. 404 for a model without shapes. Needs the ifc-models feature.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "modelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
+            },
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Which part, from 1 (the default); the first part names how many there are.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Which part, from 1 (the default); the first part names how many there are."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a model as the shapes it is drawn from",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,

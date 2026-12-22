@@ -8,22 +8,23 @@ import { KIND_TO_SIGNAL } from '@/lib/source-kinds'
 import { cn } from '@/lib/utils'
 import type { HostApp } from '../host/host-app'
 import { usePagePicture } from '../host/page-pictures'
-import type { EvidenceSource } from './evidence-of-result'
+import { placeOf, type EvidenceSource } from './evidence-of-result'
 
 const LONG_SIDE = 1000
 
 /** A cited page as the sheet it is. A source without a page to draw shows the place it is cited at. */
-export function SourceSheet({ app, source, number }: { app: HostApp; source: EvidenceSource; number: number }) {
+export function SourceSheet({ app, source, number }: { app: HostApp; source: EvidenceSource; number: string }) {
   const t = useTranslations(mcpAppsCopy)
-  const { storedDocumentId, page, clause, kind } = source
+  const { storedDocumentId, page, clause, kind, url } = source
   const picture = usePagePicture(app, 'answer-evidence-page', storedDocumentId ? { id: storedDocumentId, page: page ?? 1 } : null, LONG_SIDE)
-  const place = [clause, page !== undefined && t('answerEvidence.page', { page })].filter(Boolean).join(', ')
+  const place = placeOf(source, t)
   return (
     <li>
       <button
         type="button"
         data-testid="answer-evidence-source-open"
-        onClick={() => void app.openLink({ url: source.url })}
+        disabled={!url}
+        onClick={() => url && void app.openLink({ url })}
         className={cn('group rounded-surface flex w-full flex-col gap-2.5 text-left', FOCUS_RING)}
       >
         <span className="bg-desk rounded-surface group-hover:bg-pressed relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden p-3 transition-colors duration-quick">

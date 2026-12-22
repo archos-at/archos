@@ -14,6 +14,8 @@ export interface PageBox {
 const A_SHEET = Math.SQRT2
 const LEAST_SHARE = 0.16
 const AIR = 1.5
+/** Higher than a line of text, a mark is an area of a drawing: a frame round it, so the drawing stays readable. */
+const A_LINE = 0.05
 
 const within = (value: number, most: number): number => Math.min(Math.max(0, value), Math.max(0, most))
 
@@ -49,14 +51,14 @@ interface PageExcerptProps {
   src: string | null
   box: PageBox
   label: string
-  /** Width over height of the frame. */
   frame: number
   alignment?: CompareAlignment | null
+  marks?: readonly PageBox[]
   className?: string
   children?: (place: { left: string; top: string }) => ReactNode
 }
 
-export function PageExcerpt({ src, box, label, frame, alignment, className, children }: PageExcerptProps) {
+export function PageExcerpt({ src, box, label, frame, alignment, marks = [], className, children }: PageExcerptProps) {
   const ratio = useSheetRatio(src)
   const view = excerptOf(box, ratio, frame)
   const [a, b, c, d, e, f] = alignment ?? [1, 0, 0, 1, 0, 0]
@@ -67,6 +69,22 @@ export function PageExcerpt({ src, box, label, frame, alignment, className, chil
       {src ? (
         <svg role="img" aria-label={label} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="animate-in fade-in rounded-control block size-full overflow-hidden duration-base motion-reduce:animate-none">
           <image href={src} width={ratio} height={1} preserveAspectRatio="none" transform={placed} />
+          {marks.map((mark, index) => (
+            <rect
+              key={index}
+              data-testid="page-mark"
+              x={mark.x * ratio}
+              y={mark.y}
+              width={mark.w * ratio}
+              height={mark.h}
+              rx={0.002}
+              strokeWidth={view.h * 0.008}
+              className={cn(
+                'animate-in fade-in fill-(--passage-tint) mix-blend-multiply delay-150 duration-slow motion-reduce:animate-none',
+                mark.h > A_LINE ? 'stroke-(--passage-tint) [fill-opacity:0.12]' : '[fill-opacity:0.4]',
+              )}
+            />
+          ))}
         </svg>
       ) : (
         <span aria-hidden className="bg-muted rounded-control absolute inset-0 animate-skeleton-shimmer motion-reduce:animate-none" />

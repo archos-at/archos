@@ -8,8 +8,15 @@ features:
     open points of a project stand as pins on their plan, and you settle them
     there.
   - >
-    Your assistant now shows the sources behind an answer as the pages they
-    cite. It also takes files from your computer, dropped straight onto a
+    Press a number in an answer and your assistant opens the cited passage,
+    marked on its page. When it answers from your documents itself, it can check
+    each quote and show which ones do not stand in the document.
+  - >
+    Your assistant now draws the building model in 3D, with the elements you
+    asked about in colour, storey by storey. Press a door or a room to read its
+    values.
+  - >
+    Your assistant now takes files from your computer, dropped straight onto a
     project folder.
   - >
     Ask your assistant for the open proposals and you get them all as cards,

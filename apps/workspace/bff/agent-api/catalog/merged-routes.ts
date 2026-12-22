@@ -51,6 +51,7 @@ export const MERGED_ROUTES = {
     'name-match': 'document-name-match',
     'revision-candidates': 'document-revision-candidates',
     'similar-passage': 'passage-similar-search',
+    quotes: 'passage-check',
     suggest: 'workspace-search-suggest',
     export: 'workspace-search-export',
   },
@@ -381,6 +382,7 @@ export const MERGED_ROUTES = {
     list: 'bim-model-list',
     one: 'bim-model-get',
     source: 'bim-model-source-get',
+    shape: 'bim-model-shape-get',
   },
   'mail-get': {
     address: 'inbound-mail-address-get',

@@ -14,6 +14,7 @@ import { Notice, Unreadable, Waiting, type ViewProps } from '../host/host-app'
 import { PageExcerpt } from '../host/page-excerpt'
 import { ZoomControls } from '../host/sheet-stage'
 import { WHOLE_SHEET, zoomOnto } from '../host/zoom'
+import { ChangeActions } from './change-actions'
 import { comparedPageOf, pairOfInput, type ComparedPage, type ComparePair } from './compare-result'
 import { PlanStage, VersionNames, type CompareMode, type Sheets } from './plan-stage'
 import { PLAN_COMPARE_TOOLS } from './tool-names'
@@ -120,7 +121,7 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
             </div>
           </div>
         )}
-        <Changes compared={compared} sheets={sheets.state === 'drawn' ? sheets.sheets : null} picked={picked} onPick={pick} />
+        <Changes key={page} app={app} documentId={pair.newer} page={page} compared={compared} sheets={sheets.state === 'drawn' ? sheets.sheets : null} picked={picked} onPick={pick} />
       </div>
     </div>
   )
@@ -152,13 +153,16 @@ const FIRST_CHANGES = 4
 const CROP_FRAME = 4 / 3
 
 interface ChangesProps {
+  app: ViewProps['app']
+  documentId: string
+  page: number
   compared: ComparedPage
   sheets: Sheets | null
   picked: CompareRegion | null
   onPick: (region: CompareRegion | null) => void
 }
 
-function Changes({ compared, sheets, picked, onPick }: ChangesProps) {
+function Changes({ app, documentId, page, compared, sheets, picked, onPick }: ChangesProps) {
   const t = useTranslations(mcpAppsCopy)
   const [all, setAll] = useState(false)
   const { changes, minor, summary } = compared
@@ -190,6 +194,7 @@ function Changes({ compared, sheets, picked, onPick }: ChangesProps) {
                 <span className="text-pretty">{change.label}</span>
               </span>
             </button>
+            {picked === change && <ChangeActions app={app} change={change} number={index + 1} documentId={documentId} page={page} name={compared.newerName} />}
           </li>
         ))}
       </ol>

@@ -40,7 +40,7 @@ export function HostFrame({ html, scene }: { html: string; scene: Scene }) {
     const bridge = new AppBridge(
       null,
       { name: 'dev-host', version: '1.0.0' },
-      { serverTools: {}, openLinks: {}, updateModelContext: { text: {} } },
+      { serverTools: {}, openLinks: {}, updateModelContext: { text: {} }, message: { text: {} } },
       { hostContext: { ...hostContext, platform: 'web', displayMode: 'inline', containerDimensions: { maxHeight: 2000 } } },
     )
     bridge.oncalltool = async ({ name, arguments: args = {} }) => {
@@ -50,6 +50,11 @@ export function HostFrame({ html, scene }: { html: string; scene: Scene }) {
     }
     bridge.onopenlink = async ({ url }) => {
       log(`ui/open-link ${url}`)
+      return {}
+    }
+    bridge.onmessage = async ({ content }) => {
+      const text = content.find((item) => item.type === 'text')
+      log(`ui/message: ${text && 'text' in text ? text.text : '(structured)'}`)
       return {}
     }
     bridge.onsizechange = ({ height: next }) => {

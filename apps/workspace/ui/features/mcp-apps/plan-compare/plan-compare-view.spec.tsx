@@ -64,6 +64,31 @@ describe('PlanCompareView', () => {
     await waitFor(() => expect(calls.filter(([, args]) => args.longSide === 4000)).toHaveLength(2))
   })
 
+  it('keeps a change as an open point on the newer sheet, in the person’s words, and asks about it', async () => {
+    const { app, calls, told, asked } = specApp((name) => (name === 'plan-compare-point' ? answerOf({ annotation: { id: 'a-1' } }) : picture))
+    render(<PlanCompareView app={app} input={INPUT} result={compared(['New wall'])} hostContext={undefined} />)
+    expect(screen.queryByTestId('plan-compare-point')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /New wall/ }))
+    await userEvent.click(screen.getByTestId('ask-about'))
+    expect(asked[0]).toContain('"New wall"')
+    await userEvent.click(screen.getByTestId('plan-compare-point'))
+    await userEvent.type(screen.getByTestId('plan-compare-point-body'), ': who ordered it?')
+    await userEvent.click(screen.getByTestId('plan-compare-point-save'))
+    expect(await screen.findByText('Kept as an open point')).toBeInTheDocument()
+    expect(calls.find(([name]) => name === 'plan-compare-point')?.[1]).toMatchObject({ documentId: 'newer-1', page: 2, shape: 'region', body: 'New wall: who ordered it?', proposed: false })
+    expect(told.at(-1)).toContain('open point')
+  })
+
+  it('keeps the words when the point could not be saved', async () => {
+    const { app } = specApp((name) => (name === 'plan-compare-point' ? refusalWith(403) : picture))
+    render(<PlanCompareView app={app} input={INPUT} result={compared(['New wall'])} hostContext={undefined} />)
+    await userEvent.click(screen.getByRole('button', { name: /New wall/ }))
+    await userEvent.click(screen.getByTestId('plan-compare-point'))
+    await userEvent.click(screen.getByTestId('plan-compare-point-save'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-compare-point-body')).toHaveValue('New wall')
+  })
+
   it('compares the next page through the assistant’s own tool and tells the assistant', async () => {
     const { app, calls, told } = specApp((name) => (name === 'document-revision-compare' ? compared(['Door moved']) : picture))
     render(<PlanCompareView app={app} input={INPUT} result={compared(['New wall'])} hostContext={undefined} />)

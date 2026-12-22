@@ -17,10 +17,11 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
-  'lib/documents/page-picture.ts::pagePicture': { logged: ['preview'] },
+  'lib/documents/page-picture.ts::storedPagePicture': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
+  'lib/bim/model-service.ts::getModelShapePart': { logged: ['model'] },
   'lib/document-design/import/material.ts::storedDocument': { logged: ['download'] },
   'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
@@ -44,6 +45,9 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/files/blobs.ts::readBlob': {
     exempt:
       'the one read of a file that is kept beside the documents (a held mail, a photo, a snapshot, a model’s source). A caller that reads through it is classified here in its own right.',
+  },
+  'lib/bim/model-shape-store.ts::modelShape': {
+    exempt: 'reads the model’s kept shape, or makes it from the IFC, for getModelShapePart, which records the hand-over.',
   },
   'lib/bim/service.ts::uploadedModel': {
     exempt: 'server-side IFC extraction reads the upload to build the model; nothing is handed to a person.',
