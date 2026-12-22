@@ -57,13 +57,6 @@ export function useArrivingText(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
-    if (!ready || typedEarly.current === null) return
-    const text = typedEarly.current
-    typedEarly.current = null
-    write(text)
-  }, [ready, userId, typedEarly, write])
-
   const refused =
     refusesText &&
     expected !== null &&
@@ -72,14 +65,20 @@ export function useArrivingText(
     if (refused || missing) setTextAside()
   }, [refused, missing])
 
+  const messageBelongsTo = useRef(conversationId)
   useEffect(() => {
     if (!ready) return
     const now = { pathname, conversationId, draftsStarted }
+    const early = typedEarly.current
     const arrived = onItsWay !== null && hasArrived(onItsWay, now)
-    if (!arrived && keptFor(kept, now).length === 0) return
-    const { text, wasWriting } = takeWaitingText(now)
+    const delivers = arrived || keptFor(kept, now).length > 0
+    if (!delivers && early === null) return
+    typedEarly.current = null
+    const { text, wasWriting } = delivers ? takeWaitingText(now) : { text: '', wasWriting: false }
+    const shown = messageBelongsTo.current === conversationId ? message : ''
+    const draft = conversationId ? useChatStore.getState().getComposerDraft(conversationId) : shown
+    if (text || early !== null) write(joinTexts(early ?? draft, text))
     const field = textareaRef.current
-    if (text) write(joinTexts(conversationId ? useChatStore.getState().getComposerDraft(conversationId) : message, text))
     const fine = window.matchMedia?.('(pointer: fine)').matches
     if (!field || !(wasWriting || (arrived && onItsWay.byPointer && fine))) return
     field.focus({ preventScroll: true })
@@ -87,5 +86,9 @@ export function useArrivingText(
       if (document.activeElement === field) field.setSelectionRange(field.value.length, field.value.length)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, onItsWay, kept, pathname, conversationId, draftsStarted, textareaRef, write])
+  }, [ready, userId, onItsWay, kept, pathname, conversationId, draftsStarted, textareaRef, typedEarly, write])
+
+  useEffect(() => {
+    messageBelongsTo.current = conversationId
+  }, [conversationId])
 }

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { act, fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -22,6 +22,10 @@ function Composer({ conversationId, readOnly = false }: { conversationId?: strin
   const [message, setMessage] = useState('')
   const pending = useNewChatPending()
   const { typedEarly, keepEarly } = useEarlyText()
+  useEffect(() => {
+    if (typedEarly.current !== null) return
+    setMessage(conversationId ? useChatStore.getState().getComposerDraft(conversationId) : '')
+  }, [conversationId, typedEarly])
   const write = useCallback(
     (text: string) => {
       setMessage(text)
@@ -104,6 +108,20 @@ describe('text typed while a chat is on its way', () => {
     expect(screen.getByTestId('composer')).toHaveValue('')
     view.rerender(page(<Composer conversationId="c2" />))
     expect(screen.getByTestId('composer')).toHaveValue('Mein Entwurf\n\nund mehr')
+  })
+
+  test('leaves the draft of the chat it was typed from behind', async () => {
+    const user = userEvent.setup()
+    go('/app/projects/p1/chat', 'session=c1')
+    useChatStore.setState({ composerDrafts: { c1: 'Alt' } })
+    const view = render(page(<Composer conversationId="c1" />))
+    expect(screen.getByTestId('composer')).toHaveValue('Alt')
+    await user.click(screen.getByRole('link', { name: 'New chat' }))
+    await user.keyboard('Neu')
+    useChatStore.setState({ draftsStarted: 1 })
+    view.rerender(page(<Composer />))
+    expect(screen.getByTestId('composer')).toHaveValue('Neu')
+    expect(useChatStore.getState().composerDrafts.c1).toBe('Alt')
   })
 
   test('a chat opened from the keyboard without typing leaves the focus on its link', async () => {
