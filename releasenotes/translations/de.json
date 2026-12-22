@@ -368,6 +368,10 @@
     "de": "Ein Klick zum Öffnen des Seitenbereichs zeichnet dort keinen Fokusring mehr. Die Zoom-Schaltfläche zeigt „Einpassen 125 %“ an und tritt hinter ein geöffnetes Blatt zurück; außerdem wird das „△“ einer Änderung bei Blattzoom hell dargestellt."
   },
   {
+    "en": "A colleague who is not in a project yet now reads that the office already works on projects and whom to ask to be added.",
+    "de": "Ein Kollege, der noch keinem Projekt angehört, erfährt jetzt, dass das Büro bereits an Projekten arbeitet und an wen er sich wenden kann, um einem Projekt hinzugefügt zu werden."
+  },
+  {
     "en": "A component picked from the search or zoomed to now keeps the room around it in view, beside any open panel. In 3D the camera looks down on it, so walls in front no longer hide it.",
     "de": "Eine über die Suche ausgewählte oder herangezoomte Komponente bleibt jetzt samt umgebendem Raum im Blick, auch wenn ein Panel geöffnet ist. In 3D blickt die Kamera von oben auf die Komponente, sodass Wände davor sie nicht mehr verdecken."
   },
@@ -1224,6 +1228,10 @@
     "de": "Eine neue Fassung eines Plans zeigt direkt auf dem Plan, was sich geändert hat: Ein Chip oben links nennt das Blatt, den Maßstab und die Anzahl der Änderungen oder zeigt „nicht verglichen“ an, wenn sich keine Seite mit der früheren Fassung überlagern ließ; jede Änderung ist dezent markiert, und die Änderungsliste beschreibt sie mit ihrer Position davor und danach."
   },
   {
+    "en": "A new annotation takes photos while you write it, from the camera or from your library, and sends them together with the text.",
+    "de": "Mit einer neuen Annotation können Sie während des Schreibens Fotos mit der Kamera aufnehmen oder aus Ihrer Mediathek auswählen und zusammen mit dem Text senden."
+  },
+  {
     "en": "A new chat keeps what you type while it is still opening. When an answer fails, the message says so in the language of your question instead of always in German.",
     "de": "Ein neuer Chat speichert Ihre Eingabe, während er noch lädt. Wenn eine Antwort fehlschlägt, erscheint die Meldung in der Sprache Ihrer Frage statt immer auf Deutsch."
   },
@@ -1350,6 +1358,10 @@
   {
     "en": "A photo or a picture (JPG, PNG, WebP) now offers what a PDF plan does: frame a place to ask {productName} about it, and measure once you set its scale at a length you know under „Maßstab prüfen“.",
     "de": "Ein Foto oder Bild (JPG, PNG, WebP) bietet jetzt dieselben Möglichkeiten wie ein PDF-Plan: Markieren Sie einen Bereich, um {productName} dazu Fragen zu stellen, und messen Sie, sobald Sie unter „Maßstab prüfen“ den Maßstab anhand einer bekannten Länge festgelegt haben."
+  },
+  {
+    "en": "A photo that does not upload stays in the draft with a button to try again. Closing a draft can be undone, and leaving the document keeps it.",
+    "de": "Ein Foto, das nicht hochgeladen wird, bleibt mit einer Schaltfläche zum erneuten Versuch im Entwurf. Das Schließen eines Entwurfs lässt sich rückgängig machen; wenn Sie das Dokument verlassen, bleibt der Entwurf erhalten."
   },
   {
     "en": "A photo you upload into a project is now compared with its open marks by itself, with no button to press. The photo's side panel then says how many open marks it shows fixed and names them.",
@@ -4724,6 +4736,10 @@
     "de": "In der Detailansicht einer Datei lassen sich die erkannten Angaben aufklappen: Räume, Erschließung, Tragwerk, Technik, Bauteilaufbauten und Kennwerte, jeweils mit dem Hinweis, ob sie beschriftet oder abgeleitet sind."
   },
   {
+    "en": "In a folder with many files, sorting and selecting answer at once. The files stay on screen while they are sorted.",
+    "de": "In Ordnern mit vielen Dateien funktionieren Sortieren und Auswählen gleichzeitig. Die Dateien bleiben beim Sortieren auf dem Bildschirm."
+  },
+  {
     "en": "In a folder you may only read, a file's menu now says „Nur lesen“ instead of leaving out rename, move and delete without a word.",
     "de": "In einem Ordner, in dem Sie nur Leserechte haben, zeigt das Menü einer Datei jetzt „Nur lesen“ an, statt die Optionen zum Umbenennen, Verschieben und Löschen kommentarlos auszublenden."
   },
@@ -5418,6 +5434,10 @@
   {
     "en": "On a phone turned on its side, the project overview now slides up and can be pulled down to close, as it does when the phone is upright.",
     "de": "Im Querformat fährt die Projektübersicht jetzt nach oben und lässt sich zum Schließen nach unten ziehen – wie im Hochformat."
+  },
+  {
+    "en": "On a phone you can type at once in the search and in a new annotation, without tapping the field first.",
+    "de": "Auf dem Smartphone können Sie jetzt sowohl in der Suche als auch in einer neuen Anmerkung direkt tippen, ohne zuvor das Feld anzutippen."
   },
   {
     "en": "On a phone you switch projects from „Mehr“: its first entry shows the project you are in, and „Projekt wechseln“ opens the list of projects.",
@@ -7740,6 +7760,10 @@
     "de": "Der Posteingang öffnet sich in einer Bewegung. Bisher fuhr er zweimal nach oben, und sein Platzhalter hat jetzt die Form der Liste, die ihn ersetzt."
   },
   {
+    "en": "The inbox tells you when you were added to a project or your role in it changed, with a link to the project and what you may do there.",
+    "de": "Der Posteingang informiert Sie, wenn Sie einem Projekt hinzugefügt werden oder sich Ihre Rolle darin ändert, und enthält einen Link zum Projekt sowie Informationen dazu, was Sie dort tun dürfen."
+  },
+  {
     "en": "The inbox's notice that e-mails to a project wait for filing now says how many wait. It used to count only those that arrived since you last opened it, so it could read \"One e-mail\" while two were waiting.",
     "de": "Der Hinweis im Posteingang, dass E-Mails zu einem Projekt auf die Ablage warten, zeigt jetzt an, wie viele es sind. Bisher zählte er nur die E-Mails, die eingegangen sind, seit Sie ihn zuletzt geöffnet haben. Daher konnte dort „Eine E-Mail“ stehen, obwohl zwei warteten."
   },
@@ -9298,6 +9322,10 @@
   {
     "en": "When two sources contradict each other, Piloti now shows the difference, names both with their reference and says which rule decides, or that the sources cannot settle it.",
     "de": "Widersprechen sich zwei Quellen, zeigt Piloti den Unterschied jetzt an, nennt beide mit Fundstelle und sagt, welche Regel den Vorrang entscheidet, oder dass sich der Widerspruch aus den Quellen nicht auflösen lässt."
+  },
+  {
+    "en": "When you add a member, the form shows what the chosen role can and cannot do, above all that a viewer cannot ask ARCHOS.",
+    "de": "Wenn Sie ein Mitglied hinzufügen, zeigt das Formular, was die gewählte Rolle darf und nicht darf – vor allem, dass Viewer ARCHOS keine Fragen stellen können."
   },
   {
     "en": "When you are already signed in, the website's header offers \"App öffnen\" (\"Open app\") instead of \"Login\" and takes you straight into the application, without passing the sign-in page again.",
