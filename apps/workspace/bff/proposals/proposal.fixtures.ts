@@ -39,6 +39,8 @@ export const row = (extra: Partial<ProposedChangeRow> = {}): ProposedChangeRow =
   applyingSince: null,
   originTraceId: null,
   ownShelfOf: null,
+  decisionSource: null,
+  decisionFacts: null,
   ...extra,
 })
 

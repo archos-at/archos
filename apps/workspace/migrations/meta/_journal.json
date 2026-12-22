@@ -2577,6 +2577,13 @@
       "when": 1797749400000,
       "tag": "0367_cad_unrehearsed_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0380_work_modes",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
 import { routeNamed } from './route-named'
+import { workModeOperations } from './work-mode'
 
 const ROUTES = [
   ...projectsOperations,
@@ -18,6 +19,7 @@ const ROUTES = [
   ...organizationInvitationOperations,
   ...reviewOperations,
   ...reviewGuestOperations,
+  ...workModeOperations,
   ...mailOperations,
 ] as const
 
@@ -97,6 +99,7 @@ export const controlChange = mergeOperations({
     'confidential-release': route(CONTROL_CHANGE['confidential-release']),
     'deleted-folder-content': route(CONTROL_CHANGE['deleted-folder-content']),
     'model-sharing': route(CONTROL_CHANGE['model-sharing']),
+    'work-mode': route(CONTROL_CHANGE['work-mode']),
     'download-log-retention': route(CONTROL_CHANGE['download-log-retention']),
     'web-search': route(CONTROL_CHANGE['web-search']),
   },

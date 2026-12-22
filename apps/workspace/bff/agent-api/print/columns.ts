@@ -493,6 +493,14 @@ const checkedQuotes: Chosen = (body) => {
 const modelSharing: Chosen = (body) =>
   typeof body.on === 'boolean' ? { noun: 'settings', rows: [body], columns: [column('open models share their state', 'on')] } : null
 
+const officeWorkMode: Chosen = (body) =>
+  typeof body.on === 'boolean' ? { noun: 'settings', rows: [body], columns: [column('safe changes may be done without asking', 'on')] } : null
+
+const workMode: Chosen = (body) =>
+  typeof body.mode === 'string'
+    ? { noun: 'settings', rows: [body], columns: [column('mode'), column('the office allows report', 'allowed'), column('this conversation asks again', 'backToAsking')] }
+    : null
+
 const namesOf = (rows: unknown): string | undefined => (recordsIn(rows) ?? []).map((row) => String(row.name)).join(', ') || undefined
 
 const COMPUTER_COLUMNS = [
@@ -548,6 +556,8 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
   'organization-model-sharing-get': modelSharing,
+  'organization-work-mode-get': officeWorkMode,
+  'work-mode-get': workMode,
   'organization-computers-get': list('computers', 'connected computers', COMPUTER_COLUMNS),
   'organization-model-copies-get': list('models', 'models', MODEL_COPY_COLUMNS, (body) => (typeof body.hidden === 'number' && body.hidden > 0 ? { facts: [`In projects you may not open: ${body.hidden} more.`] } : {})),
   'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),

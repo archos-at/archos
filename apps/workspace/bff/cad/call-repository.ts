@@ -1,5 +1,6 @@
 import 'server-only'
 import { type SQL, and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
+import { decidedByMode } from '@/lib/agent-api/person-decision'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { cadCalls, cadChanges, cadDevices, cadInstances, type CadCall, type CadDevice } from '@/lib/db/schema/cad'
@@ -66,7 +67,7 @@ export async function insertCall(owner: CadOwner, { leftOutRows = [], ...call }:
         if (call.purpose.revertOf && (await isTakenBack(tx, owner, call.purpose.revertOf))) return 'change_taken' as const
         const taken = await tx
           .update(cadChanges)
-          .set({ status: 'applying', decidedAt: new Date(), outcome: null, leftOutRows })
+          .set({ status: 'applying', decidedAt: new Date(), decidedThrough: decidedByMode() ? 'mode' : 'person', outcome: null, leftOutRows })
           .where(and(eq(cadChanges.id, call.purpose.changeId), eq(cadChanges.userId, owner.userId), awaitsDecision()))
           .returning({ id: cadChanges.id })
         if (taken.length === 0) return 'change_taken' as const
@@ -124,6 +125,7 @@ const applyingChange = (owner: CadOwner, changeId: string) =>
 const reopened = (now: Date, outcome: CadChangeOutcome) => ({
   status: sql`CASE WHEN ${cadChanges.revertOf} IS NULL THEN 'previewed' ELSE 'refused' END`,
   decidedAt: sql`CASE WHEN ${cadChanges.revertOf} IS NULL THEN NULL ELSE ${cadChanges.decidedAt} END`,
+  decidedThrough: sql`CASE WHEN ${cadChanges.revertOf} IS NULL THEN NULL ELSE ${cadChanges.decidedThrough} END`,
   finishedAt: sql`CASE WHEN ${cadChanges.revertOf} IS NULL THEN NULL ELSE ${now.toISOString()}::timestamptz END`,
   leftOutRows: [],
   outcome,

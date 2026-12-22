@@ -13,13 +13,9 @@ import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack, useTakingBack } from '../hooks/use-take-back'
+import { replacesFormula } from '@/lib/cad/change-effects'
 import type { CadChangeRow, CadConflict } from '@/lib/cad/wire'
-import {
-  alsoChangedOf,
-  decisionOf,
-  replacesFormula,
-  type ChangeOnCard,
-} from '../lib/change-decision'
+import { alsoChangedOf, decisionOf, type ChangeOnCard } from '../lib/change-decision'
 import { onlyAfter, summarize, withoutFlagsBeside, writtenFields } from '../lib/change-table'
 import { ShowInModel } from './show-in-model'
 

@@ -254,6 +254,7 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/organization/deleted-folder-content': 'control',
   'PUT /api/organization/confidential-release': 'control',
   'PUT /api/organization/model-sharing': 'control',
+  'PUT /api/organization/work-mode': 'control',
   'PUT /api/organization/web-search': 'control',
   'POST /api/projects/[id]/mail-threads/[threadId]/follow': 'control',
 }
@@ -271,6 +272,7 @@ const CONFIG_PATH_PREFIXES = [
   '/api/organization/deleted-folder-content',
   '/api/organization/confidential-release',
   '/api/organization/model-sharing',
+  '/api/organization/work-mode',
   '/api/organization/download-log/retention',
   '/api/organization/audit-portal',
   '/api/skills/curated',

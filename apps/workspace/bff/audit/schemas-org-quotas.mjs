@@ -15,6 +15,10 @@ export const ORG_QUOTA_AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'organization' }],
     metadata: { on: 'string', previous: 'string' },
   },
+  'org.work_without_asking.updated': {
+    targets: [{ type: 'organization' }],
+    metadata: { on: 'string', previous: 'string' },
+  },
   'org.ingest_allowance.updated': {
     targets: [{ type: 'organization' }],
     metadata: { unit: 'string', monthlyAllowance: 'number', explicit: 'boolean' },

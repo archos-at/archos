@@ -1,4 +1,5 @@
 import 'server-only'
+import { workModeView } from '@/lib/autonomy/service'
 import { drewOnOtherProjects } from '@/lib/conversations/cross-project-use'
 import { loadReferenceBrief } from '@/lib/cross-project/reference-brief'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -87,7 +88,7 @@ async function loadWorkspaceBlock(
   decided: PromptFacts,
 ): Promise<{ workspace: string; openModelHelp: string | null }> {
   const { organizationId, projectId, conversationId, userId } = context
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding] = await Promise.all([
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding, workMode] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -106,6 +107,7 @@ async function loadWorkspaceBlock(
       ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
       : Promise.resolve(null),
     advisory('see how the asker stands with the CAD program', () => cadStandingForTurn(session, decided.workspaceRead === 'all')),
+    context.typedByPerson && conversationId ? advisory('see which work mode the asker chose', () => workModeView(session, conversationId)) : Promise.resolve(null),
   ])
   const hasOwnModelOpen = models?.openModels?.some(({ linked }) => linked) ?? false
   const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
@@ -131,6 +133,7 @@ async function loadWorkspaceBlock(
     ...models,
     modelChanges: modelChanges?.map(({ fact }) => fact),
     cadStanding,
+    workMode,
   }
   return {
     workspace: renderWorkspaceBlock(facts),

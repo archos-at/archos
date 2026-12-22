@@ -34,4 +34,6 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'what happens to content derived from deleted folders is changed through PUT /api/organization/deleted-folder-content, which validates the choice',
   modelSharing:
     'whether linked CAD models share their state with their project is switched through PUT /api/organization/model-sharing, which takes a boolean and audits it',
+  workWithoutAsking:
+    'whether people may let the agent do safe work without asking is switched through PUT /api/organization/work-mode, which takes a boolean and audits it',
 } as const

@@ -29778,6 +29778,60 @@
         }
       }
     },
+    "/api/proposals/{id}/take-back": {
+      "post": {
+        "operationId": "proposal-take-back",
+        "summary": "Take back a change that was done without asking",
+        "description": "Takes back one change the agent did on the person’s standing yes. 409 `proposal-changed-since` when somebody worked on it since, `proposal-not-revertible` when it was taken back already. Runs with the person’s rights.",
+        "tags": [
+          "collaboration"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The proposal id (a UUID), from proposal-get `view: list` or the answer’s card."
+            },
+            "description": "The proposal id (a UUID), from proposal-get `view: list` or the answer’s card."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Take back a change that was done without asking",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/notifications/push/devices": {
       "get": {
         "operationId": "push-device-list",
@@ -37537,7 +37591,7 @@
       "post": {
         "operationId": "cad-change-apply",
         "summary": "Apply a previewed change in Archicad",
-        "description": "Writes exactly the previewed change into the open model, then reads it back. The person decides it. Refused as `drift` when the model changed since: preview again. `status` in the answer is what happened: `applied`, `refused` (nothing written), or `unknown`, when the connection broke while writing: read the values, never apply it again blindly.",
+        "description": "Writes exactly the previewed change into the open model, then reads it back. The person decides it, or lets safe ones be done at once. Refused as `drift` when the model changed since: preview again. `status` in the answer is what happened: `applied`, `refused` (nothing written), or `unknown`, when the connection broke while writing: read the values, never apply it again blindly.",
         "tags": [
           "bim"
         ],
@@ -37626,7 +37680,7 @@
       "post": {
         "operationId": "cad-change-preview",
         "summary": "Preview a change to the open Archicad model",
-        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back, and what it cannot run that way is foretold and marked. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one, so never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by one, and `steps` runs any other command that changes the model, found with cad-read `view: commands`. A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step `attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new name. Rooms beside a wall that changes are updated with it. No values in the answer means there was nothing to change.",
+        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back, and what it cannot run that way is foretold and marked. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one. Say that it is done only where the answer says so. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by one, and `steps` runs any other command that changes the model, found with cad-read `view: commands`. A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step `attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new name. Rooms beside a wall that changes are updated with it. No values in the answer means there was nothing to change.",
         "tags": [
           "bim"
         ],
@@ -43530,6 +43584,107 @@
         }
       }
     },
+    "/api/organization/work-mode": {
+      "get": {
+        "operationId": "organization-work-mode-get",
+        "summary": "Read whether the office lets safe changes be done without asking",
+        "description": "Whether members may have safe changes done and told instead of asked about. Unset, they may. Any member may read. Change with control-change `act: work-mode`.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read whether the office lets safe changes be done without asking",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "put": {
+        "operationId": "organization-work-mode-set",
+        "summary": "Let safe changes be done without asking in this office, or have everything asked",
+        "description": "Off, every change by the agent waits for a yes in the whole office at once, whatever a member chose. Needs org:settings:manage.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "control",
+        "x-mcp-annotations": {
+          "title": "Let safe changes be done without asking in this office, or have everything asked",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/model-config/zdr": {
       "put": {
         "operationId": "organization-zdr-set",
@@ -43970,6 +44125,126 @@
         "x-mcp-annotations": {
           "title": "Read the newest weekly summary the person has not seen",
           "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/user/work-mode": {
+      "get": {
+        "operationId": "work-mode-get",
+        "summary": "Read the person’s work mode",
+        "description": "The person’s own switch. `mode`: `ask`, every change waits for their yes; the other, what is measured as safe and has a way back is done at once and told, the rest still waits. `allowed` is false where the office switched that off; `backToAsking` says that `conversationId` went back to `ask`, because results came out otherwise than announced.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Also says whether this conversation went back to asking.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "description": "Also says whether this conversation went back to asking."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read the person’s work mode",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "put": {
+        "operationId": "work-mode-set",
+        "summary": "Set the person’s work mode",
+        "description": "Sets the person’s own switch, never unasked. `mode: ask` has everything wait until they say yes again; the other value has what is measured as safe done at once and told with a way back, which only the person can decide.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "ask",
+                      "report"
+                    ],
+                    "description": "`ask`: every change waits for the person’s yes. `report`: what is safe and can be taken back is done and told; the rest still waits."
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Set the person’s work mode",
+          "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false

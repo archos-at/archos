@@ -31,6 +31,7 @@ export const personalShelfOperations = [
     method: 'POST',
     path: '/api/personal-shelf/folders',
     body: createFolderSchema,
+    standsAlone: async () => (await import('@/lib/autonomy/plain')).ownFolderStandsAlone,
     load: () => import('@/app/api/personal-shelf/folders/route'),
   },
   {

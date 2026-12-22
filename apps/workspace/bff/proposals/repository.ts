@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { proposedChanges, type ProposedChangeRow, type ProposerKind } from '@/lib/db/schema/proposed-changes'
 import { withTenant } from '@/lib/db/tenant-context'
+import type { DecisionFacts } from '@/lib/autonomy/wire'
 import type { ProposalScope, ProposedChangeKind, ProposedChangeResult, ProposedChangeStatus } from './types'
 
 export type { ProposedChangeRow }
@@ -152,7 +153,7 @@ export async function findProposedChange(organizationId: string, id: string): Pr
   return row ?? null
 }
 
-const undecided = (organizationId: string, id: string, staleBefore: Date) =>
+export const undecided = (organizationId: string, id: string, staleBefore: Date) =>
   and(
     eq(proposedChanges.organizationId, organizationId),
     eq(proposedChanges.id, id),
@@ -179,7 +180,7 @@ export async function claimProposedChange(
   const [row] = await withTenant({ organizationId }, () =>
     db
       .update(proposedChanges)
-      .set({ applyingBy: userId, applyingSince: new Date() })
+      .set({ applyingBy: userId, applyingSince: new Date(), decisionSource: 'person' })
       .where(undecided(organizationId, id, staleBefore))
       .returning()
   )
@@ -189,7 +190,7 @@ export async function claimProposedChange(
 export async function settleProposedChange(
   organizationId: string,
   claim: Pick<ProposedChangeRow, 'id' | 'applyingBy' | 'applyingSince'>,
-  outcome: { status: Extract<ProposedChangeStatus, 'applied' | 'partially_applied' | 'failed'>; results: ProposedChangeResult[] }
+  outcome: { status: Extract<ProposedChangeStatus, 'applied' | 'partially_applied' | 'failed'>; results: ProposedChangeResult[]; decisionFacts?: DecisionFacts }
 ): Promise<ProposedChangeRow | null> {
   const { applyingBy: by, applyingSince: since } = claim
   if (!by || !since) return null
@@ -200,6 +201,7 @@ export async function settleProposedChange(
       .set({
         status: outcome.status,
         results: outcome.results,
+        ...(outcome.decisionFacts ? { decisionFacts: outcome.decisionFacts } : {}),
         decidedBy: by,
         decidedAt: new Date(),
         applyingBy: null,
@@ -213,7 +215,8 @@ export async function settleProposedChange(
 
 export async function releaseProposedChange(
   organizationId: string,
-  claim: Pick<ProposedChangeRow, 'id' | 'applyingBy' | 'applyingSince'>
+  claim: Pick<ProposedChangeRow, 'id' | 'applyingBy' | 'applyingSince'>,
+  decisionFacts?: DecisionFacts
 ): Promise<void> {
   const { applyingBy: by, applyingSince: since } = claim
   if (!by || !since) return
@@ -221,7 +224,7 @@ export async function releaseProposedChange(
   await withTenant({ organizationId }, () =>
     db
       .update(proposedChanges)
-      .set({ applyingBy: null, applyingSince: null })
+      .set({ applyingBy: null, applyingSince: null, decisionSource: null, ...(decisionFacts ? { decisionFacts } : {}) })
       .where(heldClaim(organizationId, claim.id, by, since))
   )
 }
@@ -236,7 +239,7 @@ export async function dismissProposedChange(
   const [row] = await withTenant({ organizationId }, () =>
     db
       .update(proposedChanges)
-      .set({ status: 'dismissed', decidedBy: userId, decidedAt: new Date(), applyingBy: null, applyingSince: null })
+      .set({ status: 'dismissed', decisionSource: 'person', decidedBy: userId, decidedAt: new Date(), applyingBy: null, applyingSince: null })
       .where(undecided(organizationId, id, staleBefore))
       .returning()
   )

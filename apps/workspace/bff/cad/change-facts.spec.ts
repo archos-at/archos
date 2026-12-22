@@ -6,11 +6,17 @@ const row = (at: number, over: Partial<CadChangeRow> = {}): CadChangeRow => ({
   guid: `g${at}`, type: 'Wall', elementId: `W-${at}`, story: 0, action: 'modify', field: 'Höhe', before: 2.8, after: 3, ...over,
 })
 const change = (over: Partial<DecidedChange> = {}): DecidedChange => ({
-  id: 'c1', title: 'Wände höher', status: 'previewed', changes: [row(1), row(1, { field: 'Dicke' }), row(2)], leftOutRows: [], outcome: null, supersededBy: null, ...over,
+  id: 'c1', title: 'Wände höher', status: 'previewed', changes: [row(1), row(1, { field: 'Dicke' }), row(2)], leftOutRows: [], outcome: null, supersededBy: null, decidedThrough: 'person', ...over,
 })
 const applied = { status: 'applied', outcome: { verified: 3, unverified: 0 } } as const
 
 describe('changeFact', () => {
+  it('tells what was done on the standing yes from what the person pressed', () => {
+    expect(changeFact(change({ ...applied, decidedThrough: 'mode' }))).toContain('applied at once, as the person lets safe changes be done, to 2 element(s)')
+    expect(changeFact(change(applied), change({ status: 'applied', decidedThrough: 'mode' }))).toContain('TAKEN BACK at once by the platform')
+    expect(changeFact(change(applied), change({ status: 'applied' }))).toContain('TAKEN BACK by the person')
+  })
+
   it('says what was applied, left out and changed along with it', () => {
     const fact = changeFact(change({ ...applied, outcome: { verified: 3, unverified: 0, alsoChanged: [row(9)] }, leftOutRows: [row(3), row(3, { field: 'Dicke' })] }))
     expect(fact).toBe('c1 · "Wände höher" · applied by the person to 2 element(s) · 3 of 3 value(s) read back as asked · left out by the person and NOT changed: W-3 · changed along with it, unannounced: W-9')

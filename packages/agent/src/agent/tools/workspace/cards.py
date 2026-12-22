@@ -27,6 +27,7 @@ class OperationProposal:
     operation: str
     summary: str
     input: dict[str, Any] | None = None
+    waits: bool = True
 
 
 def _stated_proposal(records: dict[str, Any], structured: dict[str, Any] | None) -> dict[str, Any]:
@@ -55,6 +56,7 @@ def proposal_from(records: dict[str, Any], structured: dict[str, Any] | None) ->
         operation=operation,
         summary=summary,
         input={key: value for key, value in asked.items() if value is not None} if isinstance(asked, dict) else None,
+        waits=stated.get("standing", "waits") == "waits",
     )
 
 

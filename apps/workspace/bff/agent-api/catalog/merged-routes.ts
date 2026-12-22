@@ -344,6 +344,7 @@ export const MERGED_ROUTES = {
     apply: 'proposal-apply',
     dismiss: 'proposal-dismiss',
     'undo-change': 'agent-change-undo',
+    'take-back': 'proposal-take-back',
   },
   'people-list': {
     'project-members': 'project-member-list',
@@ -498,6 +499,7 @@ export const MERGED_ROUTES = {
     'confidential-release': 'organization-confidential-release-get',
     'deleted-folder-content': 'organization-deleted-folder-content-get',
     'model-sharing': 'organization-model-sharing-get',
+    'work-mode': 'organization-work-mode-get',
     'widget-token': 'widget-token-get',
   },
   'organization-change': {
@@ -535,6 +537,7 @@ export const MERGED_ROUTES = {
     'push-devices': 'push-device-list',
     'release-notice': 'release-summary-notice-get',
     'release-unseen': 'release-summary-unseen-get',
+    'work-mode': 'work-mode-get',
   },
   'preference-change': {
     'saved-search-create': 'saved-search-create',
@@ -545,6 +548,7 @@ export const MERGED_ROUTES = {
     'push-device-remove': 'push-device-remove',
     'release-notice': 'release-summary-notice-set',
     'release-seen': 'release-summary-seen-mark',
+    'work-mode': 'work-mode-set',
   },
   ...SENSITIVE_ROUTES,
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>

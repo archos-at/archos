@@ -32,13 +32,17 @@ const REMOVING =
 
 const NEVER_BY_ITSELF = '- it never changes a model by itself: every change is shown first and waits for the asker to press yes'
 
+const ONLY_WHAT_IS_SAFE =
+  '- because the asker chose so, a change that Archicad tried out completely, that deletes nothing and can be taken back whole is carried out at once, read back and ' +
+  'told; every other change is shown first and waits for the asker to press yes'
+
 /** What the product is beside the CAD program, and how the asker stands with it: no search holds this. */
-export function cadStandingLines(standing: CadStanding): string[] {
+export function cadStandingLines(standing: CadStanding, reports = false): string[] {
   const { computers } = standing
   return [
     setUpLine(standing),
     ...(computers ? [computersLine(computers.slice(0, 5))] : []),
-    NEVER_BY_ITSELF,
+    reports ? ONLY_WHAT_IS_SAFE : NEVER_BY_ITSELF,
     REMOVING,
     ANSWER_FROM_HERE,
   ]

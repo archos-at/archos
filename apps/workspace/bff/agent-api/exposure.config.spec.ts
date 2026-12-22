@@ -200,6 +200,7 @@ describe('the exposure config', () => {
         'proposal-change#apply never',
         'proposal-change#create only',
         'proposal-change#dismiss never',
+        'proposal-change#take-back never',
         'proposal-change#undo-change never',
         'review-change#respond never',
       ].sort(),

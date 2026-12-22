@@ -1,5 +1,5 @@
 import 'server-only'
-import { requirePersonDecision } from '@/lib/agent-api/person-decision'
+import { decidedByMode, requireDecision } from '@/lib/agent-api/person-decision'
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -126,7 +126,7 @@ export async function previewChange(
   const readRows = (asked: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: asked, timeoutMs: READ_MS }, signal)
   const properties = await writtenOut(given, readRows)
   const planned = { title, properties, steps }
-  const { basis, changes, picture, rehearsed, unrehearsed, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
+  const { basis, changes, picture, rehearsed, unrehearsed, takeBack, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title.replaceAll(COUNT, String(elementsIn(changes))), changes) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
@@ -141,6 +141,7 @@ export async function previewChange(
     picture,
     rehearsed,
     unrehearsed,
+    takeBack,
     outdatedZones,
     undoSteps: (rehearsed || unrehearsed.length > 0) && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
     reason: reason ?? null,
@@ -276,7 +277,7 @@ export async function applyChange(
   changeId: string,
   { without }: CadApplyRequest = { without: [] }
 ): Promise<CadChangeView> {
-  requirePersonDecision('applying a change to the open model')
+  requireDecision('applying a change to the open model')
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS
@@ -314,7 +315,7 @@ async function requireUntouched(
 }
 
 export async function revertChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
-  requirePersonDecision('taking back a change in the open model')
+  requireDecision('taking back a change in the open model')
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS
@@ -346,6 +347,7 @@ export async function revertChange(session: AuthorizedSession, projectId: string
     rehearsed,
     conversationId: change.conversationId,
     revertOf: change.id,
+    decidedThrough: decidedByMode() ? 'mode' : 'person',
   })
   if (alreadyFormer) {
     await settleUnsent(owner, revert.id, { status: 'applied', outcome: { verified: 0, unverified: 0, alsoChanged: [] } })

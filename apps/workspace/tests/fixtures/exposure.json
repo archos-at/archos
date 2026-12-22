@@ -4635,6 +4635,21 @@
     "agent-change-undo"
    ]
   },
+  "proposal-change#take-back": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "turn": "never",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person decides a proposal, or undoes a change, on its own card: a card cannot decide a card, so no turn is offered it, and on a person’s token it runs only on their own yes",
+   "routes": [
+    "proposal-take-back"
+   ]
+  },
   "people-list#project-members": {
    "kind": "variant",
    "domain": "projects",
@@ -6923,6 +6938,23 @@
     "organization-model-sharing-get"
    ]
   },
+  "organization-settings-get#work-mode": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may have safe changes done without asking; a safeguard a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-work-mode-get"
+   ]
+  },
   "organization-settings-get#widget-token": {
    "kind": "variant",
    "domain": "knowledge",
@@ -7365,6 +7397,20 @@
     "release-summary-unseen-get"
    ]
   },
+  "preference-get#work-mode": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "work-mode-get"
+   ]
+  },
   "preference-change#saved-search-create": {
    "kind": "variant",
    "domain": "documents",
@@ -7490,6 +7536,20 @@
    "reason": null,
    "routes": [
     "release-summary-seen-mark"
+   ]
+  },
+  "preference-change#work-mode": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "work-mode-set"
    ]
   },
   "access-change#member-add": {
@@ -7830,6 +7890,23 @@
    "reason": null,
    "routes": [
     "organization-model-sharing-set"
+   ]
+  },
+  "control-change#work-mode": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may have safe changes done without asking; a safeguard a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-work-mode-set"
    ]
   },
   "control-change#download-log-retention": {

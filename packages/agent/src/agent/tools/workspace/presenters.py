@@ -12,6 +12,7 @@ from agent.common.merged_routes import input_in_slots
 from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
 from agent.common.tool_facts import note_citations
+from agent.common.tool_facts import note_evidence
 from agent.common.tool_facts import note_proposed
 from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import record_lane_hit
@@ -89,11 +90,16 @@ def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, out
     proposal = proposal_from(result.records, result.structured)
     if proposal is None:
         return text
-    note_proposed(proposal.summary, proposal.proposal_id)
+    if proposal.waits:
+        note_proposed(proposal.summary, proposal.proposal_id)
+    else:
+        note_evidence(text)
     shown = emit_operation_proposal_card(proposal, input_in_slots(arguments))
     outcome.update({"proposed": proposal.operation, "card": shown})
     if proposal.proposal_id not in text:
         text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
+    if not proposal.waits:
+        return text
     return text + (_PROPOSED_ON_CARD if shown else _PROPOSED_WITHOUT_CARD)
 
 

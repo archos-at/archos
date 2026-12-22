@@ -72,6 +72,7 @@ export const foldersOperations = [
     path: '/api/projects/[id]/folders',
     params: projectParams,
     body: createFolderSchema,
+    standsAlone: async () => (await import('@/lib/autonomy/plain')).projectFolderStandsAlone,
     load: () => import('@/app/api/projects/[id]/folders/route'),
   },
   {

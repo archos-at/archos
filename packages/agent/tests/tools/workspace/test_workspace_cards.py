@@ -16,6 +16,7 @@ from agent.common.tool_facts import collecting_facts
 from agent.tools.workspace import cards
 from agent.tools.workspace import presenters
 from agent.tools.workspace import register as workspace
+from agent.tools.workspace.client import RECORDS_META_KEY
 from agent.tools.workspace.client import WorkspaceError
 
 from .test_workspace_client import SECRET
@@ -29,8 +30,16 @@ DOOR = "/api/mcp"
 CALL_INPUT = {"params": {"id": "p1", "folderId": "f1"}, "body": {"name": "Pläne"}}
 
 
-def structured_answer(structured: dict[str, Any] | None, text: str = PROPOSED_TEXT, *, is_error: bool = False) -> str:
+def structured_answer(
+    structured: dict[str, Any] | None,
+    text: str = PROPOSED_TEXT,
+    *,
+    is_error: bool = False,
+    records: dict[str, Any] | None = None,
+) -> str:
     result: dict[str, Any] = {"content": [{"type": "text", "text": text}], "isError": is_error}
+    if records is not None:
+        result["_meta"] = {RECORDS_META_KEY: records}
     if structured is not None:
         result["structuredContent"] = structured
     return json.dumps({"jsonrpc": "2.0", "id": 1, "result": result})
@@ -193,6 +202,25 @@ async def test_a_text_that_names_the_proposal_is_not_told_twice(server, registry
 
     assert text.startswith(said) and text.count(PROPOSAL_ID) == 1
     assert len(registry.snapshot()) == 1
+
+
+@pytest.mark.parametrize("standing", ["done", "running", "taken_back", "failed"])
+async def test_what_ran_on_the_standing_yes_is_a_card_and_never_said_to_wait(server, registry, standing) -> None:
+    said = f"Done and read back as announced: Rename (folder-rename) (proposal {PROPOSAL_ID})."
+    stated = {
+        "id": PROPOSAL_ID,
+        "operation": "folder-rename",
+        "summary": "Rename (folder-rename)",
+        "standing": standing,
+    }
+    server.append(structured_answer(proposed() | {"decision": standing}, said, records={"proposal": stated}))
+
+    with collecting_facts() as facts:
+        text = await workspace.run_call("folder-rename", CALL_INPUT)
+
+    assert text == said
+    assert facts.proposed is None and facts.evidence == said
+    assert [card["proposal_id"] for card in registry.snapshot()] == [PROPOSAL_ID]
 
 
 async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is_told(server) -> None:

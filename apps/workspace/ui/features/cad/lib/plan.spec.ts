@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { alsoChangedOf, decisionOf, replacesFormula, type ChangeOnCard } from './change-decision'
+import { replacesFormula } from '@/lib/cad/change-effects'
+import { alsoChangedOf, decisionOf, type ChangeOnCard } from './change-decision'
 import { layerChange } from './composites'
 import { anchorsOf, placeLabels, sameElement, wordsAtElements } from './plan-labels'
 import { boxOf, frameOf, joinCorners, type PlanShape, type Point } from './plan-shapes'

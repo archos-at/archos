@@ -2545,6 +2545,14 @@
         "gespeicherte Suche umbenennen"
       ]
     },
+    "preference-change#work-mode": {
+      "en": [
+        "set the work mode"
+      ],
+      "de": [
+        "Einstellung Arbeitsmodus ändern"
+      ]
+    },
     "preference-get#release-notes": {
       "en": [
         "what changed in the product"
@@ -2559,6 +2567,14 @@
       ],
       "de": [
         "gespeicherte Suchen anzeigen"
+      ]
+    },
+    "preference-get#work-mode": {
+      "en": [
+        "which work mode is the person in"
+      ],
+      "de": [
+        "Arbeitsmodus der Person"
       ]
     },
     "project-check#classification": {
@@ -2900,6 +2916,14 @@
       ],
       "de": [
         "Änderung des Agenten rückgängig machen"
+      ]
+    },
+    "proposal-change#take-back": {
+      "en": [
+        "take back what was done without asking"
+      ],
+      "de": [
+        "zurücknehmen, was ohne Nachfrage gemacht wurde"
       ]
     },
     "proposal-get#list": {

@@ -73,6 +73,7 @@ export async function proposeOperation({
   op,
   input,
   summary: given,
+  unannounced = false,
 }: {
   principal: {
     session: AuthorizedSession
@@ -84,6 +85,7 @@ export async function proposeOperation({
   op: AgentOperation
   input: OperationInput
   summary?: string
+  unannounced?: boolean
 }): Promise<{ proposalId: string; summary: string }> {
   input = withConversationOrigin(op, input, principal.conversationId)
   if (op.sensitivity) throw new ForbiddenError(sensitiveProposalRefusal(op))
@@ -123,6 +125,7 @@ export async function proposeOperation({
       payload,
       conversationId: principal.conversationId ?? null,
       answerMessageId: principal.answerMessageId ?? null,
+      ...(unannounced ? { unannounced } : {}),
       ...(ownShelfOf ? { ownShelfOf } : {}),
     })
   })

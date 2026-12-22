@@ -4,6 +4,7 @@ import {
   type CadChangeView,
   type CadConflict,
 } from '@/lib/cad/wire'
+import { sortAlsoChanged, type AlsoChanged } from '@/lib/cad/change-effects'
 import type { Composites } from './composites'
 import { sameElement } from './plan-labels'
 import type { StoryPlan } from './plan-shapes'
@@ -73,11 +74,6 @@ function elementsIn(rows: readonly { guid: string | null }[]): string[] | null {
   if (rows.some(({ guid }) => guid === null)) return null
   return [...new Set(rows.flatMap(({ guid }) => (guid ? [guid] : [])))]
 }
-
-export const replacesFormula = (row: CadChangeRow): boolean =>
-  row.beforeStatus
-    ? row.beforeStatus === 'calculated' && row.afterStatus === 'own'
-    : row.beforeCalculated === true
 
 export type Closed = (typeof CAD_CLOSED_STATES)[number]
 
@@ -156,23 +152,4 @@ export function unlikeBy({ changes }: Pick<ChangeOnCard, 'changes'>, unlike: rea
   return named?.elementId && differs(lettersOf) ? { by: 'name', example: named.elementId } : { by: 'unsaid' }
 }
 
-const HOSTS: ReadonlySet<string | null> = new Set(['Wall', 'CurtainWall', 'Slab', 'Roof', 'Shell'])
-const OPENINGS: ReadonlySet<string | null> = new Set(['Window', 'Door', 'Opening', 'Skylight'])
-const NOTES: ReadonlySet<string | null> = new Set(['Label', 'Dimension'])
-
-export interface AlsoChanged {
-  /** Openings in a changed wall, slab or roof, and notes at an element: they go where it goes. */
-  followed: CadChangeRow[]
-  unexpected: CadChangeRow[]
-}
-
-export function alsoChangedOf(change: ChangeOnCard): AlsoChanged {
-  const hosted = change.changes.some(({ type }) => HOSTS.has(type))
-  const follows = ({ type, action }: CadChangeRow): boolean =>
-    (action === 'modify' || action === 'set') && (NOTES.has(type) || (hosted && OPENINGS.has(type)))
-  const { alsoChanged } = decisionOf(change)
-  return {
-    followed: alsoChanged.filter(follows),
-    unexpected: alsoChanged.filter((row) => !follows(row)),
-  }
-}
+export const alsoChangedOf = (change: ChangeOnCard): AlsoChanged => sortAlsoChanged(change.changes, decisionOf(change).alsoChanged)

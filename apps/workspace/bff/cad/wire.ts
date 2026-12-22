@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
+import type { DecisionSource } from '@/lib/autonomy/wire'
 import type { CadInstaller } from './setup-wire'
 
 export const CAD_PROTOCOL = 1
@@ -324,6 +325,9 @@ export const cadOverviewSchema = z.object({
 })
 export type CadModelNames = z.infer<typeof cadOverviewSchema>
 
+export const CAD_TAKE_BACK = ['whole', 'partly', 'not'] as const
+export type CadTakeBack = (typeof CAD_TAKE_BACK)[number]
+
 const cadUnrehearsedSchema = z.object({ step: z.number().int().min(0), command: z.string().max(200), note: z.string().max(300).nullable(), reason: z.string().max(1000) })
 export type CadUnrehearsed = z.infer<typeof cadUnrehearsedSchema>
 
@@ -333,6 +337,7 @@ export const cadRehearsalSchema = z.object({
   unchanged: z.number().int().min(0),
   rehearsed: z.boolean().default(true),
   unrehearsed: z.array(cadUnrehearsedSchema).max(CAD_LIMITS.steps).default([]),
+  takeBack: z.enum(CAD_TAKE_BACK).default('not'),
   outdatedZones: outdatedZones.optional(),
   plan: z.unknown().optional(),
   plans: z.unknown().optional(),
@@ -392,6 +397,8 @@ export interface CadChangeView {
   picture: CadPicture | null
   rehearsed: boolean
   unrehearsed: CadUnrehearsed[]
+  takeBack: CadTakeBack
+  decidedThrough: DecisionSource | null
   outdatedZones: CadOutdatedZone[]
   outcome: CadChangeOutcome | null
   waiting: CadWaiting | null

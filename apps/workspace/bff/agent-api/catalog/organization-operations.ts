@@ -10,6 +10,7 @@ import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { routeNamed } from './route-named'
 import { savedSearchOperations } from './saved-searches'
+import { workModeOperations } from './work-mode'
 
 const ROUTES = [
   ...organizationOperations,
@@ -21,6 +22,7 @@ const ROUTES = [
   ...collaborationOperations,
   ...savedSearchOperations,
   ...releaseNotesOperations,
+  ...workModeOperations,
 ] as const
 
 type OrganizationRouteName = (typeof ROUTES)[number]['name']
@@ -77,9 +79,9 @@ export const organizationSettingsGet = mergeOperations({
     'history, `models` the models one agent group may use (`group` from `model-config`); `upload-screening` the office’s ' +
     'policy that screens file names before an upload, `project-upload-screening` what one project (`id`) adds ' +
     'to or removes from it; `confidential-release` whether a member may release a confidential draft into a wider ' +
-    'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `model-sharing` whether open CAD models send their state to their project; `widget-token` a ' +
+    'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `model-sharing` whether open CAD models send their state to their project; `work-mode` whether members may have safe changes done without asking; `widget-token` a ' +
     'short-lived token for the identity provider’s widgets. Change them with organization-change, and the ' +
-    'screening, confidential-release, deleted-folder-content and model-sharing policies with control-change.',
+    'screening, confidential-release, deleted-folder-content, model-sharing and work-mode policies with control-change.',
   discriminator: 'view',
   defaultValue: 'settings',
   variants: {
@@ -93,6 +95,7 @@ export const organizationSettingsGet = mergeOperations({
     'confidential-release': route(ORGANIZATION_SETTINGS_GET['confidential-release']),
     'deleted-folder-content': route(ORGANIZATION_SETTINGS_GET['deleted-folder-content']),
     'model-sharing': route(ORGANIZATION_SETTINGS_GET['model-sharing']),
+    'work-mode': route(ORGANIZATION_SETTINGS_GET['work-mode']),
     'widget-token': route(ORGANIZATION_SETTINGS_GET['widget-token']),
   },
 })
@@ -179,14 +182,14 @@ export const designSystemChange = mergeOperations({
 export const preferenceGet = mergeOperations({
   name: 'preference-get',
   domain: 'organization',
-  summary: 'Read the person’s saved searches, or what changed in the product week by week',
+  summary: 'Read the person’s saved searches, their work mode, or what changed in the product week by week',
   description:
     'The person’s own lists. `view`: `saved-searches` their saved searches and those shared with the office, ' +
     'newest first, each with `id`, `name`, `scope`, `query` and `ownedByMe`; run one by passing its `scope` and ' +
     '`query` to workspace-search; `release-notes` the release notes under What’s new, newest week first, each change ' +
     'with its section, product area and text, narrowed by `area`, to say whether the product can do something now ' +
-    'or what changed since a date. Both page by `nextCursor`. Save, rename, share or delete a search with ' +
-    'preference-change.',
+    'or what changed since a date. Both page by `nextCursor`. `work-mode` whether safe changes wait for the person’s yes. ' +
+    'Change searches and the work mode with preference-change.',
   discriminator: 'view',
   variants: {
     'saved-searches': route(PREFERENCE_GET['saved-searches']),
@@ -196,20 +199,21 @@ export const preferenceGet = mergeOperations({
     'push-devices': route(PREFERENCE_GET['push-devices']),
     'release-notice': route(PREFERENCE_GET['release-notice']),
     'release-unseen': route(PREFERENCE_GET['release-unseen']),
+    'work-mode': route(PREFERENCE_GET['work-mode']),
   },
 })
 
 export const preferenceChange = mergeOperations({
   name: 'preference-change',
   domain: 'organization',
-  summary: 'Save a search question, rename or share one of the person’s saved searches, or delete it',
+  summary: 'Save a search question, rename or share one of the person’s saved searches, or delete it; set the work mode',
   description:
     '`act`: `saved-search-create` saves a search question under a `name` unique among the person’s own, with ' +
     '`scope` and `query` as workspace-search takes them, never its results; `shared: true` shows it to every member ' +
     'of the office, each running it with their own rights. On one of the person’s own searches (`id` from ' +
     'preference-get `view: saved-searches`, `ownedByMe` true; a colleague’s answers 404): `saved-search-update` ' +
     'renames or shares and unshares it; `saved-search-delete` deletes it for good, for those it was shared with too. ' +
-    'A name already used answers 409.',
+    'A name already used answers 409. `work-mode` sets whether safe changes wait for the person’s yes (`mode`).',
   discriminator: 'act',
   variants: {
     'saved-search-create': route(PREFERENCE_CHANGE['saved-search-create']),
@@ -220,6 +224,7 @@ export const preferenceChange = mergeOperations({
     'push-device-remove': route(PREFERENCE_CHANGE['push-device-remove']),
     'release-notice': route(PREFERENCE_CHANGE['release-notice']),
     'release-seen': route(PREFERENCE_CHANGE['release-seen']),
+    'work-mode': route(PREFERENCE_CHANGE['work-mode']),
   },
 })
 

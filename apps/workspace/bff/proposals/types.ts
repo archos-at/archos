@@ -3,6 +3,7 @@ import { ProjectProfilePatchOperationSchema } from '@/lib/project-profile/types'
 import { PROJECT_MEMORY_CONFIDENCES, PROJECT_MEMORY_KINDS } from '@/lib/projects/memory-vocabulary'
 import { memoryTopicField } from '@/lib/memory-topics/wire'
 import { AGENT_KINDS } from '@/lib/agent-kind'
+import { proposalDecisionSchema } from '@/lib/autonomy/wire'
 import { OFFICE_WORK_KINDS } from '@/lib/base-knowledge/wire/vocab'
 
 export const PROPOSED_CHANGE_KINDS = ['file_operation', 'memory', 'project_profile', 'operation', 'office_shelf_norm'] as const
@@ -193,6 +194,7 @@ const proposedChangeBaseSchema = z.object({
   results: z.array(proposedChangeResultSchema).nullable(),
   canDecide: z.boolean(),
   canOnlyDismiss: z.literal(true).optional(),
+  decision: proposalDecisionSchema.nullable().optional(),
 })
 
 export const proposedChangeViewSchema = z.discriminatedUnion('kind', [
