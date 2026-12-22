@@ -32,6 +32,10 @@
     "de": "„Löschen“ verschiebt die ausgewählten Ordner samt Inhalt in den Papierkorb. „Als ZIP herunterladen“ packt sie vollständig zusammen mit den ausgewählten Dateien in eine ZIP-Datei."
   },
   {
+    "en": "\"Mark all as read\" in the inbox reads all your news with one press, however much there is. What still waits for you stays as it is.",
+    "de": "Mit „Alle als gelesen markieren“ im Posteingang markieren Sie alle Nachrichten mit einem Klick als gelesen – egal, wie viele es sind. Was noch auf Sie wartet, bleibt unverändert."
+  },
+  {
     "en": "\"Mehr\" in the bottom bar now opens a sheet with only what the bar does not already show, such as Automatisierung, the Büroablage and your account.",
     "de": "„Mehr“ in der unteren Leiste öffnet jetzt ein Sheet mit ausschließlich den Inhalten, die die Leiste nicht bereits anzeigt, etwa Automatisierung, die Büroablage und Ihr Konto."
   },
@@ -5706,6 +5710,10 @@
   {
     "en": "Opening a shared link to a project file works again, even when the link names the file. The chat now finds the file and shows its status instead of failing.",
     "de": "Ein geteilter Link zu einer Projektdatei lässt sich wieder öffnen, auch wenn der Link den Namen der Datei enthält. Der Chat findet die Datei jetzt und zeigt ihren Status an, statt zu scheitern."
+  },
+  {
+    "en": "Opening all matches from the search window keeps their order: the project you are in still comes first. The search page says so, and one click takes it off.",
+    "de": "Beim Öffnen aller Treffer im Suchfenster bleibt die Reihenfolge erhalten: Das Projekt, in dem Sie sich befinden, steht weiterhin an erster Stelle. Die Suchseite weist darauf hin; mit einem Klick blenden Sie den Hinweis aus."
   },
   {
     "en": "Opening an annotation from the file preview or a link now scrolls the review view to that annotation, not to a page a few pages earlier.",
