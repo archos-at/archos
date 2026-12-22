@@ -15,7 +15,7 @@ import { usePressed } from '../../hooks/use-pressed'
 import { buildingNumber } from '../../lib/display'
 import { SourcePeek } from './source-peek'
 import { EditValue } from './edit-value'
-import { findings, restByTopic, shortLabel, topFindings } from './profile-review'
+import { findings, restByTopic, shortLabel, topFindings, wasEntered } from './profile-review'
 
 interface Decide {
   canDecide: boolean
@@ -23,7 +23,7 @@ interface Decide {
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
 }
 
-const ROW_GRID = 'md:grid md:grid-cols-[200px_minmax(0,1fr)_200px_148px] md:items-center md:gap-3.5'
+const ROW_GRID = 'md:grid md:grid-cols-[200px_minmax(0,1fr)_200px_196px] md:items-center md:gap-3.5'
 
 export function FindingsCard({
   projectId,
@@ -177,7 +177,7 @@ function FindingRow({
         {item.display}
       </span>
       <span className="col-span-2 flex min-w-0 items-center md:col-span-1">
-        <SourcePeek evidence={item.evidence} label={label} />
+        <SourcePeek evidence={item.evidence} label={label} enteredBy={item.confirmedBy} />
       </span>
       <span className="col-start-2 row-start-2 flex justify-end md:col-start-auto md:row-start-auto">
         <RowAction item={item} label={label} {...decide} />
@@ -186,17 +186,22 @@ function FindingRow({
   )
 }
 
+function ConfirmedMark({ item }: { item: Suggestion }): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  const by = item.confirmedBy
+  const text = by?.you ? t('findings.confirmedByYou') : by?.name ? t('findings.confirmedBy', { name: by.name }) : t('findings.confirmed')
+  return (
+    <span className="text-success flex min-w-0 items-center gap-1.5 justify-self-end text-xs" title={text}>
+      <Check className="size-3 shrink-0" strokeWidth={3} aria-hidden />
+      <span className={cn('truncate', wasEntered(item) && 'sr-only')}>{text}</span>
+    </span>
+  )
+}
+
 function RowAction({ item, label, canDecide, busy, onDecide }: Decide & { item: Suggestion; label: string }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const [dismissing, dismiss] = usePressed()
-  if (item.state === 'confirmed') {
-    return (
-      <span className="text-success flex items-center gap-1.5 justify-self-end text-xs">
-        <Check className="size-3" strokeWidth={3} aria-hidden />
-        {t('findings.byYou')}
-      </span>
-    )
-  }
+  if (item.state === 'confirmed') return <ConfirmedMark item={item} />
   if (!canDecide) {
     return <span className="text-muted-foreground justify-self-end text-xs">{t('findings.suggestion')}</span>
   }

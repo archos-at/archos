@@ -10,7 +10,7 @@ vi.mock('@/lib/conversations/repository', () => ({
   findConversationTenancy: vi.fn(),
   findConversationStartedAt: vi.fn(async () => null),
 }))
-vi.mock('@/lib/project-profile/prompt-view', () => ({ loadProjectPromptView: vi.fn() }))
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({ loadProjectPromptView: vi.fn() }))
 vi.mock('@/lib/org-instructions/service', () => ({ resolveOrgInstructions: vi.fn() }))
 vi.mock('@/lib/projects/memory-service', () => ({ buildMemoryDigests: vi.fn() }))
 vi.mock('@/lib/personal-memory/service', () => ({ buildPersonalMemoryDigest: vi.fn() }))
@@ -66,7 +66,7 @@ import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { findConversationStartedAt, findConversationTenancy } from '@/lib/conversations/repository'
 import { withTenant, withPlatformAccess } from '@/lib/db/tenant-context'
-import { loadProjectPromptView } from '@/lib/project-profile/prompt-view'
+import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 import { resolveOrgInstructions } from '@/lib/org-instructions/service'
 import { buildMemoryDigests } from '@/lib/projects/memory-service'
 import { buildPersonalMemoryDigest } from '@/lib/personal-memory/service'

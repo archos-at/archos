@@ -227,6 +227,7 @@ export const suggestionSchema = z.object({
   evidence: z.array(profileEvidenceSchema).max(MAX_PROFILE_EVIDENCE),
   alternatives: z.array(profileAlternativeSchema).max(MAX_PROFILE_ALTERNATIVES),
   decisive: z.boolean(),
+  confirmedBy: z.object({ you: z.boolean(), name: z.string().min(1).max(200).nullable() }).optional(),
 })
 export type Suggestion = z.infer<typeof suggestionSchema>
 

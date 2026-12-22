@@ -8,6 +8,7 @@ import {
   SUGGESTION_CLASS,
   SUGGESTION_ESCAPE_LEVEL,
   SUGGESTION_STOREYS,
+  SUGGESTION_PHASE,
   SUGGESTION_UNITS,
 } from './project-intake'
 
@@ -71,6 +72,8 @@ export const PROFILE_REVIEW: IntakeView = {
   applicableLaw: LAW_VIENNA,
 }
 
+const READER = { you: true, name: 'Anna Erste' }
+const MIA = { you: false, name: 'Mia Huber' }
 const DECIDED = new Set([SUGGESTION_STOREYS.key, SUGGESTION_ESCAPE_LEVEL.key, SUGGESTION_UNITS.key])
 
 const CLASS_CONFIRMED: DerivationReview = {
@@ -84,7 +87,10 @@ export const PROFILE_CONFIRMED: IntakeView = {
   counts: { ...PROFILE_REVIEW.counts, contradictions: 0, decisiveOpen: 0, suggested: 3 },
   contradictions: [],
   questions: [],
-  groups: withItems(REVIEW_GROUPS, (item) => (DECIDED.has(item.key) ? confirm(item) : item)),
+  groups: withItems(REVIEW_GROUPS, (item) => {
+    if (item.key === SUGGESTION_PHASE.key) return { ...item, confirmedBy: MIA }
+    return DECIDED.has(item.key) ? { ...confirm(item), confirmedBy: item.key === SUGGESTION_UNITS.key ? MIA : READER } : item
+  }),
   derivations: [CLASS_CONFIRMED],
   buildings: [{ id: 'bldg1', name: 'Bauwerk 1' }],
 }

@@ -26,10 +26,12 @@ export interface ConfidenceSource {
   state: Suggestion['state']
   evidence: readonly ProfileEvidence[]
   alternatives: readonly Suggestion['alternatives'][number][]
+  confirmedBy?: Suggestion['confirmedBy']
 }
 
 export function confidenceOf(item: ConfidenceSource): Confidence {
-  const ownAnswer = item.evidence.length > 0 && item.evidence.every((entry) => entry.kind === 'person')
+  const entered = item.evidence.length > 0 && item.evidence.every((entry) => entry.kind === 'person')
+  const ownAnswer = entered && item.confirmedBy?.you !== false
   if (item.state === 'contested') {
     return { level: 'contested', count: 1 + item.alternatives.length, ownAnswer: false }
   }
