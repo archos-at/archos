@@ -16,11 +16,8 @@ authz-catalog Job.
 
 ## Object store keys: nothing to migrate
 
-`documents.storage_key` holds the key of every object, written at upload and never
-re-derived ("a later rename or move never rewrites a stored key, which is read off
-the row"). New uploads get `org/<org>/office_shelf/...`; existing objects keep
-their `archiv` keys and stay reachable. Do not copy or rename objects. The org
-purger deletes `org/<org>/` as a whole, so both spellings go together.
+The file service owns the object keys and names them by the file's id
+(`apps/files/service/src/api/files.rs`). Do not copy or rename objects.
 
 ## Permission `org:archiv:manage` to `org:office_shelf:manage`
 
@@ -56,7 +53,7 @@ no delete):
 
    ```bash
    curl -X POST "$QDRANT_URL/collections/piloti_office/points/payload?wait=true" \
-     -H 'content-type: application/json' -d '{
+     -H "api-key: $QDRANT_API_KEY" -H 'content-type: application/json' -d '{
        "payload": {"scope": "office_shelf_<org>"},
        "filter": {"must": [{"key": "scope", "match": {"value": "archiv_<org>"}}]}}'
    ```

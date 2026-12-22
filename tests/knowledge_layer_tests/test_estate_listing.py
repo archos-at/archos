@@ -110,3 +110,18 @@ class TestTheFolderCard:
     async def test_no_card_for_a_restricted_folder(self) -> None:
         result = await _backend().read_file("/project/Personal/README.md")
         assert result.status == "error" and result.text.startswith('No file "/project/Personal/README.md".')
+
+
+async def test_a_glob_limited_to_one_document_finds_that_document() -> None:
+    listing = await _backend().glob("*", "/project/Einreichung/Pläne/EP-01_Grundrisse.pdf")
+    assert "EP-01_Grundrisse.pdf" in listing.text
+    assert "EP-02_Schnitte.pdf" not in listing.text
+
+
+async def test_the_subfolders_of_a_folder_spelled_two_ways_are_all_listed() -> None:
+    rows = [
+        FileRow(file_name="A.pdf", shelf="project", collection="proj_a", folder="Pläne/Grundrisse"),
+        FileRow(file_name="B.pdf", shelf="project", collection="proj_a", folder="Plaene/Details"),
+    ]
+    listing = await _backend(rows).ls("/project/Pläne")
+    assert "Grundrisse/" in listing.text and "Details/" in listing.text

@@ -73,6 +73,34 @@ const sent = () =>
     onConflict: body.get('onConflict'),
   }))
 
+const folders: FolderItem[] = []
+
+const renderShelf = () =>
+  renderHook(() => {
+    const upload = useFileUpload({ collectionName: 'proj-collection', projectId: 'proj-1' })
+    return useShelfUpload({
+      shelf: {
+        probeNames: async () => [],
+        probeRevisions: async () => [],
+        handoverKey: undefined,
+        endpoints: { folders: '/api/projects/proj-1/folders' },
+        projectId: 'proj-1',
+      },
+      upload,
+      folders,
+      foldersReady: true,
+      selectedFolderId: null,
+      loadFolders: async () => undefined,
+      loadFiles: async () => undefined,
+    })
+  })
+
+const ensured = (): number[] =>
+  vi
+    .mocked(fetch)
+    .mock.calls.filter(([input]) => String(input).endsWith('/folders/ensure'))
+    .map(([, init]) => (JSON.parse(String(init?.body)) as { paths: string[] }).paths.length)
+
 beforeEach(() => {
   posted.bodies = []
   useDocumentsStore.setState({ trackedFiles: [], isUploading: false, error: null })
@@ -128,26 +156,8 @@ describe('a dropped feld72 tree, from the drop to the requests', () => {
       pathed(`feld72/${String(i % 23).padStart(2, '0')}_Ordner/Unterordner_${i % 5}/Datei_${i + 1}.pdf`)
     )
     const files = [...repeated, ...unique]
-    const folders: FolderItem[] = []
 
-    const { result } = renderHook(() => {
-      const upload = useFileUpload({ collectionName: 'proj-collection', projectId: 'proj-1' })
-      return useShelfUpload({
-        shelf: {
-          probeNames: async () => [],
-          probeRevisions: async () => [],
-          handoverKey: undefined,
-          endpoints: { folders: '/api/projects/proj-1/folders' },
-          projectId: 'proj-1',
-        },
-        upload,
-        folders,
-        foldersReady: true,
-        selectedFolderId: null,
-        loadFolders: async () => undefined,
-        loadFiles: async () => undefined,
-      })
-    })
+    const { result } = renderShelf()
 
     act(() => result.current.handleUpload(files))
     await waitFor(() => expect(result.current.decision.plan?.files).toHaveLength(1_881), { timeout: 5_000 })
@@ -164,4 +174,27 @@ describe('a dropped feld72 tree, from the drop to the requests', () => {
       expect(byOrigin.get(file.webkitRelativePath)?.folderId).toBe(`folder:${folder}`)
     }
   }, 60_000)
+
+  it('asks for the folders of a tree with more than 300 of them in several requests, and files every document', async () => {
+    const files = Array.from({ length: 650 }, (_, i) => pathed(`Projekt/Ordner_${i}/Plan.pdf`))
+    const { result } = renderShelf()
+
+    act(() => result.current.handleUpload(files))
+    await waitFor(() => expect(result.current.decision.plan?.files).toHaveLength(650), { timeout: 5_000 })
+    await act(() => result.current.applyFolderPlan())
+
+    expect(ensured()).toEqual([300, 300, 51])
+    expect(sent().map((each) => each.folderId)).toEqual(files.map((_, i) => `folder:Projekt/Ordner_${i}`))
+  }, 60_000)
+
+  it('leaves out a file under a refused folder path, and never asks the server for that path', async () => {
+    const { result } = renderShelf()
+
+    act(() => result.current.handleUpload([pathed('Projekt/Statik/a.pdf'), pathed('Projekt/con/b.pdf')]))
+    await waitFor(() => expect(result.current.decision.plan?.files).toHaveLength(2))
+    await act(() => result.current.applyFolderPlan())
+
+    expect(ensured()).toEqual([2])
+    expect(sent().map((each) => each.origin)).toEqual(['Projekt/Statik/a.pdf'])
+  })
 })

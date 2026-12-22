@@ -184,7 +184,7 @@ describe('askAgent', () => {
     await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
     expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, PROJECT, ['project:chat', 'project:edit'])
     const created = vi.mocked(insertConversation).mock.calls[0]?.[0]
-    expect(created).toMatchObject({ organizationId: ORG, createdBy: USER, projectId: PROJECT, title: 'Welche Fluchtweglänge gilt?' })
+    expect(created).toMatchObject({ organizationId: ORG, createdBy: USER, projectId: PROJECT, title: 'Welche Fluchtweglänge gilt?', startedByAgent: true })
     expect(created?.id).toMatch(/^s_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$/)
     expect(created?.visibility).toBeUndefined()
   })

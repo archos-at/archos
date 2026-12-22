@@ -27,7 +27,7 @@ const KNOWN: ReadonlySet<string> = new Set(VIEWER_ACTION_NAMES)
 export const isViewerAction = (call: WireViewerAction): call is ViewerActionCall => KNOWN.has(call.tool_call_name)
 
 export type ViewerActionStatus = 'held' | 'pending' | 'shown' | 'offered' | 'refused' | 'failed' | 'undone' | 'kept'
-export type OfferReason = 'off' | 'typing' | 'leaves' | 'noRoom' | 'unavailable' | 'another'
+export type OfferReason = 'off' | 'typing' | 'leaves' | 'noRoom' | 'unavailable' | 'another' | 'elsewhere'
 export type RefusalReason = 'unavailable' | 'notRevisions'
 
 export type ShownWhere = 'beside' | 'over' | 'compare' | 'model'
@@ -224,7 +224,7 @@ export const proposeViewerAction = (answerId: string, call: ViewerActionCall): v
   }))
 }
 
-export const releaseViewerActions = async (answerId: string): Promise<void> => {
+export const releaseViewerActions = async (answerId: string, chatIsOpen: () => boolean = () => true): Promise<void> => {
   const ids = useViewerActionStore.getState().byAnswer[answerId] ?? []
   const statusOf = (id: string) => useViewerActionStore.getState().entries[id]?.status
   const held = ids.filter((id) => statusOf(id) === 'held')
@@ -232,7 +232,7 @@ export const releaseViewerActions = async (answerId: string): Promise<void> => {
   for (const id of held) {
     const entry = useViewerActionStore.getState().entries[id]
     if (!entry) continue
-    const reason = moved ? 'another' : offerReason(entry.call)
+    const reason = chatIsOpen() ? (moved ? 'another' : offerReason(entry.call)) : 'elsewhere'
     if (reason) {
       patch(id, { status: 'offered', reason })
       continue
@@ -241,6 +241,10 @@ export const releaseViewerActions = async (answerId: string): Promise<void> => {
     patch(id, { status: 'pending' })
     if (!(await pause())) {
       patch(id, { status: 'offered', reason: 'typing' })
+      continue
+    }
+    if (!chatIsOpen()) {
+      patch(id, { status: 'offered', reason: 'elsewhere' })
       continue
     }
     await execute(id)

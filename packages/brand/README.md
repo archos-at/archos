@@ -13,7 +13,7 @@ or a brand string changes here and reaches every surface on the next sync.
 
 ## Design rules (summary)
 
-**German copy** (the product's public voice; the full voice, values and antonyms: [`docs/brand-basis.md`](docs/brand-basis.md))
+**German copy** (the product's public voice; fixed terms and which source wins: [`docs/brand-basis.md`](docs/brand-basis.md))
 
 - Address people with "Sie". Gender with a colon: "Planer:innen".
 - Short, plain sentences. Planning language, not AI jargon: say "Modell", "Planstand", "Baurecht", not "LLM", "Agent", "Reasoning".
@@ -24,7 +24,7 @@ or a brand string changes here and reaches every surface on the next sync.
 
 ## Rules the checks hold
 
-`bun run check` in `apps/website` runs all of these; the AI-tag rule reads `dist/`, so
+`bun run check` in `apps/website` runs `ci/checks/check_brand_rules.mjs`; the AI-tag rule reads `dist/`, so
 `task website:verify` runs the check once more after `bun run build` with `--require-build`.
 The rule functions are pinned by `ci/checks/check_brand_rules.test.mjs`.
 

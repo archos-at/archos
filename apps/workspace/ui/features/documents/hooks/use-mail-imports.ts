@@ -37,6 +37,7 @@ export type MailImportSendErrorKind =
   | 'quota'
   | 'forbidden'
   | 'rejected'
+  | 'notStarted'
   | 'connection'
   | 'unknown'
 
@@ -53,6 +54,11 @@ export interface UseMailImports {
 }
 
 export function sendErrorKind(failure: Pick<MailImportSendFailure, 'stage' | 'error'>): MailImportSendErrorKind {
+  const kind = refusalKind(failure)
+  return failure.stage === 'start' && (kind === 'connection' || kind === 'unknown') ? 'notStarted' : kind
+}
+
+function refusalKind(failure: Pick<MailImportSendFailure, 'stage' | 'error'>): MailImportSendErrorKind {
   const { error } = failure
   if (error instanceof MailImportSendBusyError) return 'busy'
   if (!(error instanceof MailImportRequestError)) return 'connection'

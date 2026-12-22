@@ -9,7 +9,10 @@ import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import {
   versionLabelOf,
   type DocumentVersionRef,
+  type GroundingDocument,
+  type GroundingGuideline,
   type GroundingSnapshot,
+  type GroundingSnapshotView,
   type PinnedOrigin,
   type TaskGrounding,
   type TaskGroundingView,
@@ -20,6 +23,7 @@ export interface ReadableDocument {
   name: string
   scope: string
   projectId: string | null
+  folderId: string | null
   current: DocumentVersionRef | null
 }
 
@@ -37,6 +41,7 @@ export async function readableDocuments(
       displayName: documents.displayName,
       scope: documents.scope,
       projectId: documents.projectId,
+      folderId: documents.folderId,
       versionId: documentVersions.id,
       versionNumber: documentVersions.versionNumber,
       titleBlockCode: documentVersions.titleBlockCode,
@@ -53,6 +58,7 @@ export async function readableDocuments(
         name: row.displayName ?? row.filename,
         scope: row.scope,
         projectId: row.projectId,
+        folderId: row.folderId,
         current:
           row.versionId && row.versionNumber !== null
             ? {
@@ -67,7 +73,7 @@ export async function readableDocuments(
   )
 }
 
-export function groundingDocumentIds(grounding: TaskGrounding | null | undefined): string[] {
+export function groundingDocumentIds(grounding: Pick<TaskGrounding, 'documents' | 'guidelines'> | null | undefined): string[] {
   if (!grounding) return []
   return [
     ...grounding.documents.map((doc) => doc.documentId),
@@ -98,14 +104,32 @@ export function groundingViewOf(
   readable: Map<string, ReadableDocument>,
 ): TaskGroundingView | null {
   if (!grounding) return null
+  const shown = withoutHidden(grounding, readable)
   return {
-    documents: grounding.documents.map((doc) => ({
+    ...shown,
+    documents: shown.documents.map((doc) => ({
       documentId: doc.documentId,
       name: readable.get(doc.documentId)?.name ?? doc.name,
       current: readable.get(doc.documentId)?.current ?? null,
     })),
-    guidelines: grounding.guidelines,
   }
+}
+
+export function snapshotViewOf(
+  snapshot: GroundingSnapshot | null | undefined,
+  readable: Map<string, ReadableDocument>,
+): GroundingSnapshotView | null {
+  return snapshot ? withoutHidden(snapshot, readable) : null
+}
+
+function withoutHidden<D extends GroundingDocument, G extends GroundingGuideline, T extends { documents: D[]; guidelines: G[] }>(
+  grounding: T & { documents: D[]; guidelines: G[] },
+  readable: Map<string, ReadableDocument>,
+): Omit<T, 'documents' | 'guidelines'> & { documents: D[]; guidelines: G[]; hiddenDocuments?: number } {
+  const documents = grounding.documents.filter((doc) => readable.has(doc.documentId))
+  const guidelines = grounding.guidelines.filter((guideline) => guideline.kind !== 'document' || readable.has(guideline.id))
+  const hidden = grounding.documents.length - documents.length + grounding.guidelines.length - guidelines.length
+  return { ...grounding, documents, guidelines, ...(hidden > 0 ? { hiddenDocuments: hidden } : {}) }
 }
 
 export function snapshotOf(
@@ -166,7 +190,8 @@ export function groundingBlock(
   snapshot: GroundingSnapshot | null,
   { newer = [], filesChosen }: { newer?: readonly NewerVersion[]; filesChosen: boolean },
 ): string {
-  if (!snapshot || (snapshot.documents.length === 0 && snapshot.guidelines.length === 0)) return ''
+  if (!snapshot) return ''
+  if (!filesChosen && snapshot.documents.length === 0 && snapshot.guidelines.length === 0) return ''
   const newerById = new Map(newer.map((doc) => [doc.documentId, doc]))
   const files = snapshot.documents.map((doc) => {
     const version = [doc.versionLabel, doc.versionAt?.slice(0, 10)].filter(Boolean).join(', ')
@@ -197,6 +222,9 @@ export function groundingBlock(
     'Jeder Befund nennt seine Fundstelle in der Datei, aus der er stammt.',
     ...pinned,
     ...(files.length > 0 ? ['Dateien:', ...files] : []),
+    ...(filesChosen && files.length === 0
+      ? ['Dateien: keine der gewählten ist für diesen Lauf lesbar. Sage das im ersten Satz und bitte darum, sie neu zu wählen.']
+      : []),
     ...(guidelines.length > 0 ? ['Richtlinien:', ...guidelines] : ['Richtlinien: keine']),
   ].join('\n')
 }

@@ -179,6 +179,7 @@ describe('a wake that runs', () => {
     ]
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, shape: 'polygon', points: outline, w: null, h: null })
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+    expect(vi.mocked(ensureDocumentThread).mock.calls[0]?.[2]).toEqual({ startedByAgent: true })
     expect(sentRequest().message.focus_region).toEqual({ page: 2, points: outline, annotation_id: MARK_ID })
 
     vi.mocked(runHeadlessTurn).mockClear()

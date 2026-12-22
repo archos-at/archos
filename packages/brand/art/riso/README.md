@@ -5,10 +5,7 @@ Procedural risograph prints: the picture language of the retired public site
 the product app's empty-state vignettes and of decks, social posts and printed
 postcards.
 
-| Path | Holds |
-|---|---|
-
-| `LICENSE-NOTICE.md` | The kit's MIT notice, which ships with the adapted engine |
+`LICENSE-NOTICE.md` is the kit's MIT notice; it ships with the adapted engine.
 
 ## Commands
 
@@ -50,7 +47,7 @@ string: `?only=<ink>` one plate in colour, `?sep=<ink>` the press separation,
 
 ## The kit
 
-Firefox is the kit's primary engine and made every committed file. Chromium
+Firefox is the kit's primary engine and made every committed file but the vignettes. Chromium
 antialiases differently, so a Chromium export does not reproduce them: fine
 for a proof, not for a commit. To move the pin, edit `kit.json`, run setup,
 re-export every work and read the diff.

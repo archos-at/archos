@@ -23,10 +23,10 @@ from knowledge_layer.vector_store import writes
 from knowledge_layer_testing.vector_store import vector as _vector
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 

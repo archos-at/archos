@@ -168,6 +168,24 @@ describe('useFileUpload — durable document uploads', () => {
     expect(await result.current.uploadFiles([])).toBe(0)
   })
 
+  test('does not count a file the server already held unchanged', async () => {
+    const { result } = renderUpload()
+
+    let pending!: Promise<number>
+    await act(async () => {
+      pending = result.current.uploadFiles(makeFiles(2))
+      await Promise.resolve()
+    })
+    let taken = -1
+    await act(async () => {
+      xhr.requests[0].respond(200, uploadOk('doc-0'))
+      xhr.requests[1].respond(200, JSON.stringify({ documentId: 'doc-1', status: 'completed', unchanged: true }))
+      taken = await pending
+    })
+
+    expect(taken).toBe(1)
+  })
+
   test('tells PostHog how many files of which types were taken, never their names', async () => {
     const { result } = renderUpload()
 

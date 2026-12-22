@@ -8,8 +8,8 @@ import agent.project_context as pc
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.tools import proposals_client
 from agent.tools.files import resolve
 from agent.tools.files.register import ProposeFileChangeConfig

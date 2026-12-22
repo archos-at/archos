@@ -8,8 +8,7 @@ thank-you postcard for pilot offices with press separations and a back side.
 
 ## The kit, by piece
 
-Only the strip is a site file: mail clients load it from
-`https://piloti.at/art/`. The signatures are `signatures/*.html`.
+The signatures are `signatures/*.html`.
 
 ## Remaining weaknesses
 

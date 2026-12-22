@@ -20,7 +20,7 @@ from agent.common.web_sources import copied_work
 from agent.common.web_sources import is_product_site
 from agent.common.web_sources import preamble
 from agent.common.web_sources import screen
-from agent.knowledge.inventory import set_norm_families
+from agent.knowledge.turn_inventory import set_norm_families
 
 INVENTED = SourceHosts(
     title="Lawbase of Ruritania", country="XR", hosts=("law.example.org",), copy_hosts=("mirror.example.net",)

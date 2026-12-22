@@ -223,11 +223,19 @@ class TestMergeResults:
         assert merged.success is True
         assert [c.score for c in merged.chunks] == [0.6]
 
-    def test_all_failed_returns_empty_success(self):
-        failed = _result([], success=False, error="Collection not found")
-        merged = merge_results([failed, RuntimeError("boom")], query="q", top_k=5, backend_name="llamaindex")
+    def test_a_collection_that_does_not_exist_yet_is_an_empty_success(self):
+        absent = _result([], success=False, error="Collection not found")
+        merged = merge_results([absent], query="q", top_k=5, backend_name="llamaindex")
         assert merged.success is True
         assert merged.chunks == []
+        assert merged.error_message is None
+
+    def test_nothing_answered_is_a_failed_search_that_names_why(self):
+        absent = _result([], success=False, error="Collection not found")
+        merged = merge_results([absent, RuntimeError("boom")], query="q", top_k=5, backend_name="llamaindex")
+        assert merged.success is False
+        assert merged.chunks == []
+        assert "boom" in merged.error_message
 
 
 class TestMergeEmbeddingMismatch:

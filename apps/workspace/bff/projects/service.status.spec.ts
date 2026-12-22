@@ -16,9 +16,11 @@ vi.mock('@/lib/authz/projects', () => ({
 
 const setProjectStatusInOrg = vi.fn()
 const findProjectInOrg = vi.fn()
+const restoreProjectIfPending = vi.fn()
 vi.mock('./repository', () => ({
   setProjectStatusInOrg: (...args: unknown[]) => setProjectStatusInOrg(...args),
   findProjectInOrg: (...args: unknown[]) => findProjectInOrg(...args),
+  restoreProjectIfPending: (...args: unknown[]) => restoreProjectIfPending(...args),
 }))
 
 const rearmOneShotsSkippedWhileParked = vi.fn(async () => 0)
@@ -55,7 +57,7 @@ vi.mock('./memory-service', () => ({}))
 import { NotFoundError } from '@/lib/api/errors'
 import { makeProject } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { setProjectStatus } from './service'
+import { restoreProject, setProjectStatus } from './service'
 
 const session: AuthorizedSession = {
   userId: 'user_pl',
@@ -70,6 +72,24 @@ const session: AuthorizedSession = {
 }
 
 const NOW = new Date('2026-10-06T18:00:00Z')
+
+describe('restoreProject', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('re-arms the one-off tasks whose date passed while the project was deleted', async () => {
+    restoreProjectIfPending.mockResolvedValue(true)
+    await restoreProject(session, 'p1', new Request('https://grid.test'))
+    expect(rearmOneShotsSkippedWhileParked).toHaveBeenCalledWith('p1', 'org_1')
+  })
+
+  it('re-arms nothing when there was no deletion left to undo', async () => {
+    restoreProjectIfPending.mockResolvedValue(false)
+    await expect(restoreProject(session, 'p1', new Request('https://grid.test'))).rejects.toMatchObject({ status: 409 })
+    expect(rearmOneShotsSkippedWhileParked).not.toHaveBeenCalled()
+  })
+})
 
 describe('setProjectStatus', () => {
   beforeEach(() => {

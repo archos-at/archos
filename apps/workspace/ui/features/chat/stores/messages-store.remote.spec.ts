@@ -114,6 +114,36 @@ describe('insertRemoteMessages', () => {
     expect(stored.addressees).toEqual({ agent: true, users: [] })
   })
 
+  test('takes from the server what this copy lacks, and keeps every decision and text it already holds', () => {
+    const decided = (decision: 'accepted' | 'rejected', minute: number) => ({ decision, decidedAt: at(minute).toISOString() }) as never
+    seed([message('a', { role: 'assistant', content: 'here', cardInteractions: { 'draft-0': decided('accepted', 1) }, confidencePending: true })])
+
+    const check = { status: 'unavailable' as const, findings: [] }
+    insertRemoteMessages(CONVERSATION_ID, [
+      message('a', {
+        role: 'assistant',
+        content: 'there',
+        cardInteractions: { 'draft-0': decided('rejected', 2), 'draft-1': decided('accepted', 3) },
+        isPromptResponded: true,
+        promptResponse: 'Ja',
+        sourceDeletedAt: at(4).toISOString(),
+        answerConfidence: 'high',
+        confidenceCheck: check,
+      }),
+    ])
+
+    expect(messagesNow()[0]).toMatchObject({
+      content: 'here',
+      cardInteractions: { 'draft-0': decided('accepted', 1), 'draft-1': decided('accepted', 3) },
+      isPromptResponded: true,
+      promptResponse: 'Ja',
+      sourceDeletedAt: at(4).toISOString(),
+      answerConfidence: 'high',
+      confidenceCheck: check,
+    })
+    expect(messagesNow()[0].confidencePending).toBeUndefined()
+  })
+
   test('takes the server’s run ledger when it is newer — the copy the spinner and „Recherche läuft" read', () => {
     const live = {
       runId: 'run-1',

@@ -19,6 +19,7 @@ import { isBrokenRunStatus } from '@/lib/tasks/run-display'
 import { stripCardMarkers } from '@/lib/text/card-markers'
 import { RunBlock } from '@/features/runs/components/RunBlock'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
+import { HiddenBasis } from './hidden-basis'
 import { useTaskRun, type RunReport } from '../hooks/use-task-run'
 import { runProblem } from '../lib/run-problem'
 import { versionsAsOf } from '../lib/grounding-diff'
@@ -47,7 +48,7 @@ export function RunResult({ projectId, run, label, onShowLatest }: RunResultProp
   const when = formatAbsoluteTime(run.createdAt, locale)
   const target = taskResultTarget(projectId, run)
   const threadHref = taskThreadHref(projectId, run)
-  const hasRead = Boolean(run.grounding && run.grounding.documents.length + run.grounding.guidelines.length > 0)
+  const hasRead = Boolean(run.grounding && run.grounding.documents.length + run.grounding.guidelines.length + (run.grounding.hiddenDocuments ?? 0) > 0)
 
   return (
     <section
@@ -205,7 +206,8 @@ function ReadVersions({ run }: { run: TaskRunView }): JSX.Element | null {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const grounding = run.grounding ?? null
-  if (!grounding || grounding.documents.length + grounding.guidelines.length === 0) return null
+  if (!grounding) return null
+  if (grounding.documents.length + grounding.guidelines.length === 0) return <HiddenBasis count={grounding.hiddenDocuments} />
   const asOf = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
   return (
     <>
@@ -225,6 +227,7 @@ function ReadVersions({ run }: { run: TaskRunView }): JSX.Element | null {
           </li>
         ))}
       </ul>
+      <HiddenBasis count={grounding.hiddenDocuments} />
     </>
   )
 }

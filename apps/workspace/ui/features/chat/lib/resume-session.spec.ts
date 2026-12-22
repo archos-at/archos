@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { resumableSessionId, RESUME_WINDOW_MS, type ResumableSession } from './resume-session'
+import { chatToReopen, resumableSessionId, RESUME_WINDOW_MS, type ResumableSession } from './resume-session'
 
 const NOW = new Date('2026-07-28T14:00:00Z').getTime()
 const minutesAgo = (m: number) => new Date(NOW - m * 60_000)
@@ -72,5 +72,26 @@ describe('resumableSessionId', () => {
 
   test('clock skew (a future timestamp) resumes instead of reading as ancient', () => {
     expect(resumableSessionId([session({ id: 'a', updatedAt: new Date(NOW + 60_000) })], NOW)).toBe('a')
+  })
+})
+
+describe('chatToReopen', () => {
+  test('a chat the agent started does not become the one a person lands in (KAN-91)', () => {
+    const now = Date.now()
+    const at = (id: string, minutesAgo: number, startedByAgent: boolean) => ({
+      id,
+      userId: 'u1',
+      projectId: 'p1',
+      updatedAt: new Date(now - minutesAgo * 60_000),
+      messages: [{}],
+      startedByAgent,
+    })
+    const state = {
+      currentUserId: 'u1',
+      currentConversation: null,
+      conversations: [at('task', 1, true), at('own', 30, false)],
+      lastChatBySide: {},
+    }
+    expect(chatToReopen(state, 'p1', now)).toBe('own')
   })
 })

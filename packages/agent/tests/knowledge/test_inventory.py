@@ -5,12 +5,13 @@ from agent.knowledge.inventory import allocate_inventory
 from agent.knowledge.inventory import allocate_inventory_detailed
 from agent.knowledge.inventory import document_identity
 from agent.knowledge.inventory import render_inventory_block
-from agent.knowledge.inventory import set_inventory_drops
-from agent.knowledge.inventory import set_norm_families
 from agent.knowledge.inventory import shelf_hint_from_query
 from agent.knowledge.inventory import stamp_document
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_inventory_drops
+from agent.knowledge.turn_inventory import set_norm_families
+from agent.knowledge.turn_inventory import set_turn_documents
 
 
 def _doc(
@@ -254,6 +255,23 @@ class TestScopedCollectionRoundTrip:
         text = render_inventory_block([], in_scope_shelves=[e.shelf for e in entries if e.shelf])
         assert "### Bürobibliothek" in text
         assert "empty" in text.lower()
+
+
+class TestAnUnreadShelfIsNotAnEmptyOne:
+    def teardown_method(self):
+        set_turn_documents(None)
+
+    def test_the_block_says_the_shelf_could_not_be_read(self):
+        set_turn_documents(None, unread=[ScopedCollection("proj_1", Shelf.PROJECT)])
+
+        text = render_inventory_block([], in_scope_shelves=[Shelf.PROJECT, Shelf.OFFICE_SHELF])
+
+        blocks = {block.split("\n", 1)[0]: block for block in text.split("### ")[1:]}
+        project = next(block for heading, block in blocks.items() if "Projektwissen" in heading)
+        office = next(block for heading, block in blocks.items() if "Bürobibliothek" in heading)
+        assert "INCOMPLETE: Projektwissen could not be read" in project
+        assert "(empty" not in project
+        assert "(empty — no files on this shelf)" in office
 
 
 class TestTruncationIsAnnouncedToTheModel:

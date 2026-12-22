@@ -451,6 +451,83 @@ describe('InputArea', () => {
       await waitFor(() => expect(screen.queryByTestId('composer-held-for-upload')).not.toBeInTheDocument())
     })
 
+    let shown = 0
+    const switchTo = (chatId: string, files: unknown[], rerender: (ui: React.ReactElement) => void) => {
+      mockCurrentSessionId = chatId
+      withSessionFiles(files)
+      rerender(<InputArea isAuthenticated={true} placeholder={`view ${(shown += 1)}`} />)
+    }
+    const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))))
+    const holdOne = async (text: string) => {
+      const user = userEvent.setup()
+      withSessionFiles(ingesting)
+      const view = render(<InputArea isAuthenticated={true} />)
+      await user.click(screen.getByRole('textbox'))
+      await user.keyboard(`${text}{Enter}`)
+      return { user, ...view }
+    }
+
+    test('stays with its own chat when another is opened, and goes there once its file is listed as read', async () => {
+      const { rerender } = await holdOne('Wie hoch ist die Attika?')
+
+      switchTo('session-2', [], rerender)
+      await waitFor(() => expect(screen.queryByTestId('composer-held-for-upload')).not.toBeInTheDocument())
+      expect(mockSendMessage).not.toHaveBeenCalled()
+
+      switchTo('session-1', [], rerender)
+      await settle()
+      expect(mockSendMessage).not.toHaveBeenCalled()
+      expect(screen.getByTestId('composer-held-for-upload')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toHaveValue('')
+
+      switchTo('session-1', ready, rerender)
+      await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1))
+      expect(mockSendMessage).toHaveBeenCalledWith('Wie hoch ist die Attika?')
+    })
+
+    test('waits for a busy chat instead of vanishing', async () => {
+      const { rerender } = await holdOne('Und die Traufe?')
+      vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
+      switchTo('session-1', ready, rerender)
+      await settle()
+      expect(mockSendMessage).not.toHaveBeenCalled()
+      expect(screen.getByTestId('composer-held-for-upload')).toBeInTheDocument()
+
+      vi.mocked(useIsCurrentSessionBusy).mockReturnValue(false)
+      switchTo('session-1', [...ready], rerender)
+      await waitFor(() => expect(mockSendMessage).toHaveBeenCalledTimes(1))
+    })
+
+    test('leaves what was typed after it in the composer', async () => {
+      const { user, rerender } = await holdOne('Erste Frage')
+      mockSendMessage.mockReturnValue(true)
+      await user.click(screen.getByRole('textbox'))
+      await user.keyboard('Zweite Frage')
+
+      switchTo('session-1', ready, rerender)
+      await waitFor(() => expect(mockSendMessage).toHaveBeenCalledWith('Erste Frage'))
+      await settle()
+      expect(screen.getByRole('textbox')).toHaveValue('Zweite Frage')
+      expect(mockDrafts['session-1']).toBe('Zweite Frage')
+    })
+
+    test('a send that fails after another chat was opened returns to its own chat’s draft', async () => {
+      const user = userEvent.setup()
+      withSessionFiles([])
+      let refuse: (value: { ok: boolean }) => void = () => {}
+      mockSendMessage.mockReturnValue(new Promise((resolve) => (refuse = resolve)))
+      const { rerender } = render(<InputArea isAuthenticated={true} />)
+      await user.click(screen.getByRole('textbox'))
+      await user.keyboard('Nur für diesen Chat{Enter}')
+
+      delete mockDrafts['session-1']
+      switchTo('session-2', [], rerender)
+      await act(async () => refuse({ ok: false }))
+
+      expect(screen.getByRole('textbox')).toHaveValue('')
+      expect(mockDrafts).toEqual({ 'session-1': 'Nur für diesen Chat' })
+    })
+
     test('is not swallowed by an upload that failed', async () => {
       const user = userEvent.setup()
       withSessionFiles(ingesting)

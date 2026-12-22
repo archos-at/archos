@@ -1,0 +1,10 @@
+---
+# area: tasks
+# date: 2026-12-22
+fixes:
+  - >
+    A file from a folder with restricted access can no longer be chosen as the
+    basis of a task. Everyone in the project sees the result, so the task could
+    never read the file, but its name could appear in the result.
+  - >
+    A task that can read none of its chosen files now says so in its result.

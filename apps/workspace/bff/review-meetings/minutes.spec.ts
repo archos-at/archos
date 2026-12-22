@@ -71,7 +71,7 @@ const input = (overrides: Partial<MinutesInput> = {}): MinutesInput => ({
     source(22, { title: 'Update Unit 2 soil stack', sharedWith: ['*'], createdAt: '2026-12-04T09:40:00.000Z', assigneeUserId: 'guest_lena', assigneeName: 'Lena Gruber', dueOn: '2026-12-11' }),
     source(30, { kind: 'hint', status: 'resolved', closedAt: '2026-12-01T09:00:00.000Z' }),
     source(1, { title: 'Room areas added to the stamps', status: 'resolved', revisionNumber: 2, doneHow: 'changed', closedAt: '2026-11-28T07:59:00.000Z', sharedWith: ['*'] }),
-    source(9, {
+    source(1_000_001, {
       kind: 'change',
       title: 'Unit 11 hall widened by 28 cm',
       authorKind: 'agent',
@@ -129,6 +129,13 @@ describe('minutesOf', () => {
     expect(row(30)).toMatchObject({ kind: 'note', status: 'closed' })
   })
 
+  it('dates a response by the office day, not the UTC day', () => {
+    const base = input()
+    const late = person('guest_jakob', 'Jakob Huber', 'responds', { response: 'comments_proceed', respondedAt: '2026-12-01T23:30:00.000Z' })
+    const night = minutesOf({ ...base, review: { ...base.review!, people: [late] } })
+    expect(night.responses[0].respondedOn).toBe('2026-12-02')
+  })
+
   it('reads the meeting line and the responses as the frame does', () => {
     expect(minutes.meeting?.present.map((who) => who.name)).toEqual(['Miriam Hofer', 'Anna Berger', 'Jakob Huber'])
     expect(minutes.meeting?.absent.map((who) => `${who.name} (${who.label})`)).toEqual(['Lena Gruber (MEP)', 'Andreas Lang (Client)'])
@@ -141,9 +148,10 @@ describe('minutesOf', () => {
 
   it('lists the revision’s changes: those asked for answer their item, the others say who noted them', () => {
     expect(minutes.changes.sinceRevision).toBe(2)
+    expect(minutes.changes.rows.every((change) => !('number' in change))).toBe(true)
     expect(minutes.changes.rows).toEqual([
-      expect.objectContaining({ number: 1, title: 'Room areas added to the stamps', answers: 1, notedBy: [] }),
-      expect.objectContaining({ number: 9, title: 'Unit 11 hall widened by 28 cm', answers: null, notedBy: ['Miriam Hofer'] }),
+      expect.objectContaining({ title: 'Room areas added to the stamps', answers: 1, notedBy: [] }),
+      expect.objectContaining({ title: 'Unit 11 hall widened by 28 cm', answers: null, notedBy: ['Miriam Hofer'] }),
     ])
   })
 

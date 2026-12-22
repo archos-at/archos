@@ -256,7 +256,7 @@ class TestWebIsNoSourceForLaw:
     @pytest.fixture
     def searched(self, fake_langchain_tavily):
         from agent.common.norm_registry import NormFamily
-        from agent.knowledge.inventory import set_norm_families
+        from agent.knowledge.turn_inventory import set_norm_families
 
         set_norm_families([NormFamily(key="2", members=("2",), files=("oib-rl_2_ausgabe_mai_2023.pdf",))])
         fake_langchain_tavily.return_value.ainvoke = AsyncMock(

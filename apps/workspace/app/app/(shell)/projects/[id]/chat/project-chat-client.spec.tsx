@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { render } from '@/test-utils'
+import { noteNavigationStart } from '@/shared/utils/settle-address'
 import { ProjectChatClient } from './project-chat-client'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -115,6 +116,21 @@ describe('ProjectChatClient ?session= hydration', () => {
 
     rerender(<ProjectChatClient {...clientProps} arrival={{ standing: <p>1 new document</p> }} />)
     expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  test('a new chat tidies its address, but never over a tap that already leads elsewhere', () => {
+    mockSearchParams = new URLSearchParams('new=1')
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
+    const { unmount } = render(<ProjectChatClient {...clientProps} />)
+    expect(window.location.search).toBe('')
+    unmount()
+
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
+    noteNavigationStart('/app/projects/p1/files/open-points', 'push')
+    render(<ProjectChatClient {...clientProps} />)
+    expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(2)
+    expect(window.location.search).toBe('?new=1')
+    noteNavigationStart('/', 'replace')
   })
 
   test('the chat page itself enters its project, and gives the scope back when it leaves', () => {

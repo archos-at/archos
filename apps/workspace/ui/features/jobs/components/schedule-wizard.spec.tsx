@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { TaskView } from '@/lib/tasks/task-wire'
 import { ScheduleWizard } from './schedule-wizard'
 
 const createJob = vi.fn()
@@ -281,6 +282,38 @@ describe('a wizard set up from a template that needs files', () => {
     expect(screen.getByTestId('wizard-review-documents')).toHaveTextContent('Raumliste V3.xlsx, Raumliste V4.pdf')
     expect(screen.queryByText('Data sources')).toBeNull()
     expect(createJob).not.toHaveBeenCalled()
+  })
+})
+
+describe('a basis file the editor may not open', () => {
+  test('is announced as staying, not named', async () => {
+    const job = {
+      id: 't1',
+      projectId: 'p1',
+      name: 'Honorar prüfen',
+      prompt: 'Prüfe das Honorar.',
+      skillName: null,
+      output: 'chat',
+      dataSources: null,
+      grounding: { documents: [], guidelines: [], hiddenDocuments: 1 },
+      pinnedAt: null,
+      templateId: null,
+      template: null,
+      enabled: true,
+      scheduleCron: null,
+      scheduleTimezone: 'Europe/Vienna',
+      dueAt: null,
+      nextRunAt: null,
+      lastRunAt: null,
+      createdBy: 'u1',
+      createdAt: '2026-11-20T09:00:00.000Z',
+      updatedAt: '2026-11-20T09:00:00.000Z',
+    } satisfies TaskView
+    render(<ScheduleWizard projectId="p1" job={job} onSaved={vi.fn()} onCancel={vi.fn()} />)
+    expect(await screen.findByTestId('grounding-hidden')).toHaveTextContent('It stays when you save.')
+    expect(screen.queryByTestId('grounding-empty')).toBeNull()
+    expect(screen.getByTestId('grounding-scope')).toHaveTextContent('reads only the files')
+    expect(screen.queryByTestId('wizard-advanced')).not.toBeInTheDocument()
   })
 })
 

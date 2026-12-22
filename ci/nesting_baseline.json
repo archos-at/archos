@@ -129,7 +129,6 @@
   "packages/knowledge-layer/src/knowledge_layer/read_passage/suggestions.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/references.py": 5,
   "packages/knowledge-layer/src/knowledge_layer/register.py": 1,
-  "packages/knowledge-layer/src/knowledge_layer/search/fusion.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/search/hit_metadata.py": 3,
   "packages/knowledge-layer/src/knowledge_layer/search/hybrid.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/search/query_embeddings.py": 1,

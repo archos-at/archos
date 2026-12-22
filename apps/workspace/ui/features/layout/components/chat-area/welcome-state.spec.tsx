@@ -1,7 +1,7 @@
 import { act, render, screen } from '@/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
-import { markConversationMinted, resetConversationsOnServer } from '@/features/chat/lib/conversation-on-server'
+import { markConversationMinted, resetConversationsOnServer } from '@/features/chat/conversation-on-server'
 import { resetTemporarySettling, setConversationTemporary } from '@/features/chat/lib/temporary-conversation'
 import { WelcomeState } from './chat-area-states'
 

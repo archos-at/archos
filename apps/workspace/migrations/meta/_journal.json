@@ -2486,6 +2486,13 @@
       "when": 1797575940000,
       "tag": "0354_bim_model_shape",
       "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1797576000000,
+      "tag": "0355_conversation_started_by_agent",
+      "breakpoints": true
     }
   ]
 }
