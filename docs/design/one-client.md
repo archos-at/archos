@@ -237,8 +237,10 @@ door too (`skill-get` with `file`).
 
 A script on a turn credential turns each write into a proposal. Since step 2 one
 script run files at most 20 (`RUN_PROPOSAL_CAP`, `bff/agent-api/proposal-budget.ts`),
-for `script-run` and `execute` alike: `execute` sends what is left in
-`X-Run-Proposals-Left`, and the door refuses the 21st with `RUN_PROPOSALS_SPENT`.
+for `script-run` and `execute` alike: `execute` sends its run's id in `X-Run-Id`
+and what is left in `X-Run-Proposals-Left`, the door counts per run in the shared
+cache, so parallel calls count together, and refuses the 21st with
+`RUN_PROPOSALS_SPENT`.
 
 ## Order
 

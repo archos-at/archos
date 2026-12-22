@@ -50,7 +50,8 @@ import { reportingProgress } from './progress'
 import { SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { TASKS_EXTENSION, askCreateInputOf, offersAskTasks, registerAskTasks, runAskCreate } from './ask-calls'
+import { runAsTask } from './script-tasks'
+import { TASKS_EXTENSION, askCreateInputOf, declaresTasks, offersTasks, registerTasks, runAskCreate } from './ask-calls'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
 import { UI_EXTENSION, VIEW_TOOL_NOTE, appHostOf, offersAppViews, registerAppViews, viewMetaOf } from './mcp-apps'
 import type { McpCallContext, McpProtocol } from './telemetry'
@@ -163,9 +164,11 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext, era: McpEra):
     },
     async (args: unknown, req: ServerContext) => {
       const calls: ScriptCall[] = []
-      const run = () => runScript(ctx, args, req.mcpReq.signal, calls)
-      const result = await (era === 'modern' ? reportingProgress(req, () => progressOf(calls), run) : run())
-      return forReader(codeRunOf(ctx, req.mcpReq._meta), result)
+      const run = async (signal: AbortSignal) => forReader(codeRunOf(ctx, req.mcpReq._meta), await runScript(ctx, args, signal, calls))
+      const message = () => progressOf(calls)
+      if (era === 'legacy') return run(req.mcpReq.signal)
+      if (declaresTasks(req)) return runAsTask(ctx.principal, req, run, message)
+      return reportingProgress(req, message, () => run(req.mcpReq.signal))
     },
   )
 }
@@ -192,7 +195,7 @@ export type McpEra = 'modern' | 'legacy'
 
 function capabilitiesFor(ctx: McpCallContext, era: McpEra) {
   const live = era === 'modern' && offersListening(ctx)
-  const tasks = era === 'modern' && offersAskTasks(ctx.principal)
+  const tasks = era === 'modern' && offersTasks(ctx.principal)
   const apps = era === 'modern' && offersAppViews(ctx)
   const extensions = { ...(tasks ? { [TASKS_EXTENSION]: {} } : {}), ...(apps ? { [UI_EXTENSION]: {} } : {}) }
   return {
@@ -243,7 +246,7 @@ export function buildMcpServer(
   registerAppViews(server, ctx, (op) => {
     if (findVisibleOperation(principal, op.name)) registerOperationTool(server, ctx, op)
   })
-  if (era === 'modern' && offersAskTasks(principal)) registerAskTasks(server, ctx)
+  if (era === 'modern' && offersTasks(principal)) registerTasks(server, ctx)
   return server
 }
 

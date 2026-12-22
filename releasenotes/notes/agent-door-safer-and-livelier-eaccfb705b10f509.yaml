@@ -26,3 +26,17 @@ fixes:
     When the AI provider is down, you see a plain message instead of its
     internal error, and the internal summary of a long conversation no longer
     appears as an answer.
+  - >
+    In a conversation you return to after a day, a citation always points to the
+    passage it was written from.
+  - >
+    When the AI model sends back an empty reply, ARCHOS asks it once more, and a
+    background run that failed is shown as failed.
+  - >
+    A proposal whose file has been deleted can be discarded.
+  - >
+    ARCHOS can propose moving or binning up to several hundred files at once, and
+    the card names the files.
+  - >
+    Long scripts no longer keep other people's scripts waiting, and a large
+    result arrives complete on a slow connection.

@@ -303,7 +303,8 @@ then. Without it, `result.text` is the prose streamed so far. Either way a
 streamed text loses its pending `[N]`. The server persists it with
 `metadata.stopped = true`, which the BFF bounds into
 `metadata.provenance.stopped`, so a reload shows what the reader saw, marked as
-stopped. The asker's own client stores the same cut under the same id, so it
+stopped. A second Stop while the first is being stored changes nothing.
+The asker's own client stores the same cut under the same id, so it
 does not matter which write lands first.
 
 ### Every turn ends
@@ -407,7 +408,9 @@ the message is already persisted by the BFF, so a dropped context message costs
 the agent a line of memory and the thread nothing. The stored text is capped at
 4000 chars (`agent/conversation_context.py`). A line that lands while a tool runs is
 stored between the call and its result; every model request puts the result back
-behind its call (`results_behind_their_calls`). A line that lands on an open
+behind its call (`results_behind_their_calls`). On the replica that runs the turn the line
+waits until the turn has ended (`core/deep/colleague_lines.py`), so the running graph cannot
+overwrite it. A line that lands on an open
 question with buttons ends the pause, and a later click still arrives as the
 label, not its number (`clicked_label`).
 

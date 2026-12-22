@@ -1961,7 +1961,9 @@ agent's client replays them into the turn: the activity row, the sources step, t
 measurement sources, the count rings and the data `execute` reads. A look (`document-look`, `countsLooks`) is counted by the door for the call's
 turn: the BFF keeps the looks spent (`look-budget.ts`) under the turn's answer
 message on a turn credential, or under the person's client per 5 minutes on a token,
-sends them with the call, and keeps what the endpoint answers; the endpoint runs
+sends them with the call, and keeps what the endpoint answers. Each look takes its place in
+the shared count before it runs (`takeLook`), so looks started together count each other, and
+one that did not answer gives it back; the endpoint runs
 the look on that budget (12 looks, 4 whole pages, 3 contact sheets) and every
 answer says how many are left. Each look is in the records' `looks`, which our
 client turns back into the look card. An image the engine

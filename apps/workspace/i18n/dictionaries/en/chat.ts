@@ -700,6 +700,7 @@ export const chat = {
       accept: 'Apply',
       reject: 'Discard',
       applying: 'Applying…',
+      targetGone: 'What this would change no longer exists, or you can no longer open it. It cannot be applied, only discarded.',
       failed: 'Nothing could be applied. Nothing was changed.',
       applyError: 'Could not be applied.',
       dismissError: 'Could not be discarded.',

@@ -708,6 +708,7 @@ export const chat: typeof en.chat = {
       accept: 'Übernehmen',
       reject: 'Verwerfen',
       applying: 'Wird übernommen …',
+      targetGone: 'Was hier geändert werden soll, gibt es nicht mehr oder Sie können es nicht mehr öffnen. Übernehmen geht nicht, verwerfen schon.',
       failed: 'Nichts konnte übernommen werden. Es wurde nichts geändert.',
       applyError: 'Konnte nicht übernommen werden.',
       dismissError: 'Konnte nicht verworfen werden.',

@@ -240,6 +240,15 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   `CiteWhatWasReadMiddleware` (`core/deep/middleware/cite.py`) asks the model once, with the keys
   read, to write the answer again citing the passage (`turn.cite_again` span). Code never picks
   the passage itself: three § of one law were read, only the model knows which one it rests on.
+- **An empty reply is asked for once more.** `EmptyReplyMiddleware`
+  (`core/deep/middleware/empty_reply.py`) drops a reply with no text and no tool call and asks again,
+  naming the tool whose arguments were not valid JSON (`turn.empty_reply` span). A second empty reply
+  shows `NO_RESPONSE_TEXT`.
+- **Passage ids go on from the conversation's own.** The registry behind `[S…]` lives 24 hours. A turn
+  starts numbering after the highest id in the thread's tool results (`_number_after`, `harness.py`),
+  so an old id never names a new passage.
+- **A background chat run raises what broke it** (`DeepChatJob`, `raises_failures`), so the job is
+  marked failed instead of storing the error sentence as its answer.
 
 ## Obligations
 

@@ -317,6 +317,8 @@ proposed ──apply──▶ applied | partially_applied | failed
    also read every target the call names, and such a reader's apply is refused
    (403 `proposal-decider-cannot-read-target`) with the proposal left open: run
    as them, the route would answer 404 and end the card `failed` for everyone.
+   The person it was made for may still dismiss it (`canOnlyDismiss`), so a card
+   whose document was deleted can be closed.
 3. **A person decides.** They apply it or dismiss it. Both transitions are
    compare-and-swap on `proposed`, so a decision that is too late gets a 409.
 
@@ -560,8 +562,10 @@ VS Code as an MCP App (ADR-0142, [`agent-surface.md`](agent-surface.md#mcp-apps-
 `tools/call` to the door there, so the route and its rules are the same; the
 host frame has no realtime channel, so an open card re-reads once in the
 background (a host may replay a stored result), and a colleague's decision
-shows on the next read. Dismiss asks the same as apply: a decider who cannot
-read an operation proposal's target is refused (403), as `canDecide` shows.
+shows on the next read. Dismiss asks the same as apply, except from the person
+the proposal was made for: another decider who cannot read an operation
+proposal's target is refused (403), as `canDecide` shows.
+
 ### Older answers, and a proposal the server did not store
 
 A card without a `proposal_id` is one the server did not take: an answer older

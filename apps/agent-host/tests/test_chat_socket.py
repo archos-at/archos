@@ -539,6 +539,66 @@ async def test_a_newer_question_supersedes_and_stops_the_stale_turn(harness):
     assert sock.events("t2")[0]["type"] == "RUN_STARTED"
 
 
+class SlowToStop:
+    def __init__(self, stubborn: str) -> None:
+        self.stubborn = stubborn
+        self.teardown = asyncio.Event()
+        self.ran: list[str] = []
+
+    async def turn(self, request, ask):
+        self.ran.append(request.message_id)
+        try:
+            yield TextMessageStartBody(message_id="m")
+            yield TextMessageContentBody(message_id="m", delta="Der Fluchtweg ist 35 m lang.")
+            await asyncio.Event().wait()
+        finally:
+            if request.message_id == self.stubborn:
+                await self.teardown.wait()
+
+
+async def test_the_newest_of_two_waiting_questions_is_the_one_that_runs(harness):
+    slow = SlowToStop("t1")
+    h = harness(slow.turn, ChatRegistry(force_multi_replica_for_tests(InMemoryTransport())))
+    first, second, third = h.connect(), h.connect(), h.connect()
+
+    first.client(type="user_message", message_id="t1", text="a")
+    await until(lambda: "t1" in slow.ran)
+    second.client(type="user_message", message_id="t2", text="b")
+    await asyncio.sleep(0.05)
+    third.client(type="user_message", message_id="t3", text="c")
+    await asyncio.sleep(0.05)
+    slow.teardown.set()
+
+    await until(lambda: "t3" in slow.ran, timeout=5)
+    assert third.rejected() == []
+
+
+async def test_a_second_stop_keeps_what_the_first_one_was_saving(harness, persisted, monkeypatch):
+    closing, sent = asyncio.Event(), asyncio.Event()
+    finish = chat_turn.RunningTurn.finish
+
+    async def slow_finish(self, finished):
+        closing.set()
+        await sent.wait()
+        await finish(self, finished)
+
+    monkeypatch.setattr(chat_turn.RunningTurn, "finish", slow_finish)
+    sock = harness(Gate().turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
+
+    sock.client(type="cancel_turn", turn_id="t1")
+    await until(closing.is_set)
+    sock.client(type="cancel_turn", turn_id="t1")
+    await asyncio.sleep(0.05)
+    sent.set()
+
+    await until(lambda: _last(sock) in ("RUN_FINISHED", "RUN_ERROR"))
+    assert sock.events()[-1]["outcome"] == "cancelled"
+    await until(lambda: bool(persisted))
+    assert "§ 87" in persisted[0]["text"]
+
+
 @pytest.mark.parametrize(
     ("raised", "code"),
     [(RuntimeError("upstream model timed out"), "workflow_error"), (AuthError("token_expired", "gone"), "auth_error")],

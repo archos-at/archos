@@ -69,6 +69,7 @@ async def _write(socket: WebSocket, frame: dict[str, Any]) -> bool:
 
 class ChatRegistry(ConversationFencing):
     def __init__(self, bus: ConversationBus | None = None) -> None:
+        super().__init__()
         self._bus = bus
         self._outlets: dict[str, _Outlet] = {}
         self._turns: dict[str, RunningTurn] = {}
@@ -200,7 +201,7 @@ class ChatRegistry(ConversationFencing):
         if stale is None or stale.wire.turn_id == newer_turn_id or stale.task is None or stale.task.done():
             return
         logger.info("Superseding turn %s in conversation %s", stale.wire.turn_id, conversation_id)
-        stale.task.cancel()
+        stale.stop()
 
     def start_turn(self, turn: RunningTurn) -> None:
         conversation_id = turn.wire.conversation_id

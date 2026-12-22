@@ -59,6 +59,7 @@ class RoundState(AgentState):
     synthesis: NotRequired[Annotated[str | None, PrivateStateAttr]]
     executing_round: NotRequired[Annotated[int | None, PrivateStateAttr]]
     cite_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
+    empty_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
 
 
 TURN_FRESH: dict[str, Any] = {
@@ -69,6 +70,7 @@ TURN_FRESH: dict[str, Any] = {
     "synthesis": None,
     "executing_round": None,
     "cite_asked": None,
+    "empty_asked": None,
 }
 
 

@@ -22,8 +22,10 @@ PROTOCOL_VERSION = "2025-11-25"
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
 
 RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
+RUN_ID_HEADER = "X-Run-Id"
 
 run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)
+current_run_id: ContextVar[str | None] = ContextVar("current_run_id", default=None)
 
 BACKEND_READ_TIMEOUT_SECONDS = 120
 
@@ -100,6 +102,8 @@ def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = No
     left = run_proposals_left.get()
     if left is not None:
         headers[RUN_PROPOSALS_LEFT_HEADER] = str(max(left, 0))
+    if run_id := current_run_id.get():
+        headers[RUN_ID_HEADER] = run_id
     return headers
 
 

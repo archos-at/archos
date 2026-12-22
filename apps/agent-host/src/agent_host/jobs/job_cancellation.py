@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from typing import Any
@@ -84,6 +85,13 @@ async def _cancel(task: asyncio.Task) -> None:
         pass
 
 
+async def _stop(task: asyncio.Task) -> None:
+    if task.done():
+        return
+    with contextlib.suppress(Exception):
+        await _cancel(task)
+
+
 def _beat(event_store: EventStore | BatchingEventStore | None, start_time: float, last_heartbeat: float) -> float:
     now = time.monotonic()
     if not event_store or (now - last_heartbeat) < HEARTBEAT_INTERVAL_SECONDS:
@@ -109,6 +117,7 @@ async def run_with_cancellation(
         return task.result()
     finally:
         monitor.stop()
+        await _stop(task)
 
 
 async def _watch(

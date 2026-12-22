@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
@@ -20,6 +21,7 @@ from agent.common.tool_facts import facts_from_artifact
 from agent.common.tool_facts import with_facts
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
+from agent.tools.workspace.client import current_run_id
 from agent.tools.workspace.client import run_proposals_left
 
 logger = logging.getLogger(__name__)
@@ -71,7 +73,7 @@ class CodeTools:
     deferred: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
     errors: list[tuple[str, str]] = field(default_factory=list)
-    in_flight: int = 0
+    run_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
     @property
     def names(self) -> list[str]:
@@ -102,8 +104,8 @@ class CodeTools:
 
     async def _invoke(self, name: str, tool: Any, args: dict[str, Any]) -> dict[str, Any]:
         call = {"type": "tool_call", "id": f"run-{len(self.calls)}", "name": name, "args": args}
-        budget = run_proposals_left.set(RUN_PROPOSAL_CAP - len(self.proposals) - self.in_flight)
-        self.in_flight += 1
+        budget = run_proposals_left.set(RUN_PROPOSAL_CAP - len(self.proposals))
+        run = current_run_id.set(self.run_id)
         try:
             with collecting_facts() as facts:
                 output = await tool.ainvoke(call)
@@ -113,7 +115,7 @@ class CodeTools:
             logger.warning("execute: the tool %s failed when called from a run", name, exc_info=True)
             return _failed(f"the tool failed: {exc}")
         finally:
-            self.in_flight -= 1
+            current_run_id.reset(run)
             run_proposals_left.reset(budget)
         if getattr(output, "status", None) == "error":
             return _failed(_text(output))

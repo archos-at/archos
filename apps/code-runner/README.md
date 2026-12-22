@@ -119,7 +119,9 @@ caller ── HTTP :8080 ──> bin/server.mjs ──unix socket──> workerd
 - **The body is read before a slot is taken.** A request is turned away with `503` only when no slot
   is free; otherwise its body is read (at most 72 MiB, within 30 s, 408 past it) and parsed, and only
   then does it take a slot. A caller sending its body slowly therefore holds no slot, and the
-  bodies being read at once are bounded at 144 MiB so they cannot grow the front without limit.
+  bodies being read at once are bounded at 144 MiB so they cannot grow the front without limit. A
+  WebSocket run holds 72 MiB of that until its first message is in, then 16 MiB, one tool result, so
+  runs waiting on a tool leave room for the other slots.
 - **A fresh Durable Object per run** (`env.RUNNER.newUniqueId()`): the input files are written into
   its storage, the module runs, the changed files are read back, and `ctx.storage.deleteAll()` runs in
   a `finally` before the response leaves. The `CodemodeBackend` is built per run, holding only the

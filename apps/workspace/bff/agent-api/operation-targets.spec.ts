@@ -16,7 +16,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { findOperation } from './catalog'
-import { describeTargets, namesUntypedResource, targetsOf } from './operation-targets'
+import { MAX_FILE_TARGETS, MAX_TARGETS, TooManyTargetsError, describeTargets, namesUntypedResource, targetsOf } from './operation-targets'
 import { findFolderName, findProjectName } from './operation-targets-repository'
 
 const op = (name: string) => {
@@ -39,6 +39,22 @@ describe('targetsOf', () => {
 
   it('names the project a scoped list is narrowed to', () => {
     expect(targetsOf(op('conversation-list'), { query: { projectId: 'p1' } })).toEqual([{ type: 'project', id: 'p1' }])
+  })
+
+  it('names what a move moves, beside the folder it goes to', () => {
+    const body = { folderId: 'f1', items: [{ kind: 'document', id: 'd1' }, { kind: 'folder', id: 'f2' }] }
+    expect(targetsOf(op('document-move-run-start'), { body })).toEqual([
+      { type: 'folder', id: 'f1' },
+      { type: 'document', id: 'd1' },
+      { type: 'folder', id: 'f2' },
+    ])
+  })
+
+  it('takes a file run of many documents, and still at most 50 projects', () => {
+    const ids = (count: number) => Array.from({ length: count }, (_, index) => `id_${index}`)
+    expect(targetsOf(op('document-bin-run-start'), { body: { documentIds: ids(MAX_FILE_TARGETS) } })).toHaveLength(MAX_FILE_TARGETS)
+    expect(() => targetsOf(op('document-bin-run-start'), { body: { documentIds: ids(MAX_FILE_TARGETS + 1) } })).toThrow(TooManyTargetsError)
+    expect(() => targetsOf(op('conversation-list'), { query: { projectIds: ids(MAX_TARGETS + 1) } })).toThrow(TooManyTargetsError)
   })
 
   it('names nothing for a resource of a type it cannot place, and says so', () => {

@@ -20,6 +20,9 @@ import { callDecision, findVisibleRouteOperation } from './policy'
 import type { AgentPrincipal } from './principal'
 import { forReader } from './reader'
 import type { CallVia, McpCallContext } from './telemetry'
+import type { DoorTask, TaskFields } from './door-task'
+import { offersScriptRun } from './script-run-offer'
+import { cancelScriptTask, isScriptTask, nextOfScriptTask } from './script-tasks'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { PROGRESS_STEP_SECONDS, sendProgress } from './progress'
 
@@ -51,7 +54,7 @@ function askOperations(principal: AgentPrincipal): AskOperations | null {
   return { create, get, cancel }
 }
 
-export const offersAskTasks = (principal: AgentPrincipal): boolean => askOperations(principal) !== null
+const offersAskTasks = (principal: AgentPrincipal): boolean => askOperations(principal) !== null
 
 export function declaresTasks(call: Pick<ServerContext, 'mcpReq'>): boolean {
   const envelope: Record<string, unknown> = { ...call.mcpReq.envelope }
@@ -145,16 +148,6 @@ async function waitWithProgress(
   return fromOperationResult(ops.create, current.result)
 }
 
-interface TaskFields {
-  taskId: string
-  status: 'working' | 'completed' | 'cancelled'
-  statusMessage?: string
-  createdAt: string
-  lastUpdatedAt: string
-  ttlMs: null
-  pollIntervalMs?: number
-}
-
 function taskOf(view: AskView): TaskFields {
   const terminal = isTerminalAskState(view.state)
   return {
@@ -174,7 +167,7 @@ function createTaskResult(view: AskView): CallToolResult {
 
 const taskParams = z.object({ taskId: z.string().min(1) }).passthrough()
 
-const unknownTask = () => new ProtocolError(ProtocolErrorCode.InvalidParams, 'Unknown task: no ask of yours has this id.')
+const unknownTask = () => new ProtocolError(ProtocolErrorCode.InvalidParams, 'Unknown task: no ask or script run of yours has this id.')
 
 function requireDeclared(call: ServerContext): void {
   if (!declaresTasks(call)) {
@@ -182,7 +175,7 @@ function requireDeclared(call: ServerContext): void {
   }
 }
 
-export async function readTask(
+async function readTask(
   ctx: McpCallContext,
   op: AgentOperation,
   taskId: string,
@@ -198,35 +191,55 @@ export async function readTask(
 const textOf = (result: CallToolResult): string =>
   result.content.map((block) => (block.type === 'text' ? block.text : '')).join(' ').trim() || 'The ask could not be read.'
 
-export function detailedTaskOf(ctx: McpCallContext, ops: Pick<AskOperations, 'create'>, read: { view: AskView; result: OperationResult }) {
-  const task = taskOf(read.view)
-  return task.status === 'completed' ? { ...task, result: forReader(ctx, fromOperationResult(ops.create, read.result)) } : { ...task }
+function doorTaskOf(ctx: McpCallContext, ops: Pick<AskOperations, 'create'>, { view, result }: { view: AskView; result: OperationResult }): DoorTask {
+  const task = taskOf(view)
+  const ended = isTerminalAskState(view.state)
+  return { ended, task: task.status === 'completed' ? { ...task, result: forReader(ctx, fromOperationResult(ops.create, result)) } : task }
 }
 
-export type AskOperations = Record<'create' | 'get' | 'cancel', AgentOperation>
-
-export const askOperationsFor = (principal: AgentPrincipal): AskOperations | null => askOperations(principal)
+type AskOperations = Record<'create' | 'get' | 'cancel', AgentOperation>
 
 const via = (ctx: McpCallContext, how: CallVia): McpCallContext => ({ ...ctx, via: how })
 
-export function registerAskTasks(server: McpServer, ctx: McpCallContext): void {
+export const offersTasks = (principal: AgentPrincipal): boolean => offersAskTasks(principal) || offersScriptRun(principal)
+
+export async function readDoorTask(ctx: McpCallContext, taskId: string, waitSeconds = 0, seen?: string): Promise<DoorTask> {
+  if (isScriptTask(taskId)) {
+    const found = await nextOfScriptTask(ctx.principal, taskId, waitSeconds, seen)
+    if (!found) throw unknownTask()
+    return found
+  }
   const ops = askOperations(ctx.principal)
-  if (!ops) return
+  if (!ops) throw unknownTask()
+  return doorTaskOf(ctx, ops, await readTask(ctx, ops.get, taskId, waitSeconds))
+}
+
+async function cancelDoorTask(ctx: McpCallContext, taskId: string): Promise<void> {
+  if (isScriptTask(taskId)) {
+    if (!(await cancelScriptTask(ctx.principal, taskId))) throw unknownTask()
+    return
+  }
+  const ops = askOperations(ctx.principal)
+  if (!ops || !z.guid().safeParse(taskId).success) throw unknownTask()
+  const read = await callAsk(ctx, ops.cancel, { params: { id: taskId } })
+  if ('view' in read || read.status === 409) return
+  if (read.status === 404) throw unknownTask()
+  throw new ProtocolError(ProtocolErrorCode.InternalError, textOf(read.refusal))
+}
+
+export function registerTasks(server: McpServer, ctx: McpCallContext): void {
   server.server.setRequestHandler('tasks/get', { params: taskParams }, async ({ taskId }, call) => {
     requireDeclared(call)
-    return detailedTaskOf(ctx, ops, await readTask(via(ctx, 'tasks/get'), ops.get, taskId))
+    return { ...(await readDoorTask(via(ctx, 'tasks/get'), taskId)).task }
   })
   server.server.setRequestHandler('tasks/cancel', { params: taskParams }, async ({ taskId }, call) => {
     requireDeclared(call)
-    if (!z.guid().safeParse(taskId).success) throw unknownTask()
-    const read = await callAsk(via(ctx, 'tasks/cancel'), ops.cancel, { params: { id: taskId } })
-    if ('view' in read || read.status === 409) return {}
-    if (read.status === 404) throw unknownTask()
-    throw new ProtocolError(ProtocolErrorCode.InternalError, textOf(read.refusal))
+    await cancelDoorTask(via(ctx, 'tasks/cancel'), taskId)
+    return {}
   })
   server.server.setRequestHandler('tasks/update', { params: taskParams }, async ({ taskId }, call) => {
     requireDeclared(call)
-    await readTask(via(ctx, 'tasks/update'), ops.get, taskId)
+    await readDoorTask(via(ctx, 'tasks/update'), taskId)
     return {}
   })
 }

@@ -8,9 +8,12 @@ from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 
 from agent.core.ask_user import deep_ask_user_tool
+from agent.core.deep.harness import assembled_state
+from agent.core.deep.harness import thread_config
 from agent.core.deep.resume import Reply
 from agent.core.deep.resume import bind_reply
 from agent.core.deep.resume import reset_reply
+from agent.turn.response import answer_text
 
 THREAD = "conv-shared"
 LINE = "Berta: @Carl hast du die Pläne?"
@@ -69,3 +72,35 @@ async def test_a_line_after_a_question_with_buttons_leaves_the_click_its_meaning
         reset_reply(token)
 
     assert [message.content for message in model.requests[-1] if message.type == "human"][-1] == "Süd"
+
+
+async def test_a_line_sent_while_the_answer_is_written_is_read_next_time_and_never_shown_as_the_answer() -> None:
+    writing, release = asyncio.Event(), asyncio.Event()
+
+    class Slow(ScriptedChatModel):
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            writing.set()
+            await release.wait()
+            return self._reply(list(messages), kwargs)
+
+    model = Slow(script=[AIMessage(content="Antwort eins"), AIMessage(content="Antwort zwei")])
+    harness = deep_harness(model)
+    turn = asyncio.create_task(harness.turn("Frage eins", thread_id=THREAD))
+    await writing.wait()
+    await harness.agent.append_context_message(THREAD, LINE)
+    release.set()
+    assert (await turn).result.text == "Antwort eins"
+    await harness.turn("Frage zwei", thread_id=THREAD)
+
+    said = [message.content for message in model.requests[-1]]
+    assert said.index("Antwort eins") < said.index(LINE) < len(said) - 1
+
+
+async def test_a_line_that_another_replica_appended_is_not_taken_for_the_answer() -> None:
+    harness = deep_harness(ScriptedChatModel(script=[AIMessage(content="Antwort eins")]))
+    context = (await harness.turn("Frage eins", thread_id=THREAD)).state
+    await harness.agent.append_context_message(THREAD, LINE)
+    values = (await harness.agent.graph.aget_state(thread_config(THREAD))).values
+
+    shown = assembled_state(context, values, provider=harness.agent.chat.provider)
+    assert answer_text(shown) == "Antwort eins"

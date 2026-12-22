@@ -31,7 +31,7 @@ import {
 import { SENSITIVITIES, type Sensitivity } from './operation'
 import { earnedGrant } from './sensitive-grant'
 import type { AgentDoor } from './exposure'
-import { type ProposalBudget, runProposalsLeftOf } from './proposal-budget'
+import { type ProposalBudget, runIdOf, runProposalsLeftOf } from './proposal-budget'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
 import { decisionFromRequest } from '@/lib/conversation-context'
@@ -87,9 +87,11 @@ async function sensitiveOptInsOf(organizationId: string): Promise<Sensitivity[]>
 
 export const ANSWER_MESSAGE_HEADER = 'x-answer-message-id'
 
-function runProposalsOf(request: Request): { runProposals?: ProposalBudget } {
+function runProposalsOf(request: Request, session: AuthorizedSession): { runProposals?: ProposalBudget } {
   const left = runProposalsLeftOf(request)
-  return left === undefined ? {} : { runProposals: { left } }
+  if (left === undefined) return {}
+  const runId = runIdOf(request)
+  return { runProposals: { left, ...(runId ? { run: `${session.organizationId}:${session.userId}:${runId}` } : {}) } }
 }
 
 export interface AuthChallenge {
@@ -285,7 +287,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
       conversationId: context.conversationId,
       projectId: context.projectId,
       answerMessageId: answerMessageIdOf(request),
-      ...runProposalsOf(request),
+      ...runProposalsOf(request, session),
       decision,
       signedTurn: signedTurnOf(request, decision),
     }

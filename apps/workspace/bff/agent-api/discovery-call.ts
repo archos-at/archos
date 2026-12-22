@@ -35,7 +35,7 @@ import { doorNameOf, findMergedOperation, renamedTo } from './catalog'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
 import { valuesBefore } from './read-before'
-import { RUN_PROPOSALS_SPENT, takeProposal } from './proposal-budget'
+import { RUN_PROPOSALS_SPENT, returnProposal, takeProposal } from './proposal-budget'
 import { shelfWordOfSearch } from './shelf-word'
 import type { ActingTurn } from './acting-session'
 import {
@@ -48,7 +48,7 @@ import {
   licensedTextFor,
   visibleRoute,
 } from './policy'
-import { keepLooksSpent, lookBudgetMetadata, notShownOf, looksSpent } from './look-budget'
+import { type TakenLook, lookBudgetMetadata, notShownOf, settleLook, takeLook } from './look-budget'
 import type { AgentPrincipal } from './principal'
 import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type ObservedCall, observedLawLookup } from './law-lookup-trace'
@@ -87,6 +87,8 @@ export async function runBackendOperation(
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace, ...observed, ...said })
   const observes = op.name === 'law-lookup'
   const projectId = typeof input.projectId === 'string' ? input.projectId : undefined
+  let look: TakenLook | undefined
+  let shown: unknown
   try {
     const refused = await readGateFor(ctx.principal).beforeRead(backendReadShape(op), { body: { projectId } })
     if (refused) {
@@ -96,16 +98,16 @@ export async function runBackendOperation(
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
-    const looksAt = Date.now()
+    if (op.countsLooks) look = await takeLook(principal, Date.now())
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
-      ...(op.countsLooks ? { looks: await looksSpent(principal, looksAt) } : {}),
+      ...(look ? { looks: look.before } : {}),
       ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
-    if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
+    if (result.ok) shown = result.body
     record(result.status, observes ? observedLawLookup(input, result) : undefined, saidOf(op, result))
     const refusedInput = result.status === 422 ? backendInputRefusal(ctx.principal, op, given, true) : null
     if (refusedInput) return problemFailure(refusedInput, 422, problemOf(422, result.body).code)
@@ -114,6 +116,8 @@ export async function runBackendOperation(
     console.error('[mcp] backend operation failed', op.name, error)
     record(500, undefined, { problemCode: 'INTERNAL_ERROR' })
     return problemFailure(`${op.name} did not answer. ${NOTHING_CHANGED} ${TRY_AGAIN}`, 500, 'INTERNAL_ERROR')
+  } finally {
+    if (look) await settleLook(look, shown)
   }
 }
 
@@ -290,7 +294,8 @@ async function proposeCall(
   record: (status: number) => void,
   called: string,
 ): Promise<CallToolResult> {
-  if (!takeProposal(ctx.proposals ?? ctx.principal.runProposals)) {
+  const budget = ctx.proposals ?? ctx.principal.runProposals
+  if (!(await takeProposal(budget))) {
     record(429)
     return problemFailure(RUN_PROPOSALS_SPENT, 429, 'RUN_PROPOSALS_SPENT')
   }
@@ -303,6 +308,7 @@ async function proposeCall(
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
     return withRecords(answer, { proposal: { id: proposalId, operation: called, summary } })
   } catch (error) {
+    await returnProposal(budget)
     return operationFailure(op, error, record)
   }
 }
