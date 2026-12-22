@@ -12,6 +12,7 @@ import {
   type UploadDocumentResult,
   type UploadSource,
 } from '@/lib/documents/shelf-upload'
+import { asRead, type CompleteLevelPage } from '@/lib/documents/repository/levels'
 import type { DocumentLevelQuery } from '@/lib/documents/list-query'
 import { findLiveDocumentByFilename, type DocumentNameMatchRow } from '@/lib/documents/repository'
 import { documentNameKey } from '@/lib/documents/name-match'
@@ -51,14 +52,16 @@ export async function listOfficeShelf(
     includeStandards = false,
     ...options
   }: { authoredBy?: DocumentAuthor; includeArchived?: boolean; includeStandards?: boolean; level: DocumentLevelQuery },
+  complete: CompleteLevelPage = asRead,
 ): Promise<OfficeShelfListResult> {
   const [reader, hiddenFolderIds] = await Promise.all([
     officeShelfReader(session),
     includeStandards ? [] : officeShelfHiddenFolderIds(session),
   ])
-  const page = await listOfficeShelfDocumentLevel(session.organizationId, { ...options, hiddenFolderIds, reader })
+  const filters = { ...options, hiddenFolderIds, reader }
+  const page = await listOfficeShelfDocumentLevel(session.organizationId, filters)
   return {
-    ...(await toListedLevelPage(session, page, reader)),
+    ...(await toListedLevelPage(session, await complete(page, OFFICE_SHELF, session.organizationId, filters), reader)),
     collectionName: officeShelfCollectionName(session.organizationId),
     canManage: canManageOfficeShelf(session),
   }

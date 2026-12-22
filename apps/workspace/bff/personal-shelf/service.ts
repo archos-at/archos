@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import { memberReader, type ShelfReader } from '@/lib/documents/document-reader'
+import { asRead, type CompleteLevelPage } from '@/lib/documents/repository/levels'
 import type { DocumentLevelQuery } from '@/lib/documents/list-query'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
 import { eraseDocument } from '@/lib/documents/forget'
@@ -37,11 +38,13 @@ const ownReader = (session: AuthorizedSession): ShelfReader => memberReader(sess
 export async function listPersonalShelf(
   session: AuthorizedSession,
   options: { authoredBy?: DocumentAuthor; includeArchived?: boolean; level: DocumentLevelQuery },
+  complete: CompleteLevelPage = asRead,
 ): Promise<PersonalShelfListResult> {
   const reader = ownReader(session)
-  const page = await listDocumentLevelPage(ownShelf(session), session.organizationId, { ...options, reader })
+  const shelf = ownShelf(session)
+  const page = await listDocumentLevelPage(shelf, session.organizationId, { ...options, reader })
   return {
-    ...(await toListedLevelPage(session, page, reader)),
+    ...(await toListedLevelPage(session, await complete(page, shelf, session.organizationId, { ...options, reader }), reader)),
     collectionName: personalShelfCollectionName(session.organizationId, session.userId),
     canManage: true,
   }
