@@ -157,12 +157,6 @@ async def _post(app, body: dict | None = None, headers: dict | None = None) -> h
         return await client.post("/v1/dictation", json=payload, headers=sent_headers)
 
 
-async def _drain_ledger():
-    from agent.common import cost_tracking
-
-    cost_tracking._flush_executor.submit(lambda: None).result(timeout=5)
-
-
 @pytest.mark.asyncio
 async def test_a_transcript_comes_back_clean_and_its_cost_is_booked_as_dictation(app, provider):
     provider.replies = [_ok("Äh, prüf bitte das Stiegenhaus, the fire rating.", seconds=4.1, cost=0.0007)]
@@ -184,7 +178,6 @@ async def test_a_transcript_comes_back_clean_and_its_cost_is_booked_as_dictation
     assert "language" not in sent, "a fixed language would translate the other half of a mixed sentence"
     assert sent["provider"]["options"]["openai"]["prompt"] == route.wording_hint("de")
 
-    await _drain_ledger()
     [batch] = provider.booked
     assert batch["activity"] == "dictation"
     assert batch["organizationId"] == "org_1"
@@ -237,7 +230,6 @@ async def test_both_models_failing_is_an_error_code_not_a_crash(app, provider):
     assert response.status_code == 200
     assert response.json()["error"] == "transcription_failed"
     assert response.json()["text"] == ""
-    await _drain_ledger()
     assert provider.booked == []
 
 
@@ -263,7 +255,6 @@ async def test_an_own_openai_key_gets_the_multipart_contract(app, provider):
     assert f'name="model"\r\n\r\n{route.OWN_KEY_MODELS[0]}' in body
     assert "audio/mp4" in body
     assert 'name="language"' not in body
-    await _drain_ledger()
     [event] = provider.booked[0]["events"]
     assert event["isByok"] is True
     assert event["costSource"] == "missing"
@@ -333,7 +324,6 @@ async def test_a_fast_model_writes_the_transcript_up_and_its_cost_is_booked_as_d
     assert chat["reasoning"] == {"effort": "low", "exclude": True}
     assert chat["messages"][0]["content"] == polish.SYSTEM_PROMPT
     assert "<transcript>\nAlso wir müssen das Stiegenhaus" in chat["messages"][1]["content"]
-    await _drain_ledger()
     [batch] = provider.booked
     assert batch["activity"] == "dictation"
     assert [event["role"] for event in batch["events"]] == ["dictation", "dictation"]

@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0049: documents forget which conversation they were attached to.
 --
 -- ## What is lost, and why the guard

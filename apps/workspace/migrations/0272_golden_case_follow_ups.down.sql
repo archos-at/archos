@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0272: every golden case one question again. Refused while a case
 -- holds follow-ups: dropping them would turn a conversation into its first
 -- question under the same record and the same verdicts.

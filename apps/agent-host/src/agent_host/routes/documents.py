@@ -16,8 +16,8 @@ from agent.knowledge.base import BaseIngestor
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import FileInfo
 
-from .collections import _require_ingestor
-from .collections import require_collection
+from .collection_routes import _require_ingestor
+from .collection_routes import require_collection
 from .document_edits import update_document_display_title_by_id_route
 from .document_edits import update_document_display_title_route
 from .document_revisions import put_revision_route

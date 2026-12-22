@@ -36,6 +36,7 @@ dependencies = [
     "langfuse>=4.15.3,<5",
     "cryptography>=50.0.0,<51",
     "pillow>=12.2.0,<14",
+    "pypdfium2>=5.12.1",
     "openai>=2.53.0",
     "openpyxl>=3.1",
     "pygments>=2.20.0,<3",

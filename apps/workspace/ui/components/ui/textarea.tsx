@@ -12,7 +12,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         data-slot="textarea"
         ref={ref}
         className={cn(
-          'border-input placeholder:text-muted-foreground flex field-sizing-content min-h-16 w-full rounded-control border bg-input-background px-3.5 py-2.5 text-sm transition-[color,opacity] duration-quick ease-out motion-reduce:transition-none outline-none disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:text-base',
+          'border-input placeholder:text-muted-foreground flex field-sizing-content min-h-16 w-full rounded-control border bg-input-background px-3.5 py-2.5 text-sm transition-[color,opacity] duration-quick ease-out motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:text-base',
           FIELD_FOCUS_RING,
           'aria-invalid:border-destructive',
           className

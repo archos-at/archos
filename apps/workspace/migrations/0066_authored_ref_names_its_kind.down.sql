@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Back to one untyped identifier, named after the only producer that ever fit it.
 --
 -- This direction DELETES a fact, so unlike the up migration it can fail on real

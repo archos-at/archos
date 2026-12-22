@@ -9,8 +9,7 @@
  * real MCP door handler (`createAgentDoorHandler`), the real catalog, the real
  * dispatcher and the real route handlers, against a REAL Postgres:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-api/onboarding-door.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-api/onboarding-door.integration.spec.ts
  *
  * Faked, because they are outside the door: WorkOS (the platform organization
  * and the operator's permissions), the platform's feature flag, the audit trail,

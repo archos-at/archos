@@ -120,7 +120,7 @@ function MultiSelect({
                   onClick={() => remove(entry)}
                   aria-label={removeLabel(name)}
                   className={cn(
-                    'text-muted-foreground hover:bg-hover hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control outline-none',
+                    'text-muted-foreground hover:bg-hover hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control',
                     FOCUS_RING
                   )}
                 >
@@ -148,7 +148,7 @@ function MultiSelect({
               aria-haspopup="listbox"
               aria-label={label}
               className={cn(
-                'text-muted-foreground flex min-h-7 flex-1 items-center justify-between gap-2 rounded-control px-1.5 text-left outline-none disabled:cursor-not-allowed',
+                'text-muted-foreground flex min-h-7 flex-1 items-center justify-between gap-2 rounded-control px-1.5 text-left disabled:cursor-not-allowed',
                 value.length === 0 ? 'min-w-16' : 'min-w-6 justify-end',
                 'pointer-coarse:min-h-11'
               )}

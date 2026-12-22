@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  changeDocuments,
   notifyDocumentsChanged,
   onDocumentsChanged,
   useDocumentsGeneration,
@@ -65,6 +66,27 @@ describe('document change notifications', () => {
 
     expect(result.current).toBe(before + 1)
     expect(seen[result.current]).toBeNull()
+    off()
+  })
+})
+
+describe('a request that changes a document', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    [200, 1],
+    [404, 1],
+    [409, 0],
+    [500, 0],
+  ])('answered %i tells the surfaces that remember the document %i times', async (status, told) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status })))
+    const listener = vi.fn()
+    const off = onDocumentsChanged(listener)
+
+    const response = await changeDocuments('/api/documents/d1', { method: 'DELETE' })
+
+    expect(response.status).toBe(status)
+    expect(listener).toHaveBeenCalledTimes(told)
     off()
   })
 })

@@ -216,7 +216,7 @@ function MarkPatch({
             if (event.detail === 0 || !moved) select(change.id, 'mark')
           }}
           className={cn(
-            'change-mark focus-visible:ring-ring/60 absolute outline-none focus-visible:ring-2',
+            'change-mark focus-visible:ring-ring/60 absolute focus-visible:ring-2',
             inert ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
           )}
           style={{
@@ -292,7 +292,7 @@ function MarkFold({
                 data-frame-through
                 data-testid="change-mark-fold"
                 data-attr="document-change-mark-fold"
-                className="change-mark-fold change-mark-label rounded-control focus-visible:ring-ring/60 touch-target relative size-full cursor-pointer text-center text-[11px] leading-[18px] font-medium outline-none focus-visible:ring-2"
+                className="change-mark-fold change-mark-label rounded-control focus-visible:ring-ring/60 touch-target relative size-full cursor-pointer text-center text-[11px] leading-[18px] font-medium focus-visible:ring-2"
               >
                 {t('mark.short')}
                 <span

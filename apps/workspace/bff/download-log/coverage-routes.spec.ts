@@ -167,7 +167,8 @@ describe('download log coverage: routes', () => {
     expect(
       missing,
       'These routes can hand file bytes to a person and are not in ROUTES. Name the logged function they go ' +
-        'through (`via`), or exempt them with the reason.'
+        'through (`via`), or exempt them with the reason. When nearly every route is listed, an OBJECT_READERS entry ' +
+        '(coverage.fixtures.ts) has `servesPerson` although no person-facing route hands out its bytes: remove the flag.'
     ).toEqual([])
   })
 

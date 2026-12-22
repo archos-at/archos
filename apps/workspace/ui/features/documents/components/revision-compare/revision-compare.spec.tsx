@@ -121,7 +121,9 @@ beforeEach(() => {
   })) as unknown as typeof window.matchMedia
 })
 afterEach(() => restoreObservers())
-beforeEach(() => capture.mockReset())
+beforeEach(() => {
+  capture.mockReset()
+})
 beforeEach(() => {
   marks.recheck.mockReset()
   marks.list.mockReset()

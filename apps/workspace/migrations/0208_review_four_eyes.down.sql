@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0208. ORDER: roll the frontend back first; the newer build writes
 -- the decision source. Lossless apart from that column: verdicts keep their
 -- reviewer and decision, and an author may review again.

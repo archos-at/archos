@@ -167,6 +167,8 @@ function asksRule(unit: Unit): boolean {
   return names.some((name) => RULE_NAMES.has(name)) || scopedToContentBearing(unit.node)
 }
 
+const ROUTE_EXPORTS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+
 function scan(): Scan {
   const readers = new Map<string, Unit>()
   const byName = new Map<string, Unit[]>()
@@ -176,7 +178,7 @@ function scan(): Scan {
     for (const unit of unitsOf(rel, parseSource(file))) {
       units.push(unit)
       const short = unit.name.split('.').pop() ?? unit.name
-      byName.set(short, [...(byName.get(short) ?? []), unit])
+      if (!ROUTE_EXPORTS.has(short)) byName.set(short, [...(byName.get(short) ?? []), unit])
       if (readsWords(unit)) readers.set(unit.key, unit)
     }
   }

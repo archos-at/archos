@@ -98,7 +98,7 @@ async def _retrieve_all(
 def _note_shelf_source(source_by_collection: dict[str, str], entry: object) -> None:
     from agent.common.source_kinds import Shelf
 
-    if entry.shelf is Shelf.OFFICE_SHELF:
+    if entry.shelf == Shelf.OFFICE_SHELF:
         source_by_collection[entry.collection] = "office"
-    elif entry.shelf is Shelf.PROJECT:
+    elif entry.shelf == Shelf.PROJECT:
         source_by_collection[entry.collection] = "project"

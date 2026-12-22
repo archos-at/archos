@@ -376,7 +376,7 @@ function FrameOffer({ region, frame, sheet }: { region: FramedRegion; frame: Pla
   }, [])
   const spot = offerSpot(region, sheet, pill)
   const word =
-    'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium outline-none pointer-coarse:min-h-11'
+    'text-paper-ink-foreground/85 hover:text-paper-ink-foreground focus-visible:text-paper-ink-foreground underline-offset-2 hover:underline focus-visible:underline px-2.5 py-1.5 font-medium pointer-coarse:min-h-11'
   return (
     <div
       ref={group}

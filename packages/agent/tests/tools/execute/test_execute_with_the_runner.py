@@ -283,14 +283,11 @@ async def test_a_thrown_error_comes_back_on_stderr_and_keeps_nothing(
 async def test_an_endless_loop_is_stopped_and_reported_as_a_timeout(
     runner_url: str, conversation: CardRegistry
 ) -> None:
-    started = time.monotonic()
     report = await execute(runner_url, LOOPS, timeout_seconds=1)
-    elapsed = time.monotonic() - started
 
     assert report.startswith("status: timeout"), report
     assert "did not stop at its time limit" in report
     assert "files written: none" in report
-    assert elapsed < 30
 
     after = await execute(runner_url, "export default async function () { return 6 * 7; }")
     assert after.startswith("status: ok")

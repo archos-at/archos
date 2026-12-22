@@ -140,6 +140,7 @@ export function installGatewayResources(
   namespace: pulumi.Input<string>,
   issuerName: pulumi.Input<string>,
   dependsOn: pulumi.Resource[],
+  routedServices: pulumi.Resource[],
 ): { gatewayClass: k8s.apiextensions.CustomResource; gateway: k8s.apiextensions.CustomResource } {
   const gatewayClassSpec: IGatewayClassSpec = {
     controllerName: "gateway.envoyproxy.io/gatewayclass-controller",
@@ -313,7 +314,7 @@ export function installGatewayResources(
       },
       spec: gatewaySpec,
     },
-    { provider, dependsOn: [gatewayClass, envoyProxyConfig] },
+    { provider, dependsOn: [gatewayClass, envoyProxyConfig, ...routedServices] },
   );
 
   const clientTrafficPolicySpec: IClientTrafficPolicySpec = {

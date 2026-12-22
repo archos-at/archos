@@ -19,7 +19,7 @@ export function StepHeading({
 }): JSX.Element {
   return (
     <div className="mb-4">
-      <h2 ref={ref} tabIndex={ref ? -1 : undefined} className="text-foreground text-lg font-medium outline-none">{title}</h2>
+      <h2 ref={ref} tabIndex={ref ? -1 : undefined} className="text-foreground text-lg font-medium">{title}</h2>
       <p className="text-muted-foreground mt-1 text-sm leading-relaxed">{hint}</p>
     </div>
   )
@@ -43,7 +43,7 @@ export function Advanced({
         <button
           type="button"
           className={cn(
-            'text-muted-foreground hover:text-foreground flex w-full origin-left items-center gap-2 rounded-control text-sm outline-none',
+            'text-muted-foreground hover:text-foreground flex w-full origin-left items-center gap-2 rounded-control text-sm',
             PRESSABLE,
             FOCUS_RING
           )}

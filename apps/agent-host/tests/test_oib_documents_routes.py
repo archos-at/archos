@@ -2,6 +2,7 @@ import hashlib
 import io
 import tarfile
 import tempfile
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from agent.common.stored_file import StoredFileUnavailable
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.factory import configure_summary_db
 from agent.knowledge.factory import register_summary
+from agent_host.corpus_upload import extract_zip_pdfs
 from agent_host.routes.oib import add_oib_routes
 from tests.corpus_fakes import hold
 from tests.corpus_fakes import install
@@ -209,6 +211,21 @@ async def test_zip_happy_path_and_skips(app, service, kept):
     assert set(kept()) == {"a.pdf", "b.pdf"}
     assert set(corpus_store.list_files()) == {"a.pdf", "b.pdf"}
     assert sorted(service.declared_names) == ["a.pdf", "b.pdf"]
+
+
+def _unmarked(archive: bytes, stand_in: str, name: bytes) -> bytes:
+    assert len(stand_in) == len(name)
+    return archive.replace(stand_in.encode(), name)
+
+
+@pytest.mark.parametrize(
+    "packed_as", [unicodedata.normalize("NFD", "Änderungen.pdf").encode(), "Änderungen.pdf".encode("cp850")]
+)
+def test_a_zip_that_does_not_mark_its_names_keeps_their_umlauts(packed_as):
+    archive = _unmarked(_build_zip({"x" * len(packed_as): _pdf_bytes()}), "x" * len(packed_as), packed_as)
+    accepted, rejected = extract_zip_pdfs(archive)
+    assert [name for name, _ in accepted] == ["Änderungen.pdf"]
+    assert rejected == []
 
 
 @pytest.mark.asyncio

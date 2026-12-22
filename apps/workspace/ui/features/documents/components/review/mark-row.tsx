@@ -19,7 +19,7 @@ import { markWordKey } from '../../lib/mark-word'
 
 export const markRowClassName = (selected = false): string =>
   cn(
-    'flex w-full gap-3 rounded-control px-2.5 py-2.5 text-left transition-colors duration-quick ease-out outline-none',
+    'flex w-full gap-3 rounded-control px-2.5 py-2.5 text-left transition-colors duration-quick ease-out',
     'hover:bg-hover focus-visible:ring-ring/60 focus-visible:ring-2',
     selected && 'bg-selected hover:bg-selected'
   )

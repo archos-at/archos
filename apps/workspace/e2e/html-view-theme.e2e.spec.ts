@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { dirname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type Frame, type Page } from 'playwright-core'
+import { chromiumPath } from '../../../scripts/chromium.mjs'
 import { viewLibraryUrl, VIEW_LIBRARIES_ROOT } from '@/lib/html-views/libraries'
 import { HTML_VIEW_DEFAULT_THEMES } from '@/lib/html-views/theme'
 import type { HtmlViewAppearance } from '@/lib/html-views/protocol'
@@ -133,7 +134,7 @@ describe('an agent HTML chart view follows the app theme live', () => {
       )
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    browser = await chromium.launch()
+    browser = await chromium.launch({ executablePath: chromiumPath({ own: chromium.executablePath() }) })
     tab = await browser.newPage()
     await tab.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)
   }, 60_000)

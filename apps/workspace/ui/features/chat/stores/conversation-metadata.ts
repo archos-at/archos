@@ -100,15 +100,8 @@ export const createConversationMetadataSlice: StateCreator<
   },
 
   saveDataSourcesToConversation: (ids: string[]) => {
-    let { currentConversation, conversations } = get()
-
-    if (!currentConversation) {
-      const sessionId = get().ensureSession()
-      if (!sessionId) return
-      currentConversation = get().currentConversation
-      conversations = get().conversations
-      if (!currentConversation) return
-    }
+    const { currentConversation, conversations } = get()
+    if (!currentConversation) return
 
     const updatedConversation: Conversation = {
       ...currentConversation,

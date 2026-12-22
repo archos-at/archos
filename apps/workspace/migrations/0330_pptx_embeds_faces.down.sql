@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0330: pptx back to the folder 0329 seeded, on the same row. An
 -- edit made in Platform -> Skills after 0330 is overwritten.
 

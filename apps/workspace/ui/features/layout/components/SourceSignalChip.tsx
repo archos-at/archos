@@ -27,7 +27,7 @@ const chipClasses =
   'border px-2.5 text-xs font-medium transition-[color,background-color,box-shadow,filter] duration-snap ease-out ' +
   'motion-reduce:transition-none ' +
   '[&>svg]:size-3 [&>svg]:shrink-0 ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+  'focus-visible:ring-2 focus-visible:ring-ring/50'
 
 const chipTouchClasses = 'pointer-coarse:h-11 pointer-coarse:px-3.5'
 

@@ -136,7 +136,9 @@ describe('requireMayLeaveConversation — runs, tasks and the profile', () => {
 })
 
 describe('requireMayFileFrom — only where every reader is cleared for what the conversation drew on', () => {
-  beforeEach(() => vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE]))
+  beforeEach(() => {
+    vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE])
+  })
 
   it('refuses an open folder', async () => {
     const error = await refusal(requireMayFileFrom({ conversationId: CONV, locale: 'de' }, destination('open')))
@@ -265,7 +267,9 @@ describe('a person releases what the sources would keep in (confidential release
   const lift = vi.fn<FilingRelease['lift']>()
   const origin = { conversationId: CONV, locale: 'de' as const, release: { lift } }
 
-  beforeEach(() => lift.mockReset().mockResolvedValue(undefined))
+  beforeEach(() => {
+    lift.mockReset().mockResolvedValue(undefined)
+  })
 
   it('hands a refused filing from a restricted folder or another project to the release, and files when it passes', async () => {
     vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE])

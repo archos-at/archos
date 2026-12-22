@@ -52,7 +52,7 @@ def test_case_does_not_open_a_restricted_collection() -> None:
 
 
 def test_a_prefix_reader_still_shelves_it_as_the_project() -> None:
-    assert legacy_shelf_for_collection_name(_bff_name(PROJECT, str(uuid.uuid4()))) is Shelf.PROJECT
+    assert legacy_shelf_for_collection_name(_bff_name(PROJECT, str(uuid.uuid4()))) == Shelf.PROJECT
 
 
 def test_restricted_collections_in_a_scope() -> None:

@@ -282,7 +282,7 @@ export function AttachmentPicture({
       disabled={!contentUrl || !onPreview}
       aria-label={t('attachments.preview', { name })}
       tabIndex={-1}
-      className="shrink-0 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-default"
+      className="shrink-0 rounded-control focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-default"
     >
       <AttachmentThumbnail filename={name} contentType={contentType} url={contentUrl} />
     </button>
