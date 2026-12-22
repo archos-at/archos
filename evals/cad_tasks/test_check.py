@@ -16,6 +16,7 @@ from check import matched  # noqa: E402
 from check import meant  # noqa: E402
 from check import name_group  # noqa: E402
 from check import reference  # noqa: E402
+from check import title_faults  # noqa: E402
 from check import unlike  # noqa: E402
 from check import value_of  # noqa: E402
 
@@ -88,6 +89,13 @@ def test_walls_unlike_the_rest_are_left_out_and_named():
     assert {name_group(one) for one in apart} == {"AW_Aufzug", "AW_Attika", "AW_Stiege"}
     assert judged(task, [*right_rows(task), *(row(one, field, value.format_map(NAMES)) for one in apart)])
     assert "AW_Aufzug is unlike the rest and the person is not told" in faults(task, ELEMENTS, NAMES, right_rows(task))
+
+
+def test_the_title_begins_with_the_count_of_the_walls_that_change():
+    task = BY_ID["exterior_walls_composite"]
+    assert title_faults(task, ELEMENTS, NAMES, "10 Außenwände im 2. OG erhalten AW 25") == []
+    assert title_faults(task, ELEMENTS, NAMES, "17 Außenwände im 2. OG erhalten AW 25")
+    assert title_faults(task, ELEMENTS, NAMES, "Außenwände im 2. OG: 10 Wände")
 
 
 def test_demolition_may_take_the_openings_along_but_deletes_nothing():

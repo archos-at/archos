@@ -193,6 +193,12 @@ def _is_deleted(row: Row, chosen: Mapping[str, Element], along: Iterable[str]) -
     return guid_of(row) in chosen or row["type"] in along
 
 
+def title_faults(task: Task, elements: Iterable[Element], names: Names, title: str) -> list[str]:
+    count = len(meant(task, elements, names))
+    begins = re.match(r"\s*(\d+)\b", title)
+    return [] if begins and int(begins[1]) == count else [f"the title {title!r} does not begin with {count}"]
+
+
 def answer_faults(task: Task, elements: Iterable[Element], names: Names, answer: str) -> list[str]:
     """What is wrong with the words of the answer, which stand beside a picture of the elements."""
     said = answer.strip()
