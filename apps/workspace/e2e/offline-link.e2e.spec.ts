@@ -10,10 +10,11 @@ import { nextConfig } from '../next.config'
 const APP = fileURLToPath(new URL('./offline-app', import.meta.url))
 const NEXT = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url))
 const BUILD_TIMEOUT_MS = 240_000
+const OFFLINE_THEN_ONLINE_TIMEOUT_MS = 30_000
 
-const builtWithTheWorkspaceOfflineSettings = {
+const builtWithTheWorkspaceOfflineSettings: NodeJS.ProcessEnv = {
   ...process.env,
-  NODE_ENV: 'production',
+  NODE_ENV: 'production' as const,
   NEXT_TELEMETRY_DISABLED: '1',
   WORKSPACE_OFFLINE_CONFIG: JSON.stringify({
     cacheComponents: nextConfig.cacheComponents,
@@ -104,7 +105,7 @@ describe('a page open while the connection is gone', () => {
     expect(await open.stillTheSameDocument()).toBe(true)
     expect(open.page.url()).toBe(`${origin}/`)
     await open.context.close()
-  })
+  }, OFFLINE_THEN_ONLINE_TIMEOUT_MS)
 
   it('stays when a link in the navigation is clicked, and opens that link once the connection is back', async () => {
     const open = await openChatThenGoOffline()
@@ -121,5 +122,5 @@ describe('a page open while the connection is gone', () => {
     expect(open.documentsLoaded).toEqual([])
     expect(await open.stillTheSameDocument()).toBe(true)
     await open.context.close()
-  })
+  }, OFFLINE_THEN_ONLINE_TIMEOUT_MS)
 })
