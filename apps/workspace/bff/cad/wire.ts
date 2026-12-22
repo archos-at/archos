@@ -19,7 +19,6 @@ export const CAD_CALL_KINDS = [
   'commands',
   'command',
   'call',
-  'drawing',
   'rehearse',
   'apply',
   'show',
@@ -166,28 +165,7 @@ export const cadCommandInputSchema = z.strictObject({ name: text(200).describe('
 export const cadCallInputSchema = z.strictObject({
   name: text(200).describe('A command with access `read` or `screen`, from `view: commands`.'),
   arguments: z.record(z.string(), z.unknown()).default({}).describe('Its parameters, by the schema `view: command` shows.'),
-  pageToken: z.string().max(400).nullable().default(null).describe('`nextPageToken` of the page before.'),
-})
-
-export const CAD_DRAWING_FINDINGS = [
-  'labelWithoutElement',
-  'labelTextTyped',
-  'dimensionPointLoose',
-  'dimensionTextTyped',
-  'textsOverlap',
-  'elementWithoutLabel',
-  'zoneWithoutName',
-  'zoneNumberTwice',
-  'zoneStampInOtherZone',
-  'layoutNameOffPattern',
-  'layoutNumberTwice',
-] as const
-
-export const cadDrawingInputSchema = z.strictObject({
-  stories: z.array(z.number().int()).max(100).default([]).describe('Story indexes from `view: overview`; none means all.'),
-  layers: z.array(text(200)).max(50).default([]).describe('Layer names; none means all.'),
-  kinds: z.array(z.enum(CAD_DRAWING_FINDINGS)).max(CAD_DRAWING_FINDINGS.length).default([]).describe('Findings to look for; none means all.'),
-  limit: z.number().int().min(1).max(CAD_LIMITS.rows).default(200),
+  pageToken: z.string().max(400).nullable().default(null).describe('`nextPageToken` of the answer before, when its list was too long to send whole.'),
 })
 
 const step = z.strictObject({
@@ -576,7 +554,6 @@ export const cadReadInputSchema = z.discriminatedUnion('view', [
   cadCommandsInputSchema.extend({ view: z.literal('commands'), ...openModelNamed }),
   cadCommandInputSchema.extend({ view: z.literal('command'), ...openModelNamed }),
   cadCallInputSchema.extend({ view: z.literal('call'), ...openModelNamed }),
-  cadDrawingInputSchema.extend({ view: z.literal('drawing'), ...openModelNamed }),
   z.strictObject({ view: z.enum(['status', 'models']) }),
   z.strictObject({ view: z.literal('states'), modelId: guid.describe('A model from `view: models`.') }),
   z.strictObject({ view: z.literal('change'), changeId: guid.describe('A change from cad-change `act: preview`.') }),
