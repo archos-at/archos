@@ -100,6 +100,7 @@ backend:
   - 'apps/workspace/app/icon.svg'
   - 'apps/workspace/backfills/files-adopt-stored-objects/backfill.json'
   - 'apps/workspace/bff/agent-api/backend-operations.ts'
+  - 'apps/workspace/bff/agent-api/catalog/merged-routes.ts'
   - 'apps/workspace/bff/agent-api/exposure.config.ts'
   - 'apps/workspace/bff/agent-api/mcp-config.ts'
   - 'apps/workspace/bff/agent-api/mcp-server.ts'

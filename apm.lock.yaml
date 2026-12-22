@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-22T05:36:47.699814+00:00'
+generated_at: '2026-12-22T05:48:58.379111+00:00'
 apm_version: 0.40.0
 manifest_targets:
 - agent-skills
@@ -30,11 +30,11 @@ dependencies:
   - .claude/skills/updating-tickets
   - .claude/skills/updating-tickets/SKILL.md
   deployed_file_hashes:
-    .agents/skills/updating-tickets/SKILL.md: sha256:cf0e988402c1af7067ca9755707f86da29e77498514695a373e8a78a07d5ecaa
-    .claude/skills/updating-tickets/SKILL.md: sha256:cf0e988402c1af7067ca9755707f86da29e77498514695a373e8a78a07d5ecaa
+    .agents/skills/updating-tickets/SKILL.md: sha256:7966844b5f1fc7bdc507e896459b942ee9f4e966627b412bfae3f9c9f0c73c54
+    .claude/skills/updating-tickets/SKILL.md: sha256:7966844b5f1fc7bdc507e896459b942ee9f4e966627b412bfae3f9c9f0c73c54
   source: local
   local_path: ./skills/updating-tickets
-  content_hash: sha256:9b1a4232579facaa95126af2d22e555aad73b641ac3136e547100c16d715c8f0
+  content_hash: sha256:9763208aee8763e037eadfb657675ea0ad036c27c4347b4bbc6f09140cfa9144
 - repo_url: _local/verify-locally
   name: verify-locally
   version: unknown
@@ -80,11 +80,11 @@ dependencies:
   - .claude/skills/verify-on-dev
   - .claude/skills/verify-on-dev/SKILL.md
   deployed_file_hashes:
-    .agents/skills/verify-on-dev/SKILL.md: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
-    .claude/skills/verify-on-dev/SKILL.md: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
+    .agents/skills/verify-on-dev/SKILL.md: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
+    .claude/skills/verify-on-dev/SKILL.md: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
   source: local
   local_path: ./skills/verify-on-dev
-  content_hash: sha256:5d956e833cef9fd25753a05a7adb1e37dc0def65c1d39f2f6664800f6bf689a1
+  content_hash: sha256:cc3c74018f9a5a27e5ee8521a244e7813ace91744a5e1156ed90c80247390fb4
 deployments:
 - kind: project-relative
   target: agent-skills
@@ -121,7 +121,7 @@ deployments:
   owners:
   - ./skills/updating-tickets
   active_owner: ./skills/updating-tickets
-  content_hash: sha256:cf0e988402c1af7067ca9755707f86da29e77498514695a373e8a78a07d5ecaa
+  content_hash: sha256:7966844b5f1fc7bdc507e896459b942ee9f4e966627b412bfae3f9c9f0c73c54
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-locally
@@ -202,7 +202,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
+  content_hash: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
 - kind: project-relative
   target: claude
   value: .claude/skills/querying-product-analytics
@@ -238,7 +238,7 @@ deployments:
   owners:
   - ./skills/updating-tickets
   active_owner: ./skills/updating-tickets
-  content_hash: sha256:cf0e988402c1af7067ca9755707f86da29e77498514695a373e8a78a07d5ecaa
+  content_hash: sha256:7966844b5f1fc7bdc507e896459b942ee9f4e966627b412bfae3f9c9f0c73c54
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-locally
@@ -319,7 +319,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
+  content_hash: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
 - kind: uri
   target: mcp
   value: slack
