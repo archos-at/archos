@@ -195,8 +195,7 @@ describe('the section nav: Tasks, Recommended, Skills', () => {
   })
 })
 
-/** Next keeps a page left behind mounted but hidden (cacheComponents), so the tasks come back with the state they had. */
-function KeptTasksPage(): JSX.Element {
+function TasksPageKeptMountedWhileHidden(): JSX.Element {
   const pathname = new URL(useSyncExternalStore(route.subscribe, route.href), window.location.origin).pathname
   return (
     <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
@@ -225,7 +224,7 @@ describe('the Tasks tab always leads to the list', () => {
 
   test.each(['wizard-leave', 'Cancel'])('after the setup was left with %s, though the page kept its state', async (way) => {
     window.history.replaceState(null, '', setUp)
-    render(<KeptTasksPage />)
+    render(<TasksPageKeptMountedWhileHidden />)
     await screen.findByTestId('wizard-step-task')
     fireEvent.click(way === 'Cancel' ? screen.getByRole('button', { name: way }) : screen.getByTestId(way))
     expect(window.location.pathname).toBe(PLACES.recommended)
