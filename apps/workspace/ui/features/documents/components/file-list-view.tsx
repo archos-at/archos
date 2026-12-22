@@ -1,7 +1,7 @@
 'use client'
 
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Mail } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, isCitableStatus } from './document-status'
@@ -22,6 +22,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useStableCallback } from '@/hooks/use-stable-callback'
 import { MailThreadFileFacts, listedFileName, useMailThreadFileFacts } from './mail-thread/mail-thread-file'
 import { useDocumentDragProps } from '../hooks/use-document-drag'
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
@@ -80,19 +81,19 @@ export function FileListView({
   const showRank = semantic && sort.key !== 'relevance'
   const setSort = semantic || !onSortChange ? setUncontrolledSort : onSortChange
 
-  const rows = useMemo(() => sortFiles(files, sort, locale), [files, sort, locale])
-  const fileColumns = useMemo(() => listColumns(files), [files])
-  const columns = useMemo(() => (folderRows ? { ...fileColumns, size: true } : fileColumns), [fileColumns, folderRows])
+  const shownSort = useDeferredValue(sort) /* the arrow in the head moves first, then the rows */
+  const rows = useMemo(() => sortFiles(files, shownSort, locale), [files, shownSort, locale])
+  const columns = useListColumns(files, Boolean(folderRows))
 
   const picking = selection?.active === true
+  const actions = renderActions !== undefined
+  const wantedLayout = useMemo(() => ({ picking, showRank, columns, actions }), [picking, showRank, columns, actions])
+  const layout = useDeferredValue(wantedLayout) /* the press answers first: a new column lays out every row */
   const onToggle = selection?.onToggle
-  const activate = useCallback(
-    (id: string | null) => {
-      if (picking && id !== null) onToggle?.(documentKey(id))
-      else onSelectFile(id)
-    },
-    [picking, onToggle, onSelectFile]
-  )
+  const activate = useStableCallback((id: string | null) => {
+    if (picking && id !== null) onToggle?.(documentKey(id))
+    else onSelectFile(id)
+  })
 
   const openRef = useRef(selectedFileId)
   useEffect(() => {
@@ -135,7 +136,7 @@ export function FileListView({
           rest to the one `w-auto` column, so the name gets whatever the viewport
           has left and the ellipsis finally engages. Desktop is unchanged in
           practice — there the name column was already taking the remainder. */}
-      <FileListLayoutContext.Provider value={{ picking, showRank, columns, actions: renderActions !== undefined }}>
+      <FileListLayoutContext.Provider value={layout}>
       <RovingFocusContext.Provider value={area.store}>
       <Table
         scrollX={false}
@@ -149,7 +150,7 @@ export function FileListView({
         {/* Pinned while a long level scrolls under it (240 drawings, finding 22), on the page's paper. */}
         <TableHeader className="bg-background sticky top-0 z-10 hidden @xl/filelist:table-header-group">
           <TableRow className="hover:bg-transparent">
-            {picking && <TableHead scope="col" className="h-auto w-11 p-0" aria-label={t('selection.column')} />}
+            {layout.picking && <TableHead scope="col" className="h-auto w-11 p-0" aria-label={t('selection.column')} />}
             <SortHeader
               label={t('list.columns.name')}
               column="name"
@@ -164,7 +165,7 @@ export function FileListView({
             )}
             {/* Only while another column orders the rows: sorted by relevance the order IS the rank, and a column of
                 „1, 2, 3“, or an empty one under its header, only repeated it. Its header is the way back. */}
-            {showRank && (
+            {layout.showRank && (
               <SortHeader
                 label={t('list.columns.relevance')}
                 column="relevance"
@@ -178,27 +179,27 @@ export function FileListView({
                 What is in progress or open on a document („Wird gelesen“, „4 offen“) stands after its name, in one
                 place, as the tile carries both on itself: a Status column held one and not the other. Sorting by
                 status stays in the filter menu. */}
-            {columns.index && (
+            {layout.columns.index && (
               <TableHead scope="col" className={cn('h-auto w-[64px] px-2 py-1.5', FILE_LIST_INDEX_CELL)}>
                 {t('list.columns.index')}
               </TableHead>
             )}
-            {columns.approval && (
+            {layout.columns.approval && (
               <TableHead scope="col" className={cn('h-auto w-[120px] px-2 py-1.5', FILE_LIST_APPROVAL_CELL)}>
                 {t('list.columns.approval')}
               </TableHead>
             )}
-            {columns.responsible && (
+            {layout.columns.responsible && (
               <TableHead scope="col" className={cn('h-auto w-[96px] px-2 py-1.5', FILE_LIST_RESPONSIBLE_CELL)}>
                 {t('assignment.responsible')}
               </TableHead>
             )}
-            {columns.pages && (
+            {layout.columns.pages && (
               <TableHead scope="col" className="hidden h-auto w-[76px] px-2 py-1.5 text-right @5xl/filelist:table-cell">
                 {t('list.columns.pages')}
               </TableHead>
             )}
-            {columns.size && (
+            {layout.columns.size && (
               <SortHeader
                 label={t('list.columns.size')}
                 column="size"
@@ -228,10 +229,10 @@ export function FileListView({
               isSelected={selectedFileId === file.id}
               semantic={semantic}
               query={query}
-              showRank={showRank}
-              columns={columns}
+              showRank={layout.showRank}
+              columns={layout.columns}
               draggable={typeof draggable === 'function' ? draggable(file) : draggable}
-              picking={picking}
+              ariaSelected={picking ? selection?.selectedKeys.has(documentKey(file.id)) === true : selectedFileId === file.id}
               checked={picking && selection?.selectedKeys.has(documentKey(file.id)) === true}
               onSelectFile={activate}
               onToggle={onToggle}
@@ -257,7 +258,7 @@ interface FileListRowItemProps {
   showRank: boolean
   columns: FileListColumns
   draggable: boolean
-  picking: boolean
+  ariaSelected: boolean
   checked: boolean
   onToggle?: (key: SelectionKey) => void
   onSelectFile: (id: string | null) => void
@@ -275,7 +276,7 @@ const FileListRowItem = memo(function FileListRowItem({
   showRank,
   columns,
   draggable,
-  picking,
+  ariaSelected,
   checked,
   onToggle,
   onSelectFile,
@@ -311,7 +312,7 @@ const FileListRowItem = memo(function FileListRowItem({
       data-filled={isSelected || checked || undefined}
       tabIndex={-1}
       {...roving}
-      aria-selected={picking ? checked : isSelected}
+      aria-selected={ariaSelected}
       onClick={() => onSelectFile(file.id)}
       onKeyDown={(event) => onRowKeyDown(event, file.id)}
       className={cn(
@@ -322,16 +323,7 @@ const FileListRowItem = memo(function FileListRowItem({
         'focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50'
       )}
     >
-      {picking && (
-        <TableCell className="w-11 p-0 text-center" data-row-skip onClick={(event) => event.stopPropagation()}>
-          <Checkbox
-            checked={checked}
-            onCheckedChange={() => onToggle?.(documentKey(file.id))}
-            aria-label={listedFileName(file)}
-            data-testid="file-list-check"
-          />
-        </TableCell>
-      )}
+      <RowCheckCell file={file} checked={checked} onToggle={onToggle} />
       <TableCell className={CELL} data-row-text>
         <div className="flex min-h-8 min-w-0 items-start gap-2.5 py-1.5" /* the format on the name's first line, wrapped or not */>
           {/* The format in words, as the tile's meta writes it (8.5px in a disc was illegible); 32px, a folder's glyph column. */}
@@ -388,12 +380,7 @@ const FileListRowItem = memo(function FileListRowItem({
       </TableCell>
       {place && (
         <TableCell className={cn(PLACE_WIDTH, CELL, 'text-xs text-muted-foreground')}>
-          <FolderPlace
-            place={place.of(file.folderId)}
-            onOpen={place.open && !picking ? () => place.open?.(file) : undefined}
-            tabIndex={-1}
-            testId="file-list-place"
-          />
+          <RowPlace file={file} place={place} />
         </TableCell>
       )}
       {showRank && (
@@ -477,13 +464,57 @@ const FileListRowItem = memo(function FileListRowItem({
         >
           {/* Every row offers the same menu: at rest it waits, under the pointer, on focus and on the selected row it
               shows, and a finger always sees it (`ROW_REVEAL`, principle 6), as a folder row's does. */}
-          {picking ? null : <span className={cn('inline-flex', ROW_REVEAL)}>{renderActions(file)}</span>}
+          <RowActions>{renderActions(file)}</RowActions>
         </TableCell>
       )}
     </TableRow>
   )
   return wrapRow ? wrapRow(file, row) : row
 })
+
+function RowCheckCell({ file, checked, onToggle }: Pick<FileListRowItemProps, 'file' | 'checked' | 'onToggle'>): ReactNode {
+  const { picking } = useContext(FileListLayoutContext)
+  if (!picking) return null
+  return (
+    <TableCell className="w-11 p-0 text-center" data-row-skip onClick={(event) => event.stopPropagation()}>
+      <Checkbox
+        checked={checked}
+        onCheckedChange={() => onToggle?.(documentKey(file.id))}
+        aria-label={listedFileName(file)}
+        data-testid="file-list-check"
+      />
+    </TableCell>
+  )
+}
+
+function RowPlace({ file, place }: { file: FileListRow; place: FilePlace }): ReactNode {
+  const { picking } = useContext(FileListLayoutContext)
+  return (
+    <FolderPlace
+      place={place.of(file.folderId)}
+      onOpen={place.open && !picking ? () => place.open?.(file) : undefined}
+      tabIndex={-1}
+      testId="file-list-place"
+    />
+  )
+}
+
+function RowActions({ children }: { children: ReactNode }): ReactNode {
+  const { picking } = useContext(FileListLayoutContext)
+  return (
+    <span hidden={picking} className={cn('inline-flex', ROW_REVEAL, picking && 'hidden')}>
+      {children}
+    </span>
+  )
+}
+
+function useListColumns(files: readonly FileItem[], hasFolderRows: boolean): FileListColumns {
+  const { index, approval, responsible, pages, size } = useMemo(() => listColumns(files), [files])
+  return useMemo(
+    () => ({ index, approval, responsible, pages, size: size || hasFolderRows }),
+    [index, approval, responsible, pages, size, hasFolderRows]
+  )
+}
 
 function SortHeader({
   label,

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   fetchLevelPage,
   levelPageUrl,
@@ -45,6 +45,18 @@ function appendPage(previous: FileItem[], page: FileItem[]): FileItem[] {
   return fresh.length === 0 ? previous : [...previous, ...fresh]
 }
 
+function sameButForTheSort(before: string | null, after: string): boolean {
+  if (before === null) return false
+  const withoutSort = (url: string): string => {
+    const [path, query] = url.split('?')
+    const params = new URLSearchParams(query)
+    params.delete('sort')
+    params.delete('dir')
+    return `${path}?${params.toString()}`
+  }
+  return withoutSort(before) === withoutSort(after)
+}
+
 export function useLevelListing({
   request,
   resetKey,
@@ -84,7 +96,7 @@ export function useLevelListing({
   useSettlingRefresh(files, settlingReads.tick)
 
   const loadFirst = useCallback(
-    async (target: string, { clear, quiet, limit }: { clear: boolean; quiet: boolean; limit?: number }) => {
+    async (target: string, { clear, quiet, resort = false, limit }: { clear: boolean; quiet: boolean; resort?: boolean; limit?: number }) => {
       controller.current?.abort()
       const own = new AbortController()
       controller.current = own
@@ -97,10 +109,10 @@ export function useLevelListing({
       const withNewerReads = beginLoad()
       if (clear) {
         setFiles([])
-        setNextCursor(null)
       }
+      if (clear || resort) setNextCursor(null)
       if (!quiet) {
-        setIsLoading(true)
+        setIsLoading(!resort)
         setError(false)
       }
       try {
@@ -109,7 +121,9 @@ export function useLevelListing({
           fetcher,
         })
         if (stamp !== generation.current) return
-        setFiles(withNewerReads(page.documents.map(toFileItem)))
+        const rows = withNewerReads(page.documents.map(toFileItem))
+        if (resort) startTransition(() => setFiles(rows))
+        else setFiles(rows)
         setNextCursor(page.nextCursor)
         setSuggestion(page.suggestion ?? null)
         if (page.collectionName) setCollectionName(page.collectionName)
@@ -133,6 +147,7 @@ export function useLevelListing({
   useEffect(() => {
     const seeded = seededUrl.current
     seededUrl.current = null
+    const before = currentUrl.current
     const reset = lastResetKey.current !== resetKey
     lastResetKey.current = resetKey
     if (url === null) {
@@ -146,7 +161,7 @@ export function useLevelListing({
       currentUrl.current = url
       return
     }
-    void loadFirst(url, { clear: reset, quiet: false })
+    void loadFirst(url, { clear: reset, quiet: false, resort: !reset && filesRef.current.length > 0 && sameButForTheSort(before, url) })
   }, [url, resetKey, loadFirst])
 
   useEffect(() => () => controller.current?.abort(), [])

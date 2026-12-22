@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Copy, Download, FolderInput, X } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { DocumentSelectionMenuContext, type DocumentSelectionMenu } from './document-actions'
+import { SelectionMenuProvider, type DocumentSelectionMenu } from './document-actions'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { CopyPickerSheet } from './copy-picker-sheet'
 import type { CopyPlace } from '../lib/copy-shelf'
@@ -296,7 +296,7 @@ export function outsideOf(destinations: Destinations, folderIds: readonly string
 export function SelectionGroupProvider({ group, children }: { group: SelectionGroup; children: ReactNode }): ReactNode {
   return (
     <DocumentDragGroupContext.Provider value={group.dragGroup}>
-      <DocumentSelectionMenuContext.Provider value={group.selectionMenu}>{children}</DocumentSelectionMenuContext.Provider>
+      <SelectionMenuProvider menu={group.selectionMenu}>{children}</SelectionMenuProvider>
     </DocumentDragGroupContext.Provider>
   )
 }

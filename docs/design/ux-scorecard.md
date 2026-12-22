@@ -132,14 +132,28 @@ the processor slowed four times, one to three presses each:
 | Open a folder's menu | 904 to 984 ms | 256 to 304 ms |
 | Close it by a press outside | 360 to 376 ms | 112 to 136 ms |
 | Open „Mehr“ | 736 ms | 224 ms |
-| Sort by size | 568 ms | 672 ms |
-| Start selecting | 984 ms | 904 ms |
 
 An open menu, select or dialog blocked the page through styles on `<body>` that
 every element inherits, so the browser styled the whole page twice per opening.
 The time grew with the page, not with the menu. `page-behind.css` keeps those
-styles on `<body>`. Sorting and selecting draw every row again and are still
-too slow.
+styles on `<body>`.
+
+The same shelf as a list, the median of three presses. The second number is when
+the rows show it:
+
+| Press | before | now |
+|---|---|---|
+| Sort by name | 624, 1745 ms | 216, 1293 ms |
+| Sort by size | 520, 1585 ms | 168, 1161 ms |
+| Start selecting | 944, 924 ms | 208, 875 ms |
+| Tick a file | 552 to 600, 532 to 585 ms | 160 to 280, 151 to 253 ms |
+| End selecting | 816, 826 ms | 296, 813 ms |
+| Open a file | 1088, 1154 ms | 760, 784 ms |
+
+Every row was drawn again on every press, because a few values handed to all of
+them were built anew each time. `level-redraw.spec.tsx` fails when that comes
+back. Opening a file is still too slow: the browser styles the whole page once
+more, and what causes it is not known yet.
 
 ### Real offices
 

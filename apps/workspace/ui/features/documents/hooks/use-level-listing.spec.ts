@@ -270,4 +270,31 @@ describe('useLevelListing', () => {
     expect(requests).toBe(0)
     expect(result.current.isLoading).toBe(false)
   })
+
+  it('keeps the rows on screen while the server sorts them, and drops them for another folder', async () => {
+    const answer = gate()
+    server.use(
+      http.get('/api/documents', async ({ request: incoming }) => {
+        const params = new URL(incoming.url).searchParams
+        if (params.get('sort') === 'name') await answer.opened
+        return HttpResponse.json({ documents: [row(params.get('sort') === 'name' ? 'b' : 'a')], nextCursor: 'more' })
+      })
+    )
+    const { result, rerender } = renderHook((props: Parameters<typeof useLevelListing>[0]) => useLevelListing(props), {
+      initialProps: { request: request(), resetKey: 'folder:root' },
+    })
+    await waitFor(() => expect(ids(result.current.files)).toEqual(['a']))
+
+    rerender({ request: request({ sort: 'name' }), resetKey: 'folder:root' })
+    expect(result.current.isLoading).toBe(false)
+    expect(ids(result.current.files)).toEqual(['a'])
+    expect(result.current.hasMore).toBe(false)
+    act(() => answer.open())
+    await waitFor(() => expect(ids(result.current.files)).toEqual(['b']))
+    expect(result.current.hasMore).toBe(true)
+
+    rerender({ request: request({ sort: 'name', folderId: 'f-1' }), resetKey: 'folder:f-1' })
+    expect(result.current.isLoading).toBe(true)
+    expect(ids(result.current.files)).toEqual([])
+  })
 })

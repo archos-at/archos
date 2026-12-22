@@ -50,7 +50,7 @@ import { FileFilterMenu } from './file-filter-menu'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
-import { documentKey, folderKey } from '../lib/selection-key'
+import { documentKey } from '../lib/selection-key'
 import { FilesHeaderControls } from './files-header-controls'
 import { usePhoneRootTools } from './phone-root-tools'
 import { FolderAccessDialog } from './folder-access-dialog'
@@ -66,8 +66,9 @@ import { UploadProblemAlert } from './upload-anyway'
 import { UploadFab } from './upload-fab'
 import { PaneLoadError } from './pane-load-error'
 import { FolderTreeColumn } from './folder-tree-column'
+import { useStableCallback } from '@/hooks/use-stable-callback'
+import { useFolderNavigation } from '../hooks/use-folder-navigation'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
-import type { FolderNavigation } from '../lib/file-browser-contract'
 
 
 export interface FileWorkspaceProps {
@@ -288,7 +289,9 @@ function ShelfListing({
 
   const folderDestinations = useMemo(() => sortedFolderDestinations(folders), [folders])
   const { documentActionsAt } = access
-  const { askAbout, documentScope, fileActions } = shelf
+  const { documentScope, fileActions } = shelf
+  const askable = shelf.askAbout !== undefined
+  const askAbout = useStableCallback((file: FileItem) => shelf.askAbout?.(file))
   const objectMenu = useCallback(
     (file: FileItem, node: ReactNode, asChild: boolean) => (
       <DocumentObjectMenu
@@ -299,7 +302,7 @@ function ShelfListing({
         actions={documentActionsAt(file.folderId)}
         destinations={folderDestinations}
         onOpen={() => selectFile(file.id)}
-        onAsk={askAbout ? () => askAbout(file) : undefined}
+        onAsk={askable ? () => askAbout(file) : undefined}
         extraEntries={fileActions?.(file)}
         onRenamed={handlers.onRenamed}
         onDeleted={handlers.onDeleted}
@@ -320,6 +323,7 @@ function ShelfListing({
       documentActionsAt,
       folderDestinations,
       selectFile,
+      askable,
       askAbout,
       fileActions,
       handlers,
@@ -350,26 +354,18 @@ function ShelfListing({
   const wrapFile = useCallback((file: FileItem, card: ReactNode) => objectMenu(file, card, false), [objectMenu])
   const wrapFileRow = useCallback((file: FileItem, row: ReactNode) => objectMenu(file, row, true), [objectMenu])
 
-  const folderNav: FolderNavigation | undefined = tree.error
-    ? undefined
-    : {
-        folders,
-        currentFolderId: selectedFolderId,
-        onNavigate: selectFolder,
-        onCreateFolder: tree.create,
-        onRenameFolder: tree.rename,
-        onDeleteFolder: tree.remove,
-        readOnly: !canManage,
-        onDescribeFolder: canManage ? setDescribingFolderId : undefined,
-        onCopyFolder: (id, parentId, parentName, place) => void copyItems([folderKey(id)], parentId, parentName, place),
-        ...access.folderNav,
-      }
-  const drops = {
-    onDropDocument: canManage ? group.dropDocumentsInFolder : undefined,
-    onDropFolder: canManage ? (draggedFolderId: string, parentId: string | null) => void tree.move(draggedFolderId, parentId) : undefined,
-    onDropFiles: canManage ? dropFilesInFolder : undefined,
-    onFileAim: setFileAim,
-  }
+  const { folderNav, drops: folderDrops } = useFolderNavigation({
+    tree,
+    accessNav: access.folderNav,
+    currentFolderId: selectedFolderId,
+    canManage,
+    selectFolder,
+    describeFolder: setDescribingFolderId,
+    copyItems,
+    dropDocuments: group.dropDocumentsInFolder,
+    dropFiles: dropFilesInFolder,
+  })
+  const drops = { ...folderDrops, onFileAim: setFileAim }
 
   return (
     <SelectionGroupProvider group={group}>
