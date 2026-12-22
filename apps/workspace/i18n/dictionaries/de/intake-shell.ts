@@ -43,7 +43,7 @@ export const intakeShell: typeof en.intakeShell = {
     open: 'Einrichtung noch nicht abgeschlossen',
     openNote: 'Weiter, wo Sie aufgehört haben',
     questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
-    documents: '{read} von {total} Dokumenten gelesen',
+    documents: '{read} von {total} Dokumenten für den Steckbrief ausgewertet',
     continue: 'Fortsetzen',
   },
   overview: {

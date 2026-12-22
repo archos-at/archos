@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/table'
 import { InviteColleagues } from './invite-colleagues'
 import { SectionCard } from '@/features/platform/components/section-card'
-import { findRoleSpec } from '@/lib/authz/catalog'
+import { officeRoleName } from '../lib/office-role-name'
 import type { OrganizationMemberWithRole } from '@/lib/organizations/service'
 import { makeWidgetTokenFetcher } from '@/lib/workos/widget-token'
 import { useResolvedAppearance, widgetTheme } from '@/lib/workos/use-widget-appearance'
@@ -36,20 +36,28 @@ export interface PeopleDirectoryProps {
 function RoleLabel({ slug }: { slug: string | null }): JSX.Element {
   const t = useTranslations(organizationCopy)
   if (!slug) return <span className="text-muted-foreground">{t('access.people.noRole')}</span>
-  const roleName = findRoleSpec(slug)?.name
+  const roleName = officeRoleName(slug, t)
   return (
     <div className="flex flex-col gap-0.5">
       {/* Name above, slug below — and only the slug when the catalog has no
           name for it, because printing the same string twice reads as a
           rendering fault. */}
-      <span>{roleName ?? slug}</span>
-      {roleName ? <code className="text-muted-foreground font-mono text-xs">{slug}</code> : null}
+      <span>{roleName}</span>
+      {roleName !== slug ? <code className="text-muted-foreground font-mono text-xs">{slug}</code> : null}
     </div>
   )
 }
 
+const MEMBERSHIP_STATUSES: ReadonlySet<string> = new Set(['active', 'inactive', 'pending'])
+
 function StatusBadge({ status }: { status: string }): JSX.Element {
-  return <Badge variant={status.toLowerCase() === 'active' ? 'success' : 'secondary'}>{status}</Badge>
+  const t = useTranslations(organizationCopy)
+  const known = status.toLowerCase()
+  return (
+    <Badge variant={known === 'active' ? 'success' : 'secondary'}>
+      {MEMBERSHIP_STATUSES.has(known) ? t(`access.people.status.${known}`) : status}
+    </Badge>
+  )
 }
 
 export function PeopleDirectory({

@@ -138,6 +138,7 @@ export const organization = {
       columnRole: 'Role',
       columnStatus: 'Status',
       noRole: 'No role',
+      status: { active: 'active', inactive: 'inactive', pending: 'invited' },
       empty: 'Nobody has joined this organization yet.',
       loadError:
         'Could not load the member directory right now. Roles can still be changed below.',
@@ -332,6 +333,8 @@ export const organization = {
     emailPlaceholder: 'name@your-office.com',
     emailInvalid: 'Enter a valid email address.',
     role: 'Role in the office',
+    rolePlaceholder: 'Choose a role',
+    roleMissing: 'Choose a role.',
     roles: {
       member: 'Member',
       admin: 'Admin',

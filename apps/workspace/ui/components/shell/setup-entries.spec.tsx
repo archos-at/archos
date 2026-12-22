@@ -105,7 +105,7 @@ describe('SetupResumeCard', () => {
     const card = screen.getByTestId('setup-resume-card')
     expect(card).toHaveTextContent('Setup: Questions')
     expect(card).toHaveTextContent('3 questions open')
-    expect(card).not.toHaveTextContent('documents read')
+    expect(card).not.toHaveTextContent('documents evaluated')
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute(
       'href',
       '/app/projects/p1/chat?session=c1&setup=questions'
@@ -115,6 +115,6 @@ describe('SetupResumeCard', () => {
   it('counts the documents read while some are still unread', () => {
     publish('p1', { ...QUESTIONS, step: 'reading', openQuestions: 0, documents: { read: 9, total: 23 } })
     render(<SetupResumeCard projectId="p1" />)
-    expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('9 of 23 documents read')
+    expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('9 of 23 documents evaluated for the profile')
   })
 })

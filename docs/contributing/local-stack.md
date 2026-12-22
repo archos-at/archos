@@ -222,7 +222,8 @@ PostHog, and the scores a person gives are in
 
 - **Sign-in, sign-out and token refresh.** A session is minted, not signed
   into. When it expires, mint another.
-- **WorkOS's decisions.** The test double answers every authorization write
+- **WorkOS's decisions.** The test double keeps the invitations it is sent until it
+  stops (no mail goes out) and answers every other authorization write
   with success and stores nothing, so a project's sharing and role changes are
   not checked against WorkOS as in production.
 - **The backend's own access checks**, unless `LOCAL_STACK_BACKEND_AUTH=true`.

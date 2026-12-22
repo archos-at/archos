@@ -41,7 +41,7 @@ export const intakeShell = {
     open: 'Setup not finished yet',
     openNote: 'Pick up where you left off',
     questions: '{count, plural, one {# question open} other {# questions open}}',
-    documents: '{read} of {total} documents read',
+    documents: '{read} of {total} documents evaluated for the profile',
     continue: 'Continue',
   },
   overview: {

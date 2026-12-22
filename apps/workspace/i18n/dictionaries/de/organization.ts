@@ -141,6 +141,7 @@ export const organization: typeof en.organization = {
       columnRole: 'Rolle',
       columnStatus: 'Status',
       noRole: 'Keine Rolle',
+      status: { active: 'aktiv', inactive: 'inaktiv', pending: 'eingeladen' },
       empty: 'Dieser Organisation ist noch niemand beigetreten.',
       loadError:
         'Das Mitgliederverzeichnis konnte gerade nicht geladen werden. Rollen lassen sich unten trotzdem ändern.',
@@ -341,6 +342,8 @@ export const organization: typeof en.organization = {
     emailPlaceholder: 'name@ihr-buero.at',
     emailInvalid: 'Geben Sie eine gültige E-Mail-Adresse ein.',
     role: 'Rolle im Büro',
+    rolePlaceholder: 'Rolle wählen',
+    roleMissing: 'Wählen Sie eine Rolle.',
     roles: {
       member: 'Mitglied',
       admin: 'Administrator',

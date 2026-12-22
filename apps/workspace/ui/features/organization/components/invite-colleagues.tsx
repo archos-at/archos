@@ -15,6 +15,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatDate } from '@/lib/format'
+import { officeRoleName } from '../lib/office-role-name'
 import {
   DEFAULT_INVITATION_ROLE,
   INVITATION_REFUSALS,
@@ -22,24 +23,9 @@ import {
   type InvitationRefusal,
 } from '@/lib/organizations/invitation-wire'
 
-const NAMED_ROLES = [
-  'member',
-  'admin',
-  'org-auditor',
-  'org-billing-admin',
-  'org-compliance-officer',
-  'org-knowledge-manager',
-  'org-user-admin',
-] as const
-
 export function invitationError(error: unknown, t: Translator): string {
   const reason = error instanceof ApiRequestError ? error.reason : null
   return INVITATION_REFUSALS.includes(reason as InvitationRefusal) ? t(`invite.errors.${reason}`) : t('invite.errors.failed')
-}
-
-function roleName(slug: string | null, roles: InvitationList['roles'], t: Translator): string {
-  if (slug && (NAMED_ROLES as readonly string[]).includes(slug)) return t(`invite.roles.${slug}`)
-  return roles.find((role) => role.slug === slug)?.name ?? slug ?? ''
 }
 
 export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string }): JSX.Element {
@@ -49,22 +35,9 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
   const [failed, setFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async (): Promise<void> => {
-    setFailed(false)
-    try {
-      setList(await listInvitations())
-    } catch (cause) {
-      console.error('[invitations] could not be loaded:', cause)
-      setFailed(true)
-    }
-  }, [])
-  useEffect(() => {
-    void load()
-  }, [load])
-
   const schema = z.object({
     email: z.string().trim().pipe(z.email(t('invite.emailInvalid'))),
-    roleSlug: z.string().min(1),
+    roleSlug: z.string().min(1, t('invite.roleMissing')),
   })
   const form = useAppForm({
     defaultValues: { email: defaultEmail, roleSlug: DEFAULT_INVITATION_ROLE },
@@ -82,7 +55,22 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
     },
   })
 
-  const roles = list?.roles.length ? list.roles : [{ slug: DEFAULT_INVITATION_ROLE, name: DEFAULT_INVITATION_ROLE }]
+  const load = useCallback(async (): Promise<void> => {
+    setFailed(false)
+    try {
+      const loaded = await listInvitations()
+      setList(loaded)
+      if (!loaded.roles.some(({ slug }) => slug === form.getFieldValue('roleSlug'))) form.setFieldValue('roleSlug', '')
+    } catch (cause) {
+      console.error('[invitations] could not be loaded:', cause)
+      setFailed(true)
+    }
+  }, [form])
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const roles = list?.roles ?? [{ slug: DEFAULT_INVITATION_ROLE, name: DEFAULT_INVITATION_ROLE }]
   const invitations = list?.invitations ?? []
 
   return (
@@ -119,8 +107,10 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
               {(field) => (
                 <field.SelectField
                   label={t('invite.role')}
-                  options={roles.map(({ slug }) => ({ value: slug, label: roleName(slug, roles, t) }))}
+                  options={roles.map(({ slug, name }) => ({ value: slug, label: officeRoleName(slug, t, name) }))}
+                  placeholder={t('invite.rolePlaceholder')}
                   containerClassName="sm:w-56"
+                  triggerClassName="w-full"
                 />
               )}
             </form.AppField>
@@ -145,7 +135,7 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
                   <ItemContent>
                     <ItemTitle className="truncate">{email}</ItemTitle>
                     <ItemDescription>
-                      {t('invite.openLine', { role: roleName(roleSlug, roles, t), date: formatDate(expiresAt, locale) })}
+                      {t('invite.openLine', { role: officeRoleName(roleSlug, t, roles.find(({ slug }) => slug === roleSlug)?.name), date: formatDate(expiresAt, locale) })}
                     </ItemDescription>
                   </ItemContent>
                 </Item>
