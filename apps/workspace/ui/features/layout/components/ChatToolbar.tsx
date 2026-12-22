@@ -180,10 +180,10 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   }, [isAuthenticated, onNewSession])
 
   return (
-    <header ref={headerRef} className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-16 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
+    <header ref={headerRef} className={cn(THREAD_GUTTER, 'bg-background absolute inset-x-0 top-0 z-20 min-h-12 pb-2 pt-[max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))] max-md:px-13 max-md:landscape:flex max-md:landscape:items-start max-md:landscape:gap-2')}>
       <ChatConnectionLine className={cn(THREAD_COLUMN_INNER, 'max-md:landscape:mx-0 max-md:landscape:w-auto max-md:landscape:shrink-0')} />
       <div className={cn(THREAD_COLUMN_INNER, 'flex items-start justify-between gap-3 max-sm:items-stretch sm:items-center max-md:landscape:mx-0 max-md:landscape:min-w-0 max-md:landscape:flex-1')}>
-      {!isChatStarted && <PhonePlaceOfShell className="mx-auto self-center md:hidden" />}
+      {!isChatStarted && <PhonePlaceOfShell className="mt-0.5 self-center md:hidden" />}
       <div
         className={cn(
           'pointer-events-auto relative isolate flex min-h-12 min-w-0 items-center gap-0.5 rounded-surface border border-transparent p-0.5 max-sm:flex-1 sm:min-h-[2.625rem] sm:max-w-[calc(100%-12rem)] sm:@max-sm/chat:max-w-[calc(100%-6rem)] sm:@max-sm/chat:min-w-[8.5rem]',
@@ -198,7 +198,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
               key="glass"
               aria-hidden="true"
               {...joins}
-              className="pointer-events-none absolute -inset-px -z-10 rounded-surface border border-base bg-card/60 backdrop-blur supports-[backdrop-filter]:bg-card/50"
+              className="pointer-events-none absolute -inset-px -z-10 max-md:hidden rounded-surface border border-base bg-card/60 backdrop-blur supports-[backdrop-filter]:bg-card/50"
             />
           )}
         </AnimatePresence>
@@ -212,7 +212,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
               data-slot="chat-header-thread-row"
             >
                             <nav
-                className="flex min-h-9 min-w-0 flex-1 flex-col justify-center pl-1 pr-1.5 text-sm pointer-coarse:min-h-11 sm:w-[26rem] sm:flex-initial sm:flex-row sm:items-center sm:justify-start sm:gap-1.5"
+                className="flex min-h-9 min-w-0 flex-1 flex-col justify-center pl-1 pr-1.5 text-sm max-md:pl-0 pointer-coarse:min-h-11 sm:w-[26rem] sm:flex-initial sm:flex-row sm:items-center sm:justify-start sm:gap-1.5"
                 aria-label={tChat('breadcrumb.ariaLabel')}
                 data-slot="chat-title-slot"
               >
@@ -238,7 +238,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       disabled={!canRename}
                       aria-label={canRename ? tChat('breadcrumb.renameTitled', { title: sessionTitle }) : undefined}
                       title={canRename ? tChat('breadcrumb.renameAria') : sessionTitle}
-                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground sm:text-xs sm:leading-4 transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
+                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground max-sm:text-section sm:text-xs sm:leading-4 transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
                     >
                       <ChatTitleText title={sessionTitle} conversationId={currentSessionId} />
                     </button>

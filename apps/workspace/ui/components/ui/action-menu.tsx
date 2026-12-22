@@ -175,6 +175,8 @@ export function DropdownMenuEntries({ entries }: { entries: readonly ActionMenuE
   return renderEntries(entries, DROPDOWN_PARTS)
 }
 
+const SUBJECT = 'hidden truncate pb-2 text-section font-medium phone:block'
+
 export interface ActionMenuProps {
   entries: readonly ActionMenuEntry[]
   mode: 'dropdown' | 'context'
@@ -187,6 +189,8 @@ export interface ActionMenuProps {
   open?: boolean
   asChild?: boolean
   keepHost?: boolean
+  /** What the actions are for: a phone's sheet covers the row that was pressed, so it says so itself. */
+  subject?: string
 }
 
 export function ActionMenu({
@@ -201,6 +205,7 @@ export function ActionMenu({
   open,
   asChild = false,
   keepHost = false,
+  subject,
 }: ActionMenuProps): ReactNode {
   const handedOff = useRef(false)
   if (entries.length === 0 && !(mode === 'context' && keepHost)) {
@@ -221,6 +226,7 @@ export function ActionMenu({
             handedOff.current = false
           }}
         >
+          {subject && <DropdownMenuLabel className={SUBJECT}>{subject}</DropdownMenuLabel>}
           {renderEntries(entries, DROPDOWN_PARTS, () => {
             handedOff.current = true
           })}
@@ -235,6 +241,7 @@ export function ActionMenu({
         {asChild ? children : <div className="h-full min-w-0">{children}</div>}
       </ContextMenuTrigger>
       <ContextMenuContent className={contentClassName}>
+        {subject && <ContextMenuLabel className={SUBJECT}>{subject}</ContextMenuLabel>}
         {renderEntries(entries, CONTEXT_PARTS)}
       </ContextMenuContent>
     </ContextMenu>

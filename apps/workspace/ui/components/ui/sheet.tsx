@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { OVERLAY_MOTION, OVERLAY_EXIT, OVERLAY_REDUCED } from '@/components/ui/overlay-motion'
+import { OVERLAY_ENTER, OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
 import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
 
 const Sheet = SheetPrimitive.Root
@@ -25,7 +25,7 @@ const SheetOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       'fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 '
-        + OVERLAY_MOTION,
+        + `${OVERLAY_ENTER} ${PANEL_EXIT} ${OVERLAY_REDUCED}`,
       className,
     )}
     {...props}
@@ -70,7 +70,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         className={cn(
           'fixed z-50 flex flex-col gap-4 overflow-y-auto bg-background p-6 shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out '
             + 'data-[state=open]:ease-entrance data-[state=open]:duration-deliberate '
-            + `${OVERLAY_EXIT} ${OVERLAY_REDUCED}`,
+            + `${PANEL_EXIT} ${OVERLAY_REDUCED}`,
           SIDE_CLASSES[side],
           className,
         )}

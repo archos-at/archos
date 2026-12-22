@@ -233,7 +233,7 @@ function HeroTile({
       icon={CalendarDays}
       span="hero"
       action={menu}
-      bodyClassName="gap-4 p-6 md:p-8"
+      bodyClassName="gap-4 p-6 md:p-8 phone:p-4"
       data-testid="overview-hero"
     >
       <div className="flex min-w-0 flex-col gap-3">

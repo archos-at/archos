@@ -20,6 +20,7 @@ export const HoverPeekPanel: FC<{
     <Popover open={peek.open} onOpenChange={peek.onOpenChange}>
       <PopoverAnchor virtualRef={peek.anchorRef} />
       <PopoverContent
+        anchoredOnPhone
         align={align}
         collisionPadding={VIEWPORT_GUTTER_PX}
         className={cn(

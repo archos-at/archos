@@ -57,15 +57,15 @@ export function ProjectOverview({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="project-overview">
       <div
-        className="flex shrink-0 flex-col gap-5 px-6 pt-2 pb-4 md:pt-6"
+        className="flex shrink-0 flex-col gap-5 px-4 pt-2 pb-4 sm:px-6 md:pt-6 phone:gap-3"
         data-testid="project-overview-top"
       >
         <header
-          className="flex flex-wrap items-center gap-x-4 gap-y-3"
+          className="flex flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-4"
           data-testid="project-overview-header"
         >
           <h1 className={cn('grow text-balance', PAGE_TITLE_CLASS)}>{t('portfolio.title')}</h1>
-          <div className="order-last shrink-0 sm:order-none">
+          <div className="shrink-0">
             <CreateProjectDialog defaultOpen={autoOpenCreate} initial={{ country: officeCountry }} />
           </div>
           {closeAction}
@@ -83,7 +83,7 @@ export function ProjectOverview({
       </div>
 
       <div
-        className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pt-1 pb-6"
+        className="scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-1 pb-6 sm:px-6"
         data-testid="project-overview-scroll"
       >
         {projects.length === 0 ? (
@@ -117,7 +117,7 @@ export function ProjectOverview({
             ) : (
               <>
                 <ul
-                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3"
                   data-testid="project-overview-grid"
                 >
                   {shown.slice(0, OVERVIEW_CARD_SLOTS).map((project) => (

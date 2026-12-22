@@ -134,6 +134,33 @@ describe('Back on a phone with layers over the page', () => {
     expect(shown.at()).toBe('chat')
   })
 
+  /** What `useBackCloses` does when the page under an open menu changes: the new page gets a step of its own. */
+  const menuOverNextPage = async () => {
+    const overFirst = layer()
+    shown.visit('other-side')
+    overFirst.closeByHand()
+    const menu = layer()
+    await settled()
+    return menu
+  }
+
+  it('closes a menu that stayed open over the next page, on that page', async () => {
+    const menu = await menuOverNextPage()
+    shown.press()
+    await settled()
+    expect(menu.close).toHaveBeenCalledTimes(1)
+    expect(shown.at()).toBe('other-side')
+    shown.press()
+    expect(shown.at()).toBe('chat')
+  })
+
+  it('stays on the next page when that menu is closed by hand', async () => {
+    const menu = await menuOverNextPage()
+    menu.closeByHand()
+    await settled()
+    expect(shown.at()).toBe('other-side')
+  })
+
   it('keeps the step while a layer asks about unsent text, however often Back is pressed', async () => {
     const form = layer(false)
     for (const presses of [1, 2]) {
