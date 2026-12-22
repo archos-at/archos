@@ -4,6 +4,8 @@ import { useId, useState, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { IssueFields, useIssuePeople } from '@/components/project-issue/issue-fields'
+import { useBackCloses } from '@/hooks/use-back-closes'
+import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -62,6 +64,14 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
   const barred = people.failure instanceof AnnotationRequestError && [403, 404].includes(people.failure.status)
   const said = barred ? 'handOver.notAllowed' : failure
 
+  const changed = !asksFirst && (body !== from.text.slice(0, MAX_ISSUE_BODY) || assignee !== null || dueOn !== null)
+  const guard = useUnsavedEditGuard({ dirty: changed, onOpenChange: (open) => !open && onClose() })
+  const leave = (): boolean => {
+    if (!busy) guard.onOpenChange(false)
+    return !busy && !changed
+  }
+  useBackCloses(true, leave)
+
   const submit = async (): Promise<void> => {
     setBusy(true)
     setFailure(null)
@@ -91,7 +101,7 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && leave()}>
       <DialogContent
         className="sm:max-w-lg"
         data-testid="hand-over-dialog"
@@ -138,7 +148,7 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
           <IssueFields people={barred ? { people: [], failure: null } : people} assignee={assignee} dueOn={dueOn} onAssignee={setAssignee} onDueOn={setDueOn} disabled={barred} />
           {said && <FieldError data-testid="hand-over-error">{t(said)}</FieldError>}
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={busy} data-attr="hand-over-cancel">
+            <Button type="button" variant="ghost" onClick={leave} disabled={busy} data-attr="hand-over-cancel">
               {t('handOver.cancel')}
             </Button>
             <BusyButton
@@ -154,6 +164,7 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
           </DialogFooter>
         </form>
       </DialogContent>
+      {guard.question}
     </Dialog>
   )
 }

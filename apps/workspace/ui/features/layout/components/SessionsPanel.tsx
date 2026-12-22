@@ -19,6 +19,7 @@ import { PHONE_RECENT_CHATS, RecentChatsSection } from './sessions-panel/recent-
 import { SearchField } from '@/components/ui/search-field'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { PageSheet } from '@/components/ui/page-sheet'
 import { AnimatePresence } from '@/components/motion'
 import { useIsMobile } from '@/hooks/use-is-mobile'
@@ -168,6 +169,8 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   const deleteAllLabel =
     side === 'personal' ? t('sessionsPanel.deleteAllPersonal') : t('sessionsPanel.deleteAllProject')
   const isEmptyState = filteredSessions.length === 0 && recentChats.length === 0
+
+  useBackCloses(isSessionsPanelOpen, handleClose)
 
   return (
     <PageSheet

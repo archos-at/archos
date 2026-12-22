@@ -12,6 +12,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { documentDisplayName } from '@/lib/documents/display-name'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { cn } from '@/lib/utils'
 import { DockedSplit } from '@/components/ui/docked-split'
 import { useSettlingRefresh } from '../hooks/use-settling-refresh'
@@ -86,6 +87,8 @@ export function FilePreviewHost({
     inSplit || (mode === 'peek' && peekHasRoom(pathname, isMobile) && !hidden)
   const chromeVisible = file !== null && (overlay || peeking)
   const parked = file !== null && !chromeVisible
+  const closePage = mode === 'expanded' && !carrying ? peek : close
+  useBackCloses(chromeVisible && overlay && onChat, closePage)
   const pageBox = usePageBox(chromeVisible && !peeking && !isMobile)
 
   useEffect(() => {
@@ -218,7 +221,6 @@ export function FilePreviewHost({
   if (!file) return null
 
   const name = documentDisplayName(file)
-  const closePage = mode === 'expanded' && !carrying ? peek : close
   const placeLabel = onChat ? tNav('sections.chat') : placeLabelOf(context.scope ?? 'files', tNav)
 
   return (

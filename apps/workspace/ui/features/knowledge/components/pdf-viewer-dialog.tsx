@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/document-frame'
 import { InsetStage } from '@/components/ui/inset-stage'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -67,6 +68,7 @@ export function PdfViewerDialog({ open, onOpenChange, fileName, page, title, src
   const tCommon = useTranslations(commonCopy)
   const root = useRef<HTMLDivElement | null>(null)
   const phone = useIsMobile()
+  useBackCloses(open, () => onOpenChange(false))
   const wide = useDocumentFrameWide(root, !phone)
   const [searchRequest, setSearchRequest] = useState(0)
   const baseSrc = srcOverride ?? `/api/knowledge-base/documents/${encodeURIComponent(fileName)}`
