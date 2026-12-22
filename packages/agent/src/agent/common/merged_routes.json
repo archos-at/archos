@@ -527,7 +527,8 @@
         "reword": "annotation-reply-update",
         "take-back": "annotation-reply-delete",
         "photo-add": "annotation-photo-upload",
-        "photo-remove": "annotation-photo-delete"
+        "photo-remove": "annotation-photo-delete",
+        "project-add": "project-issue-reply-create"
       }
     },
     "issue-file-get": {
@@ -553,7 +554,8 @@
         "site-photo-check": "site-photo-check-get",
         "answer-draft": "answer-annotation-draft",
         "unread-anchors": "inbox-unread-anchor-list",
-        "project-one": "project-issue-get"
+        "project-one": "project-issue-get",
+        "project-chat": "project-issue-chat-list"
       }
     },
     "issue-import": {
@@ -2344,6 +2346,16 @@
         "format"
       ]
     },
+    "project-issue-chat-list": {
+      "params": [
+        "id"
+      ],
+      "query": [
+        "conversationId",
+        "limit",
+        "cursor"
+      ]
+    },
     "project-issue-create": {
       "params": [
         "id"
@@ -2355,6 +2367,13 @@
         "id",
         "issueId"
       ]
+    },
+    "project-issue-reply-create": {
+      "params": [
+        "id",
+        "issueId"
+      ],
+      "body": true
     },
     "project-issue-update": {
       "params": [

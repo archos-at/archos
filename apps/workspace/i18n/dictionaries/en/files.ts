@@ -1812,6 +1812,7 @@ export const files = {
       noAnswer: 'No answer is kept with this point.',
       answerWithheld: 'The answer draws on a file you may not open.',
       openChat: 'Open in chat',
+      replies: 'Replies',
       loading: 'Loading the point',
       notFound: 'This point does not exist, or you may not see it.',
       loadFailed: 'The point could not be loaded.',

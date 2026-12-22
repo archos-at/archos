@@ -1697,6 +1697,14 @@
         "Foto zur Anmerkung hinzufügen"
       ]
     },
+    "issue-comment-change#project-add": {
+      "en": [
+        "reply on an open point handed over from an answer"
+      ],
+      "de": [
+        "auf übergebenen offenen Punkt antworten"
+      ]
+    },
     "issue-comment-change#photo-remove": {
       "en": [
         "remove a photo I added"
@@ -1799,6 +1807,14 @@
       ],
       "de": [
         "offene Punkte des Projekts"
+      ]
+    },
+    "issue-get#project-chat": {
+      "en": [
+        "was this answer already handed over"
+      ],
+      "de": [
+        "welche Punkte aus diesem Chat übergeben wurden"
       ]
     },
     "issue-get#project-one": {
