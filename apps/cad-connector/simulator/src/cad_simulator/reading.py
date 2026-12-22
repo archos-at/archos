@@ -266,7 +266,7 @@ def stories(archicad: Archicad, given: dict) -> dict:
     return {
         "firstStory": STORIES[0].index,
         "lastStory": STORIES[-1].index,
-        "actStory": 0,
+        "actStory": archicad.active_story,
         "skipNullFloor": False,
         "stories": [
             {

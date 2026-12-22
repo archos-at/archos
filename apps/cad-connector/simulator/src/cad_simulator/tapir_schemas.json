@@ -63,6 +63,15 @@
     ]
    }
   },
+  "ChangeWindow": {
+   "since": 25,
+   "input": {
+    "$ref": "#/NavigatorItemIdOrDatabaseIdAndWindowType"
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "CreateAssociativeDimensions": {
    "since": 25,
    "input": {
@@ -5875,6 +5884,33 @@
     "guid"
    ]
   },
+  "DatabaseIdAndWindowType": {
+   "type": "object",
+   "properties": {
+    "windowType": {
+     "$ref": "#/WindowType"
+    },
+    "databaseId": {
+     "$ref": "#/DatabaseId"
+    },
+    "storyIndex": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false,
+   "anyOf": [
+    {
+     "required": [
+      "windowType"
+     ]
+    },
+    {
+     "required": [
+      "databaseId"
+     ]
+    }
+   ]
+  },
   "DatabaseIdArrayItem": {
    "type": "object",
    "properties": {
@@ -9760,6 +9796,34 @@
    "additionalProperties": false,
    "required": [
     "navigatorItemId"
+   ]
+  },
+  "NavigatorItemIdOrDatabaseIdAndWindowType": {
+   "anyOf": [
+    {
+     "type": "object",
+     "properties": {
+      "navigatorItemId": {
+       "$ref": "#/NavigatorItemId"
+      },
+      "windowType": {
+       "$ref": "#/WindowType"
+      },
+      "databaseId": {
+       "$ref": "#/DatabaseId"
+      },
+      "storyIndex": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false,
+     "required": [
+      "navigatorItemId"
+     ]
+    },
+    {
+     "$ref": "#/DatabaseIdAndWindowType"
+    }
    ]
   },
   "NavigatorItemIds": {

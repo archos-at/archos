@@ -11,6 +11,7 @@ from cad_connector.instances import Instance
 from cad_connector.product import PRODUCT_NAME
 from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones, still_as_before, unless_it_fails
+from cad_connector.visible_story import StoryView, show_changing_story, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, ChangeInput
 
 EXECUTE = "app_execute_commands"
@@ -46,7 +47,11 @@ def undo_name(title: str) -> str:
 
 
 async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining) -> Rehearsal:
-    rehearsal = await _rehearsed(instance, await make_plan(instance, wanted), wanted.title, remaining)
+    plan = await make_plan(instance, wanted)
+    async with story_view(instance) as view:
+        await show_changing_story(view, plan)
+        view.may_stay = False
+        rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
     instance.previews.keep(rehearsal.seen)
     return replace(rehearsal, pictures=await pictures_of(instance, rehearsal.plan, rehearsal.rows))
 
@@ -112,10 +117,21 @@ def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
 
 
 async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
+    async with story_view(instance) as view:
+        try:
+            return await _applied(view, wanted, remaining)
+        except CallFailed:
+            view.may_stay = False
+            raise
+
+
+async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) -> dict:
+    instance = view.instance
     budget = remaining()
     previewed = instance.previews.get(wanted.basis)
     plan = await make_plan(instance, wanted)
     _refuse_drift(previewed, _seen(instance, plan, {}))
+    await show_changing_story(view, plan)
     rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
     if rehearsal.seen.basis != wanted.basis:
         _refuse_drift(previewed, rehearsal.seen)
@@ -126,6 +142,7 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
         return Applied(changes=[], verified=0, unverified=0, undo_name=name).model_dump(by_alias=True)
     zones = await zones_left_behind(instance, plan, rehearsal.rows)
     baseline = await take_baseline(instance, plan)
+    await show_changing_story(view, plan)
     if remaining() < budget - remaining() + SPARE_SECONDS:
         await forget(instance, baseline)
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")

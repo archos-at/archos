@@ -6,6 +6,7 @@ from pathlib import Path
 COMMANDS = (
     "CaptureElementState",
     "ChangeSelectionOfElements",
+    "ChangeWindow",
     "CreateAssociativeDimensions",
     "CreateDoors",
     "CreateHatches",

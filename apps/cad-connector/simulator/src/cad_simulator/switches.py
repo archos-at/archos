@@ -44,6 +44,16 @@ def _window(archicad: Archicad, kind: str) -> None:
     archicad.window = kind
 
 
+def _story(archicad: Archicad, index: str) -> None:
+    archicad.window, archicad.active_story = "FloorPlan", int(index)
+
+
+def _answer(archicad: Archicad, choice: str) -> None:
+    if choice not in ("continue", "undo"):
+        raise ValueError("Say continue or undo.")
+    archicad.person_continues() if choice == "continue" else archicad.person_takes_back()
+
+
 def _tapir(archicad: Archicad, version: str) -> None:
     archicad.tapir_version = None if version == "none" else version
 
@@ -58,6 +68,7 @@ def _draw(archicad: Archicad) -> None:
 
 
 SWITCHES: dict[str, Callable[..., None]] = {
+    "answer": _answer,
     "dialog": _dialog,
     "draw": _draw,
     "edit": _edit,
@@ -66,6 +77,7 @@ SWITCHES: dict[str, Callable[..., None]] = {
     "open": _open,
     "quit": lambda archicad: archicad.quit(),
     "select": _select,
+    "story": _story,
     "tapir": _tapir,
     "undo": _undo,
     "window": _window,
@@ -86,7 +98,9 @@ def turn(archicad: Archicad, name: str, arguments: list[str]) -> dict:
         "highlighted": len(archicad.highlight.colors),
         "undoSteps": [step.name for step in archicad.undo_steps],
         "dialogOpen": not archicad.no_dialog.is_set(),
+        "questionOpen": archicad.question_open,
         "window": archicad.window,
+        "story": archicad.active_story,
         "busySeconds": archicad.busy_seconds,
         "schemaProblems": archicad.schema_problems[:20],
     }

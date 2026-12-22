@@ -32,6 +32,7 @@ def execute_commands(archicad: Archicad, given: dict) -> dict:
     before, steps = archicad.elements, len(archicad.undo_steps)
     selected = archicad.selection
     results, failure = _run(archicad, commands)
+    archicad.ask_about_hidden_stories(before)
     del archicad.undo_steps[steps:]
     if failure or dry_run:
         archicad.elements, archicad.selection = before, selected

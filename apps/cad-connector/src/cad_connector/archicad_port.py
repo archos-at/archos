@@ -2,7 +2,8 @@ import asyncio
 import json
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -11,6 +12,8 @@ from cad_connector.wire import CallFailed
 
 GATE_SECONDS = 5.0
 READ_SECONDS = 30.0
+QUESTION_SECONDS = 4.0
+LAST_LOOK_SECONDS = 1.0
 RUNNING = "running"
 TOOL_PREFIX = re.compile(r"^Error executing tool \w+: ")
 API_ERROR = re.compile(r"^error: \{code=(?P<code>-?\d+|None), message='(?P<message>.*)\}'", re.DOTALL)
@@ -34,10 +37,24 @@ class ArchicadPort:
     server: Callable[[], Awaitable[OfficialServer]]
     gate: asyncio.Lock = field(default_factory=asyncio.Lock)
     patience_ends: float | None = None
+    change_left: Callable[[], float] | None = None
 
     @property
     def blocked(self) -> bool:
         return self.patience_ends is not None and time.monotonic() >= self.patience_ends
+
+    @property
+    def answering(self) -> bool:
+        return self.patience_ends is not None
+
+    @contextmanager
+    def changing(self, left: Callable[[], float]) -> Iterator[None]:
+        """While a change runs, a question on the screen is told soon, and waited for until the change's time is up."""
+        self.change_left = left
+        try:
+            yield
+        finally:
+            self.change_left = None
 
     async def call(self, command: str, params: dict | None = None, seconds: float = READ_SECONDS) -> dict:
         return dict((await self.answer(command, params, seconds=seconds)).content)
@@ -51,8 +68,11 @@ class ArchicadPort:
             raise CallFailed("unavailable", BLOCKED) from error
 
     async def send(self, command: str, params: dict | None, page_token: str | None, seconds: float) -> ToolAnswer:
+        changes = self.change_left is not None
+        if self.change_left is not None:
+            seconds = max(LAST_LOOK_SECONDS, self.change_left())
         try:
-            async with asyncio.timeout(min(GATE_SECONDS, seconds)):
+            async with asyncio.timeout(seconds if changes else min(GATE_SECONDS, seconds)):
                 await self.gate.acquire()
         except TimeoutError as error:
             raise CallFailed("unavailable", BLOCKED) from error
@@ -61,7 +81,7 @@ class ArchicadPort:
             arguments["params"] = params
         if page_token is not None:
             arguments["page_token"] = page_token
-        self.patience_ends = time.monotonic() + seconds
+        self.patience_ends = time.monotonic() + (min(QUESTION_SECONDS, seconds) if changes else seconds)
         exchange = asyncio.create_task(self._exchange(command, arguments))
         exchange.add_done_callback(self._open_gate)
         done, _ = await asyncio.wait({exchange}, timeout=seconds)

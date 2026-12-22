@@ -16,6 +16,7 @@ PROJECT_SECONDS = 2.0
 REVISION_SECONDS = 3.0
 RESTART_SECONDS = 5.0
 BLOCKED_LOOK_SECONDS = 1.0
+PROBLEM_SECONDS = 0.5
 IDLE_SHARE = 20
 BRIDGE_PROBLEM = Problem(reason="bridge_failed", message="The connector's part that talks to Archicad does not start.")
 
@@ -67,6 +68,7 @@ class ModelWatch:
     reported_problems: list[Problem] = field(default_factory=list)
 
     async def run(self) -> None:
+        problems = asyncio.create_task(self._watch_problems())
         try:
             while True:
                 await self._discover()
@@ -77,8 +79,14 @@ class ModelWatch:
                 except TimeoutError:
                     continue
         finally:
-            for one in self.watchers.values():
+            for one in (problems, *self.watchers.values()):
                 one.cancel()
+
+    async def _watch_problems(self) -> None:
+        while True:
+            if self.open_instances.problems() != self.reported_problems:
+                self.news.set()
+            await asyncio.sleep(PROBLEM_SECONDS)
 
     async def _discover(self) -> None:
         if any(one.archicad.blocked for one in self.open_instances.by_port.values()):
@@ -126,8 +134,6 @@ class ModelWatch:
                 return
             except CallFailed as error:
                 self._note_blocked(instance, error)
-            if self.open_instances.problems() != self.reported_problems:
-                self.news.set()
             await asyncio.sleep(min(BLOCKED_LOOK_SECONDS, max(SELECTION_SECONDS, time.monotonic() - started)))
 
     async def _look_at_selection(self, instance: Instance) -> None:

@@ -12,6 +12,7 @@ from cad_simulator.building import (
     STORIES,
     WALL_LAYER,
     Element,
+    Story,
     attribute_guid,
     offset_from_outside,
     opening_details,
@@ -150,13 +151,19 @@ def create_walls(archicad: Archicad, given: dict) -> dict:
     return {"elements": created}
 
 
+def _home_story(given: dict) -> Story:
+    below = [one for one in STORIES if one.level <= given.get("zCoordinate", 0.0)]
+    by_height = below[-1] if below else STORIES[0]
+    return next((one for one in STORIES if one.index == given.get("floorIndex")), by_height)
+
+
 def _create_wall(archicad: Archicad, given: dict) -> dict:
     if "begCoordinate" not in given or "endCoordinate" not in given:
         return CommandError("begCoordinate and endCoordinate are needed.", BAD_PARAMETERS).as_item()
     begin, end = given["begCoordinate"], given["endCoordinate"]
     if begin == end:
         return CommandError("The wall has no length.").as_item()
-    story = next((one for one in STORIES if one.index == given.get("floorIndex", 0)), STORIES[1])
+    story = _home_story(given)
     line = (begin["x"], begin["y"], end["x"], end["y"])
     level = given.get("zCoordinate", story.level)
     details = wall_details(line, level, given.get("height", 2.75), given.get("thickness", 0.3))

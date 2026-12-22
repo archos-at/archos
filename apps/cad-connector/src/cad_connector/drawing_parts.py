@@ -1,6 +1,6 @@
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -70,14 +70,42 @@ class Sent:
         return items[at]["elementId"]["guid"].upper() if at < len(items) and "elementId" in items[at] else None
 
 
+@dataclass(frozen=True)
+class StoryCall:
+    """What is written with one call, and the story Archicad has to show meanwhile."""
+
+    params: dict
+    story: int | None = None
+
+
+@dataclass(frozen=True)
+class Place:
+    call: int
+    item: int
+
+
+def calls_by_story(
+    items: Sequence[tuple[int, dict]], params: Callable[[list[dict]], dict]
+) -> tuple[list[StoryCall], list[Place]]:
+    stories = list(dict.fromkeys(story for story, _ in items))
+    grouped: list[list[dict]] = [[] for _ in stories]
+    places = []
+    for story, item in items:
+        call = stories.index(story)
+        places.append(Place(call, len(grouped[call])))
+        grouped[call].append(item)
+    return [StoryCall(params(some), story) for story, some in zip(stories, grouped, strict=True)], places
+
+
 class DrawingChange(Protocol):
     command: str
     undo_step: str | None
-    calls: list[dict]
+    calls: list[StoryCall]
     rows: list[ChangeRow]
     unchanged: int
     seen: Any
     creates: bool
+    needs_floor_plan: bool
 
     async def measure(self, instance: Instance, sent: Sequence[Sent]) -> Measured: ...
 

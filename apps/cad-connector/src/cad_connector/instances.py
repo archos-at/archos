@@ -18,6 +18,7 @@ FIRST_VERSION, LAST_VERSION = 25, 30
 CACHE_SECONDS = 60.0
 SWITCHED: dict = {}
 BLOCKED_REASON, VERSION_REASON = "not_answering", "unsupported_version"
+UNRESPONSIVE = "unresponsive"
 SUPPORTED = f"Archicad {FIRST_VERSION} to {LAST_VERSION} are supported."
 PROJECT_CHANGED = "Another project was opened in this Archicad. Read the open projects again."
 
@@ -150,6 +151,7 @@ class Instance:
             warning=self.warning[:1000] if self.warning else None,
             model_revision=f"{self.instance_id[:8]}-{self.revision}" if self.revision_known else None,
             selection=Selection(count=selection[0], guids=list(selection[1])) if selection else None,
+            waiting=self.archicad.blocked,
         )
 
     def problem(self) -> Problem | None:
@@ -178,11 +180,13 @@ class OpenInstances:
         return [*self.unavailable, *(one for one in blocked if one)][:10]
 
     def take(self, discovered: dict, port_for: Callable[[int, int], ArchicadPort]) -> bool:
+        answered = {one["port"] for one in discovered["activeInstances"]}
+        found = {port: one for port, one in self.by_port.items() if port not in answered and one.archicad.answering}
+        unavailable = sorted(discovered["unavailableInstances"], key=lambda one: one["reason"] != UNRESPONSIVE)
+        busy = min(len(found), sum(one["reason"] == UNRESPONSIVE for one in unavailable))
         problems = [
-            Problem(reason=one["reason"], message=f"{one['message'][:900]} {SUPPORTED}")
-            for one in discovered["unavailableInstances"]
+            Problem(reason=one["reason"], message=f"{one['message'][:900]} {SUPPORTED}") for one in unavailable[busy:]
         ]
-        found: dict[int, Instance] = {}
         for one in discovered["activeInstances"]:
             version = int(one["archicadVersion"])
             if not FIRST_VERSION <= version <= LAST_VERSION:

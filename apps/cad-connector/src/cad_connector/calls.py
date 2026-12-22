@@ -43,12 +43,14 @@ Handler = Callable[[CallContext, Any], Awaitable[dict]]
 async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
     if drawing_run.is_drawing_change(wanted):
         return (await drawing_run.preview(context.instance, wanted)).as_result()
-    return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
+    with context.instance.archicad.changing(context.remaining):
+        return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
 
 
 async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
     run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
-    return await run.apply(context.instance, wanted, context.remaining)
+    with context.instance.archicad.changing(context.remaining):
+        return await run.apply(context.instance, wanted, context.remaining)
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {

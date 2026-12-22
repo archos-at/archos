@@ -151,6 +151,7 @@ def test_syncs_say_busy_while_a_call_runs(office):
     call = office.workspace.place("publish", {"fileName": "x.ifc", "translator": None})
     first = office.workspace.wait_for(lambda request: request.busy)
     assert first.request.wait_seconds == 0
+    wait_until(lambda: not office.archicad.no_dialog.is_set())
     office.archicad.close_dialog()
     assert call.done.wait(30)
     office.workspace.wait_for(lambda request: not request.busy)

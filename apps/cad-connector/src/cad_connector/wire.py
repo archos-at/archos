@@ -82,6 +82,7 @@ class InstanceReport(Wire):
     warning: str | None
     model_revision: str | None
     selection: Selection | None
+    waiting: bool
 
 
 class Problem(Wire):

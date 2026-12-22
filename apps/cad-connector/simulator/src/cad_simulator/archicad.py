@@ -11,6 +11,7 @@ FIRST_VERSION, LAST_VERSION = 25, 30
 FLOOR_PLAN = "D5D16DD4-093F-4674-895D-410D634D8C7E"
 MODEL_3D = "F6A45617-C97C-44C8-9B98-25DBF98C35F3"
 BAD_PARAMETERS, BAD_ELEMENT = -2130313215, -2130313114
+PLACE_FIELDS = ("begCoordinate", "endCoordinate", "zCoordinate", "centerOffset", "stampPosition", "polygonOutline")
 
 
 class CommandError(Exception):
@@ -63,6 +64,10 @@ class Archicad:
     selection: tuple[str, ...] = ()
     highlight: Highlight = field(default_factory=Highlight)
     window: str = "3DModel"
+    active_story: int = 0
+    keeps_its_window: bool = False
+    question_open: bool = False
+    questions_asked: int = 0
     undo_steps: list[UndoStep] = field(default_factory=list)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     zoomed_to: tuple[str, ...] = ()
@@ -130,9 +135,34 @@ class Archicad:
     def open_dialog(self) -> None:
         self.no_dialog.clear()
 
-    def close_dialog(self) -> None:
+    def ask_about_hidden_stories(self, before: dict[str, Element]) -> None:
+        """Elements put on a story the floor plan does not show: [Undo] [Continue], and no answer until then."""
+        hidden = (one for one in self.elements.values() if one.story != self.active_story)
+        if self.window != "FloorPlan" or all(_place(one) == _place(before.get(one.guid)) for one in hidden):
+            return
+        self.open_dialog()
+        self.question_open, self.questions_asked = True, self.questions_asked + 1
+        self.no_dialog.wait()
+        if self.question_open:
+            self.elements, self.question_open = before, False
+            self.undo_steps = [one for one in self.undo_steps if one.before is not before]
+
+    def person_continues(self) -> None:
+        self.question_open = False
         self.no_dialog.set()
+
+    def person_takes_back(self) -> None:
+        self.no_dialog.set()
+
+    def close_dialog(self) -> None:
+        self.person_continues()
 
     def quit(self) -> None:
         self.running = False
         self.no_dialog.set()
+
+
+def _place(element: Element | None) -> tuple | None:
+    if element is None:
+        return None
+    return element.story, *(element.details.get(name) for name in PLACE_FIELDS)

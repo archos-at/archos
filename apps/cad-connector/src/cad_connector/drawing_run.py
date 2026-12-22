@@ -11,8 +11,9 @@ from cad_connector.command_reads import reviewed_schema
 from cad_connector.drawing_dimensions import PlacedDimensions, RewrittenDimensions
 from cad_connector.drawing_labels import PlacedLabels, RewrittenLabels
 from cad_connector.drawing_layouts import RenamedLayouts
-from cad_connector.drawing_parts import DrawingChange, Measured, Sent
+from cad_connector.drawing_parts import DrawingChange, Measured, Sent, StoryCall
 from cad_connector.instances import Instance
+from cad_connector.visible_story import StoryView, story_view
 from cad_connector.wire import ApplyInput, CallFailed, ChangeInput, ChangeRow
 
 log = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ MIXED = (
     "Prepare the changes of the model and each kind of drawing change on their own."
 )
 NOT_TRIED = "Too little time was left, so this was not tried."
+NO_FLOOR_PLAN = "Archicad did not open the floor plan, where this is drawn. Open it, then try again."
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,13 @@ async def preview(instance: Instance, wanted: ChangeInput) -> Preview:
     command_policy().allowed(command, ("change",), instance.version)
     await reviewed_schema(instance, command)
     change = await CHANGES[command].plan(instance, wanted.steps)
-    read = [instance.project_key, command, change.calls, _dumped(change.rows), _plain(change.seen)]
+    read = [
+        instance.project_key,
+        command,
+        [vars(one) for one in change.calls],
+        _dumped(change.rows),
+        _plain(change.seen),
+    ]
     return Preview(change, sha256(canonical(read).encode()).hexdigest())
 
 
@@ -64,25 +72,33 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
     change = prepared.change
     if change.calls and remaining() < SPARE_SECONDS:
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
-    sent = await _send_all(instance, change, remaining)
-    if sent:
-        instance.changed()
-    return _result(change, await _measured(instance, change, sent))
+    async with story_view(instance) as view:
+        sent = await _send_all(view, change, remaining)
+        if sent:
+            instance.changed()
+        result = _result(change, await _measured(instance, change, sent))
+        view.may_stay = len(change.calls) == 1
+    return result
 
 
-async def _send_all(instance: Instance, change: DrawingChange, remaining: Remaining) -> list[Sent]:
+async def _send_all(view: StoryView, change: DrawingChange, remaining: Remaining) -> list[Sent]:
     sent: list[Sent] = []
-    for params in change.calls:
+    for call in change.calls:
         if sent and remaining() < SPARE_SECONDS:
             sent.append(Sent(None, NOT_TRIED))
             continue
-        sent.append(await _send(instance, change, params, remaining))
+        if call.story is not None:
+            await view.show(call.story)
+        if change.needs_floor_plan and view.is_elsewhere:
+            sent.append(Sent(None, NO_FLOOR_PLAN))
+        else:
+            sent.append(await _send(view.instance, change, call, remaining))
     return sent
 
 
-async def _send(instance: Instance, change: DrawingChange, params: dict, remaining: Remaining) -> Sent:
+async def _send(instance: Instance, change: DrawingChange, call: StoryCall, remaining: Remaining) -> Sent:
     try:
-        answer = await instance.archicad.send(change.command, params, None, remaining())
+        answer = await instance.archicad.send(change.command, call.params, None, remaining())
     except NoAnswer as error:
         raise CallFailed("timeout", OUTCOME_UNKNOWN, "unknown") from error
     except ConnectionLost as error:
@@ -114,7 +130,7 @@ def _result(change: DrawingChange, measured: Measured | None) -> dict:
         "changes": _dumped(found.rows),
         "verified": len(found.rows) - unverified,
         "unverified": unverified,
-        "undoName": (change.undo_step or "") if change.calls else "",
+        "undoName": (change.undo_step or "") if len(change.calls) == 1 else "",
         "rehearsed": False,
         "missed": [one.as_result() for one in found.missed],
         "alsoChanged": _dumped(found.also_changed),

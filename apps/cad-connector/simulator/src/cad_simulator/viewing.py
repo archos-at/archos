@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from cad_simulator.archicad import BAD_PARAMETERS, FLOOR_PLAN, MODEL_3D, Archicad, CommandError, Highlight
-from cad_simulator.building import Element
+from cad_simulator.building import STORIES, Element
 from cad_simulator.ifc_export import building_ifc
 from cad_simulator.picture import facade_base64, facade_png
 from cad_simulator.reading import element_ids, given_guids
@@ -13,6 +13,7 @@ WINDOW_SIZE = (1600, 1000)
 TRANSLATORS = ("Allgemeiner Austausch", "Reference View IFC4")
 SUCCESS = {"success": True}
 
+WINDOWS = {"FloorPlan": FLOOR_PLAN, "3DModel": MODEL_3D, "Section": "5E3C1A70-51D2-4C8B-9C55-0A7B9F0D2E11"}
 REFUSED_COMMAND = -2130312312
 
 
@@ -66,8 +67,20 @@ def zoom(archicad: Archicad, given: dict) -> dict:
 
 
 def current_window(archicad: Archicad, given: dict) -> dict:
-    database = MODEL_3D if archicad.window == "3DModel" else FLOOR_PLAN
-    return {"currentWindowType": archicad.window, "databaseId": {"guid": database}}
+    return {"currentWindowType": archicad.window, "databaseId": {"guid": WINDOWS.get(archicad.window, FLOOR_PLAN)}}
+
+
+def change_window(archicad: Archicad, given: dict) -> dict:
+    window, story = given.get("windowType"), given.get("storyIndex")
+    if archicad.keeps_its_window or window not in WINDOWS:
+        return _failure("Failed to change the window!")
+    if given.get("databaseId", {"guid": WINDOWS[window]})["guid"].upper() != WINDOWS[window]:
+        return _failure("databaseId does not belong to the requested windowType.")
+    if story is not None and (window != "FloorPlan" or story not in [one.index for one in STORIES]):
+        return _failure("storyIndex is out of range; see GetStories for the valid story indices.")
+    archicad.window = window
+    archicad.active_story = archicad.active_story if story is None else story
+    return SUCCESS
 
 
 def save_window(archicad: Archicad, given: dict) -> dict:

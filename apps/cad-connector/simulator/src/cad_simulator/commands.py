@@ -9,6 +9,7 @@ TAPIR: dict[str, Handler] = {
     **BATCHABLE,
     "CaptureElementState": viewing.capture_state,
     "ChangeSelectionOfElements": viewing.change_selection,
+    "ChangeWindow": viewing.change_window,
     "CreateAssociativeDimensions": drawing.create_dimensions,
     "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
@@ -109,15 +110,23 @@ def _run(archicad: Archicad, name: str, handler: Handler, given: dict) -> dict:
     archicad.commands_run.append(name)
     plan = archicad.interruption
     if plan is None or plan.command != name or given.get("dryRun"):
-        return handler(archicad, given)
+        return _handled(archicad, handler, given)
     archicad.interruption = None
-    response = handler(archicad, given) if plan.after_running else None
+    response = _handled(archicad, handler, given) if plan.after_running else None
     if plan.kind == "quit":
         archicad.quit()
         raise ArchicadQuit(name)
     archicad.open_dialog()
     archicad.no_dialog.wait()
-    return response or handler(archicad, given)
+    return response or _handled(archicad, handler, given)
+
+
+def _handled(archicad: Archicad, handler: Handler, given: dict) -> dict:
+    before = archicad.elements
+    response = handler(archicad, given)
+    if handler is not execute_commands:
+        archicad.ask_about_hidden_stories(before)
+    return response
 
 
 def _refused(code: int, message: str) -> dict:
