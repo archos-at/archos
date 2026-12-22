@@ -1,5 +1,7 @@
 import 'server-only'
 import { findDocumentInOrg } from '../documents/repository/lookup'
+import { documentShelf } from '../documents/shelf'
+import { publishShelfChanged } from '../documents/shelf-live'
 import { linkChosenRevision } from '../documents/revision-service'
 import { internalRead } from '../documents/visibility'
 import type { JobAttempt, ReadingSettledPayload } from '../jobs-queue/types'
@@ -14,6 +16,7 @@ export async function runReadingSettled(organizationId: string, payload: Reading
   const row = await findDocumentInOrg(payload.documentId, organizationId, internalRead('ingest'))
   if (!row || row.status !== 'completed') return
   await projectReadings(organizationId, [{ documentId: told.id, metadata: metadataOfLearned(told), superseded: supersededOf(told) }])
+  publishShelfChanged(organizationId, documentShelf(row))
   await storePageMapOf(organizationId, told)
   await storePermitRecordOf(organizationId, told)
   await linkChosenRevision(organizationId, row, attempt)

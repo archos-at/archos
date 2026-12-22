@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./client', () => ({ files: { states: vi.fn() } }))
 vi.mock('../documents/repository/lookup', () => ({ findDocumentInOrg: vi.fn() }))
+vi.mock('../documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('../documents/revision-service', () => ({ linkChosenRevision: vi.fn().mockResolvedValue(false) }))
 vi.mock('../search/facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
 vi.mock('../jobs-queue/enqueue', () => ({ enqueueJobIfAbsent: vi.fn().mockResolvedValue(true) }))
@@ -16,6 +17,7 @@ vi.mock('./learned-records', () => ({
 
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { findDocumentInOrg } from '../documents/repository/lookup'
+import { publishShelfChanged } from '../documents/shelf-live'
 import { linkChosenRevision } from '../documents/revision-service'
 import { enqueueJobIfAbsent } from '../jobs-queue/enqueue'
 import { clearDeadJob } from '../jobs-queue/repository'
@@ -70,6 +72,16 @@ describe('reading_settled', () => {
     expect(linkChosenRevision).toHaveBeenCalledWith('org_1', row, ATTEMPT)
   })
 
+  it('tells the open pages of the shelf once what the file says is stored, and not before', async () => {
+    vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', searchable())])
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-1', status: 'completed', scope: 'project', projectId: 'proj-1' }))
+
+    await runReadingSettled('org_1', { documentId: 'doc-1' }, ATTEMPT)
+
+    expect(publishShelfChanged).toHaveBeenCalledExactlyOnceWith('org_1', { kind: 'project', projectId: 'proj-1' })
+    expect(vi.mocked(projectReadings).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(publishShelfChanged).mock.invocationCallOrder[0])
+  })
+
   it('fails the attempt when a store fails, so the job is tried again', async () => {
     vi.mocked(files.states).mockResolvedValue([filesDocument('doc-1', searchable())])
     vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-1', status: 'completed' }))
@@ -88,6 +100,7 @@ describe('reading_settled', () => {
     await runReadingSettled('org_1', { documentId: 'doc-1' }, ATTEMPT)
 
     expect(projectReadings).not.toHaveBeenCalled()
+    expect(publishShelfChanged).not.toHaveBeenCalled()
     expect(storePageMapOf).not.toHaveBeenCalled()
   })
 })
