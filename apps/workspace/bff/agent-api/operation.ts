@@ -77,6 +77,8 @@ export interface AgentOperation {
 export interface PreparedWrite {
   readonly operation: string
   readonly input: OperationInput
+  /** What the person is asked, in a sentence of theirs; without it the operation's own summary. */
+  readonly summary?: string
 }
 
 export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }

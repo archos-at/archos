@@ -47,7 +47,7 @@ export const cadOperations = [
     readOnly: true,
     preparesWrite: (answer, input) =>
       isRecord(answer) && typeof answer.id === 'string' && Array.isArray(answer.changes) && answer.changes.length > 0
-        ? { operation: 'cad-change-apply', input: { params: { id: input.params?.id ?? '', changeId: answer.id } } }
+        ? { operation: 'cad-change-apply', input: { params: { id: input.params?.id ?? '', changeId: answer.id } }, summary: typeof answer.title === 'string' ? answer.title : undefined }
         : null,
     load: () => import('@/app/api/projects/[id]/cad/changes/route'),
   },
