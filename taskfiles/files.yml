@@ -118,10 +118,10 @@ tasks:
     deps: [files:toolchain]
     dir: '{{.FILE_SERVICE}}'
     env:
-      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
-      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
-      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
-      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:27334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:27379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:27432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:27833"}}'
     cmds:
       - cargo test --locked -p service --test 'flow*' {{.CLI_ARGS}}
       - cargo test --locked -p service --lib against_stores {{.CLI_ARGS}}
@@ -131,10 +131,10 @@ tasks:
     deps: [files:toolchain]
     dir: '{{.FILE_SERVICE}}'
     env:
-      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
-      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
-      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
-      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:27334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:27379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:27432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:27833"}}'
     cmds:
       - service/tests/contract.sh {{.CLI_ARGS}}
 

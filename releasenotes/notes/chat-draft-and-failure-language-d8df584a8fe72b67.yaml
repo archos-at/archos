@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    A new chat keeps what you type while it is still opening. When an answer
+    fails, the message says so in the language of your question instead of
+    always in German.

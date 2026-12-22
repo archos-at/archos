@@ -1,10 +1,12 @@
-// @disk-inputs: server.js, bff/turns/turn-headers.js
+// @disk-inputs: server.js, bff/turns/turn-headers.js, tests/fixtures/request_context.json
 /**
  * @vitest-environment node
  */
 import fixtureData from '../tests/fixtures/request_context.json'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
 import { callsTo, parseSourceText, ts } from '@/test-utils/source-ast'
 import { buildRequestContextEnvelopeHeaders as commonJsEnvelopeHeaders, socketTurnHeaders, turnContextHeaders } from './turns/turn-headers.js'
 
@@ -49,16 +51,23 @@ interface RequestContextFixture {
 
 const fixture: RequestContextFixture = fixtureData as RequestContextFixture
 
+it('the fixture’s encoded copies are what its inputs encode to: edit an input, never a header or a signature', () => {
+  const derived = {
+    ...fixture,
+    cases: fixture.cases.map((testCase) => ({ ...testCase, headers: buildRequestContextHeaders(testCase.input) })),
+    envelopeCases: fixture.envelopeCases.map((testCase) => ({
+      ...testCase,
+      envelopeJson: JSON.stringify(buildRequestContextEnvelopePayload(testCase.input)),
+      ...buildRequestContextEnvelope(testCase.input, testCase.secret),
+    })),
+  }
+  expectGenerated(join(process.cwd(), 'tests/fixtures/request_context.json'), `${JSON.stringify(derived, null, 2)}\n`)
+})
+
 describe('buildRequestContextHeaders — cross-language contract fixture', () => {
   it('the fixture actually has cases (guards against a silently-empty/misresolved fixture path)', () => {
     expect(fixture.cases.length).toBeGreaterThanOrEqual(2)
   })
-
-  for (const testCase of fixture.cases) {
-    it(`matches the wire contract: ${testCase.name}`, () => {
-      expect(buildRequestContextHeaders(testCase.input)).toEqual(testCase.headers)
-    })
-  }
 })
 
 describe('buildRequestContextHeaders — omission rules', () => {
@@ -211,19 +220,6 @@ describe('buildRequestContextEnvelope — cross-language contract fixture', () =
   it('the fixture actually has envelope cases', () => {
     expect(fixture.envelopeCases.length).toBeGreaterThanOrEqual(2)
   })
-
-  for (const testCase of fixture.envelopeCases) {
-    it(`matches the signed wire contract: ${testCase.name}`, () => {
-      const envelope = buildRequestContextEnvelope(testCase.input, testCase.secret)
-      expect(envelope.header).toBe(testCase.header)
-      expect(envelope.signature).toBe(testCase.signature)
-    })
-
-    it(`the envelope payload JSON matches the fixture's documented envelopeJson: ${testCase.name}`, () => {
-      const json = JSON.stringify(buildRequestContextEnvelopePayload(testCase.input))
-      expect(json).toBe(testCase.envelopeJson)
-    })
-  }
 })
 
 describe('buildRequestContextEnvelope — omission rules', () => {

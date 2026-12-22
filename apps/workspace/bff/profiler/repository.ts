@@ -84,7 +84,7 @@ async function selectConversations(conditions: SQL[], limit: number) {
         titleWithheld: sql<boolean>`bool_or(${RESTRICTED_USE})`,
         turnCount: sql<number>`count(*)::int`,
         totalDurationMsRaw: sql<string>`coalesce(sum(${agentProfilerSpans.durationMs}), 0)::bigint`,
-        lastActiveAt: sql<string>`max(${agentProfilerSpans.startedAt})`,
+        lastActiveAt: sql`max(${agentProfilerSpans.startedAt})`.mapWith(agentProfilerSpans.startedAt),
       })
       .from(agentProfilerSpans)
       .leftJoin(conversations, eq(conversations.id, agentProfilerSpans.conversationId))
@@ -100,7 +100,7 @@ async function selectConversations(conditions: SQL[], limit: number) {
     titleWithheld: row.titleWithheld === true,
     turnCount: Number(row.turnCount),
     totalDurationMs: Number(row.totalDurationMsRaw),
-    lastActiveAt: new Date(row.lastActiveAt),
+    lastActiveAt: row.lastActiveAt,
   }))
 }
 

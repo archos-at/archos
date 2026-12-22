@@ -1,8 +1,9 @@
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useChatStore } from '@/features/chat/store'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_MENTION_ID } from '@/lib/mentions/types'
 
-const ME = 'default-user'
+const ME = NO_SIGN_IN_USER_ID
 const ANNA = 'user_anna'
 const TOBIAS = 'user_tobias'
 

@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0214. ORDER: roll the frontend back first; the newer build writes
 -- override approvals and reads `approval` and `second_review`.
 --

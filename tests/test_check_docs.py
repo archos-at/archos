@@ -38,6 +38,11 @@ def test_a_page_and_a_guide_have_a_size(docs):
     assert docs.check_budget("apps/files/README.md", docs.PAGE_BYTES + 1)
 
 
+def test_a_list_of_gotchas_is_refused(docs):
+    assert docs.check_workarounds("skills/x.md", "# X\n\n## Known gotchas\n")
+    assert not docs.check_workarounds("skills/x.md", "# X\n\nA gotcha in a sentence.\n")
+
+
 def test_a_link_and_a_path_must_name_something(docs):
     paths = docs.with_directories({"docs/deployment/rollback.md", "apps/workspace/bff/authz/decide.ts"})
     assert docs.check_links("docs/README.md", "[x](deployment/rollback.md#a) [y](https://a.b)", paths) == []

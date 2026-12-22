@@ -56,6 +56,7 @@ backend:
   - 'tests/**'
   - 'configs/**'
   - 'scripts/**'
+  - 'conftest.py'
   - 'pyproject.toml'
   - 'uv.lock'
   - 'Taskfile.yml'
@@ -85,15 +86,18 @@ backend:
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
   - '.github/filters.yml'
+  - '.github/workflows/security.yml'
   - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
   - 'apps/files/passages/src/lib.rs'
   - 'apps/files/service/src/config.rs'
   - 'apps/files/service/src/observe/meters.rs'
+  - 'apps/files/service/src/outside/index.rs'
   - 'apps/website/package.json'
   - 'apps/website/public/favicon.svg'
   - 'apps/website/public/media/share-card.png'
   - 'apps/website/src/styles/brand/identity.json'
+  - 'apps/workspace/.gitignore'
   - 'apps/workspace/README.md'
   - 'apps/workspace/app/api/internal/internal-routes.json'
   - 'apps/workspace/app/api/internal/usage/route.ts'
@@ -139,8 +143,10 @@ backend:
   - 'apps/workspace/i18n/dictionaries/en/chat.ts'
   - 'apps/workspace/i18n/dictionaries/index.ts'
   - 'apps/workspace/i18n/index.ts'
+  - 'apps/workspace/next.config.ts'
   - 'apps/workspace/package.json'
   - 'apps/workspace/public/sw.js'
+  - 'apps/workspace/scripts/check-install.mjs'
   - 'apps/workspace/scripts/legacy-env-names.cjs'
   - 'apps/workspace/shared/brand/identity.json'
   - 'apps/workspace/shared/cards/generated.ts'
@@ -209,6 +215,7 @@ backend:
   - 'deploy/posthog/alerts/platform-health.sql'
   - 'deploy/posthog/support/copy.de.json'
   - 'deploy/posthog/website/copy.de.json'
+  - 'deploy/pulumi/scripts/resolve-image-refs.sh'
   - 'deploy/pulumi/src/app/config.ts'
   - 'deploy/pulumi/src/app/files.ts'
   - 'deploy/pulumi/src/app/public-source-fetcher.ts'
@@ -341,6 +348,8 @@ site:
   # The brand rules the website's `bun run check` and `task website:verify` run.
   - 'ci/checks/check_brand_rules.mjs'
   - 'ci/checks/check_brand_rules.test.mjs'
+  - 'scripts/chromium.mjs'
+  - 'scripts/chromium.test.mjs'
   - 'apps/workspace/app/icon.svg'
   # The app's inline copy of the mark's path, held by the same --check.
   - 'apps/workspace/bff/brand.ts'
@@ -457,6 +466,8 @@ runner_e2e:
 migrations:
   - 'apps/workspace/migrations/**'
   - 'scripts/rls-test-db.sh'
+  - 'Taskfile.yml'
+  - 'taskfiles/workspace.yml'
 # The agent-skill lockfile check (`task agents:audit` in Repo checks): the
 # skills, apm's manifest and lockfile, and the pin of apm itself. Nothing else
 # can make apm.lock.yaml stale, and the check fetches every pinned skill

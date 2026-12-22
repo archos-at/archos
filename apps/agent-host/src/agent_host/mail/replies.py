@@ -9,7 +9,7 @@ from . import limits
 
 LANGUAGES = ("de", "en")
 
-_LINE_BREAKS = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85  ]")
+_LINE_BREAKS = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
 _HORIZONTAL_SPACE = r"[^\S\n]"
 _BLANK_RUN = re.compile(r"\n{3,}")
 _QUOTE_MARKER = re.compile(r"^(?:> ?)+", re.MULTILINE)

@@ -5,8 +5,7 @@
  * the restricted runtime role, driven through the route handlers a browser
  * reaches:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/guest-review/guest-api.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/guest-review/guest-api.integration.spec.ts
  *
  * What it proves:
  *   - inviting someone keeps only the hash of the link and adds them to the open round;

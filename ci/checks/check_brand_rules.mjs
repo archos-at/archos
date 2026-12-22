@@ -128,6 +128,9 @@ export function cssFindings(css, defined) {
   const code = css.replace(/\/\*[\s\S]*?\*\//g, '')
   for (const m of code.matchAll(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)) out.push(`colour literal "${m[0]}": use a colour token`)
   for (const m of code.matchAll(/box-shadow\s*:(?!\s*(?:var\(--focus-ring\)|none\b))[^;}]+/g)) out.push(`"${m[0].trim()}": the website has no shadows; the focus ring is the only one`)
+  if (/\banimation-timeline\s*:/.test(code)) {
+    out.push('"animation-timeline": the build folds it into the `animation` shorthand, which browsers drop. Set an attribute from a scroll listener and transition on it, as BaseLayout.astro does for the header line')
+  }
   const app = code.match(APP_ONLY)
   if (app) out.push(`"${app[0]})": an app-only token on the website (tokens.json scope "app")`)
   for (const m of code.matchAll(/var\(--((?:radius|shadow|space|duration|ease|stroke|text|font)-[a-z0-9-]+)\)/g)) {

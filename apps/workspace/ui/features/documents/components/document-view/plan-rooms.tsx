@@ -340,7 +340,7 @@ function SelectedRoom({
               if (drag?.pointerId === null) hold(null)
             }}
             className={cn(
-              'group/corner pointer-events-auto absolute z-30 flex size-5 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full outline-none pointer-coarse:size-11',
+              'group/corner pointer-events-auto absolute z-30 flex size-5 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full pointer-coarse:size-11',
               drag?.index === corner ? 'cursor-grabbing' : 'cursor-grab'
             )}
             style={at(x, y)}

@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { z } from 'zod'
 import { uploadScreeningPolicySchema, type UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import {
@@ -74,7 +75,7 @@ export async function listQuarantineQueue(signal?: AbortSignal): Promise<Quarant
 const ReleaseSchema = z.object({ status: z.string() })
 
 export async function releaseQuarantinedDocument(documentId: string): Promise<{ status: string }> {
-  const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/quarantine/release`, {
+  const response = await changeDocuments(`/api/documents/${encodeURIComponent(documentId)}/quarantine/release`, {
     method: 'POST',
   })
   if (!response.ok) throw await requestError(response, 'Failed to release the document')

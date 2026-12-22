@@ -70,7 +70,11 @@ describe('audit schema coverage', () => {
     const orphans = Object.keys(REGISTRY).filter(
       (action) => !onTheWire.has(action) && !retired.has(action) && !awaiting.has(action),
     )
-    expect(orphans).toEqual([])
+    expect(
+      orphans,
+      'Nothing emits these audit actions. Record each where it happens, or, until the branch that emits it lands, ' +
+        'list it in AWAITING_EMITTER_AUDIT_ACTIONS (empty again before the merge).',
+    ).toEqual([])
   })
 
   it('writes no retired action: those stay registered for history only', () => {

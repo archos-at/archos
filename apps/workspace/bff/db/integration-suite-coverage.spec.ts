@@ -4,7 +4,7 @@
  *
  * Every Postgres integration spec runs somewhere. A spec that reads
  * `TEST_DATABASE_URL` skips itself everywhere except under `task db:test:rls`,
- * which runs the suites `scripts/rls-test-db-suites.txt` names, step by step.
+ * which runs the suites `scripts/rls-test-db-suites.txt` marks `run`.
  * A spec missing from that list is green in every gate and proves nothing.
  */
 
@@ -20,6 +20,7 @@ const REPO = join(UI, '..', '..')
 const SUITES = join(REPO, 'scripts', 'rls-test-db-suites.txt')
 const TASKFILES = join(REPO, 'taskfiles')
 const DATABASE_URL = 'TEST_DATABASE_URL'
+const RUN = 'run'
 const NOT_YET_RUN = 'not-yet-run'
 const SPEC = /\.spec\.[cm]?[jt]sx?$/
 
@@ -31,6 +32,7 @@ function suites(): Suite[] {
     .filter((line) => line.trim())
     .map((line) => {
       const [step, path, ...rest] = line.trim().split(/\s+/)
+      expect([RUN, NOT_YET_RUN], line).toContain(step)
       expect(rest, `one step and one path per line: ${line}`).toEqual([])
       return { step, path }
     })
@@ -78,14 +80,14 @@ function specsNeedingPostgres(): string[] {
 
 describe('the Postgres integration suite', () => {
   const listed = suites()
-  const run = new Set(listed.filter((suite) => suite.step !== NOT_YET_RUN).map((suite) => suite.path))
+  const run = new Set(listed.filter((suite) => suite.step === RUN).map((suite) => suite.path))
   const notYetRun = listed.filter((suite) => suite.step === NOT_YET_RUN).map((suite) => suite.path)
   const byATask = specsRunByATask()
   const needingPostgres = specsNeedingPostgres()
 
   it('runs every spec that needs Postgres', () => {
     const missing = needingPostgres.filter((path) => !run.has(path) && !notYetRun.includes(path) && !byATask.has(path))
-    expect(missing, 'Add these to scripts/rls-test-db-suites.txt (or a task running rls-test-db with --only), or nothing ever runs them').toEqual([])
+    expect(missing, 'Add these as `run <path>` to scripts/rls-test-db-suites.txt (or a task running rls-test-db with --only), or nothing ever runs them').toEqual([])
   })
 
   it('keeps the exemptions honest', () => {

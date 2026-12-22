@@ -2,11 +2,8 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
-
-fakeredis = pytest.importorskip("fakeredis")
-
 import fakeredis.aioredis as fa  # noqa: E402
+import pytest
 from fakeredis import FakeServer  # noqa: E402
 
 from agent_host.conversation_bus import CANCEL  # noqa: E402

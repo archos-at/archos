@@ -36,7 +36,7 @@
 
 - name: ci:full
   color: "0e8a16"
-  description: "Run the full CI suite on this pull request, not only the light check (ci/ci_depth.py)"
+  description: "Also build the images and run the engine tests on this pull request (ci/ci_depth.py)"
 
 - name: infra:destroys-state
   color: "b60205"

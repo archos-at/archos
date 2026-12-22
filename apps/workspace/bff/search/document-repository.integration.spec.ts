@@ -9,8 +9,7 @@
  * same set. A mocked drizzle handle cannot disagree with the fixture that
  * mocked it; this can.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/search/document-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/search/document-repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */

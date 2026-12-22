@@ -4,8 +4,7 @@
  * Permitting memory's rows, against a REAL
  * Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/permits/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/permits/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - a document has one record: storing again replaces it and its

@@ -17,10 +17,6 @@ from agent.common.wire_steps import StatusStep
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import learned_revisions
 from agent.knowledge.inventory import allocate_inventory_detailed
-from agent.knowledge.inventory import get_inventory_drops
-from agent.knowledge.inventory import get_norm_families
-from agent.knowledge.inventory import set_inventory_drops
-from agent.knowledge.inventory import set_norm_families
 from agent.knowledge.inventory import stamp_document
 from agent.knowledge.scoping import ScopedCollection
 from agent.turn.admission import spanned
@@ -108,35 +104,26 @@ async def _stamped_rows(collections: Iterable[ScopedCollection], fetch_one: Fetc
     ]
 
 
-def _cap_for_prompt(aggregated: list, max_documents: int | None = None) -> list:
-    set_norm_families(_base_families(aggregated))
+@dataclass(frozen=True)
+class ListedDocuments:
+    available: list
+    families: tuple
+    drops: dict[Shelf | None, int]
+    every_row: tuple
 
+
+async def list_documents(
+    scope: Iterable[ScopedCollection], fetch_one: FetchOne, max_documents: int | None = None
+) -> ListedDocuments:
+    scope = list(scope)
+    rows = await _stamped_rows(scope, fetch_one)
     limit = available_documents_limit() if max_documents is None else max_documents
-    before = len(aggregated)
-    kept, dropped = allocate_inventory_detailed(aggregated, limit)
-    set_inventory_drops(dropped)
-    if limit and limit > 0 and before > len(kept):
-        logger.info("Capping available_documents from %d to %d (AVAILABLE_DOCUMENTS_MAX)", before, len(kept))
-    return kept
-
-
-async def aggregate_documents_across_collections(
-    collections: Iterable[ScopedCollection],
-    fetch_one: FetchOne,
-    max_documents: int | None = None,
-) -> list:
-    return _cap_for_prompt(await _stamped_rows(collections, fetch_one), max_documents)
-
-
-async def load_available_documents(scope: list[ScopedCollection], fetch_one: FetchOne) -> tuple[list | None, list]:
-    every_row = await _stamped_rows(scope, fetch_one)
-    aggregated = _cap_for_prompt(list(every_row))
-    names = [entry.collection for entry in scope]
-    if not aggregated:
-        logger.info("No document summaries in DB for collections %s", names)
-        return None, every_row
-    logger.info("Loaded %d document summaries across collections %s", len(aggregated), names)
-    return aggregated, every_row
+    kept, dropped = allocate_inventory_detailed(rows, limit)
+    if limit and limit > 0 and len(rows) > len(kept):
+        logger.info("Capping available_documents from %d to %d (AVAILABLE_DOCUMENTS_MAX)", len(rows), len(kept))
+    logger.info("Loaded %d document summaries across collections %s", len(kept), [entry.collection for entry in scope])
+    drops = {shelf: count for shelf, count in dropped.items() if count}
+    return ListedDocuments(kept, tuple(_base_families(rows)), drops, tuple(rows))
 
 
 async def await_ingest_settling(
@@ -195,6 +182,20 @@ class Inventory:
     still_reading: list[str] | None = None
 
 
+def _inventory(
+    listed: ListedDocuments, in_flight: list[str], pending: dict[str, list[str]], still_reading: list[str] | None
+) -> Inventory:
+    return Inventory(
+        available_documents=listed.available or None,
+        in_flight_documents=in_flight or None,
+        norm_families=listed.families,
+        inventory_drops=listed.drops,
+        pending=pending,
+        all_documents=listed.every_row,
+        still_reading=still_reading,
+    )
+
+
 async def load_inventory(
     scope: list[ScopedCollection],
     *,
@@ -207,8 +208,8 @@ async def load_inventory(
     read_findable = read_findable or learned_revisions.findable_files
     names = [entry.collection for entry in scope]
     try:
-        (documents, families, drops, every_row), pending, findable = await asyncio.gather(
-            spanned("setup.available_documents", _documents_and_families(scope, fetch_one)),
+        listed, pending, findable = await asyncio.gather(
+            spanned("setup.available_documents", list_documents(scope, fetch_one)),
             spanned("setup.ingest_status", asyncio.to_thread(read_in_flight, names)),
             asyncio.to_thread(_guarded_read, read_findable, names),
         )
@@ -217,7 +218,7 @@ async def load_inventory(
         return Inventory(None, None)
     held = held_uploads(scope, pending)
     still_reading = in_flight_names(findable) or None
-    return Inventory(documents, in_flight_names(pending) or None, families, drops, held, every_row, still_reading)
+    return _inventory(listed, in_flight_names(pending), held, still_reading)
 
 
 def _guarded_read(read: ReadInFlight, names: list[str]) -> dict[str, list[str]]:
@@ -273,18 +274,11 @@ async def _hold(
     settled = await await_ingest_settling(list(pending), pending, read=read_in_flight, timeout_seconds=timeout_seconds)
     if settled == pending:
         return inventory
-    (documents, families, drops, every_row), findable = await asyncio.gather(
-        _documents_and_families(scope, fetch_one),
+    listed, findable = await asyncio.gather(
+        list_documents(scope, fetch_one),
         asyncio.to_thread(_guarded_read, read_findable, [entry.collection for entry in scope]),
     )
     finished = set(in_flight_names(pending)) - set(in_flight_names(settled))
     in_flight = [name for name in inventory.in_flight_documents or [] if name not in finished]
     still_reading = in_flight_names(findable) or None
-    return Inventory(documents, in_flight or None, families, drops, settled, every_row, still_reading)
-
-
-async def _documents_and_families(
-    scope: list[ScopedCollection], fetch_one: FetchOne
-) -> tuple[list | None, tuple, dict, tuple]:
-    documents, every_row = await load_available_documents(scope, fetch_one)
-    return documents, tuple(get_norm_families()), dict(get_inventory_drops()), tuple(every_row)
+    return _inventory(listed, in_flight, settled, still_reading)

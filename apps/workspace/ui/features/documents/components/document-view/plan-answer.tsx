@@ -186,7 +186,7 @@ export function AnswerPlacesLayer({
               title={t('markdown.placeLetter', { letter: place.letter })}
               onClick={() => pointAnswerPlace(answer.messageId, place.letter, 'plan')}
               className={cn(
-                'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-semibold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
+                'border-paper-ink pointer-events-auto absolute z-30 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-[11px] font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:size-11',
                 lit ? 'bg-paper-ink text-paper-ink-foreground' : 'text-paper-ink bg-paper-ink-foreground'
               )}
               style={spot && end ? ledAt(px, py, spot) : at(px, py)}

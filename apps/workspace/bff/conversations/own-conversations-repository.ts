@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
 import { deletionQueue } from '@/lib/db/schema/deletion-queue'
+import { atInstant } from '@/lib/db/predicates'
 import { CONVERSATION_ERASURE_RETRY_DELAY_MS } from './repository'
 
 export type ConversationSide = { projectId: string | null }
@@ -88,7 +89,7 @@ export async function listMarkedOwnConversationIds(
       and(
         eq(conversations.organizationId, organizationId),
         eq(conversations.createdBy, userId),
-        eq(conversations.deletedAt, markedAt),
+        atInstant(conversations.deletedAt, markedAt),
         options.after ? sql`${conversations.id} > ${options.after}` : undefined,
       ),
     )

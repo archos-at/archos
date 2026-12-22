@@ -205,7 +205,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({
           className={cn(
             'card-caption text-foreground inline-flex min-h-8 items-center gap-1 self-start font-medium pointer-coarse:min-h-11',
             'after:absolute after:inset-0 after:rounded-[inherit] after:content-[""]',
-            'rounded-control outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring',
+            'rounded-control focus-visible:after:ring-2 focus-visible:after:ring-ring',
           )}
         >
           {t('cards.revisionCompare.openCompare')}

@@ -48,6 +48,7 @@ export function FittedName({
       {fitted ? (
         <>
           <span className="sr-only">{text}</span>
+          <span data-whole-name={text} className="invisible block h-0 overflow-hidden whitespace-pre before:content-[attr(data-whole-name)]" />
           {fitted.lines.map((line, index) => (
             <span key={index} aria-hidden className="block overflow-hidden whitespace-pre">
               {line}

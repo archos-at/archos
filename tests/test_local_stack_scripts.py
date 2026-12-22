@@ -165,3 +165,37 @@ def test_a_minted_session_is_one_authkit_reads_as_a_user_access_token(tmp_path):
     assert isinstance(payload["sid"], str)
     assert isinstance(payload["auth_time"], int)
     assert "sub_type" not in payload
+
+
+def test_previews_drops_a_dev_build_of_another_commit_and_keeps_its_own(tmp_path):
+    ui = tmp_path / "ui"
+    build = ui / ".next" / "dev"
+    build.mkdir(parents=True)
+    (ui / "node_modules" / "next").mkdir(parents=True)
+    (ui / "next.config.ts").write_text("agentUpgrade: false")
+    (ui / "scripts").mkdir()
+    (ui / "scripts" / "check-install.mjs").touch()
+    compiled = build / "compiled.js"
+    compiled.write_text("")
+    (build / "checkout").write_text("another commit\n")
+
+    def previews() -> None:
+        subprocess.run(
+            ["bash", str(STACK / "local-stack.sh"), "previews"],
+            env={
+                "PATH": os.environ["PATH"],
+                "HOME": str(tmp_path),
+                "LOCAL_STACK_DIR": str(tmp_path / "stack"),
+                "LOCAL_STACK_UI_DIR": str(ui),
+                "LOCAL_STACK_PREVIEW_PORT": "3399",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    previews()
+    assert not compiled.exists()
+    compiled.write_text("")
+    previews()
+    assert compiled.exists()

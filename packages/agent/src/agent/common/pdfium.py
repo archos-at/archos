@@ -9,6 +9,8 @@ from typing import Any
 
 if TYPE_CHECKING:
     from PIL import Image
+    from pypdfium2 import PdfDocument
+    from pypdfium2 import PdfPage
 
 _LOCK = threading.RLock()
 _WAITING = [0]
@@ -42,6 +44,32 @@ def pdfium_pause() -> None:
         time.sleep(HAND_OVER_S)
     finally:
         _LOCK.acquire()
+
+
+@contextmanager
+def open_pdf(source: str | bytes) -> Iterator[PdfDocument]:
+    import pypdfium2
+
+    with pdfium_lock():
+        document = pypdfium2.PdfDocument(source)
+        try:
+            yield document
+        finally:
+            document.close()
+
+
+def pdfium_raw() -> Any:
+    from pypdfium2 import raw
+
+    return raw
+
+
+def drawn(page: PdfPage, **options: Any) -> Image.Image:
+    try:
+        return detached_pil(page.render(**options))
+    finally:
+        page.close()
+        pdfium_pause()
 
 
 def close_bitmap(bitmap: Any) -> None:

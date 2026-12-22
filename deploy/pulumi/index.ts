@@ -333,12 +333,9 @@ const gatewayResources = installGatewayResources(cfg, provider, namespace, certM
   gatewayController,
   certManager.release,
   certManager.issuer,
-]);
+], [frontend.service, seaweed.service, web.service]);
 const routes = installHttpRoutes(cfg, provider, namespace, [
   gatewayResources.gateway,
-  frontend.service,
-  seaweed.service,
-  web.service,
   ...(rateLimitStore ? [rateLimitStore.service] : []),
 ]);
 const cmsTier = cfg.cms.enabled

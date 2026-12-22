@@ -54,7 +54,9 @@ const formWith = (entries: Record<string, string | File>) => {
   return form
 }
 
-beforeEach(() => vi.mocked(importAnnotationsBcf).mockClear())
+beforeEach(() => {
+  vi.mocked(importAnnotationsBcf).mockClear()
+})
 
 describe('POST /api/documents/[id]/annotations/bcf', () => {
   it.each([

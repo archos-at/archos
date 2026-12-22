@@ -447,7 +447,7 @@ function BallSection({
           data-testid="review-group-toggle"
           aria-expanded={open}
           onClick={onToggle}
-          className="text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium transition-colors duration-quick ease-out outline-none focus-visible:underline pointer-coarse:min-h-11"
+          className="text-muted-foreground hover:text-foreground flex min-h-5 min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium transition-colors duration-quick ease-out focus-visible:underline pointer-coarse:min-h-11"
         >
           {who && (
             <span aria-hidden className="contents">
