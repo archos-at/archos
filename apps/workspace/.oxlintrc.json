@@ -342,6 +342,24 @@
       }
     },
     {
+      // On a shared runner a clock counts the wait for a core, so a time limit fails
+      // on whoever merges next (`Expected: < 40`, `Received: 41.53`, 2026-12-07).
+      "files": ["**/*.{spec,test}.{ts,tsx,mjs}"],
+      "rules": {
+        "grid/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name=/^toBeLessThan/][callee.object.arguments.0.operator='-'][callee.object.arguments.0.left.callee.property.name=/^(now|threadCpuUsage|cpuUsage)$/]",
+            "message": "A time limit fails on a busy runner. Count the work, await the event, or use an input so large that only a linear reader ever finishes."
+          },
+          {
+            "selector": "VariableDeclarator[init.operator='-'][init.left.callee.property.name=/^(now|threadCpuUsage|cpuUsage)$/][init.left.callee.object.name=/^(performance|process|Date)$/][init.right.type='Identifier']",
+            "message": "A measured duration in a spec becomes a time limit, which fails on a busy runner. Count the work, await the event, or use an input so large that only a linear reader ever finishes."
+          }
+        ]
+      }
+    },
+    {
       // Thirteen font sizes is how the card set lost its hierarchy, and every
       // one of them looked reasonable at the call site that introduced it.
       // ERROR, not warn, because unlike the motion utilities there is no

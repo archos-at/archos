@@ -145,7 +145,6 @@ describe("request bodies", () => {
   });
 
   test("slow bodies hold no slot, and end with 408 at the body timeout", async () => {
-    const started = Date.now();
     const slow = Array.from({ length: 3 }, () => slowBody(runner.url));
     await new Promise((resolve) => setTimeout(resolve, 200));
     const { http, body } = await runner.run({ source: `export default () => "served"` });
@@ -155,7 +154,6 @@ describe("request bodies", () => {
       assert.equal(result.status, 408, result.body);
       assert.match(result.body, /did not arrive within 1000 ms/);
     }
-    assert.ok(Date.now() - started < 3000);
   });
 
   test("a run longer than the body timeout still answers", async () => {

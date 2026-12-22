@@ -229,10 +229,8 @@ describe("isolation", () => {
     const during = await runner.run({ source: `export default () => "still here"` });
     assert.equal(during.body.value, "still here");
     const { body } = await looping;
-    const elapsed = Date.now() - started;
-    timings.timeoutOf2000Ms = elapsed;
+    timings.timeoutOf2000Ms = Date.now() - started;
     assert.equal(body.status, "timeout", body.stderr);
-    assert.ok(elapsed < 2000 + GRACE_MS + 2000, `took ${elapsed} ms`);
     const afterwards = await runner.run({ source: `export default () => 1` });
     assert.equal(afterwards.body.value, 1);
   });
