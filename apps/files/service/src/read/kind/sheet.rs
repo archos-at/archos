@@ -1,5 +1,5 @@
 use super::{Rows, table_pages};
-use calamine::{Data, Reader, Sheets, open_workbook_auto_from_rs};
+use calamine::{Data, Reader, SheetType, SheetVisible, Sheets, open_workbook_auto_from_rs};
 use reader::Page;
 use std::borrow::Cow;
 use std::io::Cursor;
@@ -55,6 +55,26 @@ pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
         pages.extend(table_pages(Some(&name), &rows, &mut next));
     }
     Some(pages)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ListedSheet {
+    pub(crate) name: String,
+    pub(crate) shown: bool,
+    pub(crate) grid: bool,
+    pub(crate) filled: usize,
+}
+
+pub(crate) fn listed_sheets(bytes: &[u8]) -> Option<Vec<ListedSheet>> {
+    let workbook = openable(bytes)?;
+    let mut book: Sheets<Cursor<&[u8]>> = open_workbook_auto_from_rs(Cursor::new(workbook.as_ref())).ok()?;
+    let sheets = book.sheets_metadata().to_vec();
+    let listed = sheets.into_iter().map(|sheet| {
+        let grid = sheet.typ == SheetType::WorkSheet;
+        let filled = if grid { book.worksheet_range(&sheet.name).ok()?.used_cells().count() } else { 0 };
+        Some(ListedSheet { shown: sheet.visible == SheetVisible::Visible, grid, filled, name: sheet.name })
+    });
+    listed.collect()
 }
 
 #[cfg(test)]
@@ -139,6 +159,14 @@ pub(crate) mod tests {
         );
         assert_eq!(pages.iter().map(|page| page.number).collect::<Vec<_>>(), vec![1, 2]);
         assert!(sheet_pages(b"PK\x03\x04 broken").is_none());
+    }
+
+    #[test]
+    fn a_workbook_lists_its_sheets_with_their_filled_cells_and_whether_they_are_shown() {
+        let bytes = workbook(&[("Kosten", &[&["Gewerk"], &["Rohbau"]]), ("Leer", &[]), (r#"Notizen" state="veryHidden"#, &[&["intern"]])]);
+        let sheet = |name: &str, shown, filled| ListedSheet { name: name.to_owned(), shown, grid: true, filled };
+        assert_eq!(listed_sheets(&bytes), Some(vec![sheet("Kosten", true, 2), sheet("Leer", true, 0), sheet("Notizen", false, 1)]));
+        assert_eq!(listed_sheets(b"PK\x03\x04 broken"), None);
     }
 
     #[test]

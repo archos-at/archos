@@ -203,6 +203,10 @@ impl Pdf {
         u32::try_from(self.parsed.pages().len()).unwrap_or(u32::MAX)
     }
 
+    pub fn page_sizes(&self) -> Vec<(f32, f32)> {
+        guarded(0, || self.parsed.pages().iter().map(hayro::hayro_syntax::page::Page::render_dimensions).collect()).unwrap_or_default()
+    }
+
     pub fn pages(&self) -> Vec<Result<Page, PageError>> {
         let count = self.page_count();
         let mut out = Vec::with_capacity(self.parsed.pages().len());

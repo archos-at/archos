@@ -41,11 +41,15 @@ function fakeDoc(): { doc: PDFDocumentProxy; calls: RenderCall[] } {
   return { doc: { getPage: () => Promise.resolve(page) } as unknown as PDFDocumentProxy, calls }
 }
 
-const canvasAt = (doc: PDFDocumentProxy, targetWidth: number, frame: HTMLElement | null = null) => (
+const viewSignal = { subscribe: () => () => {}, emit: vi.fn() }
+
+const canvasAt = (doc: PDFDocumentProxy, targetWidth: number, frame: HTMLElement | null = null, name?: string) => (
   <PdfPageCanvas
     doc={doc}
     pageNumber={1}
     label="Page 1"
+    name={name}
+    zoom={1}
     targetWidth={targetWidth}
     defaultAspect={850 / 600}
     marks={null}
@@ -58,7 +62,7 @@ const canvasAt = (doc: PDFDocumentProxy, targetWidth: number, frame: HTMLElement
     onBase={() => {}}
     registerRef={() => {}}
     frameRef={{ current: frame }}
-    viewSignal={{ subscribe: () => () => {}, emit: () => {} }}
+    viewSignal={viewSignal}
     moving={{ active: false }}
   />
 )
@@ -79,6 +83,25 @@ afterEach(() => {
 })
 
 describe('PdfPageCanvas', () => {
+  it('says the name of a page that has one', () => {
+    const { doc } = fakeDoc()
+    const view = render(canvasAt(doc, 1000, null, 'Kosten'))
+    expect(view.getByTestId('pdf-page-name').textContent).toBe('Kosten')
+    expect(view.getByLabelText('Page 1, Kosten')).toBeTruthy()
+    view.rerender(canvasAt(doc, 1000))
+    expect(view.queryByTestId('pdf-page-name')).toBeNull()
+  })
+
+  it('asks for the sharp part again once the whole page is painted', async () => {
+    const { doc, calls } = fakeDoc()
+    render(canvasAt(doc, 1000))
+    await settle(0)
+    viewSignal.emit.mockClear()
+    calls[0].finish()
+    await settle(0)
+    expect(viewSignal.emit).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ['settles within a pixel of the cancelled size', [1000, 1001]],
     ['bounces back to the cancelled size', [1000, 800, 1000]],

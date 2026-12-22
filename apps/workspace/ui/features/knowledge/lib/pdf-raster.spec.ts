@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
+  LONGEST_CANVAS_SIDE,
   DESKTOP_MAX_CANVAS_PIXELS,
   TOUCH_MAX_CANVAS_PIXELS,
   detailCovers,
@@ -45,6 +46,13 @@ describe('rasterFor', () => {
     expect(raster.capped).toBe(true)
     expect(raster.width * raster.height).toBeLessThanOrEqual(TOUCH_MAX_CANVAS_PIXELS)
     expect(raster.ratio).toBeLessThan(3)
+  })
+
+  it('keeps a very long page within the side a browser can paint', () => {
+    const list = rasterFor({ width: 900, height: 60_000, dpr: 2, maxPixels: DESKTOP_MAX_CANVAS_PIXELS })
+    expect(list.height).toBeLessThanOrEqual(LONGEST_CANVAS_SIDE)
+    expect(list.width).toBeGreaterThan(0)
+    expect(list.capped).toBe(true)
   })
 })
 

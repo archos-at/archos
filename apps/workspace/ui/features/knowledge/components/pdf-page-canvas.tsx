@@ -10,6 +10,8 @@ import type { PageRegion } from '@/shared/page-region'
 import { RegionMarks } from './region-marks'
 import { locatePassage, type HighlightRect } from '../lib/passage-highlight'
 
+import { touchesPart } from '../lib/partial-paint'
+import { pageWidthWithin } from '../lib/pdf-zoom'
 import { detailCovers, detailPlan, rasterFor, sameRaster, visiblePart, type Box } from '../lib/pdf-raster'
 
 import { PageSheet } from './pdf-viewer-atoms'
@@ -59,7 +61,9 @@ interface PdfPageCanvasProps {
   doc: PDFDocumentProxy
   pageNumber: number
   label: string
+  name?: string
   targetWidth: number
+  zoom: number
   defaultAspect: number | null
   highlight?: string | null
   highlightColor?: string
@@ -83,7 +87,9 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   doc,
   pageNumber,
   label,
-  targetWidth,
+  name,
+  targetWidth: columnWidth,
+  zoom,
   defaultAspect,
   highlight,
   highlightColor,
@@ -110,6 +116,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
   const openedPage = useRef<PDFPageProxy | null>(null)
   const painted = useRef<PaintedRaster | null>(null)
   const [base, setBase] = useState<{ width: number; height: number } | null>(null)
+  const targetWidth = pageWidthWithin({ targetWidth: columnWidth, pageWidth: base?.width ?? null, zoom })
   const scale = base && targetWidth > 0 ? targetWidth / base.width : 1
   const paintRef = useRef(onPaint)
   paintRef.current = onPaint
@@ -178,7 +185,12 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       else showOnly(host, canvas)
       const tally: OperatorTally | null = paintRef.current ? { operators: 0 } : null
       const started = paintClock()
-      const task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally) : undefined })
+      const task = pdfPage.render({
+        canvas,
+        viewport,
+        recordOperations: true,
+        operationsFilter: tally ? countingOperators(tally) : undefined,
+      })
       cancelRender = () => task.cancel()
       const finished = await task.promise.then(
         () => true,
@@ -191,6 +203,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
         showOnly(host, canvas)
       }
       painted.current = { doc, pageNumber, width: canvas.width, height: canvas.height }
+      viewSignal.emit()
       if (tally) {
         const pixels = canvas.width * canvas.height
         paintRef.current?.({ layer: 'base', page: pageNumber, ms: paintClock() - started, operators: tally.operators, pixels })
@@ -213,7 +226,7 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       cancelRender?.()
       if (offscreen) release(offscreen)
     }
-  }, [doc, pageNumber, targetWidth, near])
+  }, [doc, pageNumber, targetWidth, near, viewSignal])
 
   useEffect(() => {
     const host = detailHostRef.current
@@ -293,7 +306,8 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
             offsetY: -region.y * raster.ratio,
           })
           const tally: OperatorTally | null = paintRef.current ? { operators: 0 } : null
-          task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally) : undefined })
+          const inPart = touchesPart({ boxes: pdfPage.recordedBBoxes, part: region, page: { width: targetWidth, height: pageHeight } })
+          task = pdfPage.render({ canvas, viewport, operationsFilter: tally ? countingOperators(tally, inPart) : inPart })
           await task.promise
           if (cancelled || pending !== canvas) return
           pending = null
@@ -400,9 +414,15 @@ export const PdfPageCanvas: FC<PdfPageCanvasProps> = ({
       data-page-width-pt={base?.width}
       data-page-height-pt={base?.height}
       role="group"
-      aria-label={label}
+      aria-label={name ? `${label}, ${name}` : label}
+      className={cn(name && 'mt-6 scroll-mt-6')}
       style={{ width: targetWidth || undefined, height }}
     >
+      {name && (
+        <p aria-hidden data-testid="pdf-page-name" className="text-muted-foreground absolute bottom-full left-0 max-w-full truncate pb-1.5 text-xs font-medium">
+          {name}
+        </p>
+      )}
       <div ref={baseHostRef} aria-hidden className="absolute inset-0" />
       {/* The sharp part, over the base it sharpens and under the text layer,
           so a selection and the marks still sit on top of it. */}

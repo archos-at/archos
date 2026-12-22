@@ -122,3 +122,9 @@ export function viewerKeyAction(
       return null
   }
 }
+
+export function pageWidthWithin(options: { targetWidth: number; pageWidth: number | null; zoom: number }): number {
+  const { targetWidth, pageWidth, zoom } = options
+  if (!pageWidth || pageWidth <= 0) return targetWidth
+  return Math.min(targetWidth, MAX_PRINT_MAGNIFICATION * PRINT_SCALE * pageWidth * zoom)
+}
