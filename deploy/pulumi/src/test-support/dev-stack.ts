@@ -62,6 +62,11 @@ export function mockDevStack(): PlannedResource[] {
 
 export async function planDevStack(overrides: Record<string, string> = {}): Promise<void> {
   pulumi.runtime.setAllConfig({ ...devStackConfig(), ...overrides });
-  await import("../../index");
+  await import("../../index").catch((error: Error) => {
+    if (!/is missing|required/i.test(error.message)) throw error;
+    throw new Error(
+      `${error.message}\nIf the dev stack's ESC environment holds that key, give it a placeholder in devStackConfig (src/test-support/dev-stack.ts).`,
+    );
+  });
   await new Promise((r) => setTimeout(r, 200));
 }

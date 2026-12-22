@@ -56,6 +56,11 @@ def test_every_alert_returns_one_row() -> None:
     )
 
 
+def test_the_object_store_warns_before_new_organizations_cannot_upload() -> None:
+    code = _code((ALERTS / "infrastructure-incidents.sql").read_text())
+    assert "slots - used < 30" in code
+
+
 def test_a_bare_join_and_an_unfolded_alert_are_refused() -> None:
     sql = (ALERTS / "infrastructure-incidents.sql").read_text()
     bare = "SELECT rule, breach FROM posthog.metrics m INNER JOIN posthog.metric_series s ON s.series_fingerprint = 1"
