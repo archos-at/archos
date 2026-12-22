@@ -100,12 +100,25 @@ Its neighbour `documents_folder_id_project_id_fkey` is the same move: a
 composite foreign key so that "a folder belongs to the document's own project"
 is checked by PostgreSQL rather than remembered by a service.
 
-## When the layer cannot be closed
+## When the cause is not ours
 
-Some failures have no layer you own: a bug in a third-party CLI, a rate limit on
-somebody's registry. The layer you do own is the call into it: the task or script
-that runs the tool catches the failure and prints the cause and the fix, so the
-second person to hit it reads the answer where they met the symptom.
+A vendor's API, a driver, a browser or a CLI misbehaves, and no code of ours can
+change that. Code of ours still meets it, and that is the layer to close. Take
+the first of these that fits:
+
+1. **Make it unreachable.** Pin past the version, drop the option, or remove the
+   path that needs it.
+2. **Meet it in one place.** One function holds the workaround, everything goes
+   through it, and a test holds the vendor's behaviour on a recorded answer. A
+   lint rule refuses the raw form. When an upgrade fixes the vendor, the test
+   says so and the function goes.
+3. **Let the failure explain itself.** The script, check or error that a person
+   sees at that moment names the cause and the command that fixes it.
+
+There is no register of known traps. This repo kept one until December 2026. It
+reached 766 rows, most of them about bugs already fixed or about our own tooling,
+and it held only for whoever thought to search it. `scripts/check_agent_docs.py`
+refuses a new one.
 
 ## Where it stops
 

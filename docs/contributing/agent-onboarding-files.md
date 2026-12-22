@@ -82,7 +82,7 @@ installed by `task agents:setup`. The three levers that matter most here:
   it says nothing about this one.
 - **A fixed bug is history.** "Installing only the policy pack used to break a
   fresh clone" stopped being an instruction the day `task setup` installed both.
-  The check that keeps it fixed is the record.
+  Delete the line; `git log` keeps the story.
 - **Say what to do, not what to avoid.** A prohibition makes the forbidden thing
   more available, not less. "Append new keys below the encrypted block" beats
   "do not reorder keys above them", and a ban earns its place only as a hard

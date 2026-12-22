@@ -109,7 +109,9 @@ def test_the_bump_picks_the_newest_day_both_packages_published() -> None:
 def test_the_bump_rewrites_runner_and_types_together() -> None:
     text = WORKSPACE_PACKAGE.read_text(encoding="utf-8")
     moved = json.loads(_bump().rewrite(text, "1.4.5-canary.20261213.1", "1.5.0-canary.20261213T141105"))
-    assert moved["scripts"]["test:specs"].endswith("TZ=UTC bunx bun@1.4.5-canary.20261213.1 test --isolate --timeout=50000")
+    assert moved["scripts"]["test:specs"].endswith(
+        "TZ=UTC bunx bun@1.4.5-canary.20261213.1 test --isolate --timeout=50000"
+    )
     assert moved["devDependencies"]["bun-types"] == "1.5.0-canary.20261213T141105"
 
 

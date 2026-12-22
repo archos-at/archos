@@ -33,8 +33,7 @@ files; production ran 16 concurrent ingest slots (8 `ingest-worker` pods x 2).
 * **59 PDFs were read in about 18 s each and reported as about 21,600 s.** The
   18 s is the p50 of their `ingest-file` traces in Langfuse; the 21,600 s is
   `document_ingest_finished.duration_ms`. Status is pulled: nothing reconciled
-  those documents until a chat turn six hours later read them
-  (`docs/contributing/gotchas.md`, the two rows dated 2026-11-02).
+  those documents until a chat turn six hours later read them.
 * **Provider 402s failed ingest as a deterministic error.** The provider answers
   402 when the shared credit balance runs out; our classification treated it as
   a property of the file, so the file failed for good instead of waiting for

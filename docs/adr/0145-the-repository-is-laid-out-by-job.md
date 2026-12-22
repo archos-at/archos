@@ -400,8 +400,8 @@ through the list and says in its description which lines did not apply:
   `scripts/check_env_docs.py`).
 - Python: in `pyproject.toml`, the workspace members, `[tool.uv.sources]`,
   pytest `testpaths` and `pythonpath`, and ruff `per-file-ignores`. Then
-  `uv lock`, and `task setup` to drop stale `*.egg-info` (the
-  ModuleNotFoundError entry in `docs/contributing/gotchas.md`). Python tests
+  `uv lock`, and `task setup` to drop stale `*.egg-info` (they
+  end in a ModuleNotFoundError). Python tests
   that read UI files by path (`test_reasoning_settings.py`,
   `test_retrieval_settings.py`) also move.
 - TypeScript:

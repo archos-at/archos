@@ -63,7 +63,7 @@ Routes are **thin transport adapters**. They:
 
     Such a route lives under `app/api/internal/signed/`, which `src/proxy.ts` leaves off
     its matcher: behind the proxy a body above `proxyClientMaxBodySize` is buffered and
-    cut short without an error ([gotchas](../contributing/gotchas.md)). The factory
+    cut short without an error. The factory
     refuses a signed route elsewhere (500), and `lib/api/signed-routes.spec.ts` fails
     one in the wrong folder and an unsigned one in the right folder.
   - `publicApiRoute(handler)` — intentionally unauthenticated (health checks

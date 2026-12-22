@@ -95,9 +95,7 @@ for a requery switch that was measured 3.4 s slower and removed with it:
 [`docs/audit/turn-latency-measured-2026-09.md`](../audit/turn-latency-measured-2026-09.md) §3.5.)
 
 A `ContextVar` set inside `asyncio.gather` (or any task) dies with that task,
-because each task runs in a COPIED context: return the value instead. The entry
-is under "A value a setup step sets in a `ContextVar` is empty when the turn
-reads it" in [`../contributing/gotchas.md`](../contributing/gotchas.md#data-and-correctness).
+because each task runs in a COPIED context: return the value instead.
 
 **Module-level state that is allowed** is a bounded cache keyed by model id or by
 content, whose value is the same whichever tenant or turn asks, or a

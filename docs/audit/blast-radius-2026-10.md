@@ -382,8 +382,7 @@ pins it). The old re-run reference stays a candidate, and wins whenever
   it is as wide as its importers, and an edge that widens it shows up on
   them. The first version had neither the new-hub slack nor the leaf rule,
   and `develop` went red minutes after it merged, when #1256 and #1257
-  landed beside it (#1261 re-recorded; `docs/contributing/gotchas.md` says
-  what to do next time). `-- --update` rewrites the baseline, and the PR
+  landed beside it (#1261 re-recorded). `-- --update` rewrites the baseline, and the PR
   says why; `-- --top 30` prints the list above.
 - **`tests/test_import_weight.py`** (~5 s, core suite). In a fresh interpreter,
   each lazy package loads none of its own submodules and nothing heavy, and

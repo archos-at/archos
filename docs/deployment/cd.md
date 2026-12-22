@@ -354,17 +354,7 @@ Note that `protectDataResources` (default true on prod) makes Pulumi refuse to
 delete or replace the Postgres cluster and the storage StatefulSets, so a
 rollback can never quietly take the data tier with it.
 
-## Workflow gotchas
-
-Traps this pipeline has actually hit. Each one broke a real run — the code that
-avoids them looks odd without the reason, so don't "simplify" it back.
-
-- **A new custom-resource group needs a plan validator too.** Adding KEDA's
-  ingest autoscaler without registering `keda.sh/v1alpha1` let the manifest
-  tests pass but stopped staging at `no validator wired`. The regression suite
-  now sends the ingest module's emitted resources through the same validator
-  CLI that deployment runs. Register a validator when adding a CR group;
-  setting `ALLOW_SKIP=1` only hides the missing check.
+## Why the workflows are built this way
 
 - **A shallow checkout with `persist-credentials: false` cannot diff a push.**
   `paths-filter` compares against the diff base (the PR's base on a pull request,

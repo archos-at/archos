@@ -150,10 +150,10 @@ included. The link and path checks see only links and one index, so a
 backticked path, a workflow filter or a Pulumi comment keeps pointing at
 nothing while every check passes.
 
-A cause written into a comment, a gotcha or a doc is measured before it is
+A cause written into a comment or a doc is measured before it is
 written, by a revert-check or a reproduction. A cause nobody measured is
 written as a hypothesis and says so. A review of the first commit of a sign-in
-fix found three claims in its comment, gotcha and doc that were not true
+fix found three claims in its comment and docs that were not true
 (5da892028).
 
 ## Have the claim checked by someone who did not make it

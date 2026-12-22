@@ -557,8 +557,8 @@ stamps them on the turn's root span, so a warm turn and a cold one are finally
 different rows there too.
 
 Still open: keys in `common/cache.py` are ad-hoc f-strings with no equivalent of
-E3's lint rule, which cannot be an ESLint rule; the tenant leak that invites is
-in `docs/contributing/gotchas.md:36` as something that happened.
+E3's lint rule, which cannot be an ESLint rule; the tenant leak that invites has
+happened once.
 
 Options, most mechanical first:
 
@@ -566,7 +566,7 @@ Options, most mechanical first:
 |---|---|---|---|
 | E1 | A `DeterministicLLM` handle returned by a sibling of `get_langchain_llm`, whose `ainvoke` goes through the content-hash cache, and which is the **only** way to obtain `rerank_llm`, `requery_llm`, `ris_planner_llm` and the HyDE model | "did you cache it" cannot be answered no | one factory function, four call sites |
 | E2 | ruff `flake8-tidy-imports` `banned-api`: no `builder.get_llm` outside `common/llm_factory.py` | a new role that bypasses the seam | ten lines in `pyproject.toml:116-147` |
-| E3 | **[LANDED, BFF only — the Python tier has no equivalent]** An ESLint rule beside `eslint-rules/require-tenant-scope.mjs`: the key argument to an imported `getCached` must interpolate an org identifier or be on a global-key allowlist | `gotchas.md:36` recurring | one rule file, three lines in `eslint.config.mjs` |
+| E3 | **[LANDED, BFF only — the Python tier has no equivalent]** An ESLint rule beside `eslint-rules/require-tenant-scope.mjs`: the key argument to an imported `getCached` must interpolate an org identifier or be on a global-key allowlist | the cross-tenant cache read recurring | one rule file, three lines in `eslint.config.mjs` |
 | E4 | Render every `agents/*/prompts/*.j2` in two fresh interpreters with fixed inputs and diff the prefix up to the volatile boundary | a timestamp, a set iteration, or a reordered schema creeping above the boundary | generalise the enum test |
 | E5 | A source-order test: the last static line of each template precedes the first volatile variable | the cheap version of E4 | text assertion |
 | E6 | **[LANDED, both modules]** Fail-open tests for both cache modules: a fake client that raises on every op; `get_json` returns the local value, `eval_script` returns `None`, the 30 s cooldown engages | the floor under ADR-0020 | one test file each |

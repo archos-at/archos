@@ -798,7 +798,7 @@ documents is a *miss* and reads „Kein Treffer" (`roundKind` in
 `ReasoningFlow.tsx`); a turn stored before the ledger keeps „Suche", because
 there an empty layer may only be an unstamped hit. The rule that survives:
 **a tool added to `_SEARCH_CORPORA` owes the ledger its hits**, or its
-rounds read as misses. `docs/contributing/gotchas.md` carries the symptom.
+rounds read as misses.
 
 What this does not fix, and should be said: the layer for a genuine miss is
 now honest, but the *reason* a search missed (the query the tool was asked,

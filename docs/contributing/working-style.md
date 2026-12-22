@@ -371,8 +371,10 @@ Rules that kept the parallel slices from colliding:
   (`migrations/meta/_journal.json`, `rls-coverage.spec.ts`, `scripts/rls-test-db.sh`),
   `lib/db/schema/index.ts`, each i18n namespace, a shared service. A slice that
   needs one reports the exact lines instead of editing.
-* **Only the integrator touches git.** Builders make file changes; a shared
-  index means one builder's staged move lands in another's commit.
+* **One writer per checkout.** Two builders in one checkout share an index and
+  a stash, so one's staged move lands in the other's commit. Each builder gets
+  its own `git worktree`, made whole by `task setup`, and the integrator merges
+  the branches.
 * **Integrate as each slice reports**, with the checks run on the combined tree,
   rather than waiting for all of them.
 
@@ -434,14 +436,14 @@ skills, token cost per file). It cannot tell whether a line is still true.
 case: their `AGENTS.md` said every merge goes through the merge queue. The queue
 was paused for a day and the line was not updated, so agents followed wrong
 instructions for 21 hours. The queue lived in a GitHub setting, so no code check
-could see it. Ours: the `grid-app-authz-catalog` crash, where WorkOS still held a permission the catalog had
-dropped, and CI could not see the remote state. So a line about a GitHub
+could see it. Ours: the Job `grid-app-authz-catalog` crashed a deploy because
+WorkOS still held a permission the catalog had dropped, and CI could not see the remote state. So a line about a GitHub
 setting, a WorkOS environment, a Langfuse project or a cluster says where that
 state lives, or which check reads it. It does not state the state as fact.
 
 **Every mistake leaves a test for the context.** Code gets a regression test.
-Context gets a case: the [correction ratchet](correction-ratchet.md), a case in this file, and for a prompt the golden
-run. When you rewrite or delete a line, re-check the case that produced it.
+Context gets a case: the [correction ratchet](correction-ratchet.md), a case in
+this file, and for a prompt the golden run. When you rewrite or delete a line, re-check the case that produced it.
 
 **Ask the agent what its context got wrong, then verify.** The closing
 checklist in [definition-of-done.md](definition-of-done.md#the-closing-checklist)

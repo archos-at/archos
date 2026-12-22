@@ -753,8 +753,7 @@ more. They stay as the reference the retrieval evaluation measures against:
 Stored vectors are only comparable to query vectors from the same model, so
 changing the embedding model invalidates every stored vector. A Qdrant
 collection records the embedder its vectors came from when it is created, and
-refuses reads and writes from any other with an `embedding mismatch` error (see
-the gotchas register, `docs/contributing/gotchas.md`).
+refuses reads and writes from any other with an `embedding mismatch` error.
 
 After any embedding-model change:
 

@@ -49,8 +49,8 @@ The long form of each rule: [`working-style.md`](docs/contributing/working-style
   rethink how you built it. Turn each correction into a check that names the fix.
 - **Context earns its place.** Every line of a guide, skill or prompt names the
   failure it prevents; a line about state outside the code names where it lives.
-- **Read [`gotchas.md`](docs/contributing/gotchas.md) first** when something
-  surprises you or breaks, and add your entry with the string you searched for.
+- **A surprise is a defect.** Remove its root in the same change, never write a
+  workaround down ([when the cause is not ours](docs/contributing/correction-ratchet.md#when-the-cause-is-not-ours)).
 - **Done means the closing checklist** of [`definition-of-done.md`](docs/contributing/definition-of-done.md),
   every line filled with evidence or why not, in your summary.
 

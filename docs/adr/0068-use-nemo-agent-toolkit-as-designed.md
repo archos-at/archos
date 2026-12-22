@@ -79,8 +79,8 @@ this is not an either/or.
 ## Decision Outcome
 
 Chosen option: **A**, because the evidence puts the cost in the chat wire and
-not in NAT's core. Of the 13 NAT-related rows in
-`docs/contributing/gotchas.md`, 3 are the streaming/WS path; the others are
+not in NAT's core. Of the 13 NAT-related failures
+recorded by then, 3 are the streaming/WS path; the others are
 discovery, config, `nat run`, telemetry and tool binding, and those do not go
 away by owning the wire. A removes every assignment into NAT and the
 StepAdaptor-shaped wire, and keeps the parts that work. It is also the first

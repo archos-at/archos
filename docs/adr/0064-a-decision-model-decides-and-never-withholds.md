@@ -544,8 +544,8 @@ numbers above are one run on German questions the product actually gets.
 * Bad, because a turn now depends on an alpha endpoint's latency for up to
   1.5 s at its start. First measured at 467–899 ms, mean 614; of that ~370 ms
   was the TLS handshake of a client built per call, and on the shared
-  keep-alive client the same call answers in ~60 ms (measured 2026-09-22,
-  `gotchas.md`). The provider reads run beside it, so the first LLM call
+  keep-alive client the same call answers in ~60 ms (measured
+  2026-09-22). The provider reads run beside it, so the first LLM call
   waits for the slowest of the three, bought back by the round the prefetch
   removes only when the prefetch hits. The breaker and the timeout bound it;
   the eval and the technical record are how an operator sees it.

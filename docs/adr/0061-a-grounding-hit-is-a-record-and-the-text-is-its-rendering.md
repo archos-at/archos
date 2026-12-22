@@ -174,7 +174,5 @@ The regexes that read the MODEL'S ANSWER stay either way: `_PAGE_RE`,
 `sanitize_report`. The tool side is structured because a tool states fields; the
 answer side is text because the model writes text.
 
-NAT dropping `ToolMessage.artifact` is written up in
-[`docs/contributing/gotchas.md`](../contributing/gotchas.md).
 Related: ADR-0026 (source kinds), ADR-0047 (a shelf travels as data),
 ADR-0049 (folders as a materialised path), ADR-0054 (agent-document provenance).

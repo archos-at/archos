@@ -67,8 +67,7 @@ DeepAgents rebuilds a draft's stored value from `content`/`encoding` on every
 write and edit, so a key of ours survives only if `DraftBackend._record`
 re-stamps it, as it does `VERSION_KEY` and `FILING_KEYS`. Text the model sends
 is NFC-normalised with stored text at the backend seam
-(`draft_store.normalize_draft_text`); the symptom without it is in
-[`gotchas.md`](../contributing/gotchas.md). A conversation's drafts are swept
+(`draft_store.normalize_draft_text`). A conversation's drafts are swept
 only by `DELETE /v1/drafts/{conversation_id}`
 (`apps/agent-host/src/agent_host/routes/drafts.py`); drafts left behind outlive
 the conversation as bytes under a key that names nothing.

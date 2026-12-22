@@ -115,7 +115,7 @@ browser plumbing and the intake job's own writes.
 
 * Good, because nothing changes.
 * Bad, because descriptions were already trimmed against the tools-mode budget
-  (`docs/contributing/gotchas.md`) and the count still rose with every route;
+  and the count still rose with every route;
   the cost is the number of names an agent chooses among, not their length.
 
 ### Merge routes

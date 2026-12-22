@@ -84,3 +84,32 @@ def test_a_guide_deleted_but_still_tracked_is_reported_not_crashed(checker, tmp_
     checker.check_bridge(Path("gone/AGENTS.md"), {"gone/AGENTS.md", "gone/CLAUDE.md"}, errors)
 
     assert errors and "deleted but still tracked" in errors[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("gotchas.md", "# Anything\n"),
+        ("known-pitfalls.md", "# Anything\n"),
+        ("cd.md", "# CD\n\n## Workflow gotchas\n"),
+        ("memory.md", "# Memory\n\n## Gotchas\n"),
+    ],
+)
+def test_a_register_of_traps_is_refused_with_what_to_do_instead(checker, tmp_path, name, text):
+    doc = tmp_path / name
+    doc.write_text(text)
+    errors: list[str] = []
+
+    checker.check_trap_register(doc, errors)
+
+    assert len(errors) == 1 and "When the cause is not ours" in errors[0]
+
+
+def test_prose_that_only_uses_the_word_is_no_register(checker, tmp_path):
+    doc = tmp_path / "guide.md"
+    doc.write_text("# Guide\n\nA gotcha is a defect.\n\n## How a trap is removed\n")
+    errors: list[str] = []
+
+    checker.check_trap_register(doc, errors)
+
+    assert errors == []

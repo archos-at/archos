@@ -186,8 +186,7 @@ A check reads about 0.3 GiB (2026-11-17). Every label lookup joins a
 `metric_series` subquery cut to the hours the rule reads, `prod` and the
 metric names. Joined bare, `metric_series` (one row per series and hour, 30
 days, every stack) was read whole once per reference: 75 GiB a check on
-2026-11-05, and PostHog's 139.7 GiB per-query limit on 2026-11-14
-([`gotchas.md`](../contributing/gotchas.md)).
+2026-11-05, and PostHog's 139.7 GiB per-query limit on 2026-11-14.
 
 | Area (prefix, per-area insight) | Rules |
 |---|---|

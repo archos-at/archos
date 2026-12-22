@@ -164,7 +164,7 @@ cannot present a law the project's facts do not support.
   backfill, its CHECKs and its down migration.
 - The `organizations_home_country_iso` CHECK holds the column's shape. Nothing
   enforces yet that no code reads `home_country` as a project's country; review
-  is the gate, and `docs/contributing/gotchas.md` names it.
+  is the gate.
 
 ## More Information
 

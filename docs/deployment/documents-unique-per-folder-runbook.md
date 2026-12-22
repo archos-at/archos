@@ -59,8 +59,7 @@ The deploy runs each as dry run, `--apply`, `--check`, and the Job fails while
 `--check` finds anything left, so a deploy 1 that went green has already
 reported `after` 0. The primary key goes last, in the backfill and not in the
 schema code, because a pod one release old upserts `ON CONFLICT (collection,
-filename)` until the rollout is over (the gotcha under „ON CONFLICT
-specification“ in [gotchas.md](../contributing/gotchas.md)).
+filename)` until the rollout is over.
 
 **Unmatched rows and chunks.** A row or a chunk without an id takes the id of
 the live document that holds its name. Each backfill tries the stored name, then the name without an upload's

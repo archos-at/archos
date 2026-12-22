@@ -14,7 +14,7 @@ Until this change every chunk lived in one Chroma server (`chromadb/chroma:1.5.9
 a 20Gi PVC, `deploy/pulumi/src/data/chroma.ts`). Open-source Chroma is single
 node, so that pod is a retrieval and ingest outage whenever it moves. On
 2026-10-12 one dead Chroma pod drained the API's thread pool, because the
-chromadb client sets no HTTP timeout (`docs/contributing/gotchas.md`).
+chromadb client sets no HTTP timeout.
 
 Chroma also has no lexical index, no fetch-by-filter we use, no cheap metadata
 update and no auth. About a third of the knowledge layer exists to compensate

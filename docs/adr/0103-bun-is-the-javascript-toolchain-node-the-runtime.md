@@ -12,7 +12,7 @@ informed: everyone working in this repo
 
 Bun came into `frontends/ui` as the installer, and the only written rule about
 it was a prohibition: never `--bun`, because Turbopack spawns a real `node` for
-its PostCSS step and `NODE_OPTIONS=--bun` kills it (`docs/contributing/gotchas.md`).
+its PostCSS step and `NODE_OPTIONS=--bun` kills it.
 Everything else Bun can do was neither adopted nor rejected, and what was in
 place had drifted:
 

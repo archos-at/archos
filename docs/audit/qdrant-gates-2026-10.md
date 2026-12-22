@@ -457,7 +457,7 @@ runs of the sweep agree unless said otherwise):
   (probed: error 0.0 against numpy at 256 dimensions, where the quantized
   default is 0.008 off). That round trip cannot be dropped for rescoring
   either: a fused query returns the fusion's score, not the dense channel's.
-  The 0.012 gap in [gotchas](../contributing/gotchas.md) is a channel's
+  The 0.012 gap measured earlier is a channel's
   `$score` inside a boost formula, not a served score.
 - **RRF k=20 and k=100: rejected.** k=100 moved golden questions by net 0,
   +2, −2 and −2 over the four runs: noise around k=60. k=20 is worse

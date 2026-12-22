@@ -463,7 +463,7 @@ once. What was typed and not taken still applies on Enter or blur, as before.
   are one value; their counts add up, so a document that writes one name two
   ways counts twice for it.
 - **Bounded.** B-tree only and no new index: under row-level security none
-  serves `LIKE` (0185, `docs/contributing/gotchas.md`). The matched documents
+  serves `LIKE` (0185). The matched documents
   are read once, as a facet count reads them, each value counted per exact
   spelling, and only the distinct spellings are folded and matched (a
   `MATERIALIZED` CTE keeps the planner from folding every occurrence). Ten

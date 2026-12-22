@@ -22,6 +22,17 @@ LINKS_NOT_CHECKED = frozenset({"apps/agent-host/src/agent_host/routes/prompts/sk
 
 BASELINE = Path("ci/agent_docs_baseline.json")
 
+TRAP_WORDS = r"(?:known[ _-])?(?:gotchas?|pitfalls?|traps?)"
+
+TRAP_FILE_RE = re.compile(rf"^{TRAP_WORDS}$", re.IGNORECASE)
+
+TRAP_HEADING_RE = re.compile(rf"^#+\s+(?:\S+\s+)?{TRAP_WORDS}\s*$", re.IGNORECASE | re.MULTILINE)
+
+TRAP_FIX = (
+    "Remove each trap's root, or make the failing tool's message name the fix "
+    "(docs/contributing/correction-ratchet.md, 'When the cause is not ours')."
+)
+
 
 def tracked_files() -> set[str]:
     out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
@@ -97,6 +108,14 @@ def check_links(doc: Path, tracked: set[str], errors: list[str]) -> None:
         errors.append(f"{doc}: dead link, not tracked by git ({target}).")
 
 
+def check_trap_register(doc: Path, errors: list[str]) -> None:
+    if TRAP_FILE_RE.match(doc.stem):
+        errors.append(f"{doc}: a register of known traps. {TRAP_FIX}")
+        return
+    if heading := TRAP_HEADING_RE.search(doc.read_text(encoding="utf-8")):
+        errors.append(f"{doc}: a list of known traps ('{heading.group().strip()}'). {TRAP_FIX}")
+
+
 def guide_lines(guides: list[Path]) -> dict[str, int]:
     return {g.as_posix(): len(g.read_text(encoding="utf-8").splitlines()) for g in guides if g.exists()}
 
@@ -143,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     for doc in markdown_files(tracked):
         if doc.exists():
             check_links(doc, tracked, errors)
+            check_trap_register(doc, errors)
 
     if errors:
         print(f"Agent-doc check FAILED ({len(errors)} error(s)):", file=sys.stderr)

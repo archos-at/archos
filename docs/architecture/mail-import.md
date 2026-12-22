@@ -61,8 +61,7 @@ browser                     BFF (frontend)                     file service     
   replaces its file, and the one it replaces is forgotten). The archive is
   never joined: byte `o` of the archive is byte `o mod 32 MiB` of part
   `⌊o / 32 MiB⌋`. It stays in parts for two reasons. A request body above the
-  app's body limit is cut short without an error
-  ([`gotchas.md`](../contributing/gotchas.md), `proxyClientMaxBodySize`), so
+  app's body limit is cut short without an error (`proxyClientMaxBodySize`), so
   the browser cannot send an archive as one body; and the service refuses a
   file above `FILES_MAX_BYTES` (1 GiB by default), where an archive may be
   25 GB.

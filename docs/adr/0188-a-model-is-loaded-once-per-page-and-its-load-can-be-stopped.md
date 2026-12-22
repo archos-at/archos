@@ -138,8 +138,8 @@ other `_bim/` artefacts, and the browser would hand them to
   Premise: the same table.
 * Bad, because `Cross-Origin-Embedder-Policy` constrains every cross-origin
   resource the workspace loads, and the package's worker build has already
-  broken a production build once (`docs/contributing/gotchas.md`,
-  `geometry.worker.ts`).
+  broken a production build once
+  (`geometry.worker.ts`).
 
 ### D. Only a cancel button
 

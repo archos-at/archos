@@ -243,7 +243,7 @@ What each kind of name costs:
   old one.
 - **Python packages under `agents/`.** The checkpointer restores graphs by
   module path, and plugin discovery reads installed entry points, so a moved
-  package needs an import alias for one release (gotcha: `ModuleNotFoundError:
+  package needs an import alias for one release (`ModuleNotFoundError:
   No module named 'agent.agents.<old name>'`).
 - **Externally visible names** (an MCP tool, a public route, an analytics
   event) keep the old name as an alias for one release, never a hard break.
