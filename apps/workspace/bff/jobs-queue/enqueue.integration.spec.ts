@@ -77,27 +77,6 @@ describe.skipIf(!url)('the run of a job stored in a transaction', () => {
     expect(triggerBffJob).not.toHaveBeenCalled()
   })
 
-  it('drops only the starts of a savepoint that rolled back, and starts the others once, after the outer commit', async () => {
-    const kept: string[] = []
-    const early = await inTransaction(async (tx) => {
-      kept.push((await enqueueJob(job, tx)).jobId)
-      await tx
-        .transaction(async (inner) => {
-          await enqueueJob(job, inner)
-          await inner.transaction(async (innermost) => void (await enqueueJob(job, innermost)))
-          throw new Error('undo the inner one')
-        })
-        .catch(() => undefined)
-      await tx.transaction(async (inner) => void kept.push((await enqueueJob(job, inner)).jobId))
-      return triggerBffJob.mock.calls.length
-    })
-
-    expect(early).toBe(0)
-    await vi.waitFor(() => expect(triggerBffJob).toHaveBeenCalledTimes(2))
-    expect(triggerBffJob.mock.calls.map(([run]) => run.job_id)).toEqual(kept)
-    expect(await Promise.all(rowSeen)).toEqual([true, true])
-  })
-
   it('logs a start that fails after the commit with its job, and rejects nowhere', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const unhandled = vi.fn()

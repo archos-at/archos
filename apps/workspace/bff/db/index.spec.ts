@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const driver = vi.hoisted(() => {
   const calls: { options?: Record<string, unknown>; url?: string; transactions: string[][] } = { transactions: [] }
   const connection = {
-    savepoint: vi.fn(async () => undefined),
     unsafe: vi.fn(async (query: string) => {
       calls.transactions[calls.transactions.length - 1].push(query)
       return []
