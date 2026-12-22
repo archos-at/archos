@@ -2,7 +2,7 @@
 
 Seitenabschluss auf dunkler Fläche: Logo mit Claim, Linkspalten, Förderhinweis, Rechtliches.
 
-**Props:** `columns` – `[{ title, links }]`: Produkt (Plattform) · Wissen (Blog) · ARCHOS (LinkedIn, Kontakt); `funding` – `{ text, logo }` („Gefördert von der aws – Austria Wirtschaftsservice“ plus aws-Logo, Asset-Gruppe Logos); `legal` – Impressum, Datenschutz; `note` – „© 2026 ARCHOS“; `claim` (Standard „Building forward.“).
+**Props:** `columns` – `[{ title, links }]`: Produkt (Plattform, Datensicherheit, Changelog) · Wissen (Blog) · ARCHOS (LinkedIn, Kontakt); `funding` – `{ text, logo }` („Gefördert von der aws – Austria Wirtschaftsservice“ plus aws-Logo, Asset-Gruppe Logos); `legal` – Impressum, Datenschutz; `note` – „© 2026 ARCHOS“; `claim` (Standard „Building forward.“).
 
 - Setzt `data-theme="dark"`; alle Tokens kippen.
 - Förderlogo in der grauen Fassung, 40px hoch.

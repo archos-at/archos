@@ -8,7 +8,6 @@ ROOT = next(path for path in Path(__file__).resolve().parents if (path / "Taskfi
 FIRST_IMPRESSION = [
     "README.md",
     "AGENTS.md",
-    "CONTEXT.md",
     "docs/README.md",
     "apps/workspace/README.md",
 ]

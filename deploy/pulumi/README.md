@@ -21,8 +21,8 @@ wins over ESC on a conflict, so never run `pulumi config set --secret` on these
 two stacks: it writes ciphertext into the committed file and shadows the ESC
 value. Set each secret with `pulumi env set`, or edit them together with
 `pulumi env edit grid-oib/<stack>` (under `values.pulumiConfig`, as `fn::secret`).
-One exception today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` as a
-`secure:` value, and it wins over ESC until it is moved ("Moving a stack's
+Two exceptions today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` and
+`seaweedfsBackendReadSecretKey` as `secure:` values, and they win over ESC until they are moved ("Moving a stack's
 secrets into ESC" below).
 
 ```bash
@@ -50,6 +50,7 @@ pulumi env set $ESC pulumiConfig.grid-oib:jobPayloadKek          "$(openssl rand
 pulumi env set $ESC pulumiConfig.grid-oib:dragonflyPassword      "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:rateLimitStorePassword "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsFilerDbPassword "$(openssl rand -base64 24)" --secret
+pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsBackendReadSecretKey "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsTenantAdminSecretKey "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:qdrantApiKey           "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:qdrantReadOnlyApiKey   "$(openssl rand -base64 32)" --secret
@@ -85,7 +86,7 @@ is in ESC, and `pulumi preview` must then show no change.
 
   ```bash
   ESC=matthiasbigl/grid-oib/dev
-  for key in pgRuntimePassword; do
+  for key in pgRuntimePassword seaweedfsBackendReadSecretKey; do
     pulumi env set $ESC "pulumiConfig.grid-oib:$key" "$(pulumi config get "grid-oib:$key" --stack dev)" --secret
   done
   ```
@@ -109,9 +110,10 @@ from git and retry.
 
 Only a stack with no ESC environment takes its secrets as stack config. Select
 or create that stack first, so the ciphertext lands in its own file and never
-in `Pulumi.prod.yaml` or `Pulumi.dev.yaml`:
+in `Pulumi.prod.yaml` or `Pulumi.dev.yaml`. Then run the Quick start list with
+`pulumi config set --secret grid-oib:<key> <value>` in place of `pulumi env set`.
 
-Then point DNS for `app.<baseDomain>` and `s3.<baseDomain>` (plus
+Point DNS for `app.<baseDomain>` and `s3.<baseDomain>` (plus
 `langfuse.<baseDomain>` when that tier is on, and `qdrant.<baseDomain>` when
 the Qdrant dashboard is: by default, wherever the `otelOidc*` keys are set) at the Envoy Gateway external IP
 (`kubectl -n envoy-gateway-system get svc`), and once TLS issues, flip

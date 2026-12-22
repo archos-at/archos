@@ -31,7 +31,7 @@ off (`cookieless_server_hash_mode: 0`); the owner switches it.
 ## Forms
 
 The deploy sets the env from `websiteSmtpUser`, `websiteSmtpPassword` and `attioApiKey`
-(`deploy/pulumi/README.md`). The sending user must be allowed to send as the contact address (Gmail,
+(`deploy/pulumi/src/config/website-mail.ts`). The sending user must be allowed to send as the contact address (Gmail,
 "Send mail as"), or Gmail rewrites the confirmation's sender to the user.
 
 ## Media
