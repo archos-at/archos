@@ -506,7 +506,12 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       )
       const message = addUserMessage(
         content,
-        { enabledDataSources: dataSourcesForMessage, messageFiles, answerExcerpt: options?.answerExcerpt },
+        {
+          enabledDataSources: dataSourcesForMessage,
+          messageFiles,
+          answerExcerpt: options?.answerExcerpt,
+          replacesMessageId: options?.replacesMessageId,
+        },
         askedIn
       )
       return openAgentTurn(

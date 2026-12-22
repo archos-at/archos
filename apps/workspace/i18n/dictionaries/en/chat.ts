@@ -305,6 +305,12 @@ export const chat = {
     readsOnly: 'You only read this chat. Someone who works in it can hand answers over.',
     tooMany: 'This project already has 200 open points from chats. Settle some of them first.',
     failed: 'The point was not added. Try again.',
+    alreadyTitle: 'Already handed over',
+    alreadyDescription: 'Something from this answer was already handed over in the project.',
+    alreadyThisText: 'Exactly this text is already an open point of the project.',
+    fromThisAnswer: 'From this answer: {points}',
+    again: 'Hand over once more',
+    close: 'Close',
   },
   answerActions: {
     copy: 'Copy answer',
@@ -319,6 +325,11 @@ export const chat = {
     downloadDocx: 'Download as Word document',
     downloadFailed: 'The Word document could not be created.',
     asOpenPoint: 'As open point',
+    isOpenPoint: 'Open point {number}',
+    isOpenPointOf: 'Open point {number} · {name}',
+    isPoints: 'Handed over as {count} points',
+    isClosedPoint: 'Point {number} · {status}',
+    isOpenPointHint: 'Already handed over. Shows the point and lets you hand the answer over once more.',
     asOpenPointHint: 'Hands the answer to the project with an assignee and a due date. Nobody sees the rest of the chat through it.',
     asAnnotation: 'As annotation',
     asAnnotationHint: 'Opens the answer on the plan as a draft annotation, for you to edit and set. It stays with the office: guests do not see it.',
@@ -1592,6 +1603,8 @@ export const chat = {
         projectBaseConfirm: { doing: 'Confirms the project’s base knowledge', done: 'Project base knowledge confirmed', name: 'Confirm the project’s base knowledge' },
         openPointHandOver: { doing: 'Hands the answer over as an open point', done: 'Answer handed over as an open point', name: 'Hand the answer over as an open point' },
         openPointRead: { doing: 'Reads an open point', done: 'Open point read', name: 'Read an open point' },
+        openPointReply: { doing: 'Replies on an open point', done: 'Replied on an open point', name: 'Reply on an open point' },
+        openPointsOfChat: { doing: 'Looks up what was handed over from this chat', done: 'Read the points handed over', name: 'Read the points handed over' },
         openPointUpdate: { doing: 'Changes an open point', done: 'Open point changed', name: 'Change an open point' },
         answerAnnotationDraft: { doing: 'Drafts an annotation from the answer', done: 'Annotation drafted', name: 'Draft an annotation from the answer' },
         answerAnnotationSet: { doing: 'Sets the answer as an annotation', done: 'Answer set as an annotation', name: 'Set the answer as an annotation' },
@@ -2080,6 +2093,7 @@ export const chat = {
   connection: {
     restoring: 'Restoring the connection …',
     unsaved: 'Not saved yet, visible only here.',
+    chatDeleted: 'This chat was deleted.',
     messageLost: 'A message could not be saved.',
   },
   error: {
@@ -2115,6 +2129,11 @@ export const chat = {
     sessionExpired: {
       title: 'Session Expired',
       message: 'Your session has expired. Please sign in again.',
+    },
+    accessLost: {
+      title: 'No access any more',
+      message:
+        'Your question was not answered. You no longer have access to this chat, or it was deleted. Your access to the office or the project may have changed.',
     },
     unauthorized: {
       title: 'Unauthorized',

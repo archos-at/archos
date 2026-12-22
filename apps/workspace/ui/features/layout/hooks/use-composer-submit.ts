@@ -4,6 +4,7 @@ import type { useWebSocketChat } from '@/features/chat'
 import { useChatStore } from '@/features/chat/store'
 import { excerptFor } from '@/features/chat/answer-excerpt'
 import { resolveAddressee, sendMessageOptions } from '@/features/collaboration/lib/composer-routing'
+import { joinTexts } from '@/features/chat/waiting-text'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
@@ -29,6 +30,7 @@ interface ComposerSubmitInput {
   canCollaborate: boolean
   threadAwaitsHuman: boolean
   currentConversationId: string | undefined
+  arriving: boolean
   disabled: boolean
   steering: boolean
   isResponseMode: boolean
@@ -43,6 +45,24 @@ interface ComposerSubmitInput {
   sendControlSwappedAtRef: { current: number }
 }
 
+const beingSent = new Map<string, string[]>()
+
+const isBeingSent = (chatId: string | undefined, text: string): boolean =>
+  chatId !== undefined && (beingSent.get(chatId) ?? []).includes(text.trim())
+
+async function whileBeingSent<T>(chatId: string | undefined, text: string, sending: T): Promise<Awaited<T>> {
+  if (chatId === undefined) return await sending
+  beingSent.set(chatId, [...(beingSent.get(chatId) ?? []), text])
+  try {
+    return await sending
+  } finally {
+    const others = [...(beingSent.get(chatId) ?? [])]
+    others.splice(others.indexOf(text), 1)
+    if (others.length > 0) beingSent.set(chatId, others)
+    else beingSent.delete(chatId)
+  }
+}
+
 export function useComposerSubmit({
   wsChat,
   message,
@@ -53,6 +73,7 @@ export function useComposerSubmit({
   canCollaborate,
   threadAwaitsHuman,
   currentConversationId,
+  arriving,
   disabled,
   steering,
   isResponseMode,
@@ -75,10 +96,12 @@ export function useComposerSubmit({
   const { held, holdForUpload, release, readyToSend } = heldForUpload
 
   const restoreUnsent = useCallback(
-    (text: string, chatId: string | undefined) => {
+    (text: string, chatId: string | undefined, isNewer: (draft: string) => boolean) => {
       const { currentConversation, getComposerDraft } = useChatStore.getState()
-      if (!chatId || chatId === currentConversation?.id) return setMessage(text)
-      if (!getComposerDraft(chatId).trim()) setComposerDraft(chatId, text)
+      const draft = chatId ? getComposerDraft(chatId) : ''
+      const both = joinTexts(text, isNewer(draft) && !isBeingSent(chatId, draft) ? draft : '')
+      if (chatId) setComposerDraft(chatId, both)
+      if (!chatId || chatId === currentConversation?.id) setMessage(both)
     },
     [setMessage, setComposerDraft]
   )
@@ -86,7 +109,7 @@ export function useComposerSubmit({
   const handleSubmit = useCallback(
     async (heldMessage?: TextToHold, maskedText?: string) => {
       const source = maskedText ?? heldMessage?.text ?? message
-      if (!source.trim() || (disabled && !steering)) return
+      if (!source.trim() || arriving || (disabled && !steering)) return
       noteSendIntent()
       const currentMessage = source.trim()
 
@@ -133,7 +156,8 @@ export function useComposerSubmit({
         return
       }
 
-      const typedSince = (text: string): boolean => heldMessage !== undefined && text.trim() !== heldMessage.text
+      const sentText = (heldMessage?.text ?? message).trim()
+      const typedSince = (text: string): boolean => text.trim() !== sentText
       if (!typedSince(message)) setMessage('')
       setMentionQuery(null)
       releaseSoftKeyboard(textareaRef.current)
@@ -146,9 +170,9 @@ export function useComposerSubmit({
         const options = answerExcerpt ? { ...routed, answerExcerpt } : routed
         const sending = options ? sendMessage(currentMessage, options) : sendMessage(currentMessage)
         sentIn ??= useChatStore.getState().currentConversation?.id
-        const { ok, outcome } = normalizeSendResult(await sending)
+        const { ok, outcome } = normalizeSendResult(await whileBeingSent(sentIn, sentText, sending))
         if (!ok) {
-          restoreUnsent(currentMessage, sentIn)
+          restoreUnsent(currentMessage, sentIn, typedSince)
           const refusal = mentionRefusalMessage(outcome, sentHumans, tCollab)
           toast.error(refusal ?? t('inputArea.messageNotSent'), {
             description: refusal ? undefined : t('inputArea.messageNotSentDesc'),
@@ -164,7 +188,7 @@ export function useComposerSubmit({
         }
       } catch (error) {
         console.error('Failed to send message:', error)
-        restoreUnsent(currentMessage, sentIn)
+        restoreUnsent(currentMessage, sentIn, typedSince)
         toast.error(t('inputArea.messageNotSent'), {
           description: t('inputArea.messageNotSentDesc'),
         })
@@ -173,6 +197,7 @@ export function useComposerSubmit({
     [
       message,
       mentions,
+      arriving,
       disabled,
       steering,
       steer,

@@ -1,5 +1,12 @@
 import type { en } from '../en'
 
+const ROLE_IN_PROJECT = {
+  viewer: { body: 'Sie können dort alles lesen, aber {productName} nicht fragen. Dafür brauchen Sie die Rolle Mitwirkender.' },
+  contributor: { body: 'Sie können dort lesen und {productName} fragen.' },
+  editor: { body: 'Sie können dort {productName} fragen und Dokumente bearbeiten.' },
+  admin: { body: 'Sie können dort alles, auch Mitglieder und Einstellungen verwalten.' },
+}
+
 export const collaboration: typeof en.collaboration = {
   rightsLost: {
     neutralTitle: 'Geteilter Chat',
@@ -400,6 +407,16 @@ export const collaboration: typeof en.collaboration = {
         title: '{actor} hat Ihnen {subject} zugewiesen',
         body: 'Sie sind für diese Datei zuständig.',
       },
+      projectMemberAdded: {
+        title: '{actor} hat Sie zum Projekt „{subject}“ hinzugefügt',
+        titleRedacted: '{actor} hat Sie zu einem Projekt hinzugefügt',
+        variants: ROLE_IN_PROJECT,
+      },
+      projectRoleChanged: {
+        title: '{actor} hat Ihre Rolle im Projekt „{subject}“ geändert',
+        titleRedacted: '{actor} hat Ihre Rolle in einem Projekt geändert',
+        variants: ROLE_IN_PROJECT,
+      },
       ownershipTaken: {
         title: '{actor} hat die Eigentümerschaft von „{subject}“ übernommen',
         body: 'Als Projekt-Administrator. Sie bleiben Eigentümer; die Übernahme steht im Audit-Protokoll.',
@@ -709,6 +726,12 @@ export const collaboration: typeof en.collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} neue Antworten zu Anmerkung {related}',
         titleRelatedNoSubjectNone: 'Antworten zu Anmerkung {related}',
         variants: {
+          issue_reply: {
+            title: '{actor} hat zu einem offenen Punkt geantwortet',
+          },
+          issue_reply_agent: {
+            title: '{productName} hat für {actor} zu einem offenen Punkt geantwortet',
+          },
           issue_closed: {
             title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
           },

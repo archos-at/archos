@@ -4,6 +4,7 @@ import { listDocumentsPage } from '@/lib/documents/document-listing'
 import { toDocumentWireRows } from '@/lib/documents/list-projection'
 import { withNearestSpelling } from '@/lib/documents/level-spelling'
 import { documentListOptions, documentListQuerySchema } from '@/lib/documents/list-query'
+import { withNewestRevision } from '@/lib/documents/shown-revision-links'
 import { shelfOf } from '@/lib/documents/shelf-scope'
 import { listOfficeShelf } from '@/lib/office-shelf/service'
 import { listPersonalShelf } from '@/lib/personal-shelf/service'
@@ -20,7 +21,7 @@ export const GET = apiRoute(
           ? await listPersonalShelf(session, options, withNearestSpelling)
           : await listOfficeShelf(session, { ...options, includeStandards: includeStandards === 'true' }, withNearestSpelling)
     const officeShelf = shelf.kind === 'office_shelf' && isOfficeStandardsEnabled(session)
-    return { ...page, documents: await toDocumentWireRows(session.organizationId, documents, { officeShelf }) }
+    return { ...page, documents: await toDocumentWireRows(session.organizationId, await withNewestRevision(session, shelf, documents), { officeShelf }) }
   },
   {
     authz: {

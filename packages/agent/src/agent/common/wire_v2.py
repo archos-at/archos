@@ -223,7 +223,7 @@ class RunFinishedBody(_Model):
 
 class RunErrorBody(_Model):
     type: Literal["RUN_ERROR"] = "RUN_ERROR"
-    code: Literal["workflow_error", "auth_error", "interaction_expired"]
+    code: Literal["workflow_error", "auth_error", "access_lost", "interaction_expired"]
     message: str
     details: str | None = None
 

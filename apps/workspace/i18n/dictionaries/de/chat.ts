@@ -310,6 +310,12 @@ export const chat: typeof en.chat = {
     readsOnly: 'Sie lesen diesen Chat nur mit. Übergeben kann, wer darin mitarbeitet.',
     tooMany: 'In diesem Projekt sind schon 200 Punkte aus Chats offen. Erledigen Sie zuerst einige davon.',
     failed: 'Der Punkt wurde nicht angelegt. Versuchen Sie es noch einmal.',
+    alreadyTitle: 'Schon übergeben',
+    alreadyDescription: 'Aus dieser Antwort wurde im Projekt schon etwas übergeben.',
+    alreadyThisText: 'Genau dieser Text ist im Projekt schon als offener Punkt festgehalten.',
+    fromThisAnswer: 'Aus dieser Antwort: {points}',
+    again: 'Noch einmal übergeben',
+    close: 'Schließen',
   },
   answerActions: {
     copy: 'Antwort kopieren',
@@ -324,6 +330,11 @@ export const chat: typeof en.chat = {
     downloadDocx: 'Als Word-Dokument herunterladen',
     downloadFailed: 'Das Word-Dokument konnte nicht erstellt werden.',
     asOpenPoint: 'Als offenen Punkt',
+    isOpenPoint: 'Offener Punkt {number}',
+    isOpenPointOf: 'Offener Punkt {number} · {name}',
+    isPoints: 'Als {count} Punkte übergeben',
+    isClosedPoint: 'Punkt {number} · {status}',
+    isOpenPointHint: 'Schon übergeben. Zeigt den Punkt und lässt Sie die Antwort noch einmal übergeben.',
     asOpenPointHint: 'Gibt die Antwort mit Zuständigen und Frist an das Projekt weiter. Den Rest des Chats sieht dadurch niemand.',
     asAnnotation: 'Als Anmerkung',
     asAnnotationHint: 'Öffnet die Antwort als Entwurf einer Anmerkung auf dem Plan, zum Bearbeiten und Setzen. Sie bleibt im Büro: Gäste sehen sie nicht.',
@@ -1602,6 +1613,8 @@ export const chat: typeof en.chat = {
         projectBaseConfirm: { doing: 'Bestätigt das Basiswissen des Projekts', done: 'Basiswissen des Projekts bestätigt', name: 'Basiswissen des Projekts bestätigen' },
         openPointHandOver: { doing: 'Übergibt die Antwort als offenen Punkt', done: 'Antwort als offener Punkt übergeben', name: 'Antwort als offenen Punkt übergeben' },
         openPointRead: { doing: 'Liest einen offenen Punkt', done: 'Offener Punkt gelesen', name: 'Offenen Punkt lesen' },
+        openPointReply: { doing: 'Antwortet zu einem offenen Punkt', done: 'Zu offenem Punkt geantwortet', name: 'Zu offenem Punkt antworten' },
+        openPointsOfChat: { doing: 'Sieht nach, was aus diesem Chat übergeben wurde', done: 'Übergebene Punkte gelesen', name: 'Übergebene Punkte lesen' },
         openPointUpdate: { doing: 'Ändert einen offenen Punkt', done: 'Offener Punkt geändert', name: 'Offenen Punkt ändern' },
         answerAnnotationDraft: { doing: 'Entwirft eine Anmerkung aus der Antwort', done: 'Anmerkung entworfen', name: 'Anmerkung aus der Antwort entwerfen' },
         answerAnnotationSet: { doing: 'Setzt die Antwort als Anmerkung', done: 'Antwort als Anmerkung gesetzt', name: 'Antwort als Anmerkung setzen' },
@@ -2090,6 +2103,7 @@ export const chat: typeof en.chat = {
   connection: {
     restoring: 'Verbindung wird wiederhergestellt …',
     unsaved: 'Noch nicht gespeichert, nur hier zu sehen.',
+    chatDeleted: 'Dieser Chat wurde gelöscht.',
     messageLost: 'Eine Nachricht konnte nicht gespeichert werden.',
   },
   error: {
@@ -2125,6 +2139,11 @@ export const chat: typeof en.chat = {
     sessionExpired: {
       title: 'Sitzung abgelaufen',
       message: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
+    },
+    accessLost: {
+      title: 'Kein Zugriff mehr',
+      message:
+        'Ihre Frage wurde nicht beantwortet. Sie haben auf diesen Chat keinen Zugriff mehr, oder er wurde gelöscht. Ihr Zugriff auf das Büro oder das Projekt kann sich geändert haben.',
     },
     unauthorized: {
       title: 'Nicht autorisiert',

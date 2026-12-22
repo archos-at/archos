@@ -13,26 +13,34 @@ import { assertMayWidenConversation } from '@/lib/conversations/audience-widenin
 import { findMessageInConversation } from '@/lib/conversations/repository'
 import { findDocumentTenancy } from '@/lib/documents/repository'
 import { isUuid } from '@/lib/ids'
-import type { ProjectIssueRow } from '@/lib/db/schema/project-issues'
+import type { ProjectIssueReplyRow, ProjectIssueRow } from '@/lib/db/schema/project-issues'
 import { requireResourceAccess, resolveResourceAccess } from '@/lib/sharing/access'
 import { roleSatisfies } from '@/lib/sharing/registry'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { inPool } from '@/lib/utils/in-pool'
-import { onIssueClosed, onIssueHeld } from './notices'
+import { onIssueClosed, onIssueHeld, onIssueReplied } from './notices'
 import {
+  AnswerAlreadyHandedOverError,
   findProjectIssue,
+  insertIssueReply,
   insertProjectIssue,
+  listIssueReplies,
+  listIssuesOfConversation,
   listOpenProjectIssues,
   TooManyOpenIssuesError,
+  TooManyRepliesError,
   updateProjectIssue,
   type ProjectIssueChanges,
 } from './repository'
-import { ISSUE_REFUSAL, MAX_OPEN_PROJECT_ISSUES } from './vocabulary'
+import { ISSUE_REFUSAL, MAX_OPEN_PROJECT_ISSUES, MAX_REPLIES_PER_ISSUE } from './vocabulary'
 import type {
+  CreateIssueReplyRequest,
   CreateProjectIssueRequest,
   HandedAnswer,
   IssueAssignee,
+  IssueOfAnswer,
+  IssueReplyView,
   ProjectIssueDetail,
   ProjectIssueView,
   UpdateProjectIssueRequest,
@@ -63,6 +71,15 @@ function toView(row: ProjectIssueRow, directory: Directory): ProjectIssueView {
     closedAt: row.closedAt?.toISOString() ?? null,
   }
 }
+
+const toReply = (row: ProjectIssueReplyRow, directory: Directory): IssueReplyView => ({
+  id: row.id,
+  body: row.body,
+  createdBy: row.createdBy,
+  createdByName: nameOf(directory, row.createdBy),
+  byAgent: row.byAgent,
+  createdAt: row.createdAt.toISOString(),
+})
 
 const requireIssueWrite = (session: AuthorizedSession, projectId: string) =>
   requireProjectAccess(session, projectId, DOCUMENT_WRITE_PERMISSIONS)
@@ -143,7 +160,7 @@ export async function handOverAnswer(
   const answer = handedAnswer(message)
   const body = input.body ?? answerPoint(answer.content, answer.metadata.cards, new Set())
   if (!body) throw new UnprocessableError('The answer has no text to hand over: send body.', { reason: ISSUE_REFUSAL.noText })
-  const row = await insertProjectIssue({
+  const values = {
     organizationId: session.organizationId,
     projectId,
     body,
@@ -153,7 +170,13 @@ export async function handOverAnswer(
     conversationId: input.conversationId,
     answerMessageId: message.id,
     answer,
-  }).catch((error: unknown) => {
+  }
+  const row = await insertProjectIssue(values, { again: input.again === true }).catch((error: unknown) => {
+    if (error instanceof AnswerAlreadyHandedOverError) {
+      throw new ConflictError('This text of this answer is already an open point. Ask the person, then send `again: true` to hand it over once more. Another finding of the same answer needs its own `body`.', {
+        reason: ISSUE_REFUSAL.alreadyHandedOver,
+      })
+    }
     if (!(error instanceof TooManyOpenIssuesError)) throw error
     throw new UnprocessableError(`A project carries at most ${MAX_OPEN_PROJECT_ISSUES} open issues from chats.`, { reason: ISSUE_REFUSAL.tooMany })
   })
@@ -196,13 +219,21 @@ export async function readProjectIssue(session: AuthorizedSession, projectId: st
   await requireProjectAccess(session, projectId, 'project:view')
   const row = await findProjectIssue(session.organizationId, projectId, issueId)
   if (!row) throw new NotFoundError()
-  const [directory, writes, chat, withheld] = await Promise.all([
+  const [directory, writes, chat, withheld, replies] = await Promise.all([
     loadOrganizationDirectory(session.organizationId),
     refusedAsNo(requireIssueWrite(session, projectId)),
     chatOf(session, row),
     row.answer ? citesHiddenFolder(session, projectId, row.answer) : false,
+    listIssueReplies(session.organizationId, row.id),
   ])
-  return { issue: toView(row, directory), canChange: writes !== null, answer: withheld ? null : row.answer, answerWithheld: withheld, chat }
+  return {
+    issue: toView(row, directory),
+    canChange: writes !== null,
+    replies: replies.map((reply) => toReply(reply, directory)),
+    answer: withheld ? null : row.answer,
+    answerWithheld: withheld,
+    chat,
+  }
 }
 
 const movedOn = () => new ConflictError('Somebody changed this issue a moment ago. Read it again.', { reason: ISSUE_REFUSAL.moved })
@@ -247,6 +278,50 @@ export async function changeProjectIssue(
     })
   }
   return { issue: toView(row, await loadOrganizationDirectory(session.organizationId)) }
+}
+
+export async function replyToIssue(
+  session: AuthorizedSession,
+  projectId: string,
+  issueId: string,
+  input: CreateIssueReplyRequest
+): Promise<{ reply: IssueReplyView }> {
+  await requireIssueWrite(session, projectId)
+  const issue = await findProjectIssue(session.organizationId, projectId, issueId)
+  if (!issue) throw new NotFoundError()
+  const byAgent = actingReaderIsAgent()
+  const row = await insertIssueReply({
+    organizationId: session.organizationId,
+    issueId: issue.id,
+    body: input.body,
+    createdBy: session.userId,
+    byAgent,
+  }).catch((error: unknown) => {
+    if (!(error instanceof TooManyRepliesError)) throw error
+    throw new UnprocessableError(`An issue carries at most ${MAX_REPLIES_PER_ISSUE} replies.`)
+  })
+  captureServer({
+    event: 'project_issue_replied',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: { project_id: projectId, by_agent: byAgent },
+  })
+  const inThread = [issue.createdBy, issue.assigneeUserId, ...(await listIssueReplies(session.organizationId, issue.id)).map((reply) => reply.createdBy)]
+  const others = [...new Set(inThread)].filter((userId): userId is string => userId !== null && userId !== session.userId)
+  const reading = await inPool(others, PERMISSION_CHECKS_AT_ONCE, (userId) =>
+    userHoldsProjectPermission({ organizationId: session.organizationId }, projectId, userId, 'project:view')
+  )
+  await onIssueReplied(issue, { text: row.body, recipients: others.filter((_, index) => reading[index]), actorUserId: session.userId, byAgent })
+  return { reply: toReply(row, await loadOrganizationDirectory(session.organizationId)) }
+}
+
+export async function listIssuesOfChat(session: AuthorizedSession, projectId: string, conversationId: string): Promise<IssueOfAnswer[]> {
+  await requireProjectAccess(session, projectId, 'project:view')
+  await requireResourceAccess(session, 'conversation', conversationId, 'viewer')
+  const rows = await listIssuesOfConversation(session.organizationId, projectId, conversationId)
+  if (rows.length === 0) return []
+  const directory = await loadOrganizationDirectory(session.organizationId)
+  return rows.flatMap((row) => (row.answerMessageId ? [{ ...toView(row, directory), messageId: row.answerMessageId }] : []))
 }
 
 /** For a caller that has already checked `project:view`. */

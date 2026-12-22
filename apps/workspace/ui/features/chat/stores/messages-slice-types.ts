@@ -17,7 +17,7 @@ import type {
 
 export type ChatSendFn = (
   content: string,
-  options?: { reasoningEffort?: ChatEffort; answerExcerpt?: AnswerExcerpt }
+  options?: { reasoningEffort?: ChatEffort; answerExcerpt?: AnswerExcerpt; replacesMessageId?: string }
 ) => void
 
 export type MessagesSlice = {
@@ -50,6 +50,7 @@ export type MessagesSlice = {
       enabledDataSources?: string[]
       messageFiles?: Array<{ id: string; fileName: string }>
       answerExcerpt?: AnswerExcerpt
+      replacesMessageId?: string
     },
     conversationId?: string
   ) => ChatMessage

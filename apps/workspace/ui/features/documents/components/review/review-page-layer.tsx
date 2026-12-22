@@ -61,6 +61,9 @@ const POINT_SLOP = 8
 
 const roomTool = (tool: ReviewTool) => (tool === 'ask' ? 'region' : tool === 'measure' ? 'point' : tool)
 
+const withoutMouseEventsAfterTap = (tapped: HTMLElement): void =>
+  tapped.addEventListener('touchend', (event) => event.preventDefault(), { once: true, passive: false })
+
 export function ReviewPageLayer({
   page,
   review,
@@ -239,6 +242,7 @@ export function ReviewPageLayer({
     if (tool === 'point' && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= POINT_SLOP) {
       setDrag(null)
       sendDraft(null)
+      if (event.pointerType === 'touch') withoutMouseEventsAfterTap(event.currentTarget)
       review.setDraft({ page, shape: 'point', x: start.x, y: start.y, w: null, h: null })
       backToNavigate(event.pointerType)
       return

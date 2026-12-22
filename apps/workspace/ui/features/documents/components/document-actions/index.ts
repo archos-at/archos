@@ -9,8 +9,6 @@ export {
 export {
   DocumentObjectMenu,
   DocumentActionsTrigger,
-  DocumentSelectionMenuContext,
-  type DocumentSelectionMenu,
 } from './document-object-menu'
 export { DEFAULT_DOCUMENT_ACTIONS } from './action-entries'
 export { RenameDocumentDialog, type RenameDocumentDialogProps } from './rename-document-dialog'
@@ -22,3 +20,4 @@ export {
   type UseDocumentActionsOptions,
 } from './use-document-actions'
 export type { DocumentScope } from './document-scope'
+export { SelectionMenuProvider, useSelectionMenuOf, type DocumentSelectionMenu } from './selection-menu'

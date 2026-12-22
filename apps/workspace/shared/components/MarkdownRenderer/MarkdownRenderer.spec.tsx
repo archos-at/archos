@@ -292,3 +292,21 @@ describe('a streamed answer', () => {
     expect(container.textContent).toMatch(/^a\s+x/)
   })
 })
+
+describe('line breaks a person typed', () => {
+  const typed = 'Bitte prüfen:\nTreppenhaus\n**Aufzug\nKeller**'
+  const breaksIn = (keepLineBreaks: boolean, content = typed) =>
+    render(<MarkdownRenderer content={content} keepLineBreaks={keepLineBreaks} />).container.querySelectorAll('br').length
+
+  test('stand where they were typed, inside emphasis too', () => {
+    expect(breaksIn(true)).toBe(3)
+  })
+
+  test('are folded in prose the renderer was not asked to keep them in', () => {
+    expect(breaksIn(false)).toBe(0)
+  })
+
+  test('leave code as it was written', () => {
+    expect(breaksIn(true, '```\na\nb\n```')).toBe(0)
+  })
+})

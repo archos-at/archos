@@ -312,6 +312,8 @@ export const EXPOSURE = {
   'issue-import#answer': OFFERED,
   'issue-import#answer-to-project': OFFERED,
   'issue-get#project-one': OFFERED,
+  'issue-get#project-chat': OFFERED,
+  'issue-comment-change#project-add': OFFERED,
   'issue-change#project-update': OFFERED,
   'people-list#issue-assignees': OFFERED,
   'issue-get#answer-draft': OFFERED,

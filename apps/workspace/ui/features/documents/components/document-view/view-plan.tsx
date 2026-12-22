@@ -22,6 +22,7 @@ import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
+import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
 import { useExtentsFit, usePlanStage, useStageFoot } from './stage-fit'
@@ -189,6 +190,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     [annotations, documentId, selectedId, focus, findingFilter, olderShown]
   )
   const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
+  const questionNamesTheSheet = asking && !measuring && hasUnconfirmedNewer(file)
   const revisionFacts = review.revisionChanges.changes?.revision ?? null
   const wide = state.layout.width === 'wide'
   const narrow = state.layout.width === 'narrow'
@@ -254,7 +256,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             : undefined
         }
         stageCorner={
-          interactive && !(narrow && (measuring || asking)) ? (
+          interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
             <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
           ) : undefined
         }
@@ -273,7 +275,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           measuring ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
           ) : asking ? (
-            <LinkQuestionLine state={state.linkQuestion} />
+            <LinkQuestionLine state={state.linkQuestion} file={file} onOpenDocument={state.onOpenDocument} />
           ) : (
             <RoomsScaleLine
               rooms={rooms}

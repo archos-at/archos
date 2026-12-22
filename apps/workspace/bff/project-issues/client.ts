@@ -2,10 +2,14 @@ import { z } from 'zod'
 import { request, type AnnotationFetch } from '@/lib/annotations/client'
 import {
   issueAssigneeSchema,
+  issueOfAnswerSchema,
+  issueReplySchema,
   projectIssueDetailSchema,
   projectIssueViewSchema,
   type CreateProjectIssueRequest,
   type IssueAssignee,
+  type IssueOfAnswer,
+  type IssueReplyView,
   type ProjectIssueDetail,
   type ProjectIssueView,
   type UpdateProjectIssueRequest,
@@ -29,6 +33,27 @@ export const updateProjectIssue = (projectId: string, issueId: string, input: Up
 
 export const readProjectIssue = (projectId: string, issueId: string): Promise<ProjectIssueDetail> =>
   request(run, issuePath(projectId, issueId), { method: 'GET' }, (value) => projectIssueDetailSchema.parse(value))
+
+export const replyToProjectIssue = (projectId: string, issueId: string, body: string): Promise<IssueReplyView> =>
+  request(run, `${issuePath(projectId, issueId)}/replies`, sending('POST', { body }), (value) => z.object({ reply: issueReplySchema }).parse(value).reply)
+
+const issuesOfChatPage = z.object({ issues: z.array(issueOfAnswerSchema), nextCursor: z.string().nullable() })
+
+export async function listIssuesOfChat(projectId: string, conversationId: string): Promise<IssueOfAnswer[]> {
+  const all: IssueOfAnswer[] = []
+  let cursor: string | null = ''
+  while (cursor !== null) {
+    const page: z.infer<typeof issuesOfChatPage> = await request(
+      run,
+      `${issuesPath(projectId)}?conversationId=${encodeURIComponent(conversationId)}&limit=200${cursor && `&cursor=${encodeURIComponent(cursor)}`}`,
+      { method: 'GET' },
+      (value) => issuesOfChatPage.parse(value)
+    )
+    all.push(...page.issues)
+    cursor = page.nextCursor
+  }
+  return all
+}
 
 const assigneesPage = z.object({ people: z.array(issueAssigneeSchema), nextCursor: z.string().nullable() })
 

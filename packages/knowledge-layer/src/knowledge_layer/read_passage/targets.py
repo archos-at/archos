@@ -6,6 +6,9 @@ from types import SimpleNamespace
 from typing import Any
 
 from agent.common.quoted_lines import one_line
+from knowledge_layer.revision_suggestions import NewerRead
+from knowledge_layer.revision_suggestions import newer_reads
+from knowledge_layer.revision_suggestions import row_key
 
 from .designation import asked_title
 from .designation import binding_edition
@@ -93,9 +96,9 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
         )
         or designated(works, document).matches
     )
-    for entry, docs, candidate, _names in binding_edition(
-        works, named, document, lambda row: getattr(row[2], "file_name", "")
-    ):
+    chosen = list(binding_edition(works, named, document, lambda row: getattr(row[2], "file_name", "")))
+    newer = await _newer_by_collection(chosen)
+    for entry, docs, candidate, _names in chosen:
         shelf = getattr(entry, "shelf", None)
         targets.append(
             PassageTarget(
@@ -103,6 +106,7 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
                 file_name=str(getattr(candidate, "file_name", "")),
                 shelf=str(shelf) if shelf is not None else None,
                 current=_current_revision(candidate, docs),
+                newer_read=newer[entry.collection].get(row_key(candidate)),
                 mail_origin=getattr(candidate, "mail_origin", None),
                 document_id=_document_id(candidate),
                 folder_path=str(getattr(candidate, "folder_path", None) or "").strip().strip("/"),
@@ -110,6 +114,12 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
             )
         )
     return targets
+
+
+async def _newer_by_collection(chosen: list[Any]) -> dict[str, dict[str, NewerRead]]:
+    held = {entry.collection: docs for entry, docs, *_ in chosen}
+    read = await asyncio.gather(*(asyncio.to_thread(newer_reads, docs) for docs in held.values()))
+    return dict(zip(held, read, strict=True))
 
 
 def _document_id(document: Any) -> str | None:

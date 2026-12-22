@@ -172,7 +172,7 @@ export const issueGet = mergeOperations({
     '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s ' +
     'open points across its documents (`id`, a project id; filter by status, assignee, due; paged by ' +
     '`cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from ' +
-    '(`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
+    '(`id`, a project id; `issueId`), `project-chat` those one chat’s answers became (`conversationId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found ' +
     'to show; `answer-draft` the annotation an answer would set, drafted but not set. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
     'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',
@@ -187,6 +187,7 @@ export const issueGet = mergeOperations({
     'answer-draft': route(ISSUE_GET['answer-draft']),
     'unread-anchors': route(ISSUE_GET['unread-anchors']),
     'project-one': route(ISSUE_GET['project-one']),
+    'project-chat': route(ISSUE_GET['project-chat']),
   },
 })
 
@@ -273,7 +274,8 @@ export const issueCommentChange = mergeOperations({
     'The thread of one issue (`id`, the document; `annotationId` from issue-get). `act`: `add` ' +
     'replies (a flag or mention that addresses the agent asks it to answer); `reword` and `take-back` change or ' +
     'delete your own reply (`replyId` from issue-get `view: one`) while the issue is live and nobody took it ' +
-    'up; `photo-remove` removes one of your own photos for good.',
+    'up; `photo-remove` removes one of your own photos for good; `project-add` replies on an issue that came from an answer ' +
+    '(`id`, a project id; `issueId`).',
   discriminator: 'act',
   variants: {
     add: route(ISSUE_COMMENT_CHANGE.add),
@@ -281,6 +283,7 @@ export const issueCommentChange = mergeOperations({
     'take-back': route(ISSUE_COMMENT_CHANGE['take-back']),
     'photo-add': route(ISSUE_COMMENT_CHANGE['photo-add']),
     'photo-remove': route(ISSUE_COMMENT_CHANGE['photo-remove']),
+    'project-add': route(ISSUE_COMMENT_CHANGE['project-add']),
   },
 })
 

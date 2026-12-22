@@ -1,5 +1,5 @@
 import type { FileItem } from './project-file-workspace'
-import { isOlderRevisionEntry } from './revision-badge'
+import { hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { printedRevisionCode } from '@/lib/documents/revision-facts'
 
@@ -25,7 +25,7 @@ export const indexCodeOf = (file: Pick<FileItem, 'revisionFacts'>): string | nul
 export function listColumns(files: readonly FileItem[]): FileListColumns {
   return {
     index: files.some((file) => indexCodeOf(file) !== null),
-    approval: files.some((file) => isOlderRevisionEntry(file) || documentBadgeState(approvalSubjectOf(file)) !== null),
+    approval: files.some((file) => isOlderRevisionEntry(file) || hasUnconfirmedNewer(file) || documentBadgeState(approvalSubjectOf(file)) !== null),
     responsible: files.some((file) => (file.assignees?.length ?? 0) > 0),
     pages: files.some((file) => file.pageCount !== null && file.pageCount !== undefined),
     size: files.some((file) => typeof file.fileSize === 'number'),

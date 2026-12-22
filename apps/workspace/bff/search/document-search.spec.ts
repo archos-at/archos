@@ -24,6 +24,7 @@ const providers = vi.hoisted(() => ({
   searchConversations: vi.fn(),
 }))
 vi.mock('./providers', () => providers)
+vi.mock('@/lib/documents/shown-revision-links', () => ({ newestRevisions: vi.fn().mockResolvedValue(new Map()) }))
 vi.mock('./reach', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./reach')>()),
   reachFor: vi.fn(),
@@ -55,6 +56,7 @@ import {
   runTimedSearch,
 } from './document-search'
 import type { DocumentSearchRow } from './document-repository'
+import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { reachFor, type SearchReach } from './reach'
 
 const session = { organizationId: 'org_1', userId: 'user_1' } as AuthorizedSession
@@ -131,6 +133,17 @@ beforeEach(() => {
 })
 
 describe('runSearch', () => {
+  it('says on a hit that a newer state was read, and puts that one first', async () => {
+    const newest = { id: 'c', filename: 'c.pdf', index: 'C', standing: 'open' as const, steps: 1 }
+    repository.searchDocumentPage.mockResolvedValue({ rows: [row({ id: 'a' }), row({ id: 'c' })], total: 2 })
+    vi.mocked(newestRevisions).mockResolvedValue(new Map([['a', newest]]))
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
+
+    const { sections } = await runSearch(session, {}, { text: 'Dachdraufsicht' })
+
+    expect(sections.document?.hits.map(({ id, newest }) => [id, newest?.index])).toEqual([['c', undefined], ['a', 'C']])
+  })
+
   it('narrows annotations through their document and sets aside the kinds a document filter cannot narrow', async () => {
     vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
     repository.listCandidateDocuments.mockResolvedValue([{ id: 'd1', filename: 'bsk.pdf' }])

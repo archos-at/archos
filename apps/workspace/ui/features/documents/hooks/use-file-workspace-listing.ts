@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { toast } from 'sonner'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { createDocumentByNameClient } from '@/lib/documents/by-name-client'
 import { shelfSummaryUrl, type LevelPageRequest } from '@/lib/documents/level-client'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
-import { LEVEL_SEARCH_DEBOUNCE_MS, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
+import { LEVEL_SEARCH_DEBOUNCE_MS, fileSortOf, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
 import { NO_FILE_FILTERS, type FileFilters } from '../lib/file-filters'
 import { COMPARE_PARAM } from '../lib/revision-compare-link'
 import { mergeById } from '../lib/merge-by-id'
@@ -37,6 +40,7 @@ export function useFileWorkspaceListing({
   initialFolderId: string | null
 }) {
   const { canCollaborate } = shelf
+  const t = useTranslations(filesCopy)
   const searchParams = useSearchParams()
 
   const [chosenView, selectView] = useViewPreference()
@@ -119,7 +123,14 @@ export function useFileWorkspaceListing({
     request: levelRequest,
     resetKey: searchingServer ? `search:${searchFolderId ?? 'shelf'}` : levelFolderId === undefined ? 'shelf' : `folder:${levelFolderId ?? 'root'}`,
     initialPage: levelSeed,
+    onSortFailed: (rowsAreIn) => {
+      setSort(fileSortOf(rowsAreIn))
+      toast.error(t('workspace.sortError'))
+    },
   })
+  const { orderWhileSorting } = level
+  const isSorting = pagedView && orderWhileSorting !== null
+  const rowSort = useMemo(() => (isSorting ? fileSortOf(orderWhileSorting) : sort), [isSorting, orderWhileSorting, sort])
 
   const suggestion = pagedView && serverQuery === typed.query.trim() ? level.suggestion : null
   const search = { ...typed, suggestion }
@@ -180,6 +191,8 @@ export function useFileWorkspaceListing({
     filters,
     setFilters,
     sort,
+    rowSort,
+    isSorting,
     setSort,
     search,
     within,

@@ -17,27 +17,38 @@ export interface PhotoTransport {
 export interface DraftPhoto {
   key: string
   previewUrl: string | null
-  state: 'uploading' | 'ready' | 'sending'
+  state: 'uploading' | 'ready' | 'sending' | 'failed'
 }
+
+export type PhotosPutAway = readonly Entry[]
 
 export interface AnnotationPhotos {
   drafts: readonly DraftPhoto[]
   uploading: boolean
+  failed: boolean
   canAdd: boolean
   problem: PhotoProblem | null
   add: (files: Iterable<File>) => void
   remove: (key: string) => void
+  retry: (key: string) => void
   dismissProblem: () => void
   /** The ready photos' ids for the message being sent; they stay in place until `settle`. */
   take: () => string[]
   /** After the send: gone with the message when it was written, back to ready when it was not. */
-  settle: (written: boolean) => void
+  settle: (written: boolean, error?: unknown) => void
+  putAway: () => PhotosPutAway
+  takeBack: (photos: PhotosPutAway) => void
+  letGo: (photos: PhotosPutAway) => void
 }
 
 interface Entry extends DraftPhoto {
   id: string | null
+  file: File
+  problem: PhotoProblem | null
   dropped: boolean
 }
+
+const WORTH_ANOTHER_TRY: readonly PhotoProblem[] = ['failed', 'unscanned', 'too-many-drafts']
 
 const isRefusal = (reason: string | null): reason is PhotoRefusal => (PHOTO_REFUSALS as readonly (string | null)[]).includes(reason)
 
@@ -98,7 +109,7 @@ export function useAnnotationPhotos(documentId: string, transport?: PhotoTranspo
         setProblem(prepared.reason)
         return
       }
-      const previewUrl = URL.createObjectURL(prepared.thumbnail ?? prepared.photo)
+      const previewUrl = waiting.previewUrl ?? URL.createObjectURL(prepared.thumbnail ?? prepared.photo)
       commit((current) => current.map((entry) => (entry.key === key ? { ...entry, previewUrl } : entry)))
       try {
         const photo = await sendRef.current.upload({ photo: prepared.photo, thumbnail: prepared.thumbnail })
@@ -110,9 +121,17 @@ export function useAnnotationPhotos(documentId: string, transport?: PhotoTranspo
         commit((current) => current.map((candidate) => (candidate.key === key ? { ...candidate, id: photo.id, state: 'ready' as const } : candidate)))
       } catch (error) {
         const entry = live.current.find((candidate) => candidate.key === key)
-        if (entry) revoke(entry)
+        if (!entry) return
+        const refused = problemOf(error)
+        if (WORTH_ANOTHER_TRY.includes(refused)) {
+          commit((current) =>
+            current.map((candidate) => (candidate.key === key ? { ...candidate, state: 'failed' as const, problem: refused } : candidate))
+          )
+          return
+        }
+        revoke(entry)
         commit((current) => current.filter((candidate) => candidate.key !== key))
-        if (mounted.current) setProblem(problemOf(error))
+        if (mounted.current) setProblem(refused)
       }
     },
     [commit, forget]
@@ -126,8 +145,18 @@ export function useAnnotationPhotos(documentId: string, transport?: PhotoTranspo
       setProblem(photos.length < all.length ? 'not-an-image' : photos.length > room ? 'too-many' : null)
       const taken = photos.slice(0, room).map((file) => ({ file, key: `photo-${(next.current += 1)}` }))
       if (taken.length === 0) return
-      commit((current) => [...current, ...taken.map(({ key }) => ({ key, previewUrl: null, id: null, state: 'uploading' as const, dropped: false }))])
+      commit((current) => [...current, ...taken.map(({ key, file }) => ({ key, file, previewUrl: null, id: null, state: 'uploading' as const, problem: null, dropped: false }))])
       for (const { key, file } of taken) void upload(key, file)
+    },
+    [commit, upload]
+  )
+
+  const retry = useCallback(
+    (key: string) => {
+      const entry = live.current.find((candidate) => candidate.key === key)
+      if (entry?.state !== 'failed') return
+      commit((current) => current.map((candidate) => (candidate.key === key ? { ...candidate, state: 'uploading' as const, problem: null } : candidate)))
+      void upload(key, entry.file)
     },
     [commit, upload]
   )
@@ -150,15 +179,53 @@ export function useAnnotationPhotos(documentId: string, transport?: PhotoTranspo
   }, [commit])
 
   const settle = useCallback(
-    (written: boolean) => {
+    (written: boolean, error?: unknown) => {
       if (written) {
         for (const entry of live.current) if (entry.state === 'sending') revoke(entry)
         commit((current) => current.filter((entry) => entry.state !== 'sending'))
       } else {
-        commit((current) => current.map((entry) => (entry.state === 'sending' ? { ...entry, state: 'ready' as const } : entry)))
+        const expired = problemOf(error) === 'not-your-draft'
+        commit((current) =>
+          current.map((entry) => {
+            if (entry.state !== 'sending') return entry
+            return expired ? { ...entry, id: null, state: 'failed' as const, problem: 'not-your-draft' as const } : { ...entry, state: 'ready' as const }
+          })
+        )
       }
     },
     [commit]
+  )
+
+  const putAway = useCallback(() => {
+    const away = live.current
+    commit(() => [])
+    setProblem(null)
+    return away
+  }, [commit])
+
+  const takeBack = useCallback(
+    (photos: PhotosPutAway) => {
+      const back = photos.map((entry) => ({
+        ...entry,
+        key: `photo-${(next.current += 1)}`,
+        dropped: false,
+        problem: null,
+        state: entry.id ? ('ready' as const) : ('uploading' as const),
+      }))
+      commit((current) => [...current, ...back].slice(0, MAX_PHOTOS_PER_MESSAGE))
+      for (const entry of back) if (!entry.id) void upload(entry.key, entry.file)
+    },
+    [commit, upload]
+  )
+
+  const letGo = useCallback(
+    (photos: PhotosPutAway) => {
+      for (const entry of photos) {
+        revoke(entry)
+        if (entry.id && entry.state !== 'sending') forget(entry.id)
+      }
+    },
+    [forget]
   )
 
   const dismissProblem = useCallback(() => setProblem(null), [])
@@ -167,14 +234,19 @@ export function useAnnotationPhotos(documentId: string, transport?: PhotoTranspo
     () => ({
       drafts: entries,
       uploading: entries.some((entry) => entry.state === 'uploading'),
+      failed: entries.some((entry) => entry.state === 'failed'),
       canAdd: entries.length < MAX_PHOTOS_PER_MESSAGE,
-      problem,
+      problem: problem ?? entries.find((entry) => entry.problem)?.problem ?? null,
       add,
       remove,
+      retry,
       dismissProblem,
       take,
       settle,
+      putAway,
+      takeBack,
+      letGo,
     }),
-    [entries, problem, add, remove, dismissProblem, take, settle]
+    [entries, problem, add, remove, retry, dismissProblem, take, settle, putAway, takeBack, letGo]
   )
 }

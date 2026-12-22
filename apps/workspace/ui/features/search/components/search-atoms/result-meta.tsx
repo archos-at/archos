@@ -5,6 +5,7 @@ import { Archive, Folder, FolderKanban, History } from 'lucide-react'
 
 import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
+import type { DocumentHit } from '@/lib/search/search-wire'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { sourceBase, sourceTint } from '@/lib/ui/source-tint'
 import { cn } from '@/lib/utils'
@@ -89,7 +90,7 @@ export function WherePart({ children, label }: { children: ReactNode; label: str
   )
 }
 
-export function SupersededMark({ className, quiet = false }: { className?: string; quiet?: boolean }): JSX.Element {
+function SupersededMark({ className, quiet = false }: { className?: string; quiet?: boolean }): JSX.Element {
   const tDocument = useTranslations(searchCopy, 'document')
   if (quiet) {
     return (
@@ -103,6 +104,32 @@ export function SupersededMark({ className, quiet = false }: { className?: strin
     <Chip size="sm" variant="outline" className={cn('gap-1 text-muted-foreground', className)} title={tDocument('supersededHint')} data-testid="superseded-mark">
       <History aria-hidden />
       {tDocument('superseded')}
+    </Chip>
+  )
+}
+
+/** Whether a hit is the current version: replaced, or a newer one was read that nobody confirmed. A current one says nothing. */
+export function RevisionMark({ hit, quiet = false }: { hit: Pick<DocumentHit, 'superseded' | 'newest'>; quiet?: boolean }): JSX.Element | null {
+  const tDocument = useTranslations(searchCopy, 'document')
+  if (hit.superseded) return <SupersededMark quiet={quiet} />
+  const { newest } = hit
+  if (!newest) return null
+  const unclear = newest.standing === 'unclear'
+  const words = unclear ? tDocument('revisionUnclear') : newest.index ? tDocument('newerRead', { index: newest.index }) : tDocument('newerReadPlain')
+  const hint = tDocument(unclear ? 'revisionUnclearHint' : 'newerReadHint', { name: newest.filename })
+  const said = (
+    <>
+      <History className={quiet ? 'size-3' : undefined} aria-hidden />
+      {words}
+    </>
+  )
+  return quiet ? (
+    <span className="inline-flex h-5 items-center gap-1 text-xs text-foreground" title={hint} data-testid="newest-mark" data-standing={newest.standing}>
+      {said}
+    </span>
+  ) : (
+    <Chip size="sm" variant="outline" className="gap-1 text-foreground" title={hint} data-testid="newest-mark" data-standing={newest.standing}>
+      {said}
     </Chip>
   )
 }

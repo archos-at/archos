@@ -62,6 +62,9 @@ export const onboarding: typeof en.onboarding = {
     invite: 'Kolleginnen und Kollegen einladen',
     waiting: {
       title: 'Sie sind noch in keinem Projekt',
+      ask: 'Ihr Büro arbeitet schon an Projekten. Bitten Sie eine Person, die das Büro verwaltet, Sie hinzuzufügen.',
+      askNamed: 'Ihr Büro arbeitet schon an Projekten. Bitten Sie {names}, Sie hinzuzufügen.',
+      createOwn: 'Eigenes Projekt anlegen',
       body: 'Projekte erscheinen hier, sobald Kolleginnen oder Kollegen Sie hinzufügen. Bis dahin können Sie {productName} hier alles fragen, was kein Projekt braucht.',
     },
   },

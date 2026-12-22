@@ -14,7 +14,9 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { AnnotationRequestError } from '@/lib/annotations/client'
 import { createProjectIssue } from '@/lib/project-issues/client'
-import { ISSUE_REFUSAL, MAX_ISSUE_BODY, projectIssueHref } from '@/lib/project-issues/wire'
+import { notePointHandedOver, readHandedPoints, usePointsOfAnswer } from '../stores/handed-points-store'
+import { AlreadyHandedOver } from './AlreadyHandedOver'
+import { ISSUE_REFUSAL, MAX_ISSUE_BODY, projectIssueHref, sameIssueText } from '@/lib/project-issues/wire'
 
 const REFUSALS = {
   [ISSUE_REFUSAL.notForTheProject]: 'handOver.notForTheProject',
@@ -34,6 +36,8 @@ export interface HandedOver {
   conversationId: string
   messageId: string
   text: string
+  /** One marked passage of the answer, not the whole of it. */
+  passage?: boolean
 }
 
 export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: () => void }): JSX.Element {
@@ -48,6 +52,12 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
   const [dueOn, setDueOn] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ReturnType<typeof failureKey> | null>(null)
+  const points = usePointsOfAnswer(messageId)
+  const [again, setAgain] = useState(false)
+  const [refused, setRefused] = useState(false)
+  const sayingThis = (text: string) => points.filter((point) => sameIssueText(point.body, text))
+  const repeated = refused ? sayingThis(body) : from.passage ? sayingThis(from.text.slice(0, MAX_ISSUE_BODY)) : points
+  const asksFirst = repeated.length > 0 && !again && !busy
   const people = useIssuePeople(projectId, true)
   const barred = people.failure instanceof AnnotationRequestError && [403, 404].includes(people.failure.status)
   const said = barred ? 'handOver.notAllowed' : failure
@@ -62,14 +72,20 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
         body: body.trim(),
         assigneeUserId: assignee?.userId ?? null,
         dueOn,
+        ...(again && { again }),
       })
+      notePointHandedOver({ ...issue, messageId })
       const { number } = issue
       toast.success(assignee ? t('handOver.doneFor', { number, name: assignee.name }) : t('handOver.done', { number }), {
         action: { label: t('handOver.show'), onClick: () => router.push(projectIssueHref(projectId, issue.id)) },
       })
       onClose()
     } catch (error) {
-      setFailure(failureKey(error))
+      if (error instanceof AnnotationRequestError && error.reason === ISSUE_REFUSAL.alreadyHandedOver) {
+        const known = await readHandedPoints(projectId, conversationId).catch(() => [])
+        if (known.some((point) => point.messageId === messageId && sameIssueText(point.body, body))) setRefused(true)
+        else setFailure('handOver.failed')
+      } else setFailure(failureKey(error))
       setBusy(false)
     }
   }
@@ -86,16 +102,27 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
         }}
       >
         <DialogHeader>
-          <DialogTitle>{t('handOver.title')}</DialogTitle>
-          <DialogDescription>{t('handOver.description')}</DialogDescription>
+          <DialogTitle>{t(asksFirst ? 'handOver.alreadyTitle' : 'handOver.title')}</DialogTitle>
+          <DialogDescription>{t(asksFirst ? (refused || from.passage ? 'handOver.alreadyThisText' : 'handOver.alreadyDescription') : 'handOver.description')}</DialogDescription>
         </DialogHeader>
+        {asksFirst && <AlreadyHandedOver points={repeated} onAgain={() => setAgain(true)} onClose={onClose} />}
         <form
-          className="flex flex-col gap-4"
+          hidden={asksFirst}
+          className={asksFirst ? undefined : 'flex flex-col gap-4'}
           onSubmit={(event) => {
             event.preventDefault()
             void submit()
           }}
         >
+          {from.passage && points.length > 0 && (
+            <p className="text-muted-foreground text-xs" data-testid="points-of-this-answer">
+              {t('handOver.fromThisAnswer', {
+                points: points
+                  .map(({ number, assigneeName }) => [tFiles('openPoints.issue.number', { number }), assigneeName].filter(Boolean).join(' · '))
+                  .join(', '),
+              })}
+            </p>
+          )}
           <Field>
             <FieldLabel htmlFor={bodyId}>{tFiles('openPoints.issue.fields.body')}</FieldLabel>
             <Textarea

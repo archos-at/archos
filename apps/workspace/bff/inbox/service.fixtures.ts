@@ -69,6 +69,8 @@ export const ALL_TYPES = [
   'base_knowledge.new_edition',
   'document.fire_rating_changed',
   'annotation.looks_done',
+  'project.member_added',
+  'project.role_changed',
 ] as const satisfies readonly InboxItemType[]
 
 export const OPERATIONAL_TYPES = [
@@ -112,6 +114,8 @@ export const OPERATIONAL_TYPES = [
   'base_knowledge.new_edition',
   'document.fire_rating_changed',
   'annotation.looks_done',
+  'project.member_added',
+  'project.role_changed',
 ] as const satisfies readonly InboxItemType[]
 
 export const at = new Date('2026-07-29T10:00:00.000Z')

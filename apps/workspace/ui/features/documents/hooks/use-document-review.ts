@@ -36,6 +36,8 @@ import { ballGroups, focusDots, restingFocus, type BallKey } from '../lib/review
 import { useSheetTape } from './use-sheet-tape'
 import { useHeldDecisions } from './use-held-decisions'
 import { useDetectedRooms } from './use-detected-rooms'
+import { useAskBesideDraft } from './use-ask-beside-draft'
+import { useDraftWork } from './use-draft-work'
 import { useCanvasAsk, type UseCanvasAskOptions } from './use-canvas-ask'
 import { useDocumentRoom, type RoomTransport } from './use-document-room'
 import { useAnnotationList } from './use-annotation-list'
@@ -85,7 +87,7 @@ export function useDocumentReview(
   const sessionUserId = useChatStore((state) => state.currentUserId)
   const me = room.self?.userId ?? viewerUserId ?? sessionUserId ?? null
   const [tool, setToolState] = useState<ReviewTool>('select')
-  const [draft, setDraft] = useState<ReviewDraft | null>(null)
+  const { draft, setDraft, sent, sendDraft, askedWith, comeBack, work: draftWork } = useDraftWork(documentId)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const { sendSelection } = room
   useEffect(() => sendSelection(selectedId), [selectedId, sendSelection])
@@ -99,6 +101,9 @@ export function useDocumentReview(
 
   const { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, canMention, setAttempt, replace, drop, fetchList } =
     useAnnotationList({ enabled, documentId, room, setDraft, setSelectedId })
+  useEffect(() => {
+    if (load === 'ready' && canAnnotate && !selectedId) return comeBack()
+  }, [load, canAnnotate, selectedId, comeBack])
   const round = useReviewRound({ documentId, enabled, room, afterItems: fetchList })
   const meeting = useReviewMeeting({ documentId, enabled: enabled && canMeet, room, afterItems: fetchList })
   const drawingReview = enabled && canMeasure && !isGuestId(me ?? '')
@@ -135,34 +140,9 @@ export function useDocumentReview(
       if (next) closeAskCard(null)
       setDraft(next)
     },
-    [closeAskCard]
+    [closeAskCard, setDraft]
   )
-  const piloti = useMemo(
-    () => ({
-      ...canvas,
-      compose: (...args: Parameters<typeof canvas.compose>) => {
-        setDraft(null)
-        setSelectedId(null)
-        setToolState('select')
-        return canvas.compose(...args)
-      },
-      ask: (input: Parameters<typeof canvas.ask>[0]) => {
-        if (input.region && !input.replyInThread) {
-          setDraft(null)
-          setSelectedId(null)
-        }
-        return canvas.ask(input)
-      },
-      open: (id: string | null) => {
-        if (id) {
-          setDraft(null)
-          setSelectedId(null)
-        }
-        canvas.open(id)
-      },
-    }),
-    [canvas]
-  )
+  const piloti = useAskBesideDraft({ canvas, setDraft, askedWith, setSelectedId, setTool: setToolState })
 
   const setTool = useCallback((next: ReviewTool) => {
     setToolState(next)
@@ -187,17 +167,18 @@ export function useDocumentReview(
     ) => {
       if (!place) return null
       const { mentions, ...fields } = content
-      const created = await guard(() =>
+      const post = () =>
         createDraftedAnnotation(documentId, { ...place, ...fields, ...(mentions && mentions.length > 0 ? { mentions } : {}) }, write)
-      )
+      const created = await guard(place === draft ? () => sendDraft(post) : post)
       if (!replace(created, documentId)) return created
-      setDraft(null)
+      if (place === draft) sent()
+      else setDraft(null)
       setToolState((current) => (current === 'measure' ? current : 'select'))
       setSelectedId(created.id)
       setFocusChoice(undefined)
       return created
     },
-    [documentId, draft, guard, replace, write]
+    [documentId, draft, guard, replace, sendDraft, sent, setDraft, write]
   )
 
   const createBatch = useCallback(
@@ -491,6 +472,7 @@ export function useDocumentReview(
       setTool,
       draft,
       setDraft: placeDraft,
+      draftWork,
       selectedId,
       select,
       hoveredId,
@@ -551,6 +533,7 @@ export function useDocumentReview(
       setTool,
       draft,
       placeDraft,
+      draftWork,
       selectedId,
       select,
       hoveredId,

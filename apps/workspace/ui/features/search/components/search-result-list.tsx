@@ -38,7 +38,7 @@ import {
   ResultRow,
   ResultSection,
   ShelfMark,
-  SupersededMark,
+  RevisionMark,
   WherePart,
   useCompactRow,
 } from './search-atoms'
@@ -224,7 +224,7 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
           ]}
         />
       }
-      aside={hit.superseded ? <SupersededMark quiet={compact} /> : null}
+      aside={hit.superseded || hit.newest ? <RevisionMark hit={hit} quiet={compact} /> : null}
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}
     >
       {/* The palette shows a passage only where the name did not match: there it is why the row is here; under a name that matched it was a third line saying it twice. */}

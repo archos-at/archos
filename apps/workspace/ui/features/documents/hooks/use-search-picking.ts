@@ -23,7 +23,7 @@ interface SearchPickingOptions {
 
 export function useSearchPicking({ state, changes, searchFiles, levelFiles, selection, canManage }: SearchPickingOptions) {
   const t = useTranslations(filesCopy)
-  const { tree, selectedFolderId, sort, filters, files } = state
+  const { tree, selectedFolderId, rowSort, filters, files } = state
   const folders = tree.error ? undefined : tree.folders
   const query = useDeferredValue(state.search.query)
   const hits = useSearchHits({
@@ -32,7 +32,7 @@ export function useSearchPicking({ state, changes, searchFiles, levelFiles, sele
     searchFiles,
     folders,
     searchFolderId: state.searchFolderId,
-    sort,
+    sort: rowSort,
     showOlderRevisions: filters.showOlderRevisions,
   })
   const searching = hits.searching && !state.search.semantic.active
