@@ -10,6 +10,7 @@ import type { SearchBody } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { useLayoutStore } from '@/features/layout/store'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
 
@@ -382,6 +383,32 @@ describe('CommandPalette: the workspace search', () => {
     server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
     await userEvent.type(field(), 'zz')
     await waitFor(() => expect(chosen()).toMatch(/^Suche mit Filtern öffnen/))
+  })
+
+  it.each(['Abm', 'Design', 'umschalten'])('never signs out or switches the theme for a part of the name: „%s“ and Enter, also held', async (typed) => {
+    signOut.mockClear()
+    const theme = useLayoutStore.getState().theme
+    let answer: (() => void) | null = null
+    server.use(
+      http.post('*/api/search', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        return HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })
+      })
+    )
+    render(palette())
+    typeWithoutPause(typed)
+    expect(screen.getByRole('option', { name: typed === 'Abm' ? 'Abmelden' : 'Design umschalten' })).toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(answer).not.toBeNull())
+    answer!()
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/app/search?q=${typed}`))
+    expect(chosen()).toMatch(/^Suche mit Filtern öffnen/)
+    await userEvent.keyboard('{Enter}')
+    expect(push).toHaveBeenCalledTimes(2)
+    expect(signOut).not.toHaveBeenCalled()
+    expect(useLayoutStore.getState().theme).toBe(theme)
   })
 
   it('chooses the page that begins so when nothing else was found', async () => {

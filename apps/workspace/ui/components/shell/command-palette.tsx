@@ -108,6 +108,7 @@ interface PaletteEntry {
   icon: React.ComponentType<{ className?: string }>
   run: () => void
   jump?: string
+  opensNothing?: boolean
 }
 
 const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
@@ -160,8 +161,8 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
     ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
-    { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme },
-    ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut() }] : []),
+    { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, opensNothing: true },
+    ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), opensNothing: true }] : []),
   ]
 
   const pathname = usePathname()
@@ -172,13 +173,15 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     return [{ key: `goto-${target.key}`, href, label, icon: target.icon, run: () => router.push(href), jump: target.key }]
   })
   const asksForNothing = words === ''
-  const byName = [...reachable, ...general].filter((entry) => namesWholeWords(entry.label, words))
+  const byName = [...reachable, ...general].filter((entry) =>
+    entry.opensNothing ? entry.label.toLowerCase() === words.toLowerCase() : namesWholeWords(entry.label, words)
+  )
   const matches = (entry: PaletteEntry): boolean => beginsAWord(entry.label, words) && !byName.includes(entry)
   const places = asksForNothing
     ? NEXT_PLACES.flatMap((key) => reachable.filter((place) => place.jump === key && place.href !== pathname))
     : reachable.filter((place) => words.length >= DESTINATION_MIN_CHARS && matches(place))
   const offered = general.filter(asksForNothing ? (item) => OFFERED_UNASKED.includes(item.key) : matches)
-  const fallback = [...places, ...offered][0]
+  const fallback = [...places, ...offered].find((entry) => !entry.opensNothing)
 
   const [selected, setSelected] = React.useState('')
   const movedByReader = React.useRef(false)
