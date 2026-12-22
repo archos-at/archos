@@ -110,30 +110,25 @@ const conflictOf = ({ guid, type, elementId, field, before }: CadChangeRow) => (
 })
 export const CONFLICTS = WALL_SCENE.changes.slice(0, 2).map(conflictOf)
 
+const [WALL_PLAN] = WALL_SCENE.picture.plans
 const SHOWN_PLAN = {
-  ...WALL_SCENE.plan,
-  shapes: WALL_SCENE.plan.shapes.map((shape) =>
+  ...WALL_PLAN,
+  shapes: WALL_PLAN.shapes.map((shape) =>
     shape.role === 'odd' ? { ...shape, role: 'context' as const } : shape
   ),
 }
 
-/** A change with its drawing; an applied one holds only what was not odd. */
+/** A change with its drawing. */
 export function drawn(
   scene: Pick<ChangeOnCard, 'title' | 'changes'> & Partial<ChangeOnCard>,
   status: CadChangeState,
   over: Partial<ChangeOnCard> = {}
 ): ChangeOnCard {
-  const odd = new Set(
-    scene.plan?.shapes.flatMap(({ guid, role }) => (role === 'odd' ? [guid] : [])) ?? []
-  )
-  const changes =
-    status === 'previewed' ? scene.changes : scene.changes.filter(({ guid }) => !odd.has(guid))
   return change(status, {
     ...scene,
-    changes,
     ...(status === 'applied'
       ? {
-          outcome: { verified: changes.length, unverified: 0, undoName: scene.title },
+          outcome: { verified: scene.changes.length, unverified: 0, undoName: scene.title },
           revertible: true,
         }
       : {}),
@@ -163,6 +158,16 @@ export const change = (
         : null,
   createdAt: ago(6),
   finishedAt: status === 'previewed' || status === 'applying' ? null : ago(4),
+  picture: null,
+  rehearsed: true,
+  outdatedZones: [],
+  reason: null,
+  leftOut: [],
+  leftOutByPerson: [],
+  revertible: false,
+  revertOf: null,
+  revertedBy: null,
+  supersededBy: null,
   ...over,
 })
 
@@ -338,6 +343,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       changes[at] = { ...found, revertible: false, revertedBy: 'later' }
       return soon(changes[at], 900)
     },
+    work: (_project, callId) => soon({ status: 'running', callId }),
     change: (_project, id) => {
       const found = changes.find((entry) => entry.id === id)
       return found ? soon(found) : refuse('gone')

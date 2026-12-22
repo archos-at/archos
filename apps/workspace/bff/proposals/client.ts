@@ -17,7 +17,8 @@ export class ProposalRequestError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    message: string
+    message: string,
+    readonly details?: unknown
   ) {
     super(message)
     this.name = 'ProposalRequestError'
@@ -49,11 +50,12 @@ async function requestAs<T>(
   const response = await run(path, init)
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {
-    const error = (body ?? {}) as { error?: string; code?: string }
+    const error = (body ?? {}) as { error?: string; code?: string; details?: unknown }
     throw new ProposalRequestError(
       response.status,
       error.code ?? 'UNKNOWN',
-      error.error ?? `Request failed with ${response.status}`
+      error.error ?? `Request failed with ${response.status}`,
+      error.details
     )
   }
   return schema.parse(body)

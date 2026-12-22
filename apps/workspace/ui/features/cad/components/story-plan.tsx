@@ -29,10 +29,11 @@ import {
   type StoryPlan as Plan,
 } from '../lib/plan-shapes'
 
-export type PlanTone = 'changes' | 'stays' | 'conflict' | 'done' | 'removed' | 'added' | 'quiet'
+export type PlanTone = 'changes' | 'unlike' | 'stays' | 'conflict' | 'done' | 'removed' | 'added' | 'quiet'
 
 const INK: Record<PlanTone, string> = {
   changes: 'text-info',
+  unlike: 'text-info',
   stays: 'text-muted-foreground',
   conflict: 'text-warning',
   done: 'text-success',
@@ -115,7 +116,7 @@ export function StoryPlan({
             <Outlines toned={toned} frame={frame} />
             {anchors.map(({ name, at: [x, y] }) => (
               <text
-                key={name}
+                key={`${x} ${y}`}
                 x={x}
                 y={y + 3.5}
                 textAnchor="middle"
@@ -215,12 +216,17 @@ interface Toned {
   tone: PlanTone | null
 }
 
+const FLOORS: ReadonlySet<string> = new Set(['Zone', 'Slab', 'Roof', 'Mesh'])
+const isFloor = ({ type, closed }: PlanShape): boolean => closed && FLOORS.has(type)
 const isOpening = ({ type }: PlanShape): boolean => type === 'Door' || type === 'Window'
 
 function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): JSX.Element {
   const draw = ({ points, closed }: PlanShape): string => pathOf(points.map(frame.at), closed)
-  const rooms = toned.filter(({ shape }) => shape.type === 'Zone')
-  const built = toned.filter(({ shape }) => shape.type !== 'Zone')
+  const floors = toned.filter(({ shape, tone }) => tone === null && isFloor(shape))
+  const rooms = toned.filter(({ shape, tone }) => shape.type === 'Zone' && tone !== null)
+  const built = toned.filter(
+    ({ shape, tone }) => shape.type !== 'Zone' && !(tone === null && isFloor(shape))
+  )
   const grey = built.filter(({ shape, tone }) => tone === null && !isOpening(shape))
   const gaps = built.filter(({ shape, tone }) => tone === null && isOpening(shape))
   const quiet = built.filter(({ tone }) => tone === 'quiet')
@@ -228,15 +234,20 @@ function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): 
   const order = (tone: PlanTone | null): number => (tone === 'stays' ? 0 : 1)
   return (
     <>
+      <g className="text-muted-foreground" opacity="0.06">
+        {floors.map(({ shape }, index) => (
+          <path key={index} d={draw(shape)} fill="currentColor" />
+        ))}
+      </g>
       {rooms.map(({ shape, tone }, index) => (
         <path
           key={index}
           d={draw(shape)}
           data-tone={tone ?? undefined}
-          className={cn(FADE, tone ? INK[tone] : 'text-muted-foreground')}
+          className={cn(FADE, tone && INK[tone])}
           fill="currentColor"
-          fillOpacity={tone && tone !== 'stays' ? 0.22 : 0.07}
-          stroke={tone ? 'currentColor' : 'none'}
+          fillOpacity={tone === 'stays' ? 0.07 : tone === 'unlike' ? 0.1 : 0.22}
+          stroke="currentColor"
           strokeWidth="1.5"
           strokeDasharray={tone === 'stays' ? '4 3' : undefined}
         />
@@ -281,9 +292,9 @@ function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): 
               d={draw(shape)}
               data-tone={tone ?? undefined}
               className={cn(FADE, tone && INK[tone])}
-              fill={shape.closed ? 'currentColor' : 'none'}
+              fill={shape.closed && tone !== 'unlike' ? 'currentColor' : 'none'}
               stroke="currentColor"
-              strokeWidth={strokeFor(shape, frame.scale)}
+              strokeWidth={tone === 'unlike' ? 1.75 : strokeFor(shape, frame.scale)}
               strokeLinejoin="miter"
             />
           )

@@ -1,11 +1,11 @@
-import time
-
 import pytest
 
 from cad_connector import calls
-from cad_simulator import batch, writing
+from cad_connector.story_plans import zone_name_or_number
+from cad_simulator import batch, commands, writing
 from cad_simulator.archicad import CommandError
-from cad_simulator.building import COMPOSITES, FIRST_DOOR, STORIES
+from cad_simulator.attributes import COMPOSITES
+from cad_simulator.building import FIRST_DOOR, STORIES
 from cad_simulator.commands import OFFICIAL, TAPIR
 from change_requests import FIRE, change, moving, setting
 
@@ -60,6 +60,18 @@ def test_a_preview_draws_its_elements_among_the_rest_of_their_story(open_office)
     first = shapes(found, "changed")[walls[0].guid]
     assert (first["points"], first["closed"]) == ([[0.0, 0.0], [12.0, 0.0], [12.0, 0.38], [0.0, 0.38]], True)
     assert [one["role"] for one in found["plan"]["shapes"]][-4:] == ["changed"] * 4
+
+
+def test_the_rooms_of_the_plan_are_called_as_in_the_model(open_office):
+    drawn = shapes(open_office.workspace.result("rehearse", rebuilt(outer_walls(open_office)[0])), "context")
+    names = {guid: one.get("name") for guid, one in drawn.items() if one["type"] == "Zone"}
+    assert names == {one.guid: one.details["name"] for one in of_kind(open_office, "Zone")}
+    assert not any("name" in one for one in drawn.values() if one["type"] != "Zone")
+
+
+def test_a_room_without_a_name_goes_by_its_number():
+    assert zone_name_or_number({"type": "Zone", "details": {"name": " ", "numberStr": "2.09"}}) == "2.09"
+    assert zone_name_or_number({"type": "Zone", "details": {}}) is None
 
 
 def test_a_wall_unlike_the_others_is_odd(open_office):
@@ -203,9 +215,15 @@ def test_a_step_that_changed_nothing_is_not_confirmed_by_the_element_still_being
     assert [(one["guid"], one["after"], one["found"]) for one in found["notConfirmed"]] == [(wall.guid, AW25, None)]
 
 
-def test_a_preview_with_its_pictures_stays_quick(open_office):
+def test_a_preview_asks_archicad_no_more_often_for_many_elements_than_for_one(open_office, monkeypatch):
+    asked, run = [], commands._run
+    monkeypatch.setattr(
+        commands, "_run", lambda archicad, name, *rest: asked.append(name) or run(archicad, name, *rest)
+    )
     walls = outer_walls(open_office)
-    open_office.workspace.result("rehearse", rebuilt(walls[0]))
-    began = time.perf_counter()
-    open_office.workspace.result("rehearse", rebuilt(*walls))
-    assert time.perf_counter() - began < 1.0
+    questions = []
+    for wanted in (walls[:1], walls):
+        asked.clear()
+        open_office.workspace.result("rehearse", rebuilt(*wanted))
+        questions.append(asked.count("GetDetailsOfElements") + asked.count("GetPropertyValuesOfElements"))
+    assert 0 < questions[1] <= questions[0]

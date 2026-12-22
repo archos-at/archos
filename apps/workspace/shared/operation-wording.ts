@@ -72,6 +72,8 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'bin-entry-run-start': { step: 'documents', phrase: 'binEntries', card: 'operation_proposal', destructive: true },
   'cad-change-apply': { step: 'model', phrase: 'openModelChange', card: 'operation_proposal' },
   'cad-change-preview': { step: 'model', phrase: 'openModelPreview', card: null },
+  'cad-change-revert': { step: 'model', phrase: 'openModelChange', card: 'operation_proposal' },
+  'cad-change-withdraw': { step: 'model', phrase: 'openModelPreview', card: null },
   'cad-check': { step: 'compliance', phrase: 'openModelCheck', card: null },
   'cad-link': { step: 'model', phrase: 'openModelLink', card: 'operation_proposal' },
   'cad-publish': { step: 'filing', phrase: 'openModelFile', card: 'operation_proposal' },

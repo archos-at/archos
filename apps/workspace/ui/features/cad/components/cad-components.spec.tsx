@@ -38,6 +38,16 @@ const change = (over: Partial<ChangeOnCard> = {}): ChangeOnCard => ({
   outcome: null,
   createdAt: '2026-12-22T10:00:00Z',
   finishedAt: null,
+  picture: null,
+  rehearsed: true,
+  outdatedZones: [],
+  reason: null,
+  leftOut: [],
+  leftOutByPerson: [],
+  revertible: false,
+  revertOf: null,
+  revertedBy: null,
+  supersededBy: null,
   ...over,
 })
 
@@ -90,12 +100,12 @@ describe('a change', () => {
     expect(screen.queryByTestId('cad-change-table')).toBeNull()
   })
 
-  it('says the number once, whether or not the sentence begins with it', () => {
+  it('sets the number large where the sentence begins with it, and adds none of its own', () => {
     const { unmount } = draw(<ChangeBody change={change({ title: '3 Trennwände auf EI 90' })} />)
     expect(screen.getByRole('status').textContent).toBe('3Trennwände auf EI 90')
     unmount()
     draw(<ChangeBody change={change()} />)
-    expect(screen.getByRole('status').textContent).toBe('3WändeTrennwände auf EI 90')
+    expect(screen.getByRole('status').textContent).toBe('Trennwände auf EI 90')
   })
 
   it('shows every element of the change with one press, and ends it with the same button', async () => {
@@ -228,14 +238,22 @@ describe('the decision about a change', () => {
   it('shows what changed without being announced, and names the undo step where it cannot take it back', () => {
     const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged: rows(2) }
     draw(<Opened change={change({ status: 'applied', outcome })} onChanged={vi.fn()} />)
-    expect(screen.getByText(/2 Elemente geändert, die nicht angekündigt waren/)).toBeTruthy()
+    expect(screen.getByText('Nicht angekündigt, aber auch geändert: 2 Wände')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Zurücknehmen/ })).toBeNull()
     expect(screen.getByText(/„Schritt X“/)).toBeTruthy()
   })
 
+  it('tells calmly, by kind, which openings went along with their wall', () => {
+    const along = rows(3).map((row, index) => ({ ...row, action: 'modify' as const, type: index < 2 ? 'Window' : 'Door' }))
+    const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged: along }
+    draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
+    expect(screen.getByTestId('cad-followed').textContent).toBe('2 Fenster und 1 Tür sind mitgegangen')
+    expect(screen.queryByTestId('cad-also-changed')).toBeNull()
+  })
+
   it('says before the button what a value overwrites, and that nothing was rehearsed', () => {
     const calculated = rows(2).map((row) => ({ ...row, beforeCalculated: true }))
-    draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{}] })} />)
+    draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{ guid: 'z' }] })} />)
     expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
     expect(screen.getByTestId('cad-outdated-zones').textContent).toMatch(/1 Raum/)
     expect(screen.getByText('Archicad konnte diese Änderung nicht vorab proben.')).toBeTruthy()
@@ -424,7 +442,7 @@ describe('the way into the CAD program', () => {
 describe('the elements an answer highlighted', () => {
   it('ends the highlight, and shows the same elements again', async () => {
     const show = vi.fn(() => Promise.resolve({ shown: 57, notFound: 0 }))
-    const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown }))
     fireEvent.click(await screen.findByRole('button', { name: 'Aufheben' }))
     expect(show).toHaveBeenLastCalledWith('p1', { mode: 'clear', zoom: false, groups: [] })
@@ -435,7 +453,7 @@ describe('the elements an answer highlighted', () => {
 
   it('goes back to what the model shows when Archicad does not answer', async () => {
     const show = vi.fn(() => Promise.reject(new ApiRequestError('x', 503, 'timeout', {})))
-    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false }) }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false, plan: null }) }))
     fireEvent.click(await screen.findByRole('button', { name: 'Im Modell zeigen' }))
     expect(await screen.findByText(/nicht rechtzeitig geantwortet/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Im Modell zeigen' })).toBeTruthy()
@@ -444,7 +462,7 @@ describe('the elements an answer highlighted', () => {
   it('draws the story with the elements marked when the answer brings one', async () => {
     const box = [[0, 0], [9, 0], [9, 1], [0, 1]] as const
     const wall = { guid: 'g', type: 'Wall', points: box, closed: true }
-    const plan = { story: 0, storyName: 'EG', shapes: [{ ...wall, role: 'changed' }, { ...wall, guid: 'h', role: 'context' }] }
+    const plan = { story: 0, storyName: 'EG', shapes: [{ ...wall, role: 'changed' as const }, { ...wall, guid: 'h', role: 'context' as const }] }
     const shown = vi.fn(() => Promise.resolve({ elements: 1, showing: true, plan }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
     const drawing = await screen.findByRole('group', { name: 'Grundriss EG' })
@@ -453,7 +471,7 @@ describe('the elements an answer highlighted', () => {
   })
 
   it('is not there for an answer that showed nothing', async () => {
-    const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
     await waitFor(() => expect(shown).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('button')).toBeNull())

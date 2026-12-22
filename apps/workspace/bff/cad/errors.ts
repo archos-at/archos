@@ -1,9 +1,18 @@
 import 'server-only'
 import { ApiError, ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError } from '@/lib/api/errors'
-import type { CadCallError } from './wire'
+import { NOT_REVERTIBLE, type NotRevertible } from './change-undo'
+import type { CadCallError, CadConflict } from './wire'
 
 export const noModel = (): ApiError =>
   new ConflictError('No model of this project is open in the CAD program. Open it, and link it to this project if it is new.', { reason: 'no_model' })
+
+export const otherModelOpen = (wanted: string, open: readonly string[]): ApiError =>
+  new ConflictError(
+    open.length > 0
+      ? `"${wanted}" is not open in the CAD program; open is ${open.map((name) => `"${name}"`).join(', ')}. Open "${wanted}" and try again. Nothing was changed.`
+      : `"${wanted}" is not open in the CAD program. Open it and try again. Nothing was changed.`,
+    { reason: 'no_model', changed: 'none', wanted, open }
+  )
 
 export const severalModels = (models: { projectKey: string; projectName: string }[]): ApiError =>
   new ConflictError('Several models of this project are open. Name one by its projectKey.', { reason: 'several_models', models })
@@ -31,3 +40,42 @@ export function callFailure(error: CadCallError): ApiError {
 }
 
 export const callGone = (): ApiError => new NotFoundError('That work is finished and its result was taken, or it was given up.')
+
+export const changeSuperseded = (by: string): ApiError =>
+  new ConflictError('A newer preview replaced this change. Decide the newer one. Nothing was changed.', { reason: 'superseded', changed: 'none', supersededBy: by })
+
+export const changeDismissed = (): ApiError =>
+  new ConflictError('This change was dismissed. Ask for it again to see it anew. Nothing was changed.', { reason: 'dismissed', changed: 'none' })
+
+export const changeWithdrawn = (): ApiError =>
+  new ConflictError('This change was withdrawn. Ask for it again to see it anew. Nothing was changed.', { reason: 'withdrawn', changed: 'none' })
+
+export const alreadyDecided = (title: string): ApiError =>
+  new ConflictError(`"${title}" was already applied, or is being applied: it can only be taken back now.`, { reason: 'already_applied', changed: 'none' })
+
+export const nothingToReplace = (ids: string[]): ApiError =>
+  new UnprocessableError('`replaces` names a preview that does not exist in this project.', { reason: 'unknown_change', changed: 'none', ids })
+
+export const notInPreview = (guids: string[]): ApiError =>
+  new UnprocessableError('Only elements of the preview can be left out. Nothing was changed.', { reason: 'not_in_preview', changed: 'none', guids })
+
+export const nothingLeft = (): ApiError =>
+  new UnprocessableError('Every element was left out, so there is nothing to apply.', { reason: 'nothing_left', changed: 'none' })
+
+export const tiedTogether = (names: string, elements: CadConflict[]): ApiError =>
+  new UnprocessableError(
+    names
+      ? `These elements go together and cannot be left out alone: ${names}. Nothing was changed.`
+      : 'This change belongs together: single elements cannot be left out of it. Nothing was changed.',
+    { reason: 'inseparable', changed: 'none', elements }
+  )
+
+export const notRevertible = (why: NotRevertible): ApiError =>
+  new UnprocessableError(`${NOT_REVERTIBLE[why]} Use the undo of the CAD program instead.`, { reason: 'not_revertible', why, changed: 'none' })
+
+export const editedMeanwhile = (names: string, conflicts: CadConflict[]): ApiError =>
+  new ConflictError(`These elements were edited after the change: ${names}. Taking it back would undo that too. Nothing was changed.`, {
+    reason: 'drift',
+    changed: 'none',
+    conflicts,
+  })

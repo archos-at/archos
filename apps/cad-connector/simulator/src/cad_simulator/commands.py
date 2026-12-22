@@ -13,6 +13,7 @@ TAPIR: dict[str, Handler] = {
     "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
     "ExecuteCommands": execute_commands,
+    "Get2DBoundingBoxes": reading.bounding_boxes,
     "GetAddOnVersion": lambda archicad, given: {"version": archicad.tapir_version},
     "GetAllProperties": reading.all_properties,
     "GetArchicadLocation": lambda archicad, given: {

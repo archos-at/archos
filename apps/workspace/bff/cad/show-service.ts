@@ -1,11 +1,12 @@
 import 'server-only'
-import { actingTurn } from '@/lib/agent-api/acting-session'
+import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
 import { ask, modelOf, personOf } from './ask'
 import { requireCadProject } from './connection-service'
 import { listLiveModels } from './device-repository'
 import { tellPerson } from './live'
+import { pictureOf } from './picture'
 import { findShowing, replaceShowing } from './showing-repository'
 import type { CadShowRequest, CadShownView } from './wire'
 
@@ -24,13 +25,14 @@ export async function showInModel(
   if (again && !earlier) throw new NotFoundError('That answer showed nothing in the model, or it is too long ago.')
   const input = earlier?.input ?? asked
   const model = await modelOf(owner, projectId, projectKey)
-  const answer = await ask(owner, model, { kind: 'show', input, timeoutMs: SHOW_MS }, signal)
+  const { plan: drawn, ...answer } = await ask(owner, model, { kind: 'show', input, timeoutMs: SHOW_MS }, signal)
+  const plan = pictureOf({ plan: drawn })?.plan ?? null
   const elements = typeof answer.shown === 'number' ? answer.shown : 0
   const answerId = again ?? actingTurn()?.answerMessageId
   const kept = answerId && input.mode !== 'clear' && elements > 0
-  await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements } : null, new Date())
+  await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan } : null, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
-  return answer
+  return plan && !actingReaderIsAgent() ? { ...answer, plan } : answer
 }
 
 export async function getShown(session: AuthorizedSession, projectId: string, answerId: string): Promise<CadShownView> {
@@ -40,5 +42,6 @@ export async function getShown(session: AuthorizedSession, projectId: string, an
   return {
     elements: row?.elements ?? 0,
     showing: row?.showing === true && live.some(({ instance }) => instance.id === row.instanceId),
+    plan: actingReaderIsAgent() ? null : (row?.plan ?? null),
   }
 }

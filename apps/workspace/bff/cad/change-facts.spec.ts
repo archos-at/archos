@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { changeFact, type DecidedChange } from './change-facts'
+import type { CadChangeRow } from './wire'
+
+const row = (at: number, over: Partial<CadChangeRow> = {}): CadChangeRow => ({
+  guid: `g${at}`, type: 'Wall', elementId: `W-${at}`, story: 0, action: 'modify', field: 'Höhe', before: 2.8, after: 3, ...over,
+})
+const change = (over: Partial<DecidedChange> = {}): DecidedChange => ({
+  id: 'c1', title: 'Wände höher', status: 'previewed', changes: [row(1), row(1, { field: 'Dicke' }), row(2)], leftOutRows: [], outcome: null, supersededBy: null, ...over,
+})
+const applied = { status: 'applied', outcome: { verified: 3, unverified: 0 } } as const
+
+describe('changeFact', () => {
+  it('says what was applied, left out and changed along with it', () => {
+    const fact = changeFact(change({ ...applied, outcome: { verified: 3, unverified: 0, alsoChanged: [row(9)] }, leftOutRows: [row(3), row(3, { field: 'Dicke' })] }))
+    expect(fact).toBe('c1 · "Wände höher" · applied by the person to 2 element(s) · 3 of 3 value(s) read back as asked · left out by the person and NOT changed: W-3 · changed along with it, unannounced: W-9')
+  })
+
+  it('names what the machine could not write', () => {
+    const missed = [{ guid: 'g1', field: 'Höhe', message: 'The label shows: EI 60' }]
+    expect(changeFact(change({ ...applied, outcome: { verified: 2, unverified: 1, missed } }))).toContain('NOT written: W-1 (The label shows: EI 60)')
+  })
+
+  it.each([
+    ['waits', change(), 'NOT applied: waits for the person'],
+    ['dismissed', change({ status: 'dismissed' }), 'dismissed by the person'],
+    ['replaced', change({ status: 'superseded', supersededBy: 'c2' }), 'replaced by the newer preview c2'],
+    ['withdrawn', change({ status: 'withdrawn' }), 'you withdrew it'],
+    ['refused', change({ status: 'refused', outcome: { error: { code: 'drift', message: 'W-1 changed.', changed: 'none' } } }), 'nothing was changed · W-1 changed.'],
+    ['unknown', change({ status: 'unknown' }), 'UNKNOWN whether it was written'],
+  ])('never lets a change that is %s pass for applied', (_, one, words) => {
+    expect(changeFact(one)).toContain(words)
+    expect(changeFact(one)).not.toContain('applied by the person')
+  })
+
+  it('says a change was taken back, and that a failed try to take it back left it applied', () => {
+    expect(changeFact(change(applied), change({ status: 'applied' }))).toContain('TAKEN BACK')
+    expect(changeFact(change(applied), change({ status: 'refused' }))).toContain('applied by the person to 2')
+  })
+})

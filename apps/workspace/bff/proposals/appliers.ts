@@ -19,6 +19,7 @@ export interface ApplyContext {
   memoryScope?: 'project'
   proposalId?: string
   norms?: readonly ConfirmedNorm[]
+  without?: readonly string[]
 }
 
 const NOTE_LABEL_WORDS = 12
