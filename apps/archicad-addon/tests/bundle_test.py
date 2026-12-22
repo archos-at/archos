@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 PALETTE = 32500
+OLDEST_APPLE_SILICON_SYSTEM = "11"
 ENTRY_POINTS = {"_GetExportedFuncAddrs", "_SetImportedFuncAddrs"}
 
 
@@ -31,7 +32,10 @@ def check_program(program: Path, architecture: str, devkit: Path, minimum_system
     check("LC_RPATH" not in commands, f"{architecture}: it names no folder of the build machine")
     oldest = re.search(r"(?:minos|cmd LC_VERSION_MIN_MACOSX\n.*\n\s+version) ([\d.]+)", commands)
     wanted = minimum_system.removesuffix(".0")
-    check(oldest is not None and oldest[1] == wanted, f"{architecture}: it runs on macOS {wanted}")
+    if architecture == "arm64" and wanted.startswith("10."):
+        wanted = OLDEST_APPLE_SILICON_SYSTEM
+    found = oldest[1].removesuffix(".0") if oldest else "unknown"
+    check(found == wanted, f"{architecture}: it runs on macOS {wanted} (built for {found})")
 
 
 def main() -> None:
