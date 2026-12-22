@@ -44,6 +44,15 @@ export const cad: typeof en.cad = {
     file: 'IFC im Projekt ablegen',
   },
   fields: {
+    General_ElementID: 'Element-ID',
+    Construction_CompositeName: 'Mehrschichtiger Aufbau',
+    General_Thickness: 'Dicke',
+    ModelView_LayerName: 'Ebene',
+    Category_Position: 'Position',
+    Category_RenovationStatus: 'Umbaustatus',
+    Zone_ZoneName: 'Raumname',
+    Zone_ZoneNumber: 'Raumnummer',
+    Zone_ZoneCategoryName: 'Raumkategorie',
     labelText: 'Beschriftung',
     labelFavorite: 'Favorit der Beschriftung',
     labelPosition: 'Lage der Beschriftung',
@@ -139,6 +148,7 @@ export const cad: typeof en.cad = {
     elements: '{part} von {count, plural, one {# Element} other {{shown} Elementen}}',
   },
   change: {
+    writes: 'Ändert: {fields}',
     replacesFormula:
       '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
     zonesPlanned:
@@ -191,6 +201,10 @@ export const cad: typeof en.cad = {
     acceptDelete: '{elements} löschen',
     nothingLeft: 'Kein Element ausgewählt.',
     leftOut: 'Nicht dabei',
+    unlike: {
+      no_composite: 'Hat keinen mehrschichtigen Aufbau, anders als die übrigen.',
+      other_name_and_thickness: 'Heißt anders und ist anders dick als die übrigen.',
+    },
     leftOutMore: '{count, plural, one {# weiteres anzeigen} other {# weitere anzeigen}}',
     takenOut: '{count, plural, one {# Element herausgenommen.} other {# Elemente herausgenommen.}}',
     takeAllIn: 'Alle wieder aufnehmen',
@@ -302,8 +316,7 @@ export const cad: typeof en.cad = {
     },
   },
   link: {
-    title: 'Zu welchem Projekt gehört dieses Modell?',
-    body: '„{model}“',
+    title: 'Zu welchem Projekt gehört „{model}“?',
     likely: 'Passt vermutlich',
     all: 'Projekte',
     search: 'Projekte suchen',
@@ -313,7 +326,6 @@ export const cad: typeof en.cad = {
     create: 'Projekte im Browser öffnen',
     linking: 'Wird verknüpft',
     current: 'Derzeit verknüpft',
-    notThere: 'Noch nicht dabei?',
     createNamed: 'Projekt „{name}“ anlegen',
     creating: 'Projekt wird angelegt',
     newName: 'Neues Projekt',
@@ -375,14 +387,10 @@ export const cad: typeof en.cad = {
     description:
       'Verbinden Sie Archicad auf Ihrem Rechner, damit {productName} das geöffnete Modell lesen, prüfen und ändern kann. Jede Änderung wartet auf Ihr Ja.',
     here: 'Hier verbinden',
-    insideTitle: 'Einmal verbinden, dann sieht {productName} Ihr Modell. Geändert wird nur, was Sie bestätigen.',
+    insideTitle: 'Einmal verbinden, dann sieht {productName} Ihr Modell.',
     insideAction: 'Archicad verbinden',
     insideWaiting: 'Bestätigen Sie im Archicad-Fenster',
     another: 'Weiteren Rechner verbinden',
-    outsideTitle: 'Archicad verbinden',
-    stepOpen: 'Öffnen Sie in Archicad das {productName}-Fenster.',
-    stepSignIn: 'Melden Sie sich dort mit demselben Konto an und wählen Sie „Archicad verbinden“.',
-    stepCode: 'Klappt das nicht, erscheint dort ein Feld für einen Code. Den erstellen Sie hier.',
     create: 'Code erstellen',
     codeLabel: 'Einmaliger Code',
     codeValid:
@@ -395,7 +403,6 @@ export const cad: typeof en.cad = {
     refused:
       'Die Verbindung kam nicht zustande. Versuchen Sie es erneut und bestätigen Sie in Archicad.',
     devices: 'Verbundene Rechner',
-    noDevices: 'Noch kein Rechner verbunden.',
     connectedSince: 'Verbunden seit {date}',
     device: 'Rechner',
     stateLive: 'Jetzt verbunden',
@@ -407,20 +414,55 @@ export const cad: typeof en.cad = {
       '{productName} erreicht Archicad auf diesem Rechner dann nicht mehr. Ihre Modelle bleiben, wie sie sind.',
     cancel: 'Abbrechen',
   },
+  setup: {
+    title: '{productName} in Archicad',
+    lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
+    versions: 'Für Archicad 25 bis 30',
+    watching: 'Sobald Archicad verbunden ist, geht es hier weiter.',
+    connected: 'Archicad ist verbunden',
+    ready: 'Archicad ist eingerichtet',
+    belongs: '„{model}“ gehört zum Projekt „{project}“.',
+    toProject: 'Weiter zum Projekt',
+    again: 'Weiterer Rechner oder neu installieren',
+    devices: 'Verbundene Rechner',
+    setUp: 'Archicad einrichten',
+    back: 'Zurück zu {productName}',
+    picture: {
+      ask: 'Gib den Außenwänden im 2.\u00a0OG den Aufbau AW03.',
+      answer: '6 Außenwände bekommen AW03',
+      accept: '6 Wände ändern',
+    },
+  },
   install: {
-    action: '{productName} für Archicad laden',
+    action: 'Für {system} laden',
     system: { windows: 'Windows', macos: 'Mac' },
-    stepOpen: 'Öffnen Sie die geladene Datei und wählen Sie „Installieren“.',
-    stepStart: 'Starten Sie Archicad. Das {productName}-Fenster öffnet sich von selbst.',
-    stepSignIn: 'Melden Sie sich dort einmal an.',
+    stepOpen: 'Datei öffnen und „Installieren“ wählen.',
+    stepStart: 'Archicad starten. {productName} öffnet sich darin von selbst.',
+    stepSignIn: 'Dort einmal anmelden.',
     warning: {
       windows:
-        'Windows kennt die Datei noch nicht und fragt nach: Wählen Sie „Weitere Informationen“, dann „Trotzdem ausführen“.',
+        'Windows kennt die Datei noch nicht und fragt nach: „Weitere Informationen“, dann „Trotzdem ausführen“.',
       macos:
-        'macOS hält die Datei zuerst zurück: Wählen Sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ ganz unten „Dennoch öffnen“.',
+        'macOS hält die Datei zuerst zurück: Systemeinstellungen, „Datenschutz & Sicherheit“, ganz unten „Dennoch öffnen“.',
     },
+    notYet: {
+      windows: 'Für Windows gibt es {productName} in Archicad noch nicht.',
+      macos: 'Für den Mac gibt es {productName} in Archicad noch nicht.',
+    },
+    none: 'Hier liegt noch keine Installationsdatei. Hat Ihre IT {productName} schon installiert, starten Sie Archicad und melden Sie sich dort an.',
     elsewhere: 'Öffnen Sie diese Seite an dem Rechner, an dem Sie mit Archicad arbeiten.',
     others: 'Für einen anderen Rechner:',
+    office: {
+      toggle: 'Für das ganze Büro installieren',
+      body: 'Geben Sie Ihrer IT die Datei und diesen Befehl. Er fragt nichts. Danach meldet sich jede Person in Archicad einmal an.',
+      file: 'Datei für {system}',
+    },
+  },
+  offer: {
+    line: 'Sie arbeiten in Archicad? {productName} sieht dort Ihr offenes Modell.',
+    action: 'Einrichten',
+    short: '{productName} in Archicad nutzen',
+    dismiss: 'Nicht mehr anzeigen',
   },
   work: {
     filed: 'IFC im Projekt abgelegt',

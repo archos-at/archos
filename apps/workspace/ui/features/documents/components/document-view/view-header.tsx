@@ -47,10 +47,10 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
               onClick={onClose}
               aria-label={t('preview.view.back', { place: placeLabel })}
               data-testid="document-view-back"
-              className="text-muted-foreground hover:text-foreground flex h-8 shrink-0 items-center gap-1 rounded-control text-sm pointer-coarse:h-11"
+              className="text-muted-foreground hover:text-foreground flex h-8 shrink-0 items-center gap-1 rounded-control text-sm pointer-coarse:h-11 phone:text-foreground phone:-ml-2 phone:w-9 phone:justify-center"
             >
-              <ArrowLeft className="size-3.5" aria-hidden />
-              <span className="@max-md:sr-only">{placeLabel}</span>
+              <ArrowLeft className="size-3.5 phone:size-5" aria-hidden />
+              <span className="@max-md:sr-only phone:sr-only">{placeLabel}</span>
             </button>
             <span aria-hidden className="text-muted-foreground @max-md:hidden">
               /
@@ -137,7 +137,7 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
         <Button
           variant="ghost"
           size="icon"
-          className={DOCUMENT_HEADER_ICON}
+          className={cn(DOCUMENT_HEADER_ICON, onPage && placeLabel && 'phone:hidden')}
           onClick={onClose}
           aria-label={t('preview.closePreview')}
           data-testid="document-view-close"

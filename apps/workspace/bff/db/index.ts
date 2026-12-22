@@ -91,13 +91,17 @@ function tenantScopedClient(base: ReturnType<typeof postgres>): ReturnType<typeo
             const requestedAt = performance.now();
             started[key] ??= target.begin(async (connection) => {
               reportSlotWait(performance.now() - requestedAt);
-              await applyContext(connection, context);
+              // The context starts first and so arrives first; the statement leaves with it instead of
+              // a round trip later. A context Postgres refuses aborts the transaction, so the
+              // statement behind it fails too and never runs without its tenant.
+              const applied = connection.unsafe(contextStatement(context)).execute();
               const pending = connection.unsafe(
                 query,
                 params as never,
                 options as never,
               ) as unknown as PendingQuery<unknown>;
-              return positional ? await pending.values() : await pending;
+              const [, rows] = await Promise.all([applied, positional ? pending.values() : pending]);
+              return rows;
             }) as Promise<unknown>;
             return started[key];
           };

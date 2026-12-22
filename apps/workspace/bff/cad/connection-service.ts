@@ -3,17 +3,20 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { FEATURE_FLAGS, isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { ForbiddenError } from '@/lib/api/errors'
+import { bestEffort } from '@/lib/best-effort'
 import { projectsHolding } from '@/lib/projects/service'
-import { personOf } from './ask'
+import { mergeUserPreferences } from '@/lib/user-preferences/service'
+import { ask, personOf } from './ask'
 import { changeFact } from './change-facts'
 import { findLatestCheck, latestReverts, listConversationChanges, listRecentChanges } from './change-repository'
 import { removeDevice } from './connector-service'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
 import { installerAddress, listInstallers } from './installers'
-import { tellPerson } from './live'
+import { tellPerson, type CadOwner } from './live'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
-import type { CadCode, CadConnectionView, CadProjectView } from './wire'
+import { OFFER_ENDED_KEY } from './setup-wire'
+import { cadOverviewSchema, type CadCode, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
 
 export function requireCadConnector(session: AuthorizedSession): void {
   if (!isCadConnectorEnabled(session)) {
@@ -57,8 +60,11 @@ export async function createCode(session: AuthorizedSession, now = new Date()): 
   return { code: minted.token, expiresAt: expiresAt.toISOString() }
 }
 
-/** Without the feature check: a person can always cut a machine off. */
-export const disconnectDevice = (session: AuthorizedSession, deviceId: string): Promise<void> => removeDevice(personOf(session), deviceId)
+/** Without the feature check: a person can always cut a machine off. Whoever was connected once knows the way and is not offered it again. */
+export async function disconnectDevice(session: AuthorizedSession, deviceId: string): Promise<void> {
+  await removeDevice(personOf(session), deviceId)
+  await bestEffort('ending the offer to set the CAD program up', () => mergeUserPreferences(session, { [OFFER_ENDED_KEY]: new Date().toISOString() }))
+}
 
 async function projectView(session: AuthorizedSession, projectId: string): Promise<CadProjectView> {
   const owner = personOf(session)
@@ -76,21 +82,43 @@ async function projectView(session: AuthorizedSession, projectId: string): Promi
   }
 }
 
-export async function openModelsForTurn(session: AuthorizedSession, projectId: string): Promise<{ name: string; linked: boolean; selected: number }[]> {
+export interface OpenModel {
+  name: string
+  linked: boolean
+  selected: number
+  overview: CadModelNames | null
+}
+
+const OVERVIEW_MS = 2_500
+
+/** A busy program costs the turn its overview and a short wait, never the turn. */
+async function overviewOf(owner: CadOwner, model: LiveModel): Promise<CadModelNames | null> {
+  try {
+    const found = await ask(owner, model, { kind: 'overview', input: {}, timeoutMs: OVERVIEW_MS }, AbortSignal.timeout(OVERVIEW_MS))
+    return cadOverviewSchema.safeParse(found).data ?? null
+  } catch (error) {
+    console.warn('[CAD] The open model gave no overview for the turn:', error instanceof Error ? error.message : error)
+    return null
+  }
+}
+
+export async function openModelsForTurn(session: AuthorizedSession, projectId: string): Promise<OpenModel[]> {
   if (!isCadConnectorEnabled(session)) return []
-  const models = await listLiveModels(personOf(session), new Date())
-  return models
-    .filter(({ linkedProjectId }) => linkedProjectId === projectId || linkedProjectId === null)
-    .map(({ instance, linkedProjectId }) => ({
-      name: instance.projectName,
-      linked: linkedProjectId !== null,
-      selected: instance.selection?.count ?? 0,
+  const owner = personOf(session)
+  const models = (await listLiveModels(owner, new Date())).filter(({ linkedProjectId }) => linkedProjectId === projectId || linkedProjectId === null)
+  const linked = models.filter(({ linkedProjectId }) => linkedProjectId !== null)
+  return Promise.all(
+    models.map(async (model) => ({
+      name: model.instance.projectName,
+      linked: model.linkedProjectId !== null,
+      selected: model.instance.selection?.count ?? 0,
+      overview: linked.length === 1 && linked[0] === model ? await overviewOf(owner, model) : null,
     }))
+  )
 }
 
 const CHANGES_PER_TURN = 8
 
-/** What became of the changes prepared for this person in the conversation. */
 export async function changesForTurn(session: AuthorizedSession, conversationId: string): Promise<{ changeId: string; fact: string }[]> {
   if (!isCadConnectorEnabled(session)) return []
   const owner = personOf(session)

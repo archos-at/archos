@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-22
+operators:
+  - >
+    A change to the model open in Archicad now reaches its card in a few seconds, without a to-do list or a search first.
+    The card names the field it writes, such as the element ID, beside the button.

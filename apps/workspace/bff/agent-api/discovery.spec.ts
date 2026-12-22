@@ -274,6 +274,7 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
 
     const forAgent = await runRoute(ctx(turn), preview, {})
     expect(recordsIn(forAgent)?.proposal).toMatchObject({ id: 'prop_1', operation: 'project-member-add', input: { params: adding.params } })
+    expect(recordsIn(forAgent)?.evidence).toBe((forAgent.content[0] as { text: string }).text)
     expect(proposeOperation).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Ben sieht mit' }))
     expect(forAgent.content.map((part) => (part as { text: string }).text).join(' ')).toContain('Waits for the person')
 

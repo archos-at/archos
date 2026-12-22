@@ -1,8 +1,12 @@
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { WorkspaceRead } from '@/lib/conversation-context/types'
-import { OPEN_MODEL_GUIDE } from './open-model-guide'
+import { overviewLines } from './open-model-overview'
+import type { CadModelNames } from '@/lib/cad/wire'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
+
+export const MODEL_CHANGES_HEADER =
+  "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):"
 
 export const MAX_WORKSPACE_PROPOSALS = 8
 
@@ -35,6 +39,7 @@ export interface OpenModelFact {
   name: string
   linked: boolean
   selected: number
+  overview?: CadModelNames | null
 }
 
 const STATUS_WORDS: Record<ProposedChangeStatus, string> = {
@@ -75,6 +80,11 @@ function openModelLine({ name, linked, selected }: OpenModelFact): string {
   return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read · ${chosen}`
 }
 
+const ONE_CALL_CHANGES_IT =
+  '- a change to it is one call and the first one: cad-change, act preview. It finds the elements by itself, leaves out the odd ones, writes ' +
+  'nothing and shows the asker the card. Read, search or plan before it only when the request needs a value you cannot fill in. The inputs of ' +
+  'cad-change and cad-read stand in the description of call_operation, whole'
+
 export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const lines = [
     `${WORKSPACE_BLOCK_HEADER} (the workspace as of this turn; the proposal list is the newest ${MAX_WORKSPACE_PROPOSALS})`,
@@ -98,11 +108,10 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
     }
   }
   const openModels = facts.openModels ?? []
-  lines.push(...openModels.map(openModelLine))
-  if (openModels.some(({ linked }) => linked)) lines.push(OPEN_MODEL_GUIDE)
+  for (const model of openModels) lines.push(openModelLine(model), ...(model.linked ? [ONE_CALL_CHANGES_IT] : []), ...(model.overview ? overviewLines(model.overview) : []))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
-      "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):",
+      MODEL_CHANGES_HEADER,
       ...facts.modelChanges.map((fact) => `- ${clip(fact, MAX_MODEL_CHANGE_CHARS)}`)
     )
   }

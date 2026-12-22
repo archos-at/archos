@@ -54,7 +54,7 @@ function chosenAnswer(op: Printed, call: DoorCall, body: unknown, layout: Layout
   const count = countLine({ shown: rows.length, noun, total, atLeast, more, order: orderOf(rows) })
   return {
     head: [...(layout.head ?? [count]), ...(layout.facts ?? []), ...(line ? [line] : [])],
-    sections: [...(rows.length > 0 ? [section] : []), ...(layout.sections ?? [])],
+    sections: [...(layout.before ?? []), ...(rows.length > 0 ? [section] : []), ...(layout.sections ?? [])],
     notes: [...pageLinks(rows), ...(layout.notes ?? []), ...leftOut(layout), ...(cut ? [CUT_NOTE] : [])],
     calls: moreCalls(op, call, body, layout.next),
   }

@@ -111,7 +111,7 @@ const TOOLTIP_MOTION =
   'data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 ' +
   'data-[state=delayed-open]:duration-quick data-[state=delayed-open]:ease-entrance ' +
   'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 ' +
-  'data-[state=closed]:duration-snap data-[state=closed]:ease-exit ' +
+  'data-[state=closed]:duration-snap data-[state=closed]:ease-exit data-[state=closed]:fill-mode-forwards ' +
   OVERLAY_REDUCED
 
 const TooltipContent = React.forwardRef<

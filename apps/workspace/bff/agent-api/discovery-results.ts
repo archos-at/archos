@@ -126,6 +126,11 @@ export function withRecords(answer: CallToolResult, records: Records): CallToolR
   return { ...answer, _meta: { ...answer._meta, [RECORDS_META_KEY]: records } }
 }
 
+export function recordsIn(answer: CallToolResult): Records {
+  const records = answer._meta?.[RECORDS_META_KEY]
+  return isRecord(records) ? records : {}
+}
+
 export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', 'plan', EVIDENCE_KEY] as const
 
 const SIGNED_TURN_KEYS = ['collections', 'spans'] as const

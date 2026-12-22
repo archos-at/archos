@@ -63,7 +63,7 @@ def test_the_canary_test_runner_goes_once_a_stable_bun_carries_it() -> None:
 
 
 def _bump():
-    spec = importlib.util.spec_from_file_location("bump_spec_bun", REPO_ROOT / "scripts" / "bump_spec_bun.py")
+    spec = importlib.util.spec_from_file_location("bump_spec_bun", REPO_ROOT / "scripts/dependencies/bump_spec_bun.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)

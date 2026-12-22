@@ -11,7 +11,7 @@ REGENERATE_SWITCH = "UPDATE_FIXTURES"
 READERS = {
     "apps/workspace/tests/test-utils/generated-file.ts": "the UI specs' helper, expectGenerated",
     "packages/agent/tests/testing/agent_testing/generated.py": "the Python tests' helper, assert_generated",
-    "scripts/generate.py": "task generate, which sets it",
+    "scripts/generate/all.py": "task generate, which sets it",
     "packages/ifc-spatial-py/tests/test_vocabulary_fixture.py": "its own uv.lock and IfcOpenShell (task pkg:test)",
 }
 

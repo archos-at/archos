@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 Level = Literal["low", "medium", "high"]
 Problem = Literal["unbacked", "contradicted"]
+Verdict = Literal["unbacked", "contradicted", "backed"]
 UnavailableCause = Literal["no_judge", "timeout", "error", "unparseable", "no_reply"]
 
 JUDGE_TIMEOUT_S = 12.0
@@ -84,13 +85,13 @@ class Check:
 
 class _Finding(BaseModel):
     statement: str = Field(description="The statement as the answer words it, shortened to one line.")
-    problem: Problem
     citation: str = Field(description="The [N] marker the statement carries, or 'none'.")
     regulation: str = Field(
         description="For a statement of law without a marker, the regulation it states; else 'none'."
     )
-    reason: str = Field(description="One line: what the evidence says instead, or that it says nothing about it.")
     source: str = Field(description="The evidence label it was checked against, or 'none'.")
+    reason: str = Field(description="One line: what the evidence says instead, or that it says nothing about it.")
+    problem: Verdict = Field(description="What the reason comes to; backed when the evidence bears the statement out.")
 
 
 class CheckReply(BaseModel):
@@ -167,8 +168,10 @@ SYSTEM_PROMPT = (
     "which its main point depends, one line each in the answer's words, at most four. A gap the confidence "
     "reason names is always one: the reason says what the answer's certainty rests on. A next step, an offer, "
     "or a caveat on something the main point does not depend on is not. An empty list when there is none.\n\n"
-    'Reply with JSON only: {"findings": [{"statement": "...", "problem": "unbacked", "citation": "[2]", '
-    '"regulation": "none", "reason": "...", "source": "[2] ..."}], "open_points": ["..."]}.'
+    "Write the reason first, then the problem it comes to. When the evidence turns out to bear the statement "
+    "out, the problem is backed.\n"
+    'Reply with JSON only: {"findings": [{"statement": "...", "citation": "[2]", "regulation": "none", '
+    '"source": "[2] ...", "reason": "...", "problem": "unbacked"}], "open_points": ["..."]}.'
 )
 
 
@@ -296,7 +299,7 @@ def parse_reply(text: str, answer: str = "") -> Check | None:
             _source(f)[:200],
         )
         for f in reply.findings
-        if _settled(f, answer_markers)
+        if f.problem != "backed" and _settled(f, answer_markers)
     )[:MAX_FINDINGS]
     open_points = tuple(point.strip()[:MAX_OPEN_POINT_CHARS] for point in reply.open_points if point.strip())[
         :MAX_OPEN_POINTS

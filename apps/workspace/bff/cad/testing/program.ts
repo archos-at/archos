@@ -41,6 +41,7 @@ export class FakeProgram {
     this.asked.push({ kind, input })
     if (kind === 'call') return { outcome: 'completed', result: { answer: this.describe(input), nextPageToken: null } }
     if (kind === 'zones') return this.answerZonesWith ?? { outcome: 'completed', result: { updatedZones: this.zonesBeside, outdatedZones: [] } }
+    if (kind === 'elements') return { outcome: 'completed', result: this.walk(input) }
     if (kind !== 'rehearse' && kind !== 'apply') return { outcome: 'completed', result: {} }
     const unknown = Object.keys(input).filter((name) => !KNOWN_FIELDS.has(name))
     if (unknown.length > 0) return failed('invalid', `Extra inputs are not permitted: ${unknown.join(', ')}`)
@@ -65,6 +66,15 @@ export class FakeProgram {
 
   get writes(): Fields[] {
     return this.asked.filter(({ kind }) => kind === 'apply').map(({ input }) => input)
+  }
+
+  /** Its elements stand in a circle, in the order they were added. */
+  private walk(input: Fields): Fields {
+    const types = input.types as string[] | undefined
+    const start = isRecord(input.walk) ? input.walk.startAt : null
+    const rows = [...this.elements].filter(([, { type }]) => !types || types.includes(type)).map(([guid, { type, elementId, properties }]) => ({ guid, type, elementId, story: 0, values: properties }))
+    const at = Math.max(0, rows.findIndex(({ guid }) => guid === start))
+    return { rows: [...rows.slice(at), ...rows.slice(0, at)], total: rows.length }
   }
 
   private describe(input: Fields): Fields {

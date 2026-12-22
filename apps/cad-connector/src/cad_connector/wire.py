@@ -36,6 +36,7 @@ Kind = Literal[
 ]
 ValueStatus = Literal["own", "default", "calculated"]
 Operator = Literal["eq", "ne", "lt", "lte", "gt", "gte", "contains", "empty", "notEmpty"]
+Direction = Literal["clockwise", "counterclockwise"]
 Guid = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")]
 IfcGlobalId = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z_$]{22}$")]
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
@@ -151,6 +152,18 @@ class Condition(Wire):
     value: str | float | bool | None = None
 
 
+class Walk(Wire):
+    start_at: Guid | None = None
+    start_room: str | None = None
+    direction: Direction = "clockwise"
+
+    @model_validator(mode="after")
+    def _starts_in_one_place(self) -> "Walk":
+        if (self.start_at is None) == (self.start_room is None):
+            raise ValueError("give either startRoom, the name of a room, or startAt, the GUID of an element")
+        return self
+
+
 class ElementsInput(Wire):
     types: list[str] = []
     stories: list[int] = []
@@ -161,6 +174,7 @@ class ElementsInput(Wire):
     columns: list[str] = []
     limit: int = Field(100, ge=1, le=ROWS)
     offset: int = Field(0, ge=0)
+    walk: Walk | None = None
 
 
 class PropertiesInput(Wire):

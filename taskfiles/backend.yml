@@ -10,6 +10,8 @@ vars:
     tests/test_check_brand_prose.py tests/test_migration_contract.py tests/test_dependabot_merge.py
     tests/test_verify_plan.py tests/test_test_servers_stop_fast.py tests/test_check_country_in_code.py
     tests/test_expand_switch.py tests/test_ci_depth.py tests/test_ci_toolchain_pins.py
+  # A file's tests share one worker, so what they set up together is set up once.
+  BY_FILE: --dist loadfile --no-loadscope-reorder
   PY_PACKAGES: packages/knowledge-layer packages/public-sources packages/ris-adapter packages/tavily-web-search
   TESTMON_ENV: TESTMON_DATAFILE=.testmondata-
   TESTMON_PATHS:
@@ -58,26 +60,29 @@ tasks:
     requires:
       vars: [SUITE]
     vars:
-      SPLIT: '{{if .SHARD}}--splits {{splitList "/" .SHARD | last}} --group {{splitList "/" .SHARD | first}} --splitting-algorithm least_duration --durations-path tests/.test_durations{{end}}'
+      PATHS: '{{index .TESTMON_PATHS .SUITE}}'
     cmds:
-      - '{{.TESTMON_ENV}}{{.SUITE}} "{{.PY}}" -X faulthandler -m pytest {{index .TESTMON_PATHS .SUITE}} -q {{.XDIST}} --testmon-forceselect --testmon-nocollect {{.SPLIT}} || [ $? -eq 5 ]'
+      - |
+        paths='{{.PATHS}}'
+        {{if .SHARD}}paths=$("{{.PY}}" ci/test_shard.py {{.SHARD}} {{.PATHS}}) || exit 1; [ -n "$paths" ] || exit 1{{end}}
+        {{if .SHARD}}HEAVIEST_FILE_FIRST=1 {{end}}{{.TESTMON_ENV}}{{.SUITE}} "{{.PY}}" -X faulthandler -m pytest $paths -q {{.XDIST}} {{if .SHARD}}{{.BY_FILE}} {{end}}--testmon-forceselect --testmon-nocollect || [ $? -eq 5 ]
       - cmd: '"{{.PY}}" -X faulthandler -m pytest {{.EXTRA}} -q {{.XDIST}}'
         if: '[ -n "{{.EXTRA}}" ]'
 
   prompts:pull:
     desc: 'Bring a Langfuse prompt version into review: task prompts:pull [-- --label <label>]'
     cmds:
-      - '{{.PY}} scripts/prompts_pull.py {{.CLI_ARGS}}'
+      - '{{.PY}} scripts/langfuse-sync/prompts_pull.py {{.CLI_ARGS}}'
 
   langfuse:provision:
     desc: 'Check (or with -- --apply, create) the score configs, review queue, judges and golden dataset Grid declares in Langfuse'
     cmds:
-      - '{{.PY}} scripts/langfuse_provision.py {{.CLI_ARGS}}'
+      - '{{.PY}} scripts/langfuse-sync/provision.py {{.CLI_ARGS}}'
 
   prompts:push:
     desc: 'Check (or with -- --apply, publish) the committed platform prompt under a Langfuse label: task prompts:push [-- --label <label> [--apply]]'
     cmds:
-      - '{{.PY}} scripts/prompts_push.py {{.CLI_ARGS}}'
+      - '{{.PY}} scripts/langfuse-sync/prompts_push.py {{.CLI_ARGS}}'
 
   be:eval:retrieval:
     desc: 'Retrieval structure check — the Punkt arm''s citable-unit share (model-free, offline; NEEDS the operator corpus in data/oib)'
@@ -197,16 +202,13 @@ tasks:
     desc: 'One shard of the core suite with coverage data, no gate (CI: SHARD=1/4 task be:test:shard)'
     vars:
       INDEX: '{{splitList "/" .SHARD | first}}'
-      TOTAL: '{{splitList "/" .SHARD | last}}'
     env:
       COVERAGE_FILE: .coverage.shard{{.INDEX}}
     cmds:
-      - >-
-        {{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q -rs {{.XDIST}}
-        --splits {{.TOTAL}} --group {{.INDEX}} --splitting-algorithm least_duration
-        --durations-path tests/.test_durations
-        --cov=packages/agent/src/agent --cov-report=
-        {{range (splitList " " .HARNESS_TESTS)}} --ignore={{.}}{{end}}
+      - |
+        files=$("{{.PY}}" ci/test_shard.py {{.SHARD}} tests/ packages/agent/tests/ evals/{{range (splitList " " .HARNESS_TESTS)}} --ignore={{.}}{{end}}) || exit 1
+        [ -n "$files" ] || exit 1
+        HEAVIEST_FILE_FIRST=1 "{{.PY}}" -X faulthandler -m pytest $files -q -rs {{.XDIST}} {{.BY_FILE}} --cov=packages/agent/src/agent --cov-report=
 
   be:test:coverage:
     desc: Combine the core shards' coverage data and apply the gate CI enforces

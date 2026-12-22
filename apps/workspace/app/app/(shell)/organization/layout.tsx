@@ -31,18 +31,18 @@ export default async function OrganizationLayout({
     if (isOrgAdmin(session)) sections.push('enterprise')
 
     return (
-      <ShellContent>
+      <ShellContent data-titled-above="">
         <BackLink
           className="touch-target mb-6"
           fallbackHref="/app"
           fallbackLabel={t('backToApp')}
         />
         {/* Rail beside the content from `lg`; stacked strip below that. */}
-        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+        <div className="flex flex-col gap-6 max-md:gap-3 lg:flex-row lg:gap-8">
           <div className="lg:w-52 lg:shrink-0">
             <OrganizationNav sections={sections} />
           </div>
-          <div className="animate-in fade-in-0 slide-in-from-bottom-1 min-w-0 flex-1 duration-base ease-entrance motion-reduce:animate-none">
+          <div className="page-slot min-w-0 flex-1">
             {children}
           </div>
         </div>

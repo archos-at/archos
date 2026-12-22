@@ -16,6 +16,7 @@ from check import matched  # noqa: E402
 from check import meant  # noqa: E402
 from check import name_group  # noqa: E402
 from check import reference  # noqa: E402
+from check import retold_faults  # noqa: E402
 from check import title_faults  # noqa: E402
 from check import unlike  # noqa: E402
 from check import value_of  # noqa: E402
@@ -124,8 +125,11 @@ class TestNumbering:
     def test_refuses_a_walk_that_starts_elsewhere(self):
         assert "not beside the start" in judged(self.task, self.renumbered(right_rows(self.task), 7))[0]
 
-    def test_may_start_with_the_door_on_the_other_side_of_the_start(self):
-        assert judged(self.task, self.renumbered(right_rows(self.task), 1)) == []
+    def test_starts_with_the_door_of_the_start_and_with_either_neighbour_where_none_is_known(self):
+        other = self.renumbered(right_rows(self.task), -1)
+        assert "has the first number, not T_042" in judged(self.task, other)[-1]
+        walk = {key: said for key, said in self.task["walk"].items() if key != "first"}
+        assert not any("first number" in fault for fault in judged({**self.task, "walk": walk}, other))
 
 
 @pytest.mark.parametrize("task", [one for one in TASKS if one not in CHANGING], ids=lambda task: task["id"])
@@ -156,3 +160,22 @@ class TestTheAnswer:
         task = BY_ID["not_possible_yet_in_one_line"]
         assert self.said("Ich finde im Projekt keinen Einreichplan.", task)
         assert self.said("Ein Layout kann ich noch nicht anlegen. Leg es an, dann benenne ich es.", task) == []
+
+    def test_says_that_typed_numbers_replace_a_formula(self):
+        task = BY_ID["replaced_formula_is_said"]
+        assert self.said("19 Türen bekommen neue Nummern.", task)
+        assert self.said("19 Türen bekommen neue Nummern; die Formel wird ersetzt.", task) == []
+
+
+def test_the_title_is_in_the_language_of_the_question():
+    task = BY_ID["english_question_english_title"]
+    count = len(meant(task, ELEMENTS, NAMES))
+    assert title_faults(task, ELEMENTS, NAMES, f"{count} exterior walls get {NAMES['composite']}") == []
+    assert title_faults(task, ELEMENTS, NAMES, f"{count} Außenwände erhalten {NAMES['composite']}")
+
+
+def test_the_answer_leaves_the_numbers_to_the_card():
+    task = BY_ID["exterior_walls_composite"]
+    count = len(meant(task, ELEMENTS, NAMES))
+    assert retold_faults(task, ELEMENTS, NAMES, f"{count} von 17 Außenwänden bekommen den Aufbau.")
+    assert retold_faults(task, ELEMENTS, NAMES, "Lift und Attika bleiben, sie haben keinen Aufbau.") == []

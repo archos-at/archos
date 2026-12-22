@@ -34,6 +34,7 @@ class ResearchAgentState(BaseModel):
     org_instructions: str | None = None
     reference_projects: str | None = None
     workspace_block: str | None = None
+    open_model_help: str | None = None
     focus_file_name: str | None = None
     focus_shelf: str | None = None
     focus_region: FocusRegion | None = None

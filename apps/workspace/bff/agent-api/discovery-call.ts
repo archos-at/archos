@@ -27,7 +27,8 @@ import { backendInputRefusal } from './backend-input'
 import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
-import { fromBackendResult, fromOperationResult, said, withRecords } from './discovery-results'
+import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS } from './evidence-record'
+import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } from './discovery-results'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, annotationsOf } from './operation'
@@ -293,7 +294,9 @@ async function withPreparedWrite(
     doorNameOf(write.name),
     next.summary,
   )
-  return { ...answer, content: [...answer.content, ...asked.content], _meta: { ...answer._meta, ...asked._meta } }
+  const read = answer.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n').slice(0, MAX_EVIDENCE_CHARS)
+  const both = { ...answer, content: [...answer.content, ...asked.content], _meta: { ...asked._meta, ...answer._meta } }
+  return withRecords(both, { ...recordsIn(answer), ...recordsIn(asked), [EVIDENCE_KEY]: read })
 }
 
 function withRenamedNotice(result: CallToolResult, requested: string): CallToolResult {
@@ -358,7 +361,9 @@ async function proposeCall(
       return problemFailure(error, filed.status, code)
     }
     const { proposalId, summary } = filed.body as Awaited<ReturnType<typeof proposeOperation>>
-    const waits = filed.replayed
+    const waits = filed.replayed && op.proposedOnceAs
+      ? `Still waits for the person, and is shown to them again with this answer: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
+      : filed.replayed
       ? `Proposed before under this key: ${oneLine(summary)} (proposal ${proposalId}). It was not proposed again. The person may have decided it since: proposal-get tells.`
       : `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })

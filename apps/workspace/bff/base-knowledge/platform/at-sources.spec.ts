@@ -3,7 +3,7 @@
  * @vitest-environment node
  *
  * The source records Austria's change request proposes (`configs/knowledge-packs/at-sources.json`, written by
- * `scripts/source_record_payload.py`) are records the door takes as they are: no hand edit between the file
+ * `scripts/reference-data/source_record_payload.py`) are records the door takes as they are: no hand edit between the file
  * and `records-propose`.
  */
 

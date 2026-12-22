@@ -609,7 +609,7 @@ q -X PATCH -d '{"params":{"replication_factor":3}}' "$P0/collections/piloti_corp
 
 A different shard count or replication shape is a new collection: Qdrant
 cannot reshard. `init_from` is no shortcut: 1.19.2 accepts it and ignores it
-(drilled: the new collection stayed at 0 points). `scripts/qdrant_rebuild.py`
+(drilled: the new collection stayed at 0 points). `scripts/maintenance/qdrant_rebuild.py`
 creates the next `_vN` in the live collection's shape (or the one you ask
 for), copies every point with both stored vectors and its payload, and moves
 the alias in one atomic request; the old collection stays, and switching back
@@ -619,10 +619,10 @@ shards, RF 2 kept, 1,500 points in 8 s; switch and rollback, each instant.**
 
 ```bash
 kubectl -n grid create job --from=cronjob/qdrant-snapshot qdrant-snapshot-pre-rebuild-$(date +%s)
-kubectl -n grid exec deploy/api -- python scripts/qdrant_rebuild.py office --copy-to piloti_office_v2 --shards 12
-kubectl -n grid exec deploy/api -- python scripts/qdrant_rebuild.py office --switch-to piloti_office_v2
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py office --copy-to piloti_office_v2 --shards 12
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py office --switch-to piloti_office_v2
 # Rollback, any time while _v1 exists:
-kubectl -n grid exec deploy/api -- python scripts/qdrant_rebuild.py office --switch-to piloti_office_v1
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py office --switch-to piloti_office_v1
 ```
 
 Writes during the copy land in the old collection only, and with Chroma gone
@@ -650,23 +650,18 @@ a deployment as part of the change that added it.**
 Measured from the chunking constants, before any deployment was read: a
 640-token section chunk is about 210 BM25 tokens, a full 1,024-token split about
 310, a median 128-token OIB Punkt about 41. Expect the office collection near the
-default and the corpus well below it. Read the real numbers first; nothing is
-written:
+default and the corpus well below it. The copy measures the live collection and
+logs the real numbers before it writes the new one; the live one stays as it is.
 
-```bash
-kubectl -n grid exec deploy/api -- python scripts/qdrant_chunk_length_stats.py
-# office: 5000 chunks, mean …, p50 …, p90 …, written with {...}; a rebuild would write {...}
-```
-
-Then schedule it like any rebuild above (snapshot, stop ingestion, copy, check,
+Schedule it like any rebuild above (snapshot, stop ingestion, copy, check,
 switch). The copy log says `BM25 length … (recomputed)` or `(copied as stored)`.
 `--bm25-avg-len`, `--bm25-k` and `--bm25-b` set the values outright (a parity
 sweep's result, `evals/oib-retrieval`); `--keep-bm25` copies the
 lexical vectors untouched.
 
 ```bash
-kubectl -n grid exec deploy/api -- python scripts/qdrant_rebuild.py corpus --copy-to piloti_corpus_v2
-kubectl -n grid exec deploy/api -- python scripts/qdrant_rebuild.py corpus --switch-to piloti_corpus_v2
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py corpus --copy-to piloti_corpus_v2
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py corpus --switch-to piloti_corpus_v2
 kubectl -n grid rollout restart deploy/api deploy/folder-cards-worker
 ```
 

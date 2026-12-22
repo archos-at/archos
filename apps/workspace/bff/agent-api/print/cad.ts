@@ -67,7 +67,21 @@ const CHANGE_COLUMNS = [
   column('after', (row) => valueOf(row.after)),
 ]
 
-const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('guid')]
+const UNLIKE_WORDS: Readonly<Record<string, string>> = {
+  no_composite: 'built unlike the others: it has no layered build-up (no composite)',
+  other_name_and_thickness: 'built unlike the others: another name and thickness',
+}
+
+const LEFT_OUT_COLUMNS = [plainColumn('what'), { label: 'why', keys: ['why', 'unlike'], of: (row: Row) => row.why ?? UNLIKE_WORDS[String(row.unlike)] }, plainColumn('guid')]
+
+const replacesFormula = (row: Row): boolean => row.beforeStatus === 'calculated' && row.afterStatus === 'own'
+
+function formulaFacts(rows: readonly Row[]): string[] {
+  const replaced = rows.filter(replacesFormula)
+  if (replaced.length === 0) return []
+  const fields = [...new Set(replaced.map(({ field }) => String(field)))].join(', ')
+  return [`A formula gives ${fields} now, and typed values would replace it on ${replaced.length} element(s): tell the person.`]
+}
 
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 
@@ -89,6 +103,8 @@ function zoneFacts(body: Row, outcome: Row): string[] {
   return beside > 0 ? [`zones that applying it updates along with it: ${beside}. The person has nothing to do for them`] : []
 }
 
+const READY = ' It is ready for the person to accept or decline; until then nothing in the model has changed.'
+
 export function cadChange(body: Row): Layout | null {
   if (!isChange(body)) return null
   const outcome = isRecord(body.outcome) ? body.outcome : {}
@@ -98,15 +114,16 @@ export function cadChange(body: Row): Layout | null {
     noun: 'changed values',
     rows: recordsIn(body.changes),
     columns: CHANGE_COLUMNS,
-    head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.`],
+    head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
+      ...(body.status === 'previewed' ? formulaFacts(recordsIn(body.changes)) : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...zoneFacts(body, outcome),
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
     ],
-    sections: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out')] : [],
+    before: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out, so they stay as they are')] : [],
   }
 }
 

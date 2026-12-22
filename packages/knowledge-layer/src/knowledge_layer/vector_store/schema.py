@@ -312,7 +312,7 @@ def ensure_payload_indexes(client: QdrantClient, collection: str) -> list[str]:
         logger.error(
             "Qdrant collection %s: the %r full-text index was built differently (%s). Phrase and exact-term "
             "matching on numbers (§ 3, 5.1.1) is wrong until it is rebuilt: copy into a new _vN collection and "
-            "switch the alias (scripts/qdrant_rebuild.py, docs/deployment/qdrant-runbook.md)",
+            "switch the alias (scripts/maintenance/qdrant_rebuild.py, docs/deployment/qdrant-runbook.md)",
             collection,
             TEXT_FIELD,
             drift,

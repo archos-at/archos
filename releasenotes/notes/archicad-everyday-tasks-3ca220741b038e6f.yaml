@@ -1,9 +1,13 @@
 ---
 # area: bim
 # date: 2026-12-22
+features:
+  - >
+    Ask for a change in the open Archicad model, such as a new build-up for all exterior walls of a story,
+    and the preview usually stands there within seconds. Walls built differently, such as shafts and
+    parapets, stay out unless you name them, and the answer says so.
 operators:
   - >
-    With a model open in Archicad, the agent now gets composites, layers, zone categories and the
-    options for position and renovation status in one read, and sees walls that are unlike the rest
-    before it proposes a change. Office tasks can be checked on an open model with
-    the task be:eval:cad-tasks, which previews and never applies.
+    The platform skill open-model says how the agent works in an open Archicad model. It is on for every
+    organization and can be edited in Platform, Skills; an organization's own skill can set other
+    habits. The task be:eval:cad-tasks checks office tasks on an open model; it previews and never applies.

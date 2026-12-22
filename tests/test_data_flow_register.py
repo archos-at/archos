@@ -9,7 +9,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _load(name: str, directory: str = "scripts"):
+def _load(name: str, directory: str):
     path = REPO_ROOT / directory / f"{name}.py"
     sys.path.insert(0, str(path.parent))
     spec = importlib.util.spec_from_file_location(name, path)
@@ -20,7 +20,7 @@ def _load(name: str, directory: str = "scripts"):
 
 
 check = _load("check_data_flow_register", "ci/checks")
-generate = _load("generate_subprocessor_pages")
+generate = _load("subprocessor_pages", "scripts/generate")
 
 
 @pytest.fixture(scope="module")
@@ -39,13 +39,13 @@ def test_every_outbound_flow_in_the_code_has_a_row(register) -> None:
 
 def test_the_generated_page_parts_are_current(register) -> None:
     assert generate.TS_PATH.read_text(encoding="utf-8") == generate.render_ts(register), (
-        "Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the result."
+        "Run `.venv/bin/python scripts/generate/subprocessor_pages.py` and commit the result."
     )
 
 
 def test_the_dpa_annex_is_current(register) -> None:
     assert generate.ANNEX_PATH.read_text(encoding="utf-8") == generate.render_annex(register), (
-        "Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the result."
+        "Run `.venv/bin/python scripts/generate/subprocessor_pages.py` and commit the result."
     )
 
 

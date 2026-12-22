@@ -9,7 +9,7 @@ import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
-import { CadClientProvider, OpenModelNotice, OpenModelProvider } from '@/features/cad'
+import { CadClientProvider, CadOffer, OpenModelNotice, OpenModelProvider } from '@/features/cad'
 import { ModelStart } from '@/features/cards/components/ModelStarters'
 import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
 import { ChatArrivalProvider } from '@/features/layout/hooks/use-thread-phase'
@@ -70,7 +70,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const scene = isSceneName(name) ? sceneNamed(name) : null
   const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
   const placed = useSceneHost(scene)
-  const arrival = useMemo(() => ({ standing: scene ? <ModelStart /> : undefined }), [scene])
+  const arrival = useMemo(() => ({ standing: scene ? <ModelStart><CadOffer place="chat" /></ModelStart> : undefined }), [scene])
   const live = turn === 'streaming' || turn === 'settle'
   const [ready, setReady] = useState(false)
   useEffect(() => {

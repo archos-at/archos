@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from dataclasses import field
@@ -17,6 +18,8 @@ from agent.turn.context_parts import NOTES_MAX_CHARS
 from agent.turn.context_parts import ContextParts
 from agent.turn.context_parts import bounded
 from agent.turn.context_parts import split_composite
+
+logger = logging.getLogger(__name__)
 
 INTERNAL_TURN_CONTEXT_PATH = "/api/internal/turn-context"
 REQUEST_TIMEOUT_SECONDS = 5
@@ -38,6 +41,7 @@ class ContextBlocks:
     drew_on_other_projects: bool = False
     reference_projects: str | None = None
     workspace: str | None = None
+    open_model_help: str | None = None
     base_knowledge: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
     knowledge_context: KnowledgeContext = UNAVAILABLE
@@ -49,7 +53,9 @@ class ContextBlocks:
 
 REFERENCE_PROJECTS_MAX_CHARS = 4000
 
-WORKSPACE_MAX_CHARS = 6500
+WORKSPACE_MAX_CHARS = 32_000
+
+OPEN_MODEL_HELP_MAX_CHARS = 40_000
 
 BASE_KNOWLEDGE_MAX_CHARS = 17_000
 
@@ -77,21 +83,26 @@ def office_convention_lines(workspace: str | None) -> int:
     return sum(1 for line in lines[starts[0] + 1 :] if line.startswith("- "))
 
 
-def _bounded_lines(value: str | None, max_chars: int) -> str | None:
-    if not value or not value.strip():
+def _bounded_lines(value: object, max_chars: int, name: str) -> str | None:
+    if not isinstance(value, str) or not value.strip():
         return None
     kept: list[str] = []
     used = 0
     for line in value.strip().splitlines():
         if used + len(line) + 1 > max_chars:
+            logger.warning("Turn context: %s is %d characters, over its %d, and was cut", name, len(value), max_chars)
             break
         kept.append(line)
         used += len(line) + 1
     return "\n".join(kept) or None
 
 
+def _block(data: dict[str, object], name: str, max_chars: int) -> str | None:
+    return _bounded_lines(data.get(name), max_chars, name)
+
+
 def _personal_memory(value: object) -> str | None:
-    block = _bounded_lines(value if isinstance(value, str) else None, PERSONAL_MEMORY_MAX_CHARS)
+    block = _bounded_lines(value, PERSONAL_MEMORY_MAX_CHARS, "personalMemory")
     return block if block and block.startswith(PERSONAL_MEMORY_HEADER) else None
 
 
@@ -184,18 +195,10 @@ def _parse_blocks(body: object) -> ContextBlocks:
         unavailable=_unavailable(data),
         org_instructions=normalize_org_instructions(_nullable_text(data, "orgInstructions")),
         drew_on_other_projects=data.get("drewOnOtherProjects") is True,
-        reference_projects=_bounded_lines(
-            data.get("referenceProjects") if isinstance(data.get("referenceProjects"), str) else None,
-            REFERENCE_PROJECTS_MAX_CHARS,
-        ),
-        workspace=_bounded_lines(
-            data.get("workspace") if isinstance(data.get("workspace"), str) else None,
-            WORKSPACE_MAX_CHARS,
-        ),
-        base_knowledge=_bounded_lines(
-            data.get("baseKnowledge") if isinstance(data.get("baseKnowledge"), str) else None,
-            BASE_KNOWLEDGE_MAX_CHARS,
-        ),
+        reference_projects=_block(data, "referenceProjects", REFERENCE_PROJECTS_MAX_CHARS),
+        workspace=_block(data, "workspace", WORKSPACE_MAX_CHARS),
+        open_model_help=_block(data, "openModelHelp", OPEN_MODEL_HELP_MAX_CHARS),
+        base_knowledge=_block(data, "baseKnowledge", BASE_KNOWLEDGE_MAX_CHARS),
         base_knowledge_labels=_labels(data.get("baseKnowledgeLabels")),
         knowledge_context=parse_knowledge_context(data.get("knowledgeContext")),
         project_models=_model_kinds(data.get("projectModels")),

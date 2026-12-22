@@ -25,11 +25,11 @@ def _load(name: str, relative: str):
     return module
 
 
-rn = _load("scripts.release_notes", "scripts/release_notes.py")
-import release_notes_areas as areas  # noqa: E402
-import release_notes_build as build  # noqa: E402
-import release_notes_rules as rules  # noqa: E402
-import release_notes_translate as tr  # noqa: E402
+rn = _load("scripts.release_notes.cli", "scripts/release_notes/cli.py")
+import release_notes.translate as tr  # noqa: E402
+from release_notes import areas  # noqa: E402
+from release_notes import build  # noqa: E402
+from release_notes import rules  # noqa: E402
 
 require_note = _load("ci.require_release_note", "ci/require_release_note.py")
 
@@ -767,7 +767,7 @@ def test_a_pr_without_product_files_needs_no_note(pr_repo):
 
 
 def test_keeping_translations_adds_the_new_and_never_overwrites_a_correction(tmp_path):
-    translate = sys.modules["release_notes_translate"]
+    translate = sys.modules["release_notes.translate"]
     develop, ours = tmp_path / "de.json", tmp_path / "ours.json"
     translate.save_translations(develop, {translate.text_key("Old."): {"en": "Old.", "de": "Korrigiert."}})
     translate.save_translations(

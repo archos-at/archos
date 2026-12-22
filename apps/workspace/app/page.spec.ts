@@ -32,9 +32,9 @@ const session: UserSession = {
   featureFlags: null,
 }
 
-const visit = async (searchParams: { 'sign-in'?: string } = {}): Promise<string> => {
+const visit = async (): Promise<string> => {
   try {
-    await HomePage({ searchParams: Promise.resolve(searchParams) })
+    await HomePage()
   } catch (error) {
     const message = (error as Error).message
     if (message.startsWith('NEXT_REDIRECT:')) return message.slice('NEXT_REDIRECT:'.length)
@@ -57,17 +57,7 @@ describe('HomePage redirect', () => {
     vi.unstubAllEnvs()
   })
 
-  test('sends a logged-out visitor to the landing site', async () => {
-    expect(await visit()).toBe(LANDING_URL)
-  })
-
-  test('sends a logged-out visitor who asked to sign in to the sign-in route', async () => {
-    expect(await visit({ 'sign-in': '' })).toBe('/api/auth/signin')
-  })
-
-  test('falls back to the sign-in route when no landing site is configured', async () => {
-    vi.stubEnv('LANDING_URL', undefined)
-
+  test('sends a logged-out visitor to the sign-in route, never off this origin', async () => {
     expect(await visit()).toBe('/api/auth/signin')
   })
 
@@ -75,12 +65,6 @@ describe('HomePage redirect', () => {
     getUserSession.mockResolvedValue(session)
 
     expect(await visit()).toBe('/app')
-  })
-
-  test('sends a signed-in visitor to the workspace even with ?sign-in', async () => {
-    getUserSession.mockResolvedValue(session)
-
-    expect(await visit({ 'sign-in': '' })).toBe('/app')
   })
 
   test('skips auth entirely when REQUIRE_AUTH is off', async () => {
