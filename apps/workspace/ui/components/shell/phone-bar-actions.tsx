@@ -12,7 +12,7 @@ const usePhoneBarSlot = create<{ slot: HTMLElement | null }>(() => ({ slot: null
 const setSlot = (slot: HTMLElement | null): void => usePhoneBarSlot.setState({ slot })
 
 export function PhoneBarActionsSlot(): JSX.Element {
-  return <div ref={setSlot} className="pointer-events-auto flex shrink-0 items-center gap-2 empty:hidden" data-testid="phone-bar-actions" />
+  return <div ref={setSlot} className="pointer-events-auto flex shrink-0 items-center gap-0.5 empty:hidden" data-testid="phone-bar-actions" />
 }
 
 /** A page's own actions beside its title, which on a phone stands in the bar. Without a bar they stay where they are. */

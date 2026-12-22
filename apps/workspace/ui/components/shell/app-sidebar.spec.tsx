@@ -218,20 +218,24 @@ describe('AppSidebar - the phone’s floating buttons', () => {
     }
   })
 
-  test('a bare flow has no page header, so the way back floats beside the menu', async () => {
+  test('a bare flow has no page header, so the way back takes the menu’s place in the bar', async () => {
     pathname = '/app/projects/p1/setup'
     const user = userEvent.setup()
     render(<AppSidebar {...baseProps} />)
     expect(within(bar()).getByRole('link', { name: 'Back to Project settings' })).toHaveAttribute('href', '/app/projects/p1/settings')
+    expect(within(bar()).queryByTestId('phone-menu-button')).toBeNull()
     await user.click(within(bar()).getByTestId('shell-search'))
     expect(useShellOverlays.getState().paletteOpen).toBe(true)
   })
 
-  test('a page opened from anywhere has its own name and the way back in the bar', () => {
+  test('a page opened from anywhere has its own name and the way back in the bar, and its name opens the menu', async () => {
     pathname = '/app/organization/budgets'
     render(<AppSidebar {...baseProps} />)
     expect(within(bar()).getByTestId('phone-place')).toHaveTextContent(/^Organization$/)
     expect(within(bar()).getByTestId('phone-back')).toHaveAttribute('href', '/app')
+    expect(within(bar()).queryByTestId('phone-menu-button')).toBeNull()
+    await userEvent.setup().click(within(bar()).getByTestId('phone-place'))
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
   })
 
   test('a link followed in the drawer closes it', async () => {

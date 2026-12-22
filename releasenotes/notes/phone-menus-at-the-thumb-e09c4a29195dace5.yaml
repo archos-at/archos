@@ -9,3 +9,6 @@ improvements:
   - >
     An opened folder now shows its name in the top bar, so its files start
     higher on the screen. Tap the name to jump to any folder above it.
+  - >
+    The top bar is plainer: its icons stand without circles, and inside a
+    folder or an office page the way back takes the place of the menu button.

@@ -17,7 +17,7 @@ export interface BackLinkProps {
   fallbackHref: string
   fallbackLabel: string
   className?: string
-  /** `float` is the phone bar's round button; the page's own link gives way to it there. */
+  /** `float` is the phone bar's button; the page's own link gives way to it there. */
   appearance?: 'link' | 'float'
 }
 
@@ -53,7 +53,7 @@ export function BackLink({ fallbackHref, fallbackLabel, className, appearance = 
   if (appearance === 'float') {
     return (
       <Link href={previous?.path ?? fallbackHref} onClick={handleClick} aria-label={label} data-testid="phone-back" className={className}>
-        <ChevronLeft className="size-5" aria-hidden />
+        <ChevronLeft className="size-[1.375rem]" aria-hidden />
       </Link>
     )
   }
