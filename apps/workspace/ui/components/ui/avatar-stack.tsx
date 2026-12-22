@@ -61,6 +61,7 @@ export interface AvatarStackProps {
     index: number
   ) => React.ReactNode
   className?: string
+  'aria-hidden'?: boolean
 }
 
 export function AvatarStack({
@@ -70,6 +71,7 @@ export function AvatarStack({
   tone = 'identity',
   renderPerson,
   className,
+  'aria-hidden': ariaHidden,
 }: AvatarStackProps): JSX.Element | null {
   if (people.length === 0) return null
 
@@ -79,6 +81,7 @@ export function AvatarStack({
   return (
     <span
       data-slot="avatar-stack"
+      aria-hidden={ariaHidden}
       className={cn('inline-flex shrink-0 items-center -space-x-1', className)}
     >
       {visible.map((person, index) => {

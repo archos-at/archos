@@ -1,10 +1,12 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, MouseEvent } from 'react'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { LockKeyhole, Users } from 'lucide-react'
 
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
@@ -19,7 +21,9 @@ export function projectModeHref(projectId: string | null): string {
 
 const ICON = { personal: LockKeyhole, project: Users } as const
 
-const ARROW_SIDE: Record<string, RailMode> = { ArrowLeft: 'personal', ArrowUp: 'personal', ArrowRight: 'project', ArrowDown: 'project' }
+function opensElsewhere(event: MouseEvent): boolean {
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0
+}
 
 const THUMB = {
   personal: 'bg-primary',
@@ -48,6 +52,9 @@ export function RailModeSwitch({
   const other: RailMode = shown === 'personal' ? 'project' : 'personal'
   const sideHref = (side: RailMode): string => (side === 'personal' ? PERSONAL_CHAT_PATH : projectModeHref(readLastProjectId(projectIds)))
 
+  const [projectHref, setProjectHref] = useState(() => projectModeHref(null))
+  useEffect(() => setProjectHref(projectModeHref(readLastProjectId(projectIds))), [projectIds, mode])
+
   const go = (next: RailMode): void => {
     if (next === shown) return
     const projectId = next === 'personal' ? null : readLastProjectId(projectIds)
@@ -61,43 +68,41 @@ export function RailModeSwitch({
   const item = (value: RailMode, label: string): JSX.Element => {
     const Icon = ICON[value]
     return (
-      <ToggleGroupItem
-        value={value}
+      <Link
+        href={value === 'personal' ? PERSONAL_CHAT_PATH : projectHref}
+        prefetch={false}
         aria-label={label}
+        aria-current={value === shown ? 'true' : undefined}
+        onClick={(event) => {
+          if (opensElsewhere(event)) return
+          event.preventDefault()
+          go(value)
+        }}
         title={collapsed ? label : undefined}
         data-testid={`rail-mode-${value}`}
         className={cn(
-          'relative z-10 h-8 gap-1.5 rounded-[4px] bg-transparent px-2 text-[13px] font-normal pointer-coarse:h-11',
+          'text-muted-foreground hover:text-foreground relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-[4px] px-2 text-[13px] outline-none pointer-coarse:h-11',
           'transition-colors duration-quick ease-out motion-reduce:transition-none',
-          'hover:bg-transparent data-[state=on]:bg-transparent data-[state=on]:font-medium',
-          value === 'personal' ? 'data-[state=on]:text-primary-foreground' : 'data-[state=on]:text-foreground',
+          value === shown && 'font-medium',
+          value === shown && (value === 'personal' ? 'text-primary-foreground hover:text-primary-foreground' : 'text-foreground'),
+          FOCUS_RING,
           collapsed && 'size-8 px-0'
         )}
       >
         <Icon className="size-3.5" aria-hidden />
         {!collapsed && label}
-      </ToggleGroupItem>
+      </Link>
     )
   }
   return (
-    <ToggleGroup
-      type="single"
-      value={shown}
-      onValueChange={(value) => {
-        if (value === 'personal' || value === 'project') go(value)
-      }}
+    <nav
       onPointerEnter={warmOther}
       onFocus={warmOther}
-      onKeyDown={(event) => {
-        const next = ARROW_SIDE[event.key]
-        if (next && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) go(next)
-      }}
-      loop={false}
       aria-label={t('railMode')}
       data-testid="rail-mode-switch"
       data-tour={tourAnchor}
       data-shown={shown}
-      className={cn('bg-selected relative gap-0 rounded-[6px] p-0.5', collapsed ? 'flex-col flex-nowrap' : 'grid w-full grid-cols-2')}
+      className={cn('bg-selected relative gap-0 rounded-[6px] p-0.5', collapsed ? 'flex flex-col' : 'grid w-full grid-cols-2')}
     >
       <span
         aria-hidden
@@ -111,6 +116,6 @@ export function RailModeSwitch({
       />
       {item('personal', t('railModePersonal'))}
       {item('project', t('railModeProject'))}
-    </ToggleGroup>
+    </nav>
   )
 }

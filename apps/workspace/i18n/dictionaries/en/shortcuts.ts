@@ -56,6 +56,7 @@ export const shortcuts = {
       modelFit: 'Fit the whole model',
       modelBack: 'One step back in a model: measurement, tool, selection',
       filesUndo: 'Undo the last change',
+      filesStep: 'Previous or next file; with several pages, the page first',
       reviewPoint: 'Annotate',
       reviewRegion: 'Annotate an area',
       reviewAsk: 'Ask {productName} about an area',

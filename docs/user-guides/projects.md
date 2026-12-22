@@ -134,20 +134,34 @@ read them and their history. Each job has:
   date, or neither — then it runs only when you press **Run now**.
 
 There is no output choice and no skill picker. Every task you create now
-researches and files a report into the project; a task that should follow a
+writes a report, which you find on the task and in its chat; a task that should follow a
 playbook names it in the prompt with `/name`, the same way you would in a chat,
 and the model reads the name and decides. Tasks created before this keep the
 output they were saved with and keep running as what they are.
 
 The builder asks one thing per step — **Auftrag**, **Wann**, **Prüfen** — and
-the last step states in one sentence what it is about to commit to, with the
-exact text that will be fired folded underneath it.
+the last step states when the task writes its report and what it reads, with the
+request folded underneath it.
+
+**What a task reads (Grundlage).** The form says it in one sentence that follows
+your choice:
+
+| You choose | A run reads |
+|---|---|
+| nothing | the whole project, and the standards and laws |
+| files | only these files |
+| guidelines | the whole project, checked only against these guidelines |
+| files and guidelines | only these |
+
+**When a run does not start,** the task says why in plain words, for example that
+the project was paused. The technical message is folded under „Technische
+Details“.
 
 **Where a run's answer lands.** A run writes itself into the thread that
 commissioned it, as one message: its progress while it works, its report when it
 finishes, and what it tried when it broke. A standing task owns one thread and
-each firing appends to it. The report is also filed into the project as a
-document, so it survives the thread. If a run fails or is cancelled, the message
+each firing appends to it. The report stays on the task and in that thread; it
+is not filed in the Ablage. If a run fails or is cancelled, the message
 says so; the status and the sanitized error are also in the task's run history.
 
 **Following a run.** Starting a run — with **Run now** or on its schedule —
