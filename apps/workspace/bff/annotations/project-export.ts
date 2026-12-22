@@ -62,7 +62,7 @@ export function buildProjectProtocol(
   groups: readonly ProjectProtocolGroup[],
   t: Translator,
   locale: string,
-  issues: readonly ProjectIssueView[] = []
+  issues: readonly ProjectIssueView[]
 ): Protocol {
   const f = formatters(locale, header.exportedAt)
   const issueBlocks: DocBlock[] =
@@ -166,7 +166,8 @@ export async function exportProjectProtocol(
     { projectName, selection: selectionLine(query, assigneeName, t), exportedAt: now, exportedBy },
     groups,
     t,
-    locale
+    locale,
+    issues
   )
   const file = await renderProtocol(protocol, query.format)
 
@@ -184,6 +185,7 @@ export async function exportProjectProtocol(
       documentCount: groups.length,
       markCount: groups.reduce((sum, group) => sum + group.selection.marks.length, 0),
       proposalCount: groups.reduce((sum, group) => sum + group.selection.proposals.length, 0),
+      issueCount: issues.length,
     },
     request,
   })
