@@ -8,9 +8,11 @@ import type { LinkAsk, ServerSideListing } from '@/features/chat/stores/server-s
 
 let mockSearchParams = new URLSearchParams()
 const mockReplace = vi.fn()
+const mockRefresh = vi.fn()
+const router = { replace: mockReplace, push: vi.fn(), refresh: mockRefresh }
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mockReplace, push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => '/app/projects/p1/chat',
   useSearchParams: () => mockSearchParams,
 }))
@@ -97,6 +99,22 @@ describe('ProjectChatClient ?session= hydration', () => {
     chatState.linkAsks = {}
     chatState.composerSubject = null
     chatState.pendingMessagesFor = null
+  })
+
+  test('asks for what is new once a linked chat gives way to an empty one, which the link’s page had left out', () => {
+    mockSearchParams = new URLSearchParams('session=conv-1')
+    chatState.currentConversation = conversation()
+    const arrival = { standing: undefined }
+    const { rerender } = render(<ProjectChatClient {...clientProps} arrival={arrival} />)
+    expect(mockRefresh).not.toHaveBeenCalled()
+
+    mockSearchParams = new URLSearchParams()
+    chatState.currentConversation = null
+    rerender(<ProjectChatClient {...clientProps} arrival={arrival} />)
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+
+    rerender(<ProjectChatClient {...clientProps} arrival={{ standing: <p>1 new document</p> }} />)
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 
   test('the chat page itself enters its project, and gives the scope back when it leaves', () => {

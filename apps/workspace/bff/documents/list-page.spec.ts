@@ -224,12 +224,17 @@ describe('listDocumentLevelPage', () => {
     expect(params).toEqual(expect.arrayContaining([folder, 'p1', 'org-1']))
   })
 
-  it('folds the name and what was typed alike in SQL (Unicode form, umlaut spelling), with no wildcard', async () => {
+  it('folds the name and what was typed alike (Unicode form, umlaut spelling, separators as one space), with no wildcard', async () => {
     const decomposed = 'Übersicht'.normalize('NFD')
-    await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ q: `  ${decomposed} 50%_ ` }) })
+    await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ q: `  ${decomposed}_Plan-GF.50%_ ` }) })
     const { sql, params } = onlyQuery()
     expect(sql).not.toMatch(/ like /i)
-    expect(params).toEqual(expect.arrayContaining([`${decomposed} 50%_`]))
+    expect(params).toEqual(expect.arrayContaining(['uebersicht plan gf 50%']))
+  })
+
+  it('finds nothing for a search of separators alone, as the browser does', async () => {
+    await listDocumentLevelPage(shelf, 'org-1', { reader, level: level({ q: ' _-. ' }) })
+    expect(onlyQuery().sql).toMatch(/\bfalse\b/)
   })
 
   it('clamps the page to the listing cap, and a nonsense limit to one row', async () => {

@@ -90,7 +90,7 @@ describe('the mono face draws a plain zero', () => {
 
   it('draws 0 without a slash under the features tokens.css switches on', () => {
     const features = monoFeatures()
-    const font = fontkit.openSync(monoFontFile())
+    const font = fontkit.create(readFileSync(monoFontFile()))
     if (!('layout' in font)) throw new Error('the mono font file is a collection, not one face')
 
     expect(features.every((tag) => font.availableFeatures.includes(tag))).toBe(true)

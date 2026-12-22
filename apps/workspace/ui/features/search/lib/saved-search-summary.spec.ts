@@ -17,11 +17,12 @@ describe('savedSearchSummary', () => {
         { text: 'Fluchtweg', kinds: ['document'], sort: 'plan_number', filters: { documentTypes: ['submission_drawing'], currentOnly: true } },
         words
       )
-    ).toBe('„Fluchtweg“ · Planliste · documentTypes:submission_drawing · currentOnly')
+    ).toBe('„Fluchtweg“ · Planliste · documentTypes:submission_drawing')
   })
 
   it('names no register for a list, and says when a search asks for nothing in particular', () => {
-    expect(savedSearchSummary({ text: 'Fluchtweg' }, words)).toBe('„Fluchtweg“')
-    expect(savedSearchSummary({}, words)).toBe('Ohne Begriffe und Filter')
+    expect(savedSearchSummary({ text: 'Fluchtweg', filters: { currentOnly: true } }, words)).toBe('„Fluchtweg“')
+    expect(savedSearchSummary({ text: 'Fluchtweg' }, words)).toBe('„Fluchtweg“ · olderRevisions')
+    expect(savedSearchSummary({ filters: { currentOnly: true } }, words)).toBe('Ohne Begriffe und Filter')
   })
 })

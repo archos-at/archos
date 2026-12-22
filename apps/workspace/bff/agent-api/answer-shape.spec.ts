@@ -48,7 +48,7 @@ const LISTS: Readonly<Record<string, (rows: Row[]) => unknown>> = {
   'conversation-list': (conversations) => ({ conversations, nextCursor: null }),
   'inbox-list': (rows) => ({ items: rows.map((each) => ({ ...each, type: 'mention', subject: each.name, state: 'unread' })), counts: { mention: 2 }, pending: 1, nextCursor: null }),
   'document-list': (rows) => ({ documents: rows.map((each) => ({ ...each, displayName: each.name, summary: each.description })), nextCursor: null }),
-  'workspace-search': (rows) => ({ sections: { document: { hits: rows.map((each) => ({ ...each, kind: 'document', passage: { text: each.description } })), total: rows.length, nextCursor: null } }, unread: 0 }),
+  'workspace-search': (rows) => ({ sections: { document: { hits: rows.map((each) => ({ ...each, kind: 'document', passage: { text: each.description } })), total: rows.length, nextCursor: null } }, withoutDetails: 0 }),
   'skill-list': (skills) => ({ skills, categories: [] }),
   'knowledge-base-get': (rows) => ({ files: rows.map((each) => ({ fileName: each.id, displayTitle: each.name, state: each.status })), summary: { totalFiles: 3 } }),
   'norm-list': (rows) => ({ norms: rows.map((each) => ({ id: each.id, short: 'OIB 2', title: each.name, bindingNote: each.description })) }),
