@@ -2152,6 +2152,10 @@
     "de": "Eine Fassung lässt sich zur Freigabe einreichen: Die prüfende Person bekommt einen Eintrag im Posteingang und kann freigeben, Änderungen anfordern oder ablehnen, die beiden Letzteren mit Begründung. Wer eingereicht hat, kann nicht selbst freigeben."
   },
   {
+    "en": "A view in your own assistant now says that it is loading until its content is there, instead of starting empty.",
+    "de": "Eine Ansicht in Ihrem eigenen Assistenten zeigt jetzt an, dass sie geladen wird, bis ihr Inhalt verfügbar ist, statt zunächst leer zu sein."
+  },
+  {
     "en": "A view {productName} draws in an answer can offer the natural next question, such as what a chosen storey means, and a click puts it into your message box for you to send, never sending on its own; a view that needs room, like a 3D model or a wide table, can open itself in full screen.",
     "de": "Eine Ansicht, die {productName} in einer Antwort darstellt, kann die naheliegende nächste Frage vorschlagen, etwa was ein ausgewähltes Geschoss bedeutet. Ein Klick fügt sie in Ihr Nachrichtenfeld ein, damit Sie sie senden können; sie wird niemals automatisch gesendet. Eine Ansicht, die mehr Platz benötigt, etwa ein 3D-Modell oder eine breite Tabelle, kann im Vollbild geöffnet werden."
   },
@@ -6276,6 +6280,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Plans, sources and the building model are now also offered as views to assistants that do not say whether they show views. Buttons that change something stay in ARCHOS there.",
+    "de": "Pläne, Quellen und das Gebäudemodell werden nun auch Assistenten als Ansichten bereitgestellt, die nicht angeben, ob sie Ansichten anzeigen. Schaltflächen, die Änderungen bewirken, bleiben dort in ARCHOS."
+  },
+  {
     "en": "Plans, sources and the building model now also appear as views in assistants that show views without announcing it, such as Claude in a coding session. Buttons that change something stay in ARCHOS there.",
     "de": "Pläne, Quellen und das Gebäudemodell erscheinen jetzt auch als Ansichten in Assistenten, die Ansichten ohne Ankündigung anzeigen, etwa Claude in einer Coding-Session. Buttons, die etwas ändern, bleiben dort in ARCHOS."
   },
@@ -8086,6 +8094,10 @@
   {
     "en": "The number at a folder no longer counts older versions that the list hides.",
     "de": "Die Zahl bei einem Ordner zählt ältere Versionen, die in der Liste ausgeblendet sind, nicht mehr mit."
+  },
+  {
+    "en": "The numbers of two neighbouring parcels no longer lie on top of each other on the site plan. Enlarge the plan to see the one that was left out.",
+    "de": "Die Nummern zweier benachbarter Grundstücke liegen im Lageplan nicht mehr übereinander. Vergrößern Sie den Plan, um die fehlende Nummer zu sehen."
   },
   {
     "en": "The open file has „Vorherige Datei“ and „Nächste Datei“ in its header, so you can go through a folder's plans one after the other.",
