@@ -21,6 +21,12 @@ export type Dictionary = Pick<FullDictionary, 'dossier' | 'searchExport'>
 type ColumnKey = keyof Dictionary['searchExport']['columns']
 type Cell = string | number | null
 
+function currentWords(hit: DocumentHit, { searchExport }: Dictionary): string {
+  if (hit.superseded) return searchExport.no
+  if (!hit.newest) return searchExport.yes
+  return hit.newest.standing === 'unclear' ? searchExport.unclear : searchExport.unconfirmed
+}
+
 const COLUMNS: ReadonlyArray<{ key: ColumnKey; value: (hit: DocumentHit, dictionary: Dictionary) => Cell; width: number }> = [
   { key: 'planNumber', value: (hit) => hit.planNumber, width: 14 },
   { key: 'planIndex', value: (hit) => hit.planIndex, width: 8 },
@@ -41,7 +47,7 @@ const COLUMNS: ReadonlyArray<{ key: ColumnKey; value: (hit: DocumentHit, diction
   { key: 'uploadedAt', value: (hit) => hit.uploadedAt.slice(0, 10), width: 12 },
   { key: 'uploadedBy', value: (hit) => hit.uploadedBy, width: 20 },
   { key: 'pages', value: (hit) => hit.pageCount, width: 8 },
-  { key: 'current', value: (hit, dictionary) => (hit.superseded ? dictionary.searchExport.no : dictionary.searchExport.yes), width: 10 },
+  { key: 'current', value: currentWords, width: 10 },
   { key: 'status', value: (hit) => hit.status, width: 12 },
 ]
 

@@ -401,6 +401,14 @@ def dismiss_document_revision_suggestion(
     )
 
 
+def reopen_document_revision_suggestion(
+    collection: str, filename: str, older: str, *, document_id: str | None = None, older_id: str | None = None
+) -> bool:
+    return _get_document_metadata_store().reopen_revision_suggestion(
+        collection, filename, older, document_id=document_id, older_id=older_id
+    )
+
+
 def set_document_revision_suggestion(
     collection: str, filename: str, suggestion: dict[str, Any] | None, *, document_id: str | None = None
 ) -> bool:

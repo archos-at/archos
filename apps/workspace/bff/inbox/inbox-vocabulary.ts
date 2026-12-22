@@ -46,5 +46,7 @@ export const INBOX_ITEM_TYPES = [
   'base_knowledge.new_edition',
   'document.fire_rating_changed',
   'annotation.looks_done',
+  'project.member_added',
+  'project.role_changed',
 ] as const
 export type InboxItemType = (typeof INBOX_ITEM_TYPES)[number]

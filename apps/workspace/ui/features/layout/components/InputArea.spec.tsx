@@ -316,6 +316,26 @@ describe('InputArea', () => {
     }
   })
 
+  test('takes text while the sign-in is still loading, and files it as the draft once it is settled', async () => {
+    const before = mockDrafts
+    mockDrafts = {}
+    authState.isLoading = true
+    try {
+      const { rerender } = render(<InputArea isAuthenticated={false} />)
+      const field = screen.getByRole('textbox')
+      expect(field).toBeEnabled()
+      await userEvent.type(field, 'Früh getippt')
+      expect(mockDrafts).toEqual({})
+      authState.isLoading = false
+      rerender(<InputArea isAuthenticated={true} />)
+      expect(field).toHaveValue('Früh getippt')
+      expect(Object.values(mockDrafts)).toEqual(['Früh getippt'])
+    } finally {
+      authState.isLoading = false
+      mockDrafts = before
+    }
+  })
+
   test('disables input when not authenticated', () => {
     render(<InputArea isAuthenticated={false} />)
 

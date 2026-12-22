@@ -23,5 +23,7 @@ export const searchExport: typeof en.searchExport = {
   },
   yes: 'ja',
   no: 'nein',
+  unconfirmed: 'neuere liegt vor, nicht bestätigt',
+  unclear: 'unklar',
   officeShelf: 'Bürobibliothek',
 }

@@ -18,12 +18,12 @@ export const members: typeof en.members = {
   },
   roleDescriptions: {
     'project-viewer':
-      'Kann Projektinhalte, Dateien und Chats lesen. Kann nichts ändern und {productName} nicht nutzen.',
+      'Kann {productName} nicht fragen und nichts ändern. Kann Projektinhalte, Dateien und Chats lesen.',
     'project-contributor':
-      'Kann außerdem {productName} in diesem Projekt nutzen, aber dessen Dokumente und Gedächtnis nicht ändern.',
+      'Kann lesen und {productName} in diesem Projekt fragen, aber Dokumente und Gedächtnis nicht ändern.',
     'project-editor':
-      'Kann außerdem Dokumente bearbeiten sowie Projektprofil und Gedächtnis aktualisieren.',
-    'project-admin': 'Kann außerdem Projekteinstellungen, Mitglieder und Rollen verwalten.',
+      'Kann lesen, {productName} fragen, Dokumente bearbeiten sowie Projektprofil und Gedächtnis aktualisieren. Kann keine Mitglieder verwalten.',
+    'project-admin': 'Kann alles im Projekt, auch Einstellungen, Mitglieder und Rollen verwalten.',
   },
   validation: {
     emailRequired: 'E-Mail ist erforderlich',

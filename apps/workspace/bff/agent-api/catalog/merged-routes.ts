@@ -130,6 +130,7 @@ export const MERGED_ROUTES = {
     'site-photo-check': 'site-photo-check-get',
     'answer-draft': 'answer-annotation-draft',
     'project-one': 'project-issue-get',
+    'project-chat': 'project-issue-chat-list',
     'unread-anchors': 'inbox-unread-anchor-list',
   },
   'issue-file-get': {
@@ -163,6 +164,7 @@ export const MERGED_ROUTES = {
     'take-back': 'annotation-reply-delete',
     'photo-add': 'annotation-photo-upload',
     'photo-remove': 'annotation-photo-delete',
+    'project-add': 'project-issue-reply-create',
   },
   'review-get': {
     queue: 'document-review-list',

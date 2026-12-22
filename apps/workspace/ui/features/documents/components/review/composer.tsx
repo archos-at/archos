@@ -245,6 +245,7 @@ export function Composer({
       setFailed(t('review.photos.wait'))
       return
     }
+    if (photos?.failed) return
     setBusy(true)
     setFailed(null)
     const photoIds = photos?.take() ?? []
@@ -267,7 +268,7 @@ export function Composer({
           : []
       )
     } catch (error) {
-      photos?.settle(false)
+      photos?.settle(false, error)
       if (error instanceof SendHeldBack) return
       const rateLimited = error instanceof AnnotationRequestError && error.reason === MENTION_ERROR_REASONS.rateLimited
       setFailed(
@@ -360,7 +361,7 @@ export function Composer({
         !bare && drop.dragging && 'border-foreground/40'
       )}
     >
-      <div className="flex items-end gap-1.5">
+      <div className={cn('flex items-end gap-1.5', !bare && 'pointer-coarse:flex-wrap pointer-coarse:justify-end')}>
         <textarea
           ref={ref}
           data-testid={testId}
@@ -382,7 +383,7 @@ export function Composer({
           enterKeyHint="send"
           className={cn(
             'placeholder:text-muted-foreground min-h-6 flex-1 resize-none border-0 bg-transparent py-0.5 shadow-none outline-none! ring-0 focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5 pointer-coarse:text-base',
-            bare ? 'px-0 text-[15px] leading-6' : 'text-[13px] leading-5'
+            bare ? 'px-0 text-[15px] leading-6' : 'text-[13px] leading-5 pointer-coarse:min-w-0 pointer-coarse:basis-60'
           )}
         />
         {!bare && photos && <PhotoButton photos={photos} className="size-6 rounded-full pointer-coarse:size-11" testId={`${testId}-photo`} />}
@@ -392,7 +393,7 @@ export function Composer({
             type="button"
             size="icon"
             className="size-6 shrink-0 rounded-full pointer-coarse:size-11 [&_svg]:size-3.5 pointer-coarse:[&_svg]:size-4"
-            disabled={!body.trim() || busy || photos?.uploading}
+            disabled={!body.trim() || busy || photos?.uploading || photos?.failed}
             aria-label={submitLabel}
             title={`${submitLabel} (Enter)`}
             data-testid={`${testId}-send`}

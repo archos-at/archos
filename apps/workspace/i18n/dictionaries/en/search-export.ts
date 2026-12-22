@@ -21,5 +21,7 @@ export const searchExport = {
   },
   yes: 'yes',
   no: 'no',
+  unconfirmed: 'newer exists, not confirmed',
+  unclear: 'unclear',
   officeShelf: 'Office library',
 }

@@ -25,7 +25,7 @@ async function tell(
   recipientUserId: string,
   variant: string,
   actorUserId: string | null,
-  reminder: string | null = null
+  { reminder = null, text = issue.body }: { reminder?: string | null; text?: string } = {}
 ): Promise<void> {
   const project = await findProjectInOrg(issue.projectId, issue.organizationId)
   await emitInboxItems([
@@ -38,7 +38,7 @@ async function tell(
       anchorId: issue.id,
       actorUserId,
       groupKey: issueGroupKey(type, issue),
-      payload: { subject: project?.name ?? null, excerpt: excerptOf(issue.body), variant, dueOn: issue.dueOn, reminder },
+      payload: { subject: project?.name ?? null, excerpt: excerptOf(text), variant, dueOn: issue.dueOn, reminder },
     },
   ])
 }
@@ -85,5 +85,16 @@ export async function onIssueClosed(issue: NoticedIssue & { createdBy: string },
   })
 }
 
+export async function onIssueReplied(
+  issue: NoticedIssue,
+  { text, recipients, actorUserId, byAgent }: { text: string; recipients: readonly string[]; actorUserId: string; byAgent: boolean }
+): Promise<void> {
+  await bestEffortInbox(`reply on issue ${issue.id}`, issue.organizationId, async () => {
+    for (const recipient of recipients) {
+      await tell('annotation.activity', issue, recipient, byAgent ? 'issue_reply_agent' : 'issue_reply', actorUserId, { text })
+    }
+  })
+}
+
 export const onIssueDue = (issue: NoticedIssue & { dueOn: string; assigneeUserId: string }, reminder: DueReminder): Promise<void> =>
-  tell('annotation.assigned_to_you', issue, issue.assigneeUserId, `issue_${reminder}`, null, remindedFor(reminder, issue.dueOn))
+  tell('annotation.assigned_to_you', issue, issue.assigneeUserId, `issue_${reminder}`, null, { reminder: remindedFor(reminder, issue.dueOn) })

@@ -1,3 +1,4 @@
+import type { NewestRevision } from '@/lib/documents/revision-links'
 import { z } from 'zod'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES } from '@/lib/documents/dossier'
@@ -197,6 +198,8 @@ export interface DocumentHit {
   pageCount: number | null
   pagesNotRead: number | null
   superseded: boolean
+  /** A newer state of the same sheet nobody confirmed yet: the hit is listed as current, and says so. */
+  newest?: NewestRevision | null
   changedFacts: Array<{ key: string; before: string | null; after: string | null; page: number | null }>
   municipality: string | null
   author: string | null

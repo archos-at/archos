@@ -1,6 +1,7 @@
 import 'server-only'
 import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
@@ -17,7 +18,7 @@ import {
   type FacetKey,
   type ReferenceTargets,
 } from './document-repository'
-import { narrowReach, reachCollections, reachFor, reachShelves, resolveScope, type SearchReach } from './reach'
+import { narrowReach, reachCollections, reachFor, reachReader, reachShelves, resolveScope, type SearchReach } from './reach'
 import {
   SEARCH_KINDS,
   SEARCH_LIMIT_DEFAULT,
@@ -39,6 +40,7 @@ import {
 import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
+import { newestStateFirst } from './newest-revisions'
 import { countDocumentsStillReading, listDocumentNameWords, reachesPlanNumbers } from './first-steps-repository'
 import { correctedText, initialsOf } from './spelling'
 
@@ -319,6 +321,7 @@ async function hidesOlder(reach: SearchReach, query: DocumentQuery, nothingCurre
 }
 
 async function searchDocuments(
+  session: AuthorizedSession,
   reach: SearchReach,
   body: SearchBody,
   documents: Omit<DocumentQuery, 'text'> | null,
@@ -386,15 +389,21 @@ async function searchDocuments(
     withFacets ? documentFacetCounts(reach, query, Object.values(FACET_KEYS)) : Promise.resolve(null),
   ])
   const uploaders = (counts?.uploader ?? []).map((entry) => entry.value)
-  const people = await resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])])
-  const hits = result.rows.map((row) =>
-    toDocumentHit(
+  const [people, newest] = await Promise.all([
+    resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])]),
+    newestRevisions(session, result.rows, () => reachReader(reach)),
+  ])
+  const listed = result.rows.map((row) => {
+    const hit = toDocumentHit(
       row,
       passagesById.get(row.id) ??
         (row.matchedContentKey ? passagesByKey.get(contentKey(row.collectionName, row.filename)) : undefined),
       people.get(row.createdBy)?.name ?? null
     )
-  )
+    const newer = newest.get(row.id)
+    return newer ? { ...hit, newest: newer } : hit
+  })
+  const hits = order.sort === 'relevance' ? newestStateFirst(listed) : listed
   const nextOffset = page.offset + hits.length
   const olderHidden = page.offset === 0 && Boolean(query.filters.currentOnly) && (await hidesOlder(reach, query, result.total === 0, intent))
   return {
@@ -502,7 +511,7 @@ export async function runTimedSearch(
   await Promise.all(
     searched.map(async (kind) => {
       if (kind === 'document') {
-        const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
+        const found = await searchDocuments(session, reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
         sections.document = found.section
         facets = found.facets
         withoutDetails = found.withoutDetails
@@ -566,6 +575,7 @@ export async function listSearchDocumentsForExport(
   const reach = narrowedTo(reached, understood)
   const documents = await structuredQuery(reach, understood.filters ?? {})
   const { section } = await searchDocuments(
+    session,
     reach,
     { ...understood, cursor: undefined },
     documents,

@@ -15,7 +15,7 @@ import { CopyPickerSheet } from './copy-picker-sheet'
 import type { CopyPlace } from '../lib/copy-shelf'
 import { outsideOf } from './selection-group'
 import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
-import { DocumentSelectionMenuContext } from './document-actions'
+import { useSelectionMenuOf } from './document-actions'
 import { objectAnchors } from './document-actions/document-actions-menu'
 import { folderKey } from '../lib/selection-key'
 import { isRovingItem, rovingKey, useRovingStop } from '../hooks/use-roving-focus'
@@ -142,9 +142,8 @@ export function FolderObjectMenu({
     t,
   ])
 
-  const selectionMenu = useContext(DocumentSelectionMenuContext)
-  const contextEntries =
-    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(folderKey(folder.id)) ? selectionMenu.entries : entries
+  const selectionMenu = useSelectionMenuOf(folderKey(folder.id))
+  const contextEntries = selectionMenu.entries ?? entries
 
   const rovingStop = useRovingStop(rovingKey('folder', folder.id))
   const trigger = (
@@ -166,9 +165,8 @@ export function FolderObjectMenu({
     />
   )
 
-  const manySelected = (selectionMenu?.ids.size ?? 0) > 1
   const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (readOnly || manySelected || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (readOnly || selectionMenu.isManySelected() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (!isRovingItem(event.target)) return
     if (event.key === 'F2') onRename()
     else if (event.key === 'Delete') onDelete()

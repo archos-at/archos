@@ -40,13 +40,14 @@ export function FolderRow({
   readOnly = false,
   onDropFiles,
   onFileAim,
-  selection,
+  selection: selectionOfRow,
   where,
   ...rowProps
 }: FolderTileProps & Omit<ComponentPropsWithRef<typeof TableRow>, 'children'>): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const layout = useContext(FileListLayoutContext)
+  const selection = layout.picking ? selectionOfRow : undefined
   const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly)
   const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
   const editing = editingProp ?? uncontrolledEditing

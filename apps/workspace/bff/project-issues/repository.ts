@@ -1,15 +1,17 @@
 import 'server-only'
 import { and, asc, count, desc, eq, gt, gte, isNotNull, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { projectIssues, type ProjectIssueRow } from '@/lib/db/schema/project-issues'
+import { projectIssueReplies, projectIssues, type ProjectIssueReplyRow, type ProjectIssueRow } from '@/lib/db/schema/project-issues'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { isUuid } from '@/lib/ids'
 import type { DueRange } from '@/lib/annotations/project-repository'
-import { MAX_OPEN_PROJECT_ISSUES, type ProjectIssueStatus } from './vocabulary'
+import { MAX_OPEN_PROJECT_ISSUES, MAX_REPLIES_PER_ISSUE, sameIssueText, type ProjectIssueStatus } from './vocabulary'
 import type { HandedAnswer } from './wire'
 
 export class TooManyOpenIssuesError extends Error {}
+export class AnswerAlreadyHandedOverError extends Error {}
+export class TooManyRepliesError extends Error {}
 
 export type NewProjectIssue = Pick<ProjectIssueRow, 'organizationId' | 'projectId' | 'body' | 'assigneeUserId' | 'dueOn' | 'createdBy'> & {
   conversationId: string
@@ -17,7 +19,7 @@ export type NewProjectIssue = Pick<ProjectIssueRow, 'organizationId' | 'projectI
   answer: HandedAnswer
 }
 
-export async function insertProjectIssue(values: NewProjectIssue): Promise<ProjectIssueRow> {
+export async function insertProjectIssue(values: NewProjectIssue, { again }: { again: boolean }): Promise<ProjectIssueRow> {
   const { organizationId, projectId } = values
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
@@ -29,6 +31,19 @@ export async function insertProjectIssue(values: NewProjectIssue): Promise<Proje
         })
         .from(projectIssues)
         .where(and(eq(projectIssues.organizationId, organizationId), eq(projectIssues.projectId, projectId)))
+      if (!again) {
+        const ofThisAnswer = await tx
+          .select({ body: projectIssues.body })
+          .from(projectIssues)
+          .where(
+            and(
+              eq(projectIssues.organizationId, organizationId),
+              eq(projectIssues.projectId, projectId),
+              eq(projectIssues.answerMessageId, values.answerMessageId)
+            )
+          )
+        if (ofThisAnswer.some((issue) => sameIssueText(issue.body, values.body))) throw new AnswerAlreadyHandedOverError()
+      }
       if (Number(taken?.open ?? 0) >= MAX_OPEN_PROJECT_ISSUES) throw new TooManyOpenIssuesError()
       const [row] = await tx
         .insert(projectIssues)
@@ -75,6 +90,47 @@ export async function listOpenProjectIssues(
       .where(openIssues(organizationId, projectId, filter))
       .orderBy(sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number))
       .limit(MAX_OPEN_PROJECT_ISSUES)
+  )
+}
+
+export async function listIssuesOfConversation(organizationId: string, projectId: string, conversationId: string): Promise<ProjectIssueRow[]> {
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select()
+      .from(projectIssues)
+      .where(
+        and(
+          eq(projectIssues.organizationId, organizationId),
+          eq(projectIssues.projectId, projectId),
+          eq(projectIssues.conversationId, conversationId),
+          isNotNull(projectIssues.answerMessageId)
+        )
+      )
+      .orderBy(asc(projectIssues.number))
+  )
+}
+
+export async function insertIssueReply(
+  values: Pick<ProjectIssueReplyRow, 'organizationId' | 'issueId' | 'body' | 'createdBy' | 'byAgent'>
+): Promise<ProjectIssueReplyRow> {
+  const { organizationId, issueId } = values
+  return withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`project_issue_replies:${issueId}`}, 0))`)
+      const [written] = await tx.select({ total: count() }).from(projectIssueReplies).where(repliesOf(organizationId, issueId))
+      if (Number(written?.total ?? 0) >= MAX_REPLIES_PER_ISSUE) throw new TooManyRepliesError()
+      const [row] = await tx.insert(projectIssueReplies).values(values).returning()
+      return row
+    })
+  )
+}
+
+const repliesOf = (organizationId: string, issueId: string) =>
+  and(eq(projectIssueReplies.organizationId, organizationId), eq(projectIssueReplies.issueId, issueId))
+
+export async function listIssueReplies(organizationId: string, issueId: string): Promise<ProjectIssueReplyRow[]> {
+  return withTenant({ organizationId }, () =>
+    getDb().select().from(projectIssueReplies).where(repliesOf(organizationId, issueId)).orderBy(asc(projectIssueReplies.createdAt), asc(projectIssueReplies.id))
   )
 }
 

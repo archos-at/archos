@@ -18302,7 +18302,7 @@
       "put": {
         "operationId": "document-revision-link-set",
         "summary": "Confirm or take back a revision link",
-        "description": "States that this document replaces `older` (`linked: true`) or takes that link back (`linked: false`). Both documents must be in the same collection and the caller needs write access.",
+        "description": "States that this document replaces `older` (`linked: true`) or refuses it for good (`linked: false`); with `reopen: true` too, the decision is undone and the pair asked about again. Both documents must be in the same collection and the caller needs write access.",
         "tags": [
           "review"
         ],
@@ -18330,6 +18330,10 @@
                     "format": "uuid"
                   },
                   "linked": {
+                    "type": "boolean"
+                  },
+                  "reopen": {
+                    "description": "With `linked: false`: undo. Takes back the link or the refusal, and the pair is asked about again; without it the pair is refused for good.",
                     "type": "boolean"
                   }
                 },
@@ -18534,7 +18538,7 @@
       "post": {
         "operationId": "document-revision-question-answer",
         "summary": "Answer whether a document is the next revision of another",
-        "description": "Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; `no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, `revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.",
+        "description": "Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; `no` refuses the pairs of this sheet; `reversed`, where `reversible`, links the other way round. Undo: `act: link` per pair, `linked: false, reopen: true`. `answered` names the pairs it settled, `skipped` the sheets another reason kept, `revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.",
         "tags": [
           "review"
         ],
@@ -18566,9 +18570,10 @@
                     "type": "string",
                     "enum": [
                       "yes",
-                      "no"
+                      "no",
+                      "reversed"
                     ],
-                    "description": "yes links every sheet of the question; no refuses them, and they are not asked again."
+                    "description": "yes links every pair of the question. no refuses the pairs of this sheet, which are not asked again; other sheets of the upload stay open. reversed, only where the question is `reversible`: the same sheet, but `older` is the newer state."
                   }
                 },
                 "required": [
@@ -18615,7 +18620,7 @@
       "get": {
         "operationId": "document-revision-question-get",
         "summary": "Read whether a document looks like the next revision of another",
-        "description": "The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; `upload` when the person chose it at the upload and that link did not go through) and the `sheets` one answer covers, this one first, when the upload was a set. Null once linked or refused, and for anyone who cannot link both.",
+        "description": "The question to put to the person once, or null: the earlier document it likely replaces (`older`), why (`basis`, `reason`; `upload` when the person chose it at the upload and that link did not go through) and the `sheets` one answer covers, more than one for a chain or when the upload was a set, with `series` counting the revisions of each and naming the newest. `doubts` says what clashes: tell the person. Null once linked or refused, and for anyone who cannot link both.",
         "tags": [
           "review"
         ],
@@ -21641,10 +21646,96 @@
       }
     },
     "/api/projects/{id}/issues": {
+      "get": {
+        "operationId": "project-issue-chat-list",
+        "summary": "List the open points handed over from one chat",
+        "description": "Every point the answers of one project chat became, open or closed, each with the `messageId` of its answer, its assignee and status.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "conversationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The project chat, from conversation-get `view: list`."
+            },
+            "description": "The project chat, from conversation-get `view: list`."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the open points handed over from one chat",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
       "post": {
         "operationId": "project-issue-create",
         "summary": "Hand an answer over as an open point",
-        "description": "Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. For an answer that names a place on a document use issue-import `from: answer`.",
+        "description": "Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. Each finding in an answer can become its own point, with its own `body`. The same text of the same answer a second time is refused with 409 answer-already-handed-over: ask the person, then send `again: true`. For an answer that names a place on a document use issue-import `from: answer`.",
         "tags": [
           "review"
         ],
@@ -21710,6 +21801,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "again": {
+                    "description": "True to hand over the same text of the same answer once more, after the person said so.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -21759,7 +21854,7 @@
       "get": {
         "operationId": "project-issue-get",
         "summary": "Read an open point handed over from an answer",
-        "description": "The point with its status, assignee and due date, the `answer` it came from with its citations, `canChange`, and `chat` when the person may open the conversation it stands in.",
+        "description": "The point with its status, assignee and due date, its `replies`, the `answer` it came from with its citations, `canChange`, and `chat` when the person may open the conversation it stands in.",
         "tags": [
           "review"
         ],
@@ -21941,6 +22036,94 @@
         },
         "x-mcp-annotations": {
           "title": "Reassign, date, reword, resolve or reopen an open point handed over from an answer",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/issues/{issueId}/replies": {
+      "post": {
+        "operationId": "project-issue-reply-create",
+        "summary": "Reply on an open point handed over from an answer",
+        "description": "Adds a reply to one point that came from an answer, and tells whoever handed it over, its assignee and everyone who replied before. A reply stays as written.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "issueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The issue id, from `issues` of issue-get `view: project-list`."
+            },
+            "description": "The issue id, from `issues` of issue-get `view: project-list`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The reply, in the person’s words."
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Reply on an open point handed over from an answer",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -27886,7 +28069,9 @@
                 "inbound_mail.fraud_reported",
                 "base_knowledge.new_edition",
                 "document.fire_rating_changed",
-                "annotation.looks_done"
+                "annotation.looks_done",
+                "project.member_added",
+                "project.role_changed"
               ]
             },
             "description": "Only this item type."

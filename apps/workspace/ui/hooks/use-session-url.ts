@@ -25,6 +25,7 @@ const replaceUrlWithoutServerRender = (pathname: string, params: URLSearchParams
 interface UseSessionUrlReturn {
   updateSessionUrl: (sessionId: string | null) => void
   clearSessionUrl: () => void
+  addressSettled: boolean
 }
 
 function openOnThisSide(state: Parameters<typeof openOnSide>[0] & { projectId?: string | null }): string | null {
@@ -155,5 +156,6 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
   return {
     updateSessionUrl,
     clearSessionUrl,
+    addressSettled: initialSyncDone,
   }
 }
