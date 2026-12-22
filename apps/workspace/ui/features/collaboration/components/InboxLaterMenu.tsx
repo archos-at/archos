@@ -6,7 +6,7 @@ import { CalendarDays } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { addCalendarDays, localCalendarDay } from '@/lib/format'
@@ -20,9 +20,11 @@ export interface InboxLaterMenuProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   align?: 'start' | 'end'
+  /** Who sees the day that is picked, because they are the one waiting. */
+  toldTo?: string | null
 }
 
-export function InboxLaterMenu({ onLater, children, open, onOpenChange, align = 'end' }: InboxLaterMenuProps): JSX.Element {
+export function InboxLaterMenu({ onLater, children, open, onOpenChange, align = 'end', toldTo = null }: InboxLaterMenuProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   const [onADay, setOnADay] = useState(false)
@@ -31,6 +33,7 @@ export function InboxLaterMenu({ onLater, children, open, onOpenChange, align = 
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
         <DropdownMenuContent align={align} className="min-w-64" data-testid="inbox-later-menu">
+          {toldTo && <DropdownMenuLabel className="text-muted-foreground max-w-64 text-pretty font-normal">{t('inbox.later.toldTo', { name: toldTo })}</DropdownMenuLabel>}
           {laterChoices().map(({ choice, at }) => (
             <DropdownMenuItem key={choice} onSelect={() => onLater(at)} data-testid={`inbox-later-${choice}`}>
               <span className="flex-1">{t(`inbox.later.${choice}`)}</span>
@@ -79,7 +82,7 @@ function LaterDay({ onLater, onCancel }: { onLater: (until: Date) => void; onCan
         </DialogHeader>
         <DateInput value={day} onChange={setDay} year="next" min={addCalendarDays(today, 1)} max={addCalendarDays(today, SNOOZE_MAX_DAYS - 1)} aria-label={t('inbox.later.day')} data-testid="inbox-later-date" />
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="ghost" onClick={onCancel} data-attr="inbox-later-cancel">
             {t('inbox.mark.cancel')}
           </Button>
           <Button type="submit" disabled={!at} data-testid="inbox-later-confirm">

@@ -1,9 +1,9 @@
 import 'server-only'
-import { and, eq, inArray, gt, isNotNull, isNull, ne, not, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
-import { atInstant, notAfterInstant } from '@/lib/db/predicates'
+import { isNotTrue, atInstant, notAfterInstant } from '@/lib/db/predicates'
 import { canonicalItem } from './canonical-rows'
 import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, isIn, typeFilter } from './inbox-item-predicates'
 import { storedInboxTypesOf } from './types'
@@ -167,7 +167,7 @@ export async function snoozeInboxItem(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
         eq(inboxItems.id, itemId),
-        not(isIn('done')),
+        isNotTrue(isIn('done')),
         typeFilter(types),
       ),
     )

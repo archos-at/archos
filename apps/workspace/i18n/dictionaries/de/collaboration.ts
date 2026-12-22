@@ -239,25 +239,39 @@ export const collaboration: typeof en.collaboration = {
 
   inbox: {
     head: {
-      nothing: 'Nichts wartet auf Sie.',
-      needs: '{count, plural, one {Eine Sache braucht Sie.} other {# Sachen brauchen Sie.}}',
-      needsLate: '{count, plural, one {Eine Sache braucht Sie, und sie ist überfällig.} other {# Sachen brauchen Sie, {late} davon überfällig.}}',
-      waitingOn: '{count, plural, one {Auf eine Antwort warten Sie noch.} other {Auf # Antworten warten Sie noch.}}',
-      changed: '{count, plural, one {In einem Bereich hat sich etwas geändert.} other {In # Bereichen hat sich etwas geändert.}}',
+      nobody: 'Niemand wartet auf Sie',
+      one: '{name} wartet auf Sie',
+      many: '{count} warten auf Sie',
+      numbers: { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', 11: 'Elf', 12: 'Zwölf' },
+    },
+    askers: {
+      nobody: 'Wenn jemand ohne Sie nicht weiterkommt, steht es hier.',
+      yourself: 'Sie selbst',
+    },
+    arriving: {
+      sending: '{count, plural, one {# Datei wird hochgeladen} other {# Dateien werden hochgeladen}}',
+      reading: '{count, plural, one {# Datei wird gelesen} other {# Dateien werden gelesen}}',
+      of: '{read} von {expected}',
+      failed: '{count} nicht lesbar',
+      read: '{read} von {documents} gelesen',
+      findings: '{count, plural, one {# Hinweis} other {# Hinweise}}',
+      place: { project: 'Projekt', office_shelf: 'Bürobibliothek', session: 'Chat', personal: 'Persönlich' },
+    },
+    passOn: {
+      label: 'Weitergeben',
+      done: '{name} hat es jetzt.',
+      nobody: 'Hier kann sonst niemand antworten.',
     },
     shelf: {
+      label: 'Weggelegtes',
       later: 'Später',
       done: 'Erledigt',
     },
-    needs: {
-      title: 'Braucht Sie',
-      empty: 'Fragen, Aufgaben und Freigaben an Sie stehen hier, bis sie geklärt sind.',
-    },
     news: {
-      title: 'Hat sich geändert',
+      title: 'Neu für Sie',
       empty: 'Nichts Neues.',
-      gotIt: 'Verstanden',
-      gotItLabel: 'Alles aus {project} erledigen',
+      count: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
+      seenAll: 'Alles gesehen',
       more: '{count, plural, one {# weitere Änderung} other {# weitere Änderungen}}',
     },
     waitingOn: {
@@ -270,6 +284,7 @@ export const collaboration: typeof en.collaboration = {
         approval: 'Freigabe',
         review: 'Prüfung',
       },
+      promised: 'meldet sich bis {day}',
       lateSince: 'überfällig seit {day}',
       remind: 'Erinnern',
       remindLabel: '{who} erinnern',
@@ -305,7 +320,7 @@ export const collaboration: typeof en.collaboration = {
       back: 'Postfach verlassen',
     },
     page: {
-      shut: 'Zuklappen',
+      nothingOpen: 'Alles gesehen. Was als Nächstes hereinkommt, öffnet sich hier.',
       changes: 'Änderungen',
       moreChanges: '{count, plural, one {und # weitere} other {und # weitere}}',
       happened: 'Was dazu passiert ist',
@@ -324,9 +339,8 @@ export const collaboration: typeof en.collaboration = {
     },
     title: 'Postfach',
     navLabel: 'Postfach',
-    badgeAria:
-      '{count, plural, one {# Eintrag braucht} other {# Einträge brauchen}} Ihre Aufmerksamkeit',
-    badgeAriaOne: '1 Eintrag braucht Ihre Aufmerksamkeit',
+    badgeAria: '{count, plural, one {# Person wartet} other {# Personen warten}} auf Sie',
+    badgeAriaOne: 'Eine Person wartet auf Sie',
     filters: {
       ariaLabel: 'Postfach filtern',
     },
@@ -355,6 +369,7 @@ export const collaboration: typeof en.collaboration = {
     },
     move: {
       done: 'Erledigt',
+      sayWhen: 'Sagen, bis wann',
       later: 'Später',
       back: 'Zurückholen',
     },
@@ -368,6 +383,7 @@ export const collaboration: typeof en.collaboration = {
       allNews: 'Alle Neuigkeiten erledigt.',
     },
     later: {
+      toldTo: '{name} sieht den Tag, den Sie wählen.',
       hours: 'In 3 Stunden',
       tomorrow: 'Morgen früh',
       monday: 'Nächsten Montag',
@@ -421,6 +437,7 @@ export const collaboration: typeof en.collaboration = {
     mark: {
       answerInReview: 'Im Dokument beantworten',
       reply: 'Antworten',
+      replyTo: '{name} antworten',
       replyLabel: 'Ihre Antwort auf Anmerkung {related}',
       replyLabelNoNumber: 'Ihre Antwort auf die Anmerkung',
       send: 'Senden',

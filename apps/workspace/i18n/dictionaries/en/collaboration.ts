@@ -232,25 +232,39 @@ export const collaboration = {
 
   inbox: {
     head: {
-      nothing: 'Nothing is waiting for you.',
-      needs: '{count, plural, one {One thing needs you.} other {# things need you.}}',
-      needsLate: '{count, plural, one {One thing needs you, and it is overdue.} other {# things need you, {late} of them overdue.}}',
-      waitingOn: '{count, plural, one {You are waiting for one answer.} other {You are waiting for # answers.}}',
-      changed: '{count, plural, one {Something changed in one place.} other {Something changed in # places.}}',
+      nobody: 'Nobody is waiting for you',
+      one: '{name} is waiting for you',
+      many: '{count} are waiting for you',
+      numbers: { 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine', 10: 'Ten', 11: 'Eleven', 12: 'Twelve' },
+    },
+    askers: {
+      nobody: 'When someone cannot go on without you, it is here.',
+      yourself: 'You',
+    },
+    arriving: {
+      sending: '{count, plural, one {# file is being uploaded} other {# files are being uploaded}}',
+      reading: '{count, plural, one {# file is being read} other {# files are being read}}',
+      of: '{read} of {expected}',
+      failed: '{count} not readable',
+      read: '{read} of {documents} read',
+      findings: '{count, plural, one {# finding} other {# findings}}',
+      place: { project: 'Project', office_shelf: 'Office library', session: 'Chat', personal: 'Personal' },
+    },
+    passOn: {
+      label: 'Pass on',
+      done: '{name} has it now.',
+      nobody: 'Nobody else can answer here.',
     },
     shelf: {
+      label: 'Put away',
       later: 'Later',
       done: 'Done',
     },
-    needs: {
-      title: 'Needs you',
-      empty: 'Questions, tasks and approvals for you stay here until they are settled.',
-    },
     news: {
-      title: 'What changed',
+      title: 'New for you',
       empty: 'Nothing new.',
-      gotIt: 'Got it',
-      gotItLabel: 'Mark everything from {project} done',
+      count: '{count, plural, one {# update} other {# updates}}',
+      seenAll: 'Seen it all',
       more: '{count, plural, one {# more change} other {# more changes}}',
     },
     waitingOn: {
@@ -263,6 +277,7 @@ export const collaboration = {
         approval: 'Approval',
         review: 'Review',
       },
+      promised: 'will answer by {day}',
       lateSince: 'overdue since {day}',
       remind: 'Remind',
       remindLabel: 'Remind {who}',
@@ -298,7 +313,7 @@ export const collaboration = {
       back: 'Leave the inbox',
     },
     page: {
-      shut: 'Collapse',
+      nothingOpen: 'All seen. What comes in next opens here.',
       changes: 'Changes',
       moreChanges: '{count, plural, one {and # more} other {and # more}}',
       happened: 'What happened to it',
@@ -317,9 +332,8 @@ export const collaboration = {
     },
     title: 'Inbox',
     navLabel: 'Inbox',
-    badgeAria:
-      '{count, plural, one {# item needs} other {# items need}} your attention',
-    badgeAriaOne: '1 item needs your attention',
+    badgeAria: '{count, plural, one {# person is} other {# people are}} waiting for you',
+    badgeAriaOne: 'One person is waiting for you',
     filters: {
       ariaLabel: 'Filter inbox',
     },
@@ -348,6 +362,7 @@ export const collaboration = {
     },
     move: {
       done: 'Done',
+      sayWhen: 'Say by when',
       later: 'Later',
       back: 'Bring back',
     },
@@ -361,6 +376,7 @@ export const collaboration = {
       allNews: 'All updates done.',
     },
     later: {
+      toldTo: '{name} sees the day you pick.',
       hours: 'In 3 hours',
       tomorrow: 'Tomorrow morning',
       monday: 'Next Monday',
@@ -414,6 +430,7 @@ export const collaboration = {
     mark: {
       answerInReview: 'Answer in the document',
       reply: 'Reply',
+      replyTo: 'Reply to {name}',
       replyLabel: 'Your reply to annotation {related}',
       replyLabelNoNumber: 'Your reply to the annotation',
       send: 'Send',

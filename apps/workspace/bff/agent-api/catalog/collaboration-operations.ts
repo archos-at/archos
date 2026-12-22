@@ -110,15 +110,16 @@ export const peopleList = mergeOperations({
 export const assignmentChange = mergeOperations({
   name: 'assignment-change',
   domain: 'collaboration',
-  summary: 'Assign a person to a conversation, document or issue (zuweisen), or release them',
+  summary: 'Assign a person to a conversation, document or issue (zuweisen), release them, or remind who still owes the person an answer',
   description:
     `Who is responsible for a resource: ${RESOURCE}. \`act\`: \`add\` assigns \`userId\` (from ` +
     'people-list `of: assignee-candidates`), which needs the collaborator role and gives no access; `remove` releases ' +
-    '`userId` (from `of: assignees`). Both answer the assignees.',
+    '`userId` (from `of: assignees`). Both answer the assignees. `remind` asks again for what the person asked of others (`id` from inbox-get `view: waiting-on`).',
   discriminator: 'act',
   variants: {
     add: route(ASSIGNMENT_CHANGE.add),
     remove: route(ASSIGNMENT_CHANGE.remove),
+    remind: route(ASSIGNMENT_CHANGE.remind),
   },
 })
 
@@ -132,7 +133,7 @@ export const inboxGet = mergeOperations({
     '`done` (or `archived`) what is over; `unread`, or `all` that is not over; by type or ' +
     'project, paged by `nextCursor`. In `counts`, `requests`, `news` and `later` say how many matters ' +
     'those lists are about (items sharing a `matterKey` are one), `unread` how many have unread news. An upload’s item reports what was read; ' +
-    '`summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news; ' +
+    '`summary` only what the bell shows, cheaper than the list: `pending` how many people wait, `unread` the unread news; ' +
     '`waiting-on` what the person asked of others and has no answer to yet.',
   discriminator: 'view',
   defaultValue: 'list',
@@ -149,12 +150,11 @@ export const inboxChange = mergeOperations({
   summary: 'Put the person’s inbox items away, postpone them or mark them read, one or all',
   description:
     'Changes what the person’s own inbox shows: archive an item or all of them, bring them back, postpone one (`snooze`) or end that (`unsnooze`), mark them read or ' +
-    'unread. The rows they point to stay as they are. `remind` asks others again for what the person asked of them.',
+    'unread. The rows they point to stay as they are.',
   discriminator: 'act',
   variants: {
     archive: route(INBOX_CHANGE.archive),
     restore: route(INBOX_CHANGE.restore),
-    remind: route(INBOX_CHANGE.remind),
     snooze: route(INBOX_CHANGE.snooze),
     unsnooze: route(INBOX_CHANGE.unsnooze),
     'archive-all': route(INBOX_CHANGE['archive-all']),

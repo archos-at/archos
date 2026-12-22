@@ -30,7 +30,6 @@ export const guestInbox: InboxClient = {
   snooze: async () => NOTHING,
   unsnooze: async () => NOTHING,
   archiveAll: NO_INBOX,
-  archiveNews: NO_INBOX,
   archiveMany: NO_INBOX,
   waitingOn: NO_INBOX,
   remind: NO_INBOX,

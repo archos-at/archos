@@ -82,6 +82,8 @@ export function toItemView(
     snoozedUntil: row.snoozedUntil?.toISOString() ?? null,
     doneAt: doneAtOf(row),
     matterKey: row.matterKey ?? row.groupKey,
+    askedBy: row.askedBy,
+    askedByName: row.askedBy ? (actorNames.get(row.askedBy) ?? null) : null,
     remindedOn: access ? coerceDay(payload.remindedOn) : null,
     category: pushCategoryOf(row.type, row.payload),
     createdAt: row.createdAt.toISOString(),

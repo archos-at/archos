@@ -39,10 +39,14 @@ export async function listWaitingOn(session: AuthorizedSession): Promise<Waiting
     const view = toItemView(row, targets, new Map(), new Set(), NO_ANSWERS, projectNames)
     if (!view.href) return
     const known = asked.get(row.groupKey)
-    if (known) return void known.people.push(person)
+    if (known) {
+      known.people.push(person)
+      known.canRemind ||= mayRemind(row, external, today)
+      return
+    }
     asked.set(row.groupKey, waitingView(row, view, person, external, today))
   }
-  for (const row of rows) add(row, { userId: row.recipientUserId, name: people.get(row.recipientUserId)?.name ?? null }, false)
+  for (const row of rows) add(row, { userId: row.recipientUserId, name: people.get(row.recipientUserId)?.name ?? null, promisedFor: promisedFor(row) }, false)
   guests.forEach((guest, index) => add(guestRows[index], { userId: guest.personId, name: guest.name }, true))
   return { waiting: [...asked.values()].sort(longestWaitFirst) }
 }
@@ -63,9 +67,14 @@ function waitingView(row: InboxItem, view: InboxItemView, person: WaitingOnView[
     people: [person],
     external,
     remindedOn,
-    canRemind: !external && remindedOn !== today,
+    canRemind: mayRemind(row, external, today),
   }
 }
+
+/** The day the one who was asked said they will get to it: what they put off, told to the one who waits. */
+const promisedFor = (row: InboxItem): string | null => (row.snoozedUntil && row.snoozedUntil.getTime() > Date.now() ? row.snoozedUntil.toISOString() : null)
+
+const mayRemind = (row: InboxItem, external: boolean, today: string): boolean => !external && row.payload?.remindedOn !== today && promisedFor(row) === null
 
 function longestWaitFirst(a: WaitingOnView, b: WaitingOnView): number {
   if (a.dueOn !== b.dueOn) return (a.dueOn ?? '9999') < (b.dueOn ?? '9999') ? -1 : 1

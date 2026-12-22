@@ -34,17 +34,17 @@ export const inboxOperations = [
     name: 'inbox-summary-get',
     domain: 'collaboration',
     summary: 'Read the inbox badge count',
-    description: 'Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than `view: list`.',
+    description: 'How many people wait on the person (the agent counts as one) and how much news is unread, as the inbox badge shows it. Cheaper than `view: list`.',
     method: 'GET',
     path: '/api/inbox/summary',
     load: () => import('@/app/api/inbox/summary/route'),
   },
   {
-    name: 'inbox-waiting-on-list',
+    name: 'inbox-waiting-on-get',
     domain: 'collaboration',
-    summary: 'List what the person asked of others and has no answer to yet',
+    summary: 'Read what the person asked of others and has no answer to yet',
     description:
-      'What the person is waiting for: `waiting`, each with who was asked (`people`), since when, by which day (`dueOn`) and ' +
+      'What the person is waiting for: `waiting`, each with who was asked (`people`, with `promisedFor` where one said when), since when, by which day (`dueOn`) and ' +
       'whether they can be reminded today (`canRemind`). `external` ones were asked of review guests, who are reached by their link.',
     method: 'GET',
     path: '/api/inbox/waiting',
@@ -56,7 +56,7 @@ export const inboxOperations = [
     domain: 'collaboration',
     summary: 'Remind others of what the person asked them',
     description:
-      'Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer. ' +
+      'Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. ' +
       'Once a day; a second time on the same day is refused.',
     method: 'POST',
     path: '/api/inbox/waiting/[id]/remind',
@@ -133,7 +133,7 @@ export const inboxOperations = [
     summary: 'Postpone an inbox item',
     description:
       'Takes one inbox item (id from inbox-get `view: list`) out of sight until `until`, when it comes back unread. ' +
-      'Anything new on it brings it back sooner. What it asks for stays open meanwhile. Send it again to move the moment.',
+      'Anything new on it brings it back sooner. What it asks for stays open meanwhile, and the one who asked sees the moment as the promised day. Send it again to move the moment.',
     method: 'POST',
     path: '/api/inbox/[id]/snooze',
     params: inboxItemParams,

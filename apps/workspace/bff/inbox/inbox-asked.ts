@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboxItems, type InboxItem } from '@/lib/db/schema/inbox'
 import { canonicalRows } from './canonical-rows'
@@ -35,7 +35,7 @@ export async function findOpenAskedBy(organizationId: string, askedByUserId: str
   return row ?? null
 }
 
-/** Asks again: the request comes back as new to everyone it is still open with, once a day. */
+/** Asks again: the request comes back as new to everyone who gave no day of their own, once a day. */
 export async function remindOfAsked(organizationId: string, askedByUserId: string, groupKey: string, day: string): Promise<InboxItem[]> {
   return canonicalRows(
     getDb()
@@ -52,6 +52,7 @@ export async function remindOfAsked(organizationId: string, askedByUserId: strin
         and(
           askedBy(organizationId, askedByUserId),
           eq(inboxItems.groupKey, groupKey),
+          or(isNull(inboxItems.snoozedUntil), lte(inboxItems.snoozedUntil, sql`now()`)),
           sql`${inboxItems.payload}->>'remindedOn' is distinct from ${day}`,
         ),
       )

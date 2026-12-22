@@ -6,6 +6,7 @@ import type { InboxItemView, WaitingOnView } from '@/lib/inbox/types'
 import type { ProposalResponse } from '@/lib/proposals/types'
 import { MENTIONABLE, VIEWER_ID, markThread, replyToMark, withProjects } from './inbox-rows'
 import { a1SheetPdf } from './a1-sheet'
+import { MIXED_SUMMARY } from './upload-batches'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const now = Date.now()
@@ -837,9 +838,11 @@ const dayFromNow = (days: number): string => new Date(now + days * 86_400_000).t
 
 const WAITING_ON: WaitingOnView[] = [
   waitingOn('w1', 'drawing_review.response_requested', [{ userId: 'guest_1', name: 'Dipl.-Ing. Reiter' }], 9, { excerpt: 'Statik zu Index C: passt die Decke über EG?', dueOn: dayFromNow(-2), external: true, canRemind: false }),
-  waitingOn('w2', 'annotation.assigned_to_you', [{ userId: 'u-jakob', name: 'Jakob Huber' }], 4, { excerpt: 'Schachtgrößen mit der Haustechnik abgleichen' }),
+  waitingOn('w2', 'annotation.assigned_to_you', [{ userId: 'u-jakob', name: 'Jakob Huber', promisedFor: new Date(now + 2 * 86_400_000).toISOString() }], 4, { canRemind: false, excerpt: 'Schachtgrößen mit der Haustechnik abgleichen' }),
   waitingOn('w3', 'document.review_requested', [{ userId: 'u-anna', name: 'Anna Weber' }, { userId: 'u-markus', name: 'Markus Hofer' }], 1, { subject: 'Baubeschreibung Einreichung' }),
 ]
+
+const ARRIVING = [{ id: MIXED_SUMMARY.id, scope: 'project', projectId: 'p1', projectName: 'Wohnanlage Linzer Straße', createdAt: ago(3), sending: false, expected: 46, read: 31, failed: 2, held: 0 }]
 
 const change3 = (id: string, words: string, guard: string | null, area: string | null) => ({
   id, comparisonId: '1', page: 1, olderPage: 1, foundAt: 1, kind: 'changed', guard, area, words, wordsBy: 'rule', newerBox: { x: 0, y: 0, w: 0.1, h: 0.1 }, olderBox: null, figures: [], shiftMm: null, inkBefore: [], annotationId: null,
@@ -872,6 +875,8 @@ const POSTPONED = new Set(['i3'])
 let shelf: InboxItemView[] = NEWEST_FIRST.map((item) => ({
   ...item,
   matterKey: matterKeyOf({ ...item, groupKey: item.id }),
+  askedBy: item.type.startsWith('agent.') || item.type.startsWith('base_knowledge') ? null : item.actorUserId,
+  askedByName: item.actorName,
   category: pushCategoryOf(item.type, {}),
   doneAt: item.state === 'resolved' || item.state === 'inert' ? item.updatedAt : null,
   snoozedUntil: POSTPONED.has(item.id) ? new Date(now + 40 * 3_600_000).toISOString() : null,
@@ -879,6 +884,7 @@ let shelf: InboxItemView[] = NEWEST_FIRST.map((item) => ({
 
 const inPlace = (place: InboxPlace): InboxItemView[] => shelf.filter((item) => placeOfItem(item) === place)
 const mattersIn = (place: InboxPlace): number => new Set(inPlace(place).map((item) => item.matterKey)).size
+const askersIn = (place: InboxPlace): number => new Set(inPlace(place).map((item) => item.askedBy ?? '')).size
 const change = (matches: (item: InboxItemView) => boolean, next: Partial<InboxItemView>): void => {
   shelf = shelf.map((item) => (matches(item) ? { ...item, ...next } : item))
 }
@@ -932,7 +938,7 @@ export function installInboxShim(): void {
       const moved = moveOnShelf(url, init)
       if (moved) return moved
       if (url.startsWith('/api/inbox/summary')) {
-        return Response.json({ pending: empty ? 0 : mattersIn('todo'), unread: empty ? 0 : inPlace('news').filter((item) => !item.read).length })
+        return Response.json({ pending: empty ? 0 : askersIn('todo'), unread: empty ? 0 : inPlace('news').filter((item) => !item.read).length })
       }
       if (url === '/api/notifications/push/config') return Response.json({ enabled: true, publicKey: 'preview' })
       if (url === '/api/notifications/push/devices') return Response.json({ devices: [] })
@@ -940,6 +946,9 @@ export function installInboxShim(): void {
         if (init?.method === 'PUT') rules = applyPushPreferencesPatch(rules, JSON.parse(String(init.body)) as PushPreferencesPatch)
         return Response.json({ preferences: rules })
       }
+      if (url === '/api/upload-batches') return Response.json({ arriving: empty ? [] : ARRIVING })
+      if (/^\/api\/upload-batches\/[^/]+$/.test(url)) return Response.json({ ...MIXED_SUMMARY, projectId: 'p1' })
+      if (url === '/api/projects/p1') return Response.json({ name: 'Wohnanlage Linzer Straße' })
       if (url === '/api/inbox/waiting') return Response.json({ waiting: empty ? [] : WAITING_ON })
       if (/^\/api\/inbox\/waiting\/[^/]+\/remind$/.test(url)) return Response.json({ reminded: 1 })
       if (/\/review\/changes$/.test(url)) return Response.json(REVISION_CHANGES)
@@ -957,7 +966,7 @@ export function installInboxShim(): void {
         const start = Number(params.get('cursor') ?? 0)
         const items = rows.slice(start, start + PAGE)
         const hasMore = start + PAGE < rows.length
-        return Response.json({ items, pending: counts.requests, counts, hasMore, nextCursor: hasMore ? String(start + PAGE) : null })
+        return Response.json({ items, pending: askersIn('todo'), counts, hasMore, nextCursor: hasMore ? String(start + PAGE) : null })
       }
       const decision = /^\/api\/proposals\/([^/]+)(?:\/(apply|dismiss))?$/.exec(url)
       if (decision && decodeURIComponent(decision[1]) === NORM_PROPOSAL_ID) {

@@ -107,7 +107,7 @@ describe('mutations are scoped to the caller\'s own inbox', () => {
 
     expect(result).toEqual({ affected: 20, pending: 0, archivedAt: expect.any(String) })
     const at = vi.mocked(repository.archiveAllInboxItems).mock.calls[0]?.[3]
-    expect(repository.archiveAllInboxItems).toHaveBeenCalledWith('org_1', 'user_1', [...ALL_TYPES], at, undefined)
+    expect(repository.archiveAllInboxItems).toHaveBeenCalledWith('org_1', 'user_1', [...ALL_TYPES], at, {})
     expect(at?.toISOString()).toBe(result.archivedAt)
     expect(publishToUser).toHaveBeenCalledWith('user_1', { kind: 'inbox.changed', pending: 0, unread: 0 })
 

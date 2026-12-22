@@ -199,7 +199,7 @@ describe('POST /api/inbox/archive', () => {
     const send = (body: unknown) => serve('/api/inbox/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const upTo = '2026-12-22T08:00:00.123Z'
     expect((await send({ news: true, upTo })).status).toBe(200)
-    expect(archiveAll).toHaveBeenLastCalledWith(expect.anything(), upTo)
+    expect(archiveAll).toHaveBeenLastCalledWith(expect.anything(), { newsUpTo: upTo })
     expect((await send({ news: true })).status).toBe(400)
     expect((await send({ news: true, upTo, all: true })).status).toBe(400)
   })

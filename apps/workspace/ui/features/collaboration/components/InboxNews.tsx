@@ -1,49 +1,112 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { useState } from 'react'
-import { Check } from 'lucide-react'
+import type { ArrivingUpload } from '@/adapters/api/upload-batches-client'
 import { Button } from '@/components/ui/button'
-import { useTranslations } from '@/i18n'
+import { Progress } from '@/components/ui/progress'
+import { namespaceRoot, useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
+import { formatRelativeTime } from '@/lib/format'
+import { inboxItemCopy } from '@/lib/inbox/item-copy'
+import type { InboxItemView } from '@/lib/inbox/types'
 import type { InboxMatter, InboxProjectNews } from '../lib/inbox-matters'
+import { InboxRow } from './InboxRow'
 
 const SHOWN = 4
 
-export interface InboxNewsBlockProps {
-  block: InboxProjectNews
-  onFinish: (block: InboxProjectNews) => void
-  /** Kept in sight although the block is folded, because it is open. */
-  openKey: string | null
-  children: (matter: InboxMatter) => ReactNode
+export interface InboxNewsProps {
+  arriving: readonly ArrivingUpload[]
+  blocks: readonly InboxProjectNews[]
+  openId: string | null
+  onPick: (item: InboxItemView) => void
+  onPickUpload: (upload: ArrivingUpload) => void
 }
 
-/** What happened in one project, read in one look and put away with one press. */
-export function InboxNewsBlock({ block, onFinish, openKey, children }: InboxNewsBlockProps): JSX.Element {
+/** What came in and what became of it. Nobody waits here, so it stands below those who do. */
+export function InboxNews({ arriving, blocks, openId, onPick, onPickUpload }: InboxNewsProps): JSX.Element {
+  return (
+    <div className="flex flex-col gap-5">
+      {arriving.length > 0 && (
+        <ul className="-mx-3 flex flex-col" data-testid="inbox-arriving">
+          {arriving.map((upload) => (
+            <li key={upload.id}>
+              <Arriving upload={upload} current={openId === upload.id} onPick={() => onPickUpload(upload)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {blocks.map((block) => (
+        <NewsBlock key={block.projectId ?? ''} block={block} openId={openId} onPick={onPick} />
+      ))}
+    </div>
+  )
+}
+
+function Arriving({ upload, current, onPick }: { upload: ArrivingUpload; current: boolean; onPick: () => void }): JSX.Element {
+  const t = useTranslations(collaborationCopy)
+  const settled = upload.read + upload.failed + upload.held
+  const said = t(upload.sending ? 'inbox.arriving.sending' : 'inbox.arriving.reading', { count: upload.expected })
+  return (
+    <div className="flex flex-col gap-1 pb-2">
+      <InboxRow
+        testId="inbox-arriving-entry"
+        itemId={upload.id}
+        current={current}
+        title={said}
+        under={[upload.projectName ?? t(`inbox.arriving.place.${upload.scope}`), upload.failed > 0 && t('inbox.arriving.failed', { count: upload.failed })].filter(Boolean).join(', ')}
+        aside={t('inbox.arriving.of', { read: settled, expected: upload.expected })}
+        onPick={onPick}
+      />
+      <Progress value={upload.expected > 0 ? (settled / upload.expected) * 100 : 0} aria-label={said} className="mx-3 h-1 w-auto rounded-full" />
+    </div>
+  )
+}
+
+function NewsBlock({ block, openId, onPick }: { block: InboxProjectNews; openId: string | null; onPick: (item: InboxItemView) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const [all, setAll] = useState(false)
-  const name = block.projectName ?? t('inbox.page.personal')
-  const shown = block.matters.filter((matter, index) => all || index < SHOWN || matter.key === openKey)
+  const isOpen = (matter: InboxMatter): boolean => matter.news.some((item) => item.id === openId)
+  const shown = block.matters.filter((matter, index) => all || index < SHOWN || isOpen(matter))
   const folded = block.matters.length - shown.length
   return (
-    <section aria-label={name} data-testid="inbox-news-block" className="border-base border-t pt-3">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h3 className="text-foreground min-w-0 truncate text-sm font-medium">{name}</h3>
-        <Button variant="ghost" size="sm" className="text-muted-foreground shrink-0" onClick={() => onFinish(block)} aria-label={t('inbox.news.gotItLabel', { project: name })} data-testid="inbox-news-finish" data-attr="inbox-news-finish">
-          <Check aria-hidden />
-          {t('inbox.news.gotIt')}
-        </Button>
-      </div>
-      <ul className="-mx-2 flex flex-col">
+    <section data-testid="inbox-news-block">
+      <h3 className="text-muted-foreground truncate pb-1 text-sm">{block.projectName ?? t('inbox.page.personal')}</h3>
+      <ul className="-mx-3 flex flex-col">
         {shown.map((matter) => (
-          <li key={matter.key}>{children(matter)}</li>
+          <li key={matter.key}>
+            <NewsRow matter={matter} current={isOpen(matter)} onPick={onPick} />
+          </li>
         ))}
       </ul>
       {folded > 0 && (
-        <Button variant="ghost" size="sm" className="text-muted-foreground -ml-2" onClick={() => setAll(true)} data-testid="inbox-news-more">
+        <Button variant="link" size="sm" className="text-muted-foreground px-0" onClick={() => setAll(true)} data-testid="inbox-news-more">
           {t('inbox.news.more', { count: folded })}
         </Button>
       )}
     </section>
+  )
+}
+
+function NewsRow({ matter, current, onPick }: { matter: InboxMatter; current: boolean; onPick: (item: InboxItemView) => void }): JSX.Element {
+  const t = useTranslations(collaborationCopy)
+  const { locale } = useLocale()
+  const [item, ...earlier] = matter.news
+  const { title, body } = inboxItemCopy(item, t, namespaceRoot(collaborationCopy, locale), locale)
+  const report = item.uploadReport
+  const said = report
+    ? [t('inbox.arriving.read', { read: report.read, documents: report.documents }), report.newFindings > 0 && t('inbox.arriving.findings', { count: report.newFindings })].filter(Boolean).join(', ')
+    : (item.excerpt ?? body)
+  return (
+    <InboxRow
+      testId="inbox-news-entry"
+      itemId={item.id}
+      current={current}
+      unread={!item.read}
+      title={title}
+      under={said ?? (earlier.length > 0 ? t('inbox.entryMore', { count: earlier.length }) : null)}
+      aside={formatRelativeTime(item.updatedAt, locale, undefined, 'short')}
+      onPick={() => onPick(item)}
+    />
   )
 }

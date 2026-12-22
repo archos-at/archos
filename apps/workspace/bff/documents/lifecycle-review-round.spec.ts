@@ -261,10 +261,7 @@ describe('transitionDocumentVersion — effects', () => {
     })
     expect(emissions[0].payload).toHaveProperty('dueAt')
     expect(typeof (emissions[0].payload as { dueAt: unknown }).dueAt).toBe('string')
-    expect((emissions[0].payload as { excerpt: unknown }).excerpt).toContain(
-      'Bitte die Fluchtweglänge prüfen.',
-    )
-    expect((emissions[0].payload as { excerpt: unknown }).excerpt).toContain('2026-09-20')
+    expect(emissions[0].payload).toMatchObject({ excerpt: 'Bitte die Fluchtweglänge prüfen.', dueOn: '2026-09-20' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({

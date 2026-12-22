@@ -9607,25 +9607,13 @@
         }
       }
     },
-    "/api/upload-batches/{id}": {
+    "/api/upload-batches": {
       "get": {
-        "operationId": "upload-batch-get",
-        "summary": "Read one upload’s summary",
-        "description": "What arrived in one upload, where it was filed, what each file is and what was held back and why. Only the uploader may read it; anyone else is answered as if it did not exist.",
+        "operationId": "upload-arriving-get",
+        "summary": "Read which of the person’s uploads are still being read",
+        "description": "The person’s own uploads of the last two days that are not finished: `arriving`, each with how many files are `expected`, `read`, `failed` and `held`, and whether files are still being sent. A finished one is an `upload.completed` item in the inbox.",
         "tags": [
           "documents"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
-            },
-            "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
-          }
         ],
         "responses": {
           "200": {
@@ -9653,15 +9641,13 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Read one upload’s summary",
+          "title": "Read which of the person’s uploads are still being read",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         }
-      }
-    },
-    "/api/upload-batches": {
+      },
       "post": {
         "operationId": "upload-batch-open",
         "summary": "Open an upload batch",
@@ -9785,6 +9771,60 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/upload-batches/{id}": {
+      "get": {
+        "operationId": "upload-batch-get",
+        "summary": "Read one upload’s summary",
+        "description": "What arrived in one upload, where it was filed, what each file is and what was held back and why. Only the uploader may read it; anyone else is answered as if it did not exist.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
+            },
+            "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one upload’s summary",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
           "openWorldHint": false
         }
       }
@@ -28098,7 +28138,7 @@
       "post": {
         "operationId": "inbox-item-snooze",
         "summary": "Postpone an inbox item",
-        "description": "Takes one inbox item (id from inbox-get `view: list`) out of sight until `until`, when it comes back unread. Anything new on it brings it back sooner. What it asks for stays open meanwhile. Send it again to move the moment.",
+        "description": "Takes one inbox item (id from inbox-get `view: list`) out of sight until `until`, when it comes back unread. Anything new on it brings it back sooner. What it asks for stays open meanwhile, and the one who asked sees the moment as the promised day. Send it again to move the moment.",
         "tags": [
           "collaboration"
         ],
@@ -28389,7 +28429,7 @@
       "get": {
         "operationId": "inbox-summary-get",
         "summary": "Read the inbox badge count",
-        "description": "Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than `view: list`.",
+        "description": "How many people wait on the person (the agent counts as one) and how much news is unread, as the inbox badge shows it. Cheaper than `view: list`.",
         "tags": [
           "collaboration"
         ],
@@ -28491,9 +28531,9 @@
     },
     "/api/inbox/waiting": {
       "get": {
-        "operationId": "inbox-waiting-on-list",
-        "summary": "List what the person asked of others and has no answer to yet",
-        "description": "What the person is waiting for: `waiting`, each with who was asked (`people`), since when, by which day (`dueOn`) and whether they can be reminded today (`canRemind`). `external` ones were asked of review guests, who are reached by their link.",
+        "operationId": "inbox-waiting-on-get",
+        "summary": "Read what the person asked of others and has no answer to yet",
+        "description": "What the person is waiting for: `waiting`, each with who was asked (`people`, with `promisedFor` where one said when), since when, by which day (`dueOn`) and whether they can be reminded today (`canRemind`). `external` ones were asked of review guests, who are reached by their link.",
         "tags": [
           "collaboration"
         ],
@@ -28523,7 +28563,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List what the person asked of others and has no answer to yet",
+          "title": "Read what the person asked of others and has no answer to yet",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -28535,7 +28575,7 @@
       "post": {
         "operationId": "inbox-waiting-on-remind",
         "summary": "Remind others of what the person asked them",
-        "description": "Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer. Once a day; a second time on the same day is refused.",
+        "description": "Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer and named no day. Once a day; a second time on the same day is refused.",
         "tags": [
           "collaboration"
         ],

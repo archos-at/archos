@@ -23,6 +23,7 @@ export const MERGED_ROUTES = {
     sheets: 'project-sheet-list',
     uploads: 'project-upload-list',
     'upload-batch': 'upload-batch-get',
+    arriving: 'upload-arriving-get',
     quarantine: 'quarantine-list',
     deletions: 'deletion-list',
   },
@@ -350,16 +351,16 @@ export const MERGED_ROUTES = {
   'assignment-change': {
     add: 'assignment-add',
     remove: 'assignment-remove',
+    remind: 'inbox-waiting-on-remind',
   },
   'inbox-get': {
     list: 'inbox-list',
     summary: 'inbox-summary-get',
-    'waiting-on': 'inbox-waiting-on-list',
+    'waiting-on': 'inbox-waiting-on-get',
   },
   'inbox-change': {
     archive: 'inbox-item-archive',
     restore: 'inbox-item-restore',
-    remind: 'inbox-waiting-on-remind',
     snooze: 'inbox-item-snooze',
     unsnooze: 'inbox-item-unsnooze',
     'archive-all': 'inbox-archive-all',

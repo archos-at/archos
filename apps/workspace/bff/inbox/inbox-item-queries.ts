@@ -1,6 +1,7 @@
 import 'server-only'
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, not, or, sql, type SQLWrapper } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, type SQLWrapper } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import { isNotTrue } from '@/lib/db/predicates'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
 import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/inbox'
@@ -155,7 +156,7 @@ function filterPredicate(filter: InboxListFilter) {
     case 'archived':
       return isIn('done')
     case 'all':
-      return not(isIn('done'))
+      return isNotTrue(isIn('done'))
   }
 }
 
@@ -211,7 +212,8 @@ const unreadNews = () => and(isIn('news'), isNull(inboxItems.readAt))
 
 const mattersOf = (condition: SQLWrapper | undefined) => sql<number>`count(distinct coalesce(${inboxItems.matterKey}, ${inboxItems.groupKey})) filter (where ${condition})`
 
-const countOf = (condition: SQLWrapper | undefined) => sql<number>`count(*) filter (where ${condition})`
+/** What nobody in particular asked for, the office's agent asks for: together it counts as one who waits. */
+const askersOf = (condition: SQLWrapper | undefined) => sql<number>`count(distinct coalesce(${inboxItems.askedBy}, '')) filter (where ${condition})`
 
 export async function countInboxBadge(
   organizationId: string,
@@ -220,7 +222,7 @@ export async function countInboxBadge(
 ): Promise<InboxBadgeCounts> {
   const db = getDb()
   const [row] = await db
-    .select({ pending: mattersOf(isIn('todo')), unread: mattersOf(unreadNews()) })
+    .select({ pending: askersOf(isIn('todo')), unread: mattersOf(unreadNews()) })
     .from(inboxItems)
     .where(
       and(

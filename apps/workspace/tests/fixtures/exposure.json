@@ -1655,6 +1655,20 @@
     "upload-batch-get"
    ]
   },
+  "document-list#arriving": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "upload-arriving-get"
+   ]
+  },
   "document-list#quarantine": {
    "kind": "variant",
    "domain": "documents",
@@ -4834,6 +4848,20 @@
     "assignment-remove"
    ]
   },
+  "assignment-change#remind": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-remind"
+   ]
+  },
   "inbox-get#list": {
    "kind": "variant",
    "domain": "collaboration",
@@ -4873,7 +4901,7 @@
    "withheld": null,
    "reason": null,
    "routes": [
-    "inbox-waiting-on-list"
+    "inbox-waiting-on-get"
    ]
   },
   "inbox-change#archive": {
@@ -4908,20 +4936,6 @@
    "reason": null,
    "routes": [
     "inbox-item-restore"
-   ]
-  },
-  "inbox-change#remind": {
-   "kind": "variant",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "inbox-waiting-on-remind"
    ]
   },
   "inbox-change#snooze": {

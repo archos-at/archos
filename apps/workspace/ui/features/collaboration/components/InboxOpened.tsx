@@ -3,10 +3,9 @@
 import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { AlarmClock, ChevronUp, Undo2 } from 'lucide-react'
+import { Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { namespaceRoot, useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -17,7 +16,7 @@ import { inboxItemCopy } from '@/lib/inbox/item-copy'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { Composer, type ComposerSend } from '@/features/documents'
 import { withReviewBack } from '@/features/documents/review-links'
-import { UploadReportLines } from '@/features/uploads'
+import { UploadPane, UploadReportLines } from '@/features/uploads'
 import { MARK_CLIENT, replyOnMark, wakesAgent, type InboxMarkClient } from '../hooks/use-mark-answer'
 import { useInboxMark, type InboxMarkLoad } from '../hooks/use-inbox-mark'
 import { normNoticeOf } from '../lib/inbox-norm-notice'
@@ -30,12 +29,12 @@ import { InboxLaterMenu } from './InboxLaterMenu'
 import { InboxMarkPlace, InboxMarkThread } from './InboxMarkPlace'
 import { InboxNormActions, InboxNormLines } from './InboxNormNotice'
 import { InboxOutcome } from './InboxOutcome'
+import { InboxPassOn } from './InboxPassOn'
 import { InboxProposalDecision } from './InboxProposalDecision'
 import { InboxRevisionChanges } from './InboxRevisionChanges'
 import { InboxReviewDecision } from './InboxReviewDecision'
 import { InboxWhy } from './InboxWhy'
 import { documentLifecycleClient } from '@/lib/documents/lifecycle-client'
-import { cn } from '@/lib/utils'
 
 export interface InboxOpenedProps {
   item: InboxItemView
@@ -49,7 +48,8 @@ export interface InboxOpenedProps {
   onAnswered: (item: InboxItemView) => void
   /** Opens one of what happened. */
   onPick?: (item: InboxItemView) => void
-  onShut?: () => void
+  /** The reader gave it to someone else. */
+  onPassedOn?: (item: InboxItemView) => void
   markClient?: InboxMarkClient
   loadMark?: InboxMarkLoad
 }
@@ -64,7 +64,7 @@ export function InboxOpened({
   onLaterOpenChange,
   onAnswered,
   onPick,
-  onShut,
+  onPassedOn,
   markClient = MARK_CLIENT,
   loadMark,
 }: InboxOpenedProps): JSX.Element {
@@ -80,7 +80,7 @@ export function InboxOpened({
   const open = isOpenRequest(item)
   const answerHere = open && item.answerIn === 'row' && mark !== null && mark.status === 'open'
   const answerInReview = open && item.answerIn === 'review'
-  const doneIsTheAnswer = answerHere && finishesAtSource(item)
+  const doneIsTheAnswer = finishesAtSource(item)
   const possible = movesFor(item)
   const canDecideReview =
     item.type === 'document.review_requested' && open && item.resourceType === 'document' && item.anchorId !== null && item.subject !== null
@@ -93,7 +93,7 @@ export function InboxOpened({
   const quoted = detail !== null && detail !== title && !mark && !normNotice ? detail : null
   const place = [item.projectName ?? t('inbox.page.personal'), item.subject !== item.projectName ? item.subject : null]
     .filter(Boolean)
-    .join(' · ')
+    .join(', ')
   const showBody = body !== null && !answerHere && !answerInReview && !normNotice && !canDecideReview && body !== headline && body !== said
   const asksSomething = answerHere || answerInReview || canDecideReview || decidesProposal || normNotice !== null
 
@@ -109,98 +109,104 @@ export function InboxOpened({
     return kept
   }
 
+  const asker = item.askedBy && item.askedBy !== viewerId ? (item.askedByName ?? t('inbox.unknownActor')) : null
+  const mayPassOn = open && item.type === 'annotation.assigned_to_you' && mark !== null && mark.status === 'open'
+  const showsPlace = mark !== null && href !== null && mark.onCurrentRevision
+
   return (
-    <article className="flex min-w-0 flex-col" data-testid="inbox-opened-entry" data-type={item.type}>
-      <header className="flex flex-col gap-1.5 pb-4">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-muted-foreground min-w-0 truncate text-xs" data-testid="inbox-opened-place">
-            {place}
+    <article className="flex min-h-full min-w-0 flex-col" data-testid="inbox-opened-entry" data-type={item.type}>
+      {loading && <Skeleton className="h-[44svh] w-full rounded-none" />}
+      {showsPlace && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
+      <div className="flex max-w-3xl flex-1 flex-col gap-6 px-5 py-6 md:px-10 md:py-8">
+        <header className="flex flex-col gap-2">
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            <p className="text-muted-foreground min-w-0 truncate text-sm" data-testid="inbox-opened-place">
+              {place}
+            </p>
+            <span className="flex shrink-0 items-center gap-2">
+              <InboxOutcome item={item} />
+              <InboxDueBadge item={item} />
+              {steps}
+            </span>
+          </div>
+          <h2 className="whitespace-pre-line wrap-anywhere text-pretty text-2xl font-medium leading-snug tracking-tight" data-testid="inbox-opened-title">
+            {headline}
+          </h2>
+          <p className="text-muted-foreground">
+            {said && <span>{said}, </span>}
+            <time dateTime={item.updatedAt} title={formatAbsoluteTime(item.updatedAt, locale)}>
+              {formatRelativeTime(item.updatedAt, locale)}
+            </time>
           </p>
-          <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-            <InboxOutcome item={item} />
-            <InboxDueBadge item={item} />
-            {steps}
-            {onShut && (
-              <Button variant="ghost" size="icon" className="text-muted-foreground -me-1.5 size-7" onClick={onShut} aria-label={t('inbox.page.shut')} title={t('inbox.page.shut')} data-testid="inbox-opened-shut">
-                <ChevronUp aria-hidden />
-              </Button>
-            )}
-          </span>
+        </header>
+
+        <div className="flex flex-col gap-5 empty:hidden" data-testid="inbox-opened-body">
+          {quoted && <p className="whitespace-pre-line leading-relaxed">{quoted}</p>}
+          {showBody && <p className="leading-relaxed">{body}</p>}
+          {failed && <p className="text-muted-foreground">{t('inbox.page.markFailed')}</p>}
+          {mark && href && !showsPlace && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
+          {mark && <InboxMarkThread mark={mark} viewerId={viewerId} />}
+          {answerHere && mark && (
+            <Composer
+              key={mark.id}
+              testId="inbox-opened-reply"
+              placeholder={asker ? t('inbox.mark.replyTo', { name: asker }) : t('inbox.mark.replyLabel', { related: mark.number })}
+              submitLabel={t('inbox.mark.send')}
+              documentId={mark.documentId}
+              mentionAgent={wakesAgent(item)}
+              describeFailure={() => t('inbox.mark.failed')}
+              onSubmit={send}
+            />
+          )}
+          {normNotice && <InboxNormLines notice={normNotice} body={body} />}
+          {normNotice && <InboxNormActions item={item} notice={normNotice} />}
+          {canDecideReview && <InboxReviewDecision item={item} reviewClient={documentLifecycleClient} />}
+          {item.uploadReport && item.state !== 'inert' && <UploadReportLines report={item.uploadReport} />}
+          {item.type === 'upload.completed' && item.state !== 'inert' && <UploadPane batchId={item.resourceId} />}
+          {decidesProposal && item.anchorId && <InboxProposalDecision proposalId={item.anchorId} onDecided={() => onAnswered(item)} />}
+          {item.type === 'document.new_revision' && item.href && <InboxRevisionChanges documentId={item.resourceId} />}
+          {happened.length > 0 && <Happened items={happened} onPick={onPick} />}
         </div>
-        <h2 className="text-foreground whitespace-pre-line wrap-anywhere text-lg font-medium leading-snug" data-testid="inbox-opened-title">
-          {headline}
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          {said && <span>{said} · </span>}
-          <time dateTime={item.updatedAt} title={formatAbsoluteTime(item.updatedAt, locale)}>
-            {formatRelativeTime(item.updatedAt, locale)}
-          </time>
-        </p>
-      </header>
 
-      <div className="flex flex-col gap-4 pb-4 empty:hidden" data-testid="inbox-opened-body">
-        {quoted && <p className="text-foreground whitespace-pre-line text-sm leading-relaxed">{quoted}</p>}
-        {showBody && <p className="text-foreground text-sm leading-relaxed">{body}</p>}
-        {loading && <Skeleton className="h-48 w-full rounded-surface" />}
-        {failed && <p className="text-muted-foreground text-sm">{t('inbox.page.markFailed')}</p>}
-        {mark && href && <InboxMarkPlace mark={mark} documentName={item.subject ?? ''} href={href} />}
-        {mark && <InboxMarkThread mark={mark} viewerId={viewerId} />}
-        {answerHere && mark && (
-          <Composer
-            key={mark.id}
-            testId="inbox-opened-reply"
-            placeholder={t('inbox.mark.replyLabel', { related: mark.number })}
-            submitLabel={t('inbox.mark.send')}
-            documentId={mark.documentId}
-            mentionAgent={wakesAgent(item)}
-            describeFailure={() => t('inbox.mark.failed')}
-            onSubmit={send}
-          />
-        )}
-        {normNotice && <InboxNormLines notice={normNotice} body={body} />}
-        {normNotice && <InboxNormActions item={item} notice={normNotice} />}
-        {canDecideReview && <InboxReviewDecision item={item} reviewClient={documentLifecycleClient} />}
-        {item.uploadReport && item.state !== 'inert' && <UploadReportLines report={item.uploadReport} />}
-        {decidesProposal && item.anchorId && <InboxProposalDecision proposalId={item.anchorId} onDecided={() => onAnswered(item)} />}
-        {item.type === 'document.new_revision' && item.href && <InboxRevisionChanges documentId={item.resourceId} />}
-        {happened.length > 0 && <Happened items={happened} onPick={onPick} />}
-      </div>
-
-      <footer className="border-base flex flex-wrap items-center gap-2 border-t pt-4">
-        {href && (
-          <Button asChild size="sm" variant={asksSomething ? 'secondary' : 'default'}>
-            <Link href={href} data-testid="inbox-opened-go">
-              {answerInReview ? t('inbox.mark.answerInReview') : markEntry ? t('inbox.page.review') : t('inbox.page.go')}
-            </Link>
-          </Button>
-        )}
-        {possible.includes('finish') && (
-          <Button size="sm" variant={doneIsTheAnswer ? 'default' : 'secondary'} className={cn(doneIsTheAnswer && 'order-first')} onClick={() => moves.finish(item)} data-testid="inbox-opened-done" data-attr="inbox-opened-done">
-            {t('inbox.move.done')}
-            <KeyHint>E</KeyHint>
-          </Button>
-        )}
-        {possible.includes('postpone') && (
-          <InboxLaterMenu align="start" open={laterOpen} onOpenChange={onLaterOpenChange} onLater={(until) => moves.postpone(item, until)}>
-            <Button size="sm" variant="ghost" className="text-muted-foreground" data-testid="inbox-opened-later" data-attr="inbox-opened-later">
-              <AlarmClock aria-hidden />
-              {t('inbox.move.later')}
-              <KeyHint>H</KeyHint>
+        <footer className="flex flex-wrap items-center gap-2">
+          {possible.includes('finish') && doneIsTheAnswer && <DoneButton onDone={() => moves.finish(item)} main />}
+          {href && (
+            <Button asChild variant={asksSomething ? 'secondary' : 'default'}>
+              <Link href={href} data-testid="inbox-opened-go" data-attr="inbox-opened-go">
+                {answerInReview ? t('inbox.mark.answerInReview') : markEntry ? t('inbox.page.review') : t('inbox.page.go')}
+              </Link>
             </Button>
-          </InboxLaterMenu>
-        )}
-        {possible.includes('bring-back') && (
-          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => moves.bringBack(item)} data-testid="inbox-opened-back" data-attr="inbox-opened-bring-back">
-            <Undo2 aria-hidden />
-            {t('inbox.move.back')}
-            <KeyHint>Z</KeyHint>
-          </Button>
-        )}
-      </footer>
-      <div className="pt-3">
-        <InboxWhy item={item} />
+          )}
+          {mayPassOn && mark && <InboxPassOn mark={mark} viewerId={viewerId} markClient={markClient} onPassed={() => onPassedOn?.(item)} />}
+          {possible.includes('postpone') && (
+            <InboxLaterMenu align="start" open={laterOpen} onOpenChange={onLaterOpenChange} toldTo={asker} onLater={(until) => moves.postpone(item, until)}>
+              <Button variant="secondary" data-testid="inbox-opened-later" data-attr="inbox-opened-later">
+                {t(asker ? 'inbox.move.sayWhen' : 'inbox.move.later')}
+              </Button>
+            </InboxLaterMenu>
+          )}
+          {possible.includes('finish') && !doneIsTheAnswer && <DoneButton onDone={() => moves.finish(item)} />}
+          {possible.includes('bring-back') && (
+            <Button variant="secondary" onClick={() => moves.bringBack(item)} data-testid="inbox-opened-back" data-attr="inbox-opened-bring-back">
+              <Undo2 aria-hidden />
+              {t('inbox.move.back')}
+            </Button>
+          )}
+        </footer>
+        <div className="mt-auto pt-4">
+          <InboxWhy item={item} />
+        </div>
       </div>
     </article>
+  )
+}
+
+function DoneButton({ onDone, main = false }: { onDone: () => void; main?: boolean }): JSX.Element {
+  const t = useTranslations(collaborationCopy)
+  return (
+    <Button variant={main ? 'default' : 'ghost'} onClick={onDone} data-testid="inbox-opened-done" data-attr="inbox-opened-done">
+      {t('inbox.move.done')}
+    </Button>
   )
 }
 
@@ -214,25 +220,17 @@ function Happened({ items, onPick }: { items: readonly InboxItemView[]; onPick?:
   const t = useTranslations(collaborationCopy)
   const { locale } = useLocale()
   return (
-    <ul className="text-muted-foreground flex flex-col gap-1 text-xs leading-5" data-testid="inbox-happened">
+    <ul className="text-muted-foreground flex flex-col gap-1 text-sm leading-6" data-testid="inbox-happened">
       <li className="text-foreground font-medium">{t('inbox.page.happened')}</li>
       {items.slice(0, HAPPENED_SHOWN).map((item) => (
         <li key={item.id}>
-          <button type="button" className="text-left underline-offset-4 hover:text-foreground hover:underline" onClick={() => onPick?.(item)}>
+          <button type="button" className="text-left underline-offset-4 hover:text-foreground hover:underline" onClick={() => onPick?.(item)} data-testid="inbox-happened-open" data-attr="inbox-happened-open">
             {inboxItemCopy(item, t, namespaceRoot(collaborationCopy, locale), locale).title}
           </button>
-          {' · '}
+          {', '}
           <time dateTime={item.updatedAt}>{formatRelativeTime(item.updatedAt, locale)}</time>
         </li>
       ))}
     </ul>
-  )
-}
-
-function KeyHint({ children }: { children: string }): JSX.Element {
-  return (
-    <Kbd aria-hidden className="h-4.5 min-w-4.5 border-current/20 ms-0.5 bg-transparent px-1 text-current opacity-60 max-lg:hidden pointer-coarse:hidden">
-      {children}
-    </Kbd>
   )
 }

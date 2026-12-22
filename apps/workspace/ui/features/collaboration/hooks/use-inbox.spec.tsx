@@ -39,20 +39,22 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
     snooze: vi.fn(ok),
     unsnooze: vi.fn(ok),
     archiveAll: vi.fn(async () => ({ affected: 2, pending: 0, archivedAt: '2026-11-24T10:00:00.000Z' })),
-    archiveNews: vi.fn(async () => ({ affected: 2, pending: 0, archivedAt: '2026-11-24T10:00:00.000Z' })),
+    archiveMany: vi.fn(async () => ({ affected: 2, pending: 0, archivedAt: '2026-11-24T10:00:00.000Z' })),
+    waitingOn: vi.fn(async () => ({ waiting: [] })),
+    remind: vi.fn(async () => ({ reminded: 1 })),
     unarchiveAll: vi.fn(ok),
   }
 }
 
 describe('useInboxList', () => {
-  it('finishes the news up to the newest entry it showed, not up to now', async () => {
-    const news = page(['a', 'b'], 'older')
-    news.items = news.items.map((item, index) => ({ ...item, read: false, updatedAt: `2026-12-2${2 - index}T08:00:00.123Z` }))
-    const inbox = client({ first: news, older: page([], null) })
+  it('puts away exactly the items it was given, never what came in meanwhile', async () => {
+    const inbox = client({ first: page(['a', 'b', 'c'], null) })
     const { result } = renderHook(() => useInboxList(true, 'news', inbox))
-    await waitFor(() => expect(result.current.items).toHaveLength(2))
-    await act(() => result.current.archiveNews())
-    expect(inbox.archiveNews).toHaveBeenCalledExactlyOnceWith('2026-12-22T08:00:00.123Z')
+    await waitFor(() => expect(result.current.items).toHaveLength(3))
+    vi.mocked(inbox.list).mockResolvedValue(page(['c'], null))
+    await act(() => result.current.archiveMany(['a', 'b']))
+    expect(inbox.archiveMany).toHaveBeenCalledExactlyOnceWith(['a', 'b'])
+    expect(result.current.items.map((item) => item.id)).toEqual(['c'])
   })
 
   it('tells the bell on this page when the live stream does not', async () => {
@@ -146,7 +148,7 @@ describe('useInboxList', () => {
     vi.mocked(inbox.list).mockResolvedValue(page([], null))
     let archivedAt: string | null = null
     await act(async () => {
-      archivedAt = await result.current.archiveNews()
+      archivedAt = await result.current.archiveMany(['a', 'b'])
     })
     expect(archivedAt).toBe('2026-11-24T10:00:00.000Z')
     expect(result.current.items).toEqual([])
@@ -156,12 +158,12 @@ describe('useInboxList', () => {
 
   it('puts the list back when emptying it is refused', async () => {
     const inbox = client({ first: page(['a'], null) })
-    vi.mocked(inbox.archiveNews).mockRejectedValueOnce(new Error('refused'))
+    vi.mocked(inbox.archiveMany).mockRejectedValueOnce(new Error('refused'))
     const { result } = renderHook(() => useInboxList(true, 'news', inbox))
     await waitFor(() => expect(result.current.loading).toBe(false))
     let archivedAt: string | null = 'unset'
     await act(async () => {
-      archivedAt = await result.current.archiveNews()
+      archivedAt = await result.current.archiveMany(['a'])
     })
     expect(archivedAt).toBeNull()
     expect(result.current.items.map((item) => item.id)).toEqual(['a'])

@@ -541,11 +541,14 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     expect(keysOf(await list('pending'))).toEqual(WAITING)
   })
 
-  it('counts each list as long as it is, and the bell as what waits and the unread news, nothing in both', async () => {
+  /** No row here names who asked, so they all wait for the one the agent stands for. */
+  const ASKERS = 1
+
+  it('counts each list as long as it is, and the bell as who waits and the unread news', async () => {
     const counts = await as(ME, () => repo.countInboxFilters(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))
     expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: UNREAD_NEWS.length, later: 0 })
     expect(counts.requests + counts.news).toBe((await list('all')).length)
-    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: counts.requests, unread: counts.unread })
+    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: ASKERS, unread: counts.unread })
   })
 
   it('pages through what waits without losing or repeating a row', async () => {
@@ -575,7 +578,7 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     expect(keysOf((await list('archived')).filter((row) => row.readAt === null)).sort()).toEqual(['gone', 'put-away', 'settled'])
     expect(await unopened('news')).toBe(0)
     expect(await unopened('requests')).toBe(waiting)
-    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: WAITING.length, unread: 0 })
+    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: ASKERS, unread: 0 })
     expect(await as(OTHER, () => repo.countInboxBadge(COUNT_ORG, OTHER, repo.EVERY_INBOX_TYPE))).toEqual({ pending: 1, unread: 0 })
   })
 })

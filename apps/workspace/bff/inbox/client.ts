@@ -79,7 +79,6 @@ export interface InboxClient {
   archive(itemId: string): Promise<InboxMutationResult>
   unarchive(itemId: string): Promise<InboxMutationResult>
   archiveAll(): Promise<InboxArchiveAllResult>
-  archiveNews(upTo: string): Promise<InboxArchiveAllResult>
   archiveMany(itemIds: readonly string[]): Promise<InboxArchiveAllResult>
   waitingOn(): Promise<WaitingOnResponse>
   remind(itemId: string): Promise<{ reminded: number }>
@@ -138,7 +137,6 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
     archive: (itemId) => call(itemPath(itemId), { method: 'POST' }, mutationResultSchema),
     unarchive: (itemId) => call(itemPath(itemId), { method: 'DELETE' }, mutationResultSchema),
     archiveAll: () => call(`${BASE}/archive`, post({ all: true }), archiveAllResultSchema),
-    archiveNews: (upTo) => call(`${BASE}/archive`, post({ news: true, upTo }), archiveAllResultSchema),
     archiveMany: (itemIds) => call(`${BASE}/archive`, post({ itemIds }), archiveAllResultSchema),
     waitingOn: () => call(`${BASE}/waiting`, undefined, waitingOnSchema),
     remind: (itemId) => call(`${BASE}/waiting/${encodeURIComponent(itemId)}/remind`, { method: 'POST' }, z.object({ reminded: z.number() })),

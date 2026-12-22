@@ -129,4 +129,41 @@ describe.skipIf(!url)('the four places against Postgres', () => {
     expect(await as(ME, () => repo.unarchiveInboxItemsArchivedAt(ORG, ME, repo.EVERY_INBOX_TYPE, when))).toBe(news.length)
     expect((await list('news')).map((row) => row.id)).toEqual(news.map((row) => row.id))
   })
+
+  it('shows an asker what others still owe them, and reminds only those who named no day, once a day', async () => {
+    const { findOpenAskedBy, listOpenAskedBy, remindOfAsked } = await import('./inbox-asked')
+    const key = `${ORG}/asked`
+    const ask = (recipientUserId: string, facts: { snooze?: number; resolved?: boolean } = {}) =>
+      as(recipientUserId, () =>
+        db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable, asked_by, asked_at, snoozed_until, resolved_at)
+          values (${ORG}, ${recipientUserId}, 'mention.requested', 'conversation', 'c', ${key}, true, ${OTHER}, now(), ${at(facts.snooze ?? null)}::timestamptz, ${facts.resolved ? at(-HOUR) : null}::timestamptz)`)
+      )
+    await ask('asked_open')
+    await ask('asked_promised', { snooze: HOUR })
+    await ask('asked_done', { resolved: true })
+    const owed = (asker: string) => as(asker, () => listOpenAskedBy(ORG, asker, repo.EVERY_INBOX_TYPE))
+
+    const rows = await owed(OTHER)
+    expect(rows.map((row) => row.recipientUserId).sort()).toEqual(['asked_open', 'asked_promised'])
+    expect(await owed(ME)).toEqual([])
+    expect(await as(ME, () => findOpenAskedBy(ORG, ME, rows[0]!.id, repo.EVERY_INBOX_TYPE))).toBeNull()
+
+    const remind = (asker: string) => as(asker, () => remindOfAsked(ORG, asker, key, '2026-12-22'))
+    expect(await remind(ME)).toEqual([])
+    expect((await remind(OTHER)).map((row) => row.recipientUserId)).toEqual(['asked_open'])
+    expect(await remind(OTHER)).toEqual([])
+  })
+
+  it('the bell counts who waits: two questions of one person are one', async () => {
+    const reader = `${ME}_bell`
+    for (const [index, asker] of ['anna', 'anna', 'jakob', null, null].entries()) {
+      await as(reader, () =>
+        db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable, asked_by)
+          values (${ORG}, ${reader}, 'mention.requested', 'conversation', 'c', ${`${ORG}/bell-${index}`}, true, ${asker})`)
+      )
+    }
+    expect(await as(reader, () => repo.countInboxBadge(ORG, reader, repo.EVERY_INBOX_TYPE))).toMatchObject({ pending: 3 })
+  })
 })

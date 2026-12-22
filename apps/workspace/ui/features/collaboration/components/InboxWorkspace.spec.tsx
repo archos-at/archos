@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { act, render, screen, waitFor, within } from '@/test-utils'
 import { AnnotationRequestError, getAnnotation } from '@/lib/annotations/client'
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { InboxItemView, InboxListFilter } from '@/lib/inbox/types'
 
@@ -12,6 +13,16 @@ vi.mock('../hooks/use-inbox', () => ({ useInboxList: vi.fn(), useInboxBadge: vi.
 vi.mock('@/lib/annotations/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/annotations/client')>()),
   getAnnotation: vi.fn(),
+}))
+vi.mock('../hooks/use-waiting-on', async (importOriginal) => ({ ...(await importOriginal<typeof import('../hooks/use-waiting-on')>()), useWaitingOn: vi.fn() }))
+vi.mock('@/lib/assignments/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/assignments/client')>()),
+  listAssignmentCandidates: vi.fn(),
+}))
+vi.mock('@/features/uploads', () => ({
+  UploadPane: ({ batchId }: { batchId: string }) => <div data-testid="upload-pane">{batchId}</div>,
+  UploadReportLines: () => null,
+  useArrivingUploads: vi.fn(),
 }))
 vi.mock('@/features/knowledge/components/page-region-thumbnail', () => ({ PageRegionThumbnail: () => null }))
 
@@ -31,7 +42,11 @@ vi.mock('next/link', () => ({
   ),
 }))
 
+import type { ArrivingUpload } from '@/adapters/api/upload-batches-client'
+import { useArrivingUploads } from '@/features/uploads'
+import { listAssignmentCandidates } from '@/lib/assignments/client'
 import { useInboxList, type UseInboxListResult } from '../hooks/use-inbox'
+import { useWaitingOn } from '../hooks/use-waiting-on'
 import type { InboxMarkClient } from '../hooks/use-mark-answer'
 import { InboxWorkspace } from './InboxWorkspace'
 
@@ -47,6 +62,8 @@ const row = (id: string, overrides: Partial<InboxItemView> = {}): InboxItemView 
   anchorId: `mark-${id}`,
   actorName: 'Anna Weber',
   actorUserId: 'u-anna',
+  askedBy: 'u-anna',
+  askedByName: 'Anna Weber',
   count: 1,
   href: `/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-${id}`,
   subject: 'Ground floor plan',
@@ -58,6 +75,7 @@ const row = (id: string, overrides: Partial<InboxItemView> = {}): InboxItemView 
   answerIn: 'row',
   createdAt: '2026-10-29T08:00:00Z',
   updatedAt: '2026-10-29T08:00:00Z',
+  matterKey: `matter-${id}`,
   ...overrides,
 })
 
@@ -79,7 +97,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     loadMore: vi.fn(),
     markRead: vi.fn(async () => {}),
     markUnread: vi.fn(async () => {}),
-    archiveNews: vi.fn(async () => '2026-11-24T10:00:00.000Z'),
+    archiveMany: vi.fn(async () => '2026-11-24T10:00:00.000Z'),
     snooze: vi.fn(async () => true),
     unsnooze: vi.fn(async () => true),
     unarchiveAll: vi.fn(async () => true),
@@ -91,7 +109,6 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
 
 const older = row('older', { updatedAt: '2026-10-27T08:00:00Z' })
 const newer = row('newer', { updatedAt: '2026-10-28T08:00:00Z' })
-const late = row('late', { variant: 'overdue', dueOn: '2026-10-15', updatedAt: '2026-10-20T08:00:00Z' })
 const news = row('news', { type: 'conversation.activity', resourceType: 'conversation', resourceId: 'c1', actionable: false, answerIn: null, anchorId: null })
 const seen = row('seen', { type: 'conversation.activity', resourceType: 'conversation', resourceId: 'c2', actionable: false, answerIn: null, anchorId: null, read: true, state: 'read' })
 
@@ -101,6 +118,9 @@ const serve = (filter: InboxListFilter, items: InboxItemView[], overrides: Parti
 const ids = (): (string | null)[] => screen.getAllByTestId('inbox-entry').map((entry) => entry.getAttribute('data-item-id'))
 const current = (): string | null | undefined =>
   screen.getAllByTestId('inbox-entry').find((entry) => entry.getAttribute('aria-current') === 'true')?.getAttribute('data-item-id')
+
+const newsIds = (): (string | null)[] => screen.queryAllByTestId('inbox-news-entry').map((entry) => entry.getAttribute('data-item-id'))
+const arriving: ArrivingUpload = { id: 'batch-1', scope: 'project', projectId: 'p1', projectName: 'Linzer Strasse housing', createdAt: '2026-10-29T08:00:00Z', sending: false, expected: 46, read: 31, failed: 2, held: 0 }
 
 const annotation = (documentId: string, id: string): AnnotationView =>
   ({ id, documentId, number: 4, page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null, status: 'open', onCurrentRevision: true, revisionNumber: 1, body: `Body of ${id}`, mentions: [], replies: [] }) as unknown as AnnotationView
@@ -127,35 +147,39 @@ beforeEach(() => {
   lists = {}
   router.replace.mockImplementation(() => {})
   vi.mocked(useInboxList).mockImplementation((_enabled, filter) => lists[filter] ?? hook([]))
+  vi.mocked(useArrivingUploads).mockReturnValue([])
+  vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: false, remind: vi.fn() })
   vi.mocked(getAnnotation).mockImplementation(async (documentId, id) => annotation(documentId, id))
 })
 afterEach(() => vi.clearAllMocks())
 
 describe('InboxWorkspace', () => {
-  test('has the four places as tabs, and opens on what waits on the reader', () => {
-    serve('requests', [older])
+  test('opens with who waits, longest first, each with what they asked; the agent is one of them', () => {
+    serve('requests', [
+      row('young', { askedBy: 'u-lukas', askedByName: 'Lukas Berger', createdAt: '2026-10-29T08:00:00Z' }),
+      row('old', { createdAt: '2026-10-20T08:00:00Z' }),
+      row('agent', { type: 'agent.asks_you', askedBy: null, askedByName: null, createdAt: '2026-10-25T08:00:00Z' }),
+    ])
     render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-tab-waiting')).toHaveTextContent('To do')
-    expect(screen.getByTestId('inbox-tab-news')).toHaveTextContent('Updates')
-    expect(screen.getByTestId('inbox-tab-later')).toHaveTextContent('Later')
-    expect(screen.getByTestId('inbox-tab-done')).toHaveTextContent('Done')
-    expect(useInboxList).toHaveBeenCalledWith(true, 'requests')
+    expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Three are waiting for you')
+    expect(screen.getAllByTestId('inbox-asker').map((asker) => within(asker).getByRole('heading').textContent)).toEqual(['Anna Weber', PRODUCT_NAME, 'Lukas Berger'])
+    expect(ids()).toEqual(['old', 'agent', 'young'])
   })
 
-  test('shows the newest entry beside the list before anything is picked, and leaves it unread', async () => {
-    const list = serve('requests', [older, newer])
+  test('two questions of one person are one who waits', () => {
+    serve('requests', [older, newer])
+    render(<InboxWorkspace />)
+    expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Anna Weber is waiting for you')
+    expect(screen.getAllByTestId('inbox-asker')).toHaveLength(1)
+  })
+
+  test('opens the first request beside the list before anything is picked, and leaves it unread', async () => {
+    const list = serve('requests', [newer, older])
     render(<InboxWorkspace />)
     expect(screen.getAllByTestId('inbox-entry')[0]).toHaveAttribute('aria-current', 'true')
-    expect(await within(screen.getByTestId('inbox-opened')).findByText('Body of mark-newer')).toBeInTheDocument()
-    expect(getAnnotation).toHaveBeenCalledWith('doc-eg', 'mark-newer')
+    expect(await within(screen.getByTestId('inbox-pane')).findByText('Body of mark-newer')).toBeInTheDocument()
     expect(list.markRead).not.toHaveBeenCalled()
     expect(router.replace).not.toHaveBeenCalled()
-  })
-
-  test('keeps overdue entries on top, and the newest first below them', () => {
-    serve('requests', [older, late, newer])
-    render(<InboxWorkspace />)
-    expect(ids()).toEqual(['late', 'newer', 'older'])
   })
 
   test('picking an entry puts it in the URL and marks an unread one read', async () => {
@@ -166,42 +190,76 @@ describe('InboxWorkspace', () => {
     expect(list.markRead).toHaveBeenCalledWith(['newer'])
   })
 
-  test('leaves an entry the reader has read as it is, and opens the one the URL names beside the list', async () => {
-    page.search = 'tab=news&item=seen'
-    const list = serve('news', [seen])
-    render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-entry')).toHaveAttribute('aria-current', 'true')
-    expect(within(screen.getByTestId('inbox-opened')).getByTestId('inbox-opened-go')).toHaveAttribute('href', seen.href)
-    await userEvent.click(screen.getByTestId('inbox-entry'))
-    expect(list.markRead).not.toHaveBeenCalled()
-  })
-
-  test('says how much waits and how much news is unread, and what is on its way out no longer counts', async () => {
-    page.search = 'tab=news'
-    serve('news', [{ ...news, updatedAt: '2026-10-30T08:00:00Z' }, seen], { counts: { requests: 6, news: 2, unread: 1, later: 0 } })
-    render(<InboxWorkspace />)
-    expect(ids()).toEqual(['news', 'seen'])
-    expect(screen.getByTestId('inbox-tab-count-news')).toHaveTextContent('1 unread')
-    expect(screen.getByTestId('inbox-tab-count-waiting')).toHaveTextContent('6')
-    await userEvent.click(screen.getByTestId('inbox-opened-done'))
-    expect(ids()).toHaveLength(1)
-    expect(screen.queryByTestId('inbox-tab-count-news')).toBeNull()
-  })
-
-  test('finishes all the updates with one press and can take it back; what is to do has no such press', async () => {
+  test('tells what came in below those who wait: uploads being read with how far they are, then the news', async () => {
+    vi.mocked(useArrivingUploads).mockReturnValue([arriving])
     serve('requests', [newer])
-    const { unmount } = render(<InboxWorkspace />)
-    expect(screen.queryByTestId('inbox-news-finish')).toBeNull()
-    unmount()
+    serve('news', [news])
+    render(<InboxWorkspace />)
+    expect(screen.getByTestId('inbox-came-in')).toHaveTextContent('46 files are being read, 1 update')
+    expect(screen.getByTestId('inbox-arriving')).toHaveTextContent('33 of 46')
+    expect(screen.getByTestId('inbox-arriving')).toHaveTextContent('2 not readable')
+    expect(newsIds()).toEqual(['news'])
+    await userEvent.click(screen.getByTestId('inbox-arriving-entry'))
+    expect(router.replace).toHaveBeenCalledWith('/app/inbox?item=batch-1', { scroll: false })
+  })
 
-    page.search = 'tab=news'
+  test('an upload the address names stands in the pane with its report', () => {
+    page.search = 'item=batch-1'
+    vi.mocked(useArrivingUploads).mockReturnValue([arriving])
+    serve('requests', [newer])
+    render(<InboxWorkspace />)
+    expect(screen.getByTestId('upload-pane')).toHaveTextContent('batch-1')
+    expect(screen.queryByTestId('inbox-opened-entry')).toBeNull()
+    expect(current()).toBeUndefined()
+  })
+
+  test('says that nobody waits, and opens the newest thing that came in instead', () => {
+    serve('requests', [])
+    serve('news', [news])
+    render(<InboxWorkspace />)
+    expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Nobody is waiting for you')
+    expect(screen.getByTestId('inbox-nobody-waits')).toBeInTheDocument()
+    expect(screen.getByTestId('inbox-news-entry')).toHaveAttribute('aria-current', 'true')
+  })
+
+  test('with nothing at all the pane says so', () => {
+    serve('requests', [])
+    render(<InboxWorkspace />)
+    expect(screen.getByTestId('inbox-pane')).toHaveTextContent('All seen. What comes in next opens here.')
+  })
+
+  test('puts away the news it showed with one press and can take it back', async () => {
+    serve('requests', [newer])
     const list = serve('news', [news, seen])
     render(<InboxWorkspace />)
     await userEvent.click(screen.getByTestId('inbox-news-finish'))
-    expect(list.archiveNews).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('All updates done.', expect.anything()))
+    expect(list.archiveMany).toHaveBeenCalledTimes(1)
+    expect([...vi.mocked(list.archiveMany).mock.calls[0]![0]].sort()).toEqual(['news', 'seen'])
+    await waitFor(() => expect(toast).toHaveBeenCalled())
     pressUndo()
     expect(list.unarchiveAll).toHaveBeenCalledWith('2026-11-24T10:00:00.000Z')
+  })
+
+  test('the one who asked is told the day: putting it off says so before the day is picked', async () => {
+    page.search = 'item=newer'
+    serve('requests', [newer])
+    render(<InboxWorkspace viewerId="u-me" />)
+    expect(screen.getByTestId('inbox-opened-later')).toHaveTextContent('Say by when')
+    await userEvent.click(screen.getByTestId('inbox-opened-later'))
+    expect(await screen.findByTestId('inbox-later-menu')).toHaveTextContent('Anna Weber sees the day you pick.')
+  })
+
+  test('passes an assignment on to a colleague, and it leaves the reader’s inbox', async () => {
+    vi.mocked(listAssignmentCandidates).mockResolvedValue([{ userId: 'u-me', name: 'Me' }, { userId: 'u-jakob', name: 'Jakob Huber' }] as never)
+    const marks = markClient()
+    const list = serve('requests', [newer, older])
+    render(<InboxWorkspace viewerId="u-me" markClient={marks} />)
+    await userEvent.click(await screen.findByTestId('inbox-pass-on'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Jakob Huber' }))
+    expect(screen.queryByRole('menuitem', { name: 'Me' })).toBeNull()
+    expect(marks.update).toHaveBeenCalledWith('doc-eg', 'mark-newer', { assigneeUserId: 'u-jakob' })
+    await waitFor(() => expect(ids()).toEqual(['older']))
+    expect(list.refresh).toHaveBeenCalled()
   })
 
   describe('where one pane fits', () => {
@@ -227,7 +285,7 @@ describe('InboxWorkspace', () => {
       expect(router.push).toHaveBeenCalledWith('/app/inbox?item=older', { scroll: false })
       view.rerender(<InboxWorkspace />)
       expect(screen.getByTestId('inbox-opened-entry')).toBeInTheDocument()
-      const back = screen.getByTestId('inbox-back-to-list')
+      const back = screen.getByTestId('inbox-pane-back')
       expect(back).toHaveFocus()
 
       await userEvent.click(back)
@@ -249,12 +307,12 @@ describe('InboxWorkspace', () => {
     })
   })
 
-  test('changing the tab goes to that tab and lets go of the opened entry', async () => {
+  test('opening a shelf goes to it and lets go of the opened entry', async () => {
     page.search = 'item=newer'
     serve('requests', [newer])
     render(<InboxWorkspace />)
-    await userEvent.click(screen.getByTestId('inbox-tab-done'))
-    expect(router.replace).toHaveBeenCalledWith('/app/inbox?tab=done', { scroll: false })
+    await userEvent.click(screen.getByTestId('inbox-shelf-done'))
+    expect(router.push).toHaveBeenCalledWith('/app/inbox?tab=done', { scroll: false })
   })
 
   test('a kept link to the archive opens what is done, in the order it was finished', () => {
@@ -278,17 +336,6 @@ describe('InboxWorkspace', () => {
     expect(list.unsnooze).toHaveBeenCalledWith('newer')
   })
 
-  test('an entry is finished from its row without being opened, and a request put away says it is still open', async () => {
-    page.search = 'item=newer'
-    const chat = row('chat', { type: 'mention.requested', resourceType: 'conversation', resourceId: 'c9', anchorId: null, answerIn: null, updatedAt: '2026-10-01T08:00:00Z' })
-    serve('requests', [newer, chat])
-    render(<InboxWorkspace />)
-    await userEvent.click(screen.getAllByTestId('inbox-entry-done')[1]!)
-    expect(ids()).toEqual(['newer'])
-    expect(router.replace).not.toHaveBeenCalled()
-    expect(toast).toHaveBeenCalledWith('Done.', expect.objectContaining({ description: 'The request itself stays open until it is answered.' }))
-  })
-
   test('an annotation someone else closed first is put away instead of failing', async () => {
     const marks = markClient()
     vi.mocked(marks.update).mockRejectedValue(new AnnotationRequestError(409, 'CONFLICT', 'changed'))
@@ -297,20 +344,6 @@ describe('InboxWorkspace', () => {
     await userEvent.click(await screen.findByTestId('inbox-opened-done'))
     view.unmount()
     await waitFor(() => expect(list.archive).toHaveBeenCalledWith('x'))
-  })
-
-  test('an empty tab says so across the whole width, with no opened pane beside it', () => {
-    serve('requests', [], { counts: { requests: 0, news: 0, unread: 0, later: 0 } })
-    render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-entries')).toHaveTextContent('Nothing to do')
-    expect(screen.queryByTestId('inbox-opened')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('inbox-show-news')).not.toBeInTheDocument()
-  })
-
-  test('leads on to the unread updates when nothing is to do', () => {
-    serve('requests', [], { counts: { requests: 0, news: 2, unread: 2, later: 0 } })
-    render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-show-news')).toHaveTextContent('Show 2 updates')
   })
 
   test('J steps to the next entry, U marks the opened one unread again, E finishes it', async () => {

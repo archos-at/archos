@@ -42,6 +42,8 @@ export interface InboxItemView {
   uploadReport?: UploadReport | null
   matterKey?: string
   remindedOn?: string | null
+  askedBy?: string | null
+  askedByName?: string | null
   answerIn: InboxAnswerPlace | null
   pilotiWakes?: boolean
   createdAt: string
@@ -59,7 +61,7 @@ export interface WaitingOnView {
   projectName: string | null
   dueOn: string | null
   since: string
-  people: { userId: string; name: string | null }[]
+  people: { userId: string; name: string | null; promisedFor?: string | null }[]
   external: boolean
   remindedOn: string | null
   canRemind: boolean
@@ -81,7 +83,7 @@ export const isListedByKey = (filter: InboxListFilter): boolean => listsWaiting(
 
 export const isDone = (filter: InboxListFilter): boolean => filter === 'done' || filter === 'archived'
 
-/** What the bell shows: how much waits, and how much of the news is unread. Nothing is in both. */
+/** What the bell shows: how many wait for the person, and how much of the news is unread. */
 export interface InboxBadgeCounts {
   pending: number
   unread: number
