@@ -38,7 +38,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   warnIfSessionIsDiscarded(request, response)
   if (isScriptFetch(request) && isAuthorizeRedirect(response.headers.get('location'))) return signedOutAnswer()
   const signedInCookie = signedInCookieFor(request, response)
-  const answer = rerouteIncompleteSignIn(request, response)
+  const answer = lapsedSessionAtTheRoot(request, response) ?? rerouteIncompleteSignIn(request, response)
   if (signedInCookie) answer.headers.append('set-cookie', signedInCookie)
   return answer
 }
@@ -155,8 +155,10 @@ function rerouteIncompleteSignIn(request: NextRequest, response: Response): Resp
   if (isPrefetch(request)) return response
 
   const returnPathname = returnPathnameFor(request)
-  const query = returnPathname ? `?returnPathname=${encodeURIComponent(returnPathname)}` : ''
+  return toSignIn(request, response, returnPathname ? `?returnPathname=${encodeURIComponent(returnPathname)}` : '')
+}
 
+function toSignIn(request: NextRequest, response: Response, query = ''): Response {
   const rerouted = new NextResponse(null, {
     status: request.method === 'GET' || request.method === 'HEAD' ? 307 : 303,
     headers: { location: `${publicOrigin(request)}${SIGN_IN_PATH}${query}` },
@@ -176,6 +178,13 @@ function clearsSession(response: Response): boolean {
     cleared = true
   }
   return cleared
+}
+
+/** An app installed before its start address was /app opens `/`, which shows a signed-out visitor the website. */
+function lapsedSessionAtTheRoot(request: NextRequest, response: Response): Response | null {
+  if (request.nextUrl.pathname !== '/' || isPrefetch(request)) return null
+  if (sessionCookies(request).length === 0 || !clearsSession(response)) return null
+  return toSignIn(request, response)
 }
 
 function signedInCookieFor(request: NextRequest, response: Response): string | null {
