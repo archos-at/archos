@@ -9600,6 +9600,10 @@
     "de": "Wenn Sie eine Datei hochladen, die in einen anderen Ordner gehört, schlägt Piloti diesen Ordner mit einem kleinen Chip auf der Datei vor. Über eine Leiste oberhalb des Ordners können Sie mehrere Dateien gemeinsam in einen Ordner verschieben. Es wird nichts verschoben, bevor Sie bestätigen. Der Vorschlag zeigt zuerst an, wohin die Dateien verschoben werden und warum."
   },
   {
+    "en": "When you upload a file whose name differs from an existing one only by its date, such as the minutes of the next meeting, ARCHOS no longer ticks it as a new revision. It still offers it, and you decide.",
+    "de": "Wenn Sie eine Datei hochladen, deren Name sich von einer bestehenden Datei nur durch das Datum unterscheidet, etwa das Protokoll der nächsten Sitzung, kennzeichnet ARCHOS sie nicht mehr automatisch als neue Revision. ARCHOS bietet sie weiterhin an, und Sie entscheiden."
+  },
+  {
     "en": "When you upload a new revision of a file, the document now says that Piloti still answers from the previous revision until the new one has been read, and keeps saying so if reading it fails. Before, it claimed the new revision answered as soon as it was uploaded.",
     "de": "Wenn Sie eine neue Revision einer Datei hochladen, weist das Dokument jetzt darauf hin, dass Piloti weiterhin auf Grundlage der vorherigen Revision antwortet, bis die neue eingelesen wurde, und zeigt diesen Hinweis auch an, wenn das Einlesen fehlschlägt. Zuvor hieß es, Piloti antworte direkt nach dem Upload bereits auf Grundlage der neuen Revision."
   },
