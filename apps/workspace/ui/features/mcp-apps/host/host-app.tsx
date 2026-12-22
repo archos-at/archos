@@ -80,10 +80,9 @@ function HostedView({ name, View, fullscreen = false }: ViewDefinition) {
   useEffect(() => {
     if (error) console.error('[mcp-app] could not connect to the host', error)
   }, [error])
-  if (!app && !error) return null
   return (
     <HostFrame name={name} hostContext={hostContext}>
-      <PressesProvider value={pressesIn(result)}>{app ? <View app={app} input={input} result={result} hostContext={hostContext} /> : <Unreadable />}</PressesProvider>
+      <PressesProvider value={pressesIn(result)}>{app ? <View app={app} input={input} result={result} hostContext={hostContext} /> : error ? <Unreadable /> : <Waiting />}</PressesProvider>
     </HostFrame>
   )
 }

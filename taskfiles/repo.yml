@@ -22,7 +22,7 @@ tasks:
         fi
       - |
         agent-browser doctor || {
-          chromium=$(node scripts/chromium.mjs) &&
+          chromium=$(node scripts/browser/chromium.mjs) &&
             echo "agents:browser: agent-browser found no Chrome that starts. Playwright's does: export AGENT_BROWSER_EXECUTABLE_PATH=$chromium"
         } || true
 
@@ -98,7 +98,7 @@ tasks:
   generate:
     desc: 'Rewrite every file generated from code (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists'
     cmds:
-      - 'APM_VERSION={{.APM_VERSION}} {{.PY}} scripts/generate.py {{.CLI_ARGS}}'
+      - 'APM_VERSION={{.APM_VERSION}} {{.PY}} scripts/generate/all.py {{.CLI_ARGS}}'
 
   baselines:tighten:
     desc: Lower every shrink-only ratchet baseline to the tree, so a gain cannot be spent again

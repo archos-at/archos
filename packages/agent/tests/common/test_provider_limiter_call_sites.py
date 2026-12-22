@@ -56,7 +56,7 @@ MODEL_TRAFFIC = re.compile(
 RAW_HTTPX_HOMES = {
     "evals/oib-retrieval/src/oib_retrieval/record_vector.py": "records a cassette by hand, never inside a turn",
     "packages/agent/src/agent/common/openrouter.py": "the seam builds the clients that take the slot",
-    "scripts/release_notes_translate.py": "sends the release notes from a release script",
+    "scripts/release_notes/translate.py": "sends the release notes from a release script",
 }
 
 

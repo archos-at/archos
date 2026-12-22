@@ -13,7 +13,7 @@ def _load_generator():
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
     spec = importlib.util.spec_from_file_location(
-        "scripts.generate_vocabularies", REPO_ROOT / "scripts" / "generate_vocabularies.py"
+        "scripts.generate.vocabularies", REPO_ROOT / "scripts" / "generate" / "vocabularies.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -28,7 +28,7 @@ def test_the_committed_modules_are_what_the_generator_writes() -> None:
     ):
         assert path.read_text(encoding="utf-8") == rendered, (
             f"{path.relative_to(REPO_ROOT)} is out of sync with its Python sources. "
-            "Run `uv run python scripts/generate_vocabularies.py` and commit the result."
+            "Run `uv run python scripts/generate/vocabularies.py` and commit the result."
         )
 
 
@@ -55,7 +55,7 @@ def test_a_change_to_any_source_module_regenerates_the_modules() -> None:
     config = yaml.safe_load((REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
     hook = next(hook for repo in config["repos"] for hook in repo["hooks"] if hook["id"] == "vocabularies")
     files = re.compile(hook["files"])
-    generator = ast.parse((REPO_ROOT / "scripts" / "generate_vocabularies.py").read_text(encoding="utf-8"))
+    generator = ast.parse((REPO_ROOT / "scripts" / "generate" / "vocabularies.py").read_text(encoding="utf-8"))
     _load_generator()
     sources = {
         node.module

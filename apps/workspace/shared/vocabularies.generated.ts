@@ -1,4 +1,4 @@
-// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate_vocabularies.py`
+// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate/vocabularies.py`
 
 /** The kinds a person may delegate: `TaskKind` in `packages/agent/src/agent/cards/workspace_cards.py`. */
 export const DELEGATABLE_TASK_KINDS = ["compliance_check", "submission_check", "document", "revision"] as const
