@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { openModelText } from './open-model-help'
 import { MAX_MODEL_CHANGE_CHARS, MAX_WORKSPACE_PROPOSALS, MODEL_CHANGES_HEADER, type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
 
@@ -38,6 +39,7 @@ function render(): string {
     ...facts,
     proposals: [{ id: '{id}', kind: 'operation', status: 'proposed', summary: '{summary}' }],
   }).split('\n')
+  const proposed = withOne.findIndex((line) => line.includes('{summary}'))
   const withModel = renderWorkspaceBlock({ ...facts, openModels: [{ name: '{model}', linked: true, selected: 0 }] }).split('\n')
   const at = withModel.findIndex((line) => line.includes('{model}'))
   const fixture = {
@@ -45,8 +47,8 @@ function render(): string {
       'Written by bff/turn-context/workspace-block.fixture.spec.ts from office.json; served by ' +
       'evals/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     workspace,
-    proposalsHeader: withOne.at(-2),
-    proposalLine: withOne.at(-1),
+    proposalsHeader: withOne[proposed - 1],
+    proposalLine: withOne[proposed],
     openModelLine: withModel[at],
     oneCallChangesIt: withModel[at + 1],
     modelChangesHeader: MODEL_CHANGES_HEADER,
@@ -58,7 +60,7 @@ function render(): string {
       modelChanges: many(MAX_WORKSPACE_PROPOSALS).map((fact) => fact.repeat(MAX_MODEL_CHANGE_CHARS)),
     }).length,
   }
-  return `${JSON.stringify(fixture, null, 1)}\n`
+  return `${JSON.stringify(fixture, null, 1).replaceAll(PRODUCT_NAME, '{productName}')}\n`
 }
 
 const many = (count: number): string[] => Array.from({ length: count }, (_, at) => `${at} ${'x'.repeat(60)}`)

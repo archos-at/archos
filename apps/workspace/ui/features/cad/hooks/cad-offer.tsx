@@ -7,19 +7,13 @@ import { patchUserPreferences } from '@/lib/user-preferences/client'
 import { useThisComputer } from './use-this-computer'
 
 const OfferedContext = createContext(false)
-const AvailableContext = createContext(false)
 
 /** Ended on this page before the server has said so: the person said no, or a computer is connected. */
 export const useOfferStore = create<{ ended: boolean }>()(() => ({ ended: false }))
 
-export const CadOfferProvider = ({ offered, available = false, children }: { offered: boolean; available?: boolean; children: ReactNode }): JSX.Element => (
-  <AvailableContext.Provider value={available}>
-    <OfferedContext.Provider value={offered}>{children}</OfferedContext.Provider>
-  </AvailableContext.Provider>
+export const CadOfferProvider = ({ offered, children }: { offered: boolean; children: ReactNode }): JSX.Element => (
+  <OfferedContext.Provider value={offered}>{children}</OfferedContext.Provider>
 )
-
-/** The office has it, so its page is worth a way in, whatever this person said to the offer. */
-export const useCadAvailable = (): boolean => useContext(AvailableContext)
 
 /** Only where it helps: not to a connected person, not inside the program, not on a phone or tablet. */
 export function useCadOffered(): boolean {

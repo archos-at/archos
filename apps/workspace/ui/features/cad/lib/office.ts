@@ -1,3 +1,4 @@
+import { CAD_PAGE_PATH } from '@/components/shell/landing'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 
 /** The office the page is signed in to, and what the person may do there. */
@@ -10,7 +11,7 @@ export interface CadOffice {
 
 export const NO_OFFICE: CadOffice = { name: null, organizations: [], canCreateProjects: false, managesOffice: false }
 
-export const DOORWAY_PATH = '/app/cad'
+export const DOORWAY_PATH = CAD_PAGE_PATH
 /** The same page with the file in front, for a person who is connected already. */
 export const INSTALLATION_PATH = `${DOORWAY_PATH}?install=1`
 export const DEVICES_PATH = '/app/profile#cad-connection'

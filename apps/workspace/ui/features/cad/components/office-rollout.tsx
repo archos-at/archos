@@ -33,7 +33,7 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
       <div className="flex flex-wrap gap-2">
         {installers.map(({ system }) => (
           <Button key={system} asChild variant="secondary" size="sm" data-attr="cad-rollout-file">
-            <a href={fileAddress(system)} download onClick={() => setTaken((before) => [...before, system])}>
+            <a href={fileAddress(system)} download onClick={() => setTaken((before) => [...before, system])} data-attr="cad-rollout-file">
               {taken.includes(system) ? <Check aria-hidden /> : <Download aria-hidden />}
               {t('install.office.file', { system: t(`install.system.${system}`) })}
             </a>

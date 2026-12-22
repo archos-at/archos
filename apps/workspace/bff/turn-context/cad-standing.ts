@@ -1,6 +1,7 @@
+import { PRODUCT_NAME } from '@/lib/brand'
 import type { CadStanding } from '@/lib/cad/turn-standing'
 
-const PRODUCT = 'you inside Archicad'
+const PRODUCT = `${PRODUCT_NAME} in Archicad`
 const SYSTEM_WORDS = { windows: 'Windows', macos: 'Mac' } as const
 const SETUP = '[/app/cad](/app/cad)'
 const CONNECTIONS = '[/app/profile#cad-connection](/app/profile#cad-connection)'
@@ -26,7 +27,7 @@ function computersLine(computers: NonNullable<CadStanding['computers']>): string
 }
 
 const REMOVING =
-  `- removing it: disconnect the computer at ${CONNECTIONS}; uninstall it with Archicad closed, on Windows under Settings, Apps, the entry with your name "… for Archicad", ` +
+  `- removing it: disconnect the computer at ${CONNECTIONS}; uninstall it with Archicad closed, on Windows under Settings, Apps, "${PRODUCT_NAME} for Archicad", ` +
   'on a Mac with `sudo "/Library/Application Support/WorkspacePanel/uninstall.sh"`. Models stay as they are'
 
 const NEVER_BY_ITSELF = '- it never changes a model by itself: every change is shown first and waits for the asker to press yes'

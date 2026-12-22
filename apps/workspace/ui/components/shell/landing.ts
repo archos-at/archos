@@ -3,6 +3,7 @@ import { projectIdFromPathname } from './org-sections'
 
 export const PROJECT_OVERVIEW_PATH = '/app/projects'
 export const NEW_PROJECT_PATH = `${PROJECT_OVERVIEW_PATH}?new=1`
+export const CAD_PAGE_PATH = '/app/cad'
 
 export function isOverviewPath(pathname: string | null | undefined): boolean {
   return !!pathname && pathname.replace(/\/+$/, '') === PROJECT_OVERVIEW_PATH

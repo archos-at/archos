@@ -10,7 +10,7 @@ import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
-import { CadOfferProvider } from '@/features/cad'
+import { CadWayIn } from './cad-way-in'
 import { useLayoutStore } from '@/features/layout/store'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
@@ -359,7 +359,7 @@ describe('CommandPalette: the workspace search', () => {
   })
 
   it('puts the page about the CAD program first, before a file and a chat of that name, and opens with Enter', async () => {
-    render(<CadOfferProvider offered={false} available>{palette()}</CadOfferProvider>)
+    render(<CadWayIn open>{palette()}</CadWayIn>)
     await userEvent.type(field(), 'Archicad')
     await screen.findByTestId('palette-group-document')
     expect(optionNames()[0]).toMatch(/ in Archicad$/)

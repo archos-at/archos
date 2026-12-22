@@ -94,7 +94,7 @@ function Choices({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {installers.map((installer) => (
           <Button key={installer.system} asChild size="lg" variant={installers.length === 1 ? 'default' : 'secondary'} className="max-w-full" data-attr="cad-installer-download">
-            <a href={fileAddress(installer.system)} download onClick={() => onTake(installer)}>
+            <a href={fileAddress(installer.system)} download onClick={() => onTake(installer)} data-attr="cad-installer-download">
               <Download aria-hidden />
               {t('install.action', { system: t(`install.system.${installer.system}`) })}
             </a>

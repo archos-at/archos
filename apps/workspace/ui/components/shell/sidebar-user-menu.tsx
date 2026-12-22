@@ -35,7 +35,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { DOORWAY_PATH, useCadAvailable } from '@/features/cad'
 import { useLayoutStore } from '@/features/layout/store'
 import { useStartProductTour } from '@/features/onboarding/components/product-tour'
 import {
@@ -51,6 +50,8 @@ import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
+import { useCadWayIn } from './cad-way-in'
+import { CAD_PAGE_PATH } from './landing'
 import { OrganizationSwitcherMenu } from './organization-switcher'
 
 export interface SidebarUser {
@@ -112,7 +113,7 @@ export function SidebarUserMenu({
   const openFeedbackThreads = useOpenFeedbackThreads()
   const feedbackUpdatedCount = useFeedbackUpdatedCount()
   const feedbackAvailable = useFeedbackAvailable()
-  const cadAvailable = useCadAvailable()
+  const cadWayIn = useCadWayIn()
   const tCad = useTranslations(cadCopy)
   const tFeedback = useTranslations(feedbackCopy)
 
@@ -213,9 +214,9 @@ export function SidebarUserMenu({
             {t('userMenu.memory')}
           </Link>
         </DropdownMenuItem>
-        {cadAvailable && (
+        {cadWayIn && (
           <DropdownMenuItem asChild className="gap-2">
-            <Link href={DOORWAY_PATH} data-attr="user-menu-cad">
+            <Link href={CAD_PAGE_PATH} data-attr="user-menu-cad">
               <Laptop className="size-4 text-muted-foreground" aria-hidden />
               {tCad('setup.title')}
             </Link>
