@@ -155,7 +155,7 @@ describe('the exported file', () => {
   const issue = { number: 7, body: 'Fluchtweg im 2. OG kürzen.', assigneeName: 'Bernd Huber', dueOn: '2027-01-15' } as ProjectIssueView
   const page = (marks: ProjectMarkView[], issues: ProjectIssueView[], nextCursor: string | null = null) => ({ marks, issues, nextCursor })
   const exported = async () => {
-    const file = await exportProjectProtocol(session, 'p1', { format: 'md', status: 'open' })
+    const file = await exportProjectProtocol(session, 'p1', { format: 'md', status: 'open', order: 'document' })
     return new TextDecoder().decode(file.bytes)
   }
 
