@@ -209,6 +209,11 @@ describe('a page the open app fetches after the session has ended', () => {
     expect(response?.headers.get('cache-control')).toBe('no-store')
   })
 
+  test('says the words on which AuthKit reloads a tab the person comes back to', async () => {
+    const response = await throughProxy(fetched('/app/projects', 'empty'), authkitRedirect())
+    expect(await response?.text()).toBe('Failed to fetch')
+  })
+
   test('still leads to the sign-in when the browser itself opens the address', async () => {
     const response = await throughProxy(fetched('/app/projects', 'document'), authkitRedirect())
 

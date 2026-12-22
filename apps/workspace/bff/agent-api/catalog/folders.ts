@@ -423,7 +423,8 @@ export const foldersOperations = [
     description:
       "The project's open items: the live annotations across every document the person may see, a " +
       'page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), ' +
-      '`due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`).',
+      '`due` (overdue, soon) and `order`; follow `nextCursor` (pass it as `cursor`). ' +
+      'The first page also carries `issues`: the open points handed over from an answer, on no document.',
     method: 'GET',
     path: '/api/projects/[id]/annotations',
     params: projectParams,

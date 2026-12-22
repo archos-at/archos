@@ -37,6 +37,8 @@ import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answ
 import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
 import { answerDocumentOf } from '@/shared/cards/answer-places'
 import type { AnswerCard } from '@/shared/cards/schemas'
+import { answerPoint } from '@/lib/annotations/answer-point'
+import { HandOverDialog, type HandedOver } from './HandOverDialog'
 import { useAnswerAsAnnotation } from '../hooks/use-answer-as-annotation'
 
 export interface AnswerActionsProps {
@@ -68,6 +70,8 @@ const wordButton = cn(
   'hover:bg-hover hover:text-foreground',
   FOCUS_RING
 )
+
+const NO_MARKERS: ReadonlySet<number> = new Set()
 
 const noopSubscribe = (): (() => void) => () => {}
 
@@ -181,6 +185,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   const canExport = Boolean(conversationId && messageId)
   const answerDocumentId = useMemo(() => answerDocumentOf(cards), [cards])
   const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId })
+  const [handing, setHanding] = useState<HandedOver | null>(null)
   const asAnnotationLabel =
     asAnnotation.setAs === null ? t('answerActions.asAnnotation') : t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs })
   const showPlainCopy = !withSources
@@ -306,6 +311,23 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>
         </Tooltip>
       )}
+      {!asAnnotation.offered && projectId && conversationId && messageId && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              data-attr="answer-hand-over"
+              data-testid="answer-hand-over"
+              type="button"
+              onClick={() => setHanding({ projectId, conversationId, messageId, text: answerPoint(content, cards, NO_MARKERS) })}
+              className={wordButton}
+            >
+              {t('answerActions.asOpenPoint')}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-56">{t('answerActions.asOpenPointHint')}</TooltipContent>
+        </Tooltip>
+      )}
+      {handing && <HandOverDialog from={handing} onClose={() => setHanding(null)} />}
       {canExport && (
         <Tooltip>
           <TooltipTrigger asChild>

@@ -166,6 +166,34 @@ const MARK_COLUMNS = [
   column('replies', 'replies', (row) => recordsIn(row.replies).length || null),
 ]
 
+const projectIssues: Chosen = (body) =>
+  Array.isArray(body.marks)
+    ? {
+        noun: 'issues',
+        total: totalOf(body),
+        rows: [...recordsIn(body.issues).map((issue) => ({ ...issue, documentName: 'none, from an answer: issue-get view project-one' })), ...recordsIn(body.marks)],
+        columns: MARK_COLUMNS,
+        more: moreFollow(body),
+      }
+    : null
+
+const projectIssue: Chosen = (body) => {
+  if (!isRecord(body.issue)) return null
+  const answer = at(body.answer, 'content')
+  const conversationId = at(body.chat, 'conversationId')
+  return {
+    noun: 'issue',
+    rows: [body.issue],
+    columns: MARK_COLUMNS,
+    facts: [
+      body.canChange === true ? 'The person may change it.' : 'The person may only read it.',
+      typeof conversationId === 'string' ? `The answer stands in conversation ${conversationId}.` : 'The person may not open the conversation the answer stands in.',
+    ],
+    notes: body.answerWithheld === true ? ['The answer cites a file the person may not open, so it is withheld.'] : [],
+    sections: typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : [],
+  }
+}
+
 const RELEASE_COLUMNS = [column('week'), column('area'), column('kind', 'section'), column('text')]
 
 const ENGLISH = 'en'
@@ -418,6 +446,8 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'base-knowledge-list': list('entries', 'base knowledge entries', BASE_KNOWLEDGE_COLUMNS),
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS),
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
-  'project-annotation-list': list('marks', 'issues', MARK_COLUMNS),
+  'project-annotation-list': projectIssues,
+  'project-issue-get': projectIssue,
+  'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
 }
