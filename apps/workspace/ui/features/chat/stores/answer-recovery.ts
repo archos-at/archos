@@ -5,6 +5,7 @@ import { mapServerMessagesToChatMessages } from '../lib/server-message-mapper'
 import { updateConversationInList } from '../lib/conversation-updates'
 import { getConversationsClient } from '../lib/conversations-client-access'
 import { runningTurnIn } from '../lib/turn-selectors'
+import { promptAnsweredBy } from '@/lib/turns/reply-turn'
 
 const TURN_SILENCE_MS = 70_000
 const AWAIT_ANSWER_POLL_MS = 4_000
@@ -83,8 +84,9 @@ export const createAnswerRecoverySlice: StateCreator<
 
       const localIds = new Set(target.messages.map((m) => m.id))
 
-      const userIdx = mapped.findIndex((m) => m.id === afterUserMessageId)
-      const searchSpace = userIdx >= 0 ? mapped.slice(userIdx + 1) : mapped
+      const asked =
+        mapped.find((m) => m.id === afterUserMessageId) ?? promptAnsweredBy(mapped, conversationId, afterUserMessageId)
+      const searchSpace = asked ? mapped.slice(mapped.indexOf(asked) + 1) : mapped
       const answers = searchSpace.filter((m) => m.role === 'assistant')
       const recovered = answers.find((m) => !localIds.has(m.id))
       if (!recovered) return answers.length > 0 ? 'superseded' : 'nothing'

@@ -108,6 +108,12 @@ describe('headerWarning', () => {
     expect(headerWarning('done', null, { failed: 0, open: 2 })).toEqual({ kind: 'open', count: 2 })
   })
 
+  it('keeps a contradiction and a failed file beside a model change, and leaves out the calls', () => {
+    expect(headerWarning('done', null, calls, true)).toBeNull()
+    expect(headerWarning('flagged', sinking, calls, true)).toEqual({ kind: 'contradicted', count: 2 })
+    expect(headerWarning('done', null, { ...calls, files: 1 }, true)).toEqual({ kind: 'files', count: 1 })
+  })
+
   it('carries the finding on an answer that asked back', () => {
     expect(headerWarning('askedBack', sinking, calls)).toEqual({ kind: 'contradicted', count: 2 })
   })

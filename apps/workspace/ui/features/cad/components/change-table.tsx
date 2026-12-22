@@ -9,8 +9,9 @@ import {
   type JSX,
   type KeyboardEvent,
 } from 'react'
-import { ArrowRight, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { ROW_HAIRLINE_LINE } from '@/components/ui/row-hairline'
 import { useLocale, useTranslations } from '@/i18n'
@@ -19,16 +20,19 @@ import type { CadChangeRow } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
+import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
+import { tickedOf } from '../lib/change-decision'
 import {
-  groupChanges,
+  saysNothing,
   tableLines,
+  typeOfGroup,
   visibleLines,
   type ChangeAction,
   type ChangeGroup,
   type TableLine,
 } from '../lib/change-table'
-import { ShownNote } from './shown-note'
+import { Tick } from './change-tick'
 
 const ROW_PX = 48
 const GROUP_PX = 40
@@ -49,14 +53,42 @@ const heightOf = (line: TableLine): number => (line.kind === 'group' ? GROUP_PX 
 export interface ChangeTableProps {
   projectId: string
   changeId: string
-  changes: readonly CadChangeRow[]
+  groups: readonly ChangeGroup[]
+  selection?: ChangeSelection
 }
 
-export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps): JSX.Element {
+export function ChangeRows({ count, ...table }: ChangeTableProps & { count: number }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  return (
+    <Collapsible className="group/rows flex min-w-0 flex-col">
+      <CollapsibleTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:text-foreground -ml-2 self-start px-2"
+          data-attr="cad-change-values-toggle"
+        >
+          <ChevronRight
+            className="duration-quick transition-transform ease-out group-data-[state=open]/rows:rotate-90 motion-reduce:transition-none"
+            aria-hidden
+          />
+          {t(table.selection ? 'table.choose' : 'table.each', { count, shown: formatCount(count, locale) })}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-2">
+        <ChangeTable {...table} />
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+function ChangeTable({ projectId, changeId, groups, selection }: ChangeTableProps): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const words = useElementWords()
-  const lines = useMemo(() => tableLines(groupChanges(changes)), [changes])
+  const lines = useMemo(() => tableLines(groups), [groups])
   const heights = useMemo(() => lines.map(heightOf), [lines])
   const folds = lines.length > FOLD_ABOVE
   const [unfolded, setUnfolded] = useState(false)
@@ -64,7 +96,8 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
   const [cursor, setCursor] = useState<number | null>(null)
   const region = useRef<HTMLDivElement>(null)
   const wantsFocus = useRef(false)
-  const { show, toggle } = useShowElement(projectId)
+  const { show, toggle, peek, endPeek } = useShowElement(projectId)
+  useEffect(() => endPeek, [endPeek])
   const shownKey = useShownStore((state) => state.key)
 
   const shownLines = folds && !unfolded ? lines.slice(0, FOLDED_LINES) : lines
@@ -124,7 +157,11 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
   return (
     <div className="-mx-2 flex min-w-0 flex-col" data-testid="cad-change-table">
       <div
-        className={cn(COLUMNS, 'text-meta text-muted-foreground border-b px-2 pb-1.5')}
+        className={cn(
+          COLUMNS,
+          'text-meta text-muted-foreground mx-2 border-b pb-1.5',
+          selection && 'pl-7'
+        )}
         aria-hidden
       >
         <span>{t('table.element')}</span>
@@ -136,6 +173,7 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
         role="list"
         aria-label={t('table.label')}
         onKeyDown={onKeyDown}
+        onPointerLeave={endPeek}
         onScroll={scrolls ? (event) => setScrollTop(event.currentTarget.scrollTop) : undefined}
         className={cn('relative', scrolls && 'max-h-96 overflow-y-auto overscroll-contain')}
       >
@@ -148,7 +186,13 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
               transform: `translateY(${range.offsets[index]}px)`,
             }
             return line.kind === 'group' ? (
-              <GroupLine key={line.key} group={line.group} words={words} style={style} />
+              <GroupLine
+                key={line.key}
+                group={line.group}
+                words={words}
+                style={style}
+                selection={selection}
+              />
             ) : (
               <RowLine
                 key={line.key}
@@ -159,6 +203,10 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
                 style={style}
                 focusable={index === stop}
                 shown={keyOf(line) === shownKey}
+                selection={selection}
+                onRest={() => {
+                  if (line.row.guid) peek({ key: keyOf(line), guids: [line.row.guid] })
+                }}
                 onPress={() => {
                   setCursor(index)
                   if (line.row.guid) toggle({ key: keyOf(line), guids: [line.row.guid] })
@@ -186,11 +234,6 @@ export function ChangeTable({ projectId, changeId, changes }: ChangeTableProps):
         </Button>
       )}
       {active?.kind === 'row' && <WholeValue row={active.row} words={words} />}
-      <ShownNote
-        projectId={projectId}
-        owns={(key) => key.startsWith(`${changeId}:`)}
-        className="px-2"
-      />
     </div>
   )
 }
@@ -199,34 +242,39 @@ function GroupLine({
   group,
   words,
   style,
+  selection,
 }: {
   group: ChangeGroup
   words: ElementWords
   style: React.CSSProperties
+  selection?: ChangeSelection
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const Icon = ACTION_ICON[group.action]
   const removes = group.action === 'delete'
   const verb = t(`table.${group.action === 'set' ? 'modify' : group.action}`)
+  const name = group.field ? words.field(group.field) : verb
   return (
     <div
       role="presentation"
       style={style}
       className="absolute inset-x-0 top-0 flex items-end gap-1.5 px-2 pb-1.5"
     >
+      {selection && (
+        <Tick
+          rows={group.rows}
+          selection={selection}
+          label={t('table.takeAll', { name })}
+          className="mr-1.5 mb-0.5"
+        />
+      )}
       <Icon
         className={cn('mb-0.5 size-3.5 shrink-0', removes ? 'text-error' : 'text-muted-foreground')}
         aria-hidden
       />
-      <span className="text-name text-foreground truncate">{group.field ?? verb}</span>
-      {group.shared && group.field && (
-        <span className="text-meta text-muted-foreground flex min-w-0 items-center gap-1 pb-0.5">
-          <ArrowRight className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{words.pair(null, group.shared.value).after}</span>
-        </span>
-      )}
-      <span className="text-meta text-muted-foreground ml-auto pb-0.5 pl-2 tabular-nums">
-        {group.rows.length}
+      <span className="text-name text-foreground truncate">{name}</span>
+      <span className="text-meta text-muted-foreground ml-auto shrink-0 pb-0.5 pl-2 tabular-nums">
+        {words.count(typeOfGroup(group), group.rows.length)}
       </span>
     </div>
   )
@@ -240,6 +288,8 @@ function RowLine({
   style,
   focusable,
   shown,
+  selection,
+  onRest,
   onPress,
 }: {
   line: Extract<TableLine, { kind: 'row' }>
@@ -249,11 +299,14 @@ function RowLine({
   style: React.CSSProperties
   focusable: boolean
   shown: boolean
+  selection?: ChangeSelection
+  onRest: () => void
   onPress: () => void
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { row } = line
   const name = row.elementId ?? t('table.noId')
+  const out = selection !== undefined && tickedOf([row], selection.without) === 'none'
   const values = sidesOf(row, words, { gone: t('table.gone'), fresh: t('table.fresh') })
   const cells = (
     <>
@@ -267,7 +320,7 @@ function RowLine({
           {name}
         </span>
         <span className="text-meta text-muted-foreground block truncate">
-          {words.place(row.type, row.story)}
+          {words.place(typeOfGroup(line.group) && row.story !== null ? null : row.type, row.story)}
         </span>
       </span>
       <span className="text-muted-foreground truncate text-[0.8125rem] leading-5 tabular-nums">
@@ -291,7 +344,25 @@ function RowLine({
       style={style}
       className="absolute inset-x-0 top-0"
     >
-      <div className={cn(ROW_HAIRLINE_LINE, 'h-full [--row-end:0.5rem] [--row-text:0.5rem]')}>
+      <div
+        className={cn(
+          ROW_HAIRLINE_LINE,
+          'flex h-full items-center [--row-end:0.5rem] [--row-text:0.5rem]'
+        )}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') onRest()
+        }}
+      >
+        {selection && (
+          <span className="flex w-7 shrink-0 justify-start pl-2">
+            <Tick
+              rows={[row]}
+              selection={selection}
+              label={t('table.take', { name })}
+              tabIndex={focusable ? 0 : -1}
+            />
+          </span>
+        )}
         {row.guid ? (
           <button
             type="button"
@@ -303,15 +374,16 @@ function RowLine({
             onClick={onPress}
             className={cn(
               COLUMNS,
-              'rounded-control hover:bg-hover h-full w-full items-center px-2 text-left',
+              'rounded-control hover:bg-hover h-full min-w-0 flex-1 items-center px-2 text-left',
               FOCUS_RING_INSET,
+              out && 'opacity-50',
               shown && 'bg-selected hover:bg-selected'
             )}
           >
             {cells}
           </button>
         ) : (
-          <div data-line={index} className={cn(COLUMNS, 'h-full items-center px-2')}>
+          <div data-line={index} className={cn(COLUMNS, 'h-full min-w-0 flex-1 items-center px-2')}>
             {cells}
           </div>
         )}
@@ -325,6 +397,8 @@ function sidesOf(
   words: ElementWords,
   fixed: { gone: string; fresh: string }
 ): { before: string; after: string } {
+  if (row.action !== 'delete' && row.action !== 'create' && saysNothing(row))
+    return { before: '', after: '' }
   const pair = words.pair(row.before, row.after)
   if (row.action === 'delete')
     return {

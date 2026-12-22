@@ -17,7 +17,7 @@ export const cadPlanSchema = z.object({
       z.object({
         guid: z.string().max(36).nullable(),
         type: z.string().max(100),
-        points: z.array(z.tuple([metres, metres])).min(1).max(MAX_POINTS),
+        points: z.array(z.tuple([metres, metres]).readonly()).min(1).max(MAX_POINTS).readonly(),
         closed: z.boolean(),
         role: z.enum(['changed', 'odd', 'context', 'demolished', 'new']),
         name: z.string().max(300).nullish(),

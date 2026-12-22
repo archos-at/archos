@@ -1,6 +1,7 @@
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { runErrorCard, type RunErrorCard } from './run-error'
 import { mapServerMessagesToChatMessages } from './server-message-mapper'
+import { questionIdOfTurn } from './turn-selectors'
 import { useChatStore } from '../store'
 import type { ChatMessage } from '../types'
 
@@ -36,8 +37,10 @@ const storedAnswerOf = async (view: TurnView): Promise<ChatMessage | null | unde
   }
 }
 
-const isNewestQuestion = (view: TurnView): boolean =>
-  ownerOf(view)?.messages.findLast((message) => message.messageType === 'user')?.id === view.turnId
+const isNewestQuestion = (view: TurnView): boolean => {
+  const owner = ownerOf(view)
+  return owner?.messages.findLast((message) => message.messageType === 'user')?.id === questionIdOfTurn(owner, view.turnId)
+}
 
 const awaitLostTurn = (view: TurnView, partial?: ChatMessage): void => {
   store().dropTurn(view.turnId)

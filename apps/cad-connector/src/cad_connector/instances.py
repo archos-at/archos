@@ -7,7 +7,11 @@ from hashlib import sha256
 from uuid import uuid4
 
 from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort
+from cad_connector.attribute_names import SETTABLE, AttributeList, read_attributes, with_attributes
+from cad_connector.composite_builds import CompositeBuild
 from cad_connector.property_catalogue import PropertyCatalogue, read_catalogue
+from cad_connector.seen_previews import SeenPreviews
+from cad_connector.story_elements import StoryElements
 from cad_connector.wire import SELECTION_GUIDS, CallFailed, InstanceReport, Problem, Selection
 
 FIRST_VERSION, LAST_VERSION = 25, 30
@@ -70,6 +74,10 @@ class Instance:
     selection: tuple[int, tuple[str, ...]] | None = None
     stories_cache: Cached[tuple[Story, ...]] | None = None
     catalogue_cache: Cached[PropertyCatalogue] | None = None
+    attribute_caches: dict[str, Cached[AttributeList]] = field(default_factory=dict)
+    story_caches: dict[int, Cached[StoryElements]] = field(default_factory=dict)
+    build_caches: dict[str, Cached[CompositeBuild]] = field(default_factory=dict)
+    previews: SeenPreviews = field(default_factory=SeenPreviews)
     catalogue_reading: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property
@@ -100,9 +108,27 @@ class Instance:
         async with self.catalogue_reading:
             cached = self.catalogue_cache
             if cached is None or cached.read_at <= newer_than or not cached.is_fresh(cached.revision):
-                cached = Cached(await read_catalogue(self.archicad), self.revision)
+                found = await read_catalogue(self.archicad)
+                cached = Cached(with_attributes(found, await self._settable_attributes()), self.revision)
                 self.catalogue_cache = cached
             return cached.value
+
+    async def attributes(self, kind: str, renewed: bool = False) -> AttributeList:
+        cached = self.attribute_caches.get(kind)
+        if renewed or cached is None or not cached.is_fresh(cached.revision):
+            cached = Cached(await read_attributes(self.archicad, kind), self.revision)
+            self.attribute_caches[kind] = cached
+        return cached.value
+
+    async def _settable_attributes(self) -> dict[str, AttributeList]:
+        found = {}
+        for kind, _ in SETTABLE.values():
+            try:
+                found[kind] = await self.attributes(kind)
+            except CallFailed as error:
+                if error.code not in ("refused", "archicad"):
+                    raise
+        return found
 
     async def read_selection(self) -> tuple[int, tuple[str, ...]]:
         answer = await self.archicad.call("elements_get_selected_elements", seconds=GATE_SECONDS)

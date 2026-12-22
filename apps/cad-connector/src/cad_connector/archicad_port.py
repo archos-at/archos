@@ -13,7 +13,7 @@ GATE_SECONDS = 5.0
 READ_SECONDS = 30.0
 RUNNING = "running"
 TOOL_PREFIX = re.compile(r"^Error executing tool \w+: ")
-API_ERROR = re.compile(r"^error: \{code=(?P<code>-?\w+), message='(?P<message>.*)\}'", re.DOTALL)
+API_ERROR = re.compile(r"^error: \{code=(?P<code>-?\d+|None), message='(?P<message>.*)\}'", re.DOTALL)
 UNKNOWN_COMMAND = ("2002", "4010")
 BLOCKED = "Archicad is not answering. A dialog is probably open in it: close it, then try again."
 
@@ -114,7 +114,9 @@ class ArchicadPort:
             return CallFailed("archicad", message)
         if found["code"] in UNKNOWN_COMMAND:
             return self._missing(command)
-        return ConnectionLost() if found["code"] == "None" else CallFailed("archicad", found["message"])
+        if found["code"] == "None":
+            return ConnectionLost()
+        return CallFailed("archicad", found["message"], refusal=int(found["code"]))
 
     def _missing(self, command: str) -> CallFailed:
         return CallFailed("refused", f"{command} is not available in Archicad {self.version} with its installed Tapir.")

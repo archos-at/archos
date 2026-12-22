@@ -18,7 +18,8 @@ TAPIR: dict[str, Handler] = {
     "GetArchicadLocation": lambda archicad, given: {
         "archicadLocation": f"C:\\Program Files\\GRAPHISOFT\\Archicad {archicad.version}\\Archicad.exe"
     },
-    "GetAttributesByType": drawing.attributes_by_type,
+    "GetAttributesByType": reading.attributes_by_type,
+    "GetConnectedElements": reading.connected_elements,
     "GetCurrentViewImage": viewing.view_image,
     "GetCurrentWindowDrawingScale": drawing.drawing_scale,
     "GetCurrentWindowType": viewing.current_window,
@@ -55,6 +56,7 @@ OFFICIAL: dict[str, Handler] = {
         "buildNumber": 4000 + archicad.version,
         "languageCode": "AUT",
     },
+    "API.GetCompositeAttributes": reading.composite_attributes,
     "API.GetPropertyIds": reading.property_ids,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},
 }

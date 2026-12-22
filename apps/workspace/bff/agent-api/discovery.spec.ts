@@ -268,12 +268,13 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
       path: '/api/projects',
       load: async () => ({}),
       readOnly: true,
-      preparesWrite: (answer) => ((answer as { changes: number }).changes > 0 ? { operation: 'project-member-add', input: adding } : null),
+      preparesWrite: (answer) => ((answer as { changes: number }).changes > 0 ? { operation: 'project-member-add', input: adding, summary: 'Ben sieht mit' } : null),
     }
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { changes: 2 } })
 
     const forAgent = await runRoute(ctx(turn), preview, {})
     expect(recordsIn(forAgent)?.proposal).toMatchObject({ id: 'prop_1', operation: 'project-member-add', input: { params: adding.params } })
+    expect(proposeOperation).toHaveBeenCalledWith(expect.objectContaining({ summary: 'Ben sieht mit' }))
     expect(forAgent.content.map((part) => (part as { text: string }).text).join(' ')).toContain('Waits for the person')
 
     vi.mocked(proposeOperation).mockClear()
@@ -281,6 +282,22 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { changes: 0 } })
     await runRoute(ctx(turn), preview, {})
     expect(proposeOperation).not.toHaveBeenCalled()
+  })
+
+  it('files a proposal under the operation’s own name, which its card is drawn by, whatever name it was called as', async () => {
+    const op: AgentOperation = {
+      name: 'project-member-add',
+      domain: 'projects',
+      summary: 'Add a member',
+      description: 'Adds a member',
+      method: 'POST',
+      path: '/api/projects/[id]/members',
+      params: z.object({ id: z.string() }),
+      load: async () => ({}),
+      personDecides: true,
+    }
+    const asked = await runRoute(ctx(turn), op, { params: { id: 'p1' } }, { calledAs: 'project-change act: member-add' })
+    expect(recordsIn(asked)?.proposal).toMatchObject({ operation: 'project-member-add' })
   })
 
   it('turns a direct write the route refuses as another’s work (403 not-agent-own) into a proposal the person decides, for the in-product agent only', async () => {

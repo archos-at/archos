@@ -1,0 +1,226 @@
+'use client'
+
+import type { JSX } from 'react'
+import { AlertTriangle, Undo2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { FactLine } from '@/components/ui/fact-line'
+import { StackedLabel } from '@/components/ui/stacked-label'
+import { useModifierLabel } from '@/components/shell/shortcut-keys'
+import { useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { formatCount } from '@/lib/format'
+import { useElementWords } from '../hooks/use-element-words'
+import { useTakeBack } from '../hooks/use-take-back'
+import type { CadChangeRow } from '@/lib/cad/wire'
+import {
+  decisionOf,
+  replacesFormula,
+  type ChangeOnCard,
+  type Conflict,
+} from '../lib/change-decision'
+import { summarize } from '../lib/change-table'
+
+const NAMED_CONFLICTS = 4
+
+/** What needs a look after the change, and the way back. */
+export function AppliedReport({
+  change,
+  onChanged,
+}: {
+  change: ChangeOnCard
+  onChanged?: () => void | Promise<void>
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const { alsoChanged, revertible, revertedBy } = decisionOf(change)
+  const unverified = change.outcome?.unverified ?? 0
+  const also = summarize(alsoChanged).elements
+  if (revertedBy) return null
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {unverified > 0 && (
+        <FactLine icon={AlertTriangle} tone="warning">
+          {t('change.unverified', { count: unverified })}
+        </FactLine>
+      )}
+      {also > 0 && (
+        <FactLine icon={AlertTriangle} tone="warning" testId="cad-also-changed">
+          {t('change.alsoChanged', { count: also, shown: formatCount(also, locale) })}
+        </FactLine>
+      )}
+      <OutdatedZones change={change} />
+      {revertible && onChanged ? (
+        <TakeBackButton change={change} onChanged={onChanged} />
+      ) : (
+        <UndoStep known={Boolean(change.outcome?.undoName)} />
+      )}
+    </div>
+  )
+}
+
+/** What a person should know before pressing the button. */
+export function BeforeApplying({
+  change,
+  rows,
+}: {
+  change: ChangeOnCard
+  rows: readonly CadChangeRow[]
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { rehearsed } = decisionOf(change)
+  const formulas = rows.filter(replacesFormula).length
+  return (
+    <div className="flex flex-col gap-1.5 empty:hidden">
+      {formulas > 0 && (
+        <FactLine icon={AlertTriangle} tone="warning" testId="cad-replaces-formula">
+          {t('change.replacesFormula', { count: formulas })}
+        </FactLine>
+      )}
+      <OutdatedZones change={change} />
+      {!rehearsed && (
+        <p className="text-meta text-muted-foreground">{t('change.notRehearsed')}</p>
+      )}
+    </div>
+  )
+}
+
+function OutdatedZones({ change }: { change: ChangeOnCard }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { outdatedZones } = decisionOf(change)
+  return outdatedZones > 0 ? (
+    <FactLine icon={AlertTriangle} tone="warning" testId="cad-outdated-zones">
+      {t('change.outdatedZones', { count: outdatedZones })}
+    </FactLine>
+  ) : null
+}
+
+export function Measured({ change }: { change: ChangeOnCard }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const verified = change.outcome?.verified ?? 0
+  const total = verified + (change.outcome?.unverified ?? 0)
+  const { leftOutByPerson } = decisionOf(change)
+  return (
+    <p className="text-sm tabular-nums">
+      {t('change.verified', {
+        verified: formatCount(verified, locale),
+        total: formatCount(total, locale),
+      })}
+      {leftOutByPerson.length > 0 &&
+        ` ${t('change.takenOut', { count: leftOutByPerson.length })}`}
+    </p>
+  )
+}
+
+function UndoStep({ known }: { known: boolean }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const modifier = useModifierLabel()
+  const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
+  return known ? <FactLine icon={Undo2}>{t('change.undo', { keys })}</FactLine> : null
+}
+
+function TakeBackButton({
+  change,
+  onChanged,
+}: {
+  change: ChangeOnCard
+  onChanged: () => void | Promise<void>
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { working, problem, refused, run } = useTakeBack(change, onChanged)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        aria-disabled={working || undefined}
+        aria-busy={working || undefined}
+        className="aria-disabled:cursor-default"
+        onClick={() => void run()}
+        data-attr="cad-change-take-back"
+      >
+        <StackedLabel
+          busy={working}
+          idle={t('change.takeBack')}
+          working={t('change.takingBack')}
+        />
+      </Button>
+      <div role="status" className="flex flex-col gap-1 empty:hidden">
+        {refused && (
+          <>
+            <p className="text-sm">{t('change.notTakenBack')}</p>
+            <ConflictNames conflicts={decisionOf(refused).conflicts} />
+          </>
+        )}
+        {problem && (
+          <p className="text-sm">
+            {t(problem === 'drift' ? 'change.notTakenBack' : `problems.${problem}`)}
+          </p>
+        )}
+        {(refused || problem === 'drift') && (
+          <UndoStep known={Boolean(change.outcome?.undoName)} />
+        )}
+      </div>
+    </>
+  )
+}
+
+/** Which elements somebody changed meanwhile, by name. */
+export function ConflictNames({
+  conflicts,
+}: {
+  conflicts: readonly Conflict[]
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const names = [
+    ...new Set(
+      conflicts.map(
+        ({ elementId, type }) => elementId ?? (type ? words.place(type, null) : t('table.noId'))
+      )
+    ),
+  ]
+  if (names.length === 0) return null
+  const more = names.length - NAMED_CONFLICTS
+  return (
+    <FactLine icon={AlertTriangle} tone="warning" testId="cad-conflict-names">
+      {t('change.conflicts', { names: names.slice(0, NAMED_CONFLICTS).join(', ') })}
+      {more > 0 && ` ${t('change.moreConflicts', { count: more })}`}
+    </FactLine>
+  )
+}
+
+export function ConflictList({
+  conflicts,
+}: {
+  conflicts: readonly Conflict[]
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  if (conflicts.length === 0) return null
+  const more = conflicts.length - NAMED_CONFLICTS
+  return (
+    <ul className="flex flex-col gap-1 text-sm" data-testid="cad-conflicts">
+      {conflicts.slice(0, NAMED_CONFLICTS).map((conflict, index) => {
+        const { before: seen, after: now } = words.pair(conflict.seen, conflict.now)
+        const name =
+          conflict.elementId ?? (conflict.type ? words.place(conflict.type, null) : t('table.noId'))
+        return (
+          <li key={index} className="[overflow-wrap:anywhere]">
+            <span className="font-medium">{name}</span>
+            {conflict.field && seen !== now && (
+              <span className="text-muted-foreground">
+                {': '}
+                {t('change.conflict', { field: words.field(conflict.field), seen, now })}
+              </span>
+            )}
+          </li>
+        )
+      })}
+      {more > 0 && (
+        <li className="text-muted-foreground">{t('change.moreConflicts', { count: more })}</li>
+      )}
+    </ul>
+  )
+}

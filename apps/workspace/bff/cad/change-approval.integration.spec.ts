@@ -2,7 +2,7 @@
  * @vitest-environment node
  *
  * What becomes of a change to the open model between its preview and the person's decision, against a
- * REAL Postgres (migration 0359), through the route the card's button takes:
+ * REAL Postgres (migration 0360), through the route the card's button takes:
  *
  *   scripts/rls-test-db.sh --only bff/cad/change-approval.integration.spec.ts
  *

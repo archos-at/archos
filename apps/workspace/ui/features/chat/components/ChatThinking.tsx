@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type ReactNode, memo, useId, useMemo, useRef, useState, useTransition } from 'react'
+import { type FC, type ReactNode, memo, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
@@ -86,6 +86,7 @@ export interface ChatThinkingProps {
   answerId?: string
   escalationReason?: string
   retrievalLedger?: RetrievalLedger
+  besideModelChange?: boolean
   answering?: boolean
   since?: ElapsedSince
   answerDurationMs?: number
@@ -97,6 +98,7 @@ const JOIN = '\u00A0· '
 const PHASE_NOTE_MIN_GAP_MS = 3000
 const ACTIVITY_MIN_HOLD_MS = 1200
 const CLOCK_FROM_SECONDS = 15
+const NARROW_PANEL_PX = 480
 
 type SettleVariant = 'panel' | 'single' | 'no-research'
 
@@ -138,6 +140,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   answerId,
   escalationReason,
   retrievalLedger,
+  besideModelChange = false,
   answering = false,
   since,
   answerDurationMs,
@@ -152,6 +155,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const [open, setOpen] = useState(defaultOpen)
   useMorph(panelRef, open, '[data-derivation-trigger]')
+  const wasThinking = useRef(isThinking)
+  useEffect(() => {
+    const settled = wasThinking.current && !isThinking
+    wasThinking.current = isThinking
+    const width = panelRef.current?.clientWidth ?? 0
+    if (settled && width > 0 && width < NARROW_PANEL_PX) setOpen(false)
+  }, [isThinking])
   const [opening, startOpening] = useTransition()
   const handleOpenChange = (next: boolean) => {
     if (next && !isThinking) startOpening(() => setOpen(next))
@@ -265,10 +275,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     : countParts
       ? `summary:${countParts.before}#${countParts.after}`
       : `summary:${label}`
-  const pill = headerWarning(status, worst, {
-    ...overview,
-    files: works.filter((work) => work.file && work.outcome === 'failed').length,
-  })
+  const filesFailed = works.filter((work) => work.file && work.outcome === 'failed').length
+  const pill = headerWarning(status, worst, { ...overview, files: filesFailed }, besideModelChange)
   const warning = pill && {
     ...pill,
     text: t(`thinking.derivationWarning.${pill.kind}`, { count: pill.count }),
@@ -337,6 +345,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !showTechnicalSteps
   ) {
     const call = overview.single
+    if (call.action.proposed) return null
     const parts = workParts(t, call.action)
     const card = sourceCards[0]
     const cited = card && isCited(card) ? citationNumbers(card) : []

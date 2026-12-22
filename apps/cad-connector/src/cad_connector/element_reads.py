@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from cad_connector.attribute_names import AttributeList, AttributeProperty
 from cad_connector.instances import Instance, Story
 from cad_connector.property_catalogue import Property
 from cad_connector.wire import CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput
@@ -130,6 +131,8 @@ def _criteria_sets(where: Sequence[Condition], properties: dict[str, Property]) 
 
 
 def _alternatives(condition: Condition, prop: Property) -> list[list[dict]]:
+    if not prop.guid:
+        raise CallFailed("invalid", f"{prop.key} can be a column, not a condition. Read it and compare the rows.")
     blank_text = [_criterion(prop, "equals", "")] if not prop.is_numeric and not prop.options else []
     if condition.operator == "empty":
         states = [_criterion(prop, "isNotAvailable"), _criterion(prop, "isUserUndefined"), *blank_text]
@@ -190,22 +193,67 @@ async def read_rows(instance: Instance, guids: Sequence[str]) -> tuple[ElementRo
     return page.rows
 
 
+async def elements_of(instance: Instance, types: Sequence[str]) -> tuple[ElementRow, ...]:
+    asked = {"databases": FLOOR_PLAN, "filter": {"types": list(types)}, "limit": TABLE_ROWS}
+    rows: list[ElementRow] = []
+    while True:
+        page = await _table(instance, {**asked, "offset": len(rows)})
+        rows.extend(page.rows)
+        if not page.rows or len(rows) >= page.total:
+            return tuple(rows)
+
+
+async def rows_of_story(instance: Instance, story: int, kinds: Sequence[str]) -> tuple[ElementRow, ...]:
+    chosen = {"types": list(kinds), "floorIndices": [story]}
+    return (await _table(instance, {"databases": FLOOR_PLAN, "filter": chosen, "limit": TABLE_ROWS})).rows
+
+
 async def with_values(
     instance: Instance, rows: Sequence[ElementRow], columns: Sequence[Property]
 ) -> tuple[ElementRow, ...]:
     if not rows or not columns:
         return tuple(rows)
-    asked = {
-        "elements": as_elements(one.guid for one in rows),
-        "properties": [{"propertyId": {"guid": one.guid}} for one in columns],
-    }
-    answer = await instance.archicad.everything(
-        "properties_get_typed_property_values_of_elements", asked, "propertyValuesForElements"
-    )
+    typed = [one for one in columns if one.guid]
+    found: list[dict] = [{} for _ in rows]
+    if typed:
+        asked = {
+            "elements": as_elements(one.guid for one in rows),
+            "properties": [{"propertyId": {"guid": one.guid}} for one in typed],
+        }
+        answer = await instance.archicad.everything(
+            "properties_get_typed_property_values_of_elements", asked, "propertyValuesForElements"
+        )
+        found = [_shown(typed, one) for one in answer["propertyValuesForElements"]]
+    detailed = await _attribute_names(instance, rows, [one for one in columns if isinstance(one, AttributeProperty)])
     return tuple(
-        row.model_copy(update={"values": _shown(columns, found)})
-        for row, found in zip(rows, answer["propertyValuesForElements"], strict=True)
+        row.model_copy(update={"values": {one.key: (names | values)[one.key] for one in columns}})
+        for row, values, names in zip(rows, found, detailed, strict=True)
     )
+
+
+async def _attribute_names(
+    instance: Instance, rows: Sequence[ElementRow], columns: Sequence[AttributeProperty]
+) -> list[dict]:
+    """The names of attributes for which this Archicad has no property, from the details of the elements."""
+    wanted = [one for one in columns if not one.guid]
+    if not wanted:
+        return [{} for _ in rows]
+    asked = {"elements": as_elements(one.guid for one in rows), "fields": ["layerIndex", "details"]}
+    answer = await instance.archicad.everything("elements_get_details_of_elements", asked, "detailsOfElements")
+    lists = {one.key: await instance.attributes(one.attribute) for one in wanted}
+    return [
+        {one.key: _attribute_name(lists[one.key], one.path, detail) for one in wanted}
+        for detail in answer["detailsOfElements"]
+    ]
+
+
+def _attribute_name(known: AttributeList, path: str, detail: dict) -> str | None:
+    details = detail.get("details")
+    reference = detail.get(path, details.get(path) if isinstance(details, dict) else None)
+    if isinstance(reference, dict):
+        reference = str(reference.get("guid")).upper()
+    found = known.find(reference)
+    return found.name if found else None
 
 
 def _shown(columns: Sequence[Property], found: dict) -> dict:

@@ -2,6 +2,7 @@ from collections.abc import Sequence
 
 from cad_connector.element_reads import as_elements, guids_by_ifc_id, read_rows
 from cad_connector.instances import Instance
+from cad_connector.story_plans import read_plan, unless_it_fails
 from cad_connector.wire import CallFailed, ShowGroup, ShowInput
 
 DIMMED = [200, 200, 200, 60]
@@ -21,7 +22,12 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
         missing.extend(refused)
     if wanted.zoom and shown:
         await _zoom(instance, list(colors))
-    return {"shown": shown, "notFound": missing}
+    plan = await unless_it_fails("the floor plan", _plan_of(instance, list(colors))) if colors else None
+    return {"shown": shown, "notFound": missing} | ({"plan": plan} if plan else {})
+
+
+async def _plan_of(instance: Instance, guids: list[str]) -> dict | None:
+    return await read_plan(instance, {one.guid: one.story for one in await read_rows(instance, guids)}, {}, (), False)
 
 
 async def _colored_elements(instance: Instance, groups: Sequence[ShowGroup]) -> tuple[dict[str, list[int]], list[str]]:

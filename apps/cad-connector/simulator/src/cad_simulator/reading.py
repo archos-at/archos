@@ -3,8 +3,18 @@ from collections.abc import Callable, Iterable
 
 from cad_simulator import properties
 from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError
-from cad_simulator.building import LAYERS, STORIES, Element
-from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property, named_guid
+from cad_simulator.building import (
+    ATTRIBUTES,
+    COMPOSITE_SKINS,
+    COMPOSITE_THICKNESS,
+    COMPOSITES,
+    CORE_MATERIAL,
+    LAYERS,
+    STORIES,
+    Element,
+    attribute_guid,
+)
+from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property
 
 BY_GUID = {one.guid: one for one in PROPERTIES}
 STORY_NAMES = {one.index: one.name for one in STORIES}
@@ -128,7 +138,7 @@ def model_summary(archicad: Archicad, given: dict) -> dict:
             {"floorIndex": index, "storyName": STORY_NAMES[index], "count": count} for index, count in stories.items()
         ],
         "byLayer": [
-            {"attributeId": {"guid": named_guid(f"layer/{one}")}, "name": LAYERS[one], "count": count}
+            {"attributeId": {"guid": attribute_guid("Layer", one)}, "name": LAYERS[one], "count": count}
             for one, count in layers.items()
         ],
         "byRenovationStatus": [{"renovationStatus": "New", "count": len(found)}] if found else [],
@@ -193,6 +203,65 @@ def elements_by_ifc_ids(archicad: Archicad, given: dict) -> dict:
     }
 
 
+def attributes_by_type(archicad: Archicad, given: dict) -> dict:
+    kind = given["attributeType"]
+    return {
+        "attributes": [
+            {
+                "attributeId": {"guid": attribute_guid(kind, index)},
+                "index": index,
+                "name": name,
+                "folderPath": [],
+                "modificationTime": 1746691197,
+            }
+            for index, name in ATTRIBUTES.get(kind, {}).items()
+        ]
+    }
+
+
+def composite_attributes(archicad: Archicad, given: dict) -> dict:
+    by_guid = {attribute_guid("Composite", index): index for index in COMPOSITES}
+    wanted = [by_guid.get(one["attributeId"]["guid"].upper()) for one in given["attributeIds"]]
+    missing = CommandError("The attribute does not exist.").as_item()
+    return {"attributes": [_composite(index) if index else missing for index in wanted]}
+
+
+def _composite(index: int) -> dict:
+    line = {"compositeLine": {"lineId": {"attributeId": {"guid": attribute_guid("Line", 1)}}, "linePenIndex": 1}}
+    skins = [
+        {
+            "compositeSkin": {
+                "buildingMaterialId": {"attributeId": {"guid": attribute_guid("BuildingMaterial", material)}},
+                "framePenIndex": 1,
+                "thickness": thickness,
+                "isCore": material == CORE_MATERIAL,
+                "isFinish": False,
+            }
+        }
+        for material, thickness in COMPOSITE_SKINS[index]
+    ]
+    return {
+        "compositeAttribute": {
+            "attributeId": {"guid": attribute_guid("Composite", index)},
+            "name": COMPOSITES[index],
+            "totalThickness": COMPOSITE_THICKNESS[index],
+            "useWith": ["Wall"],
+            "compositeSkins": skins,
+            "compositeLines": [line] * (len(skins) + 1),
+        }
+    }
+
+
+def connected_elements(archicad: Archicad, given: dict) -> dict:
+    kind = given["connectedElementType"]
+    hosted: dict[str, list[str]] = {guid: [] for guid in given_guids(given["elements"])}
+    for one in archicad.elements.values():
+        host = one.details.get("ownerElementId", {}).get("guid")
+        if one.kind == kind and host in hosted:
+            hosted[host].append(one.guid)
+    return {"connectedElements": [{"elements": element_ids(guids)} for guids in hosted.values()]}
+
+
 def stories(archicad: Archicad, given: dict) -> dict:
     return {
         "firstStory": STORIES[0].index,
@@ -227,7 +296,8 @@ def project_info(archicad: Archicad, given: dict) -> dict:
 
 
 def all_properties(archicad: Archicad, given: dict) -> dict:
-    return {"properties": [properties.describe(one) for one in PROPERTIES]}
+    wanted = {one["propertyId"]["guid"].upper() for one in given.get("properties", [])}
+    return {"properties": [properties.describe(one) for one in PROPERTIES if not wanted or one.guid in wanted]}
 
 
 def property_names(archicad: Archicad, given: dict) -> dict:

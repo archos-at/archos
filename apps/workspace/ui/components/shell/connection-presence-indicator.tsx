@@ -62,7 +62,7 @@ export function ConnectionPresenceIndicator({
           aria-label={label}
           data-presence={presence}
           className={cn(
-            'inline-flex min-h-4 rounded-control text-xs text-muted-foreground select-none',
+            'inline-flex min-h-4 min-w-0 rounded-control text-xs text-muted-foreground select-none',
             iconSlot ? 'max-w-full items-start gap-[11px]' : 'items-center gap-2',
             className,
           )}

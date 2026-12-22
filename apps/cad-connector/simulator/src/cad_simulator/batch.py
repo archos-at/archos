@@ -8,10 +8,17 @@ from cad_simulator.schema_check import input_problem, output_problem
 
 Handler = Callable[[Archicad, dict], dict]
 BATCHABLE: dict[str, Handler] = {
+    "CreateDoors": writing.create_doors,
+    "CreateHatches": writing.create_hatches,
     "CreateWalls": writing.create_walls,
+    "CreateWindows": writing.create_windows,
     "DeleteElements": writing.delete_elements,
+    "ModifySlabs": writing.modify_slabs,
     "ModifyWalls": writing.modify_walls,
+    "ModifyZones": writing.modify_zones,
     "MoveElements": writing.move_elements,
+    "RotateElements": writing.rotate_elements,
+    "SetDetailsOfElements": writing.set_details,
     "SetPropertyValuesOfElements": writing.set_property_values,
 }
 

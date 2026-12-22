@@ -296,6 +296,7 @@ export const applyProposalBodySchema = applyProposalRequestSchema
     without: z
       .array(z.guid())
       .max(5000)
+      .readonly()
       .optional()
       .describe('For a change to the open CAD model: GUIDs of previewed elements the person takes out. The rest is applied.'),
   })

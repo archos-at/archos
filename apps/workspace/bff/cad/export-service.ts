@@ -1,4 +1,5 @@
 import 'server-only'
+import { z } from 'zod'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ApiError, UnprocessableError } from '@/lib/api/errors'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
@@ -20,7 +21,7 @@ import { IFC_CONTENT_TYPE } from './connector-service'
 import { callFailure, callGone, noAnswer } from './errors'
 import { tellPerson } from './live'
 import { checkView } from './views'
-import { type CadCallPurpose, type CadCheckReport, type CadFileUse, type CadFinding, type CadWorkDone, type CadWorkView } from './wire'
+import { cadCoverage, type CadCallPurpose, type CadCheckReport, type CadCoverage, type CadFileUse, type CadFinding, type CadWorkDone, type CadWorkView } from './wire'
 
 const EXPORT_MS = 15 * 60_000
 const EXPORT_WAIT_MS = 100_000
@@ -38,7 +39,7 @@ export function ifcFileName(cadProjectName: string): string {
 const findings = (verdicts: readonly (CadFinding & { status?: unknown })[]): CadFinding[] =>
   verdicts.slice(0, FINDINGS_SHOWN).map(({ globalId, name, storeyName, reading }) => ({ globalId, name, storeyName, reading }))
 
-async function reportOn(session: AuthorizedSession, projectId: string, ifc: Uint8Array, fileName: string): Promise<CadCheckReport> {
+async function reportOn(session: AuthorizedSession, projectId: string, ifc: Uint8Array, fileName: string): Promise<Omit<CadCheckReport, 'coverage'>> {
   const { extractIfcModel, IfcExtractionError } = await import('@/lib/bim/extract')
   const buffer = ifc.buffer.slice(ifc.byteOffset, ifc.byteOffset + ifc.byteLength) as ArrayBuffer
   const model = await extractIfcModel(buffer, fileName, { elementLimit: BIM_ELEMENT_LIMIT }).catch((error: unknown) => {
@@ -80,6 +81,8 @@ async function reportOn(session: AuthorizedSession, projectId: string, ifc: Uint
   }
 }
 
+const coverageOf = (result: unknown): CadCoverage[] | null => z.object({ coverage: cadCoverage }).safeParse(result).data?.coverage ?? null
+
 const notArrived = () => callFailure({ code: 'internal', message: 'The exported model did not arrive.', changed: 'none' })
 
 async function consumeExport(session: AuthorizedSession, call: CadCall, purpose: ExportPurpose, request: Request): Promise<CadWorkDone> {
@@ -87,15 +90,16 @@ async function consumeExport(session: AuthorizedSession, call: CadCall, purpose:
   const { fileId, fileBytes } = call
   if (!fileId || !fileBytes) throw notArrived()
   const { projectId, projectKey, cadProjectName, modelRevision, fileName, folderId } = purpose
+  const coverage = coverageOf(call.result)
   if (purpose.use === 'file') {
     const file = { name: fileName, type: IFC_CONTENT_TYPE, size: fileBytes, fileId }
     const { documentId, filename } = await uploadDocument(session, { projectId, folderId, file, onConflict: 'replace' }, request)
-    return { status: 'filed', document: { documentId, filename } }
+    return { status: 'filed', document: { documentId, filename, complete: coverage && coverage.every(({ inModel, inFile }) => inFile === inModel), coverage } }
   }
   const ifc = await readBlob(session.organizationId, fileId)
   if (!ifc) throw notArrived()
   const owner = personOf(session)
-  const report = await reportOn(session, projectId, ifc, fileName)
+  const report = { ...(await reportOn(session, projectId, ifc, fileName)), coverage }
   const check = await saveCheck(owner, { projectId, projectKey, cadProjectName, modelRevision, report })
   await tellPerson(owner, { kind: 'cad.check', projectId })
   return { status: 'checked', check: { ...checkView(check, []), changedSince: false } }

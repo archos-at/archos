@@ -291,6 +291,7 @@ async function withPreparedWrite(
     next.input,
     (status) => recordOperationCalled(ctx, { operation: write.name, domain: write.domain, decision: 'propose', status, startedAt }),
     doorNameOf(write.name),
+    next.summary,
   )
   return { ...answer, content: [...answer.content, ...asked.content], _meta: { ...answer._meta, ...asked._meta } }
 }
@@ -342,13 +343,14 @@ async function proposeCall(
   input: OperationInput,
   record: (status: number) => void,
   called: string,
+  sentence?: string,
 ): Promise<CallToolResult> {
   const { principal } = ctx
   const budget = ctx.proposals ?? principal.runProposals
   try {
     const validated = validateOperationInput(op, input)
     const parsed = { ...validated, idempotencyKey: op.proposedOnceAs?.(validated) ?? validated.idempotencyKey }
-    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed }))
+    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed, ...(sentence ? { summary: sentence } : {}) }))
     const filed = await oncePerKey(op, parsed, principal.session, false, file, principal.conversationId ?? '')
     record(filed.status)
     if (!filed.ok) {
@@ -360,7 +362,7 @@ async function proposeCall(
       ? `Proposed before under this key: ${oneLine(summary)} (proposal ${proposalId}). It was not proposed again. The person may have decided it since: proposal-get tells.`
       : `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
-    return withRecords(answer, { proposal: { id: proposalId, operation: called, summary, input: { params: parsed.params, query: parsed.query, body: parsed.body } } })
+    return withRecords(answer, { proposal: { id: proposalId, operation: op.name, summary, input: { params: parsed.params, query: parsed.query, body: parsed.body } } })
   } catch (error) {
     return operationFailure(op, error, record)
   }

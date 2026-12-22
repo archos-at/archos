@@ -1,4 +1,4 @@
--- Reverse 0359. Lossy: why a change was proposed, what was left out, dismissed, replaced or taken
+-- Reverse 0360. Lossy: why a change was proposed, what was left out, dismissed, replaced or taken
 -- back goes with the columns. The changes and their outcomes stay.
 ALTER TABLE "cad_changes"
   DROP COLUMN IF EXISTS "revert_of",
@@ -14,3 +14,5 @@ ALTER TABLE "cad_changes"
   DROP COLUMN IF EXISTS "inverse_steps",
   DROP COLUMN IF EXISTS "rehearsed",
   DROP COLUMN IF EXISTS "picture";
+--> statement-breakpoint
+ALTER TABLE "cad_showings" DROP COLUMN IF EXISTS "plan";

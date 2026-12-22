@@ -7,11 +7,20 @@ import { WIRE_TURN_FILES, frameOf, wireFixtureLines } from '@/test-utils/wire-v2
 vi.mock('@/lib/conversations/repository', () => ({
   findConversationInOrg: vi.fn(),
   findMessageInConversation: vi.fn(),
+  listMessagesForConversation: vi.fn(async () => []),
   mergeMessageMetadata: vi.fn(),
 }))
 
 import { NotFoundError } from '@/lib/api/errors'
-import { findConversationInOrg, findMessageInConversation, mergeMessageMetadata } from '@/lib/conversations/repository'
+import {
+  findConversationInOrg,
+  findMessageInConversation,
+  listMessagesForConversation,
+  mergeMessageMetadata,
+  type MetadataPatch,
+} from '@/lib/conversations/repository'
+import { askAnswerMessageId } from './answer-ids'
+import { replyTurnId } from './reply-turn'
 import { foldTurnEvents } from './turn-fold'
 import { MAX_THINKING_STEPS_READ } from '@/lib/conversations/message-provenance'
 import { MAX_TURN_STEP_FRAMES, foldedTurnSteps, recordTurnSteps } from './turn-steps'
@@ -119,6 +128,9 @@ describe('foldedTurnSteps', () => {
   })
 })
 
+const patchedWith = (patch: MetadataPatch, current: Record<string, unknown> = {}) =>
+  typeof patch === 'function' ? patch(current) : patch
+
 describe('recordTurnSteps', () => {
   const QUESTION = '4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f'
   const frames = [frameOf(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }, QUESTION)]
@@ -135,8 +147,33 @@ describe('recordTurnSteps', () => {
 
     expect(findConversationInOrg).toHaveBeenCalledWith('conv_1', 'org_1')
     const [, , patch, deep] = vi.mocked(mergeMessageMetadata).mock.calls[0]!
-    expect(patch).toEqual({ provenance: { thinkingSteps: [expect.objectContaining({ id: 's1', isComplete: true })] } })
+    expect(patchedWith(patch)).toEqual({ provenance: { thinkingSteps: [expect.objectContaining({ id: 's1', isComplete: true })] } })
     expect(deep).toEqual(['provenance'])
+  })
+
+  it('adds the steps of a reply to the question the exchange began with, behind those already there', async () => {
+    const prompt = askAnswerMessageId('conv_1', QUESTION)
+    const reply = replyTurnId('conv_1', prompt, 'int-1')
+    vi.mocked(findMessageInConversation).mockResolvedValue(null)
+    vi.mocked(listMessagesForConversation).mockResolvedValue([
+      { id: QUESTION, role: 'user', metadata: {} },
+      { id: prompt, role: 'assistant', metadata: { prompt: { promptId: 'int-1' }, promptState: { response: 'Nord' } } },
+    ] as never)
+    const replied = [frameOf(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }, reply)]
+
+    await expect(recordTurnSteps('org_1', 'conv_1', reply, replied)).resolves.toEqual({ stored: 1 })
+
+    const [, messageId, patch] = vi.mocked(mergeMessageMetadata).mock.calls[0]!
+    expect(messageId).toBe(QUESTION)
+    const thinkingSteps = foldedTurnSteps('conv_1', QUESTION, frames)
+    expect(patchedWith(patch, { provenance: { thinkingSteps } })).toEqual({
+      provenance: {
+        thinkingSteps: [
+          expect.objectContaining({ id: 's1', userMessageId: QUESTION }),
+          expect.objectContaining({ id: `s1@${reply}`, userMessageId: reply }),
+        ],
+      },
+    })
   })
 
   it('writes nothing for a turn that took no step', async () => {
@@ -163,6 +200,8 @@ describe('a turn a restart cut off', () => {
 
   it('is marked on its question, also when it had taken no step yet', async () => {
     expect(await recordTurnSteps('org_1', 'c1', 't1', [], true)).toEqual({ stored: 0 })
-    expect(mergeMessageMetadata).toHaveBeenCalledWith('c1', 't1', { provenance: { interrupted: true } }, ['provenance'])
+    const [conversationId, messageId, patch, deep] = vi.mocked(mergeMessageMetadata).mock.calls[0]!
+    expect([conversationId, messageId, deep]).toEqual(['c1', 't1', ['provenance']])
+    expect(patchedWith(patch)).toEqual({ provenance: { interrupted: true } })
   })
 })

@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from cad_simulator.archicad import FLOOR_PLAN, Archicad, CommandError
 from cad_simulator.building import DRAWING_LAYER, LAYERS, PROPERTY, STORIES, Element
-from cad_simulator.properties import NOT_AVAILABLE, UNDEFINED, display_text, named_guid
+from cad_simulator.properties import NOT_AVAILABLE, UNDEFINED, display_text
 from cad_simulator.reading import details_of_elements, given_guids, property_for
 
 SUCCESS = {"success": True}
@@ -265,17 +265,6 @@ def _witness_point(archicad: Archicad, point: dict, at: Point, length: float) ->
 
 def favorites_by_type(archicad: Archicad, given: dict) -> dict:
     return {"favorites": list(FAVORITES.get(given["elementType"], {}))}
-
-
-def attributes_by_type(archicad: Archicad, given: dict) -> dict:
-    if given["attributeType"] != "Layer":
-        raise CommandError("The simulator only lists layers.")
-    return {
-        "attributes": [
-            {"attributeId": {"guid": named_guid(f"layer/{index}")}, "index": index, "name": name, "modificationTime": 1}
-            for index, name in LAYERS.items()
-        ]
-    }
 
 
 def drawing_scale(archicad: Archicad, given: dict) -> dict:
