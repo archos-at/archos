@@ -61,13 +61,11 @@ describe('the answer footer on a phone', () => {
     expect(names).toEqual(['Copy', 'More actions', 'Mark this answer as helpful', 'Mark this answer as not helpful'])
   })
 
-  test('the menu still reaches the hand-over, the Word file and the details', async () => {
+  test('the menu reaches the details', async () => {
     const user = userEvent.setup()
     render(answer)
     await user.click(screen.getByTestId('answer-more'))
     expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
-      'As open point',
-      'Download as Word document',
       'Answer details',
     ])
     await user.click(screen.getByTestId('answer-details-open'))

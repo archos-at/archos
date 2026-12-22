@@ -98,23 +98,19 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
 
   return (
     <div className="flex flex-col gap-4" data-testid="download-log">
-      <div className="text-muted-foreground flex flex-col gap-1 text-sm">
-        <p>{t('downloadLog.purpose')}</p>
-        <p>
-          {retentionDays !== null ? t('downloadLog.retention', { days: retentionDays }) : null}{' '}
-          {t('downloadLog.readRecorded')}
-        </p>
-      </div>
+      <p className="text-muted-foreground max-w-2xl text-pretty text-xs leading-5">
+        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
+      </p>
 
       <form
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
         aria-label={t('downloadLog.filters.label')}
         onSubmit={(event) => {
           event.preventDefault()
           apply()
         }}
       >
-        <Field className="lg:col-span-2">
+        <Field>
           <FieldLabel>{t('downloadLog.filters.person')}</FieldLabel>
           <Select
             value={draft.userId || ANY}
@@ -133,7 +129,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
             </SelectContent>
           </Select>
         </Field>
-        <Field className="lg:col-span-2">
+        <Field>
           <FieldLabel htmlFor="download-log-document">{t('downloadLog.filters.document')}</FieldLabel>
           <Input
             id="download-log-document"
@@ -142,6 +138,25 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
             placeholder={t('downloadLog.filters.documentPlaceholder')}
             onChange={(event) => setDraft({ ...draft, document: event.target.value })}
           />
+        </Field>
+        <Field>
+          <FieldLabel>{t('downloadLog.filters.kind')}</FieldLabel>
+          <Select
+            value={draft.kind || ANY}
+            onValueChange={(value) => setDraft({ ...draft, kind: value === ANY ? '' : value })}
+          >
+            <SelectTrigger className="w-full" aria-label={t('downloadLog.filters.kind')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY}>{t('downloadLog.filters.allKinds')}</SelectItem>
+              {DOWNLOAD_LOG_KINDS.map((kind) => (
+                <SelectItem key={kind} value={kind}>
+                  {t(`downloadLog.kinds.${kind}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
         <Field>
           <FieldLabel htmlFor="download-log-from">{t('downloadLog.filters.from')}</FieldLabel>
@@ -163,26 +178,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
             onChange={(event) => setDraft({ ...draft, to: event.target.value })}
           />
         </Field>
-        <Field className="lg:col-span-2">
-          <FieldLabel>{t('downloadLog.filters.kind')}</FieldLabel>
-          <Select
-            value={draft.kind || ANY}
-            onValueChange={(value) => setDraft({ ...draft, kind: value === ANY ? '' : value })}
-          >
-            <SelectTrigger className="w-full" aria-label={t('downloadLog.filters.kind')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>{t('downloadLog.filters.allKinds')}</SelectItem>
-              {DOWNLOAD_LOG_KINDS.map((kind) => (
-                <SelectItem key={kind} value={kind}>
-                  {t(`downloadLog.kinds.${kind}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <div className="flex items-end gap-2 lg:col-span-2">
+        <div className="flex items-end gap-2">
           <Button type="submit" disabled={loading}>
             {t('downloadLog.filters.apply')}
           </Button>

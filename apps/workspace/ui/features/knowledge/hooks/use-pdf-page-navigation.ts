@@ -67,7 +67,7 @@ export function usePdfPageNavigation({
       const top =
         pageNode.getBoundingClientRect().top - frameNode.getBoundingClientRect().top + frameNode.scrollTop
       setCurrentPage(target)
-      frameNode.scrollTo({ top: Math.max(0, top - 12), behavior: scrollBehavior(true) })
+      frameNode.scrollTo({ top: Math.max(0, top - 12 - (parseFloat(getComputedStyle(pageNode).scrollMarginTop) || 0)), behavior: scrollBehavior(true) })
     },
     [doc],
   )

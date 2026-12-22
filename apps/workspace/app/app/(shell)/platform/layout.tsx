@@ -29,8 +29,8 @@ export default async function PlatformLayout({
     const tOrg = await getTranslations(organizationCopy)
 
     const shell = (body: React.ReactNode): JSX.Element => (
-      <ShellContent data-titled-above="">
-        <BackLink className="mb-6" fallbackHref="/app" fallbackLabel={tOrg('backToApp')} />
+      <ShellContent data-titled-above="" width="page">
+        <BackLink fallbackHref="/app" fallbackLabel={tOrg('backToApp')} />
         {body}
       </ShellContent>
     )

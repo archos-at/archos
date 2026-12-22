@@ -24,7 +24,7 @@ export const organization: typeof en.organization = {
     overview: {
       title: 'Übersicht',
       subtitle:
-        'Ihre Organisation auf einen Blick — Name, Domains, Mitglieder und die {productName}-Einstellungen, die für alle darin gelten.',
+        'Die Angaben zu Ihrem Büro und die {productName}-Einstellungen, die für alle darin gelten.',
     },
     access: {
       title: 'Personen & Zugriff',
@@ -34,17 +34,17 @@ export const organization: typeof en.organization = {
     models: {
       title: 'Modelle',
       subtitle:
-        'Mit welchem Modell jeder Teil des Agenten arbeitet — und ob dafür der Plattformschlüssel oder Ihr eigener verwendet wird.',
+        'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
     },
     budgets: {
       title: 'Nutzung & Budgets',
       subtitle:
-        'LLM-Ausgaben im Verhältnis zu den Limits, gegen die sie geprüft werden. Administratoren sehen die gesamte Organisation, alle anderen ihren eigenen Verbrauch.',
+        'Was Ihr Büro je Modell verbraucht hat und welche Limits vor jeder Anfrage geprüft werden.',
     },
     storage: {
       title: 'Speicher',
       subtitle:
-        'Wie viel Dokumentenspeicher diese Organisation belegt und welches Kontingent ihn begrenzt.',
+        'Wie viel Platz Ihre Dokumente belegen und wie viel Ihr Büro belegen darf.',
     },
     screening: {
       title: 'Sensible Daten',
@@ -58,22 +58,22 @@ export const organization: typeof en.organization = {
     downloads: {
       title: 'Download-Protokoll',
       subtitle:
-        'Wer welches Dokument heruntergeladen hat und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat. Befristet aufbewahrt, nur für Sicherheit und Nachvollziehbarkeit.',
+        'Wer welches Dokument heruntergeladen und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat.',
     },
     compliance: {
       title: 'Compliance',
       subtitle:
-        'Der Audit-Trail jeder privilegierten Änderung, dazu Legal Holds und Löschungen, mit denen Sie für Ihre Daten geradestehen.',
+        'Wer was an Einstellungen, Budgets und Aufbewahrungssperren Ihres Büros geändert hat.',
     },
     enterprise: {
       title: 'Enterprise',
       subtitle:
-        'SSO, Directory Sync, Domain-Verifizierung und Audit-Log-Streaming — die WorkOS-Steuerung, die nur Administratoren berühren dürfen.',
+        'Single Sign-on, Verzeichnisabgleich, Domains und Audit-Log-Streaming. Nur Administratoren können das ändern.',
     },
   },
   downloadLog: {
     purpose:
-      'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit: Es zeigt, wer ein Dokument heruntergeladen oder in einem Ordner mit eigener Zugriffsliste geöffnet hat. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
+      'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
     retention: 'Einträge werden {days} Tage aufbewahrt und danach automatisch gelöscht.',
     readRecorded: 'Jedes Lesen dieser Seite wird im Audit-Log festgehalten: wer nachgesehen hat und mit welchen Filtern.',
     filters: {
@@ -272,8 +272,6 @@ export const organization: typeof en.organization = {
     },
   },
   overview: {
-    title: 'Übersicht',
-    description: 'Ihre Organisation auf einen Blick.',
     name: 'Name',
     id: 'Organisations-ID',
     domains: 'Domains',
@@ -294,7 +292,7 @@ export const organization: typeof en.organization = {
   },
   settings: {
     title: 'Organisationseinstellungen',
-    description: '{productName}-spezifische Einstellungen für Ihre Organisation.',
+    description: 'Gelten für alle in Ihrem Büro.',
     displayName: 'Anzeigename',
     displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den WorkOS-Organisationsnamen zu verwenden.',
     displayNamePlaceholder: 'z. B. Acme Architektur GmbH',
@@ -378,13 +376,13 @@ export const organization: typeof en.organization = {
     auditLogs: 'Audit-Log-Streaming',
     auditLogsDescription: 'Streamen Sie Audit-Ereignisse an Ihr SIEM oder Ihren Logging-Anbieter.',
     reingestFailed: {
-      title: 'Fehlgeschlagene Erfassungen erneut lesen',
+      title: 'Nicht gelesene Dateien erneut lesen',
       description:
-        'Liest jede Datei erneut, die nicht gelesen werden konnte. Was bereits funktioniert, bleibt unangetastet.',
-      action: 'Fehlgeschlagene Erfassungen erneut lesen',
-      busy: 'Wird erneut gelesen.',
-      started: 'Die erneute Lesung läuft im Hintergrund und setzt sich nach einem Neustart fort.',
-      failed: 'Die erneute Lesung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
+        '{productName} versucht jede Datei erneut, die nicht gelesen werden konnte. Gelesene Dateien bleiben, wie sie sind.',
+      action: 'Nicht gelesene Dateien erneut lesen',
+      busy: 'Wird gestartet…',
+      started: '{productName} liest die Dateien im Hintergrund erneut.',
+      failed: 'Die Dateien konnten nicht erneut gelesen werden. Bitte versuchen Sie es noch einmal.',
     },
   },
   notAdmin: {
@@ -393,9 +391,9 @@ export const organization: typeof en.organization = {
       'Nur Organisations-Administratoren können die Organisation verwalten. Wenden Sie sich an einen Administrator, wenn Sie Zugriff benötigen.',
   },
   models: {
-    title: 'KI-Modellkonfiguration',
+    title: 'Verwendete Modelle',
     description:
-      'Wählen Sie, mit welchem OpenRouter-Modell jede Agentengruppe arbeitet. Änderungen gelten sofort für neue Chats; jeder Speichervorgang erzeugt eine neue Version, zu der Sie zurückkehren können.',
+      'Eine Änderung gilt sofort für neue Chats. Jedes Speichern ergibt eine Version, zu der Sie zurückkehren können.',
     defaultModel: 'Plattform-Standard',
     defaultBadge: 'Standard',
     overrideBadge: 'Override',
@@ -543,9 +541,6 @@ export const organization: typeof en.organization = {
     revokedOn: 'erstellt {date}',
   },
   storage: {
-    title: 'Dokumentenspeicher',
-    description:
-      'Jedes hochgeladene Dokument wird aufbewahrt, damit es erneut gelesen, neu eingebettet und geprüft werden kann. Das Kontingent verhindert, dass eine Organisation den gemeinsamen Speicher füllt.',
     used: 'Belegt',
     ofQuota: '{used} von {quota}',
     noQuota: '{used} belegt (kein Kontingent)',
@@ -560,10 +555,6 @@ export const organization: typeof en.organization = {
     loadError: 'Speichernutzung konnte nicht geladen werden.',
   },
   budgets: {
-    title: 'Verbrauch & Budgets',
-    description:
-      'Verbrauch pro Modell im Verhältnis zu Ihren Organisationslimits. Jede Anfrage wird während der Ausführung erfasst; Limits werden vor jeder Anfrage durchgesetzt.',
-    memberTitle: 'Ihr Verbrauch',
     memberDescription:
       'Ihr eigener Verbrauch im Verhältnis zu Ihren Organisationslimits. Ist ein Budget aufgebraucht, wird der Chat pausiert, bis eine Administratorin oder ein Administrator das Limit erhöht.',
     today: 'Heute',
@@ -585,7 +576,7 @@ export const organization: typeof en.organization = {
       'Das Einlesen hochgeladener Unterlagen zählt nicht gegen Tages- und Monatslimit. Es hat ein eigenes Kontingent pro Monat, das für das ganze Büro gilt und für Ihr Büro eigens festgelegt ist.',
     ingestOverLimit: 'Kontingent ausgeschöpft — neue Unterlagen werden gespeichert, aber erst nach einer Erhöhung gelesen',
     legendTitle: 'Verbrauch nach Modell',
-    legendEmpty: 'In diesem Zeitraum wurde noch keine LLM-Nutzung erfasst.',
+    legendEmpty: 'In diesem Zeitraum wurde nichts verbraucht.',
     trendTitle: 'Letzte 30 Tage',
     trendEmpty: 'In den letzten 30 Tagen wurde keine Nutzung erfasst.',
     otherModels: 'Weitere Modelle',
@@ -635,7 +626,7 @@ export const organization: typeof en.organization = {
   audit: {
     title: 'Audit-Logs',
     description:
-      'Jede privilegierte Änderung — Budgets, Modellkonfiguration, Einstellungen, Legal Holds — wird im WorkOS-Audit-Trail Ihrer Organisation erfasst. Der Viewer öffnet sich in einem neuen Tab und kann Ereignisse exportieren.',
+      'Änderungen an Budgets, Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
     open: 'Audit-Logs ansehen',
     error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
   },

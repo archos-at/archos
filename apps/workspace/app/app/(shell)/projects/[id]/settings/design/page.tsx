@@ -3,7 +3,7 @@ import { type Metadata } from 'next'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { resolveProjectSettingsAccess } from '@/lib/projects/settings-access'
-import { PageHeader } from '@/components/ui/page-header'
+import { SettingsSectionIntro } from '@/components/settings/settings-panel'
 import { DesignSystemEditor } from '@/features/design-systems'
 import { getTranslations } from '@/i18n/server'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
@@ -24,8 +24,8 @@ export default async function ProjectDesignSettingsPage({ params }: PageProps): 
     const access = await resolveProjectSettingsAccess(session, id)
     const t = await getTranslations(designSystemsCopy)
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title={t('title')} subtitle={t('subtitle.project')} />
+      <div className="flex flex-col gap-4">
+        <SettingsSectionIntro title={t('title')} description={t('subtitle.project')} />
         <DesignSystemEditor projectId={id} canManage={access.manage} />
       </div>
     )
