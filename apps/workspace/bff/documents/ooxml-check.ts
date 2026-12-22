@@ -1,4 +1,4 @@
-import { unzipNamed } from '@/features/documents/lib/unzip-named'
+import { unzipNamed } from '@/shared/utils/unzip-named'
 
 export const OOXML_REFUSALS = [
   'malformed',

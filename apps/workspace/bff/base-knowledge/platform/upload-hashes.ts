@@ -1,7 +1,7 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { ApiError, BadRequestError } from '@/lib/api/errors'
-import { unzipNamed, type ZipMember } from '@/features/documents/lib/unzip-named'
+import { unzipNamed, type ZipMember } from '@/shared/utils/unzip-named'
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 

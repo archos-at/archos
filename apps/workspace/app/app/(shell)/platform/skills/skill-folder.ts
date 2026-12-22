@@ -3,7 +3,7 @@ import type {
   PlatformSkillFileInput,
   PlatformSkillFolderProblem,
 } from '@/adapters/api/skills-client'
-import { unzipNamed } from '@/features/documents/lib/unzip-named'
+import { unzipNamed } from '@/shared/utils/unzip-named'
 
 export const SKILL_MD = 'SKILL.md'
 export const SKILL_FOLDERS = ['scripts', 'references', 'assets'] as const

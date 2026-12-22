@@ -1,4 +1,4 @@
-import { unzipNamed } from '@/features/documents/lib/unzip-named'
+import { unzipNamed } from '@/shared/utils/unzip-named'
 import { bevEntry, bevLookups, csvRecords, type BevLookups, type RegisterEntry } from './bev'
 
 const TABLES = ['GEMEINDE.csv', 'ORTSCHAFT.csv', 'STRASSE.csv', 'ADRESSE.csv', 'Aktualitaetsstand.txt'] as const

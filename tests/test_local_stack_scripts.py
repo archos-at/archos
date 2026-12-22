@@ -173,6 +173,8 @@ def test_previews_drops_a_dev_build_of_another_commit_and_keeps_its_own(tmp_path
     build.mkdir(parents=True)
     (ui / "node_modules" / "next").mkdir(parents=True)
     (ui / "next.config.ts").write_text("agentUpgrade: false")
+    (ui / "scripts").mkdir()
+    (ui / "scripts" / "check-install.mjs").touch()
     compiled = build / "compiled.js"
     compiled.write_text("")
     (build / "checkout").write_text("another commit\n")

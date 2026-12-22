@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { zipSync, type Zippable } from 'fflate'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { UnprocessableError } from '@/lib/api/errors'
-import { unzipNamed, type ZipMember } from '@/features/documents/lib/unzip-named'
+import { unzipNamed, type ZipMember } from '@/shared/utils/unzip-named'
 import { countryHits } from './country-check'
 import {
   MAX_SKILL_BODY_LENGTH,

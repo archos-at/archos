@@ -1123,7 +1123,7 @@ Four decisions worth keeping:
   enforces and not in the chat, where an archive is not a document. `.ifczip`
   stays a model: the pattern needs the dot.
 - **A member keeps the name it had on the packer's disk** (`unzipNamed`,
-  `lib/unzip-named.ts`). A name the archive marks as UTF-8 is read as UTF-8; an
+  `apps/workspace/shared/utils/unzip-named.ts`). A name the archive marks as UTF-8 is read as UTF-8; an
   unmarked one is read as UTF-8 when its bytes are UTF-8 (macOS's Archive
   Utility, which also writes `ü` decomposed) and otherwise in DOS code page 850
   (Windows), then composed (NFC). `fflate` alone reads an unmarked name as

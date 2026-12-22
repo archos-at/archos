@@ -260,7 +260,7 @@
             // one logged each reconnect attempt, so a ninety-second Dragonfly
             // restart was three thousand warn lines.
             "selector": "ImportDeclaration[source.value='fflate'] > ImportSpecifier[imported.name=/^unzip(Sync)?$/]",
-            "message": "fflate reads a member name the archive does not mark as UTF-8 as Latin-1, so a zip a Mac packed loses its umlauts. Use unzipNamed from @/features/documents/lib/unzip-named."
+            "message": "fflate reads a member name the archive does not mark as UTF-8 as Latin-1, so a zip a Mac packed loses its umlauts. Use unzipNamed from @/shared/utils/unzip-named."
           },
           {
             "selector": "CallExpression[callee.name='require'][arguments.0.value='ioredis']",
