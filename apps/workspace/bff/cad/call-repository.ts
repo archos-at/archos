@@ -78,7 +78,7 @@ export async function claimNextCall(device: CadDevice, now: Date): Promise<CadCa
       .orderBy(asc(cadCalls.createdAt), asc(cadCalls.id))
       .limit(1)
       .for('update', { skipLocked: true })
-    return db.update(cadCalls).set({ status: 'running', startedAt: now }).where(inArray(cadCalls.id, next)).returning()
+    return db.update(cadCalls).set({ status: 'running', startedAt: now }).where(eq(cadCalls.id, next)).returning()
   })
   return row ?? null
 }
