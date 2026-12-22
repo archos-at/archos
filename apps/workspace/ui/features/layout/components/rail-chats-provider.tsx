@@ -9,6 +9,7 @@ import { PERSONAL_CHAT_PATH, railModeOf } from '@/components/shell/rail-mode'
 import { readLastProjectId } from '@/components/shell/recent-projects'
 import { shownSide, useRailSide } from '@/components/shell/rail-side'
 import { RAIL_CHAT_LIMIT, RailChatsSource, type RailChats } from '@/components/shell/rail-chats'
+import { wasMintedHere } from '@/features/chat/lib/conversation-on-server'
 import { serverSideKey, useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -30,7 +31,7 @@ export function confirmedOnSide<T extends { id: string; createdAt: Date; untouch
 ): T[] {
   const confirmed = new Set(listing?.ids ?? [])
   return rows.filter(
-    (row) => !row.untouched && (isOpen(row) || confirmed.has(row.id) || (listing !== undefined && +new Date(row.createdAt) >= listing.since))
+    (row) => !row.untouched && (isOpen(row) || wasMintedHere(row.id) || confirmed.has(row.id) || (listing !== undefined && +new Date(row.createdAt) >= listing.since))
   )
 }
 

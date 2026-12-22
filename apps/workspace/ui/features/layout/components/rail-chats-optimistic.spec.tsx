@@ -85,6 +85,21 @@ describe('Letzte Chats takes a new chat the moment its first message is sent', (
     expect(captured?.items[0]?.activity).toBe('working')
   })
 
+  test('it stays when another chat is opened, although a list read while it was being saved did not hold it yet', () => {
+    show()
+    act(() => {
+      useChatStore.getState().ensureSession()
+      useChatStore.getState().addUserMessage('Gerade gefragt')
+    })
+    const id = useChatStore.getState().currentConversation!.id
+    const readMeanwhile = { 'personal:': { ids: ['older'], since: Date.now() + 1000 } }
+    act(() => {
+      useChatStore.setState({ serverSides: readMeanwhile })
+      useChatStore.getState().selectConversation('older')
+    })
+    expect(rows()?.map((row) => row.id)).toEqual([id, 'older'])
+  })
+
   test('the generated title replaces the first line in place: the row keeps its place and its date', async () => {
     const named = chat('named', day(10), {
       title: 'Wie viele Stellplätze',

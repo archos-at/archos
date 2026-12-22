@@ -1,4 +1,4 @@
-import { render, screen } from '@/test-utils'
+import { act, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
@@ -339,6 +339,25 @@ describe('InputArea', () => {
 
       expect(mockDrafts['session-1']).toBe('do not lose me')
       expect(screen.getByRole('textbox')).toHaveValue('do not lose me')
+    })
+
+    test('the next question, typed while the first is on its way, survives the send and a failure', async () => {
+      const user = userEvent.setup()
+      for (const outcome of [true, false]) {
+        mockDrafts = {}
+        let settle: (ok: boolean) => void = () => {}
+        mockSendMessage.mockImplementationOnce(() => new Promise<boolean>((resolve) => (settle = resolve)))
+        const { unmount } = render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+        const field = screen.getByRole('textbox')
+        await user.type(field, 'first')
+        await user.click(screen.getByRole('button', { name: /send message/i }))
+        await user.type(field, 'second')
+        await act(async () => settle(outcome))
+        const left = outcome ? 'second' : 'first\n\nsecond'
+        expect(field).toHaveValue(left)
+        expect(mockDrafts['session-1']).toBe(left)
+        unmount()
+      }
     })
 
     test('a prefill does not clobber an existing non-empty draft', () => {

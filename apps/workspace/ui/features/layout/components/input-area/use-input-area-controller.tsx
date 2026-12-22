@@ -41,6 +41,7 @@ import { selectKnowledgeLayerOpen } from '../../source-catalog'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
+import { useArrivingText, useHeldText, useNewChatPending } from '../../hooks/use-arriving-text'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
@@ -265,11 +266,17 @@ export function useInputAreaController({
     el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX_HEIGHT_PX)}px`
   }, [message])
 
+  const newChatPending = useNewChatPending()
+  const signingIn = isDisabledByAuth && authLoading && canChatInProject
+  const stillArriving = newChatPending || signingIn
+  const { held: heldText, hold: holdText } = useHeldText()
+
   useEffect(() => {
     if (loadedDraftSessionRef.current === currentSessionId) return
     loadedDraftSessionRef.current = currentSessionId
+    if (heldText.current !== null) return
     setMessage(currentSessionId ? getComposerDraft(currentSessionId) : '')
-  }, [currentSessionId, getComposerDraft])
+  }, [currentSessionId, getComposerDraft, heldText])
 
   useEffect(() => {
     if (composerPrefill === null || isDisabledByAuth) return
@@ -314,16 +321,17 @@ export function useInputAreaController({
 
   const handleValueChange = useCallback(
     (value: string, caret: number | null = value.length) => {
-      if (isDisabledByAuth) return // Don't allow typing when not authenticated
+      if (isDisabledByAuth && !signingIn) return // Don't allow typing when not authenticated
 
-      let sessionId = currentConversationId
-      if (!sessionId && value.trim().length > 0) {
+      let sessionId = stillArriving ? undefined : currentConversationId
+      if (!stillArriving && !sessionId && value.trim().length > 0) {
         sessionId = ensureSession()
         if (sessionId) loadedDraftSessionRef.current = sessionId
       }
 
       setMessage(value)
       setScreeningHold(null)
+      holdText(sessionId ? '' : value)
       if (sessionId) setComposerDraft(sessionId, value)
       syncMentionQuery(value, caret)
       syncSlashQueryRef.current?.(value, caret ?? value.length)
@@ -333,13 +341,21 @@ export function useInputAreaController({
     },
     [
       isDisabledByAuth,
+      signingIn,
       currentConversationId,
+      stillArriving,
+      holdText,
       ensureSession,
       setComposerDraft,
       syncMentionQuery,
       onTyping,
       onStoppedTyping,
     ]
+  )
+  useArrivingText(
+    { textareaRef, canWrite: !isDisabledByAuth && !draftLocked, conversationId: currentConversationId, message, write: handleValueChange },
+    heldText,
+    newChatPending
   )
 
   const handleMentionSomeone = useCallback(() => {
@@ -615,6 +631,7 @@ export function useInputAreaController({
     typingAhead,
     steering,
     typeAheadHintId,
+    fieldLocked: draftLocked && !signingIn,
     getPlaceholder,
     mentionData,
     mentionsLoading,

@@ -1,0 +1,14 @@
+---
+# area: answers
+# date: 2026-12-22
+improvements:
+  - >
+    In the project menu, the Tab key now reaches the settings of the selected
+    project, and small grey and red text is easier to read.
+fixes:
+  - >
+    Text you type while a chat is still opening is kept from the first letter,
+    and so is the next question you write while the last one is being sent.
+  - >
+    A new chat stays under „Letzte Chats“ when you open another one right after
+    asking.

@@ -545,6 +545,13 @@ describe('five neutrals, three elevations', () => {
     expect(ratio(dark().get('--muted-foreground') ?? '', dark().get('--selected') ?? '')).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('in light, quiet text and error text hold 4.5:1 on every grey a row rests on', () => {
+    const light = (name: string): string => valuesOf(sheet(TOKENS), name)[0] ?? ''
+    for (const ink of ['--text-color-subtle', '--text-color-feedback-danger'])
+      for (const ground of ['--sheet', '--desk', '--selected'])
+        expect(ratio(light(ink), light(ground)), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('in dark text, muted text and the ring hold their contrast on the lightest step a row reaches, the pressed grey', () => {
     const layer = dark()
     const pressed = layer.get('--pressed') ?? ''

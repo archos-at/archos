@@ -4,6 +4,7 @@ import type { useWebSocketChat } from '@/features/chat'
 import { useChatStore } from '@/features/chat/store'
 import { excerptFor } from '@/features/chat/answer-excerpt'
 import { resolveAddressee, sendMessageOptions } from '@/features/collaboration/lib/composer-routing'
+import { joinTexts } from '@/features/chat/waiting-text'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
@@ -70,6 +71,7 @@ export function useComposerSubmit({
   const t = useTranslations(researchCopy)
   const tCollab = useTranslations(collaborationCopy)
   const clearComposerDraft = useChatStore((state) => state.clearComposerDraft)
+  const setComposerDraft = useChatStore((state) => state.setComposerDraft)
   const stopStreaming = useChatStore((s) => s.stopStreaming)
   const { sendMessage, respondToInteraction, noteSendIntent, steer } = wsChat
 
@@ -123,6 +125,17 @@ export function useComposerSubmit({
         return
       }
 
+      const drafted = (heldText ?? message).trim()
+      const typedSince = (): string => {
+        const draft = submittingSessionId ? useChatStore.getState().getComposerDraft(submittingSessionId) : ''
+        return draft.trim() === drafted ? '' : draft
+      }
+      const restoreUnsent = (): void => {
+        const text = joinTexts(currentMessage, typedSince())
+        if (submittingSessionId) setComposerDraft(submittingSessionId, text)
+        if (useChatStore.getState().currentConversation?.id === submittingSessionId) setMessage(text)
+      }
+
       setMessage('')
       setMentionQuery(null)
       releaseSoftKeyboard(textareaRef.current)
@@ -138,14 +151,14 @@ export function useComposerSubmit({
           })()
         )
         if (!ok) {
-          setMessage(currentMessage)
+          restoreUnsent()
           const refusal = mentionRefusalMessage(outcome, sentHumans, tCollab)
           toast.error(refusal ?? t('inputArea.messageNotSent'), {
             description: refusal ? undefined : t('inputArea.messageNotSentDesc'),
           })
           return
         }
-        if (submittingSessionId) clearComposerDraft(submittingSessionId)
+        if (submittingSessionId && !typedSince()) clearComposerDraft(submittingSessionId)
         if (excerpt && useChatStore.getState().composerExcerpt === excerpt) useChatStore.getState().setComposerExcerpt(null)
         setMentions([])
         if (sent.mentions.length > 0 && submittingSessionId) {
@@ -153,7 +166,7 @@ export function useComposerSubmit({
         }
       } catch (error) {
         console.error('Failed to send message:', error)
-        setMessage(currentMessage)
+        restoreUnsent()
         toast.error(t('inputArea.messageNotSent'), {
           description: t('inputArea.messageNotSentDesc'),
         })
@@ -175,6 +188,7 @@ export function useComposerSubmit({
       canCollaborate,
       currentConversationId,
       clearComposerDraft,
+      setComposerDraft,
       onStoppedTyping,
       t,
       tCollab,

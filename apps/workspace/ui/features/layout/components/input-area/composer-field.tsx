@@ -34,7 +34,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
         onSelect={controller.rememberDictationCaret}
         onBlur={controller.rememberDictationCaret}
         placeholder={controller.getPlaceholder()}
-        disabled={controller.draftLocked}
+        disabled={controller.fieldLocked}
         aria-describedby={controller.typingAhead ? controller.typeAheadHintId : undefined}
         rows={1}
         enterKeyHint={enterSends ? 'send' : 'enter'}
