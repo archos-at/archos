@@ -59,7 +59,7 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />
-          {t('connect.title')}
+          {t('setup.title')}
         </CardTitle>
         <CardDescription>
           {devices.length === 0 ? t('connect.description') : t('connect.onlyYours')}

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { render, screen } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const elsewhere = vi.hoisted(() => vi.fn())
@@ -13,6 +15,7 @@ vi.mock('@/lib/conversations/chat-route', () => ({ chatRouteElsewhere: elsewhere
 vi.mock('@/lib/db/tenant-context', () => ({ runWithTenantSlot: (fn: () => unknown) => fn() }))
 vi.mock('./personal-chat-client', () => ({ PersonalChatClient: () => null }))
 
+import { CadOfferProvider } from '@/features/cad'
 import PersonalChatPage from './page'
 
 beforeEach(() => {
@@ -41,7 +44,7 @@ describe('the server tells the personal chat whether it resumes one, so its firs
   const arrivalOf = async (search: Record<string, string>) => {
     elsewhere.mockResolvedValue(null)
     const page = (await PersonalChatPage({ searchParams: Promise.resolve(search) })) as {
-      props: { arrival: { resumes: boolean; greetingName: string | null } }
+      props: { arrival: { resumes: boolean; greetingName: string | null; standing: ReactNode } }
     }
     return page.props.arrival
   }
@@ -50,7 +53,13 @@ describe('the server tells the personal chat whether it resumes one, so its firs
 
   test('no personal chat to resume: the greeting, with the name the server knows', async () => {
     cookieNames.add('chat_resume.p1')
-    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger', standing: null })
+    expect(await arrivalOf({})).toMatchObject({ resumes: false, greetingName: 'Anna Berger' })
+  })
+
+  test('a first chat holds the offer for the CAD program, where a newcomer starts', async () => {
+    const { standing } = await arrivalOf({})
+    render(<CadOfferProvider offered>{standing}</CadOfferProvider>)
+    expect((await screen.findByRole('link', { name: 'Set up' })).getAttribute('href')).toBe('/app/cad')
   })
 
   test('a personal chat to resume: the skeleton', async () => {

@@ -39295,7 +39295,8 @@
                           "type": "boolean"
                         },
                         "guids": {
-                          "maxItems": 500,
+                          "description": "Archicad element GUIDs.",
+                          "maxItems": 2000,
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -39303,7 +39304,8 @@
                           }
                         },
                         "ifcGlobalIds": {
-                          "maxItems": 500,
+                          "description": "IFC GlobalIds, as bim-model-query and a check name elements.",
+                          "maxItems": 2000,
                           "type": "array",
                           "items": {
                             "type": "string",

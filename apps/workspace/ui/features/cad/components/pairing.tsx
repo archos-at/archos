@@ -91,6 +91,7 @@ export function OneTimeCode(): JSX.Element {
   const usable = code !== null && !over
   return (
     <div className="flex flex-col items-start gap-3">
+      <p className="text-muted-foreground text-sm text-pretty">{t('connect.codeWhen')}</p>
       {usable && (
         <div
           className="bg-desk rounded-surface flex w-full flex-col gap-2 p-4"

@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 import { Building2, FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, ShieldAlert, Users } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageSkills, isOrgAdmin } from '@/lib/authz/organizations'
-import { isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { isCadConnectorEnabled, isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { SkillsSection } from '@/features/skills/components/skills-section'
 import {
   getOrganizationOverview,
@@ -13,6 +13,8 @@ import {
 import { getOrgInstructions } from '@/lib/org-instructions/service'
 import { retentionDaysFromSettings } from '@/lib/download-log/kinds'
 import { OfficeConventionsCard } from '@/features/organization/components/office-conventions-card'
+import { OfficeRolloutCard } from '@/features/cad'
+import { listInstallers } from '@/lib/cad/installers'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { DownloadLogRetentionForm } from '@/features/organization/components/download-log-retention-form'
@@ -76,6 +78,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
       instructionsError = true
     }
 
+    const installers = isCadConnectorEnabled(session) ? listInstallers() : []
     const createdLabel = overview
       ? new Date(overview.createdAt).toLocaleDateString(locale, {
           year: 'numeric',
@@ -165,6 +168,8 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             </dl>
           </CardContent>
         </Card>
+
+        {installers.length > 0 && <OfficeRolloutCard installers={installers} />}
 
         {(settings || settingsError) && (
           <Card>

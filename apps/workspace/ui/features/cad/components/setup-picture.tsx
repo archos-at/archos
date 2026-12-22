@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { Hand } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -40,9 +41,10 @@ export function SetupPicture(): JSX.Element {
               <span className="bg-info size-2 shrink-0 rounded-full" />
               {t('answer')}
             </p>
-            <span className="bg-primary text-primary-foreground rounded-control self-start px-2.5 py-1.5 font-medium">
+            <p className="text-muted-foreground flex items-center gap-1.5">
+              <Hand className="size-3.5 shrink-0" />
               {t('accept')}
-            </span>
+            </p>
           </div>
         </div>
       </div>

@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   Compass,
   Globe,
+  Laptop,
   LogOut,
   MessagesSquare,
   Monitor,
@@ -43,11 +44,14 @@ import {
 } from '@/features/product-feedback/components'
 import type { ThemeMode } from '@/features/layout/types'
 import { useTranslations, useLocale, locales } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
+import { useCadWayIn } from './cad-way-in'
+import { CAD_PAGE_PATH } from './landing'
 import { OrganizationSwitcherMenu } from './organization-switcher'
 
 export interface SidebarUser {
@@ -109,6 +113,8 @@ export function SidebarUserMenu({
   const openFeedbackThreads = useOpenFeedbackThreads()
   const feedbackUpdatedCount = useFeedbackUpdatedCount()
   const feedbackAvailable = useFeedbackAvailable()
+  const cadWayIn = useCadWayIn()
+  const tCad = useTranslations(cadCopy)
   const tFeedback = useTranslations(feedbackCopy)
 
   const displayName = user?.name || user?.email || t('userMenu.defaultUser')
@@ -208,6 +214,14 @@ export function SidebarUserMenu({
             {t('userMenu.memory')}
           </Link>
         </DropdownMenuItem>
+        {cadWayIn && (
+          <DropdownMenuItem asChild className="gap-2">
+            <Link href={CAD_PAGE_PATH} data-attr="user-menu-cad">
+              <Laptop className="size-4 text-muted-foreground" aria-hidden />
+              {tCad('setup.title')}
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         {(canViewOrganization || canManageOrganization) && (
           <DropdownMenuItem asChild className="gap-2">

@@ -4,6 +4,7 @@ import { getUserSession } from '@/lib/auth/session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
+  isCadConnectorEnabled,
   isIfcModelsEnabled,
   isInboundMailEnabled,
   isAutomationEnabled,
@@ -48,6 +49,7 @@ export interface ShellChrome {
   whatsNew: WhatsNewNoticeState | null
   personInks: PersonInks
   cadSetupOffered: boolean
+  cadAvailable: boolean
 }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
@@ -79,6 +81,7 @@ function emptyChrome(): ShellChrome {
     whatsNew: null,
     personInks: {},
     cadSetupOffered: false,
+    cadAvailable: false,
   }
 }
 
@@ -177,5 +180,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     whatsNew,
     personInks: (await personInks) ?? {},
     cadSetupOffered: (await cadSetupOffered) ?? false,
+    cadAvailable: Boolean(organizationId) && isCadConnectorEnabled(session),
   }
 }

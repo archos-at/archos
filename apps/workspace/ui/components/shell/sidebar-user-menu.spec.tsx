@@ -11,6 +11,7 @@ vi.mock('@/features/product-feedback/components', () => ({
   useOpenFeedbackThreads: () => vi.fn(),
 }))
 
+import { CadWayIn } from './cad-way-in'
 import { SidebarUserMenu } from './sidebar-user-menu'
 
 async function openMenu(organizations: { id: string; name: string; current: boolean }[]) {
@@ -20,6 +21,13 @@ async function openMenu(organizations: { id: string; name: string; current: bool
 }
 
 describe('SidebarUserMenu', () => {
+  test.each([[true], [false]])('leads to the page about the CAD program where the office has it: %s', async (available) => {
+    render(<CadWayIn open={available}><SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} /></CadWayIn>)
+    await userEvent.click(screen.getByRole('button'))
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: /in Archicad$/ })?.getAttribute('href') ?? null).toBe(available ? '/app/cad' : null)
+  })
+
   test('offers the switch to someone in several organizations', async () => {
     await openMenu([
       { id: 'org_1', name: 'Test Office', current: true },

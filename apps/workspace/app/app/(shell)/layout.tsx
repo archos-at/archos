@@ -15,6 +15,7 @@ import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
+import { CadWayIn } from '@/components/shell/cad-way-in'
 import { ShellNormDialog } from './shell-norm-dialog'
 import { PhoneMenuMark } from './phone-menu-mark'
 import { PersonInks } from '@/components/ui/person-inks'
@@ -34,6 +35,7 @@ export default async function AppShellLayout({
     <RailChatsProvider projectIds={projectIds}>
     <ShellNormDialog>
     <CadOfferProvider offered={chrome.cadSetupOffered}>
+    <CadWayIn open={chrome.cadAvailable}>
     <AppShellChrome
       projects={chrome.projects}
       projectActivity={chrome.projectActivity}
@@ -80,6 +82,7 @@ export default async function AppShellLayout({
       <WaitingTextField />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
+    </CadWayIn>
     </CadOfferProvider>
     </ShellNormDialog>
     </RailChatsProvider>
