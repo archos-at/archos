@@ -370,7 +370,7 @@ def changed_paths(base: str, tested: str) -> list[Reference]:
     merge_base = _git("merge-base", base, "HEAD").strip()
     references = [(since(merge_base), f"the base {merge_base[:12]}", "base", merge_base)]
     if tested and available(tested):
-        references.append((since(tested), f"the last green run, which tested {tested[:12]}", "green", tested))
+        references.append((since(tested), f"{tested[:12]}, whose tests passed", "green", tested))
     return references
 
 

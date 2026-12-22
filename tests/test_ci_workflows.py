@@ -84,7 +84,7 @@ EVERYTHING = [*TIERS, "tree"]
 def plan(
     *,
     event: str,
-    parent_green: bool = False,
+    proven: Iterable[str] = passed_tiers.PARTLY_RUN_BY_A_PULL_REQUEST,
     passed: Iterable[str] = (),
     ref: str = "refs/heads/develop",
     build: str = BUILD,
@@ -98,13 +98,13 @@ def plan(
     if depth:
         steps["depth"] = {"outputs": {"depth": depth}}
     if evaluate(STEPS["green"]["if"], github=github):
-        steps["green"] = {"outputs": {"sha": "f" * 40, "parent-is-green": "true" if parent_green else "false"}}
+        steps["green"] = {"outputs": {"sha": "f" * 40}}
     if evaluate(STEPS["filter"]["if"], github=github, steps=steps):
         steps["filter"] = {"outputs": dict.fromkeys(TIERS, "true")}
     keys = {tier: tier for tier in [*TIERS, "tree"]}
     whole = passed_tiers.runs_whole(event, ref)
     owed, record = passed_tiers.decide(
-        event=event, whole=whole, touched=set(TIERS), keys=keys, passed=set(passed), parent_green=parent_green
+        event=event, whole=whole, touched=set(TIERS), keys=keys, passed=set(passed), proven=set(proven)
     )
     steps["owed"] = {
         "outputs": {tier: str(runs).lower() for tier, runs in owed.items() if tier != "tree"}
@@ -164,7 +164,7 @@ def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
     ],
 )
 def test_a_promotion_and_every_night_run_the_full_suite(event, ref):
-    whole = plan(event=event, ref=ref, depth="full", passed=EVERYTHING, parent_green=True, py_mode="select")
+    whole = plan(event=event, ref=ref, depth="full", passed=EVERYTHING, py_mode="select")
 
     for job in [*FULL_PY, "workspace-test", "workspace-rls", "agent-engine", "files", "site", "repo"]:
         assert runs(job, event=event, outputs=whole), job
@@ -256,7 +256,7 @@ def test_closing_a_pull_request_cancels_its_ci_run():
 
 
 def test_a_merge_of_what_just_passed_repeats_only_what_a_pull_request_leaves_out():
-    outputs = plan(event="push", parent_green=True, passed=EVERYTHING)
+    outputs = plan(event="push", passed=EVERYTHING)
 
     assert outputs["reused"] == "true"
     assert outputs["pins"] == "[]"
@@ -284,16 +284,16 @@ def test_only_a_pull_request_runs_part_of_the_isolation_suite():
     assert given("push") == ""
 
 
-def test_a_selected_result_counts_only_on_a_green_parent():
-    outputs = plan(event="push", parent_green=False, passed=EVERYTHING)
+def test_a_selected_result_counts_only_where_it_is_proven():
+    outputs = plan(event="push", proven=(), passed=EVERYTHING)
 
-    assert outputs["reused"] == "false"
+    assert outputs["reused"] == "true"
     assert outputs["backend"] == outputs["workspace"] == "true"
     assert outputs["files"] == outputs["site"] == "false"
 
 
 def test_a_push_nothing_vouches_for_runs_every_check_the_filter_selects():
-    outputs = plan(event="push", parent_green=True)
+    outputs = plan(event="push", proven=())
     skipped = [job for job in CHECKS if not runs(job, event="push", outputs=outputs)]
 
     assert skipped == ["semgrep", "backend-affected"]
@@ -329,7 +329,7 @@ def test_a_suite_reads_its_own_database_only_against_the_last_green_run(referenc
 
 
 def test_a_merge_runs_the_tests_it_reaches_not_the_whole_suite():
-    outputs = plan(event="push", py_mode="select", ui_mode="select")
+    outputs = plan(event="push", proven=(), py_mode="select", ui_mode="select")
 
     assert runs("backend-affected", event="push", outputs=outputs)
     assert not any(runs(job, event="push", outputs=outputs) for job in FULL_PY)

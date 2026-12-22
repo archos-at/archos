@@ -103,7 +103,6 @@ jobs:
           DEPTH: ${{ steps.depth.outputs.depth || 'full' }}
           BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PARENT_GREEN: ${{ steps.green.outputs.parent-is-green }}
           TIERS: ${{ toJSON(steps.filter.outputs) }}
         run: python3 ci/passed_tiers.py
 
