@@ -6256,6 +6256,10 @@
     "de": "Pins und Antwortbuchstaben überdecken keine Raumstempel, Maße, Änderungsbeschriftungen oder einander. Wo nötig, werden sie mit einer kurzen Führungslinie verschoben; Pins erhalten einen weißen Rand, damit sie auf dichtem Linienwerk gut erkennbar sind. Während Antwortpositionen oder eine offene Änderung angezeigt werden, treten die übrigen Pins in den Hintergrund. Unerklärliche hohle Ringe gibt es nicht mehr."
   },
   {
+    "en": "Plans, sources and the building model now also appear as views in assistants that show views without announcing it, such as Claude in a coding session. Buttons that change something stay in ARCHOS there.",
+    "de": "Pläne, Quellen und das Gebäudemodell erscheinen jetzt auch als Ansichten in Assistenten, die Ansichten ohne Ankündigung anzeigen, etwa Claude in einer Coding-Session. Buttons, die etwas ändern, bleiben dort in ARCHOS."
+  },
+  {
     "en": "Pointing at a folder in the search results shows its whole path again.",
     "de": "Wenn Sie in den Suchergebnissen mit dem Mauszeiger auf einen Ordner zeigen, wird sein vollständiger Pfad wieder angezeigt."
   },
