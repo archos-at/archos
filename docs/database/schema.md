@@ -954,7 +954,7 @@ One upload gesture, from the browser's first request to the moment everything
 it brought in has been read. The browser opens it (`POST /api/upload-batches`),
 stamps each upload with its id, and seals it after its last request.
 Reconciliation and the scheduler's sweep settle it once no document of a sealed
-batch is in flight, which emits `upload.completed` to the uploader. The Outlook
+batch is in flight, which emits `upload.completed` to the uploader if any document arrived. The Outlook
 mail import files into batches too, opened and sealed by its job as the person
 who started it ([`mail-import.md`](../architecture/mail-import.md#what-the-person-is-told)).
 

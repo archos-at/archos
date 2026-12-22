@@ -326,6 +326,9 @@ export const collaboration = {
       needsMeTitle: 'All caught up',
       needsMeDescription:
         'Anything new shows up here as it arrives.',
+      onlyNewsTitle: 'Nothing is waiting on you',
+      onlyNewsDescription: '{count, plural, one {# unread item is} other {# unread items are}} under News.',
+      showNews: 'Show news',
       allTitle: 'Your inbox is empty',
       allDescription: 'News from your team and from {productName} appears here.',
       archivedTitle: 'Nothing archived',

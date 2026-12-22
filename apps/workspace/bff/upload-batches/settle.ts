@@ -13,7 +13,7 @@ import { queueFilingReviewsAfterSettle } from '@/lib/filing/trigger'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { quarantineNoticePayload } from '@/lib/upload-screening/quarantine'
 import { auditOwedQuarantines } from '@/lib/upload-screening/quarantine-audit'
-import { batchIdsOfDocuments, completeSettledBatches, reopenCompletedBatches } from './repository'
+import { batchIdsOfDocuments, completeSettledBatches, latestBatchDocumentAt, reopenCompletedBatches } from './repository'
 import { uploadReportFor } from './upload-report-service'
 
 export interface SettledDocument {
@@ -49,7 +49,8 @@ export async function settleUploadBatches(organizationId: string, batchIds: read
   if (completed.length === 0) return completed
   try {
     const announced = completed.filter((batch) => batch.announcesCompletion)
-    const emissions = await Promise.all(announced.map((batch) => completionEmission(batch)))
+    const outcomes = await Promise.all(announced.map((batch) => completionEmission(batch)))
+    const emissions = outcomes.filter((emission) => emission !== null)
     if (emissions.length > 0) await emitInboxItems(emissions)
   } catch (error) {
     await reopenCompletedBatches(
@@ -78,7 +79,8 @@ async function projectNameOf(batch: UploadBatch): Promise<string | null> {
   return project?.name ?? null
 }
 
-async function completionEmission(batch: UploadBatch): Promise<InboxEmission> {
+async function completionEmission(batch: UploadBatch): Promise<InboxEmission | null> {
+  if ((await latestBatchDocumentAt(batch.organizationId, batch.id)) === null) return null
   const [subject, report] = await Promise.all([
     projectNameOf(batch),
     uploadReportFor(batch).catch(() => null),
