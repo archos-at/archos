@@ -282,6 +282,16 @@ def _record_context_facts(blocks: ContextBlocks) -> None:
     )
 
 
+def _memory_parts(blocks: ContextBlocks) -> ContextParts:
+    return ContextParts(
+        notes=blocks.project_memory,
+        proposal_decisions=blocks.proposal_decisions,
+        review_decisions=blocks.review_decisions,
+        folder_descriptions=blocks.folder_descriptions,
+        office_folder_descriptions=blocks.office_folder_descriptions,
+    )
+
+
 async def _load_turn_context(
     request: RequestContext,
     *,
@@ -298,13 +308,7 @@ async def _load_turn_context(
     _record_context_facts(blocks)
     if blocks.drew_on_other_projects and (cross := current_cross_project_turn()) is not None:
         cross.drew_on_others = True
-    memory = ContextParts(
-        notes=blocks.project_memory,
-        proposal_decisions=blocks.proposal_decisions,
-        review_decisions=blocks.review_decisions,
-        folder_descriptions=blocks.folder_descriptions,
-        office_folder_descriptions=blocks.office_folder_descriptions,
-    )
+    memory = _memory_parts(blocks)
     return TurnContext(
         project_context=blocks.project_context,
         project_memory=blocks.standing_memory,

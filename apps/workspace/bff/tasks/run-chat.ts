@@ -6,7 +6,7 @@ import {
   insertConversation,
   insertMessages,
 } from '@/lib/conversations/repository'
-import { SENT_AUTOMATICALLY_METADATA_KEY } from '@/lib/conversations/sent-automatically'
+import { SENT_AUTOMATICALLY } from '@/lib/conversations/sent-automatically'
 import { stripCardMarkers } from '@/lib/text/card-markers'
 import { RUN_REPORT_MAX_CHARS } from './task-wire'
 import { runAssignmentMessageId, runChatId, runIdNamedBy, runMessageId } from './task-thread'
@@ -39,7 +39,7 @@ export async function openRunChat(run: RunChatOpening): Promise<string> {
       conversationId: id,
       role: 'user',
       content: run.assignment,
-      metadata: { messageType: 'user', [SENT_AUTOMATICALLY_METADATA_KEY]: true },
+      metadata: { messageType: 'user', [SENT_AUTOMATICALLY]: true },
       createdAt: new Date(),
     },
   ])

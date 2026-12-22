@@ -6,7 +6,7 @@ export interface ServerMessageInput {
   metadata?: unknown
   authorUserId?: string | null
 }
-import { SENT_AUTOMATICALLY_METADATA_KEY } from '@/lib/conversations/sent-automatically'
+import { SENT_AUTOMATICALLY } from '@/lib/conversations/sent-automatically'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { sanitizeAnswerMeta } from '@/lib/conversations/message-answer-meta'
 import { sanitizeFindings } from '@/lib/conversations/message-findings'
@@ -84,7 +84,7 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
     timestamp,
     messageType,
     ...(message.authorUserId ? { authorUserId: message.authorUserId } : {}),
-    ...(message.role === 'user' && metadata[SENT_AUTOMATICALLY_METADATA_KEY] === true ? { sentAutomatically: true as const } : {}),
+    ...(message.role === 'user' && metadata[SENT_AUTOMATICALLY] === true ? { sentAutomatically: true as const } : {}),
     ...(() => {
       const mentions = asMentions(metadata.mentions)
       return mentions ? { mentions } : {}
