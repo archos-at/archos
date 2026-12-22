@@ -70,6 +70,14 @@ export const search: typeof en.search = {
       '{count, plural, one {eine Ablage wird noch vorbereitet, die Filter finden dort noch nicht alles} other {# Ablagen werden noch vorbereitet, die Filter finden dort noch nicht alles}}',
     contentPartial: 'Die Suche im Inhalt der Dokumente hat nur einen Teil dieses Bereichs abgedeckt.',
   },
+  stillReading: {
+    short: '{count, plural, one {eine Datei wird noch gelesen} other {# Dateien werden noch gelesen}}',
+    none: '{count, plural, one {Eine Datei wird noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig ist.} other {# Dateien werden noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig sind.}}',
+  },
+  suggestion: {
+    ask: 'Meinten Sie „{text}“?',
+    search: 'Nach „{text}“ suchen',
+  },
   older: {
     hidden: 'Ältere Fassungen passen auch und sind ausgeblendet.',
     onlyOlder: 'Nur eine ältere, bereits ersetzte Fassung passt.',

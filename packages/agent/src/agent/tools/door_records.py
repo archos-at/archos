@@ -53,6 +53,7 @@ LOOKS_KEY = "looks"
 SPANS_KEY = "spans"
 LITERAL_KEY = "literal"
 EVIDENCE_KEY = "evidence"
+PLAN_KEY = "plan"
 
 COUNTED = ("documents", "searched", "files", "folders")
 
@@ -91,6 +92,7 @@ class _Recorded:
             SPANS_KEY: list(self.spans),
             LITERAL_KEY: list(self.literal),
             EVIDENCE_KEY: self.facts.evidence,
+            PLAN_KEY: self.facts.plan,
         }
         return to_jsonable_python({key: value for key, value in records.items() if value}, fallback=str)
 

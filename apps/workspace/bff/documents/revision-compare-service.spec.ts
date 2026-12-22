@@ -11,7 +11,7 @@ vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 
 import { getAccessibleDocument } from './access'
 import { compareRevisionVisually } from './revision-compare-service'
-import { NO_VISIBLE_CHANGE } from './revision-compare-types'
+import { NO_VISIBLE_CHANGE, parseRevisionVisualChanges } from './revision-compare-types'
 
 const session = { userId: 'user-1', organizationId: 'org-1', email: 'a@b.test' } as AuthorizedSession
 
@@ -261,6 +261,13 @@ describe('compareRevisionVisually', () => {
         older_name: 'Grundriss_A.pdf',
         newer_name: 'Grundriss_B.pdf',
       })
+    })
+
+    it('answers what a client can read back whole: the alignment survives the second parse', async () => {
+      mockFetch.mockResolvedValue(answer({ method: 'geometry', alignment: { matrix: [1, 0, 0, 1, 0.02, 0] }, regions: [REGION], summary: ['Satz'] }))
+      const answered = await compareRevisionVisually(session, 'doc-b', 'doc-a', 1)
+      expect(answered.alignment).toEqual([1, 0, 0, 1, 0.02, 0])
+      expect(parseRevisionVisualChanges(JSON.parse(JSON.stringify(answered))).alignment).toEqual(answered.alignment)
     })
 
     it('keeps at most twelve boxes', async () => {

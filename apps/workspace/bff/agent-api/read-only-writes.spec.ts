@@ -9,6 +9,7 @@ const READ_ONLY_WRITE_METHODS: Readonly<Record<string, string>> = {
   'bim-model-query': 'queryAccessibleModel answers a query over the stored model; the POST carries the query.',
   'classification-evaluate': 'evaluateProjectClassification reads the profile and runs the classification on it; the POST carries the what-if values. It writes nothing.',
   'citation-format': 'renderCitations formats the citations in the body; reads no stored data and stores none.',
+  'passage-check': 'checkPassages compares quotes with the text of documents the person may read; stores nothing.',
   'passage-similar-search': 'findSimilarPassages searches the projects the person may read; stores nothing.',
   'cross-project-search':
     'searchAcrossProjects reads; the POST carries the question. In a conversation it records which projects and folders it handed out, the provenance a read gate records for any read.',

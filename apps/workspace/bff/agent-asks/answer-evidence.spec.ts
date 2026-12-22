@@ -17,6 +17,7 @@ import { parseCitationLink } from '@/features/chat/lib/citations/deep-link'
 import { answerEvidence } from './answer-evidence'
 
 const THREAD = 's_11111111_1111_4111_8111_111111111111'
+const STORED = '55555555-5555-4555-8555-555555555555'
 const PROJECT = '44444444-4444-4444-8444-444444444444'
 const createdAt = new Date('2026-10-21T09:00:30.000Z')
 
@@ -64,6 +65,22 @@ const at = (seconds: number) => new Date(createdAt.getTime() + seconds * 1_000)
 const read = (metadata: unknown, now = at(5)) => answerEvidence({ metadata, createdAt }, { conversationId: THREAD, projectId: null }, now)
 
 describe('answerEvidence', () => {
+  it('carries the passage behind each number, where it stands, and what nothing backs', () => {
+    const [cited] = stored.citations.sources
+    const region = { box: [0.1, 0.4, 0.5, 0.42] }
+    const sources = [
+      { ...cited, stored_document_id: STORED, content: 'Laufbreite mindestens 1,20 m', regions: [region] },
+      { ...cited, stored_document_id: STORED, number: 4 },
+    ]
+    const evidence = read({ ...stored, citations: { v: 1, sources } })
+    expect(evidence.sources).toHaveLength(1)
+    expect(evidence.sources?.[0]).toMatchObject({ numbers: [1, 4], quote: 'Laufbreite mindestens 1,20 m', regions: [region] })
+    const unstored = read({ ...stored, citations: { v: 1, sources: [{ ...cited, content: 'Laufbreite' }] } }).sources?.[0]
+    expect(unstored?.kind).toBe('building_law')
+    expect(unstored).not.toHaveProperty('quote')
+    expect(evidence.doubts).toEqual([{ statement: 'Höchstens 40 m.', reason: 'Seite 3 nennt keinen Wert.' }])
+  })
+
   it('lists the cited sources with a link that opens the cited page, and the stored confidence', () => {
     const evidence = answerEvidence(
       { metadata: stored, createdAt },
