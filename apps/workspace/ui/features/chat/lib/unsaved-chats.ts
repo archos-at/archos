@@ -65,8 +65,17 @@ function latest(conversationId: string): UnsavedChat | undefined {
   return onlyInThisTab.has(conversationId) ? chats.get(conversationId) : stored(conversationId)
 }
 
+const isErrorCard = (write: ChatWrite): boolean => write.kind === 'message' && write.message.messageType === 'error'
+
+function withoutOldErrorCards(unsaved: UnsavedChat): UnsavedChat {
+  if (!unsaved.refused || !unsaved.writes.some(isErrorCard)) return unsaved
+  const writes = unsaved.writes.filter((write) => !isErrorCard(write))
+  return { ...unsaved, writes, refused: writes.length > 0 }
+}
+
 function keep(conversationId: string, unsaved: UnsavedChat | null): void {
-  const next = unsaved && (unsaved.writes.length > 0 || unsaved.lostMessage) ? unsaved : null
+  const waiting = unsaved && withoutOldErrorCards(unsaved)
+  const next = waiting && (waiting.writes.length > 0 || waiting.lostMessage) ? waiting : null
   if (next) chats.set(conversationId, next)
   else chats.delete(conversationId)
   onlyInThisTab.delete(conversationId)

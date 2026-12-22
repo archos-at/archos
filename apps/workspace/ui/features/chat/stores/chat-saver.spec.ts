@@ -170,6 +170,22 @@ it('never creates a chat again that the server had: deleted elsewhere, it goes f
   expect(gone).toHaveBeenCalledWith(id)
 })
 
+it('saves an error card at once or not at all, so an old failure never turns up under an answer', async () => {
+  const card = { ...message('card', 'assistant', 3_000), messageType: 'error' } as ChatMessage
+  const chat = openChat()
+  await chat._appendMessage(card)
+  expect(server.messages).toEqual(['card'])
+
+  server.down = () => new TypeError('Failed to fetch')
+  await chat._appendMessage({ ...card, id: 'alone' })
+  expect(unsavedChatIds()).toEqual([])
+  await chat._appendMessage(question)
+  await chat._appendMessage({ ...card, id: 'after a question' })
+  server.down = null
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(server.messages).toEqual(['card', 'question'])
+})
+
 it('creates a temporary chat that never reached the server as a temporary one', async () => {
   server.down = () => new TypeError('Failed to fetch')
   await openChat(true)._appendMessage(question)
