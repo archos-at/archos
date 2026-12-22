@@ -54,6 +54,10 @@ export type Standing = 'waits' | 'running' | 'done' | 'taken_back' | 'failed'
 /** The door's client waits two minutes, and a preview may already have taken most of them. */
 const ANSWER_WITHIN_MS = 105_000
 const AT_LEAST_MS = 5_000
+const LINE_SHOWN_AFTER_MS = 25_000
+
+export const waitsFor = (alreadyTakenMs: number): number =>
+  Math.min(LINE_SHOWN_AFTER_MS, Math.max(AT_LEAST_MS, ANSWER_WITHIN_MS - alreadyTakenMs))
 
 async function within<T>(work: Promise<T>, ms: number): Promise<T | 'late'> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -74,7 +78,7 @@ export async function settleCall(principal: AgentPrincipal, call: WeighedCall, p
     console.error('[autonomy] a run on the standing yes broke off:', error)
     return findProposedChange(session.organizationId, proposalId)
   })
-  return within(running, Math.max(AT_LEAST_MS, ANSWER_WITHIN_MS - (Date.now() - startedAt)))
+  return within(running, waitsFor(Date.now() - startedAt))
 }
 
 export function standingOf(row: ProposedChangeRow | 'late'): Standing {
@@ -118,7 +122,7 @@ export function standingWords(summary: string, proposalId: string, row: Proposed
   const what = `${oneLine(summary)} (proposal ${proposalId})`
   const standing = standingOf(row)
   if (row === 'late' || standing === 'running')
-    return `Being carried out right now, on the person’s standing yes: ${what}. Nobody knows yet how it ends: never say it is done. The card shows it as soon as it is.`
+    return `Being carried out right now, on the person’s standing yes: ${what}. Nobody knows yet how it ends: never say it is done. The card shows it as soon as it is, and says what the person may have to confirm. Look the proposal up before anything that builds on it.`
   const { asks = [], measured, differs = [] } = row.decisionFacts ?? {}
   if (standing === 'waits') return `Waits for the person: ${what}. Nothing has changed yet.${askedBecause(asks)}`
   const otherwise = differs.map(({ code, count = 1 }) => DIFFERENCE_WORDS[code](count)).join('; ')

@@ -30,16 +30,29 @@ export function AppliedReport({
   change: ChangeOnCard
   onChanged?: () => void | Promise<void>
 }): JSX.Element | null {
-  const t = useTranslations(cadCopy)
-  const words = useElementWords()
   const { revertible, revertedBy } = decisionOf(change)
-  const { followed, unexpected } = alsoChangedOf(change)
-  const unverified = change.outcome?.unverified ?? 0
-  const followedWords = useFollowedWords(followed)
   const takingBack = useTakingBack(change)
   if (revertedBy) return null
   return (
     <div className="flex flex-col items-start gap-2">
+      <AppliedFacts change={change} />
+      {(revertible || takingBack) && onChanged ? (
+        <TakeBackButton change={change} onChanged={onChanged} />
+      ) : (
+        <UndoStep change={change} />
+      )}
+    </div>
+  )
+}
+
+export function AppliedFacts({ change }: { change: ChangeOnCard }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const { followed, unexpected } = alsoChangedOf(change)
+  const unverified = change.outcome?.unverified ?? 0
+  const followedWords = useFollowedWords(followed)
+  return (
+    <div className="flex flex-col items-start gap-2 empty:hidden">
       {unverified > 0 && (
         <FactLine icon={AlertTriangle} tone="warning">
           {t('change.unverified', { count: unverified })}
@@ -61,11 +74,6 @@ export function AppliedReport({
         </FactLine>
       )}
       <AppliedZones change={change} />
-      {(revertible || takingBack) && onChanged ? (
-        <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />
-      ) : (
-        <UndoStep change={change} />
-      )}
     </div>
   )
 }
@@ -229,16 +237,15 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   return change.outcome?.undoName ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
 }
 
-function TakeBackButton({
+export function TakeBackButton({
   change,
-  working,
   onChanged,
 }: {
   change: ChangeOnCard
-  working: boolean
   onChanged: () => void | Promise<void>
 }): JSX.Element {
   const t = useTranslations(cadCopy)
+  const working = useTakingBack(change)
   const { problem, refused, run } = useTakeBack(change, onChanged)
   return (
     <>
@@ -258,7 +265,7 @@ function TakeBackButton({
           working={t('change.takingBack')}
         />
       </Button>
-      <div role="status" className="flex flex-col gap-1 empty:hidden">
+      <div role="status" className="flex basis-full flex-col gap-1 empty:hidden">
         {refused && (
           <>
             <p className="text-sm">{t('change.notTakenBack')}</p>

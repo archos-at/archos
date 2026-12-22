@@ -288,6 +288,20 @@ describe('verifyRequestContextEnvelope', () => {
     expect(verifyRequestContextEnvelope(forgedKind, signRequestContextEnvelope(json, SECRET), SECRET, NOW)).toBeNull()
   })
 
+  it('says that the person typed it only for a chat, and never for a caller that says so itself', () => {
+    const base = { organizationId: 'org_1', userId: 'user_1', issuedAt: NOW }
+    const typed = (over: Partial<RequestContextInput>) => {
+      const { header, signature } = buildRequestContextEnvelope({ ...base, ...over }, SECRET)
+      return verifyRequestContextEnvelope(header, signature, SECRET, NOW)?.typedByPerson
+    }
+    expect(typed({ typedByPerson: true })).toBe(true)
+    expect(typed({})).toBeUndefined()
+    for (const contextKind of ['run', 'headless', 'external'] as const) expect(typed({ typedByPerson: true, contextKind })).toBeUndefined()
+    const json = JSON.stringify({ ...base, typedByPerson: 'yes' })
+    const other = verifyRequestContextEnvelope(Buffer.from(json).toString('base64url'), signRequestContextEnvelope(json, SECRET), SECRET, NOW)
+    expect(other?.typedByPerson).toBeUndefined()
+  })
+
   it('reads the signed scope names in both entry shapes (ADR-0047), dropping anything else', () => {
     const { header, signature } = mint({
       organizationId: 'org_1',
@@ -484,7 +498,7 @@ describe('turn-headers.js mints the envelope the gateway sends', () => {
   it('signs a caller’s kind in the same bytes as the canonical builder', () => {
     const input: RequestContextInput = {
       organizationId: 'org_1', userId: 'user_1', conversationId: 's_conv_1', issuedAt: Date.now(),
-      contextTransport: 'bff', requester: { name: 'Ada', email: null, organizationName: null }, contextKind: 'headless',
+      contextTransport: 'bff', requester: { name: 'Ada', email: null, organizationName: null }, contextKind: 'headless', typedByPerson: true,
     }
     const canonical = buildRequestContextEnvelope(input, 'fixture-secret')
     expect(commonJsEnvelopeHeaders(input, 'fixture-secret')).toEqual({

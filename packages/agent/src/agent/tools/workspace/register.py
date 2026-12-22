@@ -43,6 +43,7 @@ from nat.plugin_api import LLMRef
 from nat.plugin_api import register_function_group
 
 from ..door_records import COUNTS_KEY
+from .cards import DONE
 from .client import CALL_OPERATION
 from .client import ModelContent
 from .client import ToolResult
@@ -274,7 +275,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             outcome.hits = observed["hits"]
         if observed.get("settled") in ("ok", "empty", "error"):
             outcome.settled = observed.pop("settled")
-        outcome.proposed = "proposed" in observed
+        outcome.proposed = "proposed" in observed and observed.get("standing") != DONE
         if isinstance(observed.get("placed"), dict):
             outcome.placed = observed.pop("placed")
         for key, value in (observed.pop(COUNTS_KEY, None) or {}).items():

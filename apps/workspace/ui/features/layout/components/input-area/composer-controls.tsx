@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from '@/components/motion'
 import { EffortDial, type EffortDialHandle } from '@/features/chat/components/effort-dial'
 import { TemporaryChatToggle } from '@/features/chat/conversation-privacy'
 
+import { WorkModeSwitch } from '@/features/work-mode'
 import { DictationButton } from '@/features/dictation'
 import { ComposerAttach } from '../ComposerAttach'
 import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
@@ -82,6 +83,13 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                       <SourceBasisPicker />
                     </PopoverContent>
                   </Popover> */}
+
+          <WorkModeSwitch
+            className={cn('order-1 -ml-1 max-w-full min-w-0', LEAVES_AT_REST)}
+            conversationId={controller.currentConversationId}
+            turnRunning={controller.isLoading}
+            disabled={controller.cannotContribute}
+          />
 
           {/* Right Actions: manage-files, effort, attach, dictation, send —
                   pushed right. Dictation sits beside Send, where the thumb ends up. */}

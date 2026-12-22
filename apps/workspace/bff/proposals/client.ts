@@ -98,6 +98,10 @@ export function applyProposals(ids: string[], run: ProposalFetch = defaultFetch)
   return requestAs(applyManyResponseSchema, run, '/api/proposals/apply-many', 'POST', { proposalIds: ids })
 }
 
+export function takeBackProposal(id: string, run: ProposalFetch = defaultFetch): Promise<ProposalResponse> {
+  return request(run, `${proposalPath(id)}/take-back`, 'POST')
+}
+
 export function dismissProposal(id: string, run: ProposalFetch = defaultFetch): Promise<ProposalResponse> {
   return request(run, `${proposalPath(id)}/dismiss`, 'POST')
 }

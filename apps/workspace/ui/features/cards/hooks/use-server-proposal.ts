@@ -41,6 +41,11 @@ const refusalCodeOf = (error: unknown): string | null => {
   return typeof code === 'string' ? code : null
 }
 
+const saysOtherwise = (was: ProposedChangeView, now: ProposedChangeView): boolean =>
+  JSON.stringify(was.decision ?? null) !== JSON.stringify(now.decision ?? null)
+
+const RUNNING_POLL_MS = 5_000
+
 const isKind = <K extends ProposedChangeKind>(kind: K, proposal: ProposedChangeView): proposal is ProposalOfKind<K> =>
   proposal.kind === kind
 
@@ -110,6 +115,7 @@ export function useServerProposal<K extends ProposedChangeKind>(
           if (was.conflict && next.status !== 'proposed') settle(next)
           else setRead({ status: 'loaded', proposal: next })
         } else if (wasOpen && next.status !== 'proposed') settle(next)
+        else if (was.status === 'loaded' && saysOtherwise(was.proposal, next)) setRead({ status: 'loaded', proposal: next })
       },
       () => undefined
     )
@@ -127,7 +133,7 @@ export function useServerProposal<K extends ProposedChangeKind>(
     }
   }, [failed, reread])
   const channel = useChannel<ProposalEvent>(proposalChannelKey(proposalId), {
-    enabled: (open || failed) && transport.live,
+    enabled: (open || failed || proposal?.decision?.canTakeBack === true) && transport.live,
     parse: (event) => {
       const parsed = proposalEventSchema.safeParse(event)
       return parsed.success && parsed.data.proposalId === proposalId ? parsed.data : null
@@ -138,6 +144,12 @@ export function useServerProposal<K extends ProposedChangeKind>(
   useEffect(() => {
     if (channelStatus === 'live') reread()
   }, [channelStatus, reread])
+  const running = proposal?.decision?.running === true
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(reread, RUNNING_POLL_MS)
+    return () => clearInterval(timer)
+  }, [running, reread])
   const shownOpen = open && !transport.live
   useEffect(() => {
     if (shownOpen) reread()

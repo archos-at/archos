@@ -426,6 +426,8 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'upload-batch-get': { step: 'documents', phrase: 'documentsRead', card: null },
   'upload-batch-open': { step: 'documents', phrase: 'uploadOpen', card: 'operation_proposal' },
   'upload-batch-seal': { step: 'documents', phrase: 'uploadSeal', card: 'operation_proposal' },
+  'work-mode-get': { step: 'workspace', phrase: 'workModeRead', card: null },
+  'work-mode-set': { step: 'workspace', phrase: 'workModeSet', card: 'operation_proposal' },
   'workspace-search': { step: 'documents', phrase: 'documentsSearch', card: null },
   'workspace-search-export': { step: 'documents', phrase: 'searchExport', card: null },
   'workspace-search-suggest': { step: 'documents', phrase: 'documentsFind', card: null },

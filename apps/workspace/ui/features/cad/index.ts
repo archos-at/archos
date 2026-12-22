@@ -1,4 +1,5 @@
-export { ChangeBody, ChangeDetails, type AskAgent } from './components/change-body'
+export { ChangeBody, ChangeDetails, WaitingForPerson, type AskAgent } from './components/change-body'
+export { AppliedFacts, TakeBackButton } from './components/change-report'
 export { CadOffer } from './components/cad-offer'
 export { CadOfferProvider, useCadOffered } from './hooks/cad-offer'
 export { OfficeRolloutCard } from './components/office-rollout'

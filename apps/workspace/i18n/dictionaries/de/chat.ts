@@ -1634,6 +1634,8 @@ export const chat: typeof en.chat = {
         attachmentRemove: { doing: 'Entfernt eine Datei aus dem Chat', done: 'Datei aus dem Chat entfernt', name: 'Datei aus dem Chat entfernen' },
         awaitingRead: { doing: 'Sieht nach, auf wen der Chat wartet', done: 'Nachgesehen, auf wen der Chat wartet', name: 'Nachsehen, auf wen der Chat wartet' },
         mentionRelease: { doing: 'Macht ohne die erwähnte Person weiter', done: 'Ohne die erwähnte Person weitergemacht', name: 'Ohne die erwähnte Person weitermachen' },
+        workModeRead: { doing: 'Sieht nach, ob erst gefragt wird', done: 'Nachgesehen, ob erst gefragt wird', name: 'Nachsehen, ob erst gefragt wird' },
+        workModeSet: { doing: 'Stellt um, ob erst gefragt wird', done: 'Umgestellt, ob erst gefragt wird', name: 'Umstellen, ob erst gefragt wird' },
         votesRead: { doing: 'Liest die Bewertungen', done: 'Bewertungen gelesen', name: 'Bewertungen lesen' },
         vote: { doing: 'Bewertet eine Antwort', done: 'Antwort bewertet', name: 'Antwort bewerten' },
         voteRetract: { doing: 'Nimmt eine Bewertung zurück', done: 'Bewertung zurückgenommen', name: 'Bewertung zurücknehmen' },

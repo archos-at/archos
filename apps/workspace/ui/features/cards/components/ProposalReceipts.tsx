@@ -6,6 +6,7 @@ import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { ranByMode } from '@/features/work-mode'
 import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
 import { FactLine } from '@/components/ui/fact-line'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
@@ -14,29 +15,17 @@ import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
 import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
-import type { MemoryPayload, OperationTargetView, ProposedChangeResult } from '@/lib/proposals/types'
+import type { MemoryPayload, OperationTargetView } from '@/lib/proposals/types'
 import { useCurrentProfile } from '../hooks/use-current-profile'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
 import { humanizeKey, isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
+import { FailureReasons } from './FailureReasons'
 import { OperationList } from './FileOperationRows'
+import { doneWith, ModeReceipt } from './ModeReceipt'
 import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
 import { ProposalReceipt } from './ProposalReceipt'
-
-export function FailureReasons({ results }: { results: readonly ProposedChangeResult[] | null }) {
-  const reasons = (results ?? []).filter((result) => !result.ok && result.reason)
-  if (reasons.length === 0) return null
-  return (
-    <ul className="flex flex-col gap-1" data-testid="proposal-failures">
-      {reasons.map((result, index) => (
-        <li key={`${result.label}-${index}`} className="card-caption text-muted-foreground">
-          {result.reason}
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 export function FileOperationReceipt({
   proposalId,
@@ -204,9 +193,10 @@ export function OperationReceipt({
   }
   const unread = rows.filter((row, index) => row.long && !read.has(rowKey(row, index))).length
   const group = useProposalGroup()
-  const readiness = proposal?.status !== 'proposed' ? 'decided' : unread === 0 ? 'ready' : 'waiting'
+  const decision = proposal?.decision
+  const readiness = !proposal ? null : proposal.status !== 'proposed' || decision?.running ? 'decided' : unread === 0 ? 'ready' : 'waiting'
   useEffect(() => {
-    group?.report(proposalId, readiness)
+    if (readiness) group?.report(proposalId, readiness)
   }, [group, proposalId, readiness])
   const refresh = useRef(server.refresh)
   refresh.current = server.refresh
@@ -215,11 +205,15 @@ export function OperationReceipt({
     if (applied > 0) refresh.current()
   }, [applied])
 
+  const act = wording ? t(`thinking.work.operation.${wording.phrase}.name`) : (proposal?.payload.summary ?? title)
+  if (proposal && ranByMode(decision))
+    return <ModeReceipt proposal={proposal} decision={decision} what={doneWith(act, rows, targets)} onChanged={server.refresh} />
+
   return (
     <ProposalReceipt
       server={server}
       eyebrow={<SectionLabel>{t('cards.operationProposal.eyebrow')}</SectionLabel>}
-      title={wording ? t(`thinking.work.operation.${wording.phrase}.name`) : (proposal?.payload.summary ?? title)}
+      title={act}
       open={
         <>
           {wording?.destructive && (

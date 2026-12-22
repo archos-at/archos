@@ -459,6 +459,16 @@ async def test_a_proposed_write_says_it_is_a_proposal(server, registry, emitted)
     assert (finished.status, finished.proposed) == ("ok", True)
 
 
+@pytest.mark.parametrize(("standing", "waits"), [("done", False), ("running", True), ("taken_back", True)])
+async def test_only_what_is_done_reads_as_done(server, registry, emitted, standing, waits) -> None:
+    stated = {"id": PROPOSAL_ID, "operation": "folder-rename", "summary": "Rename", "standing": standing}
+    server.append(structured_answer(proposed(), f"proposal {PROPOSAL_ID}", records={"proposal": stated}))
+
+    await workspace.run_call("folder-rename", CALL_INPUT)
+
+    assert bool(_action_row(emitted)[1].proposed) is waits
+
+
 async def test_a_refused_call_is_an_error_row(server, registry, emitted) -> None:
     server.append(structured_answer(None, "Forbidden (HTTP 403)", is_error=True))
 

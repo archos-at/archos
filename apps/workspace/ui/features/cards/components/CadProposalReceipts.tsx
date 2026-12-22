@@ -18,6 +18,7 @@ import {
   useElementWords,
 } from '@/features/cad'
 import { useHtmlViewAsk } from '@/features/html-views/view-host'
+import { ranByMode } from '@/features/work-mode'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -27,6 +28,7 @@ import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { useStateInView } from '../hooks/use-state-in-view'
 import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
+import { CadModeReceipt, isToldInOneLine } from './CadModeReceipt'
 import type { OperationReceiptProps } from './operation-receipts'
 import { ProposalReceipt } from './ProposalReceipt'
 import { OperationReceipt } from './ProposalReceipts'
@@ -62,6 +64,14 @@ function ChangeProposal({
   useEffect(() => {
     if (refused) void reload()
   }, [refused, reload])
+
+  const decision = server.proposal?.decision
+  if (change && ranByMode(decision) && isToldInOneLine(change, decision))
+    return (
+      <div ref={card} className={CARD_WIDTH}>
+        <CadModeReceipt change={change} decision={decision} status={status} onAsk={onAsk} onChanged={reload} />
+      </div>
+    )
 
   const withdrawn = change ? closedOf(change) : null
   const closed = withdrawn ?? (change?.status === 'previewed' && status === 'dismissed' ? status : null)

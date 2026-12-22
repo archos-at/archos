@@ -1624,6 +1624,8 @@ export const chat = {
         attachmentRemove: { doing: 'Removes a file from the chat', done: 'File removed from the chat', name: 'Remove a file from the chat' },
         awaitingRead: { doing: 'Checks whom the chat waits on', done: 'Checked whom the chat waits on', name: 'Check whom the chat waits on' },
         mentionRelease: { doing: 'Carries on without the mentioned person', done: 'Carried on without them', name: 'Carry on without the mentioned person' },
+        workModeRead: { doing: 'Looks up whether to ask first', done: 'Looked up whether to ask first', name: 'Look up whether to ask first' },
+        workModeSet: { doing: 'Changes whether to ask first', done: 'Changed whether to ask first', name: 'Change whether to ask first' },
         votesRead: { doing: 'Reads the votes', done: 'Votes read', name: 'Read the votes' },
         vote: { doing: 'Rates an answer', done: 'Answer rated', name: 'Rate an answer' },
         voteRetract: { doing: 'Takes back a vote', done: 'Vote taken back', name: 'Take back a vote' },
