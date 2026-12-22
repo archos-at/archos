@@ -1,0 +1,14 @@
+---
+# area: bim
+# date: 2026-12-22
+improvements:
+  - >
+    A proposed change to an Archicad model is easier to read in the narrow panel: new numbers stand at their doors, each value shows old and new, and rooms with an outdated area are named and can be shown in Archicad.
+    Pointing at a line no longer changes anything in your drawing; only a click does.
+  - >
+    An answer that highlights rooms or elements in Archicad now starts with the picture, where a click shows one of them alone. Lists of short values stay a table in a narrow panel.
+fixes:
+  - >
+    After you choose an option in a question, the answer now comes into view by itself.
+  - >
+    Buttons on a change card are no longer cut off or covered in a narrow panel or with large text, and "taken back" stays in view after an undo.

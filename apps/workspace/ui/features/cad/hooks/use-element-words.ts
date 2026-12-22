@@ -7,18 +7,21 @@ import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { countByType } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
+import { fieldWordOf, isSurface, measureOf } from '../lib/field-names'
 import { formatPair, type ValueWords } from '../lib/values'
 
 const KNOWN_FIELDS = new Set(Object.keys(cadCopy.messages.en.fields))
 const KNOWN_TYPES = new Set(Object.keys(cadCopy.messages.en.types))
 
 export interface ElementWords {
-  pair: (before: unknown, after: unknown) => { before: string; after: string }
+  pair: (before: unknown, after: unknown, field?: string | null) => { before: string; after: string }
   place: (type: string | null, story: number | null) => string
   count: (type: string | null, count: number) => string
   kinds: (rows: readonly CadChangeRow[]) => string
   part: (type: string | null, part: number, count: number) => string
   field: (name: string) => string
+  /** Whether these are nothing but surfaces, whose colour the CAD program does not tell. */
+  surfaces: (fields: readonly string[]) => boolean
   plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
 }
 
@@ -26,11 +29,14 @@ export function useElementWords(): ElementWords {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const field = useCallback(
-    (name: string): string => (KNOWN_FIELDS.has(name) ? t(`fields.${name}`) : name),
+    (name: string): string => {
+      const word = fieldWordOf(name, KNOWN_FIELDS)
+      return word ? t(`fields.${word}`) : name
+    },
     [t]
   )
   const words = useMemo<ValueWords>(
-    () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field }),
+    () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure: (name) => measureOf(fieldWordOf(name, KNOWN_FIELDS)) }),
     [t, field]
   )
   const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
@@ -40,7 +46,8 @@ export function useElementWords(): ElementWords {
       shown: formatCount(count, locale),
     })
   return {
-    pair: (before, after) => formatPair(before, after, locale, words),
+    pair: (before, after, field) => formatPair(before, after, locale, words, field),
+    surfaces: (fields) => fields.length > 0 && fields.every((name) => isSurface(fieldWordOf(name, KNOWN_FIELDS))),
     place: (type, story) =>
       [type ? typeName(type) : null, story === null ? null : t('table.story', { index: story })]
         .filter(Boolean)

@@ -1228,6 +1228,7 @@ export const chat: typeof en.chat = {
       noHitInFiles: 'kein Treffer in {count, plural, one {#\u00A0Datei} other {#\u00A0Dateien}}',
       nothingFound: 'nichts gefunden',
       notFound: 'nicht gefunden',
+      noElement: 'kein passendes Element',
       noFile: 'keine Datei',
       failed: 'fehlgeschlagen',
       incomplete: 'unvollständig',
@@ -1251,6 +1252,7 @@ export const chat: typeof en.chat = {
         reads: { doing: 'Liest in Archicad: {what}', done: 'In Archicad gelesen: {what}' },
         readsSelection: { doing: 'Liest Ihre Auswahl in Archicad', done: 'Auswahl in Archicad gelesen' },
         looksUp: { doing: 'Sucht im Modell die Eigenschaft „{property}“', done: 'Eigenschaft „{property}“ im Modell gesucht' },
+        showedNothing: { doing: 'Nichts in Archicad hervorgehoben', done: 'Nichts in Archicad hervorgehoben' },
         clears: { doing: 'Hebt die Hervorhebung in Archicad auf', done: 'Hervorhebung in Archicad aufgehoben' },
         types: {
           Wall: 'Wände',
@@ -1825,7 +1827,7 @@ export const chat: typeof en.chat = {
       },
     },
     skill: {
-      activated: 'Skill „{skill}“ wird angewendet',
+      activated: 'Schaut nach, wie das am besten geht',
     },
     files: {
       heading: {

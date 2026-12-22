@@ -228,12 +228,34 @@ export const DOOR_SCENE = {
   reason: null,
   leftOut: [],
   changes: rowsOf(doors, (one, index) => [
-    { field: 'Türnummer', before: one.id, after: `T2.${String(index + 1).padStart(2, '0')}` },
+    { field: 'General_ElementID', before: one.id, after: `T2.${String(index + 1).padStart(2, '0')}` },
   ]),
   picture: drawnAs([planWith(({ part }) => (part === 'door' ? 'changed' : 'context'))]),
 } satisfies Scene
 
+const SURFACE = 'Putz, weiß gestrichen'
+export const SURFACE_SCENE = {
+  title: '10 Außenwände im 2. OG bekommen eine neue Oberfläche',
+  reason: null,
+  leftOut: [],
+  changes: rowsOf(STORY.filter(({ part }) => part === 'facade'), () => [
+    { field: 'sideMaterial', before: 'Klinker, rot', after: SURFACE },
+    { field: 'sideMaterial.overridden', before: false, after: true },
+  ]),
+  picture: drawnAs([planWith(({ part }) => (part === 'facade' ? 'changed' : 'context'))]),
+} satisfies Scene
+
+export const LEFT_ZONES = STORY.filter(({ id }) => ['2.03', '2.06'].includes(id)).map(({ guid, id, name }) => ({
+  guid,
+  elementId: id,
+  story: 2,
+  name,
+  number: id,
+}))
+
 const offices = STORY.filter(({ id, part }) => part === 'room' && ['2.09', '2.10'].includes(id))
+export const ROOMS_PLAN = planWith((one) => (one.part === 'room' ? 'changed' : 'context'))
+
 export const ROOM_SCENE = {
   title: '2 Zimmer im 2. OG werden Büros',
   reason: null,

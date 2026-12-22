@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { Focus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
@@ -35,6 +36,7 @@ export function HighlightToggle({
         type="button"
         variant="secondary"
         size="sm"
+        className={WRAPPING_LABEL.sm}
         onClick={onToggle}
         title={active ? t('shown.clear') : undefined}
         data-attr={press.attr}
@@ -44,7 +46,7 @@ export function HighlightToggle({
       </Button>
       <p
         role="status"
-        className={cn('text-meta text-muted-foreground min-w-0 tabular-nums empty:hidden', problem ? 'basis-full' : 'flex-1')}
+        className={cn('text-meta text-muted-foreground min-w-0 tabular-nums empty:hidden', problem ? 'basis-full' : 'grow basis-24')}
       >
         {problem ? t(`problems.${problem}`) : note}
       </p>

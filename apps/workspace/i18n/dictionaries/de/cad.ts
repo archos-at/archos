@@ -1,4 +1,5 @@
 import type { en } from '../en'
+import { cadFields } from './cad-fields'
 
 const problems = {
   no_model:
@@ -43,40 +44,7 @@ export const cad: typeof en.cad = {
   header: {
     file: 'IFC im Projekt ablegen',
   },
-  fields: {
-    General_ElementID: 'Element-ID',
-    Construction_CompositeName: 'Mehrschichtiger Aufbau',
-    General_Thickness: 'Dicke',
-    ModelView_LayerName: 'Ebene',
-    Category_Position: 'Position',
-    Category_RenovationStatus: 'Umbaustatus',
-    Zone_ZoneName: 'Raumname',
-    Zone_ZoneNumber: 'Raumnummer',
-    Zone_ZoneCategoryName: 'Raumkategorie',
-    labelText: 'Beschriftung',
-    labelFavorite: 'Favorit der Beschriftung',
-    labelPosition: 'Lage der Beschriftung',
-    labelStyle: 'Schrift der Beschriftung',
-    labelLayer: 'Ebene der Beschriftung',
-    dimensionText: 'Maßtext',
-    dimensionChain: 'Maßkette',
-    revealDepthFromSide: 'Leibungstiefe',
-    layoutName: 'Name des Layouts',
-    layoutNumber: 'Nummer des Layouts',
-    length: 'Länge',
-    width: 'Breite',
-    height: 'Höhe',
-    depth: 'Tiefe',
-    thickness: 'Dicke',
-    area: 'Fläche',
-    sillHeight: 'Parapethöhe',
-    hostWall: 'Wand',
-    copyOf: 'Kopie von',
-    structureType: 'Aufbau',
-    libraryPartName: 'Bibliothekselement',
-    layerIndex: 'Ebene',
-    fromToolSettings: 'aus der letzten Einstellung des Werkzeugs',
-  },
+  fields: cadFields,
   types: {
     Label: 'Etikett',
     Dimension: 'Bemaßung',
@@ -149,13 +117,16 @@ export const cad: typeof en.cad = {
   },
   change: {
     writes: 'Ändert: {fields}',
+    paints: '{fields}: neu {surface}',
     replacesFormula:
       '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
     zonesPlanned:
       '{count, plural, one {# Raum wird mit aktualisiert} other {# Räume werden mit aktualisiert}}',
     zonesUpdated: '{count, plural, one {# Raum aktualisiert} other {# Räume aktualisiert}}',
     zonesLeft:
-      '{count, plural, one {# Raum ließ sich nicht aktualisieren und hat noch die alte Fläche.} other {# Räume ließen sich nicht aktualisieren und haben noch die alten Flächen.}}',
+      '{count, plural, one {{names} hat noch die alte Raumfläche.} other {{names} haben noch die alte Raumfläche.}}',
+    zonesLeftDo:
+      '{count, plural, one {Bitte aktualisieren Sie den Raum in Archicad.} other {Bitte aktualisieren Sie die Räume in Archicad.}}',
     waiting: {
       question:
         'Archicad fragt vermutlich etwas. Bitte dort bestätigen, dann geht es hier weiter.',
@@ -213,6 +184,11 @@ export const cad: typeof en.cad = {
     alsoChanged: 'Nicht angekündigt, aber auch geändert: {elements}',
     followed:
       '{count, plural, one {{elements} ist mitgegangen} other {{elements} sind mitgegangen}}',
+    followedDepth:
+      '{count, plural, one {{elements} sitzt jetzt {after} statt {before} tief in der Wand} other {{elements} sitzen jetzt {after} statt {before} tief in der Wand}}',
+    followedDepths:
+      '{count, plural, one {{elements} sitzt jetzt anders tief in der Wand} other {{elements} sitzen jetzt anders tief in der Wand}}',
+    followedHead: 'Mitgegangen',
     takeBack: 'Zurücknehmen',
     takingBack: 'Wird zurückgenommen',
     takenBack: 'Zurückgenommen',
@@ -243,8 +219,14 @@ export const cad: typeof en.cad = {
     turn: 'Weiterdrehen',
     stays: '{count, plural, one {# bleibt} other {# bleiben}}',
     takeIn: 'Dazunehmen',
-    unlike: '{count, plural, one {# sieht anders aus} other {# sehen anders aus}}',
-    leaveOut: 'Weglassen',
+    unlikeBy: {
+      value: '{count, plural, one {# hat bisher {value}} other {# haben bisher {value}}}',
+      field: '{count, plural, one {# hatte bisher etwas anderes: {field}} other {# hatten bisher etwas anderes: {field}}}',
+      thickness: '{count, plural, one {# ist bisher anders dick als die übrigen} other {# sind bisher anders dick als die übrigen}}',
+      name: '{count, plural, one {# heißt anders: {example}} other {# heißen anders, etwa {example}}}',
+      unsaid: '{count, plural, one {# hat einen anderen Aufbau oder Namen} other {# haben einen anderen Aufbau oder Namen}}',
+    },
+    leaveOut: 'Diese auslassen',
     deleted: 'wird gelöscht',
     demolished: 'Abbruch',
     added: 'Neu',
@@ -285,6 +267,7 @@ export const cad: typeof en.cad = {
     missing: 'Im geöffneten Modell nicht gefunden',
     unseen: 'In Archicad gerade ausgeblendet',
     clear: 'Hervorhebung aufheben',
+    pressOne: 'Anklicken zeigt eines allein in Archicad',
     byAnswer: '{elements} hervorgehoben',
   },
   marks: {

@@ -1,20 +1,26 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { ArrowRight, Plus, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadChangeRow, CadChangeState } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
+import { usePointAt } from '../hooks/pointed-elements'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { tickedOf } from '../lib/change-decision'
 import {
   commonest,
+  EACH_AT_FIRST,
+  EACH_AT_MOST,
   guidsOf,
+  inOrderOfAfter,
   saysNothing,
+  toldOneByOne,
   typeOfGroup,
   valueSteps,
   type ChangeGroup,
@@ -90,9 +96,10 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
         </Line>
       </section>
     )
-  const pairs = rows.map((row) => words.pair(row.before, row.after))
+  const pairs = rows.map((row) => words.pair(row.before, row.after, row.field))
   const [only, ...others] = new Set(pairs.map(({ after }) => after))
   const target = others.length === 0 ? only : null
+  if (toldOneByOne(group)) return <OneByOne {...shared} group={group} count={count} />
   const steps = valueSteps(rows)
   return (
     <section>
@@ -122,6 +129,56 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
   )
 }
 
+function OneByOne({ group, count, ...shared }: Shared & { group: ChangeGroup; count: string }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const [all, setAll] = useState(false)
+  const rows = inOrderOfAfter(group.rows)
+  const listed = rows.slice(0, all ? EACH_AT_MOST : EACH_AT_FIRST)
+  const more = rows.length - listed.length
+  return (
+    <section data-testid="cad-one-by-one">
+      <p className="flex items-baseline gap-2">
+        <span className="text-meta text-muted-foreground min-w-0 flex-1 [overflow-wrap:anywhere]">
+          {group.field ? words.field(group.field) : t('table.modify')}
+        </span>
+        <span className="text-meta text-muted-foreground shrink-0 tabular-nums">{count}</span>
+      </p>
+      <ul className="flex flex-col">
+        {listed.map((row, index) => {
+          const { before, after } = words.pair(row.before, row.after, row.field)
+          const name = row.elementId !== null && row.elementId !== before ? row.elementId : null
+          return (
+            <li key={`${row.guid ?? 'new'}:${index}`}>
+              <Line {...shared} id={`${group.key}:each:${row.guid ?? index}`} rows={[row]} name={row.elementId ?? undefined}>
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 tabular-nums [overflow-wrap:anywhere]">
+                  {name && <span>{name}</span>}
+                  <span className="text-muted-foreground">{before}</span>
+                  <ArrowRight className="text-muted-foreground size-3.5 shrink-0 self-center" aria-hidden />
+                  <span className="sr-only">{t('table.after')}</span>
+                  <span className="font-medium">{after}</span>
+                </span>
+              </Line>
+            </li>
+          )
+        })}
+      </ul>
+      {more > 0 && rows.length <= EACH_AT_MOST && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground -ml-2 px-2"
+          onClick={() => setAll(true)}
+          data-attr="cad-change-each-more"
+        >
+          {t('change.leftOutMore', { count: more })}
+        </Button>
+      )}
+    </section>
+  )
+}
+
 function Before({
   rows,
   words,
@@ -132,7 +189,7 @@ function Before({
   withAfter: boolean
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const pairs = rows.map((row) => words.pair(row.before, row.after))
+  const pairs = rows.map((row) => words.pair(row.before, row.after, row.field))
   return (
     <>
       <span className="shrink-0 tabular-nums">{t('change.times', { count: rows.length })}</span>
@@ -160,17 +217,21 @@ function Line({
   selection,
   id,
   rows,
+  name,
   gone = false,
   children,
 }: Shared & {
   id: string
   rows: readonly CadChangeRow[]
+  /** The one element of the line, where it has a name. */
+  name?: string
   gone?: boolean
   children: ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
-  const { toggle, peek, endPeek } = useShowElement(projectId)
+  const { toggle } = useShowElement(projectId)
+  const pointAt = usePointAt(changeId.split(':')[0])
   const key = `${changeId}:group:${id}`
   const pressed = useShownStore((state) => state.key === key)
   const guids = gone ? [] : guidsOf(rows)
@@ -182,7 +243,7 @@ function Line({
         <Tick
           rows={rows}
           selection={selection}
-          label={t('table.take', { name: words.count(null, rows.length) })}
+          label={t('table.take', { name: name ?? words.count(null, rows.length) })}
           className="mt-2 ml-2"
         />
       )}
@@ -194,9 +255,9 @@ function Line({
           data-attr="cad-change-group-show"
           onClick={() => toggle({ key, guids })}
           onPointerEnter={(event) => {
-            if (event.pointerType === 'mouse') peek({ key, guids })
+            if (event.pointerType === 'mouse') pointAt(guids)
           }}
-          onPointerLeave={endPeek}
+          onPointerLeave={() => pointAt([])}
           className={cn(
             content,
             'rounded-control hover:bg-hover',

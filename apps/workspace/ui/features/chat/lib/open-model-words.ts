@@ -13,11 +13,20 @@ const KNOWN_TYPES = new Set(Object.keys(chatCopy.messages.en.thinking.work.openM
 export const isOpenModelCall = (action: Pick<StoredAction, 'verb' | 'target'>): boolean =>
   action.verb === 'workspace' && (action.target?.startsWith('cad-') ?? false)
 
+/** A call that highlighted nothing did its work and still has nothing to show for it. */
+export const asItTurnedOut = (action: StoredAction): StoredAction =>
+  action.target === SHOW && action.status === 'ok' && action.query !== CLEARED && action.counts?.items === 0
+    ? { ...action, status: 'empty' }
+    : action
+
 /** What a step in the open model reads or paints, where the call named it. */
 export function openModelWords(t: Translator, action: StoredAction, form: 'doing' | 'done'): string | null {
   if (!isOpenModelCall(action)) return null
   const words = (key: string, values?: Record<string, string>) => t(`thinking.work.openModel.${key}.${form}`, values)
-  if (action.target === SHOW) return action.query === CLEARED ? words('clears') : null
+  if (action.target === SHOW) {
+    if (action.query === CLEARED) return words('clears')
+    return asItTurnedOut(action).status === 'empty' ? words('showedNothing') : null
+  }
   if (action.target !== READ) return null
   if (action.title) return words('looksUp', { property: action.title })
   if (action.query === SELECTION) return words('readsSelection')
@@ -34,7 +43,7 @@ export function answerShowedModel(messages: readonly ChatMessage[], answerId: st
   const question = messages.slice(0, Math.max(at, 0)).findLast(isQuestion)
   return (
     question?.thinkingSteps?.some(
-      ({ action }) => action?.target === SHOW && action.status === 'ok' && action.query !== CLEARED
+      ({ action }) => action?.target === SHOW && action.query !== CLEARED && asItTurnedOut(action).status === 'ok'
     ) ?? false
   )
 }

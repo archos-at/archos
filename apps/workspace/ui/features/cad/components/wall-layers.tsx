@@ -63,7 +63,8 @@ export function WallLayers({ change: { before, after } }: { change: LayerChange 
             x={wall.thickness * scale + 8}
             y={HEIGHT / 2 + 4}
             fill="currentColor"
-            className="text-xs font-medium tabular-nums"
+            fontSize="12"
+            className="font-medium tabular-nums"
           >
             {centimetres(wall.thickness)}
           </text>

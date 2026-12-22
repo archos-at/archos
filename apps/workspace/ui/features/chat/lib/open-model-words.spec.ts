@@ -4,7 +4,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { ChatMessage } from '../types'
 import { answerShowedModel, openModelWords } from './open-model-words'
-import { recoveredFailures } from './work-list'
+import { recoveredFailures, workRounds } from './work-list'
 import { settledHead, workParts } from './work-sentence'
 
 const t = translatorFor(chatCopy, 'de')
@@ -33,6 +33,13 @@ describe('a step in the open model', () => {
     expect(settledHead(t, call({ target: 'cad-show', query: 'clear' }))).toBe('Hervorhebung in Archicad aufgehoben')
   })
 
+  it('does not call it a success when it painted nothing', () => {
+    const nothing = call({ target: 'cad-show', counts: { items: 0 } })
+    expect(workParts(t, nothing)).toMatchObject({ tone: 'empty', object: 'Nichts in Archicad hervorgehoben', result: 'kein passendes Element' })
+    expect(settledHead(t, nothing)).toBe('Nichts in Archicad hervorgehoben')
+    expect(workRounds([step('a', nothing)]).flatMap(({ rows }) => rows).map(({ action }) => action.status)).toEqual(['empty'])
+  })
+
   it('says why Archicad did not answer, and what to do', () => {
     expect(workParts(t, call({ status: 'error', failure: 'not_answering' }))).toMatchObject({
       result: 'ohne Rückmeldung',
@@ -59,6 +66,7 @@ describe('an answer that painted the model', () => {
   it('is found through its question, and only when the call worked', () => {
     expect(answerShowedModel(turn(call({ target: 'cad-show' })), 'a')).toBe(true)
     expect(answerShowedModel(turn(call({ target: 'cad-show', query: 'clear' })), 'a')).toBe(false)
+    expect(answerShowedModel(turn(call({ target: 'cad-show', counts: { items: 0 } })), 'a')).toBe(false)
     expect(answerShowedModel(turn(call({ target: 'cad-show', status: 'error' })), 'a')).toBe(false)
     expect(answerShowedModel([...turn(call({ target: 'cad-show' })), message({ id: 'q2' }), message({ id: 'a2', role: 'assistant', messageType: 'agent_response' })], 'a2')).toBe(false)
   })

@@ -20,6 +20,7 @@ import type { CadChangeRow } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
+import { usePointAt } from '../hooks/pointed-elements'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { tickedOf } from '../lib/change-decision'
@@ -96,8 +97,9 @@ function ChangeTable({ projectId, changeId, groups, selection }: ChangeTableProp
   const [cursor, setCursor] = useState<number | null>(null)
   const region = useRef<HTMLDivElement>(null)
   const wantsFocus = useRef(false)
-  const { show, toggle, peek, endPeek } = useShowElement(projectId)
-  useEffect(() => endPeek, [endPeek])
+  const { toggle } = useShowElement(projectId)
+  const pointAt = usePointAt(changeId)
+  useEffect(() => () => pointAt([]), [pointAt])
   const shownKey = useShownStore((state) => state.key)
 
   const shownLines = folds && !unfolded ? lines.slice(0, FOLDED_LINES) : lines
@@ -130,7 +132,7 @@ function ChangeTable({ projectId, changeId, groups, selection }: ChangeTableProp
       else if (top + ROW_PX > box.scrollTop + box.clientHeight)
         box.scrollTop = top + ROW_PX - box.clientHeight
     }
-    if (line.row.guid) show({ key: keyOf(line), guids: [line.row.guid] })
+    pointAt(line.row.guid ? [line.row.guid] : [])
   }
 
   useEffect(() => {
@@ -173,7 +175,8 @@ function ChangeTable({ projectId, changeId, groups, selection }: ChangeTableProp
         role="list"
         aria-label={t('table.label')}
         onKeyDown={onKeyDown}
-        onPointerLeave={endPeek}
+        onPointerLeave={() => pointAt([])}
+        onBlur={() => pointAt([])}
         onScroll={scrolls ? (event) => setScrollTop(event.currentTarget.scrollTop) : undefined}
         className={cn('relative', scrolls && 'max-h-96 overflow-y-auto overscroll-contain')}
       >
@@ -205,7 +208,7 @@ function ChangeTable({ projectId, changeId, groups, selection }: ChangeTableProp
                 shown={keyOf(line) === shownKey}
                 selection={selection}
                 onRest={() => {
-                  if (line.row.guid) peek({ key: keyOf(line), guids: [line.row.guid] })
+                  pointAt(line.row.guid ? [line.row.guid] : [])
                 }}
                 onPress={() => {
                   setCursor(index)
@@ -399,7 +402,7 @@ function sidesOf(
 ): { before: string; after: string } {
   if (row.action !== 'delete' && row.action !== 'create' && saysNothing(row))
     return { before: '', after: '' }
-  const pair = words.pair(row.before, row.after)
+  const pair = words.pair(row.before, row.after, row.field)
   if (row.action === 'delete')
     return {
       before: row.before === null || row.before === undefined ? '' : pair.before,
@@ -423,7 +426,7 @@ function WholeValue({
   words: ElementWords
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { before, after } = words.pair(row.before, row.after)
+  const { before, after } = words.pair(row.before, row.after, row.field)
   if (row.action === 'delete' || (before.length <= LONG_VALUE && after.length <= LONG_VALUE))
     return null
   return (

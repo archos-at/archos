@@ -1,3 +1,5 @@
+import { cadFields } from './cad-fields'
+
 const problems = {
   no_model: 'No model of this project is open in Archicad. Open it, then try again.',
   several_models: 'Several models of this project are open. Close the others in Archicad.',
@@ -34,40 +36,7 @@ export const cad = {
   header: {
     file: 'File IFC in the project',
   },
-  fields: {
-    General_ElementID: 'Element ID',
-    Construction_CompositeName: 'Composite',
-    General_Thickness: 'Thickness',
-    ModelView_LayerName: 'Layer',
-    Category_Position: 'Position',
-    Category_RenovationStatus: 'Renovation status',
-    Zone_ZoneName: 'Room name',
-    Zone_ZoneNumber: 'Room number',
-    Zone_ZoneCategoryName: 'Zone category',
-    labelText: 'Label text',
-    labelFavorite: 'Label favorite',
-    labelPosition: 'Label position',
-    labelStyle: 'Label text style',
-    labelLayer: 'Label layer',
-    dimensionText: 'Dimension text',
-    dimensionChain: 'Dimension chain',
-    revealDepthFromSide: 'Reveal depth',
-    layoutName: 'Layout name',
-    layoutNumber: 'Layout number',
-    length: 'Length',
-    width: 'Width',
-    height: 'Height',
-    depth: 'Depth',
-    thickness: 'Thickness',
-    area: 'Area',
-    sillHeight: 'Sill height',
-    hostWall: 'Wall',
-    copyOf: 'Copy of',
-    structureType: 'Build-up',
-    libraryPartName: 'Library part',
-    layerIndex: 'Layer',
-    fromToolSettings: 'from the last setting of the tool',
-  },
+  fields: cadFields,
   types: {
     Label: 'Label',
     Dimension: 'Dimension',
@@ -140,13 +109,16 @@ export const cad = {
   },
   change: {
     writes: 'Changes: {fields}',
+    paints: '{fields}: now {surface}',
     replacesFormula:
       '{count, plural, one {# value is calculated today and will be fixed.} other {# values are calculated today and will be fixed.}}',
     zonesPlanned:
       '{count, plural, one {# zone will be updated with it} other {# zones will be updated with it}}',
     zonesUpdated: '{count, plural, one {# zone updated} other {# zones updated}}',
     zonesLeft:
-      '{count, plural, one {# zone could not be updated and still has its old area.} other {# zones could not be updated and still have their old areas.}}',
+      '{count, plural, one {{names} still has its old area.} other {{names} still have their old areas.}}',
+    zonesLeftDo:
+      '{count, plural, one {Please update the zone in Archicad.} other {Please update the zones in Archicad.}}',
     waiting: {
       question: 'Archicad is probably asking something. Please confirm it there, then this continues.',
       drawing: 'You are drawing in Archicad right now. This continues as soon as you have finished.',
@@ -200,6 +172,11 @@ export const cad = {
     alsoChanged: 'Not announced, but also changed: {elements}',
     followed:
       '{count, plural, one {{elements} moved along} other {{elements} moved along}}',
+    followedDepth:
+      '{count, plural, one {{elements} now sits {after} deep in the wall instead of {before}} other {{elements} now sit {after} deep in the wall instead of {before}}}',
+    followedDepths:
+      '{count, plural, one {{elements} now sits at another depth in the wall} other {{elements} now sit at another depth in the wall}}',
+    followedHead: 'Went along',
     takeBack: 'Take back',
     takingBack: 'Taking it back',
     takenBack: 'Taken back',
@@ -229,8 +206,14 @@ export const cad = {
     turn: 'Turn further',
     stays: '{count, plural, one {# stays} other {# stay}}',
     takeIn: 'Include',
-    unlike: '{count, plural, one {# looks different} other {# look different}}',
-    leaveOut: 'Leave out',
+    unlikeBy: {
+      value: '{count, plural, one {# has {value} today} other {# have {value} today}}',
+      field: '{count, plural, one {# had something else so far: {field}} other {# had something else so far: {field}}}',
+      thickness: '{count, plural, one {# differs in thickness from the others} other {# differ in thickness from the others}}',
+      name: '{count, plural, one {# is named differently: {example}} other {# are named differently, such as {example}}}',
+      unsaid: '{count, plural, one {# has another build-up or name} other {# have another build-up or name}}',
+    },
+    leaveOut: 'Leave these out',
     deleted: 'will be deleted',
     demolished: 'Demolition',
     added: 'New',
@@ -271,6 +254,7 @@ export const cad = {
     missing: 'Not found in the open model',
     unseen: 'Hidden in Archicad right now',
     clear: 'Clear highlight',
+    pressOne: 'Click one to show it alone in Archicad',
     byAnswer: '{elements} highlighted',
   },
   marks: {

@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
+import { useRenderedWidth } from '../hooks/use-rendered-width'
 import { anchorsOf, LINE, placeLabels, sameElement } from '../lib/plan-labels'
-import { frameOf, joinCorners, pathOf, type Frame, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
-import { FADE, INK, type PlanTone } from '../lib/plan-tones'
-import { Presses, Ticks, ticksOf, type PlanElement } from './plan-presses'
+import { frameOf, joinCorners, pathOf, WIDTH, type Frame, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
+import { FADE, INK, isHollow, type PlanTone } from '../lib/plan-tones'
+import { Pointed, Presses, Ticks, ticksOf, type PlanElement } from './plan-presses'
 
 const THINNEST_WALL = 5
 const CLOSER = 2.2
@@ -22,12 +23,17 @@ export interface StoryPlanProps {
   words?: ReadonlyMap<string, readonly string[]>
   /** Elements the change is known to have reached. */
   confirmed?: ReadonlySet<string>
+  pointed?: ReadonlySet<string>
   elements?: ReadonlyMap<string, PlanElement>
   onToggle?: (guid: string) => void
   onRest?: (guid: string | null) => void
   /** One line under the plan. */
   children?: ReactNode
 }
+
+const SMALLEST_WRITING = 2.2
+const unitOf = (width: number | null): number =>
+  width === null ? 1 : Math.min(SMALLEST_WRITING, Math.max(1, WIDTH / width))
 
 const NO_WORDS: ReadonlyMap<string, readonly string[]> = new Map()
 
@@ -38,6 +44,7 @@ export function StoryPlan({
   toneOf,
   words = NO_WORDS,
   confirmed,
+  pointed,
   elements,
   onToggle,
   onRest,
@@ -47,20 +54,27 @@ export function StoryPlan({
   const [closer, setCloser] = useState(false)
   const shapes = useMemo(() => joinCorners(plan.shapes), [plan.shapes])
   const frame = useMemo(() => frameOf(plan.shapes, closer ? CLOSER : 1), [closer, plan.shapes])
+  const rendered = useRenderedWidth()
+  const unit = unitOf(rendered.width)
   const placed = useMemo(
-    () => (frame ? placeLabels(shapes, words, frame, closer) : { labels: [], dots: [] }),
-    [closer, frame, shapes, words]
+    () => (frame ? placeLabels(shapes, words, frame, unit) : { labels: [], dots: [] }),
+    [frame, shapes, unit, words]
   )
   const outlineOf = useCallback((shape: PlanShape) => (frame ? shape.points.map(frame.at) : []), [frame])
   if (!frame) return null
   const pressable = elements?.size ?? 0
-  const ticks = confirmed ? ticksOf(elementsOf(plan.shapes, toneOf), confirmed, outlineOf) : []
-  const anchors = anchorsOf(shapes, { ...placed, dots: [...placed.dots, ...ticks] }, frame)
+  const labelled = new Set(placed.labels.map(({ guid }) => sameElement(guid)))
+  const ticks = confirmed
+    ? ticksOf(elementsOf(plan.shapes, toneOf), confirmed, outlineOf).filter(
+        ({ guid, room, known }) => room || !known || !labelled.has(guid)
+      )
+    : []
+  const anchors = anchorsOf(shapes, { ...placed, dots: [...placed.dots, ...ticks] }, frame, unit)
   const zooms = closer || placed.dots.length > 0 || pressable > EASY_TO_HIT
   const toned = shapes.map((shape) => ({ shape, tone: toneOf(shape) }))
   const toneAt = new Map(toned.map(({ shape, tone }) => [sameElement(shape.guid ?? ''), tone]))
   return (
-    <div className="relative mx-auto w-full max-w-[26rem]">
+    <div ref={rendered.ref} className="relative mx-auto w-full max-w-[26rem]">
       <div
         key={closer ? 'closer' : 'whole'}
         ref={toItsMiddle}
@@ -80,9 +94,10 @@ export function StoryPlan({
               <text
                 key={`${x} ${y}`}
                 x={x}
-                y={y + 3.5}
+                y={y + 3.5 * unit}
                 textAnchor="middle"
-                className="fill-muted-foreground text-[10px]"
+                fontSize={10 * unit}
+                className="fill-muted-foreground"
               >
                 {name}
               </text>
@@ -106,27 +121,42 @@ export function StoryPlan({
                 />
               ) : null
             })}
+            {placed.labels.map(({ guid, at: [x, y], from }) => from && (
+              <line
+                key={guid}
+                x1={from[0]}
+                y1={from[1]}
+                x2={x}
+                y2={y}
+                className="stroke-foreground"
+                strokeOpacity="0.5"
+                strokeWidth={unit}
+                data-testid="cad-plan-leader"
+              />
+            ))}
             {placed.labels.map(({ guid, at: [x, y], lines }) => (
               <text
                 key={guid}
                 textAnchor="middle"
+                fontSize={11 * unit}
                 className={cn(
-                  'stroke-background text-[11px] font-semibold',
+                  'stroke-background font-semibold',
                   toneAt.get(sameElement(guid)) === 'stays'
                     ? 'fill-muted-foreground'
                     : 'fill-foreground'
                 )}
-                strokeWidth="3"
+                strokeWidth={3 * unit}
                 paintOrder="stroke"
               >
                 {lines.map((line, index) => (
-                  <tspan key={index} x={x} y={y + 4 + (index - (lines.length - 1) / 2) * LINE}>
+                  <tspan key={index} x={x} y={y + (4 + (index - (lines.length - 1) / 2) * LINE) * unit}>
                     {line}
                   </tspan>
                 ))}
               </text>
             ))}
             <Ticks ticks={ticks} />
+            {pointed && <Pointed shapes={shapes} outlineOf={outlineOf} pointed={pointed} />}
           </g>
           {elements && onToggle && (
             <Presses
@@ -140,7 +170,7 @@ export function StoryPlan({
         </svg>
       </div>
       {(zooms || children) && (
-        <div className="text-meta text-muted-foreground mt-1 flex min-h-8 items-center justify-center gap-x-4 px-9">
+        <div className="text-meta text-muted-foreground mt-1 flex min-h-8 flex-wrap items-center justify-center gap-x-[16px] pr-[36px]">
           {children}
         </div>
       )}
@@ -208,7 +238,7 @@ function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): 
           data-tone={tone ?? undefined}
           className={cn(FADE, tone && INK[tone])}
           fill="currentColor"
-          fillOpacity={tone === 'stays' ? 0.07 : tone === 'unlike' ? 0.1 : 0.22}
+          fillOpacity={tone === 'stays' ? 0.07 : isHollow(tone) ? 0.1 : 0.22}
           stroke="currentColor"
           strokeWidth="1.5"
           strokeDasharray={tone === 'stays' ? '4 3' : undefined}
@@ -254,9 +284,9 @@ function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): 
               d={draw(shape)}
               data-tone={tone ?? undefined}
               className={cn(FADE, tone && INK[tone])}
-              fill={shape.closed && tone !== 'unlike' ? 'currentColor' : 'none'}
+              fill={shape.closed && tone !== 'unlike' && tone !== 'plain' ? 'currentColor' : 'none'}
               stroke="currentColor"
-              strokeWidth={tone === 'unlike' ? 1.75 : strokeFor(shape, frame.scale)}
+              strokeWidth={tone === 'unlike' || tone === 'plain' ? 1.75 : strokeFor(shape, frame.scale)}
               strokeLinejoin="miter"
             />
           )

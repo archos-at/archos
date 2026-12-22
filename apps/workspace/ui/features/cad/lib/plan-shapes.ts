@@ -41,7 +41,7 @@ export interface Box {
   top: number
 }
 
-const WIDTH = 340
+export const WIDTH = 340
 const MAX_HEIGHT = 290
 const MARGIN = 10
 const SMALLEST_VIEW = 7

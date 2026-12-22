@@ -2037,7 +2037,7 @@ export const files: typeof en.files = {
       },
       busy: '{productName} antwortet noch auf die vorige Frage.',
       busySteer: '{productName} arbeitet noch: Ihre Frage geht als Ergänzung in die laufende Antwort.',
-      steerPlaceholder: '{productName} lenken …',
+      steerPlaceholder: 'Noch etwas ergänzen …',
       steerSend: 'Ergänzen',
       steerNotes: 'Ihre Ergänzungen',
       steerWaiting: 'wird berücksichtigt',

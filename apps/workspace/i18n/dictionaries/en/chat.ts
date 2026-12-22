@@ -1218,6 +1218,7 @@ export const chat = {
       noHitInFiles: 'no hit in {count, plural, one {#\u00A0file} other {#\u00A0files}}',
       nothingFound: 'nothing found',
       notFound: 'not found',
+      noElement: 'no matching element',
       noFile: 'no file',
       failed: 'failed',
       incomplete: 'incomplete',
@@ -1241,6 +1242,7 @@ export const chat = {
         reads: { doing: 'Reads in Archicad: {what}', done: 'Read in Archicad: {what}' },
         readsSelection: { doing: 'Reads your selection in Archicad', done: 'Selection in Archicad read' },
         looksUp: { doing: 'Looks for the property “{property}” in the model', done: 'Looked for the property “{property}” in the model' },
+        showedNothing: { doing: 'Nothing highlighted in Archicad', done: 'Nothing highlighted in Archicad' },
         clears: { doing: 'Clears the highlight in Archicad', done: 'Highlight in Archicad cleared' },
         types: {
           Wall: 'walls',
@@ -1828,7 +1830,7 @@ export const chat = {
       },
     },
     skill: {
-      activated: 'Applying the “{skill}” skill',
+      activated: 'Checking how best to do this',
     },
     files: {
       heading: {

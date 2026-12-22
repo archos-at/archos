@@ -178,6 +178,25 @@ function markNumericColumns(head: Row, rows: Row[], text: (cell: Element) => str
 
 const PROSE_CELL_CHARS = 140
 const LONG_LABEL_CHARS = 16
+const NARROW_ROW_CHARS = 36
+const HEADER_BREAKS_AFTER = 6
+const QUANTITY = /^\d[\d.,\s]*\S{0,3}$/
+const SHORT_CELL_CHARS = 32
+
+const longestWord = (value: string): number =>
+  QUANTITY.test(value) ? value.length : Math.max(0, ...value.split(/[\s\-\/]+/).map((word) => word.length))
+
+/** Whether every row still reads as a row in the narrowest column: its cells wrap between words, its headers anywhere. */
+export function fitsNarrow(columns: readonly (readonly [header: string, ...cells: string[]])[]): boolean {
+  if (columns.some((values) => values.some((value) => value.length > SHORT_CELL_CHARS))) return false
+  const widths = columns.map(([header, ...cells]) =>
+    Math.max(Math.min(header.length, HEADER_BREAKS_AFTER), ...cells.map(longestWord))
+  )
+  return widths.reduce((sum, width) => sum + width, 0) <= NARROW_ROW_CHARS
+}
+
+const stackOf = (columns: Parameters<typeof fitsNarrow>[0]): 'true' | 'compact' =>
+  fitsNarrow(columns) ? 'compact' : 'true'
 
 export function statusTally(cells: Element[] | null, text: (cell: Element) => string): string | null {
   if (!cells || cells.length < 3) return null
@@ -231,9 +250,13 @@ function shapeTable(table: Element, open: boolean): void {
   markNumericColumns(head, rows, text, complete)
   const kept = <T>(items: T[]) => items.filter((_, index) => index !== lifted)
   const labels = kept(head.cells).map(text)
+  const columns = labels.map((label, index): [string, ...string[]] => [
+    label,
+    ...rows.flatMap((row) => kept(row.cells)[index] ?? []).map(text),
+  ])
   const prose = rows.some((row) => row.cells.some((cell) => text(cell).length > PROSE_CELL_CHARS))
   if (labels.length >= 2 && prose) table.properties = { ...table.properties, dataStack: 'always' }
-  else if (labels.length >= 3) table.properties = { ...table.properties, dataStack: 'true' }
+  else if (labels.length >= 3) table.properties = { ...table.properties, dataStack: stackOf(columns) }
   if (labels.slice(1).some((label) => label.length > LONG_LABEL_CHARS)) {
     table.properties = { ...table.properties, dataLabels: 'above' }
   }
@@ -249,7 +272,7 @@ function stackHeaderOnly(table: Element, open: boolean): void {
   const headRow = thead && elements(thead, 'tr')[0]
   if (!headRow) return
   const headers = cellsOf(headRow)
-  if (headers.length >= 3) table.properties = { ...table.properties, dataStack: 'true' }
+  if (headers.length >= 3) table.properties = { ...table.properties, dataStack: stackOf(headers.map((cell) => [cellText(cell)])) }
   if (open && headers.some((cell) => STATUS_HEADERS.has(key(cellText(cell))))) {
     table.properties = { ...table.properties, dataTallyReserve: 'true' }
   }

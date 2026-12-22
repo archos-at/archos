@@ -3,7 +3,7 @@ import type { ActionMount, StoredAction } from '@/lib/conversations/message-prov
 import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
-import { isOpenModelCall, openModelWords } from './open-model-words'
+import { asItTurnedOut, isOpenModelCall, openModelWords } from './open-model-words'
 import { operationWording, outcomeUnclear } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
@@ -361,9 +361,10 @@ const sameWords = (a: string, b: string): boolean => {
 
 export function workParts(
   t: Translator,
-  action: StoredAction,
+  called: StoredAction,
   options: { running?: boolean; fold?: WorkFold; where?: string; reading?: string; measured?: string } = {}
 ): WorkParts {
+  const action = asItTurnedOut(called)
   const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
@@ -415,6 +416,7 @@ export const operationName = (t: Translator, action: StoredAction): string => {
 const emptyResult = (t: Translator, action: StoredAction): string => {
   if (action.missing) return t('thinking.work.notFound')
   if (action.verb === 'measure') return t('thinking.work.noNumber')
+  if (isOpenModelCall(action)) return t('thinking.work.noElement')
   if (sentenceKind(action) === 'glob') return t('thinking.work.noFile')
   if (!SEARCHING.has(action.verb)) return t('thinking.work.nothingFound')
   const searched = action.counts?.searched

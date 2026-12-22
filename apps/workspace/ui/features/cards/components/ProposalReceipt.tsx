@@ -2,6 +2,7 @@
 
 import type { ComponentProps, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatAbsoluteTime } from '@/lib/format'
@@ -111,7 +112,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       aria-disabled={pressed || undefined}
       aria-busy={busy?.action === 'dismiss' || undefined}
       className={cn(
-        oneButton ? 'text-muted-foreground' : DECISION_BUTTON,
+        oneButton ? cn(WRAPPING_LABEL.default, 'text-muted-foreground grow') : DECISION_BUTTON,
         'aria-disabled:cursor-default aria-disabled:opacity-50'
       )}
     >
@@ -177,7 +178,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       )}
 
       {proposal?.canDecide && (
-        <div className={oneButton ? 'flex items-center gap-2' : DECISION_ROW}>
+        <div className={oneButton ? 'flex flex-wrap items-center gap-2' : DECISION_ROW}>
           {prompt !== null && (
             <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
           )}
@@ -190,7 +191,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
               }}
               aria-disabled={applyWaits || undefined}
               aria-busy={accepting || undefined}
-              className={cn(oneButton ? 'grow' : DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
+              className={cn(oneButton ? cn(WRAPPING_LABEL.lg, 'grow-[99]') : DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
             >
               <StackedLabel
                 busy={accepting}

@@ -78,18 +78,18 @@ describe('the words in a plan', () => {
   )
   const numbers = new Map(doors.map(({ guid }, index) => [sameElement(guid ?? ''), [`T1.0${index}`]]))
 
-  it('marks a door with a dot, and writes its number in the larger plan', () => {
-    const small = placeLabels(doors, numbers, frame(doors), false)
-    expect([small.labels.length, small.dots.length]).toEqual([0, 2])
-    const large = placeLabels(doors, numbers, frame(doors, 2.2), true)
+  it('writes the number of a door at it, and keeps it the same size when the plan is drawn larger', () => {
+    const small = placeLabels(doors, numbers, frame(doors))
+    expect([small.labels.length, small.dots.length]).toEqual([2, 0])
+    const large = placeLabels(doors, numbers, frame(doors, 2.2), 0.5)
     expect([large.labels.length, large.dots.length]).toEqual([2, 0])
   })
 
-  it('keeps to dots when the numbers would cover each other even there', () => {
+  it('keeps a dot where a number would cover another one', () => {
     const tight = doors.map((one) => ({ ...one, points: box(0, 0, 0.2, 0.2) }))
-    const crowd = [0, 1, 2, 3, 4, 5].map((index) => ({ ...tight[0], guid: `d${index}` }))
+    const crowd = Array.from({ length: 40 }, (_, index) => ({ ...tight[0], guid: `d${index}` }))
     const same = new Map(crowd.map(({ guid }) => [sameElement(guid), ['T1.01']]))
-    expect(placeLabels(crowd, same, frame([...crowd, shape(box(0, 0, 9, 9))], 2.2), true).labels).toEqual([])
+    expect(placeLabels(crowd, same, frame([...crowd, shape(box(0, 0, 9, 9))], 2.2)).dots.length).toBeGreaterThan(0)
   })
 
   it('writes a value only where it tells elements apart, and nothing at a deleted one', () => {

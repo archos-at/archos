@@ -1,0 +1,96 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { change, drawn } from '@/app/dev/_fixtures/cad'
+import { DOOR_SCENE, LEFT_ZONES, SURFACE_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { I18nProvider } from '@/i18n'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
+import { CadClientProvider } from '../hooks/client-context'
+import { useShownStore } from '../hooks/shown-element'
+import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
+import { ChangeBody, ChangeDetails } from './change-body'
+import { ShownByAnswer } from './shown-by-answer'
+
+const client = (over: Partial<CadClient> = {}): CadClient => ({
+  ...HTTP_CAD_CLIENT,
+  live: false,
+  show: vi.fn(() => Promise.resolve({ shown: 1, notFound: 0 })),
+  ...over,
+})
+const inOffice = (children: ReactNode, own: CadClient) => (
+  <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+    <I18nProvider initialLocale="de" fixedLocale>
+      <CadClientProvider value={own}>{children}</CadClientProvider>
+    </I18nProvider>
+  </AppConfigProvider>
+)
+const draw = (children: ReactNode, own = client()) => ({ own, ...render(inOffice(children, own)) })
+
+beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
+
+describe('the card of a change', () => {
+  it('writes the new number at every door, and old to new for each in order', () => {
+    const doors = drawn(DOOR_SCENE, 'previewed', { id: 'doors' })
+    draw(<><ChangeBody change={doors} /><ChangeDetails change={doors} /></>)
+    const plan = [...screen.getByTestId('cad-change').querySelectorAll('svg text')].map(({ textContent }) => textContent)
+    for (const { after } of DOOR_SCENE.changes.slice(0, 3)) expect(plan).toContain(String(after))
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    const lines = within(screen.getByTestId('cad-one-by-one')).getAllByRole('listitem').map(({ textContent }) => textContent ?? '')
+    const numbers = DOOR_SCENE.changes.map(({ after }) => String(after)).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
+    lines.forEach((line, index) => expect(line).toContain(numbers[index]))
+    expect(lines.length).toBeGreaterThan(1)
+  })
+
+  it('says a change of surface in words and shows no colour it does not know', () => {
+    const surfaces = drawn(SURFACE_SCENE, 'previewed', { id: 'surfaces' })
+    draw(<><ChangeBody change={surfaces} /><ChangeDetails change={surfaces} /></>)
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(document.body.textContent).not.toMatch(/[Mm]aterial\.overridden|sideMaterial|ownSurface/)
+    expect(document.body.textContent).toContain('Oberfläche')
+  })
+
+  it('names the rooms with an old area, shows them on a press, and says the one thing to do', async () => {
+    const left = drawn(WALL_SCENE, 'applied', { id: 'left', outcome: { verified: 15, unverified: 0, outdatedZones: LEFT_ZONES } })
+    const { own } = draw(<ChangeBody change={left} />)
+    const rooms = screen.getByTestId('cad-zones-left')
+    expect(rooms.textContent).toContain('2.03 Wohnküche')
+    expect(rooms.textContent).toContain('Bitte aktualisieren Sie die Räume in Archicad.')
+    fireEvent.click(within(rooms).getByRole('button'))
+    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toEqual(LEFT_ZONES.map(({ guid }) => guid))
+  })
+
+  it('offers no second way back while one is running', async () => {
+    let done: () => void = () => undefined
+    const revert: CadClient['revert'] = () => new Promise((resolve) => { done = () => resolve({ ...applied, revertedBy: 'later' }) })
+    const applied = change('applied', { id: 'back', revertible: true, outcome: { verified: 3, unverified: 0, undoName: 'X' } })
+    const card = (revertible: boolean) => <ChangeBody change={{ ...applied, revertible }} onChanged={() => undefined} />
+    const own = client({ revert })
+    const { rerender } = draw(card(true), own)
+    fireEvent.click(screen.getByRole('button', { name: /Zurücknehmen/ }))
+    rerender(inOffice(card(false), own))
+    expect(document.body.textContent).not.toMatch(/Strg|⌘|Rückgängig in/)
+    await act(async () => done())
+  })
+})
+
+describe('the picture above an answer', () => {
+  it('shows a pressed element alone in the CAD program, and nothing while the pointer only rests', async () => {
+    const plan = WALL_SCENE.picture.plans[0]
+    const named = plan.shapes.map((shape, index) => (shape.role === 'changed' ? { ...shape, name: `Raum ${index}` } : shape))
+    const { own } = draw(
+      <ShownByAnswer projectId="p1" answerId="a1" />,
+      client({ shown: () => Promise.resolve({ elements: 10, showing: true, plan: { ...plan, shapes: named } }) as ReturnType<CadClient['shown']> })
+    )
+    const [first] = await screen.findAllByRole('checkbox')
+    fireEvent.pointerMove(first, { pointerType: 'mouse' })
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    expect(own.show).not.toHaveBeenCalled()
+    fireEvent.click(first)
+    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ mode: 'highlight' })
+    expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Aufheben' })).toBeNull()
+  })
+})

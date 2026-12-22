@@ -1,6 +1,7 @@
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { draftLinkPath } from './draft-links'
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
+import { asItTurnedOut } from './open-model-words'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
 import { operationWording, outcomeUnclear } from './workspace-operations'
@@ -154,7 +155,7 @@ export function workRounds(steps: readonly StoredThinkingStep[]): WorkRound[] {
       start: startOf(step),
       row: {
         id: step.id,
-        action: step.action,
+        action: asItTurnedOut(step.action),
         running: isRunning(step, step.action),
         callIds: step.callId ? [step.callId] : [],
         looks: [],

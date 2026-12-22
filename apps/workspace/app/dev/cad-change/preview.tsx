@@ -17,8 +17,10 @@ import {
 import {
   DEMOLITION_SCENE,
   DOOR_SCENE,
+  LEFT_ZONES,
   ROOM_SCENE,
   STORIES_SCENE,
+  SURFACE_SCENE,
   WALL_SCENE,
   WORDED_SCENE,
 } from '../_fixtures/cad-plan'
@@ -28,6 +30,8 @@ import { CadFrame } from '../_fixtures/cad-frame'
 const SHOWN: (DecidedChange & { name: string })[] = [
   { name: 'walls', change: drawn(WALL_SCENE, 'previewed', { id: 'walls' }), decided: 'proposed' },
   { name: 'doors', change: drawn(DOOR_SCENE, 'previewed', { id: 'doors' }), decided: 'proposed' },
+  { name: 'surfaces', change: drawn(SURFACE_SCENE, 'previewed', { id: 'surfaces' }), decided: 'proposed' },
+  { name: 'doors-applied', change: drawn(DOOR_SCENE, 'applied', { id: 'numbered' }), decided: 'applied' },
   { name: 'rooms', change: drawn(ROOM_SCENE, 'previewed', { id: 'rooms' }), decided: 'proposed' },
   {
     name: 'demolition',
@@ -73,6 +77,14 @@ const SHOWN: (DecidedChange & { name: string })[] = [
           after: 0.14,
         })),
       },
+    }),
+    decided: 'applied',
+  },
+  {
+    name: 'walls-rooms-left',
+    change: drawn(WALL_SCENE, 'applied', {
+      id: 'rooms-left',
+      outcome: { verified: 15, unverified: 0, undoName: 'Außenwände', updatedZones: [], outdatedZones: LEFT_ZONES },
     }),
     decided: 'applied',
   },
