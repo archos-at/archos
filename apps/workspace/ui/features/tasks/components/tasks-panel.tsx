@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Plus } from 'lucide-react'
 
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
@@ -27,6 +27,7 @@ import {
   clearTemplateFromUrl,
   readPlaceFromUrl,
   readTemplateFromUrl,
+  samePlace,
   writePlaceToUrl,
   type PanelPlace,
 } from '../lib/panel-url'
@@ -227,6 +228,19 @@ export function TasksPanel({
     setMode('list')
   }, [])
 
+  const openTaskList = useCallback(() => {
+    backToList()
+    setPlace(TASK_LIST_PLACE)
+  }, [backToList])
+
+  // Next keeps this panel, state and all, while another tab is open: the address says what it shows when it comes back.
+  const address = useSearchParams().toString()
+  useLayoutEffect(() => {
+    const next = readPlaceFromUrl()
+    setPlace((shown) => (samePlace(shown, next) ? shown : next))
+    if (fromRecommended && !readTemplateFromUrl()) backToList()
+  }, [address, fromRecommended, backToList])
+
   const leaveWizard = useCallback(() => {
     if (fromRecommended) router.push(hrefs.recommended)
     else backToList()
@@ -248,7 +262,7 @@ export function TasksPanel({
     return () => {
       cancelled = true
     }
-  }, [projectId, canManageJobs])
+  }, [projectId, canManageJobs, address])
 
   const lastRunOf = useMemo(() => {
     const latest = new Map<string, TaskRunView>()
@@ -362,6 +376,7 @@ export function TasksPanel({
         projectId={projectId}
         basePath={basePath}
         pathname={fromRecommended ? hrefs.recommended : pathname}
+        onTasks={openTaskList}
       />
       <ProjectSectionActions>
         {isList ? (

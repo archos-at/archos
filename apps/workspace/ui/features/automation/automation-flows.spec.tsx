@@ -1,4 +1,4 @@
-import { forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
+import { Activity, forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks } from '@/app/dev/_fixtures/automation'
@@ -39,14 +39,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URL(useSyncExternalStore(route.subscribe, route.href), window.location.origin).searchParams,
 }))
 
-type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean; prefetch?: boolean; scroll?: boolean }
+type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean; prefetch?: boolean; scroll?: boolean; onNavigate?: () => void }
 
 vi.mock('next/link', () => ({
-  default: forwardRef<HTMLAnchorElement, LinkProps>(function Link({ href, replace, prefetch: _prefetch, scroll: _scroll, onClick, ...rest }, ref) {
+  default: forwardRef<HTMLAnchorElement, LinkProps>(function Link({ href, replace, prefetch: _prefetch, scroll: _scroll, onNavigate, onClick, ...rest }, ref) {
     const follow = (event: MouseEvent<HTMLAnchorElement>) => {
       onClick?.(event)
       if (event.defaultPrevented) return
       event.preventDefault()
+      onNavigate?.()
       route.go(href, replace ? 'replace' : 'push')
     }
     return <a ref={ref} href={href} onClick={follow} {...rest} />
@@ -191,6 +192,61 @@ describe('the section nav: Tasks, Recommended, Skills', () => {
     expect(await within(skills).findByText('listen-abgleich')).toBeInTheDocument()
 
     expectCleanConsole()
+  })
+})
+
+/** Next keeps a page left behind mounted but hidden (cacheComponents), so the tasks come back with the state they had. */
+function KeptTasksPage(): JSX.Element {
+  const pathname = new URL(useSyncExternalStore(route.subscribe, route.href), window.location.origin).pathname
+  return (
+    <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
+      <Activity mode={pathname === PLACES.tasks ? 'visible' : 'hidden'}>
+        <AutomationPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+      </Activity>
+    </ProjectSectionFrame>
+  )
+}
+
+describe('the Tasks tab always leads to the list', () => {
+  const setUp = `${PLACES.tasks}?template=${encodeURIComponent(FIXTURE_TEMPLATES[0].id)}`
+  const expectList = async () => {
+    await waitFor(() => expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board'))
+    expect(screen.queryByTestId('wizard-step-task')).not.toBeInTheDocument()
+    expect(markedPlace()).toBe('Tasks')
+  }
+
+  test('out of a template being set up', async () => {
+    window.history.replaceState(null, '', setUp)
+    render(<AutomationRoutes />)
+    await screen.findByTestId('wizard-step-task')
+    fireEvent.click(placeLink('Tasks'))
+    await expectList()
+  })
+
+  test.each(['wizard-leave', 'Cancel'])('after the setup was left with %s, though the page kept its state', async (way) => {
+    window.history.replaceState(null, '', setUp)
+    render(<KeptTasksPage />)
+    await screen.findByTestId('wizard-step-task')
+    fireEvent.click(way === 'Cancel' ? screen.getByRole('button', { name: way }) : screen.getByTestId(way))
+    expect(window.location.pathname).toBe(PLACES.recommended)
+    act(() => route.go(PLACES.tasks, 'replace'))
+    await expectList()
+  })
+
+  test('out of a new task, whose form has the address of the list', async () => {
+    open('tasks')
+    fireEvent.click(await screen.findByTestId('tasks-new'))
+    await screen.findByTestId('wizard-step-task')
+    fireEvent.click(placeLink('Tasks'))
+    await expectList()
+  })
+
+  test('out of a task’s own page', async () => {
+    open('tasks')
+    fireEvent.click((await screen.findAllByTestId('task-board-row'))[0])
+    await screen.findByTestId('task-page')
+    fireEvent.click(placeLink('Tasks'))
+    await expectList()
   })
 })
 
