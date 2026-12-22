@@ -422,17 +422,19 @@ describe('FilePreviewHost', () => {
       expect(view.props).toMatchObject({ placeLabel: 'My files' })
     })
 
-    it('keeps the page open on Escape, which belongs to what is inside it', () => {
+    it('closes the page on Escape once nothing inside it took the key', () => {
       useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
       render(<FilePreviewHost />)
       const inside = screen.getByRole('button', { name: 'view first' })
       inside.focus()
 
+      inside.addEventListener('keydown', (event) => event.preventDefault(), { once: true })
       fireEvent.keyDown(inside, { key: 'Escape' })
       fireEvent.keyDown(document, { key: 'Escape' })
-
-      expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
       expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      fireEvent.keyDown(inside, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 

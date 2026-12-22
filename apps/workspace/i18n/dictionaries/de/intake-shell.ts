@@ -35,9 +35,13 @@ export const intakeShell: typeof en.intakeShell = {
     label: 'Einrichtung',
     position: '{current} von {total}',
     aria: 'Einrichtung fortsetzen, Schritt {current} von {total}: {step}',
+    ariaResume: 'Einrichtung fortsetzen',
   },
   resume: {
-    paused: 'Einrichtung pausiert bei {step}',
+    paused: 'Einrichtung: {step}',
+    position: 'Schritt {current} von {total}',
+    open: 'Einrichtung noch nicht abgeschlossen',
+    openNote: 'Weiter, wo Sie aufgehört haben',
     questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
     documents: '{read} von {total} Dokumenten gelesen',
     continue: 'Fortsetzen',
@@ -45,7 +49,6 @@ export const intakeShell: typeof en.intakeShell = {
   overview: {
     reading: '{productName} liest noch',
     questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
-    contradictions: '{count, plural, one {# Widerspruch offen} other {# Widersprüche offen}}',
     review: 'Steckbrief zu prüfen',
   },
 }

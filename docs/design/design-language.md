@@ -27,7 +27,8 @@ sheets rise, one black action per area.
    sources are law blue, project green, office gold and automatic grey. Always with its glyph and its word. Actions and
    focus are ink; there is no accent colour. A control that must stand out gets contrast.
 8. **Dense by default, calm by alignment.** Row 40 for one line, 56 for a name and one meta line, one left edge, tabular
-   numerals, one focal point per screen.
+   numerals, one focal point per screen. Where room runs out, a place keeps its word
+   and gives up its glyph.
 9. **One ink press per area** (list column, reader, rail, dialog, page header). An empty state's action or a batch bar
    replaces the area's primary while it shows; it never joins it.
 10. **Quiet is the normal case.** Nothing waiting says nothing. A neutral request to the reader is `AsksYouChip`, not a

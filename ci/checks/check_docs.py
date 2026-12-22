@@ -18,6 +18,7 @@ PAGES = frozenset(
         "docs/README.md",
         "docs/database/schema.md",
         "docs/design/design-language.md",
+        "docs/design/ux-scorecard.md",
         "docs/observability/debug-a-failed-rollout.md",
         "docs/user-guides/connect-your-agent.md",
     }

@@ -33,6 +33,7 @@ export default async function AppShellLayout({
     <AppShellChrome
       projects={chrome.projects}
       projectActivity={chrome.projectActivity}
+      openSetups={chrome.openSetups}
       projectOverviewAfter={<RecentlyDeleted canManageCompliance={chrome.navFlags.canManageCompliance} />}
       phoneMenuMark={<PhoneMenuMark canAccessInbox={chrome.navFlags.canAccessInbox} />}
       user={chrome.user}

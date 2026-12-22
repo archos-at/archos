@@ -75,6 +75,13 @@ describe('runtime image layers', () => {
     expect(sources.sort()).toEqual(['/manifest/package.json', 'bun.lock', 'patches'])
   })
 
+  it('takes nothing but package.json into the manifest both installs read', () => {
+    const sources = stage(instructions, 'manifest')
+      .filter((instruction) => instruction.getKeyword() === 'COPY')
+      .flatMap((instruction) => argumentsOf(instruction).slice(0, -1))
+    expect(sources).toEqual(['package.json'])
+  })
+
   it('ships node_modules from prod-deps, before the build output', () => {
     const runner = stage(instructions, 'runner')
     const modules = runner.findIndex(

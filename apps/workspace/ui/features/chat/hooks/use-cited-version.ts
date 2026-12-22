@@ -6,6 +6,7 @@ import { documentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import type { DocumentVersionListResponse } from '@/lib/documents/lifecycle-types'
 import {
   CITED_AS_TODAY,
+  CITED_UNCHECKED,
   citedVersionKey,
   citedVersionOf,
   citedVersionStanding,
@@ -38,7 +39,7 @@ export const loadCitedVersionStanding = async (
   try {
     return citedVersionStanding(cited, await listingOf(cited.documentId, generation), documentContentType)
   } catch {
-    return CITED_AS_TODAY
+    return CITED_UNCHECKED
   }
 }
 

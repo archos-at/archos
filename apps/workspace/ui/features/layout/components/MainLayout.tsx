@@ -22,17 +22,17 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { ViewerActionHost } from '@/features/documents/components/viewer-action-host'
-import { COMPOSER_ON_PHONE_FLOOR, useComposerMetrics } from '../hooks/use-composer-metrics'
+import { BELOW_COMPOSER, COMPOSER_ON_PHONE_FLOOR, useComposerMetrics } from '../hooks/use-composer-metrics'
 import { useKeyboardUp } from '@/components/shell/use-keyboard-up'
 import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { cn } from '@/lib/utils'
-import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
+import { CHAT_COLUMN_FULL_HEIGHT, THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { useChatStarted, useLinkedChatPending } from '../hooks/use-chat-started'
 import { useSessionRows } from '../hooks/use-session-rows'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { chatSideOf } from '@/components/shell/rail-mode'
 import { motion } from '@/components/motion'
-import { useArrivalPredicted, useThreadPhase } from '../hooks/use-thread-phase'
+import { useArrivalPredicted, useChatArrival, useThreadPhase } from '../hooks/use-thread-phase'
 import { TOOLBAR_CLEAR_VAR, toolbarClearance } from '../lib/toolbar-clearance'
 
 interface MainLayoutProps {
@@ -67,6 +67,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
   )
   const linkedChatPending = useLinkedChatPending()
   const isThreadEmpty = useThreadPhase() === 'empty' && !linkedChatPending
+  const { standing } = useChatArrival()
   const chatStarted = useChatStarted()
   const routeSide = chatSideOf(usePathname() ?? '')
   const sessions = useSessionRows(routeSide)
@@ -221,6 +222,16 @@ export const MainLayout: FC<MainLayoutProps> = ({
 
               {/* The scrims under and above the floating composer (`ComposerScrim`). */}
               <ComposerScrim />
+
+              {isThreadEmpty && standing && (
+                <div
+                  className="absolute inset-x-0 bottom-0 z-10 overflow-y-auto max-md:hidden"
+                  style={{ height: BELOW_COMPOSER }}
+                  data-testid="below-composer"
+                >
+                  <div className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-4')}>{standing}</div>
+                </div>
+              )}
 
               {/* What the agent's viewer actions move, for this page only (ADR-0144). */}
               <ViewerActionHost />

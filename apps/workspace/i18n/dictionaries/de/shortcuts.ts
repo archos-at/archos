@@ -6,6 +6,7 @@ export const shortcuts: typeof en.shortcuts = {
     description: 'Dateien, Chats und Projekte im ganzen Büro finden und öffnen.',
     placeholder: 'Dateien, Chats und Projekte finden …',
     general: 'Allgemein',
+    goTo: 'Wechseln zu',
     toggleTheme: 'Design umschalten',
     hints: {
       move: 'wählen',

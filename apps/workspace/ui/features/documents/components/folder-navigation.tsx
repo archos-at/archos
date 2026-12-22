@@ -438,7 +438,7 @@ export function FolderCard({
     <TileShell
       interactive
       data-folder-tile=""
-      className={cn('group [contain-intrinsic-block-size:auto_64px]', selection?.checked && 'bg-selected', dropRing(drop))}
+      className={cn('group [contain-intrinsic-block-size:auto_56px] phone:[contain-intrinsic-block-size:auto_48px]', selection?.checked && 'bg-selected', dropRing(drop))}
       data-testid={`folder-card-${folder.id}`}
       data-select-key={folderKey(folder.id)}
       data-drop-over={drop.isOver ? '' : undefined}
@@ -516,7 +516,7 @@ export function FolderCard({
 
 export function FolderCardSkeleton(): JSX.Element {
   return (
-    <TileShell interactive={false} data-folder-tile="" data-testid="folder-card-skeleton">
+    <TileShell interactive={false} data-folder-tile="" data-testid="folder-card-skeleton" className="[contain-intrinsic-block-size:auto_56px] phone:[contain-intrinsic-block-size:auto_48px]">
       <FileTileBody className={cn(FOLDER_SHEET, 'flex h-14 flex-1 items-center gap-3 py-2 pl-3 pr-2.5 phone:h-12')}>
         <span className={FOLDER_WELL}>
           <Folder className="size-[18px] text-muted-foreground/30" strokeWidth={1.6} aria-hidden />

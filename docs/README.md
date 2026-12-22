@@ -9,6 +9,7 @@ holds only what they cannot say.
 | To operate a live environment by hand | [`deployment/`](deployment), [`observability/debug-a-failed-rollout.md`](observability/debug-a-failed-rollout.md) |
 | Which database holds a table | [`database/schema.md`](database/schema.md) |
 | How the product should look and feel | [`design/design-language.md`](design/design-language.md) |
+| To rate the app, and show a change helped | [`design/ux-scorecard.md`](design/ux-scorecard.md) |
 | What we owe customers and authorities about data | [`compliance/`](compliance) |
 | What a customer reads to connect their own agent | [`user-guides/connect-your-agent.md`](user-guides/connect-your-agent.md) |
 
