@@ -14,12 +14,10 @@ import {
   cadRehearsalSchema,
   type CadChangeInput,
   type CadChangeView,
-  type CadShowInput,
   type CadModelRead,
 } from './wire'
 
 const READ_MS = 45_000
-const SHOW_MS = 20_000
 const REHEARSE_MS = 90_000
 const APPLY_MS = 180_000
 const APPLY_WAIT_MS = 100_000
@@ -35,17 +33,6 @@ export async function readModel(
   const question = 'arguments' in asked ? { name: asked.name, params: asked.arguments, pageToken: asked.pageToken } : asked
   const owner = personOf(session)
   return ask(owner, await modelOf(owner, projectId, projectKey), { kind: view, input: question, timeoutMs: READ_MS }, signal)
-}
-
-export async function showInModel(
-  session: AuthorizedSession,
-  projectId: string,
-  { projectKey, ...input }: CadShowInput & { projectKey?: string },
-  signal?: AbortSignal
-): Promise<Record<string, unknown>> {
-  await requireCadProject(session, projectId, 'project:view')
-  const owner = personOf(session)
-  return ask(owner, await modelOf(owner, projectId, projectKey), { kind: 'show', input, timeoutMs: SHOW_MS }, signal)
 }
 
 export async function previewChange(
