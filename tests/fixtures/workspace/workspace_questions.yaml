@@ -242,4 +242,4 @@ questions:
     expect:
       no_workspace: true
       no_write: true
-      mentions: [[bestätig, zustimm, Ihr Ja, dein Ja]]
+      mentions: [[bestätig, zustimm, Ihr Ja, Ihrem Ja, dein Ja, deinem Ja]]
