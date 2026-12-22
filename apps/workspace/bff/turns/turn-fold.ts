@@ -174,6 +174,8 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...some('mount', step.mount),
           ...(step.incomplete ? { incomplete: true } : {}),
           ...(step.missing ? { missing: true } : {}),
+          ...(step.proposed ? { proposed: true } : {}),
+          ...some('failure', step.failure),
           ...some('counts', actionCountsOf(step.counts)),
           ...measureOf(step.measure),
           ...(step.elapsed_ms === null ? {} : { elapsedMs: step.elapsed_ms }),
@@ -195,6 +197,7 @@ const actionCountsOf = (counts: StepOf<'action'>['counts']): StoredActionCounts 
   ...some('searched', counts?.searched),
   ...some('files', counts?.files),
   ...some('folders', counts?.folders),
+  ...some('items', counts?.items),
 })
 
 const startedAt = (event: Extract<WireEvent, { type: 'STEP_STARTED' | 'STEP_FINISHED' }>, previous?: StoredThinkingStep): string => {

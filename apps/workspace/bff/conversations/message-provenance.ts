@@ -46,6 +46,9 @@ export interface StoredTodo {
 export const ACTION_STATUSES = ['running', 'ok', 'empty', 'error'] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
 
+export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear'] as const
+export type ActionFailure = (typeof ACTION_FAILURES)[number]
+
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
 export type ActionMode = (typeof ACTION_MODES)[number]
 
@@ -58,6 +61,7 @@ export interface StoredActionCounts {
   searched?: number
   files?: number
   folders?: number
+  items?: number
 }
 
 export interface StoredAction {
@@ -73,6 +77,8 @@ export interface StoredAction {
   mount?: ActionMount
   incomplete?: boolean
   missing?: boolean
+  proposed?: boolean
+  failure?: ActionFailure
   counts?: StoredActionCounts
   measure?: StoredMeasure
   elapsedMs?: number
@@ -263,7 +269,7 @@ function sanitizeDetail(input: unknown): Record<string, StepDetailValue> | undef
   return Object.keys(detail).length > 0 ? detail : undefined
 }
 
-const ACTION_COUNT_KEYS = ['hits', 'documents', 'searched', 'files', 'folders'] as const
+const ACTION_COUNT_KEYS = ['hits', 'documents', 'searched', 'files', 'folders', 'items'] as const
 
 function sanitizeActionCounts(input: unknown): StoredActionCounts | undefined {
   if (!isRecord(input)) return undefined
@@ -337,6 +343,9 @@ function sanitizeAction(input: unknown): StoredAction | null {
   if (mount) action.mount = mount
   if (input.incomplete === true) action.incomplete = true
   if (input.missing === true && action.status === 'empty') action.missing = true
+  if (input.proposed === true && action.status === 'ok') action.proposed = true
+  const failure = action.status === 'error' ? oneOf(input.failure, ACTION_FAILURES) : undefined
+  if (failure) action.failure = failure
   const counts = sanitizeActionCounts(input.counts)
   if (counts) action.counts = counts
   const measure = verb === 'measure' ? sanitizeMeasure(input.measure) : undefined

@@ -13,10 +13,12 @@ from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
 from agent.common.tool_facts import note_citations
 from agent.common.tool_facts import note_proposed
+from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import record_lane_hit
 from agent.knowledge import files_door
 from agent.knowledge import search_door
 from agent.knowledge.law_lookup import door as law_door
+from agent.knowledge.restricted_use import may_name
 from agent.memory import notes as memory_notes
 from agent.memory import presenting as memory
 from agent.memory import scoped_notes
@@ -96,6 +98,15 @@ def _record_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[st
         record_lane_hit(route_of(operation, arguments.get("input")), shelf=WORKSPACE_SHELF)
 
 
+def _count_read(result: ToolResult, outcome: dict[str, Any]) -> None:
+    structured = result.structured
+    if "proposed" in outcome or result.is_error or not isinstance(structured, dict) or structured.get("nextCursor"):
+        return
+    lists = [value for value in structured.values() if isinstance(value, list)]
+    if len(lists) == 1 and all(may_name(collection) for collection in noted_facts().collections):
+        outcome[door_records.COUNTS_KEY] = {"items": len(lists[0])}
+
+
 async def _hand_over_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
     structured = result.structured
     operation = str(arguments.get("name") or "").strip()
@@ -131,6 +142,7 @@ def _presenting(show_card: ShowCard) -> Present:
         _record_read(result, arguments, outcome)
         if not result.is_error:
             door_records.replay_evidence(result.records)
+        _count_read(result, outcome)
         handed = await _hand_over_read(result, arguments, outcome)
         return f"{text}\n\n{handed}" if handed else text
 

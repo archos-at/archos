@@ -240,6 +240,27 @@ everything looked complete with hits and failed without them. Decided:
   after the conversation retention window has passed since that deploy, or
   sooner by a migration that rewrites those steps.
 
+### Amendment, 2026-12-22: proposed, failed and workspace steps
+
+- **A proposal is not a deed.** A write the agent only proposed settles `ok`
+  with `proposed`, and its row reads „Chat löschen: vorgeschlagen“, its
+  one-liner „Vorgeschlagen: Chat löschen“. The row never says that a decision is
+  awaited: it is stored, and it outlives the decision the card holds.
+- **A failed call says why, from a closed list.** `ActionStep.failure` is
+  `unavailable` (403 and 404 alike, so a row does not reveal that a restricted
+  thing exists, ADR-0088), `unreachable`, `busy` or `unclear`. `unclear` is a
+  change whose answer was lost: it may have been made, and the row and the
+  Basis ask the reader to check. The error's own text never reaches the wire.
+- **A decision that only touches the workspace is a step of its own.** It takes
+  a round number like a search does and carries the model's sentence, as the
+  `status` step `action:<round>`. Before, its rows joined the round before it.
+  The retrieval ledger leaves such a round out unless it returned a document.
+- **A workspace read says how much it found** (`counts.items`): the entries of
+  the one list the answer holds, and nothing when more pages follow or a
+  restricted folder gave part of it (`may_name`).
+- **The live line names what runs.** Once every call of a step ended it says
+  that the results are being weighed, not the name of the last finished call.
+
 ### Consequences
 
 - One more step kind on the wire: `wire_v2.py`, the generated schema and Zod

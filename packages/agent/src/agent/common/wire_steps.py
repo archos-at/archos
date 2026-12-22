@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from agent.common.wire_action import ActionCounts
+from agent.common.wire_action import ActionFailure
 from agent.common.wire_action import ActionVerb
 from agent.common.wire_action import MeasuredShape
 from agent.common.wire_model import WireModel as _Model
@@ -159,6 +160,17 @@ class ActionStep(_StepBase):
             "The folder or document the call named is not there (a restricted one answers the same, ADR-0088). "
             "Absent on an empty folder or a search without a hit, which are there and hold nothing."
         ),
+    )
+    proposed: bool | None = Field(
+        default=None, description="The call changed nothing yet: it left a proposal the person decides on."
+    )
+    failure: ActionFailure | None = Field(
+        default=None,
+        description=(
+            "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may "
+            "not see (one word for both, ADR-0088), `unclear` a change that may have been made."
+        ),
+        json_schema_extra=_UNKNOWN_AS_NULL,
     )
     counts: ActionCounts | None = None
     measure: MeasuredShape | None = Field(default=None, description="What a measuring call measured, to draw.")

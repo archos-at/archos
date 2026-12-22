@@ -113,3 +113,48 @@ export const manyCallsScene = (): TimedStep[] => {
     }),
   ].sort((a, b) => a.at - b.at)
 }
+
+const said = (at: number, round: number, reason: string): TimedStep => ({
+  at,
+  type: 'STEP_FINISHED',
+  step: {
+    id: `status:action:${round}`,
+    kind: 'status',
+    slot: `action:${round}`,
+    key: 'status.action.remember',
+    detail: { reason, round },
+  },
+})
+
+export const workspaceCallsScene = (): TimedStep[] => [
+  said(0, 1, 'Die Projekte und die offenen Aufgaben ansehen.'),
+  ...call('call:w1', 100, 300, {
+    round: 1,
+    verb: 'workspace',
+    target: 'project-list',
+    status: 'ok',
+    counts: { items: 14 },
+  }),
+  ...call('call:w2', 120, 400, {
+    round: 1,
+    verb: 'workspace',
+    target: 'project-list',
+    status: 'error',
+    failure: 'unavailable',
+  }),
+  said(900, 2, 'Den alten Chat zum Löschen vorschlagen.'),
+  ...call('call:w3', 1000, 500, {
+    round: 2,
+    verb: 'workspace',
+    target: 'conversation-delete',
+    status: 'ok',
+    proposed: true,
+  }),
+  ...call('call:w4', 1600, 900, {
+    round: 2,
+    verb: 'workspace',
+    target: 'conversation-delete',
+    status: 'error',
+    failure: 'unclear',
+  }),
+]

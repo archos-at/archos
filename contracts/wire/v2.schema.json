@@ -59,6 +59,20 @@
           "description": "Passages or matches returned.",
           "title": "Hits"
         },
+        "items": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Entries a workspace read answered, all of them.",
+          "title": "Items"
+        },
         "searched": {
           "anyOf": [
             {
@@ -124,6 +138,26 @@
           ],
           "default": null,
           "title": "Elapsed Ms"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "enum": [
+                "unavailable",
+                "unreachable",
+                "busy",
+                "unclear"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made.",
+          "title": "Failure",
+          "x-unknown-as-null": true
         },
         "id": {
           "maxLength": 200,
@@ -226,6 +260,19 @@
           "default": null,
           "description": "Pages or Punkt served: '2-3', 'Pkt. 3.5'.",
           "title": "Pages"
+        },
+        "proposed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The call changed nothing yet: it left a proposal the person decides on.",
+          "title": "Proposed"
         },
         "query": {
           "anyOf": [

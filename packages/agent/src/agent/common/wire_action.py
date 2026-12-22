@@ -7,6 +7,7 @@ from pydantic import Field
 
 from agent.common.wire_model import WireModel
 
+ActionFailure = Literal["unavailable", "unreachable", "busy", "unclear"]
 ActionVerb = Literal["search", "list", "read", "look", "lookup", "law", "web", "model", "workspace", "measure"]
 
 
@@ -16,6 +17,7 @@ class ActionCounts(WireModel):
     searched: int | None = Field(default=None, ge=0, description="Documents searched, the denominator.")
     files: int | None = Field(default=None, ge=0, description="Files a listing showed.")
     folders: int | None = Field(default=None, ge=0, description="Folders a listing showed.")
+    items: int | None = Field(default=None, ge=0, description="Entries a workspace read answered, all of them.")
 
 
 PageShare = Annotated[float, Field(ge=0, le=1)]

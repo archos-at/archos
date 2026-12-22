@@ -16,7 +16,13 @@ improvements:
   - >
     A connected AI client can follow your inbox and hear at once when something
     new waits for you.
+  - >
+    The derivation says how much a look into the workspace found, gives every
+    step the agent's own sentence, and says why a step failed.
 fixes:
+  - >
+    A change ARCHOS only proposed no longer reads as done in the derivation, and
+    the line above the answer names what is running now, not what has finished.
   - >
     An answer from ARCHOS to an outside agent can no longer be read by someone
     who has lost access to the project or has left the office.

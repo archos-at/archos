@@ -156,7 +156,7 @@ def record_round_announcement(
     if not batch:
         return None
     described = _describe_calls(batch)
-    if not described["corpora"]:
+    if described["key"] is None:
         return None
     reason_text, _conclusion_source = resolve_conclusion(batch, conclusion)
     announcement: dict[str, Any] = {
@@ -171,6 +171,9 @@ def record_round_announcement(
     if reason is not None:
         announcement["reason"] = reason
     return announcement
+
+
+ACTION_SLOT_PREFIX = "action:"
 
 
 def emit_retrieval(
@@ -194,8 +197,8 @@ def emit_retrieval(
 
     reason_text, conclusion_source = resolve_conclusion(calls, conclusion)
     reason = clip(reason_text, MAX_REASON_CHARS) or None
+    turn_status.stamp_retrieval_round(round_index)
     if corpora:
-        turn_status.stamp_retrieval_round(round_index)
         turn_status.emit_step(
             RetrievalStep(
                 id=f"{STATUS_STEP_PREFIX}retrieval:{round_index}",
@@ -209,9 +212,10 @@ def emit_retrieval(
         )
         emit_checkpoint(round_index=round_index, has_conclusion=reason is not None, source=conclusion_source)
         return True
-    slot = f"action:{key.rsplit('.', 1)[-1]}"
-    turn_status.emit_status(slot, key, values=values, tools=tools, reason=reason)
-    return False
+    turn_status.emit_status(
+        f"{ACTION_SLOT_PREFIX}{round_index}", key, values=values, tools=tools, reason=reason, round=round_index
+    )
+    return True
 
 
 LOOK_STEP_PREFIX = "look:"

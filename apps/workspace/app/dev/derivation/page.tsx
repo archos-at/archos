@@ -8,6 +8,7 @@ import {
   MOCKUP_QUESTION,
   failedCallCitations,
   failedCallScene,
+  workspaceCallsScene,
   filesystemCitations,
   filesystemEdgesScene,
   filesystemScene,
@@ -334,6 +335,12 @@ const failedCommon = {
   citations: failedCallCitations(),
   userQuestion: 'Wie viele Stellplätze braucht die Tiefgarage nach dem Wiener Garagengesetz?',
 }
+const workspaceCallsCommon = {
+  ...workCommon,
+  steps: foldScene(workspaceCallsScene()),
+  citations: [],
+  userQuestion: 'Welche Projekte laufen, und kann der alte Chat weg?',
+}
 const singleReadCommon = {
   ...workCommon,
   steps: foldScene(singleReadScene()),
@@ -407,6 +414,8 @@ export default function DerivationPreviewPage() {
                   ? storedCommon(ASKED_BACK)
                   : variant === 'cited-question'
                     ? storedCommon(CITED_QUESTION)
+              : variant === 'workspace'
+                ? workspaceCallsCommon
               : variant === 'failed'
                 ? failedCommon
                 : variant === 'single-read'

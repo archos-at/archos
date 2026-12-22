@@ -30,6 +30,7 @@ from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.common.tool_facts import noted_facts
+from agent.common.wire_action import ActionFailure
 from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
 from agent.observability.langfuse_trace_attributes import add_trace_tag
@@ -48,8 +49,10 @@ from .client import ToolResult
 from .client import WorkspaceError
 from .client import ask_as_program
 from .client import call_tool_result
+from .door_facts import RATE_LIMIT_STATUS
 from .door_facts import note_door_answer
 from .door_facts import rate_limited
+from .door_facts import refusal_failure
 from .presenters import PresenterRefusal
 from .presenters import has_presenter
 from .presenters import presenter_for
@@ -215,6 +218,12 @@ def _unreached(error: WorkspaceError, step: str) -> str:
     )
 
 
+def failure_of(error: WorkspaceError, step: str) -> ActionFailure:
+    if error.status == RATE_LIMIT_STATUS:
+        return "busy"
+    return "unclear" if step == "call" and error.outcome_unknown else "unreachable"
+
+
 async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> ModelContent:
     outcome = outcome if outcome is not None else ActionOutcome()
     noted_facts().from_door = True
@@ -244,10 +253,12 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         )
     except WorkspaceError as exc:
         outcome.failed = True
+        outcome.failure = failure_of(exc, step)
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"error": str(exc), "status": exc.status})
         return _unreached(exc, step)
     text = result.text
     outcome.failed = result.is_error
+    outcome.failure = refusal_failure(result)
     observed: dict[str, Any] = {"chars": len(text)}
     if rate_limited(result):
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})
@@ -259,6 +270,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             outcome.hits = observed["hits"]
         if observed.get("settled") in ("ok", "empty", "error"):
             outcome.settled = observed.pop("settled")
+        outcome.proposed = "proposed" in observed
         if isinstance(observed.get("placed"), dict):
             outcome.placed = observed.pop("placed")
         for key, value in (observed.pop(COUNTS_KEY, None) or {}).items():
