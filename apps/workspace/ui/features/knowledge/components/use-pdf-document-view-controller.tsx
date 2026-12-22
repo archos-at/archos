@@ -70,6 +70,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   stageOverlay,
   onStageMenu,
   coveredFootPx = 0,
+  sheetIsAboutFocus = true,
   focus,
   onViewport,
   onPainted,
@@ -222,7 +223,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     zoomRef,
     maxZoomRef,
     setZoom,
-    foot: coveredFootPx,
+    foot: sheetIsAboutFocus ? coveredFootPx : 0,
   })
 
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''

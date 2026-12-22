@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { DOCUMENT_SCOPE_COPY } from './document-scope'
 import {
@@ -16,16 +16,10 @@ import { MoreHorizontal } from 'lucide-react'
 import { Slot } from '@radix-ui/react-slot'
 import { Button } from '@/components/ui/button'
 import { isRovingItem, rovingKey, useRovingStop } from '../../hooks/use-roving-focus'
-import { documentKey, type SelectionKey } from '../../lib/selection-key'
+import { documentKey } from '../../lib/selection-key'
+import { useSelectionMenuOf } from './selection-menu'
 
 const TriggerContext = createContext<ReactNode>(null)
-
-export interface DocumentSelectionMenu {
-  ids: ReadonlySet<SelectionKey>
-  entries: readonly ActionMenuEntry[]
-}
-
-export const DocumentSelectionMenuContext = createContext<DocumentSelectionMenu | null>(null)
 
 export function DocumentActionsTrigger(): ReactNode {
   return useContext(TriggerContext)
@@ -54,18 +48,16 @@ export function DocumentObjectMenu({
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const { entries, dialogs, name, openByKey } = useDocumentActionMenu({ ...props, actions, live, returnsFocusToObject: true })
   const rovingStop = useRovingStop(rovingKey('file', props.document.id))
-  const selectionMenu = useContext(DocumentSelectionMenuContext)
-  const manySelected = (selectionMenu?.ids.size ?? 0) > 1
+  const selectionMenu = useSelectionMenuOf(documentKey(props.document.id))
   const onObjectKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const kind = DIALOG_KEYS[event.key]
     if (!kind || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    if (!isRovingItem(event.target) || manySelected) return
+    if (!isRovingItem(event.target) || selectionMenu.isManySelected()) return
     if (!openByKey(kind)) return
     event.preventDefault()
     setLive(true)
   }
-  const contextEntries =
-    selectionMenu && selectionMenu.ids.size > 1 && selectionMenu.ids.has(documentKey(props.document.id)) ? selectionMenu.entries : entries
+  const contextEntries = selectionMenu.entries ?? entries
 
   const openDropdown = useCallback(() => {
     setLive(true)

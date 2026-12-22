@@ -25,6 +25,7 @@ import { IndexChip } from './index-chip'
 import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
+import { useMarkAboveSheet } from './mark-above-sheet'
 import { useExtentsFit, usePlanStage, useStageFoot } from './stage-fit'
 import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
@@ -200,6 +201,13 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
   const cardSheet = interactive && !wide && Boolean(review.draft || review.selectedId) && !marks.covered
   const roomSheet = interactive && !wide && rooms.selected !== null
   const coveredFoot = useStageFoot(well, [wide, marks.covered, cardSheet, roomSheet].join('|'))
+  const cardOverPlan = cardSheet || (interactive && wide && state.layout.device !== 'pointer')
+  const opened = cardOverPlan ? (review.draft ?? annotations.find((annotation) => annotation.id === selectedId) ?? null) : null
+  useMarkAboveSheet({
+    well,
+    foot: wide ? 0 : coveredFoot,
+    mark: opened && { key: `${review.draft ? 'draft' : selectedId}:${opened.page}:${opened.x}:${opened.y}`, page: opened.page, x: opened.x, y: opened.y },
+  })
   const stage = usePlanStage(well)
   useExtentsFit({
     well,
@@ -286,6 +294,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           )
         }
         coveredFootPx={wide ? 0 : coveredFoot}
+        sheetIsAboutFocus={!cardSheet}
         className="evidence-plan size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}

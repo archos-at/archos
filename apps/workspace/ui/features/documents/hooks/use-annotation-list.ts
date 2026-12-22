@@ -20,7 +20,7 @@ export function useAnnotationList({
   enabled: boolean
   documentId: string
   room: DocumentRoom
-  setDraft: Dispatch<SetStateAction<ReviewDraft | null>>
+  setDraft: (draft: ReviewDraft | null) => void
   setSelectedId: Dispatch<SetStateAction<string | null>>
 }) {
   const [readLoad, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -66,7 +66,7 @@ export function useAnnotationList({
     setDraft(null)
     setSelectedId(null)
     fetchList().catch(() => setLoad('error'))
-  }, [enabled, fetchList, attempt])
+  }, [enabled, fetchList, attempt, setDraft, setSelectedId])
 
   const replace = useCallback((next: AnnotationView | readonly AnnotationView[], on: string): boolean => {
     if (reads.current.documentId !== on || reads.current.listedFor !== on) return false

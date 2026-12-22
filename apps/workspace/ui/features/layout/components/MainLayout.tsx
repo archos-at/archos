@@ -100,7 +100,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
     [toolbarHeight]
   )
 
-  const { updateSessionUrl, clearSessionUrl } = useSessionUrl({ isAuthenticated })
+  const { updateSessionUrl, clearSessionUrl, addressSettled } = useSessionUrl({ isAuthenticated })
 
   const handleSelectSession = useCallback(
     (sessionId: string) => {
@@ -251,6 +251,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
                   connectionMode="websocket"
                   canCollaborate={canCollaborate}
                   canChatInProject={canChatInProject}
+                  addressSettled={addressSettled}
                 />
 
                 {/* Who reads this chat and what is kept from it (ADR-0180). */}

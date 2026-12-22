@@ -95,6 +95,7 @@ function CommandDialog({
     <Dialog {...props}>
       <DialogContent
         showCloseButton={false}
+        touchFocus="field"
         instant={instant}
         onCloseAutoFocus={() => {
           if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
@@ -121,7 +122,7 @@ const CommandInput = React.forwardRef<
   <div
     data-slot="command-input-wrapper"
     cmdk-input-wrapper=""
-    className="relative flex h-11 items-center gap-2 border-b border-border px-3 transition-colors duration-snap ease-out has-[:focus-visible]:bg-muted/40 motion-reduce:transition-none"
+    className="relative flex h-11 items-center pointer-coarse:h-12 gap-2 border-b border-border px-3 transition-colors duration-snap ease-out has-[:focus-visible]:bg-muted/40 motion-reduce:transition-none"
   >
     <span
       aria-hidden
@@ -146,7 +147,7 @@ const CommandInput = React.forwardRef<
       ref={ref}
       data-slot="command-input"
       className={cn(
-        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-sm ring-0 focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
+        'placeholder:text-muted-foreground flex h-10 w-full bg-transparent pointer-coarse:h-12 py-3 text-sm ring-0 focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}

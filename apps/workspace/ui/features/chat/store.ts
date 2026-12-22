@@ -12,6 +12,7 @@ import { createInteractionSlice } from './stores/interaction-store'
 import { chatIndexKey, createResilientStorage, type PersistedChatState } from './stores/chat-storage'
 import { moveStoredChat } from './stores/chat-storage-rename'
 export { linkedSession, serverSideKey } from './stores/server-sides'
+export { wasMintedHere, wasOnServerBefore } from './conversation-on-server'
 import { sideKeyOf } from './lib/project-scope'
 import {
   logStoreHydration,
