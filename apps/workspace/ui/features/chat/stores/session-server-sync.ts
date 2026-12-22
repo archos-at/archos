@@ -12,8 +12,9 @@ import { mapServerMessagesToChatMessages } from '../lib/server-message-mapper'
 import { askedBeforeTurn, mergeRemoteMessages } from '../lib/remote-message-merge'
 import { updateConversationInList } from '../lib/conversation-updates'
 import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
-import { isConversationOnServer, wasMintedHere, wasOnServerBefore } from '../conversation-on-server'
+import { isConversationOnServer, markConversationOnServer, wasMintedHere, wasOnServerBefore } from '../conversation-on-server'
 import { runningTurnIn } from '../lib/turn-selectors'
+import { forgetUnsaved, isOnlyInThisBrowser } from '../lib/unsaved-chats'
 import { isConversationErased } from '../lib/erased-conversations'
 import { CONVERSATION_LIST_PAGE } from '../lib/conversation-list-page'
 import { keepsProvisionalTitle, named } from '../lib/conversation-title'
@@ -131,9 +132,12 @@ export const createSessionServerSyncSlice: StateCreator<
           inScope(c) &&
           !listedIds.has(c.id) &&
           openBefore?.id !== c.id &&
+          !isOnlyInThisBrowser(c.id) &&
           wasOnServerBefore(c.id, requestedAt) &&
           new Date(c.createdAt).getTime() < requestedAt)
+      for (const row of serverConvs) markConversationOnServer(row.id)
       const kept = conversations.filter((c) => !goneFromServer(c))
+      for (const c of conversations) if (goneFromServer(c)) forgetUnsaved(c.id)
 
       const merged = serverConvs.reduce((all, row) => withServerRow(all, row, currentUserId), kept)
 
@@ -244,6 +248,7 @@ export const createSessionServerSyncSlice: StateCreator<
     try {
       const conversationsClient = await getConversationsClient()
       const { messages: serverMessages, withheldFrom } = await conversationsClient.listReadableMessages(conversationId)
+      markConversationOnServer(conversationId)
       const messages = mapServerMessagesToChatMessages(serverMessages)
 
       const { conversations, currentConversation, isStreaming, isLoading, turns } = get()
