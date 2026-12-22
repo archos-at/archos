@@ -737,11 +737,11 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     const refused = screen.getByTestId('folder-upload-refused')
     expect(refused).toHaveTextContent('3 files will be skipped')
     const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
-    expect(reasons[0]).toBe('File type not accepted: .dwg (2)')
+    expect(reasons[0]).toBe('File type not accepted: .dwg (2) · CAD')
     expect(reasons[1]).toMatch(/^1 file is larger than /)
-    expect(refused).toHaveTextContent('W/CAD/a.dwg')
+    expect(refused).toHaveTextContent('a.dwg')
     const underReason = (index: number) =>
-      within(within(refused).getAllByRole('list')[index]).getAllByRole('listitem').map((row) => row.querySelector('[title]')?.getAttribute('title'))
+      within(within(refused).getAllByRole('list')[index]).getAllByRole('listitem').map((row) => row.getAttribute('title'))
     expect(underReason(0)).toEqual(['W/CAD/a.dwg', 'W/CAD/b.dwg'])
     expect(underReason(1)).toEqual(['W/Big.pdf'])
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
@@ -780,7 +780,7 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     expect(refused).toHaveTextContent('4 files will be skipped')
     const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
     expect(reasons).toEqual([
-      '2 files are more than 12 folder levels deep',
+      '2 files are more than 12 folder levels deep · d11 / d12',
       '1 file is in a folder with a reserved name (con, prn, aux or nul): please rename it',
       '1 file is in a folder whose name is longer than 120 characters',
     ])
@@ -791,7 +791,8 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     renderDialog(
       buildFolderUploadPlan({ files: [pathed('W/a.dwg')], documents: [], folders: [], currentFolderId: null, refusalOf })
     )
-    expect(screen.getByTestId('folder-upload-count-folders')).toHaveTextContent('0')
+    expect(screen.queryByTestId('folder-upload-count-folders')).toBeNull()
+    expect(screen.getByTestId('folder-upload-count-skipped')).toHaveTextContent('1')
     expect(screen.getByTestId('folder-upload-confirm')).toBeDisabled()
   })
 })

@@ -3,10 +3,9 @@
 import type { JSX, ReactNode } from 'react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { toast } from 'sonner'
 import { LoadError } from '@/components/ui/load-error'
 import { PageSheet } from '@/components/ui/page-sheet'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import {
   createProjectIntakeClient,
@@ -20,12 +19,15 @@ import { SETUP_DROP_PARAM, SETUP_PARAM, setupHref, withoutSetup } from '@/compon
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import { useDocumentsStore } from '@/features/documents/store'
 import { UploadOrchestrator } from '@/features/documents/orchestrator'
+import { arrivedUploads } from '../lib/upload-groups'
 import { withArrivedFiles } from '../lib/arrived-files'
 import { questionRound } from '../lib/question-round'
 import { documentsAwaitReading, setupProgressOf, setupWorkOf, stepAfterReading, type SetupWork } from '../lib/setup-sheet'
 import { IntakeSetupSession, NoIntakeSetup } from './intake-setup'
 import { IntakeUploadDialogs } from './intake-upload-dialogs'
 import { resumeSetupStep } from './intake-setup-view'
+import { readingDocuments } from './reading/reading-milestones'
+import { showSetupToast } from './setup-toast'
 import { isSetupStepId, type SetupStepId } from './steps/types'
 
 export interface ProjectSetupSheetProps {
@@ -158,6 +160,7 @@ function SetupSheetFrame({
       title={title}
       closeLabel={tShell('head.later')}
       headerless
+      full
       bodyClassName="flex flex-col"
     >
       {children}
@@ -246,9 +249,14 @@ function SetupSession({
   }, [readingEnded])
 
   const work = setupWorkOf(view, { uploading, awaiting })
-  useReadingEndedToast({ view, work, open, projectId, projectName })
+  const { reread } = intake
+  const onReread = useMemo(() => (canSave ? () => void reread() : undefined), [canSave, reread])
+  useReadingEndedToast({ view, work, open, projectId, projectName, reread: onReread })
 
-  const progress = useMemo(() => setupProgressOf(view, step, work), [view, step, work])
+  const progress = useMemo(() => {
+    const next = setupProgressOf(view, step, work, arrivedUploads(files))
+    return next && onReread ? { ...next, reread: onReread } : next
+  }, [files, onReread, view, step, work])
   const publish = useSetupProgressStore((state) => state.publish)
   useEffect(() => {
     publish(projectId, progress)
@@ -361,11 +369,14 @@ function useFailedUploadsToast({
     const ended = before.current && !uploading
     before.current = uploading
     if (!ended || open || failed === 0) return
-    toast.warning(tShell('ended.uploadsFailed', { count: failed }), {
+    showSetupToast({
       id: `setup-uploads-${projectId}`,
-      action: {
+      tone: 'warning',
+      title: tShell('ended.uploadsFailed', { count: failed }),
+      primary: {
         label: tShell('ended.open'),
-        onClick: () => router.push(setupHref(projectId, window.location.pathname, window.location.search, 'filing'), { scroll: false }),
+        icon: 'next',
+        onPress: () => router.push(setupHref(projectId, window.location.pathname, window.location.search, 'filing'), { scroll: false }),
       },
     })
   }, [failed, open, projectId, router, tShell, uploading])
@@ -377,32 +388,51 @@ function useReadingEndedToast({
   open,
   projectId,
   projectName,
+  reread,
 }: {
   view: IntakeView
   work: SetupWork | null
   open: boolean
   projectId: string
   projectName: string
+  reread?: () => void
 }): void {
   const tShell = useTranslations(intakeShellCopy)
+  const { locale } = useLocale()
   const router = useRouter()
   const before = useRef(work)
   useEffect(() => {
     const ended = before.current === 'analyzing' && work === null
     before.current = work
     if (!ended || open || (view.status !== 'ready' && view.status !== 'failed')) return
-    const failed = view.status === 'failed'
-    const step = failed ? 'reading' : stepAfterReading(view)
-    const count = questionRound(view).openIds.length
-    const options = {
-      id: `setup-reading-${projectId}`,
-      description: failed ? tShell('ended.failedNote') : count > 0 ? tShell('ended.questions', { count }) : tShell('ended.noQuestions'),
-      action: {
-        label: tShell('ended.open'),
-        onClick: () => router.push(setupHref(projectId, window.location.pathname, window.location.search, step), { scroll: false }),
-      },
+    const id = `setup-reading-${projectId}`
+    const goTo = (step: SetupStepId) => () =>
+      router.push(setupHref(projectId, window.location.pathname, window.location.search, step), { scroll: false })
+    if (view.status === 'failed') {
+      const { read, total } = readingDocuments(view)
+      const goOn = { label: tShell('ended.open'), onPress: goTo('reading') }
+      showSetupToast({
+        id,
+        tone: 'warning',
+        title: tShell('ended.failed', { project: projectName }),
+        note:
+          total === null
+            ? tShell('ended.failedNote')
+            : `${tShell('ended.failedNote')} ${tShell('ended.failedCount', { read: read.toLocaleString(locale), total: total.toLocaleString(locale) })}`,
+        primary: reread ? { label: tShell('ended.reread'), icon: 'again', onPress: reread } : { ...goOn, icon: 'next' },
+        secondary: reread ? goOn : undefined,
+      })
+      return
     }
-    if (failed) toast.warning(tShell('ended.failed', { project: projectName }), options)
-    else toast.success(tShell('ended.ready', { project: projectName }), options)
-  }, [open, projectId, projectName, router, tShell, view, work])
+    const step = stepAfterReading(view)
+    const count = questionRound(view).openIds.length
+    showSetupToast({
+      id,
+      tone: 'success',
+      title: tShell('ended.ready', { project: projectName }),
+      note: count > 0 ? tShell('ended.questions', { count }) : tShell('ended.noQuestions'),
+      attention: count > 0,
+      primary: { label: tShell(step === 'profile' ? 'ended.toProfile' : 'ended.open'), icon: 'next', onPress: goTo(step) },
+    })
+  }, [locale, open, projectId, projectName, reread, router, tShell, view, work])
 }

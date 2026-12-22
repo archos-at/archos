@@ -13,6 +13,7 @@ import {
 } from '@/app/dev/_fixtures/project-setup-filing'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
 import {
+  SETUP_MAIN_CLASS,
   SetupBar,
   SetupFooter,
   StepFooterProvider,
@@ -63,7 +64,7 @@ export default function ProjectSetupFilingPreviewPage({
 
   return (
     <StepFooterProvider value={footer.channel}>
-      <div className="bg-background flex h-dvh min-h-0 flex-col" data-testid="project-setup-filing-preview">
+      <div className="bg-background flex h-dvh min-h-0 flex-col md:flex-row" data-testid="project-setup-filing-preview">
         <SetupBar
           projectId={view.projectId}
           projectName="Aufstockung Lacknergasse"
@@ -72,7 +73,8 @@ export default function ProjectSetupFilingPreviewPage({
           progress={footer.progress ?? undefined}
           onGoTo={(step) => setSent(`onGoTo: ${step}`)}
         />
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-8 md:pt-9">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className={SETUP_MAIN_CLASS}>
           <FilingStep
             key={state}
             view={view}
@@ -100,6 +102,7 @@ export default function ProjectSetupFilingPreviewPage({
           slotRef={footer.slotRef}
           onNext={() => setSent('onNext')}
         />
+        </div>
         {sent && (
           <pre className="bg-card text-muted-foreground fixed bottom-24 left-4 z-50 max-h-40 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-md border p-2 font-mono text-xs shadow">
             {sent}

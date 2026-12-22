@@ -1,9 +1,10 @@
 import type { Locale, Translator } from '@/i18n'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import { baseKeyOf, displayValue, questionForKey } from '../../lib/display'
+import type { SectionFacts } from './building-section'
 import type { DerivationReview, IntakeDecision, IntakeView, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
 
-export const TOP_FINDINGS = 5
+export const TOP_FINDINGS = 8
 
 export function findings(groups: readonly SuggestionGroup[]): Suggestion[] {
   return groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested')
@@ -130,6 +131,30 @@ export function classInputValue(t: Translator, locale: Locale, key: string, valu
     return question.unit ? `${number} ${question.unit}` : number
   }
   return displayValue(key, value, locale)
+}
+
+export function classOpen(derivation: DerivationReview): boolean {
+  return derivation.value === null && !derivation.highRise
+}
+
+export function inputOf(derivation: DerivationReview, base: string): ProjectPrimitiveValue {
+  return derivation.inputs.find((input) => baseKeyOf(input.key) === base)?.value ?? null
+}
+
+export function sectionFacts(derivation: DerivationReview, t: Translator, locale: Locale): SectionFacts | null {
+  const storeys = inputOf(derivation, 'storeys_above_ground')
+  if (typeof storeys !== 'number') return null
+  const escape = inputOf(derivation, 'escape_level_m')
+  const position = inputOf(derivation, 'building_position')
+  const level = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return {
+    storeys,
+    escapeLevel: typeof escape === 'number' ? escape : null,
+    escapeText: typeof escape === 'number' ? classInputValue(t, locale, 'escape_level_m', escape) : null,
+    levelText: typeof escape === 'number' ? `+${level.format(escape)}` : null,
+    groundText: `±${level.format(0)}`,
+    neighbours: position === 'terraced' ? 2 : position === 'attached' ? 1 : 0,
+  }
 }
 
 export function reasonInputs(

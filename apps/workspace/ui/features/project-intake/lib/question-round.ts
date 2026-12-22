@@ -1,6 +1,6 @@
 import type { DocumentRequest, IntakeView, Need, Suggestion } from '@/lib/project-intake/types'
 
-export const ROUND_GROUPS = ['missing', 'location', 'contradiction'] as const
+export const ROUND_GROUPS = ['missing', 'contradiction', 'location'] as const
 export type RoundGroup = (typeof ROUND_GROUPS)[number]
 
 export type RoundEntry =
@@ -41,7 +41,6 @@ export function questionRound(view: IntakeView): QuestionRound {
   ])
   const entries: RoundEntry[] = [
     ...questions.map((need): RoundEntry => ({ id: `question:${need.key}`, group: 'missing', kind: 'need', need })),
-    ...requests.map(requestEntry),
     ...contradictions.map(
       (contradiction): RoundEntry => ({
         id: `contradiction:${contradiction.key}`,
@@ -50,6 +49,7 @@ export function questionRound(view: IntakeView): QuestionRound {
         contradiction,
       })
     ),
+    ...requests.map(requestEntry),
   ]
   const settled = all.filter((request) => request.satisfied).map(requestEntry)
   return {
@@ -62,4 +62,9 @@ export function questionRound(view: IntakeView): QuestionRound {
     settledIds: settled.map((entry) => entry.id),
     more: view.openQuestions.filter((need) => !shown.has(need.key)),
   }
+}
+
+export function entryBuildingId(entry: RoundEntry): string | null {
+  if (entry.kind === 'need') return entry.need.buildingId
+  return entry.kind === 'contradiction' ? entry.contradiction.buildingId : null
 }

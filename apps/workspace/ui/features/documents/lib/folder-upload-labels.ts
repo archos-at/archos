@@ -85,8 +85,10 @@ export function confirmLabel({
   single,
   nothingToDo,
   revisions,
+  locale,
 }: {
   t: Translate
+  locale: string
   counts: FolderUploadCounts | null
   single: PlannedFile | null
   nothingToDo: boolean
@@ -94,7 +96,6 @@ export function confirmLabel({
 }): string {
   if (nothingToDo || !counts) return t('folderUpload.nothingToDo')
   if (single?.action === 'update') return t('folderUpload.single.confirmRevision')
-  return revisions > 0
-    ? t('folderUpload.confirmWithRevisions', { count: counts.uploading, revisions })
-    : t('folderUpload.confirm', { count: counts.uploading })
+  const uploading = { count: counts.uploading, shown: counts.uploading.toLocaleString(locale) }
+  return revisions > 0 ? t('folderUpload.confirmWithRevisions', { ...uploading, revisions }) : t('folderUpload.confirm', uploading)
 }

@@ -53,10 +53,11 @@ export function ProcedureRows({ view, projectId, project, peopleRecord, canDecid
 
   return (
     <>
-      <FactRow label={t('stage.label')} data-testid="project-step-stage" data-stage={stage}>
+      <FactRow stacked label={t('stage.label')} data-testid="project-step-stage" data-stage={stage}>
         <ToggleGroup
           type="single"
           segmented
+          variant="inverted"
           size="sm"
           value={stage}
           aria-label={t('stage.aria')}
@@ -64,7 +65,7 @@ export function ProcedureRows({ view, projectId, project, peopleRecord, canDecid
           onValueChange={(value) => {
             if (value) void choose(value)
           }}
-          className="flex-wrap"
+          className="[&>button]:px-2"
         >
           {PROCEDURE_STAGES.map((value) => (
             <ToggleGroupItem key={value} value={value} disabled={closed ? value !== 'closed' : value === 'closed'}>
@@ -152,7 +153,7 @@ function ProjectStartRow({
           yearLabel={t('stage.year')}
           placeholder={{ month: t('stage.month'), year: t('stage.year') }}
           disabled={pending}
-          className="min-w-0 flex-wrap"
+          className="min-w-0 max-w-full [&>button]:min-w-0"
         />
         <UnknownButton data-attr="intake-start-unknown" pressed={!peopleRecord.startedOn} disabled={pending} onClick={() => void save(null)} />
       </div>

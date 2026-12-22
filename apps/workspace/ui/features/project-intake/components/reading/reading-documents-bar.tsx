@@ -11,11 +11,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Progress } from '@/components/ui/progress'
+import { FileFigure, MAX_GLYPHS } from '@/components/ui/file-figure'
+import { useElapsedSeconds } from '@/features/documents/hooks/use-transfer-rate'
 import { useCoarsePointer } from '@/features/documents/hooks/use-coarse-pointer'
 import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-upload'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
+import { formatDurationShort } from '@/lib/format'
 import { usePressed } from '../../hooks/use-pressed'
 import type { ReadingDocuments } from './reading-milestones'
 
@@ -92,29 +94,41 @@ export function AddDocuments({
 export function ReadingDocumentsBar({
   documents,
   showUnread,
+  since,
   tools,
 }: {
   documents: ReadingDocuments
   showUnread: boolean
+  since: number | null
   tools: DocumentTools
 }): JSX.Element {
   const t = useTranslations(intakeReadingStepCopy)
+  const { locale } = useLocale()
+  const elapsed = useElapsedSeconds(since, since !== null)
   const [rereading, reread] = usePressed()
   const { read, total, unread } = documents
-  const share = total === null ? (read > 0 ? 100 : 0) : total > 0 ? Math.round((read / total) * 100) : 0
-  const label = total === null ? t('documents.read', { count: read }) : t('documents.of', { read, total })
+  const number = (value: number): string => value.toLocaleString(locale)
+  const current = since !== null && total !== null && total <= MAX_GLYPHS && read < total ? 1 : 0
   return (
     <div data-testid="reading-documents">
-      <div className="flex items-center gap-3.5">
-        <Progress
-          value={share}
-          className="bg-border h-1.5 flex-1"
-          aria-label={total === null ? label : t('documents.aria', { read, total })}
-        />
-        <span className="text-muted-foreground shrink-0 text-[13px] tabular-nums">{label}</span>
-      </div>
+      <FileFigure
+        heading={t('documents.heading')}
+        value={number(read)}
+        of={total === null ? t('documents.word', { count: read }) : t('documents.ofTotal', { total: number(total) })}
+        label={total === null ? t('documents.read', { count: read }) : t('documents.aria', { read, total })}
+        parts={[
+          { key: 'read', count: read, label: t('documents.parts.read'), state: 'full' },
+          { key: 'current', count: current, label: '', state: 'part' },
+          { key: 'rest', count: total === null ? 0 : Math.max(0, total - read - current), label: t('documents.parts.rest'), state: 'empty' },
+        ]}
+      />
+      {since !== null && (
+        <p className="text-muted-foreground mt-4 text-pretty text-sm">
+          {t('documents.since', { time: formatDurationShort(elapsed, locale).replace(/\.$/, '') })}
+        </p>
+      )}
       {showUnread && unread > 0 && (
-        <p className="text-muted-foreground mt-1.5 text-[13px]" data-testid="reading-unread">
+        <p className="text-muted-foreground mt-4 text-sm" data-testid="reading-unread">
           {t('documents.unread', { count: unread })}
           {tools.reread && (
             <>

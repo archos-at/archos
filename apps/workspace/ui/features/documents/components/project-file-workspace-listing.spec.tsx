@@ -421,7 +421,7 @@ describe('ProjectFileWorkspace — a folder larger than one page', () => {
 
     const dialog = await screen.findByTestId('folder-upload-dialog')
     await waitFor(() => expect(within(dialog).getByTestId('folder-upload-count-update')).toHaveTextContent('1'))
-    expect(within(dialog).getByTestId('folder-upload-count-new')).toHaveTextContent('0')
+    expect(within(dialog).queryByTestId('folder-upload-count-new')).toBeNull()
   })
 
   it('opens a document a link names that no loaded page holds, by its id', async () => {

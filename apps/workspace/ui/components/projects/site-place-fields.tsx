@@ -1,6 +1,8 @@
 'use client'
 
 import type { JSX } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslations } from '@/i18n'
@@ -23,6 +25,29 @@ export function sitePlaceOf(site: Pick<SiteCandidate, 'country' | 'state'>): Sit
     country: (SITE_COUNTRIES as readonly string[]).includes(country) ? country : 'other',
     federalState: country === SITE_SUBDIVISIONS.country ? (site.state?.federalState ?? '') : '',
   }
+}
+
+export function SitePlaceFacts({ value, disabled, onEdit }: { value: SitePlace; disabled: boolean; onEdit: () => void }): JSX.Element {
+  const t = useTranslations(projectsCopy)
+  const country = SITE_COUNTRIES.find((entry) => entry === value.country)
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-2 text-[13px]" data-testid="create-project-site">
+      {country && (
+        <Badge variant="outline" className="rounded-control" data-testid="create-project-country">
+          {t(`form.site.country.${country}`)}
+        </Badge>
+      )}
+      {value.federalState && (
+        <Badge variant="outline" className="rounded-control" data-testid="create-project-federal-state">
+          {t(`form.site.state.${value.federalState}` as Parameters<typeof t>[0])}
+        </Badge>
+      )}
+      <span className="text-muted-foreground">{t('form.site.decides')}</span>
+      <Button type="button" variant="inline" className="touch-target ml-auto" data-attr="project-create-edit-place" onClick={onEdit} disabled={disabled}>
+        {t('form.site.edit')}
+      </Button>
+    </div>
+  )
 }
 
 const UNSET = 'unset'

@@ -5,49 +5,41 @@ import { useEffect, useRef, useState } from 'react'
 import { FolderUp, TriangleAlert, Upload } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
+import { SectionLabel } from '@/components/ui/section-label'
 import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-upload'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { isFolderUpload } from '@/features/documents/lib/folder-upload-plan'
 import type { FilingFolderSuggestion } from '@/features/documents/lib/filing-suggestions'
-import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
 import { formatBytes } from '@/lib/format'
 import { FilingSection } from '../filing-section'
 import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
 import { AccessSummary, accessRows } from '../filing/access-panel'
-import type { ExclusionReason } from '../filing/default-exclusions'
 import { filingSetupClient, type FilingSetupClient } from '../filing/filing-client'
 import { FilingCard, FilingHead } from '../filing/filing-atoms'
 import { FolderChoiceTree } from '../filing/folder-choice-tree'
-import { FolderDropArea } from '../filing/folder-drop-area'
+import { BeforeUpload, FolderDropArea } from '../filing/folder-drop-area'
+import { MAX_DROPPED_FILES } from '@/features/documents/lib/dropped-entries'
+import { arrivedUploads } from '../../lib/upload-groups'
 import { accessFolders, isFolderExcluded } from '../filing/folder-tree'
 import { ProjectFoldersCard } from '../filing/project-folders-card'
 import { ScreeningSummary } from '../filing/screening-panel'
-import { useFilingSetup, type FilingChoice } from '../filing/use-filing-setup'
+import { UploadingView, type FilingUploads } from '../filing/uploading-view'
+import { useFilingSetup } from '../filing/use-filing-setup'
 import type { SetupStepProps } from './types'
 
 export interface FilingStepProps extends SetupStepProps {
   processing?: boolean
   uploadsFailed?: boolean
+  uploads?: FilingUploads
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
   client?: FilingSetupClient
   initialChoice?: readonly File[]
 }
 
 type Mode = 'empty' | 'chosen' | 'uploading' | 'arrived' | 'project'
-
-function leftOut(choice: FilingChoice, t: Translator, locale: string): string {
-  const size = formatBytes(choice.summary.size, locale)
-  if (choice.excluded.size === 0) return t('summary.allIn', { size })
-  const reasons = [...choice.excluded].map((path) => choice.proposed.get(path))
-  if (reasons.some((reason) => reason === undefined)) {
-    return t('summary.left', { size, what: t('summary.leftFolders', { count: choice.excluded.size }) })
-  }
-  const kinds = [...new Set(reasons as ExclusionReason[])].map((reason) => t(`summary.reasons.${reason}`))
-  const what = new Intl.ListFormat(locale, { type: 'conjunction' }).format(kinds)
-  return t('summary.left', { size, what })
-}
 
 export function FilingStep({
   view,
@@ -62,6 +54,7 @@ export function FilingStep({
   client = filingSetupClient,
   initialChoice,
   uploadsFailed = false,
+  uploads,
 }: FilingStepProps): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
   const tFiles = useTranslations(filesCopy)
@@ -107,6 +100,12 @@ export function FilingStep({
     setSent(true)
   }
 
+  const number = (value: number): string => value.toLocaleString(locale)
+  const held = setup.preview?.held.length ?? 0
+  const sending = choice ? choice.summary.files - held : 0
+  const switchedOff = choice ? choice.summary.totalFiles - choice.summary.files : 0
+  const truncated = dropInfo?.truncated ?? false
+  const arrival = arrivedUploads(uploads?.files ?? [])
   const canManage = setup.screening?.canManage ?? false
   const chosenTop = choice ? accessFolders(choice.tree).filter((node) => !isFolderExcluded(choice.excluded, node.path)) : []
   const rows = accessRows(setup.folders, chosenTop)
@@ -119,14 +118,21 @@ export function FilingStep({
   const summary = (
     <FilingCard aria-label={t('summary.label')} data-testid="filing-summary-card">
       {choice && (
-        <div className="px-[18px] py-4">
-          <p className="text-muted-foreground text-xs">{t('summary.reads')}</p>
-          <p className="mt-0.5 text-[28px] font-medium leading-tight tabular-nums">
-            {t('summary.files', { count: choice.summary.files })}
+        <div className="px-5 py-5" data-testid="filing-summary">
+          <SectionLabel as="h2">{t('summary.reads')}</SectionLabel>
+          <p className="mt-3 flex items-baseline gap-2.5">
+            <span className="text-[56px] font-medium leading-none tabular-nums">{number(sending)}</span>
+            <span className="text-xl">{t('summary.filesWord', { count: sending })}</span>
           </p>
-          <p className="text-muted-foreground mt-0.5 text-xs" data-testid="filing-summary">
-            {leftOut(choice, t, locale)}
-          </p>
+          {sending === choice.summary.totalFiles ? (
+            <p className="text-muted-foreground mt-3 text-sm">{t('summary.allIn', { size: formatBytes(choice.summary.size, locale) })}</p>
+          ) : (
+            <dl className="mt-3.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-sm">
+              <Deduction value={number(choice.summary.totalFiles)}>{t(truncated ? 'summary.takenLimit' : 'summary.taken')}</Deduction>
+              {switchedOff > 0 && <Deduction value={`− ${number(switchedOff)}`}>{t('summary.off', { count: choice.excluded.size })}</Deduction>}
+              {held > 0 && <Deduction value={`− ${number(held)}`}>{t('summary.sensitive')}</Deduction>}
+            </dl>
+          )}
         </div>
       )}
       {(taking || choice) && (
@@ -167,19 +173,22 @@ export function FilingStep({
       </div>
 
       {mode === 'empty' && (
-        <div className="mx-auto w-full max-w-[640px] space-y-6">
+        <div className="mx-auto w-full max-w-[1040px] space-y-8">
           <FilingHead title={t('head.title')}>{t('head.choose')}</FilingHead>
           {sent && (
             <p className="text-muted-foreground text-sm" role="status" data-testid="filing-sent">
               {t('choose.sent')}
             </p>
           )}
-          <FolderDropArea
-            onFiles={choose}
-            onPickFolder={() => pickFolder.current?.()}
-            onPickFiles={() => pickFiles.current?.()}
-            disabled={uploading}
-          />
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_308px] lg:gap-10">
+            <FolderDropArea
+              onFiles={choose}
+              onPickFolder={() => pickFolder.current?.()}
+              onPickFiles={() => pickFiles.current?.()}
+              disabled={uploading}
+            />
+            <BeforeUpload />
+          </div>
           <StepFooter
             primary={
               <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={() => pickFolder.current?.()} data-attr="intake-pick-folder">
@@ -198,21 +207,36 @@ export function FilingStep({
             {t('head.chosen', {
               name: choice.tree.root.children.length === 1 ? (choice.tree.root.children[0]?.name ?? '') : t('tree.allChosen'),
               count: choice.summary.totalFiles,
+              shown: number(choice.summary.totalFiles),
             })}{' '}
-            <Button type="button" variant="inline" className="text-muted-foreground" onClick={setup.discard}>
+            <Button type="button" variant="inline" className="text-muted-foreground" data-attr="intake-other-folder" onClick={setup.discard}>
               {t('head.other')}
             </Button>
           </FilingHead>
-          {dropInfo && (dropInfo.truncated || dropInfo.unreadable > 0) && (
-            <div className="text-warning flex items-start gap-2 text-[13px]" role="status" data-testid="filing-incomplete">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <div className="space-y-1">
-                {dropInfo.truncated && <p>{tFiles('workspace.dropTruncated', { count: choice.summary.totalFiles })}</p>}
+          {dropInfo && (truncated || dropInfo.unreadable > 0) && (
+            <div
+              className="border-warning bg-warning-subtle flex flex-wrap items-center gap-x-5 gap-y-3 rounded-surface border px-[18px] py-3.5 text-sm"
+              role="status"
+              data-testid="filing-incomplete"
+            >
+              <TriangleAlert className="text-warning size-5 shrink-0" aria-hidden />
+              <div className="min-w-48 flex-1">
+                <p className="text-warning text-[15px] font-medium">
+                  {truncated && choice.summary.totalFiles >= MAX_DROPPED_FILES
+                    ? t('incomplete.tooMany', { limit: number(MAX_DROPPED_FILES) })
+                    : t('incomplete.title')}
+                </p>
+                {truncated && <p>{t('incomplete.truncated', { count: choice.summary.totalFiles, shown: number(choice.summary.totalFiles) })}</p>}
                 {dropInfo.unreadable > 0 && <p>{tFiles('workspace.dropUnreadable', { count: dropInfo.unreadable })}</p>}
               </div>
+              {truncated && (
+                <Button type="button" variant="secondary" className="px-3" data-attr="intake-pick-subfolder" onClick={() => pickFolder.current?.()}>
+                  {t('incomplete.pickSubfolder')}
+                </Button>
+              )}
             </div>
           )}
-          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_312px] lg:gap-6">
             <FolderChoiceTree
               tree={choice.tree}
               excluded={choice.excluded}
@@ -230,11 +254,11 @@ export function FilingStep({
                 className={PRIMARY_ACTION_CLASS}
                 icon={<Upload aria-hidden />}
                 busy={uploading}
-                blocked={!setup.screening || choice.summary.files === 0}
+                blocked={!setup.screening || sending === 0}
                 busyLabel={t('actions.uploading')}
                 onClick={upload}
               >
-                {choice.summary.files === 0 ? t('actions.nothing') : t('actions.upload', { count: choice.summary.files })}
+                {choice.summary.files === 0 ? t('actions.nothing') : t('actions.upload', { count: sending, shown: number(sending) })}
               </BusyButton>
             }
             aside={skip}
@@ -242,22 +266,23 @@ export function FilingStep({
         </div>
       )}
 
-      {mode === 'uploading' && (
-        <div className="mx-auto w-full max-w-[640px] space-y-6" data-testid="filing-uploading">
-          <FilingHead title={t('head.uploadingTitle')}>{t('head.uploading')}</FilingHead>
-          <StepFooter
-            primary={
-              <BusyButton type="button" className={PRIMARY_ACTION_CLASS} busy busyLabel={t('actions.uploading')}>
-                {t('actions.uploading')}
-              </BusyButton>
-            }
-          />
-        </div>
-      )}
-
-      {mode === 'arrived' && (
-        <div className="mx-auto w-full max-w-[640px]" data-testid="filing-arrived">
-          <FilingHead title={t('head.arrivedTitle')}>{t('head.arrived')}</FilingHead>
+      {(mode === 'uploading' || mode === 'arrived') && (
+        <div className="mx-auto w-full max-w-[1040px] space-y-8" data-testid={mode === 'uploading' ? 'filing-uploading' : 'filing-arrived'}>
+          <FilingHead title={t(mode === 'uploading' ? 'head.uploadingTitle' : 'head.arrivedTitle')}>
+            {t(mode === 'uploading' ? 'head.uploading' : 'head.arrived')}
+          </FilingHead>
+          {uploads && arrival.total > 0 && <UploadingView {...uploads} />}
+          {mode === 'uploading' && (
+            <StepFooter
+              attention={arrival.failed > 0}
+              note={arrival.failed > 0 ? t('uploading.noteFailed', { count: arrival.failed }) : t('uploading.note')}
+              primary={
+                <BusyButton type="button" className={PRIMARY_ACTION_CLASS} variant="secondary" icon={<Upload aria-hidden />} data-attr="intake-upload" busy busyLabel={t('actions.uploading')}>
+                  {t('actions.uploading')}
+                </BusyButton>
+              }
+            />
+          )}
         </div>
       )}
 
@@ -266,7 +291,7 @@ export function FilingStep({
           <FilingHead title={t('head.inProjectTitle')}>
             {taking ? t('head.inProject', { count: documents }) : t('head.closed')}
           </FilingHead>
-          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_312px] lg:gap-6">
             <ProjectFoldersCard
               rows={rows}
               documents={documents}
@@ -279,5 +304,14 @@ export function FilingStep({
         </div>
       )}
     </div>
+  )
+}
+
+function Deduction({ value, children }: { value: string; children: string }): JSX.Element {
+  return (
+    <>
+      <dt className="text-right font-medium tabular-nums">{value}</dt>
+      <dd className="text-muted-foreground">{children}</dd>
+    </>
   )
 }

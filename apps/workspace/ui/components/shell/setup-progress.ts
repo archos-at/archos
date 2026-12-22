@@ -14,6 +14,7 @@ export interface SetupProgress {
   openQuestions: number
   documents: { read: number; total: number } | null
   activity: SetupActivity | null
+  reread?: () => void
 }
 
 /** Every project of the shell whose setup is unfinished, with the step it was left on; null before the first step. */

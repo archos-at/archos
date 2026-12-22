@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { Calculator, MapPin, UserRound } from 'lucide-react'
+import { Calculator, FileText, MapPin, UserRound } from 'lucide-react'
 import { Chip, ChipLabel } from '@/components/ui/chip'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -27,7 +27,7 @@ export function leadEvidence(evidence: readonly ProfileEvidence[]): ProfileEvide
   )
 }
 
-const CHIP_CLASS = 'h-7 max-w-full rounded-md px-2 text-xs pointer-coarse:h-8'
+const CHIP_CLASS = 'h-6 max-w-full rounded-control px-2 text-xs pointer-coarse:h-8'
 
 type EnteredBy = Suggestion['confirmedBy']
 
@@ -108,8 +108,9 @@ function DocumentSource({
   const documents = evidence.filter((entry) => entry.kind === 'document')
   return (
     <>
-      <Chip asChild interactive variant="muted" className={cn(CHIP_CLASS, 'aria-expanded:bg-primary aria-expanded:text-primary-foreground')}>
+      <Chip asChild interactive variant="muted" className={cn(CHIP_CLASS, 'bg-source-project-tint text-source-project-text aria-expanded:bg-primary aria-expanded:text-primary-foreground')}>
         <button data-attr="source-peek" type="button" aria-label={t('source.chipAria', { label, source: text })} data-testid="source-peek" {...triggerProps}>
+          <FileText aria-hidden className="size-3 shrink-0" />
           <ChipLabel>{text}</ChipLabel>
           {more > 0 && <span className="tabular-nums">{t('source.more', { count: more })}</span>}
         </button>

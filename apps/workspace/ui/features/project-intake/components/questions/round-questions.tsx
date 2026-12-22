@@ -52,7 +52,8 @@ function NeedControl({
     <div
       data-testid={`intake-need-${need.key}`}
       className={cn(
-        '[&_[aria-pressed]]:min-h-12 [&_[aria-pressed]]:min-w-[120px] [&_[aria-pressed]]:text-[15px]',
+        '[&_[role=combobox]]:h-12 [&_[role=combobox]]:text-base [&_input]:h-12 [&_input]:text-base',
+        '[&_[aria-pressed]]:min-h-12 [&_[aria-pressed]]:min-w-[96px] [&_[aria-pressed]]:text-[15px]',
         'max-md:[&_[aria-pressed]]:flex-1 max-md:[&_[role=group]]:w-full',
         !labelled && '[&>div>div:first-child]:sr-only'
       )}
@@ -64,19 +65,16 @@ function NeedControl({
         error={null}
         onSetAnswer={(_key, next) => onChange(next)}
         onSetMode={() => undefined}
+        unitInside
       />
     </div>
   )
 }
 
-function useWhere(): (documents: readonly string[]) => string | null {
-  const t = useTranslations(intakeQuestionsStepCopy)
-  return (documents) => (documents.length === 0 ? null : documents.slice(0, 2).join(` ${t('or')} `))
-}
+const where = (documents: readonly string[]): string | null => (documents.length === 0 ? null : documents.slice(0, 2).join(', '))
 
-function useSourceDocuments(): (need: Need) => string | null {
+export function useSourceDocuments(): (need: Need) => string | null {
   const t = useTranslations(intakeQuestionsStepCopy)
-  const where = useWhere()
   return (need) =>
     need.sourceDocuments?.length
       ? where(need.sourceDocuments.map((kind) => t(`documents.${kind}`)))
@@ -104,18 +102,18 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
   const { locale } = useLocale()
   const documentsOf = useSourceDocuments()
   const documents = documentsOf(need)
-  const ask = documents ? t('handIn.ask', { documents, purpose: props.position.why }) : null
   const unreadable = need.unreadable?.length ? <UnreadableSources sources={need.unreadable} /> : null
   const [draft, setDraft] = useState<ProjectPrimitiveValue>(() => emptyDraft(need))
   const [submitting, submit] = usePressed()
   const [skipping, skip] = usePressed()
-  const { onDecide, onDone, onFiles } = props
+  const { onDecide, onDone, onFiles, onPutOff } = props
   return (
     <QuestionShell
       testId={`intake-question-${need.key}`}
       position={props.position}
       title={need.label}
       description={need.why}
+      beside={need.type !== 'multi_select' && need.type !== 'textarea'}
       footer={props.footer}
       after={props.after}
       actions={{
@@ -127,14 +125,15 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
           submit(async () => {
             if (await onDecide([{ key: need.key, action: 'answer', value: draft }])) onDone(displayValue(need.key, draft, locale))
           }),
-        skipLabel: t('card.unknown'),
-        skipBusyLabel: t('card.unknownBusy'),
-        skipAria: t('card.unknownAria', { label: need.label }),
-        skipping,
-        onSkip: () =>
-          skip(async () => {
-            if (await onDecide([{ key: need.key, action: 'unknown' }])) onDone(t('value.unknown'))
-          }),
+        unknown: {
+          label: t('card.unknownAria', { label: need.label }),
+          pending: skipping,
+          onPress: () =>
+            skip(async () => {
+              if (await onDecide([{ key: need.key, action: 'unknown' }])) onDone(t('value.unknown'))
+            }),
+        },
+        later: { label: t('card.laterAria', { label: need.label }), onPress: onPutOff },
       }}
       handIn={
         onFiles || unreadable ? (
@@ -143,7 +142,6 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
             {onFiles && (
               <HandInRow
                 where={documents}
-                ask={ask}
                 label={need.label}
                 onFiles={onFiles}
                 onHandedIn={() => onDone(t('value.handedIn'))}
@@ -194,16 +192,18 @@ export function RequestQuestion({
               onDone(given.map((need) => displayValue(need.key, draftOf(need), locale)).join(' · '))
             }
           }),
-        skipLabel: t('card.unknown'),
-        skipBusyLabel: t('card.unknownBusy'),
-        skipAria: t('request.unknownAria', { label: request.label }),
-        skipping,
-        onSkip: () => {
-          if (needs.length === 0) return onPutOff()
-          skip(async () => {
-            if (await onDecide(needs.map((need) => ({ key: need.key, action: 'unknown' })))) onDone(t('value.unknown'))
-          })
-        },
+        unknown:
+          needs.length === 0
+            ? undefined
+            : {
+                label: t('request.unknownAria', { label: request.label }),
+                pending: skipping,
+                onPress: () =>
+                  skip(async () => {
+                    if (await onDecide(needs.map((need) => ({ key: need.key, action: 'unknown' })))) onDone(t('value.unknown'))
+                  }),
+              },
+        later: { label: t('card.laterAria', { label: request.label }), onPress: onPutOff },
       }}
       handIn={
         onFiles && (
@@ -301,11 +301,7 @@ export function ContradictionQuestion({
             }
             if (await onDecide([decision])) onDone(chosen.display)
           }),
-        skipLabel: t('card.later'),
-        skipBusyLabel: t('card.later'),
-        skipAria: t('card.laterAria', { label: item.label }),
-        skipping: false,
-        onSkip: onPutOff,
+        later: { label: t('card.laterAria', { label: item.label }), onPress: onPutOff },
       }}
     >
       <RadioGroup
@@ -321,7 +317,7 @@ export function ContradictionQuestion({
             <div
               key={option.id}
               className={cn(
-                'border-border bg-card flex min-h-12 items-start gap-3 rounded-[8px] border px-4 py-3',
+                'border-border bg-background/40 flex min-h-12 items-start gap-3 rounded-surface border px-4 py-3',
                 'transition-colors duration-quick ease-out motion-reduce:transition-none',
                 picked === option.id && 'border-primary ring-primary ring-1'
               )}

@@ -1,0 +1,18 @@
+---
+# area: projects
+# date: 2026-12-22
+improvements:
+  - >
+    After you create a project, the setup now starts with the project details
+    and the people who work on it, instead of skipping them.
+  - >
+    ARCHOS evaluates your documents in the background. The sidebar shows how far
+    it is, and a notice tells you when it is done and how many questions are
+    open. From there you go on to the questions and then to the profile.
+  - >
+    The setup has a new look. You see each folder before it is uploaded, the
+    profile draws the building with its escape level, and a finished setup ends
+    with a title block that sums up the project.
+fixes:
+  - >
+    If a dropped folder could not be read completely, the setup now says so.

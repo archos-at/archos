@@ -153,7 +153,7 @@ describe('a dropped folder that did not come in whole', () => {
     drop(folderEntry('Wohnbau Nord', [fileEntry('Lageplan.pdf'), nested(14)]))
 
     expect(await screen.findByTestId('filing-incomplete')).toHaveTextContent(
-      'The dropped folder was too large or too deeply nested. 1 file was taken; upload the rest in a second step.'
+      'took over 1 file. The rest is missing from this list'
     )
     await user.click(screen.getByRole('button', { name: 'Choose another folder' }))
     expect(screen.queryByTestId('filing-incomplete')).toBeNull()
@@ -209,8 +209,8 @@ describe('FilingStep', () => {
       expect(row('Wohnbau Nord/temp')).toHaveAttribute('data-state', 'out')
       expect(row('Wohnbau Nord/03_Einreichung')).toHaveAttribute('data-state', 'partial')
       expect(screen.getByTestId('filing-choice')).toHaveTextContent('15 of 19')
-      expect(screen.getByTestId('filing-summary')).toHaveTextContent(/old states, backups,? and working copies left out/)
-      expect(await within(footer()).findByRole('button', { name: 'Upload 15 files' })).toBeInTheDocument()
+      expect(screen.getByTestId('filing-summary')).toHaveTextContent(/19\s*taken in− 4\s*in 3 folders switched off/)
+      expect(await within(footer()).findByRole('button', { name: 'Upload 12 files' })).toBeInTheDocument()
     })
 
     it('uploads only the folders switched on, through the project upload', async () => {
@@ -219,7 +219,7 @@ describe('FilingStep', () => {
       await user.click(within(row('Wohnbau Nord/02_Bestand')).getByRole('checkbox', { name: 'Upload “02_Bestand”' }))
       expect(row('Wohnbau Nord/02_Bestand')).toHaveAttribute('data-state', 'out')
 
-      await user.click(await within(footer()).findByRole('button', { name: 'Upload 13 files' }))
+      await user.click(await within(footer()).findByRole('button', { name: 'Upload 10 files' }))
 
       expect(onFiles).toHaveBeenCalledTimes(1)
       const sent = (onFiles.mock.calls[0]?.[0] as File[]).map((file) => file.webkitRelativePath)

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { act, render, screen } from '@/test-utils'
+import { act, render, screen, within } from '@/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OpenSetupsProvider, useSetupProgressStore, type OpenSetups, type SetupProgress } from './setup-progress'
 import { SetupRailEntry, SetupResumeCard } from './setup-entries'
@@ -79,25 +79,24 @@ describe('SetupRailEntry', () => {
     const entry = screen.getByTestId('setup-rail-entry')
     expect(entry).toHaveTextContent('Setup')
     expect(entry).toHaveTextContent('4 of 5')
-    expect(entry).toHaveAttribute('href', '/app/projects/p1/chat?session=c1&setup=questions')
-    expect(entry).toHaveAccessibleName('Continue the setup, step 4 of 5: Questions')
+    const link = within(entry).getByRole('link', { name: 'Continue the setup, step 4 of 5: Questions' })
+    expect(link).toHaveAttribute('href', '/app/projects/p1/chat?session=c1&setup=questions')
   })
 })
 
 describe('what the setup does without the person', () => {
   it.each<[string, Partial<SetupProgress>, string]>([
-    ['files on their way', { step: 'reading', activity: 'uploading' }, 'Uploading …'],
+    ['files on their way', { step: 'reading', activity: 'uploading' }, 'Uploading …23 of 23'],
     ['a running reading, with the documents it has read', { step: 'reading', activity: 'analyzing', documents: { read: 9, total: 23 } }, 'Analyzing …9 of 23'],
-    ['a finished one, with what it left open', { activity: 'ready' }, 'Analysis finished3 open'],
-    ['a finished one that left nothing open', { step: 'profile', activity: 'ready', openQuestions: 0 }, 'Analysis finished'],
-    ['an interrupted one', { step: 'reading', activity: 'failed' }, 'Analysis interrupted'],
+    ['a finished one, with what it left open', { activity: 'ready' }, 'Analysis finished3 questions openContinue'],
+    ['a finished one that left nothing open', { step: 'profile', activity: 'ready', openQuestions: 0 }, 'Analysis finishedNo questions openTo the profile'],
+    ['an interrupted one', { step: 'reading', activity: 'failed' }, 'Analysis interrupted23 of 23 evaluatedContinue'],
   ])('the sidebar says %s', (_, progress, text) => {
     publish('p1', { ...QUESTIONS, ...progress })
     render(<SetupRailEntry projectId="p1" />)
     const entry = screen.getByTestId('setup-rail-entry')
-    expect(entry.textContent).toBe(text)
-    expect(entry).toHaveAccessibleName(/^Open the setup: /)
-    expect(entry).toHaveAttribute('href', `/app/projects/p1/chat?session=c1&setup=${progress.step ?? 'questions'}`)
+    expect(entry.textContent).toBe(`SetupStep 4 of 5${text}`)
+    expect(within(entry).getByRole('link', { name: /^Open the setup: / })).toHaveAttribute('href', `/app/projects/p1/chat?session=c1&setup=${progress.step ?? 'questions'}`)
   })
 })
 
@@ -156,5 +155,11 @@ describe('SetupResumeCard', () => {
     publish('p1', { ...QUESTIONS, step: 'reading', openQuestions: 0, documents: { read: 9, total: 23 } })
     render(<SetupResumeCard projectId="p1" />)
     expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('9 of 23 documents evaluated for the profile')
+  })
+
+  it('counts what has arrived while files are on their way, not what was read', () => {
+    publish('p1', { ...QUESTIONS, step: 'filing', openQuestions: 0, activity: 'uploading', documents: { read: 4, total: 17 } })
+    render(<SetupResumeCard projectId="p1" />)
+    expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('4 of 17 arrived')
   })
 })

@@ -1,12 +1,18 @@
 export const intakeQuestionsStep = {
   heading: 'Questions',
-  subtitle: 'Only what changes the classification',
+  subtitle: 'Only what changes the classification.',
+  perBuilding: 'With {count} buildings, {productName} asks per building.',
+  restFound: '{productName} found everything else in {count, plural, one {# document} other {# documents}}.',
   groups: {
+    done: 'Done',
     missing: 'Missing from the documents',
     location: 'Documents for the location',
     contradiction: 'Contradiction',
   },
   list: {
+    label: 'List of questions',
+    openCount: '{count} open',
+    more: 'Show {count} more',
     done: 'done',
     current: 'asked now',
     open: 'open',
@@ -34,12 +40,11 @@ export const intakeQuestionsStep = {
   },
   or: 'or',
   handIn: {
-    where: 'Usually found in:',
-    wherePhone: 'Usually found in: {where}',
+    where: 'Usually found in: {where}',
+    many: 'One document often answers several questions at once. You do not have to go through all {count} one by one.',
     drop: 'Drop it here, {productName} reads the answer out of it.',
     pick: 'Choose file',
     pickAria: 'Choose file for: {label}',
-    ask: 'Please upload {documents}. {productName} reads this value from it, and the value {purpose}.',
   },
   unreadable: {
     failed: 'Could not be read: {files}. Upload a readable copy or enter the value.',

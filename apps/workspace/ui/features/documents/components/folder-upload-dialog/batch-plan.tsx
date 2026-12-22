@@ -1,11 +1,10 @@
 import type { JSX } from 'react'
 import { useMemo } from 'react'
-import { FilePlus2, FolderPlus, Files, RefreshCw, ShieldCheck } from 'lucide-react'
+import { File, Files, FileX2, Folder, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { StatCardIcon, type StatCardIconTone } from '@/components/ui/stat-card'
-import { useTranslations } from '@/i18n'
+import { FileFigure } from '@/components/ui/file-figure'
+import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { cn } from '@/lib/utils'
 import type { FolderUploadCounts, FolderUploadPlan } from '../../lib/folder-upload-plan'
 import type { ConflictRow } from '../../lib/name-conflict'
 import type { RevisionChange } from '../../lib/revision-proposals'
@@ -37,37 +36,39 @@ export function BatchPlan({
   onConflictChange?: (change: ConflictChange) => void
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const { locale } = useLocale()
+  const skipped = plan.files.length - counts.uploading
   return (
-    <div className="space-y-4 pb-4">
-      {/* Two by two at every width: stacked one per row on a phone, the four
-          numbers pushed the decision off the first screen. */}
-      <div className="grid grid-cols-2 gap-2">
-        <PlanCount icon={FilePlus2} tone="success" count={counts.new} label={t('folderUpload.counts.new')} testId="folder-upload-count-new" />
-        <PlanCount
-          icon={RefreshCw}
-          tone="warning"
-          count={counts.update}
-          label={t('folderUpload.counts.update')}
-          testId="folder-upload-count-update"
+    <div className="space-y-6 pb-6">
+      <div>
+        <FileFigure
+          compact
+          value={counts.uploading.toLocaleString(locale)}
+          of={t('folderUpload.ofFiles', { count: plan.files.length, shown: plan.files.length.toLocaleString(locale) })}
+          label={t('folderUpload.figure', { uploading: counts.uploading, total: plan.files.length })}
+          legend={false}
+          parts={[
+            { key: 'uploading', count: counts.uploading, label: '', state: 'full' },
+            { key: 'skipped', count: skipped, label: '', state: 'skipped' },
+          ]}
         />
-        <PlanCount
-          icon={ShieldCheck}
-          tone="muted"
-          count={counts.unchanged}
-          label={t('folderUpload.counts.unchanged')}
-          testId="folder-upload-count-unchanged"
-        />
-        {isFolder && (
-          <PlanCount
-            icon={FolderPlus}
-            tone="info"
-            count={counts.foldersCreated}
-            label={t('folderUpload.counts.foldersCreated')}
-            testId="folder-upload-count-folders"
-            secondary={
-              counts.foldersMatched > 0 ? t('folderUpload.counts.foldersMatched', { count: counts.foldersMatched }) : undefined
-            }
-          />
+        <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
+          <PlanCount icon={File} count={counts.new} label={t('folderUpload.counts.new')} testId="folder-upload-count-new" />
+          <PlanCount icon={RefreshCw} count={counts.update} label={t('folderUpload.counts.update')} testId="folder-upload-count-update" />
+          <PlanCount icon={ShieldCheck} count={counts.unchanged} label={t('folderUpload.counts.unchanged')} testId="folder-upload-count-unchanged" />
+          <PlanCount icon={FileX2} count={skipped - counts.unchanged} label={t('folderUpload.counts.skipped')} testId="folder-upload-count-skipped" />
+          {isFolder && (
+            <PlanCount
+              icon={Folder}
+              count={counts.foldersCreated}
+              label={t('folderUpload.counts.foldersCreated', { count: counts.foldersCreated })}
+              testId="folder-upload-count-folders"
+              secondary={counts.foldersMatched > 0 ? t('folderUpload.counts.foldersMatched', { count: counts.foldersMatched }) : undefined}
+            />
+          )}
+        </ul>
+        {counts.update === 0 && counts.unchanged === 0 && (
+          <p className="text-muted-foreground mt-2 text-sm">{t('folderUpload.noneHere')}</p>
         )}
       </div>
 
@@ -136,28 +137,25 @@ function ConflictSection({
 }
 
 function PlanCount({
-  icon,
-  tone,
+  icon: Icon,
   count,
   label,
   secondary,
   testId,
 }: {
   icon: LucideIcon
-  tone: StatCardIconTone
   count: number
   label: string
   secondary?: string
   testId: string
-}): JSX.Element {
+}): JSX.Element | null {
+  const { locale } = useLocale()
+  if (count <= 0) return null
   return (
-    <div className={cn('flex items-center gap-2.5 rounded-surface border p-2.5', count === 0 && 'opacity-55')} data-testid={testId}>
-      <StatCardIcon icon={icon} tone={tone} size="sm" />
-      <div className="min-w-0">
-        <p className="text-sm font-medium tabular-nums text-foreground">{count}</p>
-        <p className="text-xs leading-snug text-muted-foreground">{label}</p>
-        {secondary && <p className="text-[11px] leading-snug text-muted-foreground">{secondary}</p>}
-      </div>
-    </div>
+    <li className="flex items-center gap-2" data-testid={testId}>
+      <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      <span className="font-medium tabular-nums">{count.toLocaleString(locale)}</span>
+      <span className="text-muted-foreground">{[label, secondary].filter(Boolean).join(' · ')}</span>
+    </li>
   )
 }

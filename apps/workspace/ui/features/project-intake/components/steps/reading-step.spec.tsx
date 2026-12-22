@@ -79,8 +79,8 @@ describe('ReadingStep', () => {
       setup(READING_RUNNING)
 
       expect(screen.getByRole('heading', { level: 1, name: `${PRODUCT_NAME} is evaluating your documents` })).toBeInTheDocument()
-      expect(screen.getByRole('progressbar', { name: '9 of 23 documents evaluated for the profile' })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 evaluated for the profile')
+      expect(screen.getByRole('img', { name: '9 of 23 documents evaluated for the profile' })).toBeInTheDocument()
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/9of 23/)
       const rows = within(screen.getByTestId('reading-milestones')).getAllByRole('listitem')
       expect(rows.map((row) => row.dataset.testid)).toEqual([
         'reading-milestone-site',
@@ -90,7 +90,7 @@ describe('ReadingStep', () => {
       ])
       expect(milestone('site')).toHaveTextContent('Site determined')
       expect(milestone('site')).toHaveTextContent('Wien')
-      expect(milestone('values')).toHaveTextContent(/^Values found \(done\)3$/)
+      expect(milestone('values')).toHaveTextContent(/Values found \(done\)3$/)
       expect(milestone('contradictions')).toHaveTextContent('none so far')
       expect(milestone('gaps')).toHaveTextContent('after the evaluation')
       expect(milestone('gaps')).toHaveAttribute('data-state', 'pending')
@@ -180,7 +180,7 @@ describe('ReadingStep', () => {
 
     it('says the documents are here and nothing is read yet while the reading is queued', () => {
       setup(READING_QUEUED)
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('0 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/0of 23/)
       expect(milestone('contradictions')).toHaveAttribute('data-state', 'pending')
       expect(screen.getByTestId('reading-band')).toHaveTextContent('You do not have to wait.')
     })
@@ -189,8 +189,8 @@ describe('ReadingStep', () => {
       setup(READING_READY)
 
       expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} has evaluated your documents` })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('23 of 23 evaluated for the profile')
-      expect(milestone('contradictions')).toHaveTextContent(/Contradictions \(needs you\)6$/)
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/23of 23/)
+      expect(milestone('contradictions')).toHaveTextContent(/Contradictions6 · needs you$/)
       expect(milestone('contradictions')).toHaveAttribute('data-state', 'attention')
       expect(milestone('gaps')).toHaveTextContent('9')
       expect(screen.getByRole('heading', { name: 'Found, among others' })).toBeInTheDocument()
@@ -202,7 +202,7 @@ describe('ReadingStep', () => {
     it('says how many documents stayed unread, and reads them on request', async () => {
       setup(READING_READY_WITH_REST)
 
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('21 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/21of 23/)
       expect(screen.getByTestId('reading-unread')).toHaveTextContent('2 documents not evaluated for the profile yet')
       await userEvent.click(screen.getByRole('button', { name: 'Evaluate the 2 documents that are not evaluated yet' }))
       expect(onReread).toHaveBeenCalledTimes(1)
@@ -218,7 +218,7 @@ describe('ReadingStep', () => {
       setup(READING_FAILED)
 
       expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} stopped evaluating` })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/9of 23/)
       expect(milestone('values')).toHaveAttribute('data-state', 'done')
       expect(screen.queryByTestId('reading-unread')).toBeNull()
       expect(screen.getAllByRole('button', { name: 'On to the questions anyway' }).length).toBeGreaterThan(0)

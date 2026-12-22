@@ -3,7 +3,7 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-export type MeterTone = 'success' | 'info' | 'warning' | 'destructive' | 'muted' | 'ink' | 'inkSoft'
+export type MeterTone = 'success' | 'info' | 'warning' | 'destructive' | 'muted' | 'ink' | 'inkSoft' | 'solid'
 
 export const TONE_INK: Record<MeterTone, string> = {
   success: 'text-success',
@@ -12,6 +12,7 @@ export const TONE_INK: Record<MeterTone, string> = {
   destructive: 'text-error',
   muted: 'text-muted-foreground/45',
   ink: 'text-muted-foreground',
+  solid: 'text-foreground',
   inkSoft: 'text-[color-mix(in_oklab,var(--muted-foreground)_40%,var(--muted))]',
 }
 

@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { ClipboardList } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { UploadTray } from '@/features/documents/components/upload-tray'
 import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
 import { useTranslations } from '@/i18n'
@@ -132,6 +131,13 @@ export function IntakeSetupSession({
       uploading={upload.isUploading}
       uploadsFailed={files.some((file) => file.status === 'failed')}
       processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
+      uploads={{
+        files,
+        onRetry: (id) => void upload.retryFile(id),
+        onCancel: upload.cancelFile,
+        onCancelAll: upload.cancelUpload,
+        onDismiss: upload.dismissFiles,
+      }}
       onFiles={send}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}
@@ -144,15 +150,6 @@ export function IntakeSetupSession({
       heldStep={heldStep}
       onLeave={onLeave}
     >
-      {files.length > 0 && (
-        <UploadTray
-          files={files}
-          onRetry={(id) => void upload.retryFile(id)}
-          onCancel={upload.cancelFile}
-          onCancelAll={upload.cancelUpload}
-          onDismiss={upload.dismissFiles}
-        />
-      )}
       <IntakeUploadDialogs shelfUpload={shelfUpload} />
     </IntakeSetupView>
   )

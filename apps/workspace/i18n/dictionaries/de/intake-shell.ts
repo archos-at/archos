@@ -4,6 +4,7 @@ export const intakeShell: typeof en.intakeShell = {
   head: {
     eyebrow: 'Einrichtung',
     later: 'Später fortsetzen',
+    laterHint: 'Schließt das Fenster. Die Einrichtung wartet in der Seitenleiste.',
     laterAria: 'Die Einrichtung schließen. Die Auswertung läuft weiter, die Einrichtung wartet in der Seitenleiste.',
     stepMenu: 'Schritt {current} von {total}: {step}. Anderen Schritt wählen',
   },
@@ -20,6 +21,7 @@ export const intakeShell: typeof en.intakeShell = {
     next: 'Weiter zu {step}',
   },
   notes: {
+    arrivedOf: '{arrived} von {total} angekommen',
     documents: '{count, plural, one {# Dokument} other {# Dokumente}}',
     read: '{count} ausgewertet',
     readOf: '{read} von {total} ausgewertet',
@@ -32,6 +34,8 @@ export const intakeShell: typeof en.intakeShell = {
     title: 'Einrichtung von {project}',
   },
   entry: {
+    evaluated: '{current} von {total} ausgewertet',
+    noQuestions: 'Keine Rückfragen offen',
     label: 'Einrichtung',
     position: '{current} von {total}',
     aria: 'Einrichtung fortsetzen, Schritt {current} von {total}: {step}',
@@ -45,6 +49,9 @@ export const intakeShell: typeof en.intakeShell = {
     failed: 'Auswertung unterbrochen',
   },
   ended: {
+    failedCount: '{read} von {total} Dokumenten sind ausgewertet.',
+    reread: 'Erneut auswerten',
+    toProfile: 'Zum Steckbrief',
     uploadsFailed: '{count, plural, one {# Datei wurde} other {# Dateien wurden}} nicht hochgeladen',
     ready: 'Die Unterlagen von {project} sind ausgewertet',
     questions: '{count, plural, one {# Rückfrage ist} other {# Rückfragen sind}} noch offen.',

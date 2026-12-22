@@ -28,30 +28,41 @@ export function RefusedSection({ plan }: { plan: FolderUploadPlan }): JSX.Elemen
       <FileX2 aria-hidden />
       <AlertTitle>{t('folderUpload.refused.title', { count: refused.length })}</AlertTitle>
       <AlertDescription className="min-w-0 grid-cols-[minmax(0,1fr)] justify-items-stretch gap-3">
-        <p>{t('folderUpload.refused.explain')}</p>
-        {refusedGroups(refused).map((files) => (
-          <div key={reasonKey(files[0])} className="min-w-0 space-y-1">
-            <p className="text-foreground font-medium" data-testid="folder-upload-refused-reason">
-              {groupReason(files, t, locale)}
-            </p>
-            <ul className="space-y-0.5 text-xs">
-              {files.map((file, index) => (
-                <li key={`${index}:${file.originPath}`} className="flex min-w-0 items-baseline gap-2">
-                  <MiddleTruncate text={file.originPath} tail={32} className="min-w-0 flex-1 font-mono" />
-                  {file.refusal?.code === 'FILE_TOO_LARGE' && (
-                    <span className="shrink-0 tabular-nums">{formatBytes(file.file.size, locale)}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <p className="min-w-0 flex-1 basis-60">{t('folderUpload.refused.explain')}</p>
           <CopyPathsButton paths={refused.map((file) => file.originPath)} testId="folder-upload-refused-copy" />
         </div>
+        {refusedGroups(refused).map((files) => {
+          const folder = sharedFolder(files)
+          return (
+            <div key={reasonKey(files[0])} className="min-w-0 space-y-1">
+              <p className="text-foreground font-medium" data-testid="folder-upload-refused-reason">
+                {groupReason(files, t, locale)}
+                {folder && <span className="text-muted-foreground font-normal"> · {folder.split('/').slice(1).slice(-2).join(' / ')}</span>}
+              </p>
+              <ul className="space-y-0.5 text-xs">
+                {files.map((file, index) => (
+                  <li key={`${index}:${file.originPath}`} title={file.originPath} className="flex min-w-0 items-baseline gap-2">
+                    <MiddleTruncate text={folder ? file.originPath.slice(folder.length + 1) : file.originPath} tail={32} className="min-w-0 flex-1 font-mono" />
+                    {file.refusal?.code === 'FILE_TOO_LARGE' && (
+                      <span className="shrink-0 tabular-nums">{formatBytes(file.file.size, locale)}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        })}
       </AlertDescription>
     </Alert>
   )
+}
+
+/** The subfolder several files share, so that the list needs to name it only once. */
+function sharedFolder(files: readonly PlannedFile[]): string | null {
+  const folderOf = (file: PlannedFile): string => file.originPath.slice(0, Math.max(0, file.originPath.lastIndexOf('/')))
+  const folder = folderOf(files[0])
+  return files.length > 1 && folder.includes('/') && files.every((file) => folderOf(file) === folder) ? folder : null
 }
 
 function reasonKey({ refusal }: PlannedFile): string {

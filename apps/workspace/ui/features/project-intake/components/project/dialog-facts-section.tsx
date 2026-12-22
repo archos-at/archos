@@ -131,7 +131,7 @@ export function DialogFactsSection({
           ) : (
             <span className="text-muted-foreground">{t('facts.addressMissing')}</span>
           )}
-          {place && (
+          {place && (facts.federalStateSuggested || facts.addressCheck !== 'register') && (
             <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5 text-xs" data-testid="project-step-place">
               {place}
               {facts.federalStateSuggested && (

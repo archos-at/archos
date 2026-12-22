@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, type JSX } from 'react'
-import { ChevronDown, Ellipsis, Plus } from 'lucide-react'
+import { useState, type JSX, type ReactNode } from 'react'
+import { BriefcaseBusiness, ChevronDown, Ellipsis, Plus, UserPlus, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
@@ -26,9 +26,10 @@ import { cn } from '@/lib/utils'
 import { ColleagueForm, type ColleagueChoice } from './colleague-form'
 import { colleagueCandidates, participantRows, type ParticipantRow } from './participants'
 import { PersonForm, type PersonDraft } from './person-form'
+import { NoteDot } from '../setup-frame'
 import { PersonDisc, StepCard, StepCardRow } from './step-card'
 
-type SheetTask = { kind: 'colleague' } | { kind: 'external' } | { kind: 'describe'; row: ParticipantRow } | null
+type SheetTask = { kind: 'colleague' } | { kind: 'external'; function: string } | { kind: 'describe'; row: ParticipantRow } | null
 
 export interface ParticipantsSectionProps {
   projectId: string
@@ -47,6 +48,8 @@ const personInput = (person: Pick<ProjectPersonView, 'startedOn' | 'endedOn' | '
   endedOn: person?.endedOn ?? null,
   userId: person?.userId ?? null,
 })
+
+const OFFERED_FUNCTIONS = ['client', 'structural', 'physics', 'mep', 'fire', 'supervision'] as const
 
 const ADD_CLASS = 'h-[34px] gap-1.5 px-3 text-[13px] font-normal pointer-coarse:h-11'
 
@@ -103,6 +106,7 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
   const rows = participantRows(peopleRecord.people, roster)
   const current = rows.filter((row) => row.person.kind !== 'former')
   const former = rows.filter((row) => row.person.kind === 'former')
+  const alone = current.length === 1 && current[0].you
   const candidates = colleagueCandidates(roster)
   const canAddColleague = roster !== null && peopleRecord.canEdit
   const busy = pending !== null
@@ -180,9 +184,11 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
   return (
     <StepCard
       title={t('people.label')}
+      intro={t('people.intro')}
+      prominent
       data-testid="project-step-people"
       aside={
-        <span className="text-muted-foreground text-xs tabular-nums" data-testid="project-step-people-count">
+        <span className="border-border rounded-control border px-1.5 py-0.5 text-xs tabular-nums" data-testid="project-step-people-count">
           {current.length}
         </span>
       }
@@ -213,26 +219,46 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
       )}
 
       {(peopleRecord.canEdit || note) && (
-        <div className="border-border/60 flex flex-wrap items-center gap-2 border-t px-4 py-3.5 sm:px-[18px]">
+        <div className="flex flex-col gap-2.5 px-4 pb-5 pt-4 sm:px-5">
+          {alone && peopleRecord.canEdit && (
+            <p className="text-warning flex items-center gap-2 text-sm" data-testid="project-step-alone">
+              <NoteDot />
+              {t('people.alone')}
+            </p>
+          )}
           {canAddColleague && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className={ADD_CLASS}
-              onClick={() => setTask({ kind: 'colleague' })}
+            <AddRow
+              icon={UserPlus}
+              title={t('people.addColleague')}
+              hint={candidates.length === 0 ? t('people.colleaguesNone') : t('people.addColleagueHint')}
               disabled={candidates.length === 0}
-              title={candidates.length === 0 ? t('people.colleaguesNone') : undefined}
-            >
-              <Plus aria-hidden />
-              {t('people.addColleague')}
-            </Button>
+              onAdd={() => setTask({ kind: 'colleague' })}
+            />
           )}
           {peopleRecord.canEdit && (
-            <Button type="button" variant="secondary" size="sm" className={ADD_CLASS} onClick={() => setTask({ kind: 'external' })}>
-              <Plus aria-hidden />
-              {t('people.addExternal')}
-            </Button>
+            <AddRow
+              icon={BriefcaseBusiness}
+              title={t('people.addExternal')}
+              hint={t('people.addExternalHint')}
+              onAdd={() => setTask({ kind: 'external', function: '' })}
+            >
+              <div role="group" aria-label={t('people.functionsLabel')} className="border-border/60 mt-3.5 border-t pt-3">
+                <p className="text-muted-foreground text-[13px]">{t('people.functionsLabel')}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {OFFERED_FUNCTIONS.map((key) => {
+                    const label = t(`people.functions.${key}`)
+                    return (
+                      <Chip key={key} asChild variant="outline" interactive className="h-7 text-[13px] font-normal">
+                        <button type="button" data-attr="intake-add-function" onClick={() => setTask({ kind: 'external', function: label })}>
+                          <Plus aria-hidden />
+                          {label}
+                        </button>
+                      </Chip>
+                    )
+                  })}
+                </div>
+              </div>
+            </AddRow>
           )}
           {note && <p className="text-muted-foreground w-full text-xs leading-relaxed">{note}</p>}
         </div>
@@ -256,7 +282,7 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
                 <SheetDescription>{t('people.privacy')}</SheetDescription>
               </SheetHeader>
               <PersonForm
-                initial={{ name: '', function: '', company: '' }}
+                initial={{ name: '', function: task.function, company: '' }}
                 fixedName={null}
                 busy={pending === 'external'}
                 submitLabel={t('people.add')}
@@ -308,6 +334,42 @@ export function ParticipantsSection({ projectId, client, peopleRecord, roster, l
         pending={busy}
       />
     </StepCard>
+  )
+}
+
+function AddRow({
+  icon: Icon,
+  title,
+  hint,
+  disabled = false,
+  onAdd,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  hint: string
+  disabled?: boolean
+  onAdd: () => void
+  children?: ReactNode
+}): JSX.Element {
+  const t = useTranslations(intakeProjectStepCopy)
+  return (
+    <div className="border-strong bg-background rounded-surface border border-dashed p-4">
+      <div className="flex flex-wrap items-center gap-3.5">
+        <span aria-hidden className="border-strong flex size-10 shrink-0 items-center justify-center rounded-full border border-dashed">
+          <Icon className="size-[18px]" />
+        </span>
+        <div className="min-w-32 flex-1">
+          <p className="text-[15px] font-medium">{title}</p>
+          <p className="text-muted-foreground text-pretty text-sm">{hint}</p>
+        </div>
+        <Button type="button" variant="secondary" className="px-3" aria-label={t('people.addNamed', { who: title })} onClick={onAdd} disabled={disabled}>
+          <Plus aria-hidden />
+          {t('people.add')}
+        </Button>
+      </div>
+      {children}
+    </div>
   )
 }
 

@@ -49,7 +49,7 @@ export function EditValue({
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground hover:text-foreground h-[30px] px-2.5 text-[13px] font-normal pointer-coarse:h-11"
+          className="text-muted-foreground hover:text-foreground h-6 px-1.5 text-[13px] font-normal pointer-coarse:h-11"
           aria-label={t('findings.changeAria', { label })}
         >
           {t('findings.change')}

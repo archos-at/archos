@@ -169,7 +169,7 @@ describe('IntakeSetupView', () => {
       expect(defaultSetupStep(view)).toBe(step)
       setup(view)
       expect(shown()).toBe(step)
-      expect(screen.getByTestId(`setup-step-${step}`)).toBeInTheDocument()
+      expect(screen.getByTestId(view === INTAKE_COMPLETED ? 'intake-completed' : `setup-step-${step}`)).toBeInTheDocument()
     })
 
     it('opens on the reading while it has found nothing yet, and while a reading that found nothing failed', () => {
@@ -289,7 +289,7 @@ describe('IntakeSetupView', () => {
         '5. Profile — 41 values',
       ])
       for (const button of within(rail()).getAllByRole('button')) expect(button).toBeEnabled()
-      expect(within(screen.getByTestId('intake-setup-footer')).getByText('Step 4 of 5')).toBeInTheDocument()
+      expect(within(screen.getByTestId('intake-setup-footer')).queryByText(/^Step \d of 5$/)).toBeNull()
     })
 
     it('says how far the reading is while it runs, and that a failed one was interrupted', () => {
@@ -329,8 +329,9 @@ describe('IntakeSetupView', () => {
     })
 
     it('decides nothing and takes nothing on a finished setup', () => {
+      at('?setup=questions')
       setup(INTAKE_COMPLETED)
-      const step = screen.getByTestId('setup-step-profile')
+      const step = screen.getByTestId('setup-step-questions')
       expect(step).toHaveAttribute('data-can-decide', 'false')
       expect(step).toHaveAttribute('data-can-upload', 'false')
     })
@@ -380,7 +381,7 @@ describe('IntakeSetupView', () => {
       setup(INTAKE_COMPLETED)
       const note = screen.getByTestId('intake-completed')
       expect(note).toHaveTextContent('The setup is finished.')
-      expect(within(note).getByRole('link', { name: 'To the project' })).toHaveAttribute(
+      expect(within(screen.getByTestId('intake-setup-footer')).getByRole('link', { name: 'To the project' })).toHaveAttribute(
         'href',
         `/app/projects/${INTAKE_COMPLETED.projectId}/chat`
       )
@@ -393,8 +394,8 @@ describe('IntakeSetupView', () => {
       at('?setup=profile')
       setup(finished)
       expect(stepButton(/^4\. Questions/)).toHaveAccessibleName(`4. Questions — ${open} open`)
-      expect(screen.getByTestId('intake-completed')).toHaveTextContent(`${open} questions are still open`)
-      expect(screen.getByTestId('setup-step-profile')).toHaveAttribute('data-can-decide', 'false')
+      expect(screen.getByTestId('intake-completed')).toBeInTheDocument()
+      expect(screen.getByTestId('intake-setup-footer')).toHaveTextContent(`${open} questions are still open`)
       await userEvent.click(screen.getByRole('button', { name: 'Answer the questions' }))
       expect(screen.getByTestId('setup-step-questions')).toHaveAttribute('data-can-decide', 'true')
     })

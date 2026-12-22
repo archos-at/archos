@@ -91,6 +91,25 @@ export function SiteMark({ descriptionId, place, reason, testId, className, ...f
   )
 }
 
+const HEADLINE_TONE = { register: 'text-success', map: 'text-warning', typed: 'text-foreground' } as const
+
+/** The check in words under the field; the mark in the field carries the same for a screen reader. */
+export function SiteLine({ reason, ...facts }: SiteFacts & { reason?: UnverifiedReason | null }): JSX.Element {
+  const { t, headline, authority, attribution } = useSiteLines(facts)
+  const typed = facts.check === 'typed'
+  return (
+    <div aria-hidden className="text-muted-foreground text-pretty text-[13px]" data-testid="site-check-line">
+      <p>
+        <span className={cn('font-medium', HEADLINE_TONE[facts.check])}>{headline}</span>
+        {authority && <> · {authority}</>}
+      </p>
+      {typed && reason && <p>{t(`form.address.reason.${reason}`)}</p>}
+      {typed && <p>{t('form.address.stillPossible')}</p>}
+      {attribution && <p className="text-xs">{attribution}</p>}
+    </div>
+  )
+}
+
 export function SiteNotes(facts: SiteFacts): JSX.Element | null {
   const { authority, attribution } = useSiteLines(facts)
   if (facts.check !== 'register' || (!authority && !attribution)) return null

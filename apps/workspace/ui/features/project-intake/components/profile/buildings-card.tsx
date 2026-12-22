@@ -2,12 +2,12 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
+import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import {
@@ -19,7 +19,10 @@ import {
   type ProposedBuildingView,
 } from '@/lib/project-intake/types'
 import { usePressed } from '../../hooks/use-pressed'
-import { displayValue } from '../../lib/display'
+import { cn } from '@/lib/utils'
+import { NoteDot } from '../setup-frame'
+import { inputLabel } from './class-card'
+import { classInputValue, classOpen, REASON_INPUT_IDS, reasonInputs } from './profile-review'
 
 export type ChangeBuilding = (operation: BuildingRequestOperation) => Promise<string | null>
 
@@ -30,45 +33,51 @@ interface BuildingsCardProps {
   canDecide: boolean
   busy: boolean
   onChangeBuilding: ChangeBuilding
-  onAnswer: () => void
+  chosen: string | null
+  onChoose: (buildingId: string) => void
 }
 
-export function BuildingsCard({ buildings, proposals, derivations, canDecide, busy, onChangeBuilding, onAnswer }: BuildingsCardProps): JSX.Element {
+export function BuildingsCard({ buildings, proposals, derivations, canDecide, busy, onChangeBuilding, chosen, onChoose }: BuildingsCardProps): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState<IntakeBuilding | null>(null)
   const [asking, setAsking] = useState(false)
   const [adding, add] = usePressed()
   const removable = canDecide && buildings.length > 1
+  const addButton = canDecide && buildings.length < MAX_INTAKE_BUILDINGS && (
+    <BusyButton
+      type="button"
+      variant="inline"
+      className="text-muted-foreground touch-target gap-1.5 text-sm font-normal"
+      icon={<Plus aria-hidden className="size-3.5" />}
+      busy={adding}
+      blocked={busy}
+      busyLabel={t('buildings.addBusy')}
+      title={t('buildings.description')}
+      onClick={() =>
+        add(async () => {
+          const added = await onChangeBuilding({ action: 'add' })
+          setEditing(added)
+          if (added) onChoose(added)
+        })
+      }
+      data-attr="project-setup-add-building"
+    >
+      {t('buildings.add')}
+    </BusyButton>
+  )
+  if (buildings.length < 2 && proposals.length === 0) return <div className="px-1 empty:hidden">{addButton}</div>
   return (
     <section
       aria-labelledby="profile-buildings-heading"
-      className="bg-card border-border rounded-[12px] border"
+      className="bg-card overflow-hidden rounded-surface shadow-xs"
       data-testid="profile-buildings"
     >
-      <header className="flex flex-col gap-3 px-4 pb-3 pt-4 md:flex-row md:items-start md:justify-between md:gap-6 md:px-[18px]">
-        <div className="min-w-0">
-          <h2 id="profile-buildings-heading" className="text-base font-medium">
-            {t('buildings.heading')}
-          </h2>
-          <p className="text-muted-foreground mt-0.5 max-w-prose text-[13px]">{t('buildings.description')}</p>
-        </div>
-        {canDecide && buildings.length < MAX_INTAKE_BUILDINGS && (
-          <BusyButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="touch-target shrink-0 self-start"
-            icon={<Plus aria-hidden />}
-            busy={adding}
-            blocked={busy}
-            busyLabel={t('buildings.addBusy')}
-            onClick={() => add(async () => setEditing(await onChangeBuilding({ action: 'add' })))}
-            data-attr="project-setup-add-building"
-          >
-            {t('buildings.add')}
-          </BusyButton>
-        )}
+      <header className="flex min-h-[52px] items-center justify-between gap-3 px-[18px]">
+        <h2 id="profile-buildings-heading" className="text-base font-medium">
+          {t('buildings.heading')}
+        </h2>
+        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">{t('buildings.count', { count: buildings.length })}</span>
       </header>
       <ul>
         {buildings.map((building) => (
@@ -89,10 +98,12 @@ export function BuildingsCard({ buildings, proposals, derivations, canDecide, bu
                   }
                 : undefined
             }
-            onAnswer={onAnswer}
+            chosen={chosen === building.id}
+            onChoose={() => onChoose(building.id)}
           />
         ))}
       </ul>
+      {addButton && <div className="border-border/60 border-t px-[18px] py-2.5">{addButton}</div>}
       {proposals.length > 0 && (
         <ProposedBuildings proposals={proposals} canDecide={canDecide} busy={busy} onChangeBuilding={onChangeBuilding} />
       )}
@@ -121,10 +132,9 @@ function ProposedBuildings({
 }: Pick<BuildingsCardProps, 'proposals' | 'canDecide' | 'busy' | 'onChangeBuilding'>): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   return (
-    <div className="border-border/60 border-t px-4 pb-4 pt-3 md:px-[18px]" data-testid="profile-proposed-buildings">
-      <h3 className="text-sm font-medium">{t('buildings.proposed.heading')}</h3>
-      <p className="text-muted-foreground mt-0.5 max-w-prose text-[13px]">{t('buildings.proposed.description')}</p>
-      <ul className="mt-2 flex flex-col gap-2">
+    <div className="bg-desk border-border/60 border-t px-[18px] py-4" data-testid="profile-proposed-buildings">
+      <SectionLabel as="h3">{t('buildings.proposed.heading')}</SectionLabel>
+      <ul className="divide-border/60 divide-y" title={t('buildings.proposed.description')}>
         {proposals.map((proposal) => (
           <ProposalRow key={proposal.id} proposal={proposal} canDecide={canDecide} busy={busy} onChangeBuilding={onChangeBuilding} />
         ))}
@@ -149,11 +159,11 @@ function ProposalRow({
       : t('buildings.proposed.source', { name: evidence.fileName, page: evidence.page })
   return (
     <li
-      className="border-border flex flex-col gap-2 rounded-[8px] border border-dashed px-3 py-2.5 md:flex-row md:items-start md:gap-3.5"
+      className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5 py-3 last:pb-0"
       data-testid={`profile-proposed-building-${proposal.id}`}
     >
-      <div className="min-w-0 flex-1">
-        <span className="text-[15px] font-medium md:text-sm">{proposal.name}</span>
+      <div className="min-w-0 flex-1 basis-40">
+        <span className="text-[15px] font-medium">{proposal.name}</span>
         <blockquote className="text-muted-foreground mt-1 text-[13px] italic">„{evidence.quote}“</blockquote>
         <p className="text-muted-foreground mt-0.5 text-xs">
           {source}
@@ -165,7 +175,7 @@ function ProposalRow({
           <BusyButton
             type="button"
             size="sm"
-            icon={<Check aria-hidden />}
+            variant="secondary"
             busy={confirming}
             blocked={busy || dismissing}
             busyLabel={t('buildings.proposed.confirmBusy')}
@@ -179,7 +189,6 @@ function ProposalRow({
             type="button"
             size="sm"
             variant="ghost"
-            icon={<X aria-hidden />}
             busy={dismissing}
             blocked={busy || confirming}
             busyLabel={t('buildings.proposed.dismissBusy')}
@@ -195,29 +204,42 @@ function ProposalRow({
   )
 }
 
-function BuildingFacts({ derivation, onAnswer }: { derivation: DerivationReview | null; onAnswer?: () => void }): JSX.Element | null {
+function ClassTile({ derivation }: { derivation: DerivationReview | null }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
-  const { locale } = useLocale()
-  if (!derivation) return null
-  const escapeLevel = derivation.inputs.find((input) => input.key.startsWith('escape_level_m@'))
-  const open = derivation.value === null && !derivation.highRise
+  const known = derivation !== null && !classOpen(derivation)
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      {escapeLevel && (
-        <Badge variant="outline">
-          {t('class.reason.escapeLevel', { value: displayValue(escapeLevel.key, escapeLevel.value, locale) })}
-        </Badge>
+    <span
+      aria-hidden
+      className={cn(
+        'flex size-10 shrink-0 flex-col items-center justify-center rounded-control font-medium leading-none',
+        known ? 'bg-primary text-primary-foreground' : 'border-strong text-muted-foreground border border-dashed'
       )}
-      {derivation.highRise && <Badge variant="secondary">{t('class.highRise')}</Badge>}
-      {derivation.value !== null && <Badge variant="secondary">{t('buildings.class', { value: derivation.value })}</Badge>}
-      {open && <span className="text-muted-foreground text-xs">{t('buildings.classOpen')}</span>}
-      {open && onAnswer && derivation.missing.length > 0 && (
-        <Button type="button" variant="inline" className="touch-target text-[13px]" onClick={onAnswer}>
-          {t('class.answer')}
-        </Button>
-      )}
+    >
+      {known && !derivation.highRise && <span className="mb-0.5 text-[9px] tracking-[0.06em] opacity-70">{t('class.eyebrow')}</span>}
+      <span className="text-lg leading-none">{known ? (derivation.highRise ? t('class.highRiseTile') : derivation.value) : '–'}</span>
     </span>
   )
+}
+
+function BuildingFacts({ derivation }: { derivation: DerivationReview }): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
+  if (classOpen(derivation)) {
+    return (
+      <span className="text-warning flex items-start gap-1.5">
+        <span className="mt-[7px]">
+          <NoteDot />
+        </span>
+        {derivation.missing.length > 0
+          ? t('class.missing', { inputs: derivation.missing.map((key) => inputLabel(t, locale, key)).join(', ') })
+          : t('buildings.classOpen')}
+      </span>
+    )
+  }
+  const facts = reasonInputs(derivation)
+    .filter(({ base }) => base !== 'units_over_400')
+    .map(({ base, key, value }) => t(`class.reason.${REASON_INPUT_IDS[base]}`, { value: classInputValue(t, locale, key, value) }))
+  return <>{[derivation.highRise ? t('class.highRise') : t('buildings.class', { value: derivation.value ?? '' }), ...facts].join(' · ')}</>
 }
 
 interface BuildingRowProps {
@@ -226,31 +248,43 @@ interface BuildingRowProps {
   editing: boolean
   canDecide: boolean
   busy: boolean
+  chosen: boolean
+  onChoose: () => void
   onEdit: (open: boolean) => void
   onRename: (name: string) => Promise<string | null>
   onRemove?: () => void
-  onAnswer: () => void
 }
 
-function BuildingRow({ building, derivation, editing, canDecide, busy, onEdit, onRename, onRemove, onAnswer }: BuildingRowProps): JSX.Element {
+function BuildingRow({ building, derivation, editing, canDecide, busy, chosen, onChoose, onEdit, onRename, onRemove }: BuildingRowProps): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   return (
     <li
-      className="border-border/60 flex flex-col gap-2 border-t px-4 py-3 md:min-h-[46px] md:flex-row md:items-center md:gap-3.5 md:px-[18px] md:py-2"
+      className={cn('border-border/60 relative flex min-h-[60px] items-center gap-3 border-t px-[18px] py-2.5', chosen ? 'bg-selected' : 'hover:bg-hover')}
       data-testid={`profile-building-${building.id}`}
     >
       {editing ? (
         <NameForm building={building} busy={busy} onRename={onRename} onClose={() => onEdit(false)} />
       ) : (
         <>
-          <span className="min-w-0 truncate text-[15px] font-medium md:w-[200px] md:shrink-0 md:text-sm" title={building.name}>
-            {building.name}
-          </span>
+          <ClassTile derivation={derivation} />
           <span className="min-w-0 flex-1">
-            <BuildingFacts derivation={derivation} onAnswer={canDecide ? onAnswer : undefined} />
+            <button
+              type="button"
+              aria-pressed={chosen}
+              onClick={onChoose}
+              data-attr="project-setup-choose-building"
+              className="focus-visible:after:ring-ring/60 block text-left text-[15px] font-medium leading-snug after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
+            >
+              {building.name}
+            </button>
+            {derivation && (
+              <span className="text-muted-foreground block text-pretty text-sm">
+                <BuildingFacts derivation={derivation} />
+              </span>
+            )}
           </span>
-          {canDecide && (
-            <span className="flex shrink-0 items-center gap-1">
+          {canDecide && chosen ? (
+            <span className="relative flex shrink-0 items-center">
               <Button
                 type="button"
                 size="icon"
@@ -276,6 +310,8 @@ function BuildingRow({ building, derivation, editing, canDecide, busy, onEdit, o
                 </Button>
               )}
             </span>
+          ) : (
+            <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
           )}
         </>
       )}
@@ -301,7 +337,7 @@ function NameForm({
   }
   return (
     <form
-      className="flex w-full flex-col gap-2 md:flex-row md:items-center"
+      className="flex w-full flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault()
         if (trimmed.length > 0 && !busy && !saving) submit()
@@ -313,7 +349,6 @@ function NameForm({
         value={name}
         maxLength={MAX_BUILDING_NAME_LENGTH}
         aria-label={t('buildings.nameLabel')}
-        className="md:max-w-[320px]"
         onChange={(event) => setName(event.target.value)}
         onFocus={(event) => event.target.select()}
       />

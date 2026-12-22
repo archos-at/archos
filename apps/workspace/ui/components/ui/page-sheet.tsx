@@ -23,6 +23,8 @@ export const PAGE_SHEET_PANEL_CLASS =
   'bg-background fixed inset-x-0 bottom-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col overflow-hidden rounded-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] shadow-xl md:inset-x-5 md:top-5 md:mx-auto [--shell-inset-bottom:env(safe-area-inset-bottom)]'
 
 const PANEL_WIDTH = 'md:max-w-[1400px]'
+/** From the tablet up the sheet is the page: no edge, no grabber; its content carries the way out. */
+const FULL_PANEL = 'md:inset-x-0 md:top-0 md:rounded-none md:shadow-none'
 
 const SLIDE_MOTION = {
   initial: { y: '100%' },
@@ -38,6 +40,7 @@ interface PageSheetProps {
   closeLabel: string
   headerActions?: React.ReactNode
   headerless?: boolean
+  full?: boolean
   initialFocusRef?: React.RefObject<HTMLElement | null>
   onExitComplete?: () => void
   bodyClassName?: string
@@ -52,6 +55,7 @@ export function PageSheet({
   closeLabel,
   headerActions,
   headerless = false,
+  full = false,
   initialFocusRef,
   onExitComplete,
   bodyClassName,
@@ -101,7 +105,7 @@ export function PageSheet({
               }}
             >
               <motion.div
-                className={cn(PAGE_SHEET_PANEL_CLASS, PANEL_WIDTH)}
+                className={cn(PAGE_SHEET_PANEL_CLASS, full ? FULL_PANEL : PANEL_WIDTH)}
                 {...SLIDE_MOTION}
                 drag="y"
                 dragListener={false}
@@ -121,6 +125,7 @@ export function PageSheet({
                   label={closeLabel}
                   onPointerDown={startDrag}
                   pulledRef={pulledRef}
+                  className={full ? 'md:hidden' : undefined}
                 />
                 {headerless ? (
                   <>

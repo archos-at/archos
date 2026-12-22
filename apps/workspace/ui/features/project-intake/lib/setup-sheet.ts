@@ -20,11 +20,18 @@ export function stepAfterReading(view: IntakeView): SetupStepId {
   return questionRound(view).openIds.length > 0 ? 'questions' : 'profile'
 }
 
-export function setupProgressOf(view: IntakeView, kept: SetupStepId, work: SetupWork | null): SetupProgress | null {
+export function setupProgressOf(
+  view: IntakeView,
+  kept: SetupStepId,
+  work: SetupWork | null,
+  uploads?: { arrived: number; total: number }
+): SetupProgress | null {
   if (view.status === 'completed') return null
   const { counts } = view
   const documents =
-    view.status === 'reading'
+    work === 'uploading' && uploads
+      ? { read: uploads.arrived, total: uploads.total }
+      : view.status === 'reading' || view.status === 'failed'
       ? { read: view.readingProgress.documentsOpened, total: view.readingProgress.documentsTotal }
       : { read: counts.documentsRead, total: counts.documentsRead + counts.unreadDocuments }
   const ended = work === null && kept === 'reading' && (view.status === 'ready' || view.status === 'failed') ? view.status : null

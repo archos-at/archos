@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -16,7 +16,7 @@ import { ProjectSetupSheet } from './setup-sheet'
 const address = vi.hoisted(() => ({ search: '', replace: vi.fn(), push: vi.fn() }))
 const uploads = vi.hoisted(() => ({ underway: false }))
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: address.replace, push: address.push }),
   usePathname: () => '/app/projects/p1/files',
@@ -192,10 +192,12 @@ describe('a reading that ends in the background', () => {
     expect(toast.success).toHaveBeenCalledTimes(1)
     expect(toast.success).toHaveBeenCalledWith(
       'The documents of Haus am See are analyzed',
-      expect.objectContaining({ description: '4 questions are still open.' })
+      expect.objectContaining({ duration: 15_000, unstyled: true })
     )
-    const options = vi.mocked(toast.success).mock.calls[0][1] as unknown as { action: { onClick: () => void } }
-    options.action.onClick()
+    render(<>{vi.mocked(toast.success).mock.calls[0][1]?.description}</>)
+    expect(screen.getByText('4 questions are still open.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(toast.dismiss).toHaveBeenCalledTimes(1)
     expect(address.push).toHaveBeenCalledWith(expect.stringContaining('setup=questions'), { scroll: false })
   })
 

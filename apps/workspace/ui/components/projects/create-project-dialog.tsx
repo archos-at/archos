@@ -59,16 +59,16 @@ export function CreateProjectDialog({
       </DialogTrigger>
       <DialogContent
         fullScreenOnMobile
-        className="sm:top-[84px] sm:max-h-[calc(100dvh-84px-1.5rem)] sm:max-w-[560px] sm:translate-y-0 sm:rounded-overlay sm:p-7"
+        className="sm:top-[72px] sm:max-h-[calc(100dvh-72px-1.5rem)] sm:max-w-[560px] sm:translate-y-0 sm:rounded-overlay sm:p-7 md:max-w-[920px] md:grid-cols-[minmax(0,1fr)_300px] md:gap-0 md:p-0 lg:grid-cols-[minmax(0,1fr)_360px]"
         onOpenAutoFocus={(event) => {
           if (typeof window.matchMedia !== 'function' || !window.matchMedia('(pointer: coarse)').matches) return
           event.preventDefault()
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
         }}
       >
-        <DialogHeader className="mb-1 gap-1.5 pr-8">
-          <DialogTitle className="text-xl">{t('dialog.title')}</DialogTitle>
-          <DialogDescription className="text-sm">{t('dialog.description')}</DialogDescription>
+        <DialogHeader className="mb-1 gap-1.5 pr-8 md:mb-0 md:px-9 md:pt-9">
+          <DialogTitle className="text-2xl">{t('dialog.title')}</DialogTitle>
+          <DialogDescription className="text-[15px]">{t('dialog.description')}</DialogDescription>
         </DialogHeader>
         <CreateProjectForm onCancel={() => handleOpenChange(false)} addressClients={addressClients} initial={initial} />
       </DialogContent>

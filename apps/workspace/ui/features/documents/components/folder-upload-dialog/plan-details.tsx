@@ -1,22 +1,23 @@
 import type { JSX } from 'react'
 import { CountPill } from '@/components/ui/count-pill'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { effectiveAction } from '../../lib/effective-action'
 import type { FolderUploadPlan, PlannedFile } from '../../lib/folder-upload-plan'
 
 export function PlanDetails({ plan }: { plan: FolderUploadPlan }): JSX.Element | null {
   const t = useTranslations(filesCopy)
+  const { locale } = useLocale()
   const rows = plan.files
   if (rows.length === 0) return null
 
   return (
-    <details className="rounded-surface border" data-testid="folder-upload-details">
-      <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-foreground pointer-coarse:py-3">
-        {t('folderUpload.showAll', { count: rows.length })}
+    <details data-testid="folder-upload-details">
+      <summary className="text-muted-foreground cursor-pointer select-none py-1 text-sm underline-offset-4 hover:underline pointer-coarse:py-3">
+        {t('folderUpload.showAll', { count: rows.length, shown: rows.length.toLocaleString(locale) })}
       </summary>
-      <ul className="space-y-0.5 px-3 pb-3">
+      <ul className="mt-2 space-y-0.5">
         {rows.map((file, index) => (
           <li key={`${index}:${file.originPath}`} className="flex min-w-0 items-center gap-2 text-xs">
             <ActionTag file={file} />

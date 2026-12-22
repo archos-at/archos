@@ -233,7 +233,7 @@ describe('ProjectStep', () => {
     const { client } = renderStep('fresh')
     const setRole = vi.spyOn(client, 'setRole')
     const savePerson = vi.spyOn(client, 'savePerson')
-    await user.click(await screen.findByRole('button', { name: 'Colleague' }))
+    await user.click(await screen.findByRole('button', { name: 'Add: Colleague' }))
     const sheet = await screen.findByRole('dialog', { name: 'Colleague from the office' })
     await user.click(within(sheet).getByRole('combobox', { name: 'Person from the office' }))
     await user.click(await screen.findByRole('option', { name: /Sophie Hartl/ }))
@@ -255,7 +255,7 @@ describe('ProjectStep', () => {
   test('adds an external person without a workspace account, with a Funktion and a company', async () => {
     const user = userEvent.setup()
     renderStep('fresh')
-    await user.click(await screen.findByRole('button', { name: 'External person' }))
+    await user.click(await screen.findByRole('button', { name: 'Add: External person' }))
     const sheet = await screen.findByRole('dialog', { name: 'External person' })
     await user.type(within(sheet).getByLabelText('Name'), 'DI Paul Gruber')
     await user.type(within(sheet).getByLabelText('Function in the project'), 'Bauphysik')
@@ -303,8 +303,8 @@ describe('ProjectStep', () => {
   test('a reader who may neither edit nor manage sees everyone and is offered nothing', async () => {
     renderStep('viewer')
     await waitFor(() => expect(people()).toHaveLength(5))
-    expect(screen.queryByRole('button', { name: 'External person' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Colleague' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add: External person' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add: Colleague' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit project' })).not.toBeInTheDocument()
     expect(screen.queryAllByRole('button', { name: /role in the project|^Edit / })).toHaveLength(0)
     expect(screen.getByText(/People can be added by whoever may edit the project/)).toBeInTheDocument()

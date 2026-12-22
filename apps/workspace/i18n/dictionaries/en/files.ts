@@ -990,6 +990,9 @@ export const files = {
     tooLarge: '“{name}” unpacks to more than {limit}, so nothing was taken from it. Split it into smaller ZIPs.',
   },
   folderUpload: {
+    ofFiles: '{count, plural, one {of # file will be uploaded} other {of {shown} files will be uploaded}}',
+    figure: '{uploading} of {total} files will be uploaded',
+    noneHere: 'None of it is in the project yet.',
     title: 'Upload “{name}”?',
     titleGeneric: 'Upload this folder?',
     titleFiles: '{count, plural, one {Upload # file?} other {Upload # files?}}',
@@ -1021,10 +1024,11 @@ export const files = {
     destinationMerged: 'Its contents go straight into “{folder}” — the folders inside it are matched.',
     planning: 'Comparing with what is already here…',
     counts: {
+      skipped: 'skipped',
       new: 'new documents',
       update: 'already here, changed',
       unchanged: 'unchanged, skipped',
-      foldersCreated: 'folders created',
+      foldersCreated: '{count, plural, one {folder} other {folders}} will be created',
       foldersMatched: '{count} matched',
     },
     alreadyHereAs: 'here as “{name}”',
@@ -1070,7 +1074,7 @@ export const files = {
       reasonSeveral: 'Several documents could be meant',
       pick: 'Choose the document…',
     },
-    showAll: '{count, plural, one {Show the file} other {Show all # files}}',
+    showAll: '{count, plural, one {Show the file} other {Show all {shown} files}}',
     action: {
       new: 'New',
       revision: 'New revision',

@@ -21,7 +21,7 @@ const SKIPPED_DIRECTORIES = new Set(['@eadir', '#recycle', '#snapshot', '.git', 
 
 const isSkippedDirectory = (name: string): boolean => SKIPPED_DIRECTORIES.has(name.toLowerCase())
 
-const MAX_FILES = 2000
+export const MAX_DROPPED_FILES = 2000
 const MAX_DEPTH = 12
 const MAX_MILLISECONDS = 20_000
 
@@ -61,7 +61,7 @@ const readAllEntries = async (entry: FileSystemEntryLike): Promise<FileSystemEnt
     })
     if (batch.length === 0) return all
     all.push(...batch)
-    if (all.length > MAX_FILES) return all
+    if (all.length > MAX_DROPPED_FILES) return all
   }
 }
 
@@ -98,7 +98,7 @@ export async function readDroppedTree(dataTransfer: DataTransfer): Promise<Dropp
   )
 
   while (queue.length > 0) {
-    if (files.length >= MAX_FILES || Date.now() - startedAt > MAX_MILLISECONDS) {
+    if (files.length >= MAX_DROPPED_FILES || Date.now() - startedAt > MAX_MILLISECONDS) {
       truncated = true
       break
     }

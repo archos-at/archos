@@ -2,13 +2,19 @@ import type { en } from '../en'
 
 export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
   heading: 'Rückfragen',
-  subtitle: 'Nur, was die Einstufung ändert',
+  subtitle: 'Nur, was die Einstufung ändert.',
+  perBuilding: 'Bei {count} Bauwerken fragt {productName} je Bauwerk.',
+  restFound: 'Alles andere hat {productName} in {count, plural, one {# Dokument} other {# Dokumenten}} gefunden.',
   groups: {
+    done: 'Erledigt',
     missing: 'Fehlt in den Unterlagen',
     location: 'Unterlagen zum Standort',
     contradiction: 'Widerspruch',
   },
   list: {
+    label: 'Liste der Rückfragen',
+    openCount: '{count} offen',
+    more: '{count, plural, one {# weitere} other {# weitere}} anzeigen',
     done: 'erledigt',
     current: 'jetzt gefragt',
     open: 'offen',
@@ -36,12 +42,11 @@ export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
   },
   or: 'oder',
   handIn: {
-    where: 'Steht meist in:',
-    wherePhone: 'Steht meist in: {where}',
+    where: 'Steht meist in: {where}',
+    many: 'Ein Dokument beantwortet oft mehrere Fragen auf einmal. Sie müssen nicht alle {count} einzeln durchgehen.',
     drop: 'Hier ablegen, {productName} liest die Antwort selbst heraus.',
     pick: 'Datei wählen',
     pickAria: 'Datei wählen für: {label}',
-    ask: 'Bitte laden Sie hoch: {documents}. {productName} liest den Wert daraus, und der Wert {purpose}.',
   },
   unreadable: {
     failed: 'Nicht lesbar: {files}. Laden Sie eine lesbare Datei hoch oder geben Sie den Wert ein.',

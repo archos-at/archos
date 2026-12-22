@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { ArrowRight, Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
-import { MobileLayoutOnly } from '@/components/ui/layout-only'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useLocale, useTranslations, type Locale } from '@/i18n'
@@ -17,12 +16,15 @@ import { questionRound, type RoundEntry } from '../../lib/question-round'
 import { InterviewSection } from '../question-section'
 import type { QuestionPosition, RoundFooter } from '../questions/question-shell'
 import { ContradictionQuestion, NeedQuestion, RequestQuestion, useContradictionTitle } from '../questions/round-questions'
-import { RoundList } from '../questions/round-list'
+import { MANY_QUESTIONS, RoundList } from '../questions/round-list'
 import { currentRow, nextOpenRow, useRoundMemory, type RoundRow } from '../questions/use-round-memory'
-import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
+import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter, StepHeading } from '../setup-frame'
 import type { SetupStepProps } from './types'
 
 export { questionRound, type QuestionRound } from '../../lib/question-round'
+
+const isDecisive = (entry: RoundEntry): boolean =>
+  entry.kind === 'need' ? entry.need.decisive : entry.kind === 'contradiction' && entry.contradiction.decisive
 
 function placeOf(view: IntakeView, locale: Locale): string | null {
   const register = view.locationRegister
@@ -51,14 +53,16 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   const done = rows.filter((row) => row.done).length
   const total = rows.length
   const progress = { done, total, label: t('progress', { done, total }) }
-  const allDone = current === null
-  const desk: ReactNode = onNext ? (
-    <Button type="button" variant={allDone ? 'default' : 'secondary'} className={PRIMARY_ACTION_CLASS} onClick={onNext} data-attr="intake-next">
-      {allDone ? t('next') : t('rest')}
-      <ArrowRight aria-hidden />
-    </Button>
-  ) : undefined
-  const footer: RoundFooter = { progress, desk }
+  const footer: RoundFooter = {
+    progress,
+    rest: onNext && (
+      <button type="button" className={ASIDE_ACTION_CLASS} onClick={onNext} data-attr="intake-questions-rest">
+        {t('rest')}
+      </button>
+    ),
+  }
+  const named = view.buildings.length > 1 ? view.buildings : []
+  const buildingOf = (row: RoundRow): string | null => named.find((building) => building.id === row.buildingId)?.name ?? null
 
   const note: ReactNode = view.setupPublished === false ? (
     <p className="flex gap-1.5" data-testid="questions-unpublished-note" role="status">
@@ -101,6 +105,8 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
       index: rows.findIndex((candidate) => candidate.id === row.id) + 1,
       total,
       why: whyOf(row.entry),
+      decisive: isDecisive(row.entry),
+      building: buildingOf(row),
     }
     const shared = {
       position,
@@ -117,12 +123,10 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
       },
       after: (
         <>
-          {more}
-          {onNext && (
-            <Button type="button" variant="link" className={cn(ASIDE_ACTION_CLASS, 'h-auto px-0 font-normal')} onClick={onNext}>
-              {t('rest')}
-            </Button>
+          {rows.length > MANY_QUESTIONS && canUpload && row.entry.kind !== 'contradiction' && (
+            <p className="text-muted-foreground mt-5 text-pretty text-sm">{t('handIn.many', { count: total - done })}</p>
           )}
+          {more && <div className="mt-6 md:hidden">{more}</div>}
         </>
       ),
     }
@@ -133,42 +137,54 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] justify-center gap-10" data-testid="setup-step-questions">
-      <RoundList rows={rows} currentId={current?.id ?? null} onChoose={setChosenId} note={note} footer={more} />
+    <div className="mx-auto w-full max-w-[1040px]" data-testid="setup-step-questions">
+      <div className="max-md:sr-only">
+        <StepHeading title={t('heading')}>
+          {[
+            t('subtitle'),
+            named.length > 0
+              ? t('perBuilding', { count: named.length })
+              : !reading && round.more.length === 0 && view.counts.documentsRead > 0
+                ? t('restFound', { count: view.counts.documentsRead })
+                : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </StepHeading>
+      </div>
+      <div className="flex items-start gap-8 md:mt-8">
+        {rows.length > 0 && (
+          <RoundList rows={rows} buildings={named} currentId={current?.id ?? null} onChoose={setChosenId} note={note} footer={more} />
+        )}
 
-      {current?.entry ? (
-        <div className="flex min-w-0 flex-1 flex-col gap-4 md:max-w-[640px] md:flex-none md:basis-[640px]">
-          {note && (
-            <MobileLayoutOnly>
-              <div className="text-muted-foreground text-[13px] leading-snug">{note}</div>
-            </MobileLayoutOnly>
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {note && <div className={cn('text-muted-foreground text-[13px] leading-snug', rows.length > 0 && 'md:hidden')}>{note}</div>}
+          {current?.entry ? (
+            ask(current as RoundRow & { entry: RoundEntry })
+          ) : (
+            <section className="md:bg-card w-full min-w-0 md:rounded-surface md:p-8 md:shadow-xs" data-testid="questions-done">
+              <h2 className="text-[22px] font-medium leading-tight md:text-[26px]">
+                {total > 0 ? t('doneTitle') : reading ? t('waitingTitle') : t('nothingTitle')}
+              </h2>
+              <p className="text-muted-foreground mt-3 text-pretty text-[15px] leading-normal">
+                {total > 0 ? t('done') : reading ? t('waiting') : t('nothing')}
+              </p>
+              {more && <div className={cn('mt-6', rows.length > 0 && 'md:hidden')}>{more}</div>}
+              <StepFooter
+                primary={
+                  onNext && (
+                    <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={onNext} data-attr="intake-next">
+                      {t('next')}
+                      <ArrowRight aria-hidden />
+                    </Button>
+                  )
+                }
+                progress={total > 0 ? progress : undefined}
+              />
+            </section>
           )}
-          {ask(current as RoundRow & { entry: RoundEntry })}
         </div>
-      ) : (
-        <section
-          className="md:bg-card md:border-border w-full min-w-0 md:max-w-[640px] md:basis-[640px] md:self-start md:rounded-[12px] md:border md:px-9 md:py-8"
-          data-testid="questions-done"
-        >
-          {note && (
-            <MobileLayoutOnly>
-              <div className="text-muted-foreground text-[13px] leading-snug">{note}</div>
-            </MobileLayoutOnly>
-          )}
-          <h2 className="text-[22px] leading-[1.3] font-medium">
-            {total > 0 ? t('doneTitle') : reading ? t('waitingTitle') : t('nothingTitle')}
-          </h2>
-          <p className="text-muted-foreground mt-2.5 text-[15px] leading-normal md:text-sm">
-            {total > 0 ? t('done') : reading ? t('waiting') : t('nothing')}
-          </p>
-          {more && (
-            <MobileLayoutOnly>
-              <div className="mt-6">{more}</div>
-            </MobileLayoutOnly>
-          )}
-          <StepFooter primary={desk} progress={total > 0 ? progress : undefined} />
-        </section>
-      )}
+      </div>
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side={isMobile ? 'bottom' : 'right'} closeLabel={t('moreClose')} className="sm:max-w-lg">

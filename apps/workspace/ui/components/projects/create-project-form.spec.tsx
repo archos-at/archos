@@ -241,8 +241,6 @@ describe('CreateProjectForm', () => {
       render(<CreateProjectForm />)
 
       await user.type(screen.getByLabelText('Project name'), 'Aufstockung')
-      expect(screen.queryByRole('textbox', { name: 'What is it about?' })).toBeNull()
-      await user.click(screen.getByRole('button', { name: 'Briefly describe what it is about' }))
       await user.type(screen.getByRole('textbox', { name: 'What is it about?' }), 'Zwei Geschoße mehr')
       await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstraße')
       const option = await screen.findByRole('option', { name: /Hauptstraße 12, 1010 Wien/ })

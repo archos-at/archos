@@ -1,22 +1,26 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
-import { DesktopLayoutOnly } from '@/components/ui/layout-only'
-import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
+import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
-import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter, type StepProgress } from '../setup-frame'
+import { cn } from '@/lib/utils'
+import { NoteDot, PRIMARY_ACTION_CLASS, StepFooter, type StepProgress } from '../setup-frame'
 
 export interface QuestionPosition {
   index: number
   total: number
-  why: string
+  why: ReactNode
+  decisive: boolean
+  building: string | null
 }
 
 export interface RoundFooter {
   progress: StepProgress
-  desk: ReactNode
+  rest: ReactNode
 }
 
 export interface QuestionActions {
@@ -25,12 +29,11 @@ export interface QuestionActions {
   canSubmit: boolean
   submitting: boolean
   onSubmit: () => void
-  skipLabel: string
-  skipBusyLabel: string
-  skipAria: string
-  skipping: boolean
-  onSkip: () => void
+  unknown?: { label: string; pending: boolean; onPress: () => void }
+  later: { label: string; onPress: () => void }
 }
+
+const SIDE_ACTION = 'h-12 px-4 text-[15px] font-normal max-md:flex-1'
 
 export function QuestionShell({
   testId,
@@ -39,6 +42,7 @@ export function QuestionShell({
   description,
   meta,
   children,
+  beside = false,
   actions,
   handIn,
   footer,
@@ -50,81 +54,89 @@ export function QuestionShell({
   description?: string
   meta?: string
   children: ReactNode
+  beside?: boolean
   actions: QuestionActions
   handIn?: ReactNode
   footer: RoundFooter
   after?: ReactNode
 }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
-  const mobile = useIsMobileOnceKnown()
-  const submit = (
-    <BusyButton
-      type="button"
-      className={PRIMARY_ACTION_CLASS}
-      disabled={!actions.canDecide || !actions.canSubmit}
-      busy={actions.submitting}
-      blocked={actions.busy}
-      busyLabel={t('card.submitting')}
-      onClick={actions.onSubmit}
-    >
-      {t('card.submit')}
-    </BusyButton>
-  )
-  const skip = (className: string): JSX.Element => (
-    <BusyButton
-      type="button"
-      variant="ghost"
-      className={className}
-      disabled={!actions.canDecide}
-      busy={actions.skipping}
-      blocked={actions.busy}
-      busyLabel={actions.skipBusyLabel}
-      aria-label={actions.skipAria}
-      onClick={actions.onSkip}
-    >
-      {actions.skipLabel}
-    </BusyButton>
-  )
-
+  const { unknown, later } = actions
   return (
     <section
       aria-labelledby={`${testId}-title`}
       data-testid={testId}
-      className="md:bg-card md:border-border w-full min-w-0 md:max-w-[640px] md:self-start md:rounded-[12px] md:border md:px-9 md:py-8"
+      className="md:bg-card w-full min-w-0 md:rounded-surface md:p-8 md:shadow-xs"
     >
-      <p className="text-muted-foreground text-[13px] tabular-nums">
-        <span className="hidden md:inline">
-          {t('card.position', { index: position.index, total: position.total })} · {position.why}
-        </span>
-        <span className="block first-letter:uppercase md:hidden">{position.why}</span>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+        <span className="text-muted-foreground tabular-nums">{t('card.position', { index: position.index, total: position.total })}</span>
+        <Chip variant={position.decisive ? 'warning' : 'muted'} className="rounded-control">
+          {position.decisive && <NoteDot />}
+          {position.why}
+        </Chip>
       </p>
+      {position.building && <p className="text-muted-foreground mt-4 text-[15px] font-medium">{position.building}</p>}
       <h2
         id={`${testId}-title`}
-        className="mt-2 text-[22px] leading-[1.3] font-medium break-words hyphens-auto md:mt-2.5"
+        className={cn('hyphens-auto text-pretty break-words text-[22px] font-medium leading-tight md:text-[26px]', position.building ? 'mt-1' : 'mt-4')}
       >
         {title}
       </h2>
-      {description && (
-        <p className="text-muted-foreground mt-3 text-[15px] leading-normal hyphens-auto md:mt-2.5 md:text-sm">
-          {description}
-        </p>
-      )}
+      {description && <p className="text-muted-foreground mt-3 text-pretty text-[15px] leading-normal">{description}</p>}
       {meta && <p className="text-muted-foreground mt-1.5 text-xs">{meta}</p>}
 
-      <div className="mt-6">{children}</div>
-
-      <DesktopLayoutOnly>
-        <div className="mt-7 flex items-center gap-2.5" data-testid="question-actions">
-          {submit}
-          {skip('text-muted-foreground h-[42px] px-3.5 font-normal')}
+      <div className={cn('mt-6 flex gap-3', beside ? 'flex-wrap items-start' : 'flex-col')}>
+        <div className={beside ? 'min-w-[min(100%,9rem)] flex-1' : undefined}>{children}</div>
+        <div className="flex flex-wrap gap-3 max-md:w-full" data-testid="question-actions">
+          {unknown && (
+            <BusyButton
+              type="button"
+              variant="secondary"
+              className={SIDE_ACTION}
+              disabled={!actions.canDecide}
+              busy={unknown.pending}
+              blocked={actions.busy}
+              busyLabel={t('card.unknownBusy')}
+              aria-label={unknown.label}
+              onClick={unknown.onPress}
+            >
+              {t('card.unknown')}
+            </BusyButton>
+          )}
+          <Button type="button" variant="secondary" className={SIDE_ACTION} aria-label={later.label} onClick={later.onPress} data-attr="intake-question-later">
+            {t('card.later')}
+          </Button>
         </div>
-      </DesktopLayoutOnly>
+      </div>
 
-      {handIn && <div className="mt-6 md:mt-7">{handIn}</div>}
-      {after && <div className="mt-6 flex flex-col items-start gap-1 md:hidden">{after}</div>}
+      {handIn && (
+        <>
+          <p className="text-muted-foreground before:bg-border/70 after:bg-border/70 my-6 flex items-center gap-4 text-sm before:h-px before:flex-1 after:h-px after:flex-1">
+            {t('or')}
+          </p>
+          {handIn}
+        </>
+      )}
+      {after}
 
-      {mobile === true && <StepFooter primary={submit} aside={skip(ASIDE_ACTION_CLASS)} progress={footer.progress} />}
-      {mobile === false && <StepFooter primary={footer.desk} progress={footer.progress} />}
+      <StepFooter
+        primary={
+          <BusyButton
+            type="button"
+            className={PRIMARY_ACTION_CLASS}
+            disabled={!actions.canDecide || !actions.canSubmit}
+            busy={actions.submitting}
+            blocked={actions.busy}
+            busyLabel={t('card.submitting')}
+            onClick={actions.onSubmit}
+            trailingIcon={<ArrowRight aria-hidden />}
+          >
+            {t('card.submit')}
+          </BusyButton>
+        }
+        aside={footer.rest}
+        progress={footer.progress}
+      />
     </section>
   )
 }

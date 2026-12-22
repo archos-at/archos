@@ -8,10 +8,10 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
 import { usePressed } from '../../hooks/use-pressed'
-import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
+import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter, StepHeading } from '../setup-frame'
 import { foundValues, useArrivalOrder } from '../reading/found-values'
 import { FoundValuesFeed } from '../reading/found-values-feed'
-import { ReadingChatBand } from '../reading/reading-chat-band'
+import { ReadingChatBand, type BandKind } from '../reading/reading-chat-band'
 import {
   AddDocuments,
   ReadingDocumentsBar,
@@ -31,7 +31,9 @@ import type { SetupStepProps } from './types'
 
 export { projectChatHref } from '../reading/reading-chat-band'
 
-const BAND: Record<ReadingPhase, 'reading' | 'ready' | 'failed' | 'waiting'> = {
+const MANY_DOCUMENTS = 200
+
+const BAND: Record<ReadingPhase, Exclude<BandKind, 'readingMany'>> = {
   waiting: 'waiting',
   waitingWithDocuments: 'reading',
   reading: 'reading',
@@ -67,6 +69,9 @@ export function ReadingStep({
   const tools: DocumentTools = {
     reread: canDecide && phase === 'ready' ? { busy, onReread } : undefined,
   }
+  const documents = readingDocuments(view)
+  const many = phase === 'reading' && (documents.total ?? 0) > MANY_DOCUMENTS
+  const band: BandKind = arriving ? 'reading' : many ? 'readingMany' : BAND[phase]
   const feedHeading = shown.some((value) => value.fresh)
     ? t('found.fresh')
     : readingOver(phase)
@@ -74,43 +79,42 @@ export function ReadingStep({
       : t('found.soFar')
 
   return (
-    <div className="mx-auto w-full max-w-[640px] md:pt-2" data-testid="setup-step-reading" data-phase={phase}>
-      <h1 className="text-[22px] font-medium md:text-2xl">{t(`heading.${arriving ? 'uploading' : phase}`)}</h1>
-      {(phase === 'waiting' || phase === 'waitingWithDocuments' || phase === 'failed') && (
-        <p className="text-muted-foreground mt-1.5 text-sm">{t(`lead.${phase === 'waiting' && arriving ? 'uploading' : phase}`)}</p>
-      )}
+    <div className="mx-auto w-full max-w-[1040px]" data-testid="setup-step-reading" data-phase={phase}>
+      <StepHeading title={t(`heading.${arriving ? 'uploading' : phase}`)}>{t(`lead.${arriving ? 'uploading' : phase}`)}</StepHeading>
 
-      {phase === 'waiting' ? (
-        add && (
-          <div className="text-muted-foreground mt-2 text-[13px]">
-            <AddDocuments {...add} />
-          </div>
-        )
-      ) : (
-        <div className="mt-4">
-          <ReadingDocumentsBar documents={readingDocuments(view)} showUnread={phase === 'ready' || phase === 'completed'} tools={tools} />
+      <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,304px)_minmax(0,1fr)] lg:gap-6">
+        <div className="space-y-6">
+          {phase === 'waiting' ? (
+            add && (
+              <div className="text-muted-foreground text-[15px]">
+                <AddDocuments {...add} />
+              </div>
+            )
+          ) : (
+            <ReadingDocumentsBar
+              documents={documents}
+              showUnread={phase === 'ready' || phase === 'completed'}
+              since={phase === 'reading' && view.readingStartedAt ? Date.parse(view.readingStartedAt) : null}
+              tools={tools}
+            />
+          )}
+          <ReadingChatBand projectId={projectId} kind={band} />
         </div>
-      )}
 
-      <div className="mt-[22px]">
-        <ReadingMilestoneCard milestones={readingMilestones(view)} />
-      </div>
+        <div className="min-w-0 space-y-8">
+          <ReadingMilestoneCard milestones={readingMilestones(view)} reading={phase === 'reading'} />
 
-      {shown.length > 0 && (
-        <div className="mt-[22px]">
-          <FoundValuesFeed values={shown} heading={feedHeading} total={values.length} onShowAll={() => onGoTo('profile')} />
+          {shown.length > 0 && (
+            <FoundValuesFeed values={shown} heading={feedHeading} total={values.length} onShowAll={() => onGoTo('profile')} />
+          )}
+
+          {readingOver(phase) && view.summary && (
+            <section aria-labelledby="reading-summary" data-testid="reading-summary">
+              <SectionLabel as="h2" id="reading-summary">{t('summary.heading')}</SectionLabel>
+              <p className="mt-2 max-w-prose whitespace-pre-line text-[15px] leading-relaxed">{view.summary}</p>
+            </section>
+          )}
         </div>
-      )}
-
-      {readingOver(phase) && view.summary && (
-        <section className="mt-[22px]" aria-labelledby="reading-summary" data-testid="reading-summary">
-          <SectionLabel as="h2" id="reading-summary">{t('summary.heading')}</SectionLabel>
-          <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed">{view.summary}</p>
-        </section>
-      )}
-
-      <div className="mt-[26px]">
-        <ReadingChatBand projectId={projectId} message={t(`band.${arriving ? 'reading' : BAND[phase]}`)} notify={running} early={!readingOver(phase)} />
       </div>
 
       {phase === 'waiting' && !arriving ? (

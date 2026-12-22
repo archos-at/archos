@@ -1,7 +1,10 @@
 'use client'
 
 import type { JSX } from 'react'
+import { FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
+import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
@@ -22,36 +25,34 @@ export function FoundValuesFeed({
   return (
     <section aria-labelledby="reading-found-heading" data-testid="reading-found">
       <div className="flex items-baseline justify-between gap-3">
-        <SectionLabel as="h2" id="reading-found-heading" className="text-xs">
+        <SectionLabel as="h2" id="reading-found-heading">
           {heading}
         </SectionLabel>
         {total > values.length && (
-          <Button type="button" variant="inline" className="text-muted-foreground text-[13px] font-normal" onClick={onShowAll}>
+          <Button type="button" variant="inline" className="text-muted-foreground text-sm font-normal" onClick={onShowAll}>
             {t('found.all', { count: total })}
           </Button>
         )}
       </div>
-      <ul className="divide-border/70 mt-1.5 divide-y">
+      <ul className="divide-border/70 border-border/70 mt-3 divide-y border-t">
         {values.map((value) => (
           <li
             key={value.key}
-            className="flex items-baseline gap-2.5 py-2 text-[13px]"
+            className="flex min-h-12 items-center gap-3 py-2 text-[15px]"
             data-testid="reading-found-value"
             data-fresh={value.fresh || undefined}
           >
-            <span className="text-muted-foreground line-clamp-2 w-[112px] shrink-0 hyphens-auto break-words md:w-[200px]" title={value.label}>
+            <span className="text-muted-foreground line-clamp-2 w-[112px] shrink-0 hyphens-auto break-words md:w-[148px]" title={value.label}>
               {value.label}
             </span>
-            <span className="min-w-0 flex-1 md:flex md:items-baseline md:gap-2.5">
+            <span className="min-w-0 flex-1 md:flex md:items-center md:gap-3">
               <span className="block break-words font-medium">{value.display}</span>
-              <span
-                className="text-muted-foreground block truncate text-xs md:ml-auto md:max-w-[50%] md:shrink-0"
-                title={value.source.fileName}
-              >
-                {value.source.page === null
-                  ? value.source.name
-                  : t('found.source', { name: value.source.name, page: value.source.page })}
-              </span>
+              <Chip variant="muted" className="bg-source-project-tint text-source-project-text rounded-control mt-1 min-w-0 md:ml-auto md:mt-0 md:max-w-[55%] md:shrink-0" title={value.source.fileName}>
+                <FileText aria-hidden />
+                <MiddleTruncate
+                  text={value.source.page === null ? value.source.name : t('found.source', { name: value.source.name, page: value.source.page })}
+                />
+              </Chip>
             </span>
           </li>
         ))}

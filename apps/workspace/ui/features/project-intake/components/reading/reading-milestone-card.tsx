@@ -2,6 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { Check } from 'lucide-react'
+import { Spinner } from '@/components/ui/spinner'
 import { Item, ItemList } from '@/components/ui/item'
 import { useTranslations } from '@/i18n'
 import type { Translator } from '@/i18n/translate'
@@ -9,25 +10,29 @@ import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
 import { cn } from '@/lib/utils'
 import type { MilestoneState, ReadingMilestone } from './reading-milestones'
 
-function StateMark({ state }: { state: MilestoneState }): JSX.Element {
+function StateMark({ state, running }: { state: MilestoneState; running: boolean }): JSX.Element {
+  if (running) {
+    return (
+      <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
+        <Spinner size="sm" />
+      </span>
+    )
+  }
   if (state === 'done') {
     return (
-      <span aria-hidden className="bg-success-subtle text-success flex size-5 shrink-0 items-center justify-center rounded-full">
+      <span aria-hidden className="bg-success text-background flex size-5 shrink-0 items-center justify-center rounded-full">
         <Check className="size-3" strokeWidth={3} />
       </span>
     )
   }
   if (state === 'attention') {
     return (
-      <span
-        aria-hidden
-        className="bg-warning-subtle text-warning flex size-5 shrink-0 items-center justify-center rounded-full text-[12px] font-bold leading-none"
-      >
-        !
+      <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
+        <span className="bg-warning size-2.5 rounded-full" />
       </span>
     )
   }
-  return <span aria-hidden className="border-muted-foreground/45 size-5 shrink-0 rounded-full border-[1.5px] border-dashed" />
+  return <span aria-hidden className="border-strong size-5 shrink-0 rounded-full border" />
 }
 
 interface RowWords {
@@ -62,7 +67,7 @@ function countWords(
   const { id, count, state } = milestone
   const label = t(`milestones.${id}.label`)
   if (state === 'pending' && id === 'gaps') return { label, value: t('milestones.later'), quiet: true }
-  if (count > 0) return { label, value: count, quiet: false }
+  if (count > 0) return { label, value: state === 'attention' ? `${count} · ${t('milestones.states.attention')}` : count, quiet: false }
   return { label, value: state === 'done' ? t('milestones.none') : t('milestones.noneYet'), quiet: true }
 }
 
@@ -70,44 +75,49 @@ function wordsOf(milestone: ReadingMilestone, t: Translator): RowWords {
   return milestone.id === 'site' ? siteWords(milestone, t) : countWords(milestone, t)
 }
 
-export function ReadingMilestoneCard({ milestones }: { milestones: readonly ReadingMilestone[] }): JSX.Element {
+export function ReadingMilestoneCard({ milestones, reading = false }: { milestones: readonly ReadingMilestone[]; reading?: boolean }): JSX.Element {
   const t = useTranslations(intakeReadingStepCopy)
   return (
-    <ItemList
-      as="ol"
-      aria-label={t('milestones.label')}
-      aria-live="polite"
-      className="bg-card border-border divide-border/70 rounded-[12px]"
-      data-testid="reading-milestones"
-    >
-      {milestones.map((milestone) => {
-        const words = wordsOf(milestone, t)
-        const number = typeof words.value === 'number'
-        return (
-          <Item
-            as="li"
-            key={milestone.id}
-            className="min-h-12 gap-3 px-4 py-3 text-sm hover:bg-transparent md:px-[18px]"
-            data-testid={`reading-milestone-${milestone.id}`}
-            data-state={milestone.state}
-          >
-            <StateMark state={milestone.state} />
-            <span className={cn('min-w-0 flex-1', milestone.state === 'pending' && 'text-muted-foreground')}>
-              {words.label}
-              <span className="sr-only"> ({t(`milestones.states.${milestone.state}`)})</span>
-            </span>
-            <span
-              className={cn(
-                'text-right tabular-nums',
-                number ? 'shrink-0 text-sm font-medium' : 'min-w-0 max-w-[60%] text-[13px]',
-                words.quiet || !number ? 'text-muted-foreground' : 'text-foreground'
-              )}
+    <section className="bg-card rounded-surface shadow-xs">
+      <h2 id="reading-milestones-title" className="flex min-h-[52px] items-center px-[18px] text-base font-medium">
+        {t('milestones.label')}
+      </h2>
+      <ItemList
+        as="ol"
+        aria-labelledby="reading-milestones-title"
+        aria-live="polite"
+        className="border-border/70 divide-border/70 rounded-none border-0 border-t bg-transparent shadow-none"
+        data-testid="reading-milestones"
+      >
+        {milestones.map((milestone) => {
+          const words = wordsOf(milestone, t)
+          const number = typeof words.value === 'number'
+          return (
+            <Item
+              as="li"
+              key={milestone.id}
+              className="min-h-[52px] gap-3 px-[18px] py-3 text-[15px] hover:bg-transparent"
+              data-testid={`reading-milestone-${milestone.id}`}
+              data-state={milestone.state}
             >
-              {words.value}
-            </span>
-          </Item>
-        )
-      })}
-    </ItemList>
+              <StateMark state={milestone.state} running={reading && milestone.id === 'values'} />
+              <span className={cn('min-w-0 flex-1', milestone.state === 'pending' && 'text-muted-foreground')}>
+                {words.label}
+                {milestone.state !== 'attention' && <span className="sr-only"> ({t(`milestones.states.${milestone.state}`)})</span>}
+              </span>
+              <span
+                className={cn(
+                  'text-right tabular-nums',
+                  number ? 'shrink-0 font-medium' : 'min-w-0 max-w-[60%]',
+                  milestone.state === 'attention' ? 'text-warning font-medium' : words.quiet ? 'text-muted-foreground text-sm' : 'font-medium'
+                )}
+              >
+                {words.value}
+              </span>
+            </Item>
+          )
+        })}
+      </ItemList>
+    </section>
   )
 }

@@ -21,7 +21,7 @@ function sourceOf(item: Suggestion): FoundValue['source'] | null {
   return { fileName: evidence.fileName, name: documentName(evidence.fileName), page: evidence.page }
 }
 
-export function foundValues(view: IntakeView, arrival: ReadonlyMap<string, number>, limit = 3): FoundValue[] {
+export function foundValues(view: IntakeView, arrival: ReadonlyMap<string, number>, limit = 4): FoundValue[] {
   const ranked = documentValues(view).map((item, index) => ({ item, index, seen: arrival.get(item.key) ?? 0 }))
   ranked.sort(
     (a, b) => b.seen - a.seen || Number(b.item.decisive) - Number(a.item.decisive) || a.index - b.index

@@ -30,6 +30,16 @@ const onComplete = vi.fn()
 const onChangeBuilding = vi.fn()
 const onGoTo = vi.fn()
 
+const MANY_VALUES: IntakeView = {
+  ...PROFILE_REVIEW,
+  groups: PROFILE_REVIEW.groups.map((group) => ({
+    ...group,
+    items: group.items.flatMap((item) =>
+      item.key === 'oib_edition' ? [item, ...['a', 'b', 'c'].map((id) => ({ ...item, key: `oib_edition_${id}` }))] : [item]
+    ),
+  })),
+}
+
 function Framed(props: ProfileStepProps): JSX.Element {
   const footer = useStepFooterChannel()
   return (
@@ -80,17 +90,18 @@ describe('ProfileStep', () => {
       setup(PROFILE_SEVERAL_BUILDINGS)
 
       expect(row('bldg1').getByText('Haus A, Turm')).toBeInTheDocument()
-      expect(row('bldg1').getByText('Escape level 24.6 m')).toBeInTheDocument()
-      expect(row('bldg1').getByText('High-rise')).toBeInTheDocument()
+      expect(row('bldg1').getByText(/^High-rise · Escape level 24.6 m/)).toBeInTheDocument()
       expect(row('bldg2').getByText('Haus B, Hoftrakt')).toBeInTheDocument()
-      expect(row('bldg2').getByText('Gebäudeklasse still open')).toBeInTheDocument()
+      expect(row('bldg2').getByText(/^Still missing: /)).toBeInTheDocument()
     })
 
-    it('names the building, not its number, on the class switch', () => {
+    it('names the chosen building, not its number, on its class and its values', async () => {
       setup(PROFILE_SEVERAL_BUILDINGS)
 
-      const card = within(screen.getByTestId('profile-class'))
-      expect(card.getByRole('radio', { name: 'Haus B, Hoftrakt' })).toBeInTheDocument()
+      await userEvent.click(row('bldg2').getByRole('button', { name: 'Haus B, Hoftrakt' }))
+      expect(row('bldg2').getByRole('button', { name: 'Haus B, Hoftrakt' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByTestId('profile-class')).toHaveTextContent('Gebäudeklasse · Haus B, Hoftrakt')
+      expect(within(screen.getByTestId('profile-findings')).getByRole('heading', { name: 'Haus B, Hoftrakt' })).toBeInTheDocument()
     })
 
     it('adds a building and opens its name for editing', async () => {
@@ -107,6 +118,7 @@ describe('ProfileStep', () => {
       onChangeBuilding.mockResolvedValue('bldg2')
       setup(PROFILE_SEVERAL_BUILDINGS)
 
+      await userEvent.click(row('bldg2').getByRole('button', { name: 'Haus B, Hoftrakt' }))
       await userEvent.click(screen.getByRole('button', { name: 'Remove Haus B, Hoftrakt' }))
       expect(onChangeBuilding).not.toHaveBeenCalled()
       const dialog = within(screen.getByRole('dialog'))
@@ -117,10 +129,10 @@ describe('ProfileStep', () => {
       expect(onChangeBuilding).toHaveBeenCalledWith({ action: 'remove', buildingId: 'bldg2' })
     })
 
-    it('offers no removal for the last building', () => {
+    it('lists no single building, and offers another', () => {
       setup(PROFILE_CONFIRMED)
 
-      expect(screen.getByTestId('profile-building-bldg1')).toBeInTheDocument()
+      expect(screen.queryByTestId('profile-buildings')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Remove Bauwerk 1' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Add a building' })).toBeInTheDocument()
     })
@@ -187,12 +199,11 @@ describe('ProfileStep', () => {
 
     it('folds the working: every input, which are only suggested, and what it rests on', async () => {
       setup(PROFILE_REVIEW)
-      expect(screen.queryByTestId('derivation-unconfirmed-inputs')).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'How was it worked out?' }))
       const working = screen.getByTestId('profile-class-working')
       expect(working).toHaveTextContent('Escape level')
       expect(working).toHaveTextContent('18.4 m · suggestion')
-      expect(within(working).getByTestId('derivation-unconfirmed-inputs')).toHaveTextContent(
+      expect(screen.getByTestId('derivation-unconfirmed-inputs')).toHaveTextContent(
         'Rests on 4 values nobody has confirmed yet.'
       )
     })
@@ -243,10 +254,10 @@ describe('ProfileStep', () => {
 
     it('switches between Bauwerke, and sends an open class to the questions', async () => {
       setup(PROFILE_REVIEW)
-      await userEvent.click(screen.getByRole('radio', { name: 'Bauwerk 2' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Bauwerk 2' }))
       const card = screen.getByTestId('profile-class-bldg2')
-      expect(within(card).getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse still open')
-      expect(within(card).getByTestId('profile-class-reason')).toHaveTextContent('Still missing:')
+      expect(within(card).getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse Still open')
+      expect(within(card).getByTestId('profile-class-missing')).toHaveTextContent('missing')
       await userEvent.click(within(card).getByRole('button', { name: 'Answer the questions' }))
       expect(onGoTo).toHaveBeenCalledWith('questions')
     })
@@ -297,13 +308,13 @@ describe('ProfileStep', () => {
   })
 
   describe('what applies', () => {
-    it('shows each edition the records name at the site as a chip, binding first, its role in the dot', () => {
+    it('shows each edition the records name at the site as a chip, binding first, its role in the name', () => {
       setup(PROFILE_REVIEW)
       const chips = within(screen.getByTestId('profile-rules')).getAllByRole('button')
       expect(chips.map((chip) => chip.getAttribute('data-role'))).toEqual(['binding', 'binding', 'binding', 'binding', 'binding', 'guidance', 'interpretation'])
       expect(screen.getByRole('button', { name: 'BO für Wien LGBl. Nr. 37/2023, binding' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'ÖNORM B 1600 2017, guideline, not binding' })).toHaveAttribute('data-role', 'guidance')
-      expect(screen.getByTestId('profile-rules-basis')).toHaveTextContent('Filled = binding · Ring = guideline · Dashed = interpretation or information.')
+      expect(screen.getByTestId('profile-rules-basis')).toHaveTextContent('Filled = binding · Outlined = guideline, interpretation or information.')
       expect(screen.getByTestId('profile-rules-basis')).toHaveTextContent('Not legal advice.')
     })
 
@@ -339,7 +350,7 @@ describe('ProfileStep', () => {
       setup(PROFILE_REVIEW)
       const chip = screen.getByRole('button', { name: 'OIB-RL 2.3 2023, binding, to check' })
       expect(chip).toHaveAttribute('data-applicability', 'check')
-      expect(chip).toHaveTextContent('OIB-RL 2.3 2023, binding, to check')
+      expect(chip).toHaveTextContent('OIB-RL 2.3 2023 · to check')
       chip.focus()
       expect(await screen.findByTestId('profile-rule-applicability')).toHaveTextContent(
         'Whether it applies to this project depends on: Fluchtniveau. Once that is known, it shows here.',
@@ -369,7 +380,7 @@ describe('ProfileStep', () => {
       setup(PROFILE_UNCURATED)
       const chip = screen.getByRole('button', { name: 'BO für Wien, binding, not curated' })
       expect(chip).toHaveAttribute('data-qualifier', 'uncurated')
-      expect(chip).toHaveTextContent('BO für Wien, binding, not curated')
+      expect(chip).toHaveTextContent('BO für Wien · not curated')
       expect(screen.getByTestId('profile-rule-work:oib-rl-2-edition:oib-rl-2-2023')).toHaveAttribute('data-role', 'information')
     })
 
@@ -387,16 +398,16 @@ describe('ProfileStep', () => {
         'use_units@bldg1',
         'building_type@bldg1',
         'building_position@bldg1',
-        'oib_edition',
       ])
+      expect(screen.getByTestId('profile-findings-shared')).toHaveTextContent('OIB-Ausgabe')
       expect(screen.queryByTestId('profile-finding-storeys_above_ground@bldg1')).toBeNull()
       expect(screen.getByTestId('profile-findings-counts')).toHaveTextContent('7 values · 2 confirmed')
     })
 
     it('folds the rest by topic behind one link', async () => {
-      setup(PROFILE_REVIEW)
+      setup(MANY_VALUES)
       expect(screen.queryByTestId('profile-topic-A')).toBeNull()
-      await userEvent.click(screen.getByRole('button', { name: 'See all 7 values by topic' }))
+      await userEvent.click(screen.getByRole('button', { name: 'See all 10 values by topic' }))
       const topic = screen.getByTestId('profile-topic-A')
       expect(topic).toHaveTextContent('Projektbasis')
       expect(within(topic).getByTestId('profile-finding-site_address')).toHaveTextContent('confirmed')
@@ -464,9 +475,8 @@ describe('ProfileStep', () => {
       expect(chips).toHaveTextContent('Wohnungsliste.xlsx')
     })
 
-    it('names the address search and the person’s answer, with nothing to peek at', async () => {
+    it('names the address search and the person’s answer, with nothing to peek at', () => {
       setup(PROFILE_REVIEW)
-      await userEvent.click(screen.getByRole('button', { name: 'See all 7 values by topic' }))
       expect(screen.getByTestId('profile-finding-site_address')).toHaveTextContent('Address search')
       expect(within(screen.getByTestId('profile-finding-site_address')).queryByTestId('source-peek')).toBeNull()
     })
@@ -505,7 +515,7 @@ describe('ProfileStep', () => {
 
     it('takes every open value and class as the person’s, then finishes, in one action', async () => {
       setup(PROFILE_REVIEW)
-      expect(footer()).toHaveTextContent(`What you did not change, ${PRODUCT_NAME} takes as it is, with its source.`)
+      expect(footer()).toHaveTextContent('Still open: Gebäudeklasse of Bauwerk 2. You can finish all the same.')
       await userEvent.click(within(footer()).getByRole('button', { name: 'Take everything and finish' }))
       expect(onDecide).toHaveBeenCalledWith([
         { key: 'oib_edition', action: 'confirm' },
@@ -517,6 +527,11 @@ describe('ProfileStep', () => {
       ])
       expect(onComplete).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('says what is taken with its source once every class is known', () => {
+      setup({ ...PROFILE_REVIEW, derivations: PROFILE_REVIEW.derivations.slice(0, 1) })
+      expect(footer()).toHaveTextContent(`What you do not change, ${PRODUCT_NAME} takes with its source.`)
     })
 
     it('does not finish when taking the values failed', async () => {

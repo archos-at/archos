@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react'
 import { useRef } from 'react'
-import { FileUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DEFAULT_ACCEPTED_FILE_TYPES } from '@/features/documents/constants'
 import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
@@ -14,14 +13,12 @@ import { useAppConfig } from '@/shared/context'
 
 export function HandInRow({
   where,
-  ask,
   label,
   onFiles,
   onHandedIn,
   disabled = false,
 }: {
   where: string | null
-  ask?: string | null
   label: string
   onFiles: (files: File[], info?: DropInfo) => void
   onHandedIn?: () => void
@@ -36,7 +33,6 @@ export function HandInRow({
     onHandedIn?.()
   }
   const { isDragging, dragHandlers } = useFileDragDrop({ onDrop: take, disabled, acceptZip: true })
-  const pick = (): void => input.current?.click()
 
   return (
     <div
@@ -44,45 +40,20 @@ export function HandInRow({
       data-testid="document-hand-in"
       data-dragging={isDragging || undefined}
       className={cn(
-        'border-border bg-background/60 flex items-center gap-3 rounded-xl border-[1.5px] border-dashed px-4 py-3.5',
+        'border-strong bg-background/40 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-surface border border-dashed p-4',
         'transition-colors duration-quick ease-out motion-reduce:transition-none',
-        isDragging && 'border-primary bg-primary/5'
+        isDragging && 'border-foreground bg-hover'
       )}
     >
-      <FileUp className="text-muted-foreground size-[18px] shrink-0" aria-hidden />
-      <p className="text-muted-foreground hidden min-w-0 flex-1 text-[13px] leading-snug md:block">
-        {ask ? (
-          <span className="text-foreground" data-testid="document-hand-in-ask">
-            {ask}
-          </span>
-        ) : (
-          <>
-            {where ? (
-              <>
-                {t('handIn.where')} <span className="text-foreground font-medium">{where}</span>.{' '}
-              </>
-            ) : null}
-            {t('handIn.drop')}
-          </>
+      <TitleBlockSketch />
+      <div className="min-w-0 flex-1 basis-48">
+        {where && (
+          <p className="text-pretty text-[15px] font-medium" data-testid="document-hand-in-where">
+            {t('handIn.where', { where })}
+          </p>
         )}
-      </p>
-      {/* On a phone the row is one target of at least 44px: what to hand in, and why. */}
-      <button data-attr="intake-pick"
-        type="button"
-        className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center py-1 text-left md:hidden"
-        disabled={disabled}
-        aria-label={t('handIn.pickAria', { label })}
-        onClick={pick}
-      >
-        <span className="text-[15px] font-medium">{t('handIn.pick')}</span>
-        {ask ? (
-          <span className="text-muted-foreground text-[13px] leading-snug" data-testid="document-hand-in-ask-phone">
-            {ask}
-          </span>
-        ) : (
-          where && <span className="text-muted-foreground text-[13px]">{t('handIn.wherePhone', { where })}</span>
-        )}
-      </button>
+        <p className="text-muted-foreground text-pretty text-sm">{t('handIn.drop')}</p>
+      </div>
       <input
         ref={input}
         type="file"
@@ -98,16 +69,26 @@ export function HandInRow({
         }}
       />
       <Button
+        data-attr="intake-pick"
         type="button"
         variant="secondary"
-        size="sm"
-        className="hidden h-8 shrink-0 text-[13px] font-normal md:inline-flex"
+        className="shrink-0 px-4 max-md:h-11 max-md:w-full"
         disabled={disabled}
         aria-label={t('handIn.pickAria', { label })}
-        onClick={pick}
+        onClick={() => input.current?.click()}
       >
         {t('handIn.pick')}
       </Button>
     </div>
+  )
+}
+
+function TitleBlockSketch(): JSX.Element {
+  return (
+    <svg viewBox="0 0 48 34" className="text-muted-foreground h-[34px] w-12 shrink-0 max-md:hidden" fill="none" stroke="currentColor" aria-hidden>
+      <rect x="0.5" y="0.5" width="47" height="33" rx="1.5" />
+      <path d="M6 7h17v12H6zM28 7h5v7h-5zM6 25h10" />
+      <path d="M30 21h13v9H30z" className="text-warning" fill="currentColor" stroke="none" />
+    </svg>
   )
 }

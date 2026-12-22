@@ -1,10 +1,10 @@
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
-import type { IntakeDecision, IntakeView } from '@/lib/project-intake/types'
+import type { IntakeDecision, IntakeView, ProfileEvidence } from '@/lib/project-intake/types'
 import { createFixtureParticipantsClient } from './project-setup-project'
 import { FILING_SCREENING } from './project-setup-filing'
 import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_WAITING } from './project-intake'
 import { QUESTIONS_READY } from './project-setup-questions'
-import { PROFILE_CONFIRMED } from './project-setup-profile'
+import { LAW_VIENNA, PROFILE_CONFIRMED } from './project-setup-profile'
 
 const UPLOAD_MS = 2500
 const QUEUED_MS = 3000
@@ -21,12 +21,66 @@ interface WalkState {
   arrivedAt: number | null
 }
 
+const ADDRESS = 'Lacknergasse 12, 1170 Wien'
+const REFERENCE_DATE = '2026-10-01'
+const REGISTER: ProfileEvidence = {
+  kind: 'register',
+  addressId: 'at-bev:6744151',
+  label: ADDRESS,
+  referenceDate: REFERENCE_DATE,
+  resolvedAt: '2026-12-01T08:00:00.000Z',
+}
+const MARTINA = { you: true, name: 'Mag. arch. Martina Kogler' }
+
+const REGISTER_SITE = {
+  addressId: 'at-bev:6744151',
+  label: ADDRESS,
+  country: 'at',
+  state: { territoryId: 'territory:at-9', name: 'Wien', federalState: 'vienna' },
+  municipality: { territoryId: 'territory:at-90001', name: 'Wien', code: '90001' },
+  locality: null,
+  postcode: '1170',
+  chain: ['territory:at', 'territory:at-9', 'territory:at-90001'],
+  register: { id: 'at-bev', referenceDate: REFERENCE_DATE, attribution: '© Österreichisches Adressregister, Stichtag 01.10.2026' },
+  authority: {
+    status: 'decided',
+    bodies: [{ authorityId: 'authority:at-wien-ma37', name: 'Stadt Wien, MA 37', role: 'decides' }],
+    rulesetId: 'ruleset:at-building-authority',
+    territoryId: 'territory:at-9',
+    citation: null,
+  },
+}
+
+/** One building at a register-checked address, as most projects start. */
+function walked(view: IntakeView): IntakeView {
+  const done = view.status === 'completed'
+  const groups = view.groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      evidence: item.key === 'site_address' ? [REGISTER] : item.evidence,
+      confirmedBy: done ? MARTINA : item.confirmedBy,
+    })),
+  }))
+  return {
+    ...view,
+    groups,
+    buildings: view.buildings.slice(0, 1),
+    derivations: view.derivations.slice(0, 1),
+    applicableLaw: view.derivations.length > 0 ? LAW_VIENNA : view.applicableLaw,
+    counts: { ...view.counts, suggested: groups.flatMap((group) => group.items).filter((item) => item.state === 'suggested').length },
+    readingProgress: { ...view.readingProgress, site: { ...view.readingProgress.site, source: 'register', municipality: 'Wien' } },
+  }
+}
+
 const json = (body: unknown, status = 200): Response => Response.json(body, { status })
 
 function readingView(state: WalkState, elapsed: number): IntakeView {
   const share = Math.min(1, elapsed / READING_MS)
   return {
     ...INTAKE_READING,
+    readingStartedAt: new Date(Date.now() - elapsed).toISOString(),
+    counts: { ...INTAKE_READING.counts, documentsRead: Math.floor(share * state.documents), unreadDocuments: state.documents - Math.floor(share * state.documents) },
     readingProgress: {
       ...INTAKE_READING.readingProgress,
       documentsOpened: Math.floor(share * state.documents),
@@ -117,6 +171,8 @@ function fakeRequests(projectId: string): void {
   }
 
   const answer = async (path: string, method: string, body: Record<string, unknown>): Promise<Response | null> => {
+    if (path === '/api/sites/resolve') return json({ status: 'verified', typed: ADDRESS, site: REGISTER_SITE })
+    if (path === '/api/sites/search') return json({ register: true, attribution: REGISTER_SITE.register.attribution, suggestions: [{ kind: 'address', site: REGISTER_SITE }] })
     if (path === base) return json(await participants.project(projectId))
     if (path === `${base}/project-record`) return json(await participants.peopleRecord(projectId))
     if (path === `${base}/members`) {
@@ -153,7 +209,7 @@ function fakeRequests(projectId: string): void {
 
 /** A project setup that answers like the server, from the first file to the finished profile. */
 export function installSetupWalk(projectId: string): SetupWalk {
-  const own = (view: IntakeView): IntakeView => ({ ...view, projectId })
+  const own = (view: IntakeView): IntakeView => ({ ...walked(view), projectId })
   const state: WalkState = { view: INTAKE_WAITING, documents: 0, uploading: 0, arrivedAt: null }
   fakeUploads(state)
   fakeRequests(projectId)
@@ -170,7 +226,7 @@ export function installSetupWalk(projectId: string): SetupWalk {
       },
       changeBuilding: async () => ({ buildingId: null, intake: own(PROFILE_CONFIRMED) }),
       complete: async () => {
-        state.view = INTAKE_COMPLETED
+        state.view = { ...INTAKE_COMPLETED, counts: { ...INTAKE_COMPLETED.counts, documentsRead: state.documents, unreadDocuments: 0 } }
         return own(state.view)
       },
       saveStep: async (_projectId, step) => step,

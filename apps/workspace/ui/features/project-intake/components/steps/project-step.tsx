@@ -7,9 +7,10 @@ import { useTranslations } from '@/i18n'
 import { intakeProjectStepCopy } from '@/i18n/namespaces/intake-project-step'
 import { createParticipantsClient, type ParticipantsClient } from '@/lib/projects/participants-client'
 import type { SiteResolutionClient } from '@/lib/site-resolution/client'
-import { PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
+import { PRIMARY_ACTION_CLASS, StepFooter, StepHeading } from '../setup-frame'
 import { DialogFactsSection } from '../project/dialog-facts-section'
 import { ParticipantsSection } from '../project/participants-section'
+import { participantRows } from '../project/participants'
 import { useParticipants } from '../project/use-participants'
 import type { SetupStepProps } from './types'
 
@@ -22,12 +23,14 @@ export function ProjectStep({ view, projectId, busy, canDecide, onDecide, onRefr
   const t = useTranslations(intakeProjectStepCopy)
   const [client] = useState(() => given ?? createParticipantsClient())
   const participants = useParticipants(projectId, client)
+  const current = participantRows(participants.peopleRecord?.people ?? [], participants.roster).filter((row) => row.person.kind !== 'former')
+  const people = current.length
+  const alone = people === 1 && current[0].you
 
   return (
-    <div className="mx-auto w-full max-w-[960px]" data-testid="setup-step-project">
-      <h1 className="text-page-title">{t('title')}</h1>
-      <p className="text-muted-foreground mt-2 text-sm">{t('intro')}</p>
-      <div className="mt-6 grid grid-cols-1 items-start gap-4 lg:mt-[26px] lg:grid-cols-2 lg:gap-6">
+    <div className="mx-auto w-full max-w-[1040px]" data-testid="setup-step-project">
+      <StepHeading title={t('title')}>{t('intro')}</StepHeading>
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:mt-8 lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)]">
         <DialogFactsSection
           view={view}
           projectId={projectId}
@@ -51,6 +54,8 @@ export function ProjectStep({ view, projectId, busy, canDecide, onDecide, onRefr
       </div>
       {onNext && (
         <StepFooter
+          attention={alone}
+          note={people > 0 ? (alone ? t('people.noteAlone') : t('people.note', { count: people })) : undefined}
           primary={
             <Button type="button" onClick={onNext} className={PRIMARY_ACTION_CLASS} data-attr="intake-next">
               {t('next')}

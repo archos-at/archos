@@ -61,6 +61,13 @@ export const intakeProjectStep: typeof en.intakeProjectStep = {
     saveFailed: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
   },
   people: {
+    intro: 'Kolleginnen und Kollegen hier sehen das Projekt ab sofort. Die Funktion steht später im Steckbrief.',
+    alone: 'Bisher sind nur Sie im Projekt. Wer arbeitet mit?',
+    addColleagueHint: 'Aus dem Büro. Bekommt eine Rolle im Projekt.',
+    addExternalHint: 'Nur Name, Funktion und Firma.',
+    addNamed: '{who} hinzufügen',
+    noteAlone: '1 Person eingetragen: nur Sie. Beteiligte lassen sich auch später ergänzen.',
+    note: '{count, plural, one {# Person} other {# Personen}} eingetragen. Beteiligte lassen sich auch später ergänzen.',
     roleButton: 'Rolle',
     formerToggle: '{count, plural, one {# ehemaliges Mitglied} other {# ehemalige Mitglieder}}',
     formerLabel: 'Ehemalige Mitglieder',

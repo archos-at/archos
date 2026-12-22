@@ -29,8 +29,10 @@ export function QuestionControl({
   error,
   onSetAnswer,
   onSetMode,
+  unitInside = false,
 }: {
   question: ProjectIntakeQuestion
+  unitInside?: boolean
   answerKey: string
   answers: Answers
   error: string | null
@@ -83,7 +85,7 @@ export function QuestionControl({
       return (
         <div className="flex flex-col gap-2">
           {header}
-          <div className="flex items-center gap-2">
+          <div className={cn('flex items-center', unitInside ? 'relative' : 'gap-2')}>
             <Input
               id={domId}
               type="number"
@@ -97,10 +99,14 @@ export function QuestionControl({
                 const parsed = Number(raw)
                 onSetAnswer(answerKey, Number.isFinite(parsed) ? parsed : raw)
               }}
-              className="max-w-40"
+              className={unitInside ? 'pr-14 [appearance:textfield]' : 'max-w-40'}
             />
             {/* The unit beside the field: „1250“ alone does not say m² or m. */}
-            {question.unit && <span className="text-muted-foreground text-sm">{question.unit}</span>}
+            {question.unit && (
+              <span className={cn('text-muted-foreground text-sm', unitInside && 'pointer-events-none absolute right-4 text-base')}>
+                {question.unit}
+              </span>
+            )}
           </div>
           {errorText}
         </div>

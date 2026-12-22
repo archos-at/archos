@@ -20,23 +20,9 @@ type Refusal = (typeof REFUSALS)[number]
 const isRefusal = (gate: Law['gate']): gate is Refusal => (REFUSALS as readonly string[]).includes(gate)
 
 const ROLE_ORDER: readonly Role[] = ['binding', 'guidance', 'interpretation', 'authority_practice', 'information']
-const legendOf = (role: Role): 'binding' | 'guidance' | 'other' => (role === 'binding' || role === 'guidance' ? role : 'other')
+const legendOf = (role: Role): 'binding' | 'other' => (role === 'binding' ? role : 'other')
 
-function RoleDot({ role }: { role: Role }): JSX.Element {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'border-primary inline-block size-[7px] shrink-0 rounded-full',
-        role === 'binding' && 'bg-primary',
-        role === 'guidance' && 'border-[1.5px]',
-        legendOf(role) === 'other' && 'border-[1.5px] border-dashed',
-      )}
-    />
-  )
-}
-
-const nameOf = (use: ProjectLawUse): string => {
+export const lawName = (use: ProjectLawUse): string => {
   const name = use.designation ?? use.title
   return use.editionLabel && use.editionLabel !== name ? `${name} ${use.editionLabel}` : name
 }
@@ -51,11 +37,11 @@ export function RulesCard({ view }: { view: IntakeView }): JSX.Element | null {
   return (
     <section
       aria-labelledby="profile-rules-heading"
-      className="bg-card border-border min-w-0 rounded-[12px] border px-4 py-4 md:px-[22px] md:py-[18px]"
+      className="bg-card min-w-0 rounded-surface p-5 shadow-xs"
       data-testid="profile-rules"
       data-gate={law.gate}
     >
-      <h2 id="profile-rules-heading" className="text-sm font-medium">
+      <h2 id="profile-rules-heading" className="text-base font-medium">
         {t('rules.heading')}
       </h2>
       {!refusal && law.referenceDate && <ReferenceDateLine referenceDate={law.referenceDate} />}
@@ -116,7 +102,7 @@ function ApplicabilityNote({ use, factLabels }: { use: ProjectLawUse; factLabels
 function LawChip({ projectId, use, factLabels }: { projectId: string; use: ProjectLawUse; factLabels: Record<string, string> }): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const peek = useHoverPopover()
-  const name = nameOf(use)
+  const name = lawName(use)
   const toCheck = use.applicability?.verdict === 'check'
   const role = [
     t(`rules.role.${use.role}`),
@@ -125,6 +111,7 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
   ]
     .filter(Boolean)
     .join(', ')
+  const marks = [use.qualifier ? t(`rules.qualifier.${use.qualifier}`) : null, toCheck ? t('rules.applicability.check') : null].filter(Boolean)
   const question = t('rules.askQuestion', { name })
   return (
     <>
@@ -132,7 +119,10 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
         asChild
         interactive
         variant="outline"
-        className="bg-card h-auto min-h-7 gap-1.5 rounded-lg px-2.5 py-1 text-left text-[13px] font-normal whitespace-normal pointer-coarse:min-h-9"
+        className={cn(
+          'h-auto min-h-6 rounded-control px-2.5 py-0.5 text-left text-[13px] whitespace-normal pointer-coarse:min-h-9',
+          toCheck ? 'border-strong border-dashed' : use.role === 'binding' ? 'bg-source-law-tint text-source-law-text border-transparent' : 'text-muted-foreground'
+        )}
       >
         <button
           type="button"
@@ -143,17 +133,15 @@ function LawChip({ projectId, use, factLabels }: { projectId: string; use: Proje
           data-testid={`profile-rule-${use.workId}-${use.editionId ?? 'live'}`}
           {...peek.triggerProps}
         >
-          <RoleDot role={use.role} />
           <span className="min-w-0 [overflow-wrap:anywhere]">
             {name}
-            {(use.role !== 'binding' || use.qualifier || toCheck) && <span className="text-muted-foreground">, {role}</span>}
+            {marks.length > 0 && ` · ${marks.join(' · ')}`}
           </span>
         </button>
       </Chip>
       <HoverPeekPanel peek={peek} className="w-72 space-y-2 p-3">
         <p className="text-sm font-medium">{name}</p>
-        <p className="flex items-center gap-1.5 text-xs">
-          <RoleDot role={use.role} />
+        <p className="text-xs">
           {role}
         </p>
         <ApplicabilityNote use={use} factLabels={factLabels} />

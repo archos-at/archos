@@ -67,9 +67,9 @@ export default function ProjectSetupWalkPreview(): JSX.Element | null {
   useEffect(() => {
     const stay = (event: globalThis.MouseEvent): void => {
       const target = event.target as HTMLElement
-      const inToast = target.closest('[data-sonner-toast] [data-action]') !== null
+      const inToast = target.closest('[data-attr="setup-toast-primary"]') !== null
       const link = inToast
-        ? document.querySelector<HTMLAnchorElement>('[data-testid="setup-rail-entry"]')
+        ? document.querySelector<HTMLAnchorElement>('[data-testid="setup-rail-entry"] a, [data-testid="setup-resume-card"] a')
         : target.closest<HTMLAnchorElement>(`a[href^="${CHAT}"]`)
       if (!link) return
       event.preventDefault()

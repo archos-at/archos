@@ -3,6 +3,7 @@
 
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import { Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { StatCardIcon } from '@/components/ui/stat-card'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { countNewRevisions, soleProposal, type RevisionChange } from '../lib/revision-proposals'
@@ -52,6 +53,7 @@ export function FolderUploadDialog({
   onConflictChange,
 }: FolderUploadDialogProps): JSX.Element {
   const t = useTranslations(filesCopy)
+  const { locale } = useLocale()
   const contentRef = useRef<HTMLDivElement>(null)
   const [soleAnswer, setSoleAnswer] = useState<boolean | null>(null)
   const [singleAnswer, setSingleAnswer] = useState<SentConflictChoice | null>(null)
@@ -107,7 +109,7 @@ export function FolderUploadDialog({
         ref={contentRef}
         className={cn(
           'flex flex-col gap-0 overflow-hidden p-0 outline-none! max-sm:px-0',
-          batch || sole || single?.conflict ? 'sm:max-w-xl' : 'sm:max-w-lg',
+          batch ? 'sm:max-w-[640px]' : sole || single?.conflict ? 'sm:max-w-xl' : 'sm:max-w-lg',
         )}
         fullScreenOnMobile={batch}
         closeLabel={t('folderUpload.close')}
@@ -121,9 +123,9 @@ export function FolderUploadDialog({
       >
         <DialogHeader className="px-4 pt-6 pb-4 pr-12 text-left sm:px-6 sm:pr-12">
           <div className="flex items-start gap-3.5">
-            <StatCardIcon icon={HeaderIcon} tone={single?.action === 'unchanged' ? 'muted' : 'info'} />
+            {!batch && <StatCardIcon icon={HeaderIcon} tone={single?.action === 'unchanged' ? 'muted' : 'info'} />}
             <div className="min-w-0 space-y-1.5">
-              <DialogTitle className="leading-snug">{title}</DialogTitle>
+              <DialogTitle className={cn('leading-snug [overflow-wrap:anywhere]', batch && 'text-[22px]')}>{title}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </div>
           </div>
@@ -183,8 +185,8 @@ export function FolderUploadDialog({
                 disabled={pending || nothingToDo}
                 data-testid="folder-upload-confirm"
               >
-                {pending && <Spinner size="sm" />}
-                {confirmLabel({ t, counts, single, nothingToDo, revisions })}
+                {pending ? <Spinner size="sm" /> : batch && !nothingToDo && <Upload aria-hidden />}
+                {confirmLabel({ t, counts, single, nothingToDo, revisions, locale })}
               </Button>
             </>
           )}

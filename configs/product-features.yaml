@@ -31,7 +31,7 @@ features:
     uses:
       - event: project_setup_completed
     agent_tools: [intake_needs, record_values, finish_intake]
-    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept, intake-answer-open]
+    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept, intake-answer-open, intake-add-function, intake-choose, intake-pick, intake-other-folder, intake-pick-subfolder, intake-upload, intake-upload-list, intake-question-later, intake-questions-fold, intake-questions-more, intake-questions-rest, intake-open-project, project-create-edit-place, project-setup-choose-building, setup-rail-reread, setup-toast-primary, setup-toast-secondary, setup-toast-close]
   - id: projects.settings
     capability: Projects
     label: Steckbrief, Status, ähnliche Projekte

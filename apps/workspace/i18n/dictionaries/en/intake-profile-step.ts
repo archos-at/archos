@@ -1,5 +1,6 @@
 export const intakeProfileStep = {
   heading: 'Project profile',
+  lead: 'Every value with the place it was found. Change only what is not right.',
   confidence: {
     confirmed: 'Confirmed',
     ownAnswer: 'Your answer',
@@ -22,6 +23,12 @@ export const intakeProfileStep = {
       '{count, plural, one {Rests on # value nobody has confirmed yet.} other {Rests on # values nobody has confirmed yet.}}',
   },
   class: {
+    stillOpen: 'Still open',
+    openUntil: '{productName} works it out once {count, plural, one {this value is} other {these # values are}} known.',
+    noClass: 'no Gebäudeklasse',
+    suggested: 'Suggestion',
+    section: 'Section with {count, plural, one {# storey} other {# storeys}} above ground',
+    escapeMeans: ': height of the topmost floor above the terrain (simplified). With the storeys and units it decides the class.',
     label: 'Gebäudeklasse',
     eyebrow: 'GK',
     title: 'Gebäudeklasse {value}',
@@ -37,7 +44,6 @@ export const intakeProfileStep = {
     howHide: 'Hide the working',
     inputs: 'Worked out from',
     suggestedMark: 'suggestion',
-    buildings: 'Show the class of',
     shift: {
       from: 'Up from GK {value} of the existing building',
       crossed: '{input} {change}, limit {limit}',
@@ -92,7 +98,8 @@ export const intakeProfileStep = {
     },
   },
   buildings: {
-    heading: 'Buildings',
+    heading: 'Gebäudeklasse per building',
+    count: '{count, plural, one {# building} other {# buildings}}',
     description:
       'If the site holds several buildings, add each one. Escape level, Gebäudeklasse and questions then apply per building.',
     add: 'Add a building',
@@ -141,8 +148,7 @@ export const intakeProfileStep = {
     chipAria: '{name}, {role}',
     legend: {
       binding: 'Filled = binding',
-      guidance: 'Ring = guideline',
-      other: 'Dashed = interpretation or information',
+      other: 'Outlined = guideline, interpretation or information',
     },
     gate: {
       organization_unplaced: '{productName} can only name the law that applies here once your office has a country. Set it in the office settings.',
@@ -170,14 +176,13 @@ export const intakeProfileStep = {
     source: 'Open the text',
   },
   findings: {
+    missing: 'missing',
+    missingCount: '{count} missing',
+    where: 'Usually found in: {where}',
+    shared: 'Applies to all buildings',
+    valueCount: '{count, plural, one {# value} other {# values}}',
     heading: 'What {productName} found',
-    description: 'Every value with the place it stands. Change only what is wrong; you take the rest in one step at the end.',
     counts: '{total, plural, one {# value} other {# values}} · {confirmed} confirmed',
-    columns: {
-      label: 'Item',
-      value: 'Value',
-      source: 'Source',
-    },
     dismiss: 'Not right',
     dismissAria: '{value} for {label} is not right: discard',
     change: 'Change',
@@ -216,10 +221,12 @@ export const intakeProfileStep = {
     resolve: 'Resolve it in the questions',
   },
   finish: {
+    open: 'Still open: Gebäudeklasse. You can finish all the same.',
+    openOf: 'Still open: Gebäudeklasse of {names}. You can finish all the same.',
     button: 'Finish setup',
     note: 'You can change any value later in the project settings.',
     takeAll: 'Take everything and finish',
-    noteTakeAll: 'What you did not change, {productName} takes as it is, with its source. Everything stays changeable later.',
+    noteTakeAll: 'What you do not change, {productName} takes with its source. Everything stays editable.',
     closingTitle: 'Finish setup and close the project?',
     closingDescription: 'The project is closed with it: outcome “{outcome}”, period {period}.',
     confirm: 'Finish and close',

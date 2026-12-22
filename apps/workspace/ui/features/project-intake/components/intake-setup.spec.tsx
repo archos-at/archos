@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
 import { IntakeSetup } from './intake-setup'
@@ -79,14 +79,14 @@ describe('IntakeSetup', () => {
     afterEach(() => window.history.replaceState(null, '', '/'))
 
     it.each(['project', 'filing', 'reading', 'questions', 'profile'])(
-      'shows each file and its progress on the %s step',
+      'says on the %s step how many files have arrived, and lists them on the filing step',
       (step) => {
         window.history.replaceState(null, '', `/app/projects/p1/setup?setup=${step}`)
         uploads({ trackedFiles: [sent], isUploading: true })
         render(<IntakeSetup projectId="p1" collectionName="proj_1" initial={INTAKE_WAITING} projectClosed={false} />)
         expect(screen.getByTestId('intake-setup')).toHaveAttribute('data-step', step)
-        expect(screen.getByRole('main')).toHaveTextContent('Lageplan.pdf')
-        expect(screen.getByTestId('upload-tray-track')).toHaveAttribute('aria-valuenow', '40')
+        expect(screen.getByTestId('intake-setup-rail')).toHaveTextContent('0 of 1 arrived')
+        if (step === 'filing') expect(within(screen.getByTestId('filing-upload-list')).getByText('Lageplan.pdf')).toBeInTheDocument()
       }
     )
 

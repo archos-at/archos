@@ -70,7 +70,7 @@ describe('readingDocuments', () => {
 describe('foundValues', () => {
   it('leads with the decisive values, each with its document and page', () => {
     const shown = foundValues(READING_READY, new Map())
-    expect(shown).toHaveLength(3)
+    expect(shown).toHaveLength(4)
     expect(shown.every((value) => value.source.name.length > 0)).toBe(true)
     expect(shown.some((value) => value.fresh)).toBe(false)
   })

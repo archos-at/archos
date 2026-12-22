@@ -12,6 +12,7 @@ import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { createGeocodingClient, type GeocodingClient } from '@/lib/geocoding/client'
 import type { GeocodeResult } from '@/lib/geocoding/types'
+import { cn } from '@/lib/utils'
 import { MAX_ADDRESS_LENGTH } from '@/lib/projects/create-project-schema'
 import { createSameAddressClient, type SameAddressClient } from '@/lib/projects/same-address-client'
 import type { SiteResolutionClient } from '@/lib/site-resolution/client'
@@ -19,7 +20,7 @@ import type { SiteCandidate, UnverifiedReason } from '@/lib/site-resolution/wire
 import { searchAddress, type AddressOption } from './address-search'
 import { withEditedUnit } from './address-unit'
 import { SameAddressNotice } from './same-address-notice'
-import { SiteMark, type SiteCheckKind } from './site-check'
+import { SiteLine, SiteMark, type SiteCheckKind } from './site-check'
 
 export const ADDRESS_SEARCH_DEBOUNCE_MS = 250
 const MIN_QUERY_LENGTH = 3
@@ -64,6 +65,7 @@ function optionLines(option: AddressOption): { label: string; line: string } {
 }
 
 const OPTION_ICON = { address: BadgeCheck, street: Signpost, map: MapPin } as const
+const OPTION_TONE = { address: 'text-success', street: 'text-muted-foreground', map: 'text-warning' } as const
 const MARK_TEST_ID = { register: 'create-project-address-site', map: 'create-project-address-place', typed: 'create-project-address-check' } as const
 
 type Recheck = { site: SiteCandidate | null; reason: UnverifiedReason | null }
@@ -159,6 +161,18 @@ export function AddressField({
     [siteClient, registerOff, mapOff, onChange]
   )
 
+  const prefilled = useRef(value.text.trim())
+  useEffect(() => {
+    const query = prefilled.current
+    prefilled.current = ''
+    if (!siteClient || value.site || value.place || !/\d/.test(query)) return
+    void recheck(siteClient, query, new AbortController().signal).then(({ site }) => {
+      if (!site || input.current?.value.trim() !== query) return
+      picked.current = site
+      onChange({ text: query, place: null, site })
+    })
+  }, [onChange, siteClient, value.place, value.site])
+
   const onInput = (next: string): void => {
     cancel()
     const base = value.site ?? picked.current
@@ -228,6 +242,9 @@ export function AddressField({
     <Field>
       <FieldLabel htmlFor={`${id}-input`}>{t('form.addressLabel')}</FieldLabel>
       <InputGroup>
+        <InputGroupAddon align="start" className="text-muted-foreground flex">
+          <MapPin className="size-4" aria-hidden />
+        </InputGroupAddon>
         <Input
           ref={input}
           id={`${id}-input`}
@@ -238,7 +255,7 @@ export function AddressField({
           aria-autocomplete={searchOff ? undefined : 'list'}
           aria-activedescendant={listed && active >= 0 ? `${id}-option-${active}` : undefined}
           aria-describedby={mark ? markId : undefined}
-          className={searching || mark ? 'pr-9' : undefined}
+          className={cn('pl-9', (searching || mark) && 'pr-9')}
           autoComplete="street-address"
           value={value.text}
           maxLength={MAX_ADDRESS_LENGTH}
@@ -285,15 +302,13 @@ export function AddressField({
                     id={`${id}-option-${index}`}
                     active={index === active}
                     onChoose={() => choose(option)}
-                    className="flex-row items-center justify-start gap-2.5 py-2"
+                    className="flex-row items-center justify-start gap-2.5"
                     data-source={option.kind === 'map' ? 'map' : 'register'}
                     data-kind={option.kind}
                   >
-                    <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{label}</span>
-                      {line && <span className="text-muted-foreground truncate text-xs">{line}</span>}
-                    </span>
+                    <Icon className={cn('size-4 shrink-0', OPTION_TONE[option.kind])} aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    {line && <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-xs">{line}</span>}
                   </ListboxOption>
                 )
               })}
@@ -316,6 +331,7 @@ export function AddressField({
       {streetPicked && !checked && (
         <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
       )}
+      {mark && !searching && !listed && <SiteLine check={mark} site={checked} reason={reason} />}
       {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
     </Field>
   )

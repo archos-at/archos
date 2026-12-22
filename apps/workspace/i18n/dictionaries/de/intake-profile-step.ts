@@ -2,6 +2,7 @@ import type { en } from '../en'
 
 export const intakeProfileStep: typeof en.intakeProfileStep = {
   heading: 'Steckbrief',
+  lead: 'Jeder Wert mit der Stelle, an der er steht. Ändern Sie nur, was nicht stimmt.',
   confidence: {
     confirmed: 'Bestätigt',
     ownAnswer: 'Ihre Angabe',
@@ -24,6 +25,12 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
       '{count, plural, one {Beruht auf # Wert, den noch niemand bestätigt hat.} other {Beruht auf # Werten, die noch niemand bestätigt hat.}}',
   },
   class: {
+    stillOpen: 'Noch offen',
+    openUntil: '{productName} rechnet sie aus, sobald {count, plural, one {dieser Wert feststeht} other {diese # Werte feststehen}}.',
+    noClass: 'keine Gebäudeklasse',
+    suggested: 'Vorschlag',
+    section: 'Schnitt mit {count, plural, one {# oberirdischem Geschoß} other {# oberirdischen Geschoßen}}',
+    escapeMeans: ': Höhe des obersten Fußbodens über dem Gelände (vereinfacht). Mit Geschoßen und Einheiten bestimmt es die Klasse.',
     label: 'Gebäudeklasse',
     eyebrow: 'GK',
     title: 'Gebäudeklasse {value}',
@@ -39,7 +46,6 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     howHide: 'Rechnung ausblenden',
     inputs: 'Gerechnet aus',
     suggestedMark: 'Vorschlag',
-    buildings: 'Gebäudeklasse zeigen für',
     shift: {
       from: 'Bisher GK {value} im Bestand',
       crossed: '{input} {change}, Grenze {limit}',
@@ -94,7 +100,8 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     },
   },
   buildings: {
-    heading: 'Bauwerke',
+    heading: 'Gebäudeklasse je Bauwerk',
+    count: '{count, plural, one {# Bauwerk} other {# Bauwerke}}',
     description:
       'Stehen auf dem Grundstück mehrere Bauwerke, legen Sie jedes eigens an. Fluchtniveau, Gebäudeklasse und Rückfragen gelten dann je Bauwerk.',
     add: 'Bauwerk hinzufügen',
@@ -143,8 +150,7 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     chipAria: '{name}, {role}',
     legend: {
       binding: 'Gefüllt = verbindlich',
-      guidance: 'Kreis = Richtlinie',
-      other: 'Gestrichelt = Auslegung oder Information',
+      other: 'Umrandet = Richtlinie, Auslegung oder Information',
     },
     gate: {
       organization_unplaced: '{productName} nennt hier erst dann das geltende Recht, wenn für Ihr Büro ein Land festgelegt ist. Das geht in den Einstellungen des Büros.',
@@ -172,14 +178,13 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     source: 'Text öffnen',
   },
   findings: {
+    missing: 'fehlt',
+    missingCount: '{count, plural, one {# fehlt} other {# fehlen}}',
+    where: 'Steht meist in: {where}',
+    shared: 'Gilt für alle Bauwerke',
+    valueCount: '{count, plural, one {# Wert} other {# Werte}}',
     heading: 'Was {productName} gefunden hat',
-    description: 'Jeder Wert mit der Stelle, an der er steht. Ändern Sie nur, was nicht stimmt; den Rest übernehmen Sie am Ende in einem Schritt.',
     counts: '{total, plural, one {# Wert} other {# Werte}} · {confirmed} bestätigt',
-    columns: {
-      label: 'Angabe',
-      value: 'Wert',
-      source: 'Quelle',
-    },
     dismiss: 'Stimmt nicht',
     dismissAria: '{value} für {label} stimmt nicht: verwerfen',
     change: 'Ändern',
@@ -218,10 +223,12 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     resolve: 'In den Rückfragen klären',
   },
   finish: {
+    open: 'Noch offen: Gebäudeklasse. Sie können trotzdem abschließen.',
+    openOf: 'Noch offen: Gebäudeklasse von {names}. Sie können trotzdem abschließen.',
     button: 'Einrichtung abschließen',
     note: 'Sie können jeden Wert später in den Projekteinstellungen ändern.',
     takeAll: 'Alles übernehmen und abschließen',
-    noteTakeAll: 'Was Sie nicht geändert haben, übernimmt {productName} so, mit seiner Quelle. Später bleibt alles änderbar.',
+    noteTakeAll: 'Was Sie nicht ändern, übernimmt {productName} mit seiner Quelle. Alles bleibt änderbar.',
     closingTitle: 'Einrichtung abschließen und Projekt schließen?',
     closingDescription: 'Das Projekt wird damit geschlossen: Ergebnis „{outcome}“, Zeitraum {period}.',
     confirm: 'Abschließen und schließen',

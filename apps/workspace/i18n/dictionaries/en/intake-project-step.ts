@@ -59,6 +59,13 @@ export const intakeProjectStep = {
     saveFailed: 'That did not work. Please try again.',
   },
   people: {
+    intro: 'Colleagues listed here see the project right away. Their function appears in the profile later.',
+    alone: 'Only you are in the project so far. Who works with you?',
+    addColleagueHint: 'From the office. Gets a role in the project.',
+    addExternalHint: 'Only name, function and company.',
+    addNamed: 'Add: {who}',
+    noteAlone: '1 person added: only you. You can add people later, too.',
+    note: '{count, plural, one {# person} other {# people}} added. You can add more later, too.',
     roleButton: 'Role',
     formerToggle: '{count, plural, one {# former member} other {# former members}}',
     formerLabel: 'Former members',

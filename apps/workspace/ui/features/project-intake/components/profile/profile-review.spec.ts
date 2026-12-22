@@ -36,17 +36,19 @@ describe('profileReview', () => {
       'building_type@bldg1',
       'building_position@bldg1',
       'oib_edition',
+      'site_address',
+      'project_phase',
     ])
   })
 
   it('keeps a confirmed input of the class up front once nothing decisive is open', () => {
     const top = keys(topFindings(PROFILE_CONFIRMED.groups, PROFILE_CONFIRMED.derivations))
     expect(top).toContain('storeys_above_ground@bldg1')
-    expect(top).not.toContain('site_address')
+    expect(top.indexOf('storeys_above_ground@bldg1')).toBeLessThan(top.indexOf('site_address'))
   })
 
   it('folds the rest by topic, without the rows shown and without an empty topic', () => {
-    const top = topFindings(PROFILE_REVIEW.groups, PROFILE_REVIEW.derivations)
+    const top = topFindings(PROFILE_REVIEW.groups, PROFILE_REVIEW.derivations, 5)
     const rest = restByTopic(PROFILE_REVIEW.groups, top)
     expect(rest.map((group) => group.stage)).toEqual(['A'])
     expect(keys(rest[0].items)).toEqual(['site_address', 'project_phase'])

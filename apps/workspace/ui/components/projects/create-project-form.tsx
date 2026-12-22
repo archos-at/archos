@@ -3,7 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
-import { FolderUp, Plus, X } from 'lucide-react'
+import { ArrowRight, FolderUp, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { useAppForm } from '@/components/form'
@@ -13,9 +13,10 @@ import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { DialogFooter } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { MonthInput } from '@/components/ui/month-input'
+import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { AddressField, type AddressFieldProps, type AddressValue } from './address-field'
-import { EMPTY_SITE_PLACE, SitePlaceFields, sitePlaceOf } from './site-place-fields'
+import { EMPTY_SITE_PLACE, SitePlaceFacts, SitePlaceFields, sitePlaceOf } from './site-place-fields'
 import { toFormData, type CreateProjectState } from './create-project-form-data'
 import { AGENT_SETUP } from '@/lib/projects/create-project-schema'
 import { createProject } from '@/app/app/(shell)/projects/actions'
@@ -31,10 +32,11 @@ import {
 } from '@/features/documents/lib/dropped-file-handover'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { createSiteResolutionClient } from '@/lib/site-resolution/client'
-import { MAX_INTAKE_DESCRIPTION_LENGTH } from '@/lib/project-intake/types'
+import { MAX_INTAKE_DESCRIPTION_LENGTH, SETUP_STEPS } from '@/lib/project-intake/types'
 import { currentMonth, isMonth, type Month } from '@/lib/projects/month'
 import {
   closingBounds,
@@ -84,7 +86,7 @@ export function CreateProjectForm({
   const [serverError, setServerError] = useState<string | null>(null)
   const [serverAbschluss, setServerAbschluss] = useState<AbschlussProblem>(null)
   const [dropped, setDropped] = useState<DroppedFolder | null>(null)
-  const [describing, setDescribing] = useState(Boolean(initial?.description))
+  const [choosingPlace, setChoosingPlace] = useState(false)
   const [dropKey] = useState(newProjectDropKey)
   const [siteClient] = useState(() => addressClients?.siteClient ?? createSiteResolutionClient())
   const holding = useRef(false)
@@ -185,7 +187,7 @@ export function CreateProjectForm({
   useWindowDragGuard()
 
   return (
-    <div className="relative" {...dragHandlers} data-testid="create-project-drop">
+    <div className="relative md:contents" {...dragHandlers} data-testid="create-project-drop">
       <FileDropOverlay
         show={isDragging}
         isUnsupported={isUnsupportedDrag}
@@ -199,9 +201,10 @@ export function CreateProjectForm({
           event.stopPropagation()
           if (ready) void form.handleSubmit()
         }}
-        className="flex flex-col gap-[18px]"
+        className="flex flex-col gap-[18px] md:contents"
         noValidate
       >
+        <div className="flex flex-col gap-[18px] md:px-9 md:pt-6 md:pb-7">
         <form.AppField name="name" validators={{ onChange: nameSchema }}>
           {(field) => (
             <field.TextField
@@ -232,9 +235,13 @@ export function CreateProjectForm({
         {/* A chosen hit knows its Land; the picker is for a typed address. */}
         {!values.address.place && (
           <form.Field name="site">
-            {(site) => (
-              <SitePlaceFields value={site.state.value} onChange={site.handleChange} disabled={isSubmitting} />
-            )}
+            {(site) =>
+              values.address.site && !choosingPlace ? (
+                <SitePlaceFacts value={site.state.value} disabled={isSubmitting} onEdit={() => setChoosingPlace(true)} />
+              ) : (
+                <SitePlaceFields value={site.state.value} onChange={site.handleChange} disabled={isSubmitting} />
+              )
+            }
           </form.Field>
         )}
 
@@ -297,50 +304,18 @@ export function CreateProjectForm({
           </Collapsible>
         </div>
 
-        <FolderZone
-          dropped={dropped}
-          finePointer={finePointer}
-          disabled={isSubmitting}
-          onPick={takeDrop}
-          onRemove={forgetDrop}
-        />
-
-        {/* „Worum geht es?" helps the reading but is never needed to begin:
-            folded behind a line until someone wants to write it. */}
-        <Collapsible open={describing}>
-          {!describing && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setDescribing(true)}
+        <form.AppField name="description" validators={{ onChange: z.string().max(MAX_INTAKE_DESCRIPTION_LENGTH) }}>
+          {(field) => (
+            <field.TextAreaField
+              label={t('form.description.label')}
+              description={t('form.description.help')}
+              placeholder={t('form.description.placeholder')}
+              maxLength={MAX_INTAKE_DESCRIPTION_LENGTH}
+              rows={2}
               disabled={isSubmitting}
-              className="text-muted-foreground hover:text-foreground -mx-2 h-8 self-start px-2 text-[13px] font-normal hover:bg-transparent"
-              data-testid="create-project-describe"
-            >
-              <Plus className="size-3.5" aria-hidden />
-              {t('form.description.open')}
-            </Button>
+            />
           )}
-          <CollapsibleContent>
-            <form.AppField
-              name="description"
-              validators={{ onChange: z.string().max(MAX_INTAKE_DESCRIPTION_LENGTH) }}
-            >
-              {(field) => (
-                <field.TextAreaField
-                  label={t('form.description.label')}
-                  description={t('form.description.help')}
-                  placeholder={t('form.description.placeholder')}
-                  maxLength={MAX_INTAKE_DESCRIPTION_LENGTH}
-                  rows={3}
-                  autoFocus={!initial?.description}
-                  disabled={isSubmitting}
-                />
-              )}
-            </form.AppField>
-          </CollapsibleContent>
-        </Collapsible>
+        </form.AppField>
 
         {serverError && (
           <Alert variant="destructive">
@@ -348,24 +323,39 @@ export function CreateProjectForm({
           </Alert>
         )}
 
+        </div>
+
+        <aside className="bg-desk/60 md:border-border flex flex-col gap-6 max-md:bg-transparent md:col-start-2 md:row-span-2 md:row-start-1 md:border-l md:px-7 md:pt-9 md:pb-7">
+          <NextSteps />
+          <FolderZone
+            dropped={dropped}
+            finePointer={finePointer}
+            disabled={isSubmitting}
+            onPick={takeDrop}
+            onRemove={forgetDrop}
+          />
+        </aside>
+
         {/* On a phone `DialogContent` pins the footer to the bottom edge while
             the fields scroll. Cancel and the action share one row (the action
             takes the width) so the bar costs one button's height. */}
-        <DialogFooter className="mt-2 gap-2.5 max-sm:flex-row max-sm:items-center max-sm:[&>:last-child]:flex-1">
+        <DialogFooter className="md:bg-popover md:border-border mt-2 gap-2.5 max-sm:flex-row max-sm:items-center max-sm:[&>:last-child]:flex-1 md:col-span-2 md:mt-0 md:items-center md:border-t md:px-7 md:py-3.5 md:pl-9">
+          <p className="text-muted-foreground mr-auto text-[13px] max-md:hidden">{t('form.changeLater')}</p>
           {onCancel && (
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               onClick={onCancel}
               disabled={isSubmitting}
-              className="h-10 px-4"
+              className="h-11 px-[18px]"
             >
               {t('form.cancel')}
             </Button>
           )}
           <form.AppForm>
-            <form.SubmitButton disabled={!ready} className="h-10 px-[18px]">
+            <form.SubmitButton disabled={!ready} className="h-11 px-[18px]">
               {t('form.submit')}
+              <ArrowRight aria-hidden />
             </form.SubmitButton>
           </form.AppForm>
         </DialogFooter>
@@ -393,7 +383,7 @@ function Segmented({
     <ToggleGroup
       type="single"
       segmented
-      variant="outline"
+      variant="inverted"
       value={value}
       onValueChange={(next: string) => {
         if (next) onChange(next)
@@ -416,6 +406,34 @@ function Segmented({
   )
 }
 
+function NextSteps(): JSX.Element {
+  const t = useTranslations(projectsCopy)
+  const tShell = useTranslations(intakeShellCopy)
+  return (
+    <section aria-labelledby="create-project-next" className="max-md:hidden" data-testid="create-project-next">
+      <SectionLabel as="h3" id="create-project-next">
+        {t('form.next.heading')}
+      </SectionLabel>
+      <ol className="mt-3.5 flex flex-col gap-1.5">
+        {SETUP_STEPS.map((step, index) => (
+          <li key={step} className="flex gap-3">
+            <span
+              aria-hidden
+              className="border-strong text-muted-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums"
+            >
+              {index + 1}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{tShell(`steps.${step}`)}</p>
+              <p className="text-muted-foreground text-pretty text-[13px]">{t(`form.next.${step}`)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 function FolderZone({
   dropped,
   finePointer,
@@ -433,12 +451,10 @@ function FolderZone({
   const input = useRef<HTMLInputElement>(null)
   return (
     <div
-      className="border-border bg-muted/40 flex items-center gap-3.5 rounded-surface border-[1.5px] border-dashed px-[18px] py-4 max-sm:px-4"
+      className="border-strong flex items-start gap-3 rounded-surface border border-dashed p-4"
       data-testid={dropped ? 'create-project-dropped' : 'create-project-folder-zone'}
     >
-      <span className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-control">
-        <FolderUp className="size-5" aria-hidden />
-      </span>
+      <FolderUp className="mt-0.5 size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         {dropped ? (
           <p className="text-sm font-medium">
@@ -451,7 +467,16 @@ function FolderZone({
             <p className="text-sm font-medium">
               {finePointer ? t('form.drop.title') : t('form.drop.titleTouch')}
             </p>
-            <p className="text-muted-foreground mt-0.5 text-xs">{t('form.drop.help')}</p>
+            <p className="text-muted-foreground mt-0.5 text-pretty text-[13px]">{t('form.drop.help')}</p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => input.current?.click()}
+              disabled={disabled}
+              className="mt-3 px-3"
+            >
+              {t('form.drop.choose')}
+            </Button>
           </>
         )}
       </div>
@@ -468,7 +493,6 @@ function FolderZone({
           <X aria-hidden />
         </Button>
       ) : (
-        <>
           <input
             ref={input}
             type="file"
@@ -483,17 +507,6 @@ function FolderZone({
             }}
             data-testid="create-project-folder-input"
           />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => input.current?.click()}
-            disabled={disabled}
-            className="bg-card h-[34px] px-3 text-[13px]"
-          >
-            {t('form.drop.choose')}
-          </Button>
-        </>
       )}
     </div>
   )
