@@ -6,6 +6,7 @@ import { forgetSideLoads } from '@/features/chat/stores/session-server-sync'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
 import { RailChatsProvider } from './rail-chats-provider'
 
+vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: null }) }))
 vi.mock('next/navigation', () => ({ usePathname: () => '', useRouter: () => ({ replace: vi.fn() }) }))
 
 const client = vi.hoisted(() => ({

@@ -9,7 +9,6 @@ export type UploadDestination = 'project' | 'session'
 
 export interface UploadDestinationCopy {
   label: string
-  labelLower: string
   sentence: string
 }
 
@@ -17,13 +16,9 @@ export function useUploadDestination(target: UploadDestination): UploadDestinati
   const t = useTranslations(researchCopy)
   const isProject = target === 'project'
   const label = t(isProject ? 'fileSourcesTab.targetProject' : 'fileSourcesTab.targetSession')
-  const labelLower = t(
-    isProject ? 'fileSourcesTab.targetProjectLower' : 'fileSourcesTab.targetSessionLower'
-  )
   return {
     label,
-    labelLower,
-    sentence: t('fileSourcesTab.filesGoTo', { target: labelLower }),
+    sentence: t(isProject ? 'fileSourcesTab.filesGoToProject' : 'fileSourcesTab.filesGoToSession'),
   }
 }
 

@@ -145,7 +145,7 @@ export const intakeProfileStep = {
       other: 'Dashed = interpretation or information',
     },
     gate: {
-      organization_unplaced: 'Your office has no country yet, so {productName} names no law here. Set the country in the office settings.',
+      organization_unplaced: '{productName} can only name the law that applies here once your office has a country. Set it in the office settings.',
       site_unknown: 'The site is still missing. Once it is confirmed, the law that applies shows here.',
       not_entitled: 'This country’s law is not enabled for your office. The office’s own documents and standards still apply.',
       knowledge_unavailable: 'The law that applies could not be read just now. Try again later.',

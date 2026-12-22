@@ -84,6 +84,12 @@ function SetupSheetHost({
     if (loaded.kind === 'idle' ? setupOpen || open : opened && settled) void load()
   }, [load, loaded.kind, open, settled, setupOpen])
 
+  const publish = useSetupProgressStore((state) => state.publish)
+  const nothingOpen = loaded.kind === 'none' || (loaded.kind === 'idle' && !setupOpen)
+  useEffect(() => {
+    if (nothingOpen) publish(projectId, null)
+  }, [nothingOpen, projectId, publish])
+
   const close = useCallback(() => {
     router.replace(withoutSetup(pathname, search), { scroll: false })
   }, [pathname, router, search])
@@ -214,7 +220,6 @@ function SetupSession({
   useEffect(() => {
     publish(projectId, progress)
   }, [progress, projectId, publish])
-  useEffect(() => () => publish(projectId, null), [projectId, publish])
 
   return (
     <SetupSheetFrame open={open} title={title} onClose={onClose}>

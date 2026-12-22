@@ -68,7 +68,7 @@ const membership = (userId) => ({
   created_at: now(), updated_at: now(),
 })
 const organization = (org = ORG) => ({
-  object: 'organization', id: org.id, name: org.name, domains: [], metadata: {}, external_id: null,
+  object: 'organization', id: org.id, name: org.name, domains: [], metadata: { home_country: 'at' }, external_id: null,
   created_at: now(), updated_at: now(),
 })
 const permission = (slug) => ({

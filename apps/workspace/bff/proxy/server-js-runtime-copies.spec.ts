@@ -81,8 +81,11 @@ describe('runtime image layers', () => {
   }
 
   it('installs the production dependencies from the lockfile inputs alone', () => {
-    expect(copySourcesOf('manifest')).toEqual(['package.json'])
     expect(copySourcesOf('prod-deps')).toEqual(['bun.lock', 'manifest:/manifest/package.json', 'patches'])
+  })
+
+  it('takes nothing but package.json into the manifest both installs read', () => {
+    expect(copySourcesOf('manifest')).toEqual(['package.json'])
   })
 
   it('ships node_modules from prod-deps, before the build output', () => {
