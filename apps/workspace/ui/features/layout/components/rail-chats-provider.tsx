@@ -10,6 +10,7 @@ import { readLastProjectId } from '@/components/shell/recent-projects'
 import { shownSide, useRailSide } from '@/components/shell/rail-side'
 import { RAIL_CHAT_LIMIT, RailChatsSource, type RailChats } from '@/components/shell/rail-chats'
 import { serverSideKey, useChatStore, wasMintedHere } from '@/features/chat/store'
+import { isOnlyInThisBrowser } from '@/features/chat/unsaved-chat'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
@@ -30,7 +31,13 @@ export function confirmedOnSide<T extends { id: string; createdAt: Date; untouch
 ): T[] {
   const confirmed = new Set(listing?.ids ?? [])
   return rows.filter(
-    (row) => !row.untouched && (isOpen(row) || wasMintedHere(row.id) || confirmed.has(row.id) || (listing !== undefined && +new Date(row.createdAt) >= listing.since))
+    (row) =>
+      !row.untouched &&
+      (isOpen(row) ||
+        wasMintedHere(row.id) ||
+        isOnlyInThisBrowser(row.id) ||
+        confirmed.has(row.id) ||
+        (listing !== undefined && +new Date(row.createdAt) >= listing.since))
   )
 }
 

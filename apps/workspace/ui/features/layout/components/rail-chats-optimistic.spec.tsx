@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useRailChats } from '@/components/shell/rail-chats'
 import { useChatStore } from '@/features/chat/store'
 import { forgetSideLoads } from '@/features/chat/stores/session-server-sync'
+import { addUnsaved, resetUnsaved } from '@/features/chat/lib/unsaved-chats'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
 import { RailChatsProvider } from './rail-chats-provider'
 
@@ -98,6 +99,20 @@ describe('Letzte Chats takes a new chat the moment its first message is sent', (
       useChatStore.getState().selectConversation('older')
     })
     expect(rows()?.map((row) => row.id)).toEqual([id, 'older'])
+  })
+
+  test('it stays after a reload while the server has never had it', async () => {
+    const chatOnlyHere = chat('unsaved', day(7), { messages: [said('q', 'user', 'Nicht gespeichert')] })
+    await addUnsaved(
+      'unsaved',
+      { projectId: null, subjectDocumentId: null },
+      { kind: 'message', message: { id: 'q', role: 'user', content: 'Nicht gespeichert' } },
+      { owner: null, confirmed: false }
+    )
+    useChatStore.setState({ conversations: [chatOnlyHere, chat('older', day(8)), chat('gone', day(6), { messages: [said('g', 'user', 'Weg')] })] })
+    show()
+    expect(rows()?.map((row) => row.id).sort()).toEqual(['older', 'unsaved'])
+    resetUnsaved()
   })
 
   test('the generated title replaces the first line in place: the row keeps its place and its date', async () => {
