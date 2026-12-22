@@ -81,7 +81,7 @@ describe('fileWork', () => {
     const steps = [
       skill('xlsx'),
       run('a', { writes: ['Bericht.docx'], status: 'ok', made: ['Bericht.docx'] }),
-      skill('execute'),
+      skill('making-files'),
       run('b', { writes: ['Plan.pdf'], status: 'ok', made: ['Plan.pdf'] }),
     ]
     expect(fileWork(steps, false).map((work) => work.phases[0].kind)).toEqual(['make', 'prepare'])

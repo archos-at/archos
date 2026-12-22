@@ -273,7 +273,7 @@ export function makingAFileHint(principal: AgentPrincipal): string {
     )
   }
   if (principal.credential === 'turn') {
-    return `${LOOK_FIRST} Then make it with the execute tool, as the execute skill says, and show it to the person.`
+    return `${LOOK_FIRST} Then make it with the execute tool, as the making-files skill says, and show it to the person.`
   }
   return `${LOOK_FIRST} ${SCRIPT_RUN} is not offered on this connection: make it with your own tools in that look, and file it with document-upload.`
 }
@@ -322,6 +322,9 @@ export function hiddenCodeMatchNote(ctx: McpCallContext, query: string, domain: 
   return `${what} matches better but runs only from code mode: search again with \`code: true\`, or name it in a ${SCRIPT_RUN} script.`
 }
 
+const SCRIPT_TOGETHER =
+  `If the work takes another call as well, put them all in one ${SCRIPT_RUN} script instead (\`await tools.project_list({ … })\`, the name with _ for -).`
+
 export function searchOperations(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
@@ -334,12 +337,13 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
   const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
   const clear = hidden ? null : clearMatch(hits.slice(0, limit), query)
   const match = clear ? describedForSearch(ctx, clear.name) : null
-  const next =
+  const alone =
     shown.length === 0
       ? nothingMatched(ctx)
       : match
         ? 'Call call-operation with the clear match, or describe-operation for another.'
         : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
+  const next = shown.length > 0 && offersScriptRun(ctx.principal) ? `${alone} ${SCRIPT_TOGETHER}` : alone
   const codeNote = code ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
   const notes = [
     ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),

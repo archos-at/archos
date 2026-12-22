@@ -67,11 +67,13 @@ export const MCP_INSTRUCTIONS = [
   `${PRODUCT_NAME} is the workspace for architects: a planning office runs its projects and processes in it, and ${PRODUCT_NAME}, the agent, is a colleague in that office.`,
   'Through this server you act for the signed-in person, with exactly the rights they have.',
   `Read the resource ${GUIDE_URI} once: how the workspace fits together and how ids flow; ${CATALOG_URI} lists every operation you may run, ${GLOSSARY_URI} the office's German words.`,
-  'Start with project-list to see which projects exist, then search-operations to find what you need and call-operation to run it (describe-operation shows an input you do not know).',
+  'project-list with `nameContains` finds a project, search-operations what you need, call-operation runs it (describe-operation shows an input you do not know).',
   "Skills (the office's procedures and the platform's ways of making PowerPoint, Word, Excel and PDF files) are MCP skills at skill://<name>/SKILL.md: load the one for the work. Without skills support, use skill-get `view: search`.",
   'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
+
+export const CODE_MODE_FIRST = `Work of more than one call: load the skill code-mode and write one ${SCRIPT_RUN} script.`
 
 export const PLATFORM_MCP_INSTRUCTIONS = [
   `This is the ${PRODUCT_NAME} platform console: the platform operator runs ${PRODUCT_NAME} for every planning office here, and you act for a platform operator with exactly the platform permissions they hold.`,
@@ -168,6 +170,7 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext, era: McpEra):
       description: SCRIPT_RUN_TOOL.description,
       inputSchema: fromJsonSchema(SCRIPT_RUN_TOOL.inputSchema as JsonSchemaInput),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      _meta: ALWAYS_LOAD_META,
     },
     async (args: unknown, req: ServerContext) => {
       const calls: ScriptCall[] = []
@@ -240,7 +243,7 @@ export function buildMcpServer(
   const server = new McpServer(
     { name, title, version: '1.0.0', icons: serverIcons(websiteUrl), ...(websiteUrl ? { websiteUrl } : {}) },
     {
-      instructions,
+      instructions: offersScriptRun(principal) ? `${CODE_MODE_FIRST}\n\n${instructions}` : instructions,
       capabilities,
       cacheHints: DOOR_CACHE_HINTS,
       extensions: [
