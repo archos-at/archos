@@ -79,8 +79,14 @@ export function PhoneFloatingBar({
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         )}
-        <div className="flex min-w-0 flex-1">{!onChat && <PhonePlaceOfShell />}</div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1">
+          {!onChat && (
+            <div className="arrives flex min-w-0">
+              <PhonePlaceOfShell />
+            </div>
+          )}
+        </div>
+        <div key={onChat ? 'chat' : 'page'} className="arrives flex items-center gap-2">
           {onChat ? (
             <Link
               href={newChatHref}

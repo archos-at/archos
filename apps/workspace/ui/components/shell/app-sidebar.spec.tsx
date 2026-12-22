@@ -1,5 +1,5 @@
 import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { SIDEBAR_PEEK_CLOSE_MS } from '@/components/ui/sidebar-peek'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, afterEach } from 'vitest'
@@ -7,12 +7,14 @@ import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useShellOverlays } from './shell-overlays'
 import { PhonePlaceProvider } from './phone-floating-bar'
 import { AppSidebar } from './app-sidebar'
+import { useRailSide } from './rail-side'
+import { recordRecentProject } from './recent-projects'
 import { RECENT_CHATS_COLLAPSED_STORAGE_KEY, RailChatsSource, type RailChats } from './rail-chats'
 
 let pathname = '/app/projects/p1/chat'
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
-  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }))
 
 vi.mock('next/link', () => ({
@@ -69,6 +71,7 @@ afterEach(() => {
   window.localStorage.removeItem('sidebar.collapsed')
   vi.mocked(useIsMobile).mockReturnValue(false)
   useShellOverlays.setState({ paletteOpen: false, menuOpen: false })
+  act(() => useRailSide.getState().settle())
 })
 
 describe('the inbox bell stands beside the person, for a reader who may reach the inbox', () => {
@@ -231,6 +234,39 @@ describe('AppSidebar - the phone’s floating buttons', () => {
     await user.click(within(bar()).getByTestId('phone-menu-button'))
     const drawer = await screen.findByRole('dialog', { name: 'Menu' })
     await user.click(within(drawer).getByRole('link', { name: 'New chat' }))
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
+  })
+
+  test('the switch to the other side keeps the drawer open, through the page that follows; a chat then closes it', async () => {
+    pathname = '/app/personal/chat'
+    recordRecentProject('p1')
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    const user = userEvent.setup()
+    const { rerender } = render(<AppSidebar {...baseProps} projectId={null} navigateSide={() => {}} />)
+    await user.click(within(bar()).getByTestId('phone-menu-button'))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+
+    await user.click(within(drawer).getByTestId('rail-mode-project'))
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+    const project = drawer.querySelector<HTMLElement>('[data-slot="rail-side"][data-side="project"]')!
+    expect(within(project).getByRole('link', { name: 'New chat' })).toHaveAttribute('aria-current', 'page')
+
+    pathname = '/app/projects/p1/chat'
+    rerender(<AppSidebar {...baseProps} projectId="p1" navigateSide={() => {}} />)
+    expect(useShellOverlays.getState().menuOpen).toBe(true)
+
+    act(() => useRailSide.getState().settle())
+    await user.click(within(project).getByRole('link', { name: 'New chat' }))
+    expect(useShellOverlays.getState().menuOpen).toBe(false)
+  })
+
+  test('a page that changes under the drawer for any other reason closes it', async () => {
+    pathname = '/app/projects/p1/files'
+    vi.mocked(useIsMobile).mockReturnValue(true)
+    const { rerender } = render(<AppSidebar {...baseProps} />)
+    await userEvent.setup().click(within(bar()).getByTestId('phone-menu-button'))
+    pathname = '/app/projects/p1/settings'
+    rerender(<AppSidebar {...baseProps} />)
     expect(useShellOverlays.getState().menuOpen).toBe(false)
   })
 

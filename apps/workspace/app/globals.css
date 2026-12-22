@@ -501,6 +501,39 @@ body {
 /* Drawing paper: a dot every 16px in faint ink. Mixed from the foreground so
    one rule reads in both themes, and kept under 10% so it is a texture the eye
    registers as "a surface to put things on", never as content. */
+/* A PAGE ARRIVING. What a navigation puts into a `page-slot` fades in: the page,
+   and before it the skeleton, which starts slowly (`ease-move`), so a page that is
+   there at once never flashes one. The old page does not linger under the new one:
+   two texts in one place read as one garbled text.
+   `@starting-style` and not a keyframe, because it applies only to what is newly
+   there; opacity and nothing else, because a transform would hold every `fixed`
+   descendant. `data-navigated` (`PageArrivals`) keeps the first page a visit opens
+   with out of it: its paint is what the person waits for. `arrives` is the same for
+   one element. Reduced motion: the global rule above. */
+@utility page-slot {
+  html[data-navigated] & > * {
+    transition: opacity var(--motion-quick) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  html[data-navigated] & > [aria-busy='true'] {
+    transition-timing-function: var(--ease-move);
+  }
+}
+
+@utility arrives {
+  html[data-navigated] & {
+    transition: opacity var(--motion-quick) var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+
 @utility bg-drafting-grid {
   background-image: radial-gradient(
     circle at 1px 1px,
@@ -1696,7 +1729,7 @@ body {
 }
 
 [data-slot='collapsible-content'][data-state='closed'] {
-  animation: collapsible-closed var(--motion-quick) var(--ease-exit);
+  animation: collapsible-closed var(--motion-quick) var(--ease-exit) forwards;
 }
 
 /* Sonner toasts (`components/ui/sonner.tsx`): its own motion, on our clock.

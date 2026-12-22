@@ -81,7 +81,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
 
         <PageHeader className="mb-8" title={t('title')} subtitle={t('subtitle')} />
 
-        <div className="animate-in fade-in-0 slide-in-from-bottom-1 flex flex-col gap-6 duration-base ease-entrance motion-reduce:animate-none">
+        <div className="flex flex-col gap-6">
           {/* Account */}
           <Card>
             <CardHeader>

@@ -227,7 +227,7 @@ export function ProjectSectionFrame({
 
   const segment = projectSectionSegment(pathname)
   if (BARE_SECTIONS.has(segment)) {
-    return <div className="h-full min-h-0">{children}</div>
+    return <div className="page-slot h-full min-h-0">{children}</div>
   }
   const known = isProjectChromeSection(segment)
   const sectionLabel = !known
@@ -294,7 +294,7 @@ export function ProjectSectionFrame({
           <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 phone:mt-4', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />
         </div>
         )}
-        <div className={cn('min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>
+        <div className={cn('page-slot min-h-0 flex-1', fill ? 'overflow-hidden pt-px' : 'overflow-y-auto')}>{children}</div>
       </div>
     </SectionToolRowScope>
     </TabsSlotContext.Provider>

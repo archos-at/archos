@@ -44,13 +44,17 @@ function addStep(steps: Navigation, layer: Layer): void {
   layers.push(layer)
 }
 
-function dropClosed(): number {
-  let dropped = 0
-  while (layers.at(-1)?.open === false) {
-    layers.pop()
-    dropped += 1
-  }
+function dropClosed(): Layer[] {
+  const dropped: Layer[] = []
+  while (layers.at(-1)?.open === false) dropped.push(...layers.splice(-1))
   return dropped
+}
+
+function stepsInARow(steps: Navigation, closed: readonly Layer[]): number {
+  const here = steps.currentEntry?.index ?? 0
+  const entries = steps.entries()
+  const broken = closed.findIndex((layer, back) => entries[here - back]?.key !== layer.key)
+  return broken === -1 ? closed.length : broken
 }
 
 function takeBackClosed(steps: Navigation): void {
@@ -58,7 +62,7 @@ function takeBackClosed(steps: Navigation): void {
   if (!top || top.open) return
   const stillHere = keyHere(steps) === top.key && !isLeavingPage()
   const closed = dropClosed()
-  if (stillHere) window.history.go(-closed)
+  if (stillHere) window.history.go(-stepsInARow(steps, closed))
 }
 
 /** Gives a layer a step in the history, so that Back closes it. What it returns waits for the click that closed the layer, which may follow a link. */

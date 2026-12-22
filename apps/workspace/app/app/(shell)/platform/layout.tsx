@@ -57,7 +57,7 @@ export default async function PlatformLayout({
           <div className="lg:w-52 lg:shrink-0">
             <PlatformNav />
           </div>
-          <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-base ease-entrance min-w-0 flex-1 motion-reduce:animate-none">
+          <div className="page-slot min-w-0 flex-1">
             {children}
           </div>
         </div>
