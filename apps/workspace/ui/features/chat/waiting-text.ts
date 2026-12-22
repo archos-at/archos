@@ -20,11 +20,12 @@ export interface KeptText {
 }
 
 interface WaitingText {
+  owner: string | null
   onItsWay: ChatOnItsWay | null
   kept: KeptText[]
 }
 
-export const useWaitingText = create<WaitingText>()(() => ({ onItsWay: null, kept: [] }))
+export const useWaitingText = create<WaitingText>()(() => ({ owner: null, onItsWay: null, kept: [] }))
 
 const waitingField = (): HTMLTextAreaElement | null =>
   document.querySelector<HTMLTextAreaElement>(`textarea[${WAITING_FIELD_ATTRIBUTE}]`)
@@ -43,6 +44,12 @@ function emptyField(): string {
   return text
 }
 
+function withText(kept: KeptText[], chat: ChatOnItsWay, text: string): KeptText[] {
+  if (!text.trim()) return kept
+  const earlier = kept.find((entry) => sameChat(entry.chat, chat))
+  return [...kept.filter((entry) => entry !== earlier), { chat, text: joinTexts(earlier?.text ?? '', text) }]
+}
+
 export function setTextAside(): void {
   const { onItsWay, kept } = useWaitingText.getState()
   if (!onItsWay) return
@@ -53,12 +60,12 @@ export function setTextAside(): void {
     field.blur()
     document.getElementById('main-content')?.focus({ preventScroll: true })
   }
-  if (!text.trim()) return useWaitingText.setState({ onItsWay: null })
-  const earlier = kept.find((entry) => sameChat(entry.chat, onItsWay))
-  useWaitingText.setState({
-    onItsWay: null,
-    kept: [...kept.filter((entry) => entry !== earlier), { chat: onItsWay, text: joinTexts(earlier?.text ?? '', text) }],
-  })
+  useWaitingText.setState({ onItsWay: null, kept: withText(kept, onItsWay, text) })
+}
+
+export function keepForChat(pathname: string, session: string, text: string): void {
+  const chat = { pathname, leftFrom: null, session, startsNew: false, draftsBefore: 0, byPointer: false }
+  useWaitingText.setState({ kept: withText(useWaitingText.getState().kept, chat, text) })
 }
 
 export function discardKept(entry: KeptText): void {
@@ -113,34 +120,38 @@ export function takeWaitingText(now: OpenChat): { text: string; wasWriting: bool
   return { text, wasWriting }
 }
 
-let writtenBy: string | null = null
+export const textOwner = (userId: string | undefined, organizationId: string | undefined): string | null =>
+  userId ? `${userId}:${organizationId ?? ''}` : null
 
-export function belongTo(userId: string): void {
-  if (writtenBy !== null && writtenBy !== userId) {
-    emptyField()
-    useWaitingText.setState({ onItsWay: null, kept: [] })
-  }
-  writtenBy = userId
+export function dropWaitingText(): void {
+  emptyField()
+  useWaitingText.setState({ onItsWay: null, kept: [] })
+}
+
+export function belongTo(owner: string): void {
+  const before = useWaitingText.getState().owner
+  if (before !== null && before !== owner) dropWaitingText()
+  useWaitingText.setState({ owner })
 }
 
 const STORED_AT = 'chat.kept-text'
 
-export function storeKeptText(userId: string): void {
+export function storeKeptText(owner: string): void {
   setTextAside()
   const { kept } = useWaitingText.getState()
   try {
     if (kept.length === 0) window.sessionStorage.removeItem(STORED_AT)
-    else window.sessionStorage.setItem(STORED_AT, JSON.stringify({ userId, kept }))
+    else window.sessionStorage.setItem(STORED_AT, JSON.stringify({ owner, kept }))
   } catch {
     // Storage unavailable: the text lives as long as the page does.
   }
 }
 
-export function restoreKeptText(userId: string): void {
+export function restoreKeptText(owner: string): void {
   try {
     const stored: unknown = JSON.parse(window.sessionStorage.getItem(STORED_AT) ?? 'null')
     window.sessionStorage.removeItem(STORED_AT)
-    if (!stored || typeof stored !== 'object' || (stored as { userId?: unknown }).userId !== userId) return
+    if (!stored || typeof stored !== 'object' || (stored as { owner?: unknown }).owner !== owner) return
     const { kept } = stored as { kept: KeptText[] }
     const { draftsStarted } = useChatStore.getState()
     useWaitingText.setState({

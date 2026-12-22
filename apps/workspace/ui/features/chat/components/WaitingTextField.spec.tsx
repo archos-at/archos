@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
+import { useCallback, useRef, useState, type JSX } from 'react'
 import { act, fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { useArrivingText, useEarlyText, useNewChatPending } from '@/features/layout/hooks/use-arriving-text'
+import { useArrivingText } from '@/features/layout/hooks/use-arriving-text'
+import { useComposerText } from '@/features/layout/hooks/use-composer-text'
+import { announceSignOut } from '@/shared/session/sign-out'
 import { useChatStore } from '../store'
 import { restoreKeptText, storeKeptText, useWaitingText } from '../waiting-text'
 import { GIVES_UP_AFTER_MS, WaitingTextField } from './WaitingTextField'
 
-vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
+let signedIn: { user: { id: string } | null; organizationId?: string }
+vi.mock('@/adapters/auth', () => ({ useAuth: () => signedIn }))
 
 let pathname = '/app/projects/p1/files'
 let search = new URLSearchParams()
@@ -17,29 +20,34 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useSearchParams: () => search,
 }))
 
-function Composer({ conversationId, readOnly = false }: { conversationId?: string; readOnly?: boolean }): JSX.Element {
+interface ComposerProps {
+  conversationId?: string
+  readOnly?: boolean
+  addressSettled?: boolean
+  signingIn?: boolean
+}
+
+function Composer({ conversationId, readOnly = false, addressSettled = true, signingIn = false }: ComposerProps): JSX.Element {
   const ref = useRef<HTMLTextAreaElement>(null)
   const [message, setMessage] = useState('')
-  const pending = useNewChatPending()
-  const { typedEarly, keepEarly } = useEarlyText()
-  useEffect(() => {
-    if (typedEarly.current !== null) return
-    setMessage(conversationId ? useChatStore.getState().getComposerDraft(conversationId) : '')
-  }, [conversationId, typedEarly])
+  const composerText = useComposerText({ conversationId, addressSettled, heldText: undefined, setMessage })
+  const { arriving, early, keepEarly } = composerText
   const write = useCallback(
     (text: string) => {
       setMessage(text)
-      keepEarly(pending ? text : '')
-      if (!pending && conversationId) useChatStore.getState().setComposerDraft(conversationId, text)
+      if (arriving || signingIn) return keepEarly(text)
+      early.current = null
+      if (conversationId) useChatStore.getState().setComposerDraft(conversationId, text)
     },
-    [pending, keepEarly, conversationId]
+    [arriving, signingIn, early, keepEarly, conversationId]
   )
   useArrivingText(
-    { textareaRef: ref, canWrite: !readOnly, refusesText: readOnly, conversationId, message, write },
-    typedEarly,
-    pending
+    { textareaRef: ref, canWrite: !readOnly && !signingIn, refusesText: readOnly, conversationId, message, write },
+    composerText
   )
-  return <textarea data-testid="composer" ref={ref} value={message} disabled={readOnly} onChange={(event) => write(event.target.value)} />
+  return (
+    <textarea data-testid="composer" ref={ref} value={message} disabled={readOnly} onChange={(event) => write(event.target.value)} />
+  )
 }
 
 const shortcut = vi.fn()
@@ -69,12 +77,14 @@ const go = (path: string, query = ''): void => {
 }
 
 beforeEach(() => {
+  signedIn = { user: { id: 'u1' }, organizationId: 'o1' }
+  window.sessionStorage.clear()
   go('/app/projects/p1/files')
   shortcut.mockReset()
   window.removeEventListener('keydown', onShortcut)
   window.addEventListener('keydown', onShortcut)
   useChatStore.setState({ draftsStarted: 0, composerDrafts: {}, serverSides: {}, linkAsks: {}, conversations: [] })
-  useWaitingText.setState({ onItsWay: null, kept: [] })
+  useWaitingText.setState({ owner: null, onItsWay: null, kept: [] })
 })
 
 describe('text typed while a chat is on its way', () => {
@@ -258,5 +268,122 @@ describe('a chat that takes no text or does not come', () => {
     act(() => useWaitingText.setState({ kept: [] }))
     act(() => restoreKeptText('u1'))
     expect(kept()).toEqual(['Zweite'])
+  })
+})
+
+describe('text typed into the field before the page knows its chat', () => {
+  const kept = (): string[] => useWaitingText.getState().kept.map((entry) => entry.text)
+  const composer = (): HTMLElement => screen.getByTestId('composer')
+  const type = (value: string): void => void fireEvent.change(composer(), { target: { value } })
+  const drafts = (): Record<string, string> => useChatStore.getState().composerDrafts
+
+  test('goes to the chat the address names, not to the one that was open last', () => {
+    go('/app/projects/p1/chat', 'session=c2')
+    useChatStore.setState({ composerDrafts: { c1: 'Alt', c2: 'Entwurf' } })
+    const view = render(page(<Composer conversationId="c1" addressSettled={false} signingIn />))
+    expect(composer()).toHaveValue('')
+    type('Für c2')
+    view.rerender(page(<Composer conversationId="c1" addressSettled={false} />))
+    view.rerender(page(<Composer conversationId="c1" />))
+    expect(drafts()).toEqual({ c1: 'Alt', c2: 'Entwurf' })
+    view.rerender(page(<Composer conversationId="c2" />))
+    expect(composer()).toHaveValue('Entwurf\n\nFür c2')
+    expect(drafts()).toEqual({ c1: 'Alt', c2: 'Entwurf\n\nFür c2' })
+  })
+
+  test('is offered to copy when that chat cannot be opened', () => {
+    go('/app/projects/p1/chat', 'session=c2')
+    useChatStore.setState({ composerDrafts: { c1: 'Alt' } })
+    const view = render(page(<Composer conversationId="c1" addressSettled={false} />))
+    type('Für c2')
+    go('/app/projects/p1/chat')
+    view.rerender(page(<Composer conversationId="c1" />))
+    expect(composer()).toHaveValue('Alt')
+    expect(drafts()).toEqual({ c1: 'Alt' })
+    expect(kept()).toEqual(['Für c2'])
+    expect(screen.getByTestId('kept-text')).toHaveTextContent('Für c2')
+  })
+
+  test('waits for the chat a plain address resumes', () => {
+    go('/app/projects/p1/chat')
+    const view = render(page(<Composer addressSettled={false} />))
+    type('Weiter')
+    view.rerender(page(<Composer conversationId="c3" />))
+    expect(composer()).toHaveValue('Weiter')
+    expect(drafts()).toEqual({ c3: 'Weiter' })
+  })
+
+  test('a draft deleted while the sign-in is checked again stays deleted', () => {
+    go('/app/projects/p1/chat', 'session=c1')
+    useChatStore.setState({ composerDrafts: { c1: 'Alt' } })
+    const view = render(page(<Composer conversationId="c1" />))
+    expect(composer()).toHaveValue('Alt')
+    view.rerender(page(<Composer conversationId="c1" signingIn />))
+    type('')
+    view.rerender(page(<Composer conversationId="c1" />))
+    expect(composer()).toHaveValue('')
+    expect(drafts().c1 ?? '').toBe('')
+  })
+})
+
+describe('kept text and whose it is', () => {
+  const kept = (): string[] => useWaitingText.getState().kept.map((entry) => entry.text)
+  const setAside = async (): Promise<ReturnType<typeof render>> => {
+    const view = render(page(null))
+    await userEvent.setup().click(screen.getByRole('link', { name: 'New chat' }))
+    await userEvent.setup().keyboard('Meine Frage{Escape}')
+    expect(kept()).toEqual(['Meine Frage'])
+    return view
+  }
+
+  test.each([
+    ['another office', { user: { id: 'u1' }, organizationId: 'o2' }],
+    ['another person', { user: { id: 'u2' }, organizationId: 'o1' }],
+  ])('does not reach %s on the same tab', async (_who, next) => {
+    const view = await setAside()
+    signedIn = next
+    go('/app/projects/p1/chat')
+    act(() => useChatStore.setState({ draftsStarted: 1 }))
+    view.rerender(page(<Composer />))
+    expect(screen.getByTestId('composer')).toHaveValue('')
+    expect(kept()).toEqual([])
+  })
+
+  test('does not reach another office over a full page load', async () => {
+    const view = await setAside()
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    view.unmount()
+    useWaitingText.setState({ owner: null, onItsWay: null, kept: [] })
+    signedIn = { user: { id: 'u1' }, organizationId: 'o2' }
+    render(page(null))
+    expect(kept()).toEqual([])
+  })
+
+  test('comes back to the same person in the same office over a full page load', async () => {
+    const view = await setAside()
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    view.unmount()
+    useWaitingText.setState({ owner: null, onItsWay: null, kept: [] })
+    render(page(null))
+    expect(kept()).toEqual(['Meine Frage'])
+  })
+
+  test('is dropped when the person signs out', async () => {
+    await setAside()
+    act(() => announceSignOut())
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    expect(kept()).toEqual([])
+    expect(window.sessionStorage).toHaveLength(0)
+  })
+
+  test('typed into the composer, does not reach the next person', () => {
+    go('/app/projects/p1/chat', 'session=c1')
+    const view = render(page(<Composer conversationId="c1" />))
+    view.rerender(page(<Composer conversationId="c1" signingIn />))
+    fireEvent.change(screen.getByTestId('composer'), { target: { value: 'Geheim' } })
+    signedIn = { user: { id: 'u2' }, organizationId: 'o1' }
+    view.rerender(page(<Composer conversationId="c1" />))
+    expect(screen.getByTestId('composer')).toHaveValue('')
+    expect(useChatStore.getState().composerDrafts.c1 ?? '').toBe('')
   })
 })

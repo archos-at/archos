@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
-import { chatSideOf } from '@/components/shell/rail-mode'
-import { linkedSession, useChatStore } from '@/features/chat/store'
-import { hasArrived, joinTexts, keptFor, setTextAside, takeWaitingText, useWaitingText } from '@/features/chat/waiting-text'
+import { useEffect, useLayoutEffect, type RefObject } from 'react'
+import { usePathname } from 'next/navigation'
+import { useAuth } from '@/adapters/auth'
+import { useChatStore } from '@/features/chat/store'
+import {
+  hasArrived,
+  joinTexts,
+  keepForChat,
+  keptFor,
+  setTextAside,
+  takeWaitingText,
+  textOwner,
+  useWaitingText,
+} from '@/features/chat/waiting-text'
+import { useChatGone, type ComposerText, type EarlyText } from './use-composer-text'
 
 interface ArrivingTextInput {
   textareaRef: RefObject<HTMLTextAreaElement | null>
@@ -13,47 +23,38 @@ interface ArrivingTextInput {
   write: (text: string) => void
 }
 
-export function useNewChatPending(): boolean {
-  const asked = (useSearchParams()?.get('new') ?? null) !== null
-  const draftsStarted = useChatStore((state) => state.draftsStarted)
-  const [draftsBefore, setDraftsBefore] = useState(draftsStarted)
-  useEffect(() => {
-    if (!asked) setDraftsBefore(draftsStarted)
-  }, [asked, draftsStarted])
-  return asked && draftsStarted === draftsBefore
-}
+const draftOf = (conversationId: string | undefined): string =>
+  conversationId ? useChatStore.getState().getComposerDraft(conversationId) : ''
 
-export function useEarlyText(): { typedEarly: RefObject<string | null>; keepEarly: (text: string) => void } {
-  const typedEarly = useRef<string | null>(null)
-  const keepEarly = useCallback((text: string) => {
-    typedEarly.current = text.trim() ? text : null
-  }, [])
-  return { typedEarly, keepEarly }
+function settleEarly(early: EarlyText | null, conversationId: string | undefined, pathname: string | null): string {
+  const draft = draftOf(conversationId)
+  if (early === null) return draft
+  if (early.linkedTo !== null && early.linkedTo !== conversationId) {
+    if (pathname) keepForChat(pathname, early.linkedTo, early.text)
+    return draft
+  }
+  return conversationId && early.editOf === conversationId ? early.text : joinTexts(draft, early.text)
 }
 
 export function useArrivingText(
   { textareaRef, canWrite, refusesText, conversationId, message, write }: ArrivingTextInput,
-  typedEarly: RefObject<string | null>,
-  newChatPending: boolean
+  { arriving, early, shownFor }: ComposerText
 ): void {
   const pathname = usePathname()
   const onItsWay = useWaitingText((state) => state.onItsWay)
   const kept = useWaitingText((state) => state.kept)
+  const heldFor = useWaitingText((state) => state.owner)
   const draftsStarted = useChatStore((state) => state.draftsStarted)
-  const userId = useChatStore((state) => state.currentUserId)
+  const { user, organizationId } = useAuth()
+  const owner = textOwner(user?.id, organizationId)
   const expected = onItsWay?.pathname === pathname ? onItsWay : null
-  const missing = useChatStore(
-    (state) =>
-      expected?.session != null &&
-      linkedSession(state, chatSideOf(expected.pathname), expected.session) === 'gone' &&
-      !state.conversations.some((conversation) => conversation.id === expected.session)
-  )
-  const ready = canWrite && !newChatPending
+  const missing = useChatGone(expected?.session ?? null)
+  const ready = canWrite && !arriving
 
   useLayoutEffect(() => {
     const typed = textareaRef.current?.value ?? ''
     if (!typed || message !== '') return
-    write(joinTexts(ready && conversationId ? useChatStore.getState().getComposerDraft(conversationId) : '', typed))
+    write(joinTexts(ready ? draftOf(conversationId) : '', typed))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -65,19 +66,20 @@ export function useArrivingText(
     if (refused || missing) setTextAside()
   }, [refused, missing])
 
-  const messageBelongsTo = useRef(conversationId)
   useEffect(() => {
     if (!ready) return
     const now = { pathname, conversationId, draftsStarted }
-    const early = typedEarly.current
-    const arrived = onItsWay !== null && hasArrived(onItsWay, now)
-    const delivers = arrived || keptFor(kept, now).length > 0
-    if (!delivers && early === null) return
-    typedEarly.current = null
+    const mayTake = heldFor === null || heldFor === owner
+    const arrived = mayTake && onItsWay !== null && hasArrived(onItsWay, now)
+    const delivers = arrived || (mayTake && keptFor(kept, now).length > 0)
+    if (!delivers && early.current === null) return
     const { text, wasWriting } = delivers ? takeWaitingText(now) : { text: '', wasWriting: false }
-    const shown = messageBelongsTo.current === conversationId ? message : ''
-    const draft = conversationId ? useChatStore.getState().getComposerDraft(conversationId) : shown
-    if (text || early !== null) write(joinTexts(early ?? draft, text))
+    if (text || early.current !== null) {
+      const own = settleEarly(early.current, conversationId, pathname)
+      early.current = null
+      shownFor.current = conversationId
+      write(joinTexts(own, text))
+    }
     const field = textareaRef.current
     const fine = window.matchMedia?.('(pointer: fine)').matches
     if (!field || !(wasWriting || (arrived && onItsWay.byPointer && fine))) return
@@ -85,10 +87,5 @@ export function useArrivingText(
     requestAnimationFrame(() => {
       if (document.activeElement === field) field.setSelectionRange(field.value.length, field.value.length)
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, userId, onItsWay, kept, pathname, conversationId, draftsStarted, textareaRef, typedEarly, write])
-
-  useEffect(() => {
-    messageBelongsTo.current = conversationId
-  }, [conversationId])
+  }, [ready, owner, heldFor, onItsWay, kept, pathname, conversationId, draftsStarted, textareaRef, early, shownFor, write])
 }

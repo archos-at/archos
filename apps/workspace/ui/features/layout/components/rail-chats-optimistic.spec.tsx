@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useRailChats } from '@/components/shell/rail-chats'
 import { useChatStore } from '@/features/chat/store'
 import { forgetSideLoads } from '@/features/chat/stores/session-server-sync'
-import { addUnsaved, resetUnsaved } from '@/features/chat/lib/unsaved-chats'
+import { markConversationOnServer } from '@/features/chat/conversation-on-server'
+import { addUnsaved, markConfirmed, resetUnsaved } from '@/features/chat/lib/unsaved-chats'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
 import { RailChatsProvider } from './rail-chats-provider'
 
@@ -99,6 +100,22 @@ describe('Letzte Chats takes a new chat the moment its first message is sent', (
       useChatStore.getState().selectConversation('older')
     })
     expect(rows()?.map((row) => row.id)).toEqual([id, 'older'])
+  })
+
+  test('one deleted elsewhere leaves once a list read after it was saved no longer holds it', () => {
+    show()
+    act(() => {
+      useChatStore.getState().ensureSession()
+      useChatStore.getState().addUserMessage('Gerade gefragt')
+    })
+    const id = useChatStore.getState().currentConversation!.id
+    act(() => {
+      markConfirmed(id)
+      markConversationOnServer(id)
+      useChatStore.setState({ serverSides: { 'personal:': { ids: ['older'], since: Date.now() + 1000 } } })
+      useChatStore.getState().selectConversation('older')
+    })
+    expect(rows()?.map((row) => row.id)).toEqual(['older'])
   })
 
   test('it stays after a reload while the server has never had it', async () => {

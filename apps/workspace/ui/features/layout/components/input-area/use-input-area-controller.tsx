@@ -41,7 +41,8 @@ import { selectKnowledgeLayerOpen } from '../../source-catalog'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
-import { useArrivingText, useEarlyText, useNewChatPending } from '../../hooks/use-arriving-text'
+import { useArrivingText } from '../../hooks/use-arriving-text'
+import { useComposerText } from '../../hooks/use-composer-text'
 import { useComposerPrefill } from '../../hooks/use-composer-prefill'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
@@ -74,6 +75,7 @@ export interface InputAreaProps {
   connectionMode?: ConnectionMode
   canCollaborate?: boolean
   canChatInProject?: boolean
+  addressSettled?: boolean
 }
 
 export function useInputAreaController({
@@ -82,6 +84,7 @@ export function useInputAreaController({
   connectionMode = 'websocket',
   canCollaborate = false,
   canChatInProject = true,
+  addressSettled = true,
 }: InputAreaProps) {
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
@@ -152,11 +155,9 @@ export function useInputAreaController({
     previewFileId !== null &&
     previewFileId === composerSubject?.resourceId
 
-  const getComposerDraft = useChatStore((state) => state.getComposerDraft)
   const setComposerDraft = useChatStore((state) => state.setComposerDraft)
 
   const currentSessionId = currentConversationId
-  const loadedDraftSessionRef = useRef<string | undefined>(undefined)
 
   const chatProjectId = useChatStore((state) => state.projectId)
   const otherProjects = useRestrictingOtherProjects(currentConversationId)
@@ -265,20 +266,12 @@ export function useInputAreaController({
     el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX_HEIGHT_PX)}px`
   }, [message])
 
-  const newChatPending = useNewChatPending()
   const signingIn = isDisabledByAuth && authLoading && canChatInProject
-  const stillArriving = newChatPending || signingIn
-  const { typedEarly, keepEarly } = useEarlyText()
+  const composerText = useComposerText({ conversationId: currentConversationId, addressSettled, heldText, setMessage })
+  const { arriving, early, shownFor, keepEarly } = composerText
+  const stillArriving = arriving || signingIn
 
-  useEffect(() => {
-    if (loadedDraftSessionRef.current === currentSessionId) return
-    loadedDraftSessionRef.current = currentSessionId
-    if (typedEarly.current !== null) return
-    const draft = currentSessionId ? getComposerDraft(currentSessionId) : ''
-    setMessage(draft.trim() === heldText ? '' : draft)
-  }, [currentSessionId, getComposerDraft, heldText, typedEarly])
-
-  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth, message, setMessage, setMentions })
+  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving, message, setMessage, setMentions })
 
   const getPlaceholder = (): string => {
     if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
@@ -297,12 +290,13 @@ export function useInputAreaController({
       let sessionId = stillArriving ? undefined : currentConversationId
       if (!stillArriving && !sessionId && value.trim().length > 0) {
         sessionId = ensureSession()
-        if (sessionId) loadedDraftSessionRef.current = sessionId
+        if (sessionId) shownFor.current = sessionId
       }
 
       setMessage(value)
       setScreeningHold(null)
-      keepEarly(sessionId ? '' : value)
+      if (stillArriving || (!sessionId && value.trim())) keepEarly(value)
+      else early.current = null
       if (sessionId) setComposerDraft(sessionId, value)
       syncMentionQuery(value, caret)
       syncSlashQueryRef.current?.(value, caret ?? value.length)
@@ -316,6 +310,8 @@ export function useInputAreaController({
       currentConversationId,
       stillArriving,
       keepEarly,
+      early,
+      shownFor,
       ensureSession,
       setComposerDraft,
       setScreeningHold,
@@ -333,8 +329,7 @@ export function useInputAreaController({
       message,
       write: handleValueChange,
     },
-    typedEarly,
-    newChatPending
+    composerText
   )
 
   const handleMentionSomeone = useCallback(() => {
@@ -482,6 +477,7 @@ export function useInputAreaController({
     canCollaborate,
     threadAwaitsHuman,
     currentConversationId,
+    arriving,
     disabled,
     steering,
     isResponseMode,

@@ -8,14 +8,17 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { cn } from '@/lib/utils'
+import { onSignOut } from '@/shared/session/sign-out'
 import {
   WAITING_FIELD_ATTRIBUTE,
   belongTo,
   discardKept,
+  dropWaitingText,
   expectChat,
   restoreKeptText,
   setTextAside,
   storeKeptText,
+  textOwner,
   useWaitingText,
   type KeptText,
 } from '../waiting-text'
@@ -37,7 +40,8 @@ export function WaitingTextField(): JSX.Element {
   const pathname = usePathname()
   const onItsWay = useWaitingText((state) => state.onItsWay)
   const kept = useWaitingText((state) => state.kept)
-  const userId = useAuth().user?.id
+  const { user, organizationId } = useAuth()
+  const owner = textOwner(user?.id, organizationId)
   const pathnameRef = useRef(pathname)
   const ref = useRef<HTMLTextAreaElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -73,13 +77,15 @@ export function WaitingTextField(): JSX.Element {
   }, [])
 
   useEffect(() => {
-    if (!userId) return
-    belongTo(userId)
-    restoreKeptText(userId)
-    const store = (): void => storeKeptText(userId)
+    if (!owner) return
+    belongTo(owner)
+    restoreKeptText(owner)
+    const store = (): void => storeKeptText(owner)
     window.addEventListener('pagehide', store)
     return () => window.removeEventListener('pagehide', store)
-  }, [userId])
+  }, [owner])
+
+  useEffect(() => onSignOut(dropWaitingText), [])
 
   useEffect(() => {
     pathnameRef.current = pathname
