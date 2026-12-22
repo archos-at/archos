@@ -128,29 +128,35 @@ export const inboxGet = mergeOperations({
   summary: 'Read the person’s inbox (Posteingang), or only its badge count',
   description:
     'The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits ' +
-    'on them, by due date with the overdue first; `news` the rest, `unread`, `archived` or `all`, newest first; by type or ' +
-    'project, paged by `nextCursor`. In `counts`, `requests` and `news` are the lengths of ' +
-    'those lists, `unread` how much of the news is unread. An upload’s item reports what was read; ' +
-    '`summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news.',
+    'on them, by due date with the overdue first; `news` what only tells them, `later` what is postponed, by its return; ' +
+    '`done` (or `archived`) what is over; `unread`, or `all` that is not over; by type or ' +
+    'project, paged by `nextCursor`. In `counts`, `requests`, `news` and `later` say how many matters ' +
+    'those lists are about (items sharing a `matterKey` are one), `unread` how many have unread news. An upload’s item reports what was read; ' +
+    '`summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news; ' +
+    '`waiting-on` what the person asked of others and has no answer to yet.',
   discriminator: 'view',
   defaultValue: 'list',
   variants: {
     list: route(INBOX_GET.list),
     summary: route(INBOX_GET.summary),
+    'waiting-on': route(INBOX_GET['waiting-on']),
   },
 })
 
 export const inboxChange = mergeOperations({
   name: 'inbox-change',
   domain: 'collaboration',
-  summary: 'Put the person’s inbox items away or mark them read, one or all',
+  summary: 'Put the person’s inbox items away, postpone them or mark them read, one or all',
   description:
-    'Changes what the person’s own inbox shows: archive an item or all of them, bring them back, mark them read or ' +
-    'unread. The rows they point to stay as they are.',
+    'Changes what the person’s own inbox shows: archive an item or all of them, bring them back, postpone one (`snooze`) or end that (`unsnooze`), mark them read or ' +
+    'unread. The rows they point to stay as they are. `remind` asks others again for what the person asked of them.',
   discriminator: 'act',
   variants: {
     archive: route(INBOX_CHANGE.archive),
     restore: route(INBOX_CHANGE.restore),
+    remind: route(INBOX_CHANGE.remind),
+    snooze: route(INBOX_CHANGE.snooze),
+    unsnooze: route(INBOX_CHANGE.unsnooze),
     'archive-all': route(INBOX_CHANGE['archive-all']),
     'restore-all': route(INBOX_CHANGE['restore-all']),
     'mark-read': route(INBOX_CHANGE['mark-read']),

@@ -4862,6 +4862,20 @@
     "inbox-summary-get"
    ]
   },
+  "inbox-get#waiting-on": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-list"
+   ]
+  },
   "inbox-change#archive": {
    "kind": "variant",
    "domain": "collaboration",
@@ -4894,6 +4908,54 @@
    "reason": null,
    "routes": [
     "inbox-item-restore"
+   ]
+  },
+  "inbox-change#remind": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-remind"
+   ]
+  },
+  "inbox-change#snooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "takes a request out of the person's sight until a later time; the same reason archive is withheld"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-snooze"
+   ]
+  },
+  "inbox-change#unsnooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "the reverse of snooze, which an agent cannot do; what the person put off is theirs to bring back"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-unsnooze"
    ]
   },
   "inbox-change#archive-all": {

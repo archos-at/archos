@@ -27,6 +27,8 @@ vi.mock('@/lib/inbox/service', () => ({
   markRead: vi.fn(async () => RESULT),
   markAllRead: vi.fn(async () => RESULT),
   markNewsRead: vi.fn(async () => RESULT),
+  snoozeItem: vi.fn(async () => RESULT),
+  unsnoozeItem: vi.fn(async () => RESULT),
   markAnchorItemsReadFor: vi.fn(async () => RESULT),
   markMarksSetReadFor: vi.fn(async () => RESULT),
   markRevisionReadFor: vi.fn(async () => RESULT),
@@ -45,6 +47,8 @@ import {
   markAnchorItemsReadFor,
   markMarksSetReadFor,
   markNewsRead,
+  snoozeItem,
+  unsnoozeItem,
   markRead,
   markRevisionReadFor,
   unarchiveAll,
@@ -58,6 +62,7 @@ import { GET as unreadAnchors } from './unread-anchors/route'
 import { GET as summary } from './summary/route'
 import { DELETE as unarchive, POST as archive } from './[id]/archive/route'
 import { DELETE as restoreAll, POST as emptyInbox } from './archive/route'
+import { DELETE as unsnooze, POST as snooze } from './[id]/snooze/route'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler }> = [
@@ -70,6 +75,8 @@ const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler }> = [
   { pattern: /^\/api\/inbox\/archive$/, method: 'DELETE', handler: restoreAll },
   { pattern: /^\/api\/inbox\/([^/]+)\/archive$/, method: 'POST', handler: archive },
   { pattern: /^\/api\/inbox\/([^/]+)\/archive$/, method: 'DELETE', handler: unarchive },
+  { pattern: /^\/api\/inbox\/([^/]+)\/snooze$/, method: 'POST', handler: snooze },
+  { pattern: /^\/api\/inbox\/([^/]+)\/snooze$/, method: 'DELETE', handler: unsnooze },
 ]
 
 async function serve(path: string, init?: RequestInit): Promise<Response> {
@@ -169,5 +176,31 @@ describe('/api/inbox/archive', () => {
     expect((await send('DELETE', { archivedAt: 'yesterday' })).status).toBe(400)
     expect(archiveAll).not.toHaveBeenCalled()
     expect(unarchiveAll).not.toHaveBeenCalled()
+  })
+})
+
+describe('/api/inbox/[id]/snooze', () => {
+  const send = (method: string, body?: unknown) =>
+    serve(`/api/inbox/${ITEM}/snooze`, { method, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })
+
+  it('takes a moment with its zone and nothing else, and brings the item back', async () => {
+    const until = '2026-12-23T07:00:00.000Z'
+    expect((await send('POST', { until })).status).toBe(200)
+    expect(snoozeItem).toHaveBeenCalledExactlyOnceWith(expect.anything(), ITEM, until)
+    expect((await send('POST', { until: 'tomorrow' })).status).toBe(400)
+    expect((await send('POST', {})).status).toBe(400)
+    expect((await send('DELETE')).status).toBe(200)
+    expect(unsnoozeItem).toHaveBeenCalledExactlyOnceWith(expect.anything(), ITEM)
+  })
+})
+
+describe('POST /api/inbox/archive', () => {
+  it('finishes the news up to what the person saw, and says which of the two it means', async () => {
+    const send = (body: unknown) => serve('/api/inbox/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const upTo = '2026-12-22T08:00:00.123Z'
+    expect((await send({ news: true, upTo })).status).toBe(200)
+    expect(archiveAll).toHaveBeenLastCalledWith(expect.anything(), upTo)
+    expect((await send({ news: true })).status).toBe(400)
+    expect((await send({ news: true, upTo, all: true })).status).toBe(400)
   })
 })

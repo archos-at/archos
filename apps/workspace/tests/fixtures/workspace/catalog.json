@@ -3817,13 +3817,40 @@
    }
   },
   {
+   "name": "inbox-change",
+   "domain": "collaboration",
+   "summary": "Put the person’s inbox items away, postpone them or mark them read, one or all",
+   "description": "Changes what the person’s own inbox shows: archive an item or all of them, bring them back, postpone one (`snooze`) or end that (`unsnooze`), mark them read or unread. The rows they point to stay as they are. `remind` asks others again for what the person asked of them.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"inbox-change\",\"domain\":\"collaboration\",\"summary\":\"Put the person’s inbox items away, postpone them or mark them read, one or all\",\"description\":\"Changes what the person’s own inbox shows: archive an item or all of them, bring them back, postpone one (`snooze`) or end that (`unsnooze`), mark them read or unread. The rows they point to stay as they are. `remind` asks others again for what the person asked of them.\",\"annotations\":{\"title\":\"Put the person’s inbox items away, postpone them or mark them read, one or all\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"remind\":\"Remind others of what the person asked them\"},\"next\":\"describe-operation with { name: \\\"inbox-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"remind\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
+   "describeText": "inbox-change: {summary}. It writes. Area: collaboration.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"inbox-change\", variant: <act> } shows one act's input.",
+   "discriminator": "act",
+   "defaultValue": null,
+   "variants": {
+    "remind": {
+     "summary": "Remind others of what the person asked them",
+     "domains": [
+      "collaboration"
+     ],
+     "readOnly": false,
+     "destructive": false,
+     "routes": {
+      "any": "inbox-waiting-on-remind"
+     },
+     "describe": "{\"name\":\"inbox-change\",\"variant\":\"remind\",\"domain\":\"collaboration\",\"summary\":\"Remind others of what the person asked them\",\"description\":\"Brings a request the person made (id from inbox-get `view: waiting-on`) back to the top for everyone who still owes the answer. Once a day; a second time on the same day is refused.\",\"annotations\":{\"title\":\"Remind others of what the person asked them\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"remind\",\"description\":\"Remind others of what the person asked them\"},\"id\":{\"type\":\"string\",\"description\":\"The id of the entry, from inbox-get `view: waiting-on`.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\"],\"additionalProperties\":false}}",
+     "describeText": "inbox-change, variant remind: {summary}. It writes. Area: collaboration.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
+    }
+   }
+  },
+  {
    "name": "inbox-get",
    "domain": "collaboration",
    "summary": "Read the person’s inbox (Posteingang), or only its badge count",
-   "description": "The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits on them, by due date with the overdue first; `news` the rest, `unread`, `archived` or `all`, newest first; by type or project, paged by `nextCursor`. In `counts`, `requests` and `news` are the lengths of those lists, `unread` how much of the news is unread. An upload’s item reports what was read; `summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news.",
+   "description": "The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits on them, by due date with the overdue first; `news` what only tells them, `later` what is postponed, by its return; `done` (or `archived`) what is over; `unread`, or `all` that is not over; by type or project, paged by `nextCursor`. In `counts`, `requests`, `news` and `later` say how many matters those lists are about (items sharing a `matterKey` are one), `unread` how many have unread news. An upload’s item reports what was read; `summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news; `waiting-on` what the person asked of others and has no answer to yet.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"inbox-get\",\"domain\":\"collaboration\",\"summary\":\"Read the person’s inbox (Posteingang), or only its badge count\",\"description\":\"The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits on them, by due date with the overdue first; `news` the rest, `unread`, `archived` or `all`, newest first; by type or project, paged by `nextCursor`. In `counts`, `requests` and `news` are the lengths of those lists, `unread` how much of the news is unread. An upload’s item reports what was read; `summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news.\",\"annotations\":{\"title\":\"Read the person’s inbox (Posteingang), or only its badge count\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"list\":\"List the person’s inbox\",\"summary\":\"Read the inbox badge count\"},\"next\":\"describe-operation with { name: \\\"inbox-get\\\", variant: <view> } shows one view's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the view and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"list\",\"summary\"],\"default\":\"list\"}}}}",
+   "describe": "{\"name\":\"inbox-get\",\"domain\":\"collaboration\",\"summary\":\"Read the person’s inbox (Posteingang), or only its badge count\",\"description\":\"The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits on them, by due date with the overdue first; `news` what only tells them, `later` what is postponed, by its return; `done` (or `archived`) what is over; `unread`, or `all` that is not over; by type or project, paged by `nextCursor`. In `counts`, `requests`, `news` and `later` say how many matters those lists are about (items sharing a `matterKey` are one), `unread` how many have unread news. An upload’s item reports what was read; `summary` only what the bell shows, cheaper than the list: `pending` what waits, `unread` the unread news; `waiting-on` what the person asked of others and has no answer to yet.\",\"annotations\":{\"title\":\"Read the person’s inbox (Posteingang), or only its badge count\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"list\":\"List the person’s inbox\",\"summary\":\"Read the inbox badge count\",\"waiting-on\":\"List what the person asked of others and has no answer to yet\"},\"next\":\"describe-operation with { name: \\\"inbox-get\\\", variant: <view> } shows one view's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the view and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"list\",\"summary\",\"waiting-on\"],\"default\":\"list\"}}}}",
    "describeText": "inbox-get: {summary}. It reads. Area: collaboration.\n\n{description}\n\nValues of view:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"inbox-get\", variant: <view> } shows one view's input.",
    "discriminator": "view",
    "defaultValue": "list",
@@ -3838,7 +3865,7 @@
      "routes": {
       "any": "inbox-list"
      },
-     "describe": "{\"name\":\"inbox-get\",\"variant\":\"list\",\"domain\":\"collaboration\",\"summary\":\"List the person’s inbox\",\"description\":\"The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), `archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.\",\"annotations\":{\"title\":\"List the person’s inbox\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"list\",\"description\":\"List the person’s inbox\"},\"filter\":{\"description\":\"The slice; `all` (unarchived) is the default. `requests` and `pending` both read what waits.\",\"type\":\"string\",\"enum\":[\"pending\",\"requests\",\"news\",\"unread\",\"all\",\"archived\"]},\"type\":{\"description\":\"Only this item type.\",\"type\":\"string\",\"enum\":[\"mention.requested\",\"mention.answered\",\"conversation.shared_with_you\",\"conversation.activity\",\"storage.quota_warning\",\"document.assigned_to_you\",\"resource.ownership_taken\",\"task_run.completed\",\"task_run.failed\",\"task_run.waiting\",\"document.review_requested\",\"feedback.submitted\",\"feedback.replied\",\"upload.completed\",\"document.quarantined\",\"document.release_requested\",\"mail_import.completed\",\"mail_import.failed\",\"document.new_revision\",\"agent.work_done\",\"agent.work_failed\",\"agent.asks_you\",\"agent.proposal_waiting\",\"agent.intake_ready\",\"agent.revision_checked\",\"annotation.assigned_to_you\",\"annotation.activity\",\"annotation.mentioned\",\"root_sort.ready\",\"root_sort.failed\",\"office_shelf.norm_suggested\",\"inbound_mail.waiting\",\"inbound_mail.expiring\",\"inbound_mail.decided\",\"inbound_mail.filing_failed\",\"inbound_mail.cap_reached\",\"inbound_mail.appended\",\"mail_thread.follow_expiring\",\"inbound_mail.held\",\"inbound_mail.held_for_writers\",\"inbound_mail.rejected\",\"inbound_mail.expired\",\"mail_thread.follow_ended\",\"inbound_mail.fraud_reported\",\"base_knowledge.new_edition\",\"document.fire_rating_changed\",\"annotation.looks_done\",\"project.member_added\",\"project.role_changed\"]},\"projectId\":{\"description\":\"Only items about this project or its conversations and documents.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"description\":\"Page size (default and most 50).\",\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"description\":\"The previous `nextCursor`.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"additionalProperties\":false}}",
+     "describe": "{\"name\":\"inbox-get\",\"variant\":\"list\",\"domain\":\"collaboration\",\"summary\":\"List the person’s inbox\",\"description\":\"The person’s own inbox. Every item is in one place: `requests` (or `pending`) waits on them, `news` only tells them, `later` is postponed until its `snoozedUntil`, `done` (or `archived`) is over. `unread` is what of the first two is unread, `all` (default) everything not over; `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.\",\"annotations\":{\"title\":\"List the person’s inbox\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"list\",\"description\":\"List the person’s inbox\"},\"filter\":{\"description\":\"The slice; `all` (all that is not over) is the default. `requests` and `pending` both read what waits, `later` what is postponed, `done` and `archived` what is over.\",\"type\":\"string\",\"enum\":[\"pending\",\"requests\",\"news\",\"unread\",\"later\",\"done\",\"all\",\"archived\"]},\"type\":{\"description\":\"Only this item type.\",\"type\":\"string\",\"enum\":[\"mention.requested\",\"mention.answered\",\"conversation.shared_with_you\",\"conversation.activity\",\"storage.quota_warning\",\"document.assigned_to_you\",\"resource.ownership_taken\",\"task_run.completed\",\"task_run.failed\",\"task_run.waiting\",\"document.review_requested\",\"feedback.submitted\",\"feedback.replied\",\"upload.completed\",\"document.quarantined\",\"document.release_requested\",\"mail_import.completed\",\"mail_import.failed\",\"document.new_revision\",\"agent.work_done\",\"agent.work_failed\",\"agent.asks_you\",\"agent.proposal_waiting\",\"agent.intake_ready\",\"agent.revision_checked\",\"annotation.assigned_to_you\",\"annotation.activity\",\"annotation.mentioned\",\"root_sort.ready\",\"root_sort.failed\",\"office_shelf.norm_suggested\",\"inbound_mail.waiting\",\"inbound_mail.expiring\",\"inbound_mail.decided\",\"inbound_mail.filing_failed\",\"inbound_mail.cap_reached\",\"inbound_mail.appended\",\"mail_thread.follow_expiring\",\"inbound_mail.held\",\"inbound_mail.held_for_writers\",\"inbound_mail.rejected\",\"inbound_mail.expired\",\"mail_thread.follow_ended\",\"inbound_mail.fraud_reported\",\"base_knowledge.new_edition\",\"document.fire_rating_changed\",\"annotation.looks_done\",\"project.member_added\",\"project.role_changed\",\"drawing_review.response_requested\",\"drawing_review.responded\",\"document.review_decided\"]},\"projectId\":{\"description\":\"Only items about this project or its conversations and documents.\",\"type\":\"string\",\"format\":\"uuid\"},\"limit\":{\"default\":50,\"description\":\"Page size (default and most 50).\",\"type\":\"integer\",\"minimum\":1,\"maximum\":50},\"cursor\":{\"description\":\"The previous `nextCursor`.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"additionalProperties\":false}}",
      "describeText": "inbox-get, variant list: {summary}. It reads. Area: collaboration.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
     },
     "summary": {
@@ -3853,6 +3880,19 @@
      },
      "describe": "{\"name\":\"inbox-get\",\"variant\":\"summary\",\"domain\":\"collaboration\",\"summary\":\"Read the inbox badge count\",\"description\":\"Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than `view: list`.\",\"annotations\":{\"title\":\"Read the inbox badge count\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"summary\",\"description\":\"Read the inbox badge count\"}},\"required\":[\"view\"],\"additionalProperties\":false}}",
      "describeText": "inbox-get, variant summary: {summary}. It reads. Area: collaboration.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
+    },
+    "waiting-on": {
+     "summary": "List what the person asked of others and has no answer to yet",
+     "domains": [
+      "collaboration"
+     ],
+     "readOnly": true,
+     "destructive": false,
+     "routes": {
+      "any": "inbox-waiting-on-list"
+     },
+     "describe": "{\"name\":\"inbox-get\",\"variant\":\"waiting-on\",\"domain\":\"collaboration\",\"summary\":\"List what the person asked of others and has no answer to yet\",\"description\":\"What the person is waiting for: `waiting`, each with who was asked (`people`), since when, by which day (`dueOn`) and whether they can be reminded today (`canRemind`). `external` ones were asked of review guests, who are reached by their link.\",\"annotations\":{\"title\":\"List what the person asked of others and has no answer to yet\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"waiting-on\",\"description\":\"List what the person asked of others and has no answer to yet\"}},\"required\":[\"view\"],\"additionalProperties\":false}}",
+     "describeText": "inbox-get, variant waiting-on: {summary}. It reads. Area: collaboration.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
     }
    }
   },
@@ -5916,6 +5956,7 @@
   ],
   "inbox unread": [
    "inbox-get",
+   "inbox-change",
    "issue-import",
    "conversation-change",
    "conversation-message-change",
@@ -5927,6 +5968,7 @@
   ],
   "ungelesene Nachrichten im Eingang": [
    "inbox-get",
+   "inbox-change",
    "conversation-message-change",
    "conversation-get",
    "issue-import",
@@ -5934,8 +5976,7 @@
    "mail-get",
    "project-intake-change",
    "document-read",
-   "file-run-get",
-   "document-revision-get"
+   "file-run-get"
   ],
   "rename document": [
    "document-update",
@@ -6038,11 +6079,11 @@
    "document-update",
    "document-version-decide",
    "document-version-change",
+   "preference-get",
+   "project-get",
    "review-change",
    "review-get",
    "people-list",
-   "project-get",
-   "preference-get",
    "conversation-get"
   ],
   "Freigabe anfordern": [

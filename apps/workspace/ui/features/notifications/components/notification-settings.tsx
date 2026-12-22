@@ -13,12 +13,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useLocale, useTranslations } from '@/i18n'
 import { notificationsCopy } from '@/i18n/namespaces/notifications'
-import { PUSH_CATEGORIES, type PushCategory } from '@/lib/inbox/push-categories'
 import { formatRelativeTime } from '@/lib/format'
 import type { PushDeviceView } from '@/lib/push/types'
 import { usePushNotifications, type UsePushNotificationsResult } from '../hooks/use-push-notifications'
+import { InboxRuleRows } from './inbox-rule-rows'
 
-export function NotificationSettings(): JSX.Element | null {
+export function NotificationSettings(): JSX.Element {
   return <NotificationSettingsView push={usePushNotifications()} />
 }
 
@@ -27,12 +27,10 @@ function DeviceIcon({ label }: { label: string }): JSX.Element {
   return <Icon className="size-4 text-muted-foreground" aria-hidden />
 }
 
-export function NotificationSettingsView({ push }: { push: UsePushNotificationsResult }): JSX.Element | null {
+export function NotificationSettingsView({ push }: { push: UsePushNotificationsResult }): JSX.Element {
   const t = useTranslations(notificationsCopy)
   const { locale } = useLocale()
   const { phase } = push
-
-  if (phase === 'off') return null
 
   const blocked = phase === 'unsupported' || phase === 'needs-install' || phase === 'denied'
   const blockedIcon = phase === 'denied' ? BellOff : phase === 'needs-install' ? Smartphone : Info
@@ -46,7 +44,7 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
           <Bell className="size-4 text-muted-foreground" aria-hidden />
           {t('title')}
         </CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
+        <CardDescription>{t(phase === 'off' ? 'rules.description' : 'description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {phase === 'loading' && (
@@ -84,7 +82,7 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
         {push.error === 'enable' && <p role="alert" className="text-sm text-error">{t('device.failed')}</p>}
         {push.error === 'remove' && <p role="alert" className="text-sm text-error">{t('device.removeFailed')}</p>}
 
-        {phase !== 'loading' && (
+        {phase !== 'loading' && phase !== 'off' && (
           <section aria-labelledby="push-devices-title" className="flex flex-col gap-2">
             <h3 id="push-devices-title" className="text-sm font-medium">
               {t('devices.title')}
@@ -108,14 +106,16 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
           </section>
         )}
 
-        {hasDevices && (
-          <section aria-labelledby="push-categories-title" className="flex flex-col gap-4">
-            <h3 id="push-categories-title" className="text-sm font-medium">
-              {t('categories.title')}
+        {phase !== 'loading' && (
+          <section aria-labelledby="inbox-rules-title" className="flex flex-col gap-2">
+            <h3 id="inbox-rules-title" className="text-sm font-medium">
+              {t('rules.title')}
             </h3>
-            {PUSH_CATEGORIES.map((category) => (
-              <CategoryField key={category} category={category} push={push} />
-            ))}
+            <InboxRuleRows push={push} />
+          </section>
+        )}
+
+        {hasDevices && (
             <Field orientation="horizontal">
               <div className="flex min-w-0 flex-col gap-1">
                 <FieldLabel htmlFor="push-preview">{t('preview.label')}</FieldLabel>
@@ -129,12 +129,6 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
                 aria-label={t('preview.label')}
               />
             </Field>
-            {push.error === 'preferences' && (
-              <p role="alert" className="text-sm text-error">
-                {t('preferencesFailed')}
-              </p>
-            )}
-          </section>
         )}
       </CardContent>
     </Card>
@@ -143,32 +137,6 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
 
 function stateKey(phase: 'unsupported' | 'needs-install' | 'denied'): string {
   return phase === 'needs-install' ? 'needsInstall' : phase
-}
-
-function CategoryField({
-  category,
-  push,
-}: {
-  category: PushCategory
-  push: UsePushNotificationsResult
-}): JSX.Element {
-  const t = useTranslations(notificationsCopy)
-  const id = `push-category-${category}`
-  return (
-    <Field orientation="horizontal">
-      <div className="flex min-w-0 flex-col gap-1">
-        <FieldLabel htmlFor={id}>{t(`categories.${category}.label`)}</FieldLabel>
-        <FieldDescription>{t(`categories.${category}.hint`)}</FieldDescription>
-      </div>
-      <Switch
-        id={id}
-        checked={push.preferences.categories[category]}
-        disabled={push.busy}
-        onCheckedChange={(next) => void push.updatePreferences({ categories: { [category]: next } })}
-        aria-label={t(`categories.${category}.label`)}
-      />
-    </Field>
-  )
 }
 
 function DeviceRow({

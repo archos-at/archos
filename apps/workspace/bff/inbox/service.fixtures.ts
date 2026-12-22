@@ -131,6 +131,9 @@ export function row(overrides: Partial<InboxItem> = {}): InboxItem {
     anchorId: null,
     actorUserId: 'user_2',
     groupKey: 'conversation.activity:conversation:conv_1',
+    matterKey: null,
+    askedBy: null,
+    askedAt: null,
     actionable: false,
     count: 1,
     payload: { subject: 'Brandschutz Halle 3', excerpt: 'Welche OIB-2 Anforderung gilt hier?' },
@@ -140,6 +143,7 @@ export function row(overrides: Partial<InboxItem> = {}): InboxItem {
     resolvedAt: null,
     archivedAt: null,
     inertAt: null,
+    snoozedUntil: null,
     ...overrides,
   }
 }

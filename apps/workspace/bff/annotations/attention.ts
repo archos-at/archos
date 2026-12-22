@@ -123,6 +123,11 @@ async function whoMayOpen(mayOpen: MayOpen, userIds: readonly string[]): Promise
   return userIds.filter((userId) => allowed.has(userId))
 }
 
+async function lastAgentReply(ref: MarkRef): Promise<string | null> {
+  const mark = await findDocumentAnnotation(ref.organizationId, ref.documentId, ref.annotationId)
+  return mark?.replies.filter((reply) => isAgentKind(reply.authorKind)).at(-1)?.body ?? null
+}
+
 export async function onWakeEnded(
   input: MarkRef & {
     actorUserId: string
@@ -136,9 +141,10 @@ export async function onWakeEnded(
   const type = input.outcome === 'answered' ? 'agent.work_done' : 'agent.work_failed'
   const variant =
     input.outcome === 'failed' ? (wakeEndReasonKind('failed', input.reason ?? null) ?? 'error') : input.trigger
-  await bestEffortInbox(`${type} for mark ${input.annotationId}`, input.organizationId, () =>
-    emitAboutMark(type, input, [input.actorUserId], { excerpt: excerptOf(input.markText), variant })
-  )
+  await bestEffortInbox(`${type} for mark ${input.annotationId}`, input.organizationId, async () => {
+    const answer = input.outcome === 'answered' ? await lastAgentReply(input) : null
+    await emitAboutMark(type, input, [input.actorUserId], { excerpt: excerptOf(answer ?? input.markText), variant })
+  })
 }
 
 function waitsOnPerson(mark: Pick<AnnotationRecord, 'kind' | 'authorKind' | 'status'>): boolean {

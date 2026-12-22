@@ -4,8 +4,8 @@ import { archiveAll, unarchiveAll } from '@/lib/inbox/service'
 
 export const POST = apiRoute(
   async ({ session, request }) => {
-    await parseJsonBody(request, archiveAllSchema)
-    return archiveAll(session)
+    const body = await parseJsonBody(request, archiveAllSchema)
+    return archiveAll(session, 'news' in body ? { newsUpTo: body.upTo } : 'itemIds' in body ? { itemIds: body.itemIds } : {})
   },
   { authz: { enforcedBy: 'archiveAll (rows are keyed to session.userId)' } }
 )

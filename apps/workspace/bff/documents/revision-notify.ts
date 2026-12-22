@@ -52,6 +52,8 @@ const SETTLE_LOOKUP_LIMIT = 50
 export interface NewRevisionAnnouncement {
   organizationId: string
   actorUserId: string | null
+  /** Released it, so they know: not told, and not named as the one who uploaded it. */
+  approvedBy?: string | null
   newerId: string
   olderId: string
   versionId?: string | null
@@ -208,7 +210,7 @@ export async function writeRevisionItems(
     participantIds: marks.flatMap((mark) => markParticipants(mark)),
     actorUserId: announcement.actorUserId,
     audience: announcement.audience,
-  })
+  }).filter((userId) => userId !== announcement.approvedBy)
   if (candidates.length === 0) return 0
 
   const mayOpenNewer = await mayOpenDocument({ organizationId }, newer, candidates)

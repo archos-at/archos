@@ -10,7 +10,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { MarkBody, MarkPlace } from '@/features/documents'
 import { cn } from '@/lib/utils'
 
-const PLACE_MAX_HEIGHT = 280
+const PLACE_MAX_HEIGHT = 200
 
 export function InboxMarkPlace({ mark, documentName, href }: { mark: AnnotationView; documentName: string; href: string }): JSX.Element {
   const t = useTranslations(collaborationCopy)

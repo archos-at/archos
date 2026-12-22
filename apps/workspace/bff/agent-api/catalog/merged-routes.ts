@@ -354,10 +354,14 @@ export const MERGED_ROUTES = {
   'inbox-get': {
     list: 'inbox-list',
     summary: 'inbox-summary-get',
+    'waiting-on': 'inbox-waiting-on-list',
   },
   'inbox-change': {
     archive: 'inbox-item-archive',
     restore: 'inbox-item-restore',
+    remind: 'inbox-waiting-on-remind',
+    snooze: 'inbox-item-snooze',
+    unsnooze: 'inbox-item-unsnooze',
     'archive-all': 'inbox-archive-all',
     'restore-all': 'inbox-restore-all',
     'mark-read': 'inbox-item-mark-read',

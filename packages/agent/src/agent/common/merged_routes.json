@@ -491,6 +491,9 @@
       "routes": {
         "archive": "inbox-item-archive",
         "restore": "inbox-item-restore",
+        "remind": "inbox-waiting-on-remind",
+        "snooze": "inbox-item-snooze",
+        "unsnooze": "inbox-item-unsnooze",
         "archive-all": "inbox-archive-all",
         "restore-all": "inbox-restore-all",
         "mark-read": "inbox-item-mark-read",
@@ -502,7 +505,8 @@
       "defaultValue": "list",
       "routes": {
         "list": "inbox-list",
-        "summary": "inbox-summary-get"
+        "summary": "inbox-summary-get",
+        "waiting-on": "inbox-waiting-on-list"
       }
     },
     "issue-change": {
@@ -2786,6 +2790,17 @@
         "id"
       ]
     },
+    "inbox-item-snooze": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "inbox-item-unsnooze": {
+      "params": [
+        "id"
+      ]
+    },
     "inbox-list": {
       "query": [
         "filter",
@@ -2803,6 +2818,12 @@
       "query": [
         "resourceType",
         "resourceId"
+      ]
+    },
+    "inbox-waiting-on-list": {},
+    "inbox-waiting-on-remind": {
+      "params": [
+        "id"
       ]
     },
     "memory-note-create": {

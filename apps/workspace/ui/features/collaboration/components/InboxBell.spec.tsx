@@ -55,7 +55,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
   return {
     items,
     pending: items.length,
-    counts: { requests: 0, news: 0, unread: 0 },
+    counts: { requests: 0, news: 0, unread: 0, later: 0 },
     loading: false,
     error: false,
     mutationError: false,
@@ -68,9 +68,10 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     loadMoreFailed: false,
     loadMore: vi.fn(),
     markRead: vi.fn(async () => {}),
-    markNewsRead: vi.fn(async () => {}),
     markUnread: vi.fn(async () => {}),
-    archiveAll: vi.fn(async () => null),
+    archiveNews: vi.fn(async () => null),
+    snooze: vi.fn(async () => true),
+    unsnooze: vi.fn(async () => true),
     unarchiveAll: vi.fn(async () => true),
     archive: vi.fn(async () => {}),
     unarchive: vi.fn(async () => true),
@@ -83,7 +84,7 @@ const waiting = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, index) => row(id, { upda
 beforeEach(() => {
   page.pathname = '/app/projects/p1/chat'
   vi.mocked(useInboxBadge).mockReturnValue({ pending: 6, unread: 0, connected: true, refresh: vi.fn() })
-  vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 3 } }))
+  vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 3, later: 0 } }))
 })
 afterEach(() => vi.clearAllMocks())
 
@@ -114,7 +115,7 @@ describe('InboxBell', () => {
   })
 
   test('says nothing of news once all of it was read', async () => {
-    vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 0 } }))
+    vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 0, later: 0 } }))
     render(<InboxBell />)
     await userEvent.click(screen.getByTestId('inbox-bell'))
     await screen.findByTestId('inbox-glance')

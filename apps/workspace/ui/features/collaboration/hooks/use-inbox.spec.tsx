@@ -11,12 +11,12 @@ import { announceHere } from '../lib/event-hub'
 import { useInboxList } from './use-inbox'
 
 const view = (id: string): InboxItemView =>
-  ({ id, type: 'conversation.activity', state: 'unread', archived: false }) as Partial<InboxItemView> as InboxItemView
+  ({ id, type: 'conversation.activity', state: 'unread', archived: false, updatedAt: '2026-12-20T08:00:00.000Z' }) as Partial<InboxItemView> as InboxItemView
 
 const page = (ids: string[], nextCursor: string | null): InboxListResponse => ({
   items: ids.map(view),
   pending: 1,
-  counts: { requests: 1, news: 0, unread: 2 },
+  counts: { requests: 1, news: 0, unread: 2, later: 0 },
   hasMore: nextCursor !== null,
   nextCursor,
 })
@@ -36,20 +36,23 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
     markUnread: vi.fn(ok),
     archive: vi.fn(ok),
     unarchive: vi.fn(ok),
+    snooze: vi.fn(ok),
+    unsnooze: vi.fn(ok),
     archiveAll: vi.fn(async () => ({ affected: 2, pending: 0, archivedAt: '2026-11-24T10:00:00.000Z' })),
+    archiveNews: vi.fn(async () => ({ affected: 2, pending: 0, archivedAt: '2026-11-24T10:00:00.000Z' })),
     unarchiveAll: vi.fn(ok),
   }
 }
 
 describe('useInboxList', () => {
-  it('reads the news up to the newest entry it showed, not up to now', async () => {
+  it('finishes the news up to the newest entry it showed, not up to now', async () => {
     const news = page(['a', 'b'], 'older')
     news.items = news.items.map((item, index) => ({ ...item, read: false, updatedAt: `2026-12-2${2 - index}T08:00:00.123Z` }))
     const inbox = client({ first: news, older: page([], null) })
     const { result } = renderHook(() => useInboxList(true, 'news', inbox))
     await waitFor(() => expect(result.current.items).toHaveLength(2))
-    await act(() => result.current.markNewsRead())
-    expect(inbox.markNewsRead).toHaveBeenCalledExactlyOnceWith('2026-12-22T08:00:00.123Z')
+    await act(() => result.current.archiveNews())
+    expect(inbox.archiveNews).toHaveBeenCalledExactlyOnceWith('2026-12-22T08:00:00.123Z')
   })
 
   it('tells the bell on this page when the live stream does not', async () => {
@@ -138,12 +141,12 @@ describe('useInboxList', () => {
 
   it('empties the list at once and hands back what undoes it', async () => {
     const inbox = client({ first: page(['a', 'b'], null) })
-    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
+    const { result } = renderHook(() => useInboxList(true, 'news', inbox))
     await waitFor(() => expect(result.current.loading).toBe(false))
     vi.mocked(inbox.list).mockResolvedValue(page([], null))
     let archivedAt: string | null = null
     await act(async () => {
-      archivedAt = await result.current.archiveAll()
+      archivedAt = await result.current.archiveNews()
     })
     expect(archivedAt).toBe('2026-11-24T10:00:00.000Z')
     expect(result.current.items).toEqual([])
@@ -153,14 +156,28 @@ describe('useInboxList', () => {
 
   it('puts the list back when emptying it is refused', async () => {
     const inbox = client({ first: page(['a'], null) })
-    vi.mocked(inbox.archiveAll).mockRejectedValueOnce(new Error('refused'))
-    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
+    vi.mocked(inbox.archiveNews).mockRejectedValueOnce(new Error('refused'))
+    const { result } = renderHook(() => useInboxList(true, 'news', inbox))
     await waitFor(() => expect(result.current.loading).toBe(false))
     let archivedAt: string | null = 'unset'
     await act(async () => {
-      archivedAt = await result.current.archiveAll()
+      archivedAt = await result.current.archiveNews()
     })
     expect(archivedAt).toBeNull()
     expect(result.current.items.map((item) => item.id)).toEqual(['a'])
+  })
+
+  it('takes a postponed item off the list at once, and puts it back when that is refused', async () => {
+    const inbox = client({ first: page(['a', 'b'], null) })
+    vi.mocked(inbox.snooze).mockRejectedValueOnce(new Error('refused'))
+    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
+    await waitFor(() => expect(result.current.items).toHaveLength(2))
+    let done: boolean | undefined
+    await act(async () => {
+      done = await result.current.snooze('a', '2026-12-23T07:00:00.000Z')
+    })
+    expect(inbox.snooze).toHaveBeenCalledExactlyOnceWith('a', '2026-12-23T07:00:00.000Z')
+    expect(done).toBe(false)
+    expect(result.current.items.map((item) => item.id)).toEqual(['a', 'b'])
   })
 })

@@ -533,8 +533,7 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
   const keysOf = (rows: readonly { groupKey: string }[]) => rows.map((row) => row.groupKey.split('/').at(-1))
   const list = (filter: import('./repository').InboxListFilter) =>
     as(ME, () => repo.listInboxItems(COUNT_ORG, ME, { filter, limit: 100, types: repo.EVERY_INBOX_TYPE }))
-  /** A request somebody settled before it was opened is news. */
-  const UNREAD_NEWS = ['news', 'settled']
+  const UNREAD_NEWS = ['news']
   const WAITING = ['due-first', 'due-next-newer', 'due-next', 'due-later', 'undated-new', 'undated-old', 'due-nonsense']
 
   it('lists what waits by its due day, then the undated newest first', async () => {
@@ -544,7 +543,7 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
 
   it('counts each list as long as it is, and the bell as what waits and the unread news, nothing in both', async () => {
     const counts = await as(ME, () => repo.countInboxFilters(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))
-    expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: UNREAD_NEWS.length })
+    expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: UNREAD_NEWS.length, later: 0 })
     expect(counts.requests + counts.news).toBe((await list('all')).length)
     expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: counts.requests, unread: counts.unread })
   })
@@ -573,7 +572,7 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     const unopened = async (filter: 'news' | 'requests') => (await list(filter)).filter((row) => row.readAt === null && row.inertAt === null).length
     const waiting = await unopened('requests')
     expect(await readUpTo(newest!.updatedAt)).toBe(1)
-    expect(keysOf((await list('archived')).filter((row) => row.readAt === null))).toEqual(['put-away'])
+    expect(keysOf((await list('archived')).filter((row) => row.readAt === null)).sort()).toEqual(['gone', 'put-away', 'settled'])
     expect(await unopened('news')).toBe(0)
     expect(await unopened('requests')).toBe(waiting)
     expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: WAITING.length, unread: 0 })

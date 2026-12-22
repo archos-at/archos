@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { act, render, screen, waitFor, within } from '@/test-utils'
-import { getAnnotation } from '@/lib/annotations/client'
+import { AnnotationRequestError, getAnnotation } from '@/lib/annotations/client'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { InboxItemView, InboxListFilter } from '@/lib/inbox/types'
 
-vi.mock('sonner', () => ({ toast: vi.fn() }))
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }))
 vi.mock('../hooks/use-inbox', () => ({ useInboxList: vi.fn(), useInboxBadge: vi.fn() }))
 vi.mock('@/lib/annotations/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/annotations/client')>()),
@@ -65,7 +65,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
   return {
     items,
     pending: items.length,
-    counts: { requests: 0, news: 0, unread: 0 },
+    counts: { requests: 0, news: 0, unread: 0, later: 0 },
     loading: false,
     error: false,
     mutationError: false,
@@ -78,9 +78,10 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     loadMoreFailed: false,
     loadMore: vi.fn(),
     markRead: vi.fn(async () => {}),
-    markNewsRead: vi.fn(async () => {}),
     markUnread: vi.fn(async () => {}),
-    archiveAll: vi.fn(async () => '2026-11-24T10:00:00.000Z'),
+    archiveNews: vi.fn(async () => '2026-11-24T10:00:00.000Z'),
+    snooze: vi.fn(async () => true),
+    unsnooze: vi.fn(async () => true),
     unarchiveAll: vi.fn(async () => true),
     archive: vi.fn(async () => {}),
     unarchive: vi.fn(async () => true),
@@ -96,7 +97,7 @@ const seen = row('seen', { type: 'conversation.activity', resourceType: 'convers
 
 let lists: Partial<Record<InboxListFilter, UseInboxListResult>>
 const serve = (filter: InboxListFilter, items: InboxItemView[], overrides: Partial<UseInboxListResult> = {}): UseInboxListResult =>
-  (lists[filter] = hook(items, { counts: { requests: 3, news: 0, unread: 1 }, ...overrides }))
+  (lists[filter] = hook(items, { counts: { requests: 3, news: 0, unread: 1, later: 0 }, ...overrides }))
 const ids = (): (string | null)[] => screen.getAllByTestId('inbox-entry').map((entry) => entry.getAttribute('data-item-id'))
 const current = (): string | null | undefined =>
   screen.getAllByTestId('inbox-entry').find((entry) => entry.getAttribute('aria-current') === 'true')?.getAttribute('data-item-id')
@@ -115,6 +116,12 @@ const followTheUrl = (): void => {
   })
 }
 
+const pressUndo = (): void => {
+  const { action } = vi.mocked(toast).mock.calls.at(-1)?.[1] ?? {}
+  if (!action || typeof action !== 'object' || !('onClick' in action)) throw new Error('the toast offers no undo')
+  act(() => action.onClick(new MouseEvent('click') as never))
+}
+
 beforeEach(() => {
   page.search = ''
   lists = {}
@@ -125,12 +132,13 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks())
 
 describe('InboxWorkspace', () => {
-  test('has three tabs, and opens on what waits on the reader', () => {
+  test('has the four places as tabs, and opens on what waits on the reader', () => {
     serve('requests', [older])
     render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-tab-waiting')).toHaveTextContent('Waiting on you')
-    expect(screen.getByTestId('inbox-tab-news')).toHaveTextContent('News')
-    expect(screen.getByTestId('inbox-tab-archived')).toHaveTextContent('Archived')
+    expect(screen.getByTestId('inbox-tab-waiting')).toHaveTextContent('To do')
+    expect(screen.getByTestId('inbox-tab-news')).toHaveTextContent('Updates')
+    expect(screen.getByTestId('inbox-tab-later')).toHaveTextContent('Later')
+    expect(screen.getByTestId('inbox-tab-done')).toHaveTextContent('Done')
     expect(useInboxList).toHaveBeenCalledWith(true, 'requests')
   })
 
@@ -170,25 +178,30 @@ describe('InboxWorkspace', () => {
 
   test('says how much waits and how much news is unread, and what is on its way out no longer counts', async () => {
     page.search = 'tab=news'
-    serve('news', [{ ...news, updatedAt: '2026-10-30T08:00:00Z' }, seen], { counts: { requests: 6, news: 2, unread: 1 } })
+    serve('news', [{ ...news, updatedAt: '2026-10-30T08:00:00Z' }, seen], { counts: { requests: 6, news: 2, unread: 1, later: 0 } })
     render(<InboxWorkspace />)
     expect(ids()).toEqual(['news', 'seen'])
     expect(screen.getByTestId('inbox-tab-count-news')).toHaveTextContent('1 unread')
     expect(screen.getByTestId('inbox-tab-count-waiting')).toHaveTextContent('6')
-    await userEvent.click(screen.getByTestId('inbox-opened-archive'))
+    await userEvent.click(screen.getByTestId('inbox-opened-done'))
     expect(ids()).toHaveLength(1)
     expect(screen.queryByTestId('inbox-tab-count-news')).toBeNull()
   })
 
-  test('reads all the news with one press, which is there only while some is unread', async () => {
+  test('finishes all the updates with one press and can take it back; what is to do has no such press', async () => {
+    serve('requests', [newer])
+    const { unmount } = render(<InboxWorkspace />)
+    expect(screen.queryByTestId('inbox-news-finish')).toBeNull()
+    unmount()
+
     page.search = 'tab=news'
-    const list = serve('news', [news, seen], { counts: { requests: 0, news: 90, unread: 70 } })
-    const view = render(<InboxWorkspace />)
-    await userEvent.click(screen.getByTestId('inbox-news-mark-read'))
-    expect(list.markNewsRead).toHaveBeenCalledTimes(1)
-    serve('news', [seen], { counts: { requests: 0, news: 90, unread: 0 } })
-    view.rerender(<InboxWorkspace />)
-    expect(screen.queryByTestId('inbox-news-mark-read')).toBeNull()
+    const list = serve('news', [news, seen])
+    render(<InboxWorkspace />)
+    await userEvent.click(screen.getByTestId('inbox-news-finish'))
+    expect(list.archiveNews).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('All updates done.', expect.anything()))
+    pressUndo()
+    expect(list.unarchiveAll).toHaveBeenCalledWith('2026-11-24T10:00:00.000Z')
   })
 
   describe('where one pane fits', () => {
@@ -229,7 +242,7 @@ describe('InboxWorkspace', () => {
       page.search = 'item=newer'
       const list = serve('requests', [newer, older])
       render(<InboxWorkspace />)
-      await userEvent.click(screen.getByTestId('inbox-opened-archive'))
+      await userEvent.click(screen.getByTestId('inbox-opened-done'))
       expect(router.back).not.toHaveBeenCalled()
       expect(router.replace).toHaveBeenLastCalledWith('/app/inbox', { scroll: false })
       expect(list.markRead).not.toHaveBeenCalled()
@@ -240,47 +253,67 @@ describe('InboxWorkspace', () => {
     page.search = 'item=newer'
     serve('requests', [newer])
     render(<InboxWorkspace />)
-    await userEvent.click(screen.getByTestId('inbox-tab-archived'))
-    expect(router.replace).toHaveBeenCalledWith('/app/inbox?tab=archived', { scroll: false })
+    await userEvent.click(screen.getByTestId('inbox-tab-done'))
+    expect(router.replace).toHaveBeenCalledWith('/app/inbox?tab=done', { scroll: false })
   })
 
-  test('empties the inbox even when every open request is already read, and never offers it in the archive', async () => {
-    const empty = serve('requests', [], { pending: 0, counts: { requests: 0, news: 0, unread: 0 } })
-    const { unmount } = render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-archive-all')).toBeDisabled()
-    expect(empty.archiveAll).not.toHaveBeenCalled()
-    unmount()
-
-    const list = serve('requests', [{ ...newer, read: true }, { ...older, read: true }], { counts: { requests: 2, news: 0, unread: 0 } })
-    const view = render(<InboxWorkspace />)
-    await userEvent.click(screen.getByTestId('inbox-archive-all'))
-    expect(list.archiveAll).toHaveBeenCalledTimes(1)
-    view.unmount()
-
+  test('a kept link to the archive opens what is done, in the order it was finished', () => {
     page.search = 'tab=archived'
-    serve('archived', [{ ...news, archived: true }])
+    serve('done', [{ ...older, archived: true, doneAt: '2026-12-02T08:00:00Z' }, { ...newer, archived: true, doneAt: '2026-12-01T08:00:00Z' }])
     render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-archive-all')).toBeDisabled()
-    expect(screen.getByTestId('inbox-archive-all')).toHaveAttribute('aria-hidden', 'true')
+    expect(ids()).toEqual(['older', 'newer'])
+  })
+
+  test('H asks until when, and the item leaves with an undo that brings it back', async () => {
+    page.search = 'item=newer'
+    const list = serve('requests', [newer, older])
+    render(<InboxWorkspace />)
+    await userEvent.keyboard('h')
+    await userEvent.click(await screen.findByTestId('inbox-later-tomorrow'))
+    const until = new Date(vi.mocked(list.snooze).mock.calls[0]![1])
+    expect(vi.mocked(list.snooze).mock.calls[0]![0]).toBe('newer')
+    expect([until.getHours(), until.getMinutes()]).toEqual([8, 0])
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Comes back: tomorrow/), expect.anything()))
+    pressUndo()
+    expect(list.unsnooze).toHaveBeenCalledWith('newer')
+  })
+
+  test('an entry is finished from its row without being opened, and a request put away says it is still open', async () => {
+    page.search = 'item=newer'
+    const chat = row('chat', { type: 'mention.requested', resourceType: 'conversation', resourceId: 'c9', anchorId: null, answerIn: null, updatedAt: '2026-10-01T08:00:00Z' })
+    serve('requests', [newer, chat])
+    render(<InboxWorkspace />)
+    await userEvent.click(screen.getAllByTestId('inbox-entry-done')[1]!)
+    expect(ids()).toEqual(['newer'])
+    expect(router.replace).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith('Done.', expect.objectContaining({ description: 'The request itself stays open until it is answered.' }))
+  })
+
+  test('an annotation someone else closed first is put away instead of failing', async () => {
+    const marks = markClient()
+    vi.mocked(marks.update).mockRejectedValue(new AnnotationRequestError(409, 'CONFLICT', 'changed'))
+    const list = serve('requests', [onDocument('x', 'doc-1')])
+    const view = render(<InboxWorkspace markClient={marks} />)
+    await userEvent.click(await screen.findByTestId('inbox-opened-done'))
+    view.unmount()
+    await waitFor(() => expect(list.archive).toHaveBeenCalledWith('x'))
   })
 
   test('an empty tab says so across the whole width, with no opened pane beside it', () => {
-    serve('requests', [], { counts: { requests: 0, news: 0, unread: 0 } })
+    serve('requests', [], { counts: { requests: 0, news: 0, unread: 0, later: 0 } })
     render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-entries')).toHaveTextContent('All caught up')
+    expect(screen.getByTestId('inbox-entries')).toHaveTextContent('Nothing to do')
     expect(screen.queryByTestId('inbox-opened')).not.toBeInTheDocument()
     expect(screen.queryByTestId('inbox-show-news')).not.toBeInTheDocument()
   })
 
-  test('says that news is unread when only no request waits, instead of calling everything done', () => {
-    serve('requests', [], { counts: { requests: 0, news: 2, unread: 2 } })
+  test('leads on to the unread updates when nothing is to do', () => {
+    serve('requests', [], { counts: { requests: 0, news: 2, unread: 2, later: 0 } })
     render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-entries')).toHaveTextContent('2 unread items are under News.')
-    expect(screen.getByTestId('inbox-entries')).not.toHaveTextContent('All caught up')
-    expect(screen.getByTestId('inbox-show-news')).toBeInTheDocument()
+    expect(screen.getByTestId('inbox-show-news')).toHaveTextContent('Show 2 updates')
   })
 
-  test('J steps to the next entry, U marks the opened one unread again, E archives it', async () => {
+  test('J steps to the next entry, U marks the opened one unread again, E finishes it', async () => {
     page.search = 'item=newer'
     const list = serve('requests', [{ ...newer, read: true }, older])
     render(<InboxWorkspace />)
@@ -298,12 +331,11 @@ describe('InboxWorkspace', () => {
   test('an annotation assigned to the reader can be marked as done from the opened entry, and opens in the document', async () => {
     serve('requests', [{ ...newer, type: 'annotation.assigned_to_you', answerIn: 'row', anchorId: 'mark-1', href: '/app/projects/p1/files/d1?mark=mark-1' }])
     render(<InboxWorkspace />)
-    expect(await screen.findByTestId('inbox-opened-done')).toHaveTextContent('Mark as done')
+    expect(await screen.findByTestId('inbox-opened-done')).toHaveTextContent('Done')
     expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent('Open in the document')
-    expect(screen.getByTestId('inbox-opened-archive')).toHaveTextContent('Archive')
   })
 
-  test('archiving the opened entry opens the one that slides into its place', async () => {
+  test('finishing the opened entry opens the one that slides into its place', async () => {
     followTheUrl()
     page.search = 'item=b'
     const list = serve('requests', [
@@ -312,7 +344,7 @@ describe('InboxWorkspace', () => {
       onDocument('c', 'doc-3', { updatedAt: '2026-10-27T08:00:00Z' }),
     ])
     render(<InboxWorkspace />)
-    await userEvent.click(screen.getByTestId('inbox-opened-archive'))
+    await userEvent.click(screen.getByTestId('inbox-opened-done'))
     expect(router.replace).toHaveBeenLastCalledWith('/app/inbox?item=c', { scroll: false })
     expect(list.markRead).toHaveBeenCalledWith(['c'])
     expect(ids()).toEqual(['a', 'c'])
@@ -334,7 +366,7 @@ describe('InboxWorkspace', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/app/inbox?item=z', { scroll: false })
     expect(ids()).toEqual(['y', 'z'])
     expect(current()).toBe('z')
-    expect(toast).toHaveBeenCalledWith('Marked as resolved.', expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }))
+    expect(toast).toHaveBeenCalledWith('Annotation resolved.', expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }))
     expect(marks.update).not.toHaveBeenCalled()
 
     view.unmount()
@@ -357,11 +389,6 @@ describe('InboxWorkspace', () => {
     expect(marks.update).not.toHaveBeenCalled()
   })
 
-  const pressUndo = (): void => {
-    const { action } = vi.mocked(toast).mock.calls.at(-1)?.[1] ?? {}
-    if (!action || typeof action !== 'object' || !('onClick' in action)) throw new Error('the toast offers no undo')
-    act(() => action.onClick(new MouseEvent('click') as never))
-  }
   const hideTab = async (): Promise<void> => {
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
@@ -382,7 +409,7 @@ describe('InboxWorkspace', () => {
   })
 
   test('„Undo“ takes an entry out of the archive again after the page was left', async () => {
-    const list = serve('requests', [onDocument('x', 'doc-1')])
+    const list = serve('requests', [onDocument('x', 'doc-1', { type: 'annotation.mentioned' })])
     const view = render(<InboxWorkspace markClient={markClient()} />)
     await screen.findByTestId('inbox-opened-done')
     await userEvent.keyboard('e')
@@ -392,7 +419,7 @@ describe('InboxWorkspace', () => {
     await waitFor(() => expect(list.unarchive).toHaveBeenCalledWith('x'))
   })
 
-  test('an answered question of the agent leaves „Waiting on you“, and the next entry opens', async () => {
+  test('an answered question of the agent leaves „To do“, and the next entry opens', async () => {
     followTheUrl()
     page.search = 'item=ask'
     const marks = markClient()

@@ -3,6 +3,7 @@ import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { BackLink, ShellContent } from '@/components/shell'
 import { InboxWorkspace } from '@/features/collaboration/components'
+import { InboxRules } from '@/features/notifications/components/inbox-rules'
 import { NotificationPrompt } from '@/features/notifications/components/notification-prompt'
 import { getTranslations } from '@/i18n/server'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -25,6 +26,7 @@ export default async function InboxPage(): Promise<JSX.Element> {
           <InboxWorkspace
             viewerId={session.userId}
             offer={<NotificationPrompt />}
+            rules={<InboxRules />}
             title={t('inbox.title')}
             back={<BackLink fallbackHref="/app" fallbackLabel={t('inbox.page.back')} className="self-start" />}
           />

@@ -1,0 +1,113 @@
+'use client'
+
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { undoable } from '@/components/ui/undo-toast'
+import { useUndoableArchive } from '@/hooks/use-undoable-archive'
+import { useLocale, useTranslations } from '@/i18n'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
+import { AnnotationRequestError } from '@/lib/annotations/client'
+import type { InboxItemView } from '@/lib/inbox/types'
+import { isOpenRequest } from '../lib/inbox-queue'
+import { formatReturn } from '../lib/inbox-return-time'
+import type { UseInboxListResult } from './use-inbox'
+import { markOf } from './use-inbox-mark'
+import type { InboxMarkClient } from './use-mark-answer'
+
+export interface InboxMoves {
+  finish: (item: InboxItemView) => void
+  postpone: (item: InboxItemView, until: Date) => void
+  bringBack: (item: InboxItemView) => void
+  /** Everything of one matter or one project at once, undone at once. */
+  finishAll: (items: readonly InboxItemView[], description?: string) => void
+  /** Left the list here while the write still waits out its undo. */
+  leaving: ReadonlySet<string>
+}
+
+/** An annotation given to the reader is theirs to close, so finishing it closes the annotation too. */
+export const finishesAtSource = (item: InboxItemView): boolean =>
+  item.type === 'annotation.assigned_to_you' && isOpenRequest(item) && item.answerIn === 'row' && markOf(item) !== null
+
+export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkClient): InboxMoves {
+  const t = useTranslations(collaborationCopy)
+  const { locale } = useLocale()
+  const { archive, unarchive, unarchiveAll, archiveMany, snooze, unsnooze, refresh } = list
+  const putAway = useUndoableArchive(archive, { takeBack: unarchive })
+  const resolving = useRef(new Map<string, InboxItemView>())
+  const [postponing, setPostponing] = useState<ReadonlySet<string>>(new Set())
+
+  const setMark = useCallback(
+    async (itemId: string, status: 'open' | 'resolved', expectedStatus: 'open' | 'resolved'): Promise<boolean> => {
+      const target = resolving.current.get(itemId)
+      const mark = target ? markOf(target) : null
+      if (!mark) return false
+      const written = await markClient.update(mark.documentId, mark.annotationId, { status, expectedStatus }).then(
+        () => true,
+        (cause: unknown) => (status === 'resolved' && cause instanceof AnnotationRequestError && cause.status === 409 ? 'closed-already' : false)
+      )
+      if (written === 'closed-already') {
+        await archive(itemId)
+        return false
+      }
+      if (!written) toast.error(t('inbox.mark.failed'))
+      refresh()
+      return written
+    },
+    [archive, markClient, refresh, t]
+  )
+  const close = useUndoableArchive(
+    useCallback((itemId: string) => setMark(itemId, 'resolved', 'open'), [setMark]),
+    { takeBack: useCallback((itemId: string) => setMark(itemId, 'open', 'resolved'), [setMark]) }
+  )
+
+  const finish = useCallback(
+    (item: InboxItemView): void => {
+      const atSource = finishesAtSource(item)
+      const via = atSource ? close : putAway
+      if (atSource) resolving.current.set(item.id, item)
+      via.request(item.id)
+      const staysOpen = !atSource && isOpenRequest(item)
+      toast(t(atSource ? 'inbox.moved.closed' : 'inbox.moved.done'), {
+        ...undoable(t('inbox.undo'), () => via.undo(item.id)),
+        ...(staysOpen ? { description: t('inbox.moved.staysOpen') } : {}),
+      })
+    },
+    [close, putAway, t]
+  )
+
+  const postpone = useCallback(
+    (item: InboxItemView, until: Date): void => {
+      const before = item.snoozedUntil ?? null
+      setPostponing((current) => new Set(current).add(item.id))
+      void snooze(item.id, until.toISOString()).then((done) => {
+        setPostponing((current) => new Set([...current].filter((id) => id !== item.id)))
+        if (!done) return void toast.error(t('inbox.errors.actionFailed'))
+        toast(t('inbox.moved.later', { when: formatReturn(until.toISOString(), locale) }), undoable(t('inbox.undo'), () => void (before ? snooze(item.id, before) : unsnooze(item.id))))
+      })
+    },
+    [snooze, unsnooze, locale, t]
+  )
+
+  const bringBack = useCallback(
+    (item: InboxItemView): void => {
+      void (item.archived ? unarchive(item.id) : unsnooze(item.id)).then((done) => {
+        if (!done) return void toast.error(t('inbox.errors.actionFailed'))
+        toast(t(item.actionable ? 'inbox.moved.backToDo' : 'inbox.moved.backToNews'))
+      })
+    },
+    [unarchive, unsnooze, t]
+  )
+
+  const finishAll = useCallback(
+    (items: readonly InboxItemView[], description?: string): void => {
+      void archiveMany(items.map((item) => item.id)).then((archivedAt) => {
+        if (!archivedAt) return void toast.error(t('inbox.errors.actionFailed'))
+        toast(t('inbox.moved.done'), { ...undoable(t('inbox.undo'), () => void unarchiveAll(archivedAt)), ...(description ? { description } : {}) })
+      })
+    },
+    [archiveMany, unarchiveAll, t]
+  )
+
+  const leaving = useMemo(() => new Set([...putAway.pendingIds, ...close.pendingIds, ...postponing]), [putAway.pendingIds, close.pendingIds, postponing])
+  return { finish, postpone, bringBack, finishAll, leaving }
+}

@@ -116,7 +116,8 @@ const loading = (mark: AnnotationView = annotation()) => vi.fn(async () => mark)
 const refusing = () => vi.fn(async (): Promise<AnnotationView> => Promise.reject(new Error('503')))
 
 function open(item: InboxItemView, props: Partial<InboxOpenedProps> = {}) {
-  const handlers = { onArchive: vi.fn(), onUnarchive: vi.fn(), onResolve: vi.fn(), onAnswered: vi.fn(), onPick: vi.fn() }
+  const moves = { finish: vi.fn(), postpone: vi.fn(), bringBack: vi.fn() }
+  const handlers = { moves, onAnswered: vi.fn(), onPick: vi.fn() }
   render(
     <I18nProvider initialLocale="de" fixedLocale>
       <InboxOpened item={item} {...handlers} {...props} />
@@ -143,23 +144,23 @@ describe('InboxOpened — an entry about a mark', () => {
     open(entry(), { loadMark: loading(annotation({ status: 'resolved' })) })
     await screen.findByTestId('inbox-mark-place')
     expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
   })
 
-  test.each([['annotation.mentioned'], ['agent.asks_you']] as const)('offers no „Als erledigt markieren“ for %s: being asked is not being responsible', async (type) => {
-    open(entry({ type }), { loadMark: loading() })
-    expect(await screen.findByTestId('inbox-opened-reply')).toBeInTheDocument()
-    expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
+  test('says what kind it is and what takes it off the list, and leads to the rule for that kind', async () => {
+    open(entry({ category: 'requests' }), { loadMark: loading() })
+    expect(screen.getByTestId('inbox-why')).toHaveTextContent('Anfragen an Sie. Bleibt hier, bis die Aufgabe erledigt ist.')
+    expect(screen.getByTestId('inbox-why-rules')).toHaveAttribute('href', expect.stringContaining('rules=requests'))
+    await screen.findByTestId('inbox-mark-place')
   })
 
-  test('a mark that fails to load says so, and the entry can still be archived and opened in the document', async () => {
-    const { onArchive } = open(entry(), { loadMark: refusing() })
+  test('a mark that fails to load says so, and the entry can still be finished and opened in the document', async () => {
+    const item = entry()
+    const { moves } = open(item, { loadMark: refusing() })
     expect(await screen.findByText('Die Anmerkung konnte nicht geladen werden. Öffnen Sie sie im Dokument.')).toBeInTheDocument()
     expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
     expect(screen.getByTestId('inbox-opened-go')).toHaveTextContent('Im Dokument öffnen')
-    await userEvent.click(screen.getByTestId('inbox-opened-archive'))
-    expect(onArchive).toHaveBeenCalledWith('i1')
+    await userEvent.click(screen.getByTestId('inbox-opened-done'))
+    expect(moves.finish).toHaveBeenCalledWith(item)
   })
 })
 
@@ -185,14 +186,23 @@ describe('InboxOpened — an entry about anything else', () => {
     expect(loadMark).not.toHaveBeenCalled()
     expect(screen.queryByTestId('inbox-mark-place')).not.toBeInTheDocument()
     expect(screen.queryByTestId('inbox-opened-reply')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
   })
 
-  test('an archived entry offers to restore it', async () => {
-    const { onUnarchive, onArchive } = open(entry({ type: 'upload.completed', resourceType: 'upload_batch', anchorId: null, href: '/app/uploads/b1', archived: true }))
-    await userEvent.click(screen.getByTestId('inbox-opened-archive'))
-    expect(screen.getByTestId('inbox-opened-archive')).toHaveTextContent('Wiederherstellen')
-    expect(onUnarchive).toHaveBeenCalledWith('i1')
-    expect(onArchive).not.toHaveBeenCalled()
+  const chat = { type: 'mention.requested', resourceType: 'conversation', resourceId: 'c1', anchorId: null, href: '/app/chat/c1', answerIn: null } as const
+
+  test('one the person put away says the request is still open, and offers to bring it back and nothing else', async () => {
+    const item = entry({ ...chat, archived: true, state: 'archived' })
+    const { moves } = open(item)
+    expect(screen.getByTestId('inbox-outcome')).toHaveTextContent('Noch offen')
+    expect(screen.queryByTestId('inbox-opened-done')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('inbox-opened-later')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('inbox-opened-back'))
+    expect(moves.bringBack).toHaveBeenCalledWith(item)
+  })
+
+  test('one that was settled where it came from says so and offers no move', () => {
+    open(entry({ ...chat, state: 'resolved' }))
+    expect(screen.getByTestId('inbox-outcome')).toHaveTextContent('Geklärt')
+    for (const move of ['done', 'later', 'back']) expect(screen.queryByTestId(`inbox-opened-${move}`)).not.toBeInTheDocument()
   })
 })

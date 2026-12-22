@@ -8,7 +8,7 @@ import { INBOX_LIST_LIMIT, listInboxItems, listUnreadAnchors } from './repositor
 import { withLiveCounts } from './live-counts'
 import {
   canonicalInboxType,
-  listsWaiting,
+  isListedByKey,
   type InboxItemView,
   type InboxListFilter,
   type InboxListResponse,
@@ -54,7 +54,7 @@ export async function listInbox(
       ),
     ),
   )
-  const merged = perLane.flat().sort(listsWaiting(filter) ? earliestDueFirst : newestFirst)
+  const merged = perLane.flat().sort(isListedByKey(filter) ? earliestDueFirst : newestFirst)
   const rows = merged.slice(0, pageSize)
   const hasMore = merged.length > pageSize
   const last = rows.at(-1)

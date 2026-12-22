@@ -1,5 +1,6 @@
 import type { InboxItemType, InboxTargetType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
+import type { PushCategory } from './push-categories'
 import type { MarkMention } from '@/lib/annotations/types'
 import type { UploadReport } from '@/lib/upload-batches/upload-report'
 import { LEGACY_AGENT_INBOX_TYPES, type StoredInboxType } from './legacy-agent-types'
@@ -35,20 +36,50 @@ export interface InboxItemView {
   marksRevision?: number | null
   changes?: number | null
   guarded?: number | null
+  snoozedUntil?: string | null
+  doneAt?: string | null
+  category?: PushCategory | null
   uploadReport?: UploadReport | null
+  matterKey?: string
+  remindedOn?: string | null
   answerIn: InboxAnswerPlace | null
   pilotiWakes?: boolean
   createdAt: string
   updatedAt: string
 }
 
+export interface WaitingOnView {
+  id: string
+  type: InboxItemType
+  subject: string | null
+  related: string | null
+  excerpt: string | null
+  href: string
+  projectId: string | null
+  projectName: string | null
+  dueOn: string | null
+  since: string
+  people: { userId: string; name: string | null }[]
+  external: boolean
+  remindedOn: string | null
+  canRemind: boolean
+}
+
+export interface WaitingOnResponse {
+  waiting: WaitingOnView[]
+}
+
 export type InboxAnswerPlace = 'row' | 'review'
 
-export const INBOX_LIST_FILTERS = ['pending', 'requests', 'news', 'unread', 'all', 'archived'] as const
+export const INBOX_LIST_FILTERS = ['pending', 'requests', 'news', 'unread', 'later', 'done', 'all', 'archived'] as const
 export type InboxListFilter = (typeof INBOX_LIST_FILTERS)[number]
 
 /** Both names a caller may send for what waits for the person: listed by due date, the undated after, newest first. */
 export const listsWaiting = (filter: InboxListFilter): boolean => filter === 'pending' || filter === 'requests'
+
+export const isListedByKey = (filter: InboxListFilter): boolean => listsWaiting(filter) || filter === 'later'
+
+export const isDone = (filter: InboxListFilter): boolean => filter === 'done' || filter === 'archived'
 
 /** What the bell shows: how much waits, and how much of the news is unread. Nothing is in both. */
 export interface InboxBadgeCounts {
@@ -56,11 +87,12 @@ export interface InboxBadgeCounts {
   unread: number
 }
 
-/** `requests` and `news` are the lengths of the lists their filters read; `unread` is how much of `news` is unread. */
+/** `requests`, `news` and `later` are the lengths of the lists their filters read; `unread` is how much of `news` is unread. */
 export interface InboxCounts {
   requests: number
   news: number
   unread: number
+  later: number
 }
 
 export interface InboxListResponse {
@@ -157,6 +189,9 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'inbound_mail.fraud_reported': { icon: 'shield-alert', i18nKey: 'inboundMailFraudReported', tone: 'warning' },
   'base_knowledge.new_edition': { icon: 'layers', i18nKey: 'baseKnowledgeNewEdition', tone: 'info' },
   'document.fire_rating_changed': { icon: 'shield-alert', i18nKey: 'documentFireRatingChanged', tone: 'warning' },
+  'drawing_review.response_requested': { icon: 'layers', i18nKey: 'drawingReviewRequested', tone: 'request' },
+  'drawing_review.responded': { icon: 'check-circle', i18nKey: 'drawingReviewResponded', tone: 'info' },
+  'document.review_decided': { icon: 'check-circle', i18nKey: 'documentReviewDecided', tone: 'info' },
   'annotation.looks_done': { icon: 'check-circle', i18nKey: 'annotationLooksDone', tone: 'info', anchor: 'mark' },
   'project.member_added': { icon: 'user-plus', i18nKey: 'projectMemberAdded', tone: 'info' },
   'project.role_changed': { icon: 'user-plus', i18nKey: 'projectRoleChanged', tone: 'info' },

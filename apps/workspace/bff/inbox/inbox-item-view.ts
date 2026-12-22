@@ -4,6 +4,7 @@ import { parseUploadReport } from '@/lib/upload-batches/upload-report'
 import { answerPlaceOf, type MarkAnswers } from './inbox-answer-places'
 import { coerceCount, coerceDay, coerceMentions, coerceText, coerceVariant, nonEmpty } from './inbox-payload-coercion'
 import { targetKey } from './inbox-target-access'
+import { pushCategoryOf } from './push-policy'
 import type { InboxTargetAccess, RunMessageRef } from './targets'
 import { canonicalInboxType, type InboxItemState, type InboxItemView } from './types'
 
@@ -12,10 +13,15 @@ const EXCERPT_MAX_LENGTH = 500
 
 function deriveState(row: InboxItem): InboxItemState {
   if (row.inertAt) return 'inert'
-  if (row.archivedAt) return 'archived'
   if (row.resolvedAt) return 'resolved'
+  if (row.archivedAt) return 'archived'
   if (row.readAt) return 'read'
   return 'unread'
+}
+
+function doneAtOf(row: InboxItem): string | null {
+  const ends = [row.archivedAt, row.resolvedAt, row.inertAt].flatMap((at) => (at ? [at.getTime()] : []))
+  return ends.length > 0 ? new Date(Math.max(...ends)).toISOString() : null
 }
 
 export function toItemView(
@@ -73,6 +79,11 @@ export function toItemView(
     uploadReport: access ? parseUploadReport(payload.report) : null,
     answerIn,
     pilotiWakes: answerIn === 'row' && answers.wakesOn,
+    snoozedUntil: row.snoozedUntil?.toISOString() ?? null,
+    doneAt: doneAtOf(row),
+    matterKey: row.matterKey ?? row.groupKey,
+    remindedOn: access ? coerceDay(payload.remindedOn) : null,
+    category: pushCategoryOf(row.type, row.payload),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
