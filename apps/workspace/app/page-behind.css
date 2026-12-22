@@ -1,0 +1,20 @@
+/* An open menu, select or dialog writes `pointer-events` and a scroll-bar variable on <body>. Both inherit, so every
+   element of the page was styled again, twice per opening. Here the page keeps its own `pointer-events`, the variable
+   stays on <body>, and one shield under the open layer (z 50) takes the presses the page no longer refuses itself. */
+@property --removed-body-scroll-bar-size {
+  syntax: '*';
+  inherits: false;
+}
+
+[data-page-behind] {
+  display: contents;
+  pointer-events: auto;
+}
+
+body[style*='pointer-events: none']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  pointer-events: auto;
+}
