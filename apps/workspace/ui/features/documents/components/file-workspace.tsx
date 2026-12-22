@@ -5,7 +5,7 @@ import { AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
@@ -41,7 +41,8 @@ import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
 import { FolderCreateContext, type FolderCreate } from './folder-picker-create'
 import { CopyHereProvider } from './copy-here'
 import { FolderDeleteConfirmDialog } from './folder-delete-confirm'
-import { PreviewStepsProvider, usePreviewSteps } from './preview-steps'
+import { usePreviewWalk } from './preview-steps'
+import { sortFiles } from '../lib/file-sort'
 import { FileBrowserPane } from './file-browser-pane'
 import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
@@ -77,6 +78,7 @@ export interface FileWorkspaceProps {
   initialFiles?: readonly DocumentWireRow[]
   initialNextCursor?: string | null
   initialFolderId?: string | null
+  initialPhone?: boolean
   renderLevelNotice?: (level: { folderId: string | null; revision: string; reload: () => void }) => ReactNode
 }
 
@@ -123,9 +125,12 @@ function ShelfListing({
   initialFiles,
   initialNextCursor = null,
   initialFolderId = null,
+  initialPhone = false,
   renderLevelNotice,
 }: FileWorkspaceProps) {
   const t = useTranslations(filesCopy)
+  const { locale } = useLocale()
+  const phone = usePhoneLayout(initialPhone)
   const { canManage, canCollaborate } = shelf
   const state = useFileWorkspaceListing({ shelf, initialFolders, initialFiles, initialNextCursor, initialFolderId })
   const {
@@ -196,8 +201,7 @@ function ShelfListing({
     shelfCount,
     listingError,
     retryListing,
-  } = useFileWorkspaceView({ shelf, state, writableHere, handlers })
-  const phone = usePhoneLayout()
+  } = useFileWorkspaceView({ shelf, state, writableHere, handlers, phone })
   const [treeShown, setTreeShown] = useFolderTreeShown()
   useUndoShortcut()
   const levelScrollRef = useLevelScroll<HTMLDivElement>({ folderId: selectedFolderId, folders, loading: (pagedView ? level.isLoading : listing.isLoading) || tree.isFirstLoad, waitForLoad: pagedView })
@@ -326,7 +330,15 @@ function ShelfListing({
       showInFolder,
     ]
   )
-  const steps = usePreviewSteps(levelFiles, sort, channel.openId, selectFile)
+  const { slice } = briefSurface
+  const { hits: contentHits, active: searchingContent } = search.semantic
+  const { searching: searchingNames, hitFiles } = picking
+  const filesOnScreen = useMemo(() => {
+    if (searchingContent) return contentHits
+    if (searchingNames) return hitFiles
+    return sortFiles(slice ? slice.files : levelFiles, sort, locale)
+  }, [searchingContent, contentHits, searchingNames, hitFiles, slice, levelFiles, sort, locale])
+  usePreviewWalk(filesOnScreen, channel.openId, selectFile, pagedView && !searchingContent && !slice ? level : undefined)
   const zip = useZipDownload(shelf)
   const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true })
   usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
@@ -360,7 +372,6 @@ function ShelfListing({
   }
 
   return (
-    <PreviewStepsProvider steps={steps}>
     <SelectionGroupProvider group={group}>
     <ZipDownloadContext.Provider value={zip}>
     <UploadIntoContext.Provider value={canManage ? uploadInto : null}>
@@ -596,7 +607,6 @@ function ShelfListing({
     </UploadIntoContext.Provider>
     </ZipDownloadContext.Provider>
     </SelectionGroupProvider>
-    </PreviewStepsProvider>
   )
 }
 

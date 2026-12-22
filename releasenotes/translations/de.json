@@ -1664,6 +1664,10 @@
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
   },
   {
+    "en": "A screen reader no longer hears that only the open document can be used while the side navigation still works beside it.",
+    "de": "Ein Screenreader meldet nicht mehr, dass nur das geöffnete Dokument verwendet werden kann, während die Seitennavigation weiterhin daneben funktioniert."
+  },
+  {
     "en": "A script your connected AI client runs in the workspace now receives the same answer the client reads, so a list of projects is no longer read as empty.",
     "de": "Ein Skript, das Ihr verbundener KI-Client im Workspace ausführt, erhält jetzt dieselbe Antwort wie der Client selbst, sodass eine Projektliste nicht mehr als leer eingelesen wird."
   },
@@ -4512,6 +4516,10 @@
     "de": "In einer Ansicht eines IFC-Modells schneidet Schnitt das Gebäude jetzt vertikal – wie ein Gebäudeschnitt durch die Mitte. Mit dem Schieberegler legen Sie die Schnitttiefe fest. Wenn Sie auf Frei wechseln, bleibt der Schnitt als Schnittperspektive erhalten."
   },
   {
+    "en": "In an open document, ← and → go to the previous and next file of the list it was opened from. A document of several pages turns its pages first.",
+    "de": "In einem geöffneten Dokument wechseln Sie mit ← und → zur vorherigen bzw. nächsten Datei in der Liste, aus der Sie es geöffnet haben. Bei mehrseitigen Dokumenten blättern Sie zuerst durch die Seiten."
+  },
+  {
     "en": "In every Papierkorb, a project's, the Bürobibliothek's and Meine Ablage's, you can tick several entries and restore them together, and „Papierkorb leeren“ deletes everything you may delete for good after asking how many entries go. Entries under a retention obligation stay, and the message says how many.",
     "de": "In den Papierkörben von Projekten, der Bürobibliothek und „Meine Ablage“ können Sie mehrere Einträge markieren und gemeinsam wiederherstellen. Mit „Papierkorb leeren“ löschen Sie nach einer Rückfrage alle Einträge endgültig, die Sie löschen dürfen. Einträge mit Aufbewahrungspflicht bleiben erhalten; die Meldung nennt ihre Anzahl."
   },
@@ -5110,6 +5118,10 @@
   {
     "en": "On a phone, every page of a project (the chat, the files, the mail and the settings) uses the whole width of the screen again. It was squeezed into a narrow strip beside an empty column.",
     "de": "Auf dem Smartphone nutzen alle Seiten eines Projekts (Chat, Dateien, E-Mail und Einstellungen) wieder die gesamte Bildschirmbreite. Zuvor waren sie neben einer leeren Spalte auf einen schmalen Streifen zusammengedrückt."
+  },
+  {
+    "en": "On a phone, files stand in a compact list, so more of them fit on the screen. A folder of photos keeps its tiles.",
+    "de": "Auf dem Smartphone werden Dateien kompakt als Liste angezeigt, sodass mehr davon auf den Bildschirm passen. Ein Ordner mit Fotos behält seine Kachelansicht."
   },
   {
     "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
@@ -7364,6 +7376,10 @@
     "de": "Der Link in der Vorschau einer Quelle sagt jetzt, wo er öffnet: eine Rechtsdatenbank mit ihrem Namen, etwa „In RIS öffnen“, und eine Website mit ihrer Adresse, etwa „Auf topwien.at öffnen“. Bisher hieß es bei jedem Link, er öffne im RIS."
   },
   {
+    "en": "The list in the files shows each plan's revision, its approval and who is responsible, so the state of a set of plans can be read without opening one.",
+    "de": "Die Liste in den Dateien zeigt den Revisionsstand jedes Plans, dessen Freigabe und die verantwortliche Person. So ist der Status eines Plansatzes erkennbar, ohne einen Plan zu öffnen."
+  },
+  {
     "en": "The list of Outlook imports shows how many mail threads an import started or added to, and how many mails the project already had.",
     "de": "Die Liste der Outlook-Importe zeigt, wie viele Mail-Threads ein Import neu erstellt oder ergänzt hat und wie viele Mails das Projekt bereits hat."
   },
@@ -8680,6 +8696,10 @@
     "de": "Wenn die Suche in den Bauvorschriften keine Antwort auf Ihre Frage findet, teilt Piloti Ihnen jetzt mit, dass keine passende Textstelle gefunden wurde, statt anhand lose verwandter Texte zu antworten."
   },
   {
+    "en": "When the chat asks you a question and you answer it the moment it appears, your answer is no longer turned away.",
+    "de": "Wenn der Chat Ihnen eine Frage stellt und Sie antworten, sobald sie erscheint, wird Ihre Antwort nicht mehr zurückgewiesen."
+  },
+  {
     "en": "When the confidence check cannot run, the chip says so instead of showing a level.",
     "de": "Wenn die Konfidenzprüfung nicht ausgeführt werden kann, zeigt der Chip dies an, statt eine Stufe anzuzeigen."
   },
@@ -8992,6 +9012,10 @@
     "de": "Wenn Ihr verbundener Assistent nach einem nicht vorhandenen Ort oder mit einer nicht verfügbaren Suchart sucht, werden ihm jetzt die zulässigen Optionen angezeigt, statt ein scheinbar leeres Ergebnis zu liefern."
   },
   {
+    "en": "When your device loses its connection, a line at the top of the page says so until it is back. What you have open stays.",
+    "de": "Wenn Ihr Gerät die Verbindung verliert, weist eine Zeile oben auf der Seite darauf hin, bis die Verbindung wiederhergestellt ist. Was Sie geöffnet haben, bleibt geöffnet."
+  },
+  {
     "en": "When your follow of an E-Mail-Verlauf ends without you ending it, a notice now tells you why, so you know replies wait in the E-Mail-Eingang again. If the first follower has lost access, the reply is appended for the next.",
     "de": "Wenn Sie einem E-Mail-Verlauf nicht selbst entfolgen, sondern Ihre Verfolgung endet, erfahren Sie jetzt in einem Hinweis warum – und wissen, dass Antworten wieder in Ihrem E-Mail-Eingang landen. Hat der erste Follower keinen Zugriff mehr, wird die Antwort dem nächsten angehängt."
   },
@@ -9198,6 +9222,10 @@
   {
     "en": "With several files selected, the Delete key (Cmd+Backspace on a Mac) deletes them together, and Shift with the arrow keys widens or narrows the selection. F2 and Delete also work on a folder.",
     "de": "Wenn Sie mehrere Dateien auswählen, löschen Sie sie gemeinsam mit der Entf-Taste (Cmd+Backspace auf dem Mac). Mit Umschalt- und Pfeiltasten erweitern oder verkleinern Sie die Auswahl. F2 und Entf funktionieren auch bei Ordnern."
+  },
+  {
+    "en": "With the keyboard, Tab leaves a folder after two presses, whatever its length. It used to stop at the menu of every single file.",
+    "de": "Mit der Tab-Taste verlassen Sie einen Ordner nach zweimaligem Drücken, unabhängig von der Anzahl der Dateien. Bisher hielt sie bei jedem einzelnen Dateimenü an."
   },
   {
     "en": "Without a known site, a question about a limit or a distance is answered with a question for the site, and no longer with a figure from a guideline.",
