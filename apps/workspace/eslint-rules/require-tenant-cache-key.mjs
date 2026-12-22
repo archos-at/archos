@@ -4,8 +4,7 @@
  * `getCached` returns BEFORE the loader runs. A key with no organization segment
  * therefore serves whichever tenant populated it first, to every tenant, and it
  * never enters the tenant scope where row-level security would have caught the
- * read. That is not hypothetical: `docs/contributing/gotchas.md:36` records it
- * as "Cached project context comes back belonging to another tenant", and
+ * read. It happened: cached project context came back belonging to another tenant, and
  * `apps/workspace/AGENTS.md` carries "Put the organization in every cache key" as
  * a rule precisely because a reviewer had to say it.
  *
@@ -194,7 +193,7 @@ export default {
       unscoped:
         'This cache key carries no organization segment. `getCached` returns before the loader runs, ' +
         "so the first tenant to populate this key serves its value to every other tenant, and the read " +
-        'never enters a tenant scope where row-level security would catch it (gotchas.md:36). ' +
+        'never enters a tenant scope where row-level security would catch it. ' +
         'Interpolate the organization id into the key — `lib/project-profile/prompt-view.ts` is the ' +
         'pattern — or, if the value really is the same for the whole deployment, add the key to ' +
         'eslint-rules/global-cache-keys.mjs with the reason it is safe to share.',

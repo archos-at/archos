@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { namingTransactionFailures } from "../../workers/database-unavailable.js";
+import { bindingJavaScriptValues } from "../../workers/driver-values.js";
 import {
   MissingTenantContextError,
   ORGANIZATION_SETTING,
@@ -163,6 +164,7 @@ export function createDb() {
     }),
   );
   dbInstance = drizzle(tenantScopedClient(client));
+  bindingJavaScriptValues(client);
 
   return dbInstance;
 }

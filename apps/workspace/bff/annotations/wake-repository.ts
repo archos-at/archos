@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { documentAnnotations, pilotiWakes, type AgentWakeRow } from '@/lib/db/schema/document-annotations'
+import { atInstant } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { AGENT_WAKE_LIFECYCLE } from './lifecycles'
 import type { AgentWakeTrigger } from './types'
@@ -167,7 +168,7 @@ export async function handBackDelegation(
       and(
         eq(documentAnnotations.organizationId, organizationId),
         eq(documentAnnotations.id, annotationId),
-        eq(documentAnnotations.delegatedAt, delegatedAt)
+        atInstant(documentAnnotations.delegatedAt, delegatedAt)
       )
     )
     .returning({ id: documentAnnotations.id })

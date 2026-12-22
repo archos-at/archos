@@ -186,7 +186,7 @@ export async function rehomeFolder(
   const escaped = root.path.replace(/([\\%_])/g, '\\$1')
   await tx.execute(sql`
     UPDATE project_folders f
-    SET path = ${home.newPath} || substring(f.path from ${root.path.length + 1}), updated_at = ${home.at.toISOString()}::timestamptz
+    SET path = ${home.newPath} || substring(f.path from char_length(${root.path}::text) + 1), updated_at = ${home.at.toISOString()}::timestamptz
     WHERE ${shelfFolderSql(shelf, organizationId, 'f')} AND f.deleted_at IS NULL AND f.path LIKE ${`${escaped}/%`}
   `)
 }

@@ -50,6 +50,12 @@ const FIXTURES = {
     "export const isDuplicate = (error: { code: string }) => error.code === '23505'",
     'export const text = (page: { getTextContent(): void }) => page.getTextContent()',
     "export const redis = require('ioredis')",
+    "import { eq, not, sql } from 'drizzle-orm'",
+    'export const newest = sql<Date | null>`max(${table.createdAt})`',
+    'export const seen = eq(table.claimedAt, date)',
+    'export const hidden = not(newest)',
+    'export const hold = () => tx.execute(sql`SAVEPOINT hold`)',
+    'export const some = sql`id = ANY(${ids}::uuid[])`',
   ].join('\n'),
   'bff/canary.spec.ts': [
     "import { getCached } from '@/lib/cache'",
@@ -89,6 +95,7 @@ const EXPECTED = [
   ['app/canary/page.tsx', 'grid(click-label)'],
   ['bff/canary.ts', 'grid(require-tenant-cache-key)'],
   ['bff/canary.ts', 'grid(no-restricted-syntax)'],
+  ['bff/canary.ts', 'grid(sql-parameters)'],
   ['app/api/canary/route.ts', 'eslint(no-restricted-imports)'],
   ['bff/canary-repository.ts', 'eslint(no-restricted-imports)'],
   ['ui/features/cards/schematics/kit.tsx', 'grid(card-type-scale)'],
@@ -133,7 +140,7 @@ describe('.oxlintrc.json', () => {
 
   it('reports each restricted selector once', () => {
     const restricted = findings.filter(([f, r]) => f === 'bff/canary.ts' && r === 'grid(no-restricted-syntax)')
-    assert.equal(restricted.length, 4)
+    assert.equal(restricted.length, 8)
   })
 
   it('reports only the value import from the db in a route, and the schema barrel outside one', () => {

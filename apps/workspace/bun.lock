@@ -187,6 +187,7 @@
   },
   "patchedDependencies": {
     "@ifc-lite/renderer@9.0.0": "patches/@ifc-lite%2Frenderer@9.0.0.patch",
+    "drizzle-orm@0.45.4": "patches/drizzle-orm@0.45.4.patch",
     "@workos-inc/authkit-nextjs@4.6.4": "patches/@workos-inc%2Fauthkit-nextjs@4.6.4.patch",
     "@uiw/react-markdown-preview@5.2.1": "patches/@uiw%2Freact-markdown-preview@5.2.1.patch",
   },

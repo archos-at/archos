@@ -15,6 +15,7 @@ import motionVocabulary from './motion-vocabulary.mjs'
 import noRestrictedSyntax from './no-restricted-syntax.mjs'
 import requireTenantCacheKey from './require-tenant-cache-key.mjs'
 import requireTenantScope from './require-tenant-scope.mjs'
+import sqlParameters from './sql-parameters.mjs'
 import touchTarget from './touch-target.mjs'
 
 export default {
@@ -27,6 +28,7 @@ export default {
     'field-focus-inside': fieldFocusInside,
     'layout-before-paint': layoutBeforePaint,
     'no-restricted-syntax': noRestrictedSyntax,
+    'sql-parameters': sqlParameters,
     'touch-target': touchTarget,
     'click-label': clickLabel,
   },

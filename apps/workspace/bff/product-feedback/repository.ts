@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, or, type SQL } from 'drizzle-o
 import { BadRequestError } from '@/lib/api/errors'
 import { getDb } from '@/lib/db'
 import { organizations } from '@/lib/db/schema/organizations'
+import { atInstant } from '@/lib/db/predicates'
 import {
   productFeedback,
   productFeedbackImages,
@@ -68,7 +69,7 @@ export async function listOwnProductFeedback(
     const { createdAt, id } = page.before
     const older = or(
       lt(productFeedback.createdAt, createdAt),
-      and(eq(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
+      and(atInstant(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
     )
     if (older) clauses.push(older)
   }
@@ -90,7 +91,7 @@ export async function listOrganizationProductFeedback(
     const { createdAt, id } = page.before
     const older = or(
       lt(productFeedback.createdAt, createdAt),
-      and(eq(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
+      and(atInstant(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
     )
     if (older) clauses.push(older)
   }
@@ -188,7 +189,7 @@ export async function rewindReporterNotifiedAt(
       and(
         eq(productFeedback.id, id),
         eq(productFeedback.organizationId, organizationId),
-        eq(productFeedback.reporterNotifiedAt, from)
+        atInstant(productFeedback.reporterNotifiedAt, from)
       )
     )
 }
@@ -214,7 +215,7 @@ function listFilters(options: ListProductFeedbackOptions): SQL | undefined {
     const { createdAt, id } = options.before
     const older = or(
       lt(productFeedback.createdAt, createdAt),
-      and(eq(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
+      and(atInstant(productFeedback.createdAt, createdAt), lt(productFeedback.id, id))
     )
     if (older) clauses.push(older)
   }
