@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 
-import { act, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
 import type { SearchBody } from '@/lib/search/search-wire'
@@ -52,6 +52,10 @@ const optionNames = (): string[] => screen.getAllByRole('option').map((option) =
 
 const field = (): HTMLElement => screen.getByPlaceholderText(/./)
 
+function typeWithoutPause(text: string): void {
+  for (let end = 1; end <= text.length; end += 1) fireEvent.change(field(), { target: { value: text.slice(0, end) } })
+}
+
 function ofKinds(kinds: SearchBody['kinds']): typeof SEARCH_FIXTURE_RESPONSE {
   if (!kinds) return SEARCH_FIXTURE_RESPONSE
   const sections = Object.fromEntries(Object.entries(SEARCH_FIXTURE_RESPONSE.sections).filter(([kind]) => kinds.some((asked) => asked === kind)))
@@ -75,7 +79,7 @@ describe('CommandPalette: the workspace search', () => {
 
   it('asks once typing pauses, for three hits of each kind without facet counts, across the office', async () => {
     render(palette())
-    await userEvent.type(field(), 'Fluchtweg GK 4')
+    typeWithoutPause('Fluchtweg GK 4')
     await waitFor(() => expect(asked).toHaveLength(1))
     expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
     await new Promise((resolve) => setTimeout(resolve, 250))
@@ -85,7 +89,7 @@ describe('CommandPalette: the workspace search', () => {
   it('searches the whole office from inside a project too, and says so', async () => {
     render(inProject())
     expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro, dieses Projekt bevorzugt')
-    await userEvent.type(field(), 'EP-03')
+    typeWithoutPause('EP-03')
     await waitFor(() => expect(asked).toHaveLength(1))
     expect(asked[0].query).toBe('')
     expect(asked[0].body.nearProjectId).toBe(PROJECT)
@@ -99,7 +103,7 @@ describe('CommandPalette: the workspace search', () => {
       'Chats',
       'Projekte',
     ])
-    await userEvent.type(field(), 'Fluchtweg')
+    typeWithoutPause('Fluchtweg')
     await waitFor(() => expect(asked).toHaveLength(1))
     await userEvent.click(screen.getByTestId('palette-kind-chats'))
     await waitFor(() => expect(asked).toHaveLength(2))
@@ -262,7 +266,7 @@ describe('CommandPalette: the workspace search', () => {
       })
     )
     render(palette())
-    await userEvent.type(field(), 'xyz')
+    typeWithoutPause('xyz')
     const retry = await screen.findByTestId('palette-search-retry')
     await waitFor(() => expect(retry).toHaveAttribute('aria-selected', 'true'))
     await userEvent.keyboard('{Enter}')
