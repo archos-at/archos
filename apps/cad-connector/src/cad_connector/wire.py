@@ -90,6 +90,7 @@ class SyncRequest(Wire):
     protocol: int = PROTOCOL
     connector_version: str
     busy: bool
+    working_on: list[str]
     wait_seconds: int
     instances: list[InstanceReport]
     problems: list[Problem]

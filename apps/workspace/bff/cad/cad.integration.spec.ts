@@ -50,6 +50,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     protocol: 1,
     connectorVersion: '0.1.0',
     busy: false,
+    workingOn: [],
     waitSeconds: 0,
     problems: [],
     instances: [
@@ -234,6 +235,22 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const again = await machine.work(() => completed({ second: true }))
     expect(again.id).toBe(call?.id)
     expect(await reading).toEqual({ second: true })
+  })
+
+  it('reads the model while an exported file is still on its way', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const checking = expect(exports.exportModel(ANNA, projectId, 'check', {}, new Request('https://office.test'))).rejects.toMatchObject({ status: 503 })
+    const exported = (await machine.sync({ waitSeconds: 10 })).call
+    await execute(ANNA, sql`UPDATE cad_calls SET started_at = now() - interval '5 minutes'`)
+    const polling = machine.sync({ workingOn: [exported?.id ?? ''], waitSeconds: 10 })
+    const reading = model.readModel(ANNA, projectId, { view: 'overview' })
+    const { call } = await polling
+    expect(call?.kind).toBe('overview')
+    await machine.answer(call?.id ?? '', completed({ read: true }))
+    expect(await reading).toEqual({ read: true })
+    await machine.sync({ workingOn: [] })
+    await checking
   })
 
   it('gives an open long poll the call for a project that was opened after the poll began', async () => {

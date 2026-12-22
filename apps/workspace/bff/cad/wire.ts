@@ -81,6 +81,7 @@ export const cadSyncSchema = z.object({
   protocol: z.literal(CAD_PROTOCOL),
   connectorVersion: text(40),
   busy: z.boolean(),
+  workingOn: z.array(guid).max(50).default([]),
   waitSeconds: z.number().min(0).max(CAD_LIMITS.waitSeconds),
   instances: z
     .array(cadInstanceSchema)

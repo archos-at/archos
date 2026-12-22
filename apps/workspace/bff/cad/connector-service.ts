@@ -84,7 +84,7 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   const bindings = await bindingsFor(owner, report.instances.map((instance) => instance.projectKey))
   if (report.busy) return { call: null, bindings }
 
-  const lost = await failForgottenCalls(device, new Date(now.getTime() - DELIVERY_GRACE_MS), now)
+  const lost = await failForgottenCalls(device, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), now)
   for (const call of lost) await announce(device, call)
 
   const claimed = await untilAnswered(deviceTopic(device.id), () => claimNextCall(device, new Date()), {

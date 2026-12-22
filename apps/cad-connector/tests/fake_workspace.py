@@ -46,6 +46,7 @@ class FakeWorkspace:
         self.bindings: list[dict] = []
         self.clock_shift = clock_shift
         self.before_delivery: Callable[[], None] = lambda: None
+        self.before_file: Callable[[], object] = lambda: None
         self.changed = threading.Condition()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (_Handler,), {"workspace": self}))
         self.server.daemon_threads = True
@@ -162,8 +163,8 @@ class _Handler(BaseHTTPRequestHandler):
         with workspace.changed:
             workspace.syncs.append(SeenSync(time.monotonic(), request))
             running = [one for one in workspace.calls if one.delivered and not one.done.is_set()]
-            if running and not request.busy:
-                workspace.faults.append("a sync said busy:false while a call was running")
+            if not request.busy and any(one.document["id"] not in request.working_on for one in running):
+                workspace.faults.append("a sync left out a call that was running")
             workspace.changed.notify_all()
             ends = time.monotonic() + request.wait_seconds
             call = self._next_call(request)
@@ -197,6 +198,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "gone"})
             return
         if self.path.endswith("/file"):
+            self.workspace.before_file()
             call.file, call.file_type = body, self.headers["Content-Type"]
             self._send(200, {})
             return

@@ -1,5 +1,5 @@
 import 'server-only'
-import { type SQL, and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { type SQL, and, asc, count, eq, gt, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { cadCalls, cadChanges, cadDevices, cadInstances, type CadCall, type CadDevice } from '@/lib/db/schema/cad'
@@ -135,13 +135,21 @@ export async function finishCall(device: CadDevice, callId: string, result: CadR
 }
 
 /** Calls this machine took and no longer knows of: it was restarted. A write that may have run is `unknown`, never run again. */
-export async function failForgottenCalls(device: CadDevice, startedBefore: Date, now: Date): Promise<CadCall[]> {
+export async function failForgottenCalls(device: CadDevice, workingOn: string[], startedBefore: Date, now: Date): Promise<CadCall[]> {
   const owner = ownerOf(device)
   const forgotten = await withTenant(owner, () =>
     getDb()
       .select({ id: cadCalls.id, kind: cadCalls.kind })
       .from(cadCalls)
-      .where(and(callsOf(owner), eq(cadCalls.deviceId, device.id), eq(cadCalls.status, 'running'), lt(cadCalls.startedAt, startedBefore)))
+      .where(
+        and(
+          callsOf(owner),
+          eq(cadCalls.deviceId, device.id),
+          eq(cadCalls.status, 'running'),
+          lt(cadCalls.startedAt, startedBefore),
+          notInArray(cadCalls.id, workingOn)
+        )
+      )
   )
   const finished = await Promise.all(forgotten.map(({ id, kind }) => finishCall(device, id, { outcome: 'failed', error: lostError(kind) }, now)))
   return finished.filter((call): call is CadCall => call !== null)

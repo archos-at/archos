@@ -38,6 +38,7 @@ class Session:
     bindings: tuple[Binding, ...] = ()
     calls: asyncio.Queue[tuple[Synced, Credential]] = field(default_factory=asyncio.Queue)
     open_calls: int = 0
+    unanswered: set[str] = field(default_factory=set)
     received: set[str] = field(default_factory=set)
     wake: asyncio.Event = field(default_factory=asyncio.Event)
     failures: int = 0
@@ -119,6 +120,7 @@ class Session:
         request = SyncRequest(
             connector_version=CONNECTOR_VERSION,
             busy=busy,
+            working_on=sorted(self.unanswered),
             wait_seconds=wait_seconds,
             instances=self.watch.open_instances.reports(),
             problems=self.watch.open_instances.problems(),
@@ -137,24 +139,35 @@ class Session:
         call = synced.response.call
         if call is not None and call.id not in self.received:
             self.received.add(call.id)
+            self.unanswered.add(call.id)
             self.open_calls += 1
             self.calls.put_nowait((synced, credential))
         if self.busy:
             await self._rest(HEARTBEAT_SECONDS)
 
     async def _work(self) -> None:
-        while True:
-            synced, credential = await self.calls.get()
-            call = synced.response.call
-            token = credential.token
+        async with asyncio.TaskGroup() as tasks:
+            while True:
+                synced, credential = await self.calls.get()
+                archicad_is_free = asyncio.Event()
+                tasks.create_task(self._work_on(synced, credential.token, archicad_is_free))
+                await archicad_is_free.wait()
+                self.open_calls -= 1
+                self.wake.set()
 
-            async def send_file(data: bytes, token: str = token, call_id: str = call.id) -> None:
-                await self._send_file(token, call_id, data)
+    async def _work_on(self, synced: Synced, token: str, archicad_is_free: asyncio.Event) -> None:
+        call = synced.response.call
 
+        async def send_file(data: bytes) -> None:
+            archicad_is_free.set()
+            await self._send_file(token, call.id, data)
+
+        try:
             outcome = await run_call(call, synced.call_seconds, self.watch.open_instances, send_file)
             await self._answer(token, call.id, outcome)
-            self.open_calls -= 1
-            self.wake.set()
+        finally:
+            self.unanswered.discard(call.id)
+            archicad_is_free.set()
 
     async def _send_file(self, token: str, call_id: str, data: bytes) -> None:
         try:

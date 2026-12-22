@@ -1,5 +1,6 @@
 import os
 import signal
+import threading
 import time
 from pathlib import Path
 
@@ -114,6 +115,20 @@ def test_a_file_is_sent_again_until_it_is_taken(office):
     call = office.workspace.place("publish", {"fileName": "x.ifc", "translator": None})
     assert call.done.wait(30)
     assert call.outcome["result"]["bytes"] == len(call.file)
+
+
+def test_a_file_on_its_way_does_not_hold_up_the_next_call(office):
+    arriving = threading.Event()
+    office.workspace.before_file = arriving.wait
+    call = office.workspace.place("publish", {"fileName": "x.ifc", "translator": None})
+    try:
+        office.workspace.wait_for(lambda request: request.working_on and not request.busy)
+        assert "stories" in office.workspace.result("overview")
+        assert not call.done.is_set()
+    finally:
+        arriving.set()
+    assert call.done.wait(30)
+    assert call.outcome["outcome"] == "completed"
 
 
 def test_a_file_the_workspace_refuses_is_a_fault_of_the_connector(office):
