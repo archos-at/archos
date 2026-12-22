@@ -1,3 +1,5 @@
+import type { SessionAbsence } from './session-standing'
+
 export interface AuthState {
   isAuthenticated: boolean
   isLoading: boolean
@@ -12,6 +14,7 @@ export interface AuthState {
   idToken?: string
   organizationId?: string
   error?: string
+  absence?: SessionAbsence | null
 }
 
 export interface AuthActions {

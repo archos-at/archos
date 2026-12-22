@@ -280,6 +280,10 @@
     "de": "Ein über einen Link geöffneter Chat oder ein Chat nach einem neuen Seitenaufruf springt während des Ladens nicht mehr: Chat-Leiste, Eingabefeld und die Zeilen darunter bleiben von Anfang an an ihrem Platz."
   },
   {
+    "en": "A chat opened in such a moment no longer says that your organization is not verified. It carries on by itself, without a reload.",
+    "de": "Ein in einem solchen Moment geöffneter Chat zeigt nicht mehr an, dass Ihre Organisation nicht verifiziert ist. Er wird ohne erneutes Laden automatisch fortgesetzt."
+  },
+  {
     "en": "A chat question no longer waits up to twenty seconds while a colleague's upload to the project or the office filing is still being read; only a file you attached to the conversation itself holds the answer.",
     "de": "Eine Chatfrage wartet nicht mehr bis zu 20 Sekunden, während der Upload eines Kollegen ins Projekt oder in die Büroablage noch eingelesen wird; für die Antwort wird nur eine Datei herangezogen, die Sie direkt an die Unterhaltung angehängt haben."
   },
@@ -622,6 +626,10 @@
   {
     "en": "A document's status line names the day from which its edition binds in every Land, not only in the project's. The Erläuterungen of an edition say where they are the interpretation: the 2019 ones in Burgenland, Steiermark and Vorarlberg, the 2023 ones where the 2023 edition binds.",
     "de": "Die Statuszeile eines Dokuments nennt den Tag, ab dem seine Ausgabe in jedem Land verbindlich ist, nicht nur im Land des Projekts. Die Erläuterungen einer Ausgabe geben an, wo sie als Auslegung gelten: die von 2019 im Burgenland, in der Steiermark und in Vorarlberg, die von 2023 dort, wo die Ausgabe 2023 verbindlich ist."
+  },
+  {
+    "en": "A dot at the bell shows that there is news you have not read, for example an answer to your question. The number beside it counts only what waits for you.",
+    "de": "Ein Punkt bei der Glocke zeigt an, dass es ungelesene Neuigkeiten gibt, zum Beispiel eine Antwort auf Ihre Frage. Die Zahl daneben zählt nur, was noch für Sie aussteht."
   },
   {
     "en": "A draft Piloti wrote can now be put into the project. Ask for it with “leg das ins Projekt” or “ablegen”, and the document appears in Files, marked as a draft, with the card beside the answer linking straight to it.",
@@ -5384,6 +5392,10 @@
     "de": "Auf dem Smartphone ist der Dokumenttitel im Suchregister jetzt groß genug, um ihn sicher anzutippen und das Dokument zu öffnen, statt daneben zu tippen."
   },
   {
+    "en": "On a phone, a tap beside an open menu closes it and no longer opens what lies under the finger.",
+    "de": "Auf dem Smartphone schließt ein Tippen neben einem geöffneten Menü dieses, ohne den darunterliegenden Inhalt zu öffnen."
+  },
+  {
     "en": "On a phone, an empty chat's input now waits at the bottom of the screen, as in a chat that has started, so tapping into it no longer makes the page drift or jitter in the app installed on an iPhone.",
     "de": "Bei einem leeren Chat befindet sich das Eingabefeld auf dem Smartphone jetzt am unteren Bildschirmrand, wie in einem gestarteten Chat. Dadurch verrutscht oder springt die Seite beim Antippen in der auf einem iPhone installierten App nicht mehr."
   },
@@ -7540,6 +7552,10 @@
     "de": "Die Dateiansicht bietet nur die Freigabeschritte an, die Ihre Rolle und der Stand der Datei zulassen, und der Posteingangseintrag zu einer eingereichten Fassung nennt die Datei und führt direkt zu ihr."
   },
   {
+    "en": "The filing, decision and start dates in the project setup no longer drop a day that does not exist without a word: the field says so.",
+    "de": "Die Datumsfelder für Einreichung, Bescheid und Start in der Projekteinstellung entfernen einen nicht existierenden Tag nicht mehr kommentarlos, sondern weisen Sie darauf hin."
+  },
+  {
     "en": "The filter by file kind now also offers spreadsheets and text notes.",
     "de": "Der Filter nach Dateiart bietet jetzt auch Tabellen und Textnotizen an."
   },
@@ -7558,6 +7574,10 @@
   {
     "en": "The first question in a new chat is no longer lost when you send it straight from a suggestion, without typing.",
     "de": "Die erste Frage in einem neuen Chat geht nicht mehr verloren, wenn Sie sie direkt aus einem Vorschlag senden, ohne etwas einzutippen."
+  },
+  {
+    "en": "The first questions about your documents appear as soon as the documents have been read. While you wait, the chat says that you can already ask.",
+    "de": "Die ersten Fragen zu Ihren Dokumenten erscheinen, sobald die Dokumente eingelesen wurden. Während Sie warten, zeigt der Chat an, dass Sie bereits Fragen stellen können."
   },
   {
     "en": "The first setup step asks where the project stands (in planning, filed, approved or closed) and then only that stage's dates, each of which may be answered with „I don't know“. The law that applies is then read on the right day, without questions that do not fit the project.",
@@ -9030,6 +9050,10 @@
   {
     "en": "When nothing is found or the search fails, the palette now says so and offers to try again or continue in the full search.",
     "de": "Wenn nichts gefunden wird oder die Suche fehlschlägt, weist die Palette jetzt darauf hin und bietet an, es erneut zu versuchen oder in der vollständigen Suche fortzufahren."
+  },
+  {
+    "en": "When our server does not answer for a moment, the open page stays and the page you chose opens once it is back. An error page took its place before.",
+    "de": "Wenn unser Server kurzzeitig nicht antwortet, bleibt die aktuelle Seite geöffnet. Sobald er wieder erreichbar ist, öffnet sich die von Ihnen ausgewählte Seite. Bisher wurde stattdessen eine Fehlerseite angezeigt."
   },
   {
     "en": "When our server does not answer, a notice says so as soon as you open another page. The page opens by itself once the server is back.",
