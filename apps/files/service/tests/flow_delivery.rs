@@ -885,9 +885,9 @@ async fn flow_delivery_an_office_whose_allowance_is_spent_is_not_read_until_it_h
 }
 
 async fn forget_collections(qdrant: &Qdrant) -> Fallible<()> {
-    for alias in qdrant.list_aliases().await?.aliases {
-        if Collection::ALL.iter().any(|collection| collection.alias() == alias.alias_name) {
-            qdrant.delete_collection(alias.collection_name).await?;
+    for collection in qdrant.list_collections().await?.collections {
+        if Collection::ALL.iter().any(|known| collection.name.starts_with(known.alias())) {
+            qdrant.delete_collection(collection.name).await?;
         }
     }
     Ok(())

@@ -42,6 +42,7 @@ from agent.core.prompt import focus_region_block
 from agent.core.prompt import record_static_prompt_metadata
 from agent.core.prompt import shelf_label
 from agent.core.prompt import trigger_block
+from agent.knowledge.inventory_notes import attached_files_paragraph
 from agent.knowledge.inventory_notes import in_flight_paragraph
 from agent.knowledge.inventory_notes import personal_shelf_drawable
 from agent.knowledge.inventory_notes import personal_shelf_paragraph
@@ -82,6 +83,7 @@ NOTE_VALUES = frozenset(
         "focus_file_name",
         "focus_shelf_label",
         "focus_file_path",
+        "attached_files",
         "focus_region_block",
         "focus_element_block",
         "focus_passage_block",
@@ -256,6 +258,7 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     sections = (
         head,
         _focus(turn, tool_names),
+        attached_files_paragraph(turn.focus_file_name),
         focus_region_block(turn, tool_names),
         focus_element_block(turn, tool_names),
         focus_passage_block(turn),

@@ -8,13 +8,14 @@ import { INBOX_LIST_LIMIT, listInboxItems, listUnreadAnchors } from './repositor
 import { withLiveCounts } from './live-counts'
 import {
   canonicalInboxType,
+  listsWaiting,
   type InboxItemView,
   type InboxListFilter,
   type InboxListResponse,
   type InboxSummaryResponse,
 } from './types'
-import { decodeInboxCursor, encodeInboxCursor, microsOf, newestFirst } from './inbox-cursor'
-import { countFiltersAcross, countPendingAcross, inLane, lanesFor } from './inbox-lanes'
+import { decodeInboxCursor, earliestDueFirst, encodeInboxCursor, microsOf, newestFirst } from './inbox-cursor'
+import { countBadgeAcross, countFiltersAcross, inLane, lanesFor } from './inbox-lanes'
 import { markAnswersFor } from './inbox-answer-places'
 import { toItemView } from './inbox-item-view'
 import { resolveTargets, rowsWithUnreadableRuns } from './inbox-target-access'
@@ -53,18 +54,17 @@ export async function listInbox(
       ),
     ),
   )
-  const merged = perLane.flat().sort(newestFirst)
+  const merged = perLane.flat().sort(listsWaiting(filter) ? earliestDueFirst : newestFirst)
   const rows = merged.slice(0, pageSize)
   const hasMore = merged.length > pageSize
   const last = rows.at(-1)
 
   const actorIds = [...new Set(rows.flatMap((row) => (row.actorUserId ? [row.actorUserId] : [])))]
 
-  const [targets, withheld, people, pending, counts] = await Promise.all([
+  const [targets, withheld, people, counts] = await Promise.all([
     resolveTargets(session, rows),
     withheldRows(session, rows),
     resolvePeople(session.organizationId, actorIds),
-    countPendingAcross(session, lanes),
     countFiltersAcross(session, lanes),
   ])
 
@@ -74,10 +74,10 @@ export async function listInbox(
 
   return {
     items: await withLiveCounts(rows.map((row) => toItemView(row, targets, actorNames, withheld, answers, projectNames))),
-    pending,
+    pending: counts.requests,
     counts,
     hasMore,
-    nextCursor: hasMore && last ? encodeInboxCursor({ micros: microsOf(last).toString(), id: last.id }) : null,
+    nextCursor: hasMore && last ? encodeInboxCursor({ micros: microsOf(last).toString(), id: last.id, due: last.listedDue }) : null,
   }
 }
 
@@ -111,7 +111,7 @@ export async function viewInboxItemAs(session: AuthorizedSession, row: InboxItem
 }
 
 export async function getInboxSummary(session: AuthorizedSession): Promise<InboxSummaryResponse> {
-  return { pending: await countPendingAcross(session, await lanesFor(session)) }
+  return countBadgeAcross(session, await lanesFor(session))
 }
 
 export async function unreadAnchorsFor(

@@ -6,7 +6,6 @@ from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.knowledge.law_lookup.address import AddressRefusal
 from agent.knowledge.law_lookup.address import parse_address
-from agent.knowledge.law_lookup.address import resolve_territory
 from agent.knowledge.law_lookup.source import law_source
 
 _LAW = law_source("at-ris")
@@ -113,8 +112,3 @@ def test_the_office_default_is_labelled_as_such():
         set_turn_knowledge_context(None)
 
     assert (address.territory, address.territory_source) == ("Wien", "the office's default place")
-
-
-def test_without_an_argument_or_site_no_jurisdiction_is_assumed():
-    set_turn_knowledge_context(None)
-    assert resolve_territory("", _LAW) == ("", "")

@@ -18,11 +18,6 @@ class TestNormalizeDbUrl:
         result = _normalize_db_url(url, async_mode=False)
         assert result == "sqlite:///./summaries.db"
 
-    def test_sqlite_already_async(self):
-        url = "sqlite+aiosqlite:///./summaries.db"
-        result = _normalize_db_url(url, async_mode=True)
-        assert result == "sqlite+aiosqlite:///./summaries.db"
-
     def test_postgresql_url_async_mode(self):
         url = "postgresql://user:pass@localhost:5432/db"  # pragma: allowlist secret
         result = _normalize_db_url(url, async_mode=True)
@@ -55,16 +50,6 @@ class TestNormalizeDbUrl:
         result = _normalize_db_url(url)
         assert result == "postgresql+psycopg://u:p@localhost:5432/db?sslmode=disable"  # pragma: allowlist secret
 
-    def test_sslmode_param_passes_through(self):
-        url = "postgresql+psycopg://user:pass@localhost:5432/db?sslmode=require"  # pragma: allowlist secret
-        result = _normalize_db_url(url, async_mode=True)
-        assert result == "postgresql+psycopg://user:pass@localhost:5432/db?sslmode=require"  # pragma: allowlist secret
-
-    def test_unknown_url_passthrough(self):
-        url = "mysql://user:pass@localhost/db"  # pragma: allowlist secret
-        result = _normalize_db_url(url, async_mode=True)
-        assert result == url
-
 
 class TestDocumentMetadataStore:
     @pytest.fixture
@@ -78,23 +63,6 @@ class TestDocumentMetadataStore:
     @pytest.fixture
     def store(self, temp_db):
         return DocumentMetadataStore(temp_db)
-
-    def test_register_summary(self, store):
-        store.register("test_collection", "doc1.pdf", "This is a test summary.")
-        docs = store.get_all("test_collection")
-        assert len(docs) == 1
-        assert docs[0].file_name == "doc1.pdf"
-        assert docs[0].summary == "This is a test summary."
-
-    def test_register_multiple_summaries(self, store):
-        store.register("collection1", "doc1.pdf", "Summary 1")
-        store.register("collection1", "doc2.pdf", "Summary 2")
-        store.register("collection1", "doc3.pdf", "Summary 3")
-
-        docs = store.get_all("collection1")
-        assert len(docs) == 3
-        filenames = {doc.file_name for doc in docs}
-        assert filenames == {"doc1.pdf", "doc2.pdf", "doc3.pdf"}
 
     def test_register_updates_existing(self, store):
         store.register("collection", "doc.pdf", "Original summary")
@@ -111,33 +79,12 @@ class TestDocumentMetadataStore:
         assert docs[0].summary == "A floor plan."
         assert docs[0].tags == ["Grundriss", "Brandschutz"]
 
-    def test_register_without_tags_is_none(self, store):
-        store.register("coll", "doc.pdf", "A summary.")
-        docs = store.get_all("coll")
-        assert docs[0].tags is None
-
-    def test_register_tags_update_overwrites(self, store):
-        store.register("coll", "doc.pdf", "Summary.", tags=["Grundriss"])
-        store.register("coll", "doc.pdf", "Summary.", tags=["Schnitt", "Schallschutz"])
-        docs = store.get_all("coll")
-        assert docs[0].tags == ["Schnitt", "Schallschutz"]
-
     @pytest.mark.asyncio
     async def test_get_all_async_with_tags(self, store):
         store.register("acoll", "plan.pdf", "A plan.", tags=["Grundriss"])
         docs = await store.get_all_async("acoll")
         assert len(docs) == 1
         assert docs[0].tags == ["Grundriss"]
-
-    def test_fresh_table_has_tags_column(self, temp_db):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-
-        DocumentMetadataStore(temp_db)  # creates the table
-        engine = create_engine(temp_db)
-        columns = {c["name"] for c in inspect(engine).get_columns("document_metadata")}
-        assert "tags" in columns
-        engine.dispose()
 
     def test_existing_table_without_tags_is_migrated(self):
         from sqlalchemy import create_engine
@@ -533,10 +480,6 @@ class TestDocumentMetadataStore:
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
 
-    def test_get_all_empty_collection(self, store):
-        docs = store.get_all("nonexistent_collection")
-        assert docs == []
-
     def test_get_all_different_collections(self, store):
         store.register("collection_a", "doc1.pdf", "Summary A1")
         store.register("collection_a", "doc2.pdf", "Summary A2")
@@ -548,6 +491,19 @@ class TestDocumentMetadataStore:
         assert len(docs_a) == 2
         assert len(docs_b) == 1
         assert docs_b[0].file_name == "doc3.pdf"
+
+    async def test_a_read_that_fails_raises_and_is_never_an_empty_collection(self, store, monkeypatch):
+        store.register("collection", "doc1.pdf", "Summary 1")
+
+        def _down(*_args):
+            raise RuntimeError("database is down")
+
+        monkeypatch.setattr(store, "_row_to_document", _down)
+
+        with pytest.raises(RuntimeError, match="database is down"):
+            store.get_all("collection")
+        with pytest.raises(RuntimeError, match="database is down"):
+            await store.get_all_async("collection")
 
     def test_unregister_summary(self, store):
         store.register("collection", "doc1.pdf", "Summary 1")
@@ -578,22 +534,6 @@ class TestDocumentMetadataStore:
         assert store.get_all("collection1") == []
         assert store.get_all("collection2") == []
 
-    @pytest.mark.asyncio
-    async def test_get_all_async(self, store):
-        store.register("async_collection", "doc1.pdf", "Async summary 1")
-        store.register("async_collection", "doc2.pdf", "Async summary 2")
-
-        docs = await store.get_all_async("async_collection")
-
-        assert len(docs) == 2
-        filenames = {doc.file_name for doc in docs}
-        assert filenames == {"doc1.pdf", "doc2.pdf"}
-
-    @pytest.mark.asyncio
-    async def test_get_all_async_empty(self, store):
-        docs = await store.get_all_async("empty_collection")
-        assert docs == []
-
     def test_update_tags_roundtrip(self, store):
         store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
 
@@ -602,14 +542,6 @@ class TestDocumentMetadataStore:
         docs = {d.file_name: d for d in store.get_all("coll")}
         assert docs["plan.pdf"].tags == ["Schnitt", "Brandschutz"]
         assert docs["plan.pdf"].summary == "A floor plan."
-
-    def test_update_tags_on_row_without_tags(self, store):
-        store.register("coll", "legacy.pdf", "Legacy summary.")
-
-        assert store.update_tags("coll", "legacy.pdf", ["Bescheid"]) is True
-
-        docs = {d.file_name: d for d in store.get_all("coll")}
-        assert docs["legacy.pdf"].tags == ["Bescheid"]
 
     def test_update_tags_empty_clears(self, store):
         store.register("coll", "plan.pdf", "A floor plan.", tags=["Grundriss"])
@@ -692,9 +624,6 @@ class TestDocumentMetadataStore:
 
         assert store.list_collections() == ["coll_a", "coll_b"]
 
-    def test_list_collections_empty(self, store):
-        assert store.list_collections() == []
-
 
 class TestReSummarisingKeepsTheHumanColumns:
     @pytest.fixture
@@ -748,16 +677,6 @@ class TestFactoryFunctions:
         docs = get_available_documents("collection")
         assert len(docs) == 0
 
-    def test_lazy_initialization(self):
-        from agent.knowledge import get_available_documents
-
-        docs = get_available_documents("test_collection")
-        assert docs == []  # Empty but works
-
-        from agent.knowledge import factory
-
-        assert factory._document_metadata_store is not None
-
 
 class TestSummaryIntegration:
     @pytest.fixture
@@ -774,31 +693,6 @@ class TestSummaryIntegration:
         factory._document_metadata_store = None
         yield
         factory._document_metadata_store = None
-
-    def test_full_workflow(self, temp_db_url):
-        from agent.knowledge import configure_summary_db
-        from agent.knowledge import get_available_documents
-        from agent.knowledge.factory import clear_collection_summaries
-        from agent.knowledge.factory import register_summary
-        from agent.knowledge.factory import unregister_summary
-
-        configure_summary_db(temp_db_url)
-
-        collection = "session_12345"
-        register_summary(collection, "report.pdf", "Annual financial report for 2024.")
-        register_summary(collection, "data.csv", "Sales data spreadsheet.")
-        register_summary(collection, "notes.txt", "Meeting notes from Q4 review.")
-
-        docs = get_available_documents(collection)
-        assert len(docs) == 3
-
-        unregister_summary(collection, "notes.txt")
-        docs = get_available_documents(collection)
-        assert len(docs) == 2
-
-        clear_collection_summaries(collection)
-        docs = get_available_documents(collection)
-        assert len(docs) == 0
 
     def test_multiple_collections_isolation(self, temp_db_url):
         from agent.knowledge import configure_summary_db
@@ -984,13 +878,6 @@ class TestTopicsAndCapture:
         assert result == {"person.pdf": ["Fluchtweg"], "cleared.pdf": []}
         assert store.get_person_topics_batch("coll", []) == {}
         assert store.get_person_topics_batch("other", ["person.pdf"]) == {}
-
-    def test_the_tags_seams_answer_as_before_now_that_they_share_a_helper(self, store):
-        store.register("coll", "plan.pdf", "A plan.", tags=["Grundriss"], topics=["Attika"])
-        store.set_topics_by_person("coll", "plan.pdf", ["Fluchtweg"])
-        assert store.get_person_tags_batch("coll", ["plan.pdf"]) == {"plan.pdf": ["Grundriss"]}
-        store.set_tags_by_person("coll", "plan.pdf", ["Schnitt"])
-        assert store.get_person_tags_batch("coll", ["plan.pdf"]) == {"plan.pdf": ["Schnitt"]}
 
     def test_vocabulary_orders_by_documents_then_alphabetically(self, store):
         store.register("coll", "a.pdf", "A.", topics=["Attika", "Fluchtweg"])

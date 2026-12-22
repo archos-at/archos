@@ -34,12 +34,15 @@ const authState = {
 }
 
 vi.mock('@/adapters/auth', () => ({
+  SessionStanding: ({ children }: { children: ReactNode }) => <>{children}</>,
   useAuth: () => ({
     ...authState,
     signIn: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
   }),
 }))
+
+vi.mock('@/components/shell/signed-out-dialog', () => ({ SignedOutDialog: () => null }))
 
 vi.mock('@/lib/analytics/posthog', () => ({
   DISABLED_POSTHOG_CONFIG: { host: '', projectToken: '', sessionReplay: false, replaySampleRate: 0, proxy: false },

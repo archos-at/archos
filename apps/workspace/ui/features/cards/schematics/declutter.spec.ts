@@ -33,11 +33,6 @@ describe('declutterLabels', () => {
     expect(lower.top + second.dy).toBeGreaterThanOrEqual(upper.bottom)
   })
 
-  it('does not move a label sideways to resolve a collision', () => {
-    const nudges = declutterLabels([box(100, 20), box(110, 24)], BOUNDS)
-    expect(nudges.every(({ dx }) => dx === 0)).toBe(true)
-  })
-
   it('moves the upper label up when the lower one is fixed (a rotated label)', () => {
     const upper = box(100, 20)
     const lower = box(100, 28, 60, 12, false)

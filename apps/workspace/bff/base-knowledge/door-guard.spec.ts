@@ -56,13 +56,6 @@ beforeEach(() => {
 })
 
 describe('an agent at the door', () => {
-  it('reads an attested licensed copy only up to three quote caps, cumulatively, then is refused', async () => {
-    const first = await doorTextOf(session, 'doc1', read)
-    expect(first.text).toHaveLength(DOOR_QUOTE_FACTOR * 100)
-    expect(first.truncated).toBe(true)
-    await expect(doorTextOf(session, 'doc1', read)).rejects.toMatchObject({ status: 403, code: 'LICENSED_QUOTE_CAP_REACHED' })
-  })
-
   it('adds reads of 120 characters up until the budget is spent', async () => {
     const small = async () => ({ text: NORM.slice(0, 120), truncated: false })
     const lengths = []

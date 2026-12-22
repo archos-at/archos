@@ -4,6 +4,7 @@ import { assertMayReplaceHeld, shelfReaderFor } from '@/lib/upload-screening/qua
 import { acceptedUploadBatchId } from '@/lib/upload-batches/service'
 import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
 import 'server-only'
+import { z } from 'zod'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { NotFoundError } from '@/lib/api/errors'
 import { sessionCollectionName } from '@/lib/retrieval-scope/collection-scope'
@@ -40,10 +41,18 @@ export interface SessionDocumentListResult {
       'projectId' | 'scope' | 'metadata' | 'createdBy' | 'screeningOutcome' | 'screenedHash' | 'quarantine'
     > &
       DocumentMetadata & {
+        uploadedAt: string | Date
         quarantine: QuarantineVerdict | null
       }
   >
   collectionName: string
+}
+
+const REUPLOADED_AT = 'reuploadedAt'
+
+function uploadedAtOf(metadata: unknown, createdAt: Date): string | Date {
+  const again = z.object({ [REUPLOADED_AT]: z.string() }).safeParse(metadata)
+  return again.success ? again.data[REUPLOADED_AT] : createdAt
 }
 
 export async function listSessionDocuments(
@@ -59,7 +68,7 @@ export async function listSessionDocuments(
   return {
     documents: reconciled.map(
       ({
-        metadata: _metadata,
+        metadata,
         createdBy: _createdBy,
         projectId: _projectId,
         scope: _scope,
@@ -67,7 +76,7 @@ export async function listSessionDocuments(
         screenedHash: _screened,
         quarantine,
         ...row
-      }) => ({ ...row, quarantine: quarantineVerdictOf({ quarantine, errorMessage: row.errorMessage }) })
+      }) => ({ ...row, uploadedAt: uploadedAtOf(metadata, row.createdAt), quarantine: quarantineVerdictOf({ quarantine, errorMessage: row.errorMessage }) })
     ),
     collectionName: sessionCollectionName(conversationId),
   }
@@ -134,7 +143,10 @@ export async function uploadSessionDocument(
     await assertConversationAcceptsUploads(conversationId, session.organizationId)
 
     if (superseded) {
-      await replaceDocumentFile(session.organizationId, documentId, bytes)
+      await replaceDocumentFile(session.organizationId, documentId, {
+        ...bytes,
+        metadata: { [REUPLOADED_AT]: new Date().toISOString() },
+      })
     } else {
       await admitDocument({
         id: documentId,

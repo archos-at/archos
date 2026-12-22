@@ -88,15 +88,6 @@ def test_language_detection_admits_when_it_does_not_know() -> None:
     assert detect_language(None) == "unknown"
 
 
-def test_a_german_character_settles_the_language_immediately() -> None:
-    assert detect_language("Wie breit muss ein Fluchtweg für Gebäude sein?") == "de"
-
-
-def test_expansion_is_deterministic() -> None:
-    question = "What are the fire compartment requirements?"
-    assert augmented_query(question) == augmented_query(question)
-
-
 def test_empty_and_missing_input_is_safe() -> None:
     for value in (None, "", "   "):
         assert augmented_query(value) in ("", value or "")

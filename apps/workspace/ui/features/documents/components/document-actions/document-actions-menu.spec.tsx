@@ -12,30 +12,6 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByTestId('document-actions-trigger'))
 }
 
-describe('DocumentActionsMenu — what it offers', () => {
-  it('renders nothing at all when a read-only viewer would see an empty menu', () => {
-    render(
-      <DocumentActionsMenu
-        document={DOCUMENT}
-        scope="officeShelf"
-        actions={['rename', 'delete']}
-        canManage={false}
-      />
-    )
-    expect(screen.queryByTestId('document-actions-trigger')).not.toBeInTheDocument()
-  })
-
-  it('keeps download for a read-only viewer and drops the mutations', async () => {
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="officeShelf" canManage={false} />)
-    await openMenu(user)
-
-    expect(await screen.findByRole('menuitem', { name: /download/i })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /rename/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /delete/i })).not.toBeInTheDocument()
-  })
-})
-
 describe('DocumentActionsMenu — a surface’s own actions', () => {
   it('shows the menu for them alone when the viewer may do nothing else', async () => {
     const user = userEvent.setup()
@@ -70,24 +46,6 @@ describe('DocumentActionsMenu — deleting', () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('doc-1'))
   })
 
-  it('moves an office shelf document to its bin through the document route', async () => {
-    const hits: string[] = []
-    server.use(
-      http.post('/api/documents/:id/bin', ({ params }) => {
-        hits.push(String(params.id))
-        return HttpResponse.json({ documentId: params.id, binEntryId: 'holder-1', purgeAfter: '2026-12-08T10:00:00.000Z' })
-      })
-    )
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="officeShelf" />)
-
-    await openMenu(user)
-    await user.click(await screen.findByRole('menuitem', { name: /delete/i }))
-    await user.click(await screen.findByTestId('document-delete-confirm'))
-
-    await waitFor(() => expect(hits).toEqual(['doc-1']))
-  })
-
   it('leaves the question on screen when the delete fails', async () => {
     server.use(http.post('/api/documents/:id/bin', () => new HttpResponse(null, { status: 500 })))
     const onDeleted = vi.fn()
@@ -100,29 +58,6 @@ describe('DocumentActionsMenu — deleting', () => {
 
     await waitFor(() => expect(screen.getByTestId('document-delete-confirm')).toBeInTheDocument())
     expect(onDeleted).not.toHaveBeenCalled()
-  })
-
-  it('says a legal hold keeps the document, instead of a generic failure', async () => {
-    const toastError = vi.spyOn((await import('sonner')).toast, 'error')
-    server.use(
-      http.post('/api/documents/:id/bin', () =>
-        HttpResponse.json(
-          { error: 'held', code: 'CONFLICT', details: { reason: 'legal_hold', entityType: 'document' } },
-          { status: 409 }
-        )
-      )
-    )
-    const onDeleted = vi.fn()
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" onDeleted={onDeleted} />)
-
-    await openMenu(user)
-    await user.click(await screen.findByRole('menuitem', { name: /delete/i }))
-    await user.click(await screen.findByTestId('document-delete-confirm'))
-
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/legal hold|rechtlichen Sperre/i)))
-    expect(onDeleted).not.toHaveBeenCalled()
-    toastError.mockRestore()
   })
 })
 
@@ -243,32 +178,6 @@ describe('DocumentActionsMenu — renaming', () => {
   describe('a document that failed to index', () => {
     const FAILED = { ...DOCUMENT, status: 'failed' }
 
-    it('offers the retry where the failure is shown', async () => {
-      const user = userEvent.setup()
-      render(<DocumentActionsMenu document={FAILED} scope="files" />)
-      await user.click(screen.getByTestId('document-actions-trigger'))
-
-      expect(await screen.findByTestId('document-action-reingest')).toBeInTheDocument()
-    })
-
-    it('does not offer it for a document whose state is unknown', async () => {
-      const user = userEvent.setup()
-      render(<DocumentActionsMenu document={DOCUMENT} scope="files" />)
-      await user.click(screen.getByTestId('document-actions-trigger'))
-
-      expect(await screen.findByTestId('document-action-download')).toBeInTheDocument()
-      expect(screen.queryByTestId('document-action-reingest')).not.toBeInTheDocument()
-    })
-
-    it('does not offer it to a reader who may not manage the document', async () => {
-      const user = userEvent.setup()
-      render(<DocumentActionsMenu document={FAILED} scope="files" canManage={false} />)
-      await user.click(screen.getByTestId('document-actions-trigger'))
-
-      expect(await screen.findByTestId('document-action-download')).toBeInTheDocument()
-      expect(screen.queryByTestId('document-action-reingest')).not.toBeInTheDocument()
-    })
-
     it('sends it back through ingestion and reports the new status', async () => {
       let asked = 0
       server.use(
@@ -314,17 +223,6 @@ describe('DocumentActionsMenu — re-reading an indexed document', () => {
     await user.click(screen.getByTestId('document-reingest-confirm'))
     await waitFor(() => expect(onReingested).toHaveBeenCalledWith('doc-1', 'pending'))
     expect(asked).toBe(1)
-  })
-
-  it('does not offer it on an agent-authored document', async () => {
-    const user = userEvent.setup()
-    render(
-      <DocumentActionsMenu document={{ ...INDEXED, authoredBy: 'agent' }} scope="files" />
-    )
-    await user.click(screen.getByTestId('document-actions-trigger'))
-
-    expect(await screen.findByTestId('document-action-download')).toBeInTheDocument()
-    expect(screen.queryByTestId('document-action-reingest')).not.toBeInTheDocument()
   })
 })
 

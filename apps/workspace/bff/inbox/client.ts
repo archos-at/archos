@@ -30,7 +30,7 @@ export class InboxRequestError extends Error {
 const mutationResultSchema = z.object({ affected: z.number(), pending: z.number() })
 const archiveAllResultSchema = mutationResultSchema.extend({ archivedAt: z.string() })
 const unreadAnchorsSchema = z.object({ anchorIds: z.array(z.string()) })
-const summarySchema = z.object({ pending: z.number() })
+const summarySchema = z.object({ pending: z.number(), unread: z.number() })
 const itemSchema = z.custom<InboxItemView>(
   (value) =>
     typeof value === 'object' &&
@@ -41,7 +41,7 @@ const itemSchema = z.custom<InboxItemView>(
 const listSchema: z.ZodType<InboxListResponse> = z.object({
   items: z.array(itemSchema),
   pending: z.number(),
-  counts: z.object({ requests: z.number(), unread: z.number() }),
+  counts: z.object({ requests: z.number(), news: z.number(), unread: z.number() }),
   hasMore: z.boolean(),
   nextCursor: z.string().nullable(),
 })
@@ -64,6 +64,7 @@ export interface InboxClient {
   summary(): Promise<InboxSummaryResponse>
   markRead(itemIds: readonly string[]): Promise<InboxMutationResult>
   markAllRead(): Promise<InboxMutationResult>
+  markNewsRead(upTo: string): Promise<InboxMutationResult>
   markMarkRead(mark: MarkRef): Promise<InboxMutationResult>
   markMarksSetRead(documentId: string): Promise<InboxMutationResult>
   markRevisionRead(documentId: string): Promise<InboxMutationResult>
@@ -105,6 +106,7 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
     summary: () => call(`${BASE}/summary`, undefined, summarySchema),
     markRead: (itemIds) => call(INBOX_READ_PATH, post({ itemIds }), mutationResultSchema),
     markAllRead: () => call(INBOX_READ_PATH, post({ all: true }), mutationResultSchema),
+    markNewsRead: (upTo) => call(INBOX_READ_PATH, post({ news: true, upTo }), mutationResultSchema),
     markMarkRead: ({ documentId, annotationId }) =>
       call(
         INBOX_READ_PATH,

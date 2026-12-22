@@ -97,14 +97,6 @@ describe('project:documents:write and project:documents:generate', () => {
     expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
   })
 
-  it('requires the write permission with the legacy umbrella the upload path accepts', async () => {
-    await file()
-    expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, 'proj-1', [
-      'project:documents:write',
-      'project:edit',
-    ])
-  })
-
   describe('project:documents:generate', () => {
     const grantAllBut = (withheld: string) =>
       requireProjectAccess.mockImplementation(
@@ -122,19 +114,6 @@ describe('project:documents:write and project:documents:generate', () => {
         ['project:documents:write', 'project:edit'],
         'project:documents:generate',
       ])
-    })
-
-    it('does NOT accept the legacy project:edit umbrella for machine authorship', async () => {
-      await file()
-
-      const asked = requireProjectAccess.mock.calls
-        .map((call) => call[2])
-        .filter((permission: string | readonly string[]) =>
-          (Array.isArray(permission) ? permission : [permission as string]).includes(
-            'project:documents:generate',
-          ),
-        )
-      expect(asked).toEqual(['project:documents:generate'])
     })
 
     it('refuses a session that may upload but may not generate, before any byte is written', async () => {

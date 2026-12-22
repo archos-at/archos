@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('@/lib/db', () => ({ getDb: () => { throw new Error('no database in this spec') } }))
@@ -5,6 +6,7 @@ vi.mock('@/lib/db', () => ({ getDb: () => { throw new Error('no database in this
 const {
   groundingBlock,
   groundingViewOf,
+  snapshotViewOf,
   planDocumentsOf,
   newerThanSnapshot,
   pinnedSnapshot,
@@ -28,7 +30,7 @@ const readable = (entries: [string, Partial<ReadableDocument>][]): Map<string, R
   new Map(
     entries.map(([id, doc]) => [
       id,
-      { documentId: id, name: `file-${id.slice(-1)}`, scope: 'project', projectId: 'p1', current: null, ...doc },
+      { documentId: id, name: `file-${id.slice(-1)}`, scope: 'project', projectId: 'p1', folderId: null, current: null, ...doc },
     ]),
   )
 
@@ -91,6 +93,20 @@ describe('the versions a run reads', () => {
   test('a file the person can no longer read drops out of the snapshot', () => {
     const snapshot = snapshotOf(grounding, readable([[DOC_A, { current: version('va1', 'Index C') }]]))
     expect(snapshot?.documents.map((doc) => doc.documentId)).toEqual([DOC_A])
+  })
+
+  test('the task view and the run view name no file or office guideline the reader may not open, only how many', () => {
+    const mine = readable([[DOC_A, { current: version('va1', 'Index C') }]])
+    const stored = snapshotOf(grounding, docs)
+    for (const view of [groundingViewOf(grounding, mine), snapshotViewOf(stored, mine)]) {
+      expect(view?.documents.map((doc) => doc.documentId)).toEqual([DOC_A])
+      expect(view?.guidelines.map((guideline) => guideline.id)).toEqual(['norm-1'])
+      expect(view?.hiddenDocuments).toBe(2)
+      for (const secret of ['Raumliste_V4', 'Büro-Richtlinie', DOC_B, SHELF, 'vb1', 'vs1']) {
+        expect(JSON.stringify(view)).not.toContain(secret)
+      }
+    }
+    expect(groundingViewOf(grounding, docs)).not.toHaveProperty('hiddenDocuments')
   })
 
   test('the task view shows each file with the version current now', () => {
@@ -160,6 +176,14 @@ describe('what the agent is told', () => {
     const block = groundingBlock(snapshotOf(grounding, readable([])), { filesChosen: true })
     expect(block).toContain('lies keine anderen Projektdateien')
     expect(block).not.toContain('im ganzen Projekt')
+  })
+
+  test('a run that may read none of its chosen files says so, also without a guideline', () => {
+    const files = { documents: grounding.documents, guidelines: [] }
+    const block = groundingBlock(snapshotOf(files, readable([])), { filesChosen: true })
+    expect(block).toContain('lies keine anderen Projektdateien')
+    expect(block).toContain('keine der gewählten ist für diesen Lauf lesbar')
+    expect(block).not.toContain(grounding.documents[0]!.name)
   })
 
   test('a run on earlier versions says so first, and keeps the older file despite a newer one', () => {

@@ -295,12 +295,6 @@ def test_a_failed_read_in_the_preflight_is_not_a_refusal(
 
 
 class TestTheEnvelopeReachesTheSurface:
-    def test_all_three_aspects_answer_through_the_tool(self, tools: list, house: str) -> None:
-        for what in ("thermalEnvelope", "areaByOrientation", "compactness"):
-            answer = call(tools, "envelope", {"model": house, "what": what})
-            assert answer["decidable"] is True, what
-            assert answer["provenance"] == "computed", what
-
     def test_the_envelope_area_is_the_same_number_by_all_three_routes(self, tools: list, house: str) -> None:
         thermal = call(tools, "envelope", {"model": house, "what": "thermalEnvelope"})["value"]
         oriented = call(tools, "envelope", {"model": house, "what": "areaByOrientation"})["value"]

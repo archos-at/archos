@@ -11,7 +11,8 @@ terms, what data may flow to it, and how a change is noticed.
 1. Find the publisher's own interface. Prefer, in this order: an ELI or Akoma
    Ntoso service, a documented REST API, published pages. Read its terms; the
    licence class goes into `terms.licence`.
-
+2. Write `configs/sources/<territory>/<name>/source.yml`. Copy the record whose
+   protocol matches (`at/ris` for `rest`, `ch/fedlex` for `http_eli`).
 3. Record one exchange per operation you use: fetch each URL the access type
    will request once, by hand, save it under `fixtures/`, and name it in
    `fixtures[].responses`. Say in `expect` what the engine must find (title,

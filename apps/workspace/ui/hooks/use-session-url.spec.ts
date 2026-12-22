@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import { noteNavigationStart } from '@/shared/utils/settle-address'
 import { useSessionUrl } from './use-session-url'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -79,19 +80,19 @@ describe('useSessionUrl', () => {
     expect(mockRouter.push).not.toHaveBeenCalled()
   })
 
+  test('leaves the URL alone while a tap already leads to another page, which writing it would undo', () => {
+    mockChatStore.currentUserId = 'user-1'
+    mockChatStore.currentConversation = conversation({ id: 'just-created', messages: [message()] })
+    mockChatStore.getUserConversations.mockReturnValue([mockChatStore.currentConversation])
+    noteNavigationStart('/app/projects/p1/files', 'push')
+
+    renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+    expect(replacedUrl).not.toHaveBeenCalled()
+    noteNavigationStart('/', 'replace')
+  })
+
   describe('updateSessionUrl', () => {
-    test('removes session parameter when null', () => {
-      mockSearchParams = new URLSearchParams('session=old-session')
-
-      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
-
-      act(() => {
-        result.current.updateSessionUrl(null)
-      })
-
-      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
-    })
-
     test('preserves other query parameters', () => {
       mockSearchParams = new URLSearchParams('other=param')
 
@@ -196,15 +197,6 @@ describe('useSessionUrl', () => {
       mockChatStore.getUserConversations.mockReturnValue([
         conversation({ id: 'session-123', title: 'Test Session' }),
       ])
-
-      renderHook(() => useSessionUrl({ isAuthenticated: true }))
-
-      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
-    })
-
-    test('does nothing when no session in URL', async () => {
-      mockSearchParams = new URLSearchParams()
-      mockChatStore.currentUserId = 'user-1'
 
       renderHook(() => useSessionUrl({ isAuthenticated: true }))
 

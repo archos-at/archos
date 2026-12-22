@@ -2,9 +2,12 @@
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { AuthKitProvider } from '@workos-inc/authkit-nextjs/components'
+import { SessionStanding } from '@/adapters/auth'
 import { MotionConfig } from 'motion/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/sonner'
+import { SignedOutDialog } from '@/components/shell/signed-out-dialog'
+import { pageHoldsTypedText } from '@/shared/session/typed-text'
 import { AppConfigProvider, type AppConfig, useAppConfig } from '@/shared/context'
 import { useLayoutStore } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
@@ -180,6 +183,10 @@ const useConversationsInit = (): void => {
   }, [])
 }
 
+const reloadIntoSignIn = (): void => {
+  if (!pageHoldsTypedText()) window.location.reload()
+}
+
 export const Providers = ({ children, config, locale }: ProvidersProps): ReactNode => {
   const content = (
     <ThemeWrapper>
@@ -192,7 +199,8 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
   return (
     <AppConfigProvider config={config}>
       <I18nProvider initialLocale={locale}>
-        <AuthKitProvider>
+        <AuthKitProvider onSessionExpired={reloadIntoSignIn}>
+          <SessionStanding>
           {/* reducedMotion="user" disables transform/layout animations for users
               with prefers-reduced-motion, app-wide. */}
           <MotionConfig reducedMotion="user">
@@ -203,7 +211,9 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
               {content}
             </TooltipProvider>
             <Toaster />
+            <SignedOutDialog />
           </MotionConfig>
+          </SessionStanding>
         </AuthKitProvider>
       </I18nProvider>
     </AppConfigProvider>

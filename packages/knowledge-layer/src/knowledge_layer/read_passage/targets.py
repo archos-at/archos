@@ -59,13 +59,15 @@ def _matches(document: Any, wanted: str) -> bool:
     return any(name.strip().casefold() == wanted for name in _document_names(document))
 
 
-async def _documents_in(collection: str) -> list[Any]:
+async def _documents_in(entry: Any) -> list[Any]:
     from agent.knowledge.factory import get_available_documents_async
+    from agent.knowledge.unread_shelves import note_unread
 
     try:
-        return await get_available_documents_async(collection)
+        return await get_available_documents_async(entry.collection)
     except Exception:  # noqa: BLE001 — one unreachable collection must not refuse the rest
-        logger.warning("read_passage: document listing failed for %s", collection, exc_info=True)
+        logger.warning("read_passage: document listing failed for %s", entry.collection, exc_info=True)
+        note_unread(entry)
         return []
 
 
@@ -74,7 +76,7 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
 
     if not document.strip():
         return []
-    listings = await asyncio.gather(*(_documents_in(entry.collection) for entry in entries))
+    listings = await asyncio.gather(*(_documents_in(entry) for entry in entries))
     listed = [
         (entry, docs, candidate, _document_names(candidate))
         for entry, docs in zip(entries, listings, strict=True)

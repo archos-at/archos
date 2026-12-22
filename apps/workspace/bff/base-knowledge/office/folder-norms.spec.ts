@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./folder-norms-repository', () => ({ listUndecidedFolderFiles: vi.fn(), keepAsOrdinaryFiles: vi.fn() }))
@@ -108,12 +109,6 @@ describe('decideFolderNorms', () => {
     expect(keepAsOrdinaryFiles).toHaveBeenCalledWith('org-1', ['doc-1', 'doc-3'], 'user-1')
     expect(takeAsNorm).not.toHaveBeenCalled()
     expect(decision).toMatchObject({ action: 'keep', remaining: 0 })
-  })
-
-  it('does nothing in a folder without norms', async () => {
-    vi.mocked(listUndecidedFolderFiles).mockResolvedValue([at('doc-2', 'Grundriss_EG.pdf')])
-    expect(await decideFolderNorms(MANAGER, FOLDER, { action: 'keep' })).toEqual({ action: 'keep', done: [], failed: [], remaining: 0 })
-    expect(keepAsOrdinaryFiles).not.toHaveBeenCalled()
   })
 
   it('refuses a member who may not manage the office shelf', async () => {

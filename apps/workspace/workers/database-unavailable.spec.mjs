@@ -2,7 +2,7 @@
 /**
  * @vitest-environment node
  */
-import { readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -15,7 +15,7 @@ import {
 } from './database-unavailable.js'
 import { databaseUnavailableCode as appDatabaseUnavailableCode } from '../bff/db/errors'
 import { classifyConsoleRecord } from '../observability/otel-logs.js'
-import { calleeName, callsTo, parseSource, productionSources, ts, walk } from '../tests/test-utils/source-ast'
+import { calleeName, callsTo, parseSource, ts, walk, sourcesNaming } from '../tests/test-utils/source-ast'
 import { srcEntries, srcPath } from '../tests/test-utils/source-tree'
 
 const UI_ROOT = path.resolve(__dirname, '..')
@@ -170,7 +170,7 @@ function filesUnder(entry) {
 
 describe('every postgres client we run', () => {
   it('is wrapped in namingTransactionFailures, so a transaction the driver failed outside its body reads as the database', () => {
-    const served = [...productionSources(UI_ROOT), ...['purger', 'workers'].flatMap(filesUnder).filter(isScript)]
+    const served = [...sourcesNaming(['postgres'], UI_ROOT), ...['purger', 'workers'].flatMap(filesUnder).filter(isScript)]
     const bare = served.filter((file) =>
       callsTo(parseSource(file, UI_ROOT), 'postgres').some((call) => !(ts.isCallExpression(call.parent) && calleeName(call.parent) === 'namingTransactionFailures')),
     )
@@ -198,6 +198,7 @@ describe('the code set is spelled once', () => {
     const copies = [...srcEntries(UI_ROOT), ...extra]
       .filter(isScript)
       .filter((file) => file.slice(0, -path.extname(file).length) !== HOME)
+      .filter((file) => ['CONNECTION_DESTROYED', '57P0', '08['].some((code) => readFileSync(srcPath(file, UI_ROOT), 'utf8').includes(code)))
       .filter((file) => spellings(parseSource(srcPath(file, UI_ROOT), UI_ROOT)).some((text) => SPELLED.test(text)))
     expect(copies).toEqual([])
   })

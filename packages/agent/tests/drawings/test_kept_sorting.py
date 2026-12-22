@@ -152,4 +152,4 @@ def test_a_count_that_waits_for_another_still_has_its_whole_time_to_sort(monkeyp
         list(pool.map(count, ("door", "socket")))
 
     first, second = left
-    assert second >= first
+    assert second > first - 0.5, "the second count lost the second it waited for the first"

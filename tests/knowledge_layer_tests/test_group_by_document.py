@@ -17,11 +17,11 @@ from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import get_grounding_block
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 pytestmark = pytest.mark.usefixtures("grounding_capture")
 
@@ -106,9 +106,6 @@ class TestTheGrouping:
         group = SimpleNamespace(best=SimpleNamespace(file_name="A.pdf"), passages=12, pages=tuple(range(1, 13)))
 
         assert "1, 2, 3, 4, 5, 6, 7, 8 (+4 more)" in render_document_groups([group], 12)
-
-    def test_no_groups_render_nothing(self):
-        assert render_document_groups([], 0) == ""
 
 
 class _Retriever:

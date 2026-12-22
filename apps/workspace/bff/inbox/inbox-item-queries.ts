@@ -1,13 +1,14 @@
 import 'server-only'
-import { and, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, type SQLWrapper } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
+import { isNotTrue } from '@/lib/db/predicates'
 import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { canonicalItem, canonicalRows } from './canonical-rows'
-import { foldedOnItsAnchor, type InboxTypeScope, typeFilter } from './inbox-item-predicates'
-import { canonicalInboxType, INBOX_LIST_LIMIT, storedInboxTypesOf, type InboxListFilter } from './types'
+import { foldedOnItsAnchor, type InboxTypeScope, typeFilter, waitingPredicate } from './inbox-item-predicates'
+import { canonicalInboxType, INBOX_LIST_LIMIT, listsWaiting, storedInboxTypesOf, type InboxBadgeCounts, type InboxCounts, type InboxListFilter } from './types'
 
 export async function findInboxItemForRecipient(
   organizationId: string,
@@ -118,9 +119,11 @@ export async function openRecipientsOfGroup(
 export interface InboxCursor {
   micros: string
   id: string
+  /** The due day the last row was listed under; only a list of what waits has one. */
+  due?: string
 }
 
-export type ListedInboxItem = InboxItem & { listedAtMicros?: string }
+export type ListedInboxItem = InboxItem & { listedAtMicros?: string; listedDue?: string }
 
 export interface ListInboxOptions {
   filter?: InboxListFilter
@@ -130,14 +133,19 @@ export interface ListInboxOptions {
   types: InboxTypeScope
 }
 
+const NO_DUE_DAY = '9999-12-31'
+
+const listedDue = sql<string>`(case when ${inboxItems.payload}->>'dueOn' ~ '^\\d{4}-\\d{2}-\\d{2}$' then ${inboxItems.payload}->>'dueOn' else ${sql.raw(`'${NO_DUE_DAY}'`)} end) collate "C"`
+
 const listedAtMicros = sql<string>`(extract(epoch from ${inboxItems.updatedAt}) * 1000000)::bigint::text`
 
 function filterPredicate(filter: InboxListFilter) {
   switch (filter) {
     case 'pending':
-      return and(isNull(inboxItems.archivedAt), pendingPredicate())
     case 'requests':
-      return and(isNull(inboxItems.archivedAt), openRequestPredicate())
+      return and(isNull(inboxItems.archivedAt), waitingPredicate())
+    case 'news':
+      return and(isNull(inboxItems.archivedAt), isNotTrue(waitingPredicate()))
     case 'unread':
       return and(isNull(inboxItems.archivedAt), unreadPredicate())
     case 'archived':
@@ -167,9 +175,17 @@ export async function listInboxItems(
   options: ListInboxOptions,
 ): Promise<ListedInboxItem[]> {
   const { filter = 'all', cursor = null, limit = INBOX_LIST_LIMIT, types, projectId } = options
+  const byDueDay = listsWaiting(filter)
+  const olderThanCursor =
+    cursor &&
+    sql`(${inboxItems.updatedAt}, ${inboxItems.id}) < (timestamptz 'epoch' + ${cursor.micros}::bigint * interval '1 microsecond', ${cursor.id}::uuid)`
+  const afterCursor =
+    olderThanCursor && byDueDay
+      ? sql`(${listedDue} > ${cursor.due ?? NO_DUE_DAY} or (${listedDue} = ${cursor.due ?? NO_DUE_DAY} and ${olderThanCursor}))`
+      : olderThanCursor
   const db = getDb()
   return canonicalRows(db
-    .select({ ...getTableColumns(inboxItems), listedAtMicros })
+    .select({ ...getTableColumns(inboxItems), listedAtMicros, ...(byDueDay && { listedDue }) })
     .from(inboxItems)
     .where(
       and(
@@ -178,66 +194,53 @@ export async function listInboxItems(
         filterPredicate(filter),
         typeFilter(types),
         projectId ? projectScopePredicate(organizationId, projectId) : undefined,
-        cursor
-          ? sql`(${inboxItems.updatedAt}, ${inboxItems.id}) < (timestamptz 'epoch' + ${cursor.micros}::bigint * interval '1 microsecond', ${cursor.id}::uuid)`
-          : undefined,
+        afterCursor ?? undefined,
       ),
     )
-    .orderBy(desc(inboxItems.updatedAt), desc(inboxItems.id))
+    .orderBy(...(byDueDay ? [asc(listedDue)] : []), desc(inboxItems.updatedAt), desc(inboxItems.id))
     .limit(limit))
-}
-
-function openRequestPredicate() {
-  return and(isNull(inboxItems.inertAt), eq(inboxItems.actionable, true), isNull(inboxItems.resolvedAt))
 }
 
 function unreadPredicate() {
   return and(isNull(inboxItems.inertAt), isNull(inboxItems.readAt))
 }
 
-function pendingPredicate() {
-  return and(
-    isNull(inboxItems.inertAt),
-    or(isNull(inboxItems.readAt), and(eq(inboxItems.actionable, true), isNull(inboxItems.resolvedAt))),
-  )
-}
+const unreadNewsPredicate = () => and(unreadPredicate(), isNotTrue(waitingPredicate()))
 
-export async function countPendingInboxItems(
+const countOf = (condition: SQLWrapper | undefined) => sql<number>`count(*) filter (where ${condition})`
+
+export async function countInboxBadge(
   organizationId: string,
   recipientUserId: string,
   types: InboxTypeScope,
-): Promise<number> {
+): Promise<InboxBadgeCounts> {
   const db = getDb()
   const [row] = await db
-    .select({ count: sql<number>`count(*)` })
+    .select({ pending: countOf(waitingPredicate()), unread: countOf(unreadNewsPredicate()) })
     .from(inboxItems)
     .where(
       and(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
         isNull(inboxItems.archivedAt),
-        pendingPredicate(),
+        or(waitingPredicate(), unreadPredicate()),
         typeFilter(types),
       ),
     )
-  return Number(row?.count ?? 0)
-}
-
-export interface InboxFilterCounts {
-  requests: number
-  unread: number
+  return { pending: Number(row?.pending ?? 0), unread: Number(row?.unread ?? 0) }
 }
 
 export async function countInboxFilters(
   organizationId: string,
   recipientUserId: string,
   types: InboxTypeScope,
-): Promise<InboxFilterCounts> {
+): Promise<InboxCounts> {
   const db = getDb()
   const [row] = await db
     .select({
-      requests: sql<number>`count(*) filter (where ${openRequestPredicate()})`,
-      unread: sql<number>`count(*) filter (where ${unreadPredicate()})`,
+      requests: countOf(waitingPredicate()),
+      news: countOf(isNotTrue(waitingPredicate())),
+      unread: countOf(unreadNewsPredicate()),
     })
     .from(inboxItems)
     .where(
@@ -245,11 +248,10 @@ export async function countInboxFilters(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
         isNull(inboxItems.archivedAt),
-        pendingPredicate(),
         typeFilter(types),
       ),
     )
-  return { requests: Number(row?.requests ?? 0), unread: Number(row?.unread ?? 0) }
+  return { requests: Number(row?.requests ?? 0), news: Number(row?.news ?? 0), unread: Number(row?.unread ?? 0) }
 }
 
 export const UNREAD_ANCHORS_LIMIT = 500

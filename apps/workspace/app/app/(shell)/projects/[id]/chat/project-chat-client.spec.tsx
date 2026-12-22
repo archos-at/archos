@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { render } from '@/test-utils'
+import { noteNavigationStart } from '@/shared/utils/settle-address'
 import { ProjectChatClient } from './project-chat-client'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -117,6 +118,21 @@ describe('ProjectChatClient ?session= hydration', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 
+  test('a new chat tidies its address, but never over a tap that already leads elsewhere', () => {
+    mockSearchParams = new URLSearchParams('new=1')
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
+    const { unmount } = render(<ProjectChatClient {...clientProps} />)
+    expect(window.location.search).toBe('')
+    unmount()
+
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
+    noteNavigationStart('/app/projects/p1/files/open-points', 'push')
+    render(<ProjectChatClient {...clientProps} />)
+    expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(2)
+    expect(window.location.search).toBe('?new=1')
+    noteNavigationStart('/', 'replace')
+  })
+
   test('the chat page itself enters its project, and gives the scope back when it leaves', () => {
     const { unmount } = render(<ProjectChatClient {...clientProps} />)
     expect(chatState.enterSide).toHaveBeenCalledWith('p1', null)
@@ -134,16 +150,6 @@ describe('ProjectChatClient ?session= hydration', () => {
     render(<ProjectChatClient {...clientProps} />)
 
     expect(chatState.selectConversation).toHaveBeenCalledWith('conv-job')
-  })
-
-  test('selects an ordinary same-project conversation', () => {
-    const thread = conversation({ id: 'conv-3' })
-    chatState.conversations = [thread]
-    mockSearchParams = new URLSearchParams('session=conv-3')
-
-    render(<ProjectChatClient {...clientProps} />)
-
-    expect(chatState.selectConversation).toHaveBeenCalledWith('conv-3')
   })
 
   test('never activates another project’s session (UX-8)', () => {

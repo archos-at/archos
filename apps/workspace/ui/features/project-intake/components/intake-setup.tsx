@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { FolderUploadDialog } from '@/features/documents/components/folder-upload-dialog'
 import { NameConflictDialog } from '@/features/documents'
 import { UploadTray } from '@/features/documents/components/upload-tray'
+import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
 import { useTranslations } from '@/i18n'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
@@ -18,6 +19,7 @@ import { useIntake, type UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
 import type { SetupStepId } from './steps/types'
+import { withArrivedFiles } from '../lib/arrived-files'
 
 export interface IntakeSetupProps {
   projectId: string
@@ -120,13 +122,15 @@ export function IntakeSetupSession({
 
   return (
     <IntakeSetupView
-      view={view}
+      view={withArrivedFiles(view, files)}
       projectId={projectId}
       projectName={projectName}
       busy={intake.busy}
       stale={intake.stale}
       canUpload={!projectClosed}
       uploading={upload.isUploading}
+      uploadsFailed={files.some((file) => file.status === 'failed')}
+      processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
       onFiles={send}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}

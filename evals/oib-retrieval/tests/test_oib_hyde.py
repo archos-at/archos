@@ -115,14 +115,6 @@ def test_fusion_keeps_the_original_channel_first() -> None:
     assert overview.fuse_file_channels([]) == []
 
 
-def test_fused_empty_query_stays_empty(entries) -> None:
-    report = overview.run(entries, hyde_drafter=lambda entry: entry.question)
-    by_id = {result.entry.id: result for result in report.results}
-    assert by_id["ov-cross-rl"].ranked == ()
-    assert by_id["ov-cross-rl"].recall == 0.0
-    assert by_id["ov-cross-rl"].hyde_fired is True
-
-
 def test_draft_text_never_leaks_into_the_report(entries) -> None:
     canary = "HYDE-CANARY-9137-nichtexistierend"
 

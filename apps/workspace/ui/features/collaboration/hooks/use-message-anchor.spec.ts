@@ -28,10 +28,6 @@ const mountMessage = (id: string) => {
 }
 
 describe('messageIdFromHash', () => {
-  test('reads the message id', () => {
-    expect(messageIdFromHash('#message-msg_7')).toBe('msg_7')
-  })
-
   test('decodes it, so an id needing escaping still resolves', () => {
     expect(messageIdFromHash('#message-msg%2F7')).toBe('msg/7')
   })

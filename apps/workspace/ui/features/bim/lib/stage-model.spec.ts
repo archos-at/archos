@@ -52,10 +52,6 @@ describe('pickStageModel', () => {
     { filename: 'Haus-C.ifc', status: 'extracting', updatedAt: '2026-06-01T00:00:00.000Z' },
   ]
 
-  it('opens the model a link names', () => {
-    expect(pickStageModel(models, 'Haus-A.ifc')?.filename).toBe('Haus-A.ifc')
-  })
-
   it('matches case-insensitively, because a link is typed as often as it is copied', () => {
     expect(pickStageModel(models, 'haus-b.IFC')?.filename).toBe('Haus-B.ifc')
   })
@@ -87,9 +83,5 @@ describe('formatLevelElevation', () => {
     expect(formatLevelElevation(3.2, 'en-GB')).toBe('+3.20')
     expect(formatLevelElevation(3.2, 'de-AT')).toBe('+3,20')
     expect(formatLevelElevation(-2.8, 'en-GB')).toBe('−2.80')
-  })
-
-  it('rounds to centimetres — a millimetre in a level list is noise', () => {
-    expect(formatLevelElevation(3.2049, 'en-GB')).toBe('+3.20')
   })
 })

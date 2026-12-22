@@ -15,7 +15,7 @@ vi.mock('./document-repository', async (importOriginal) => ({
   contentKey: (await importOriginal<typeof import('./document-repository')>()).contentKey,
   ...repository,
 }))
-const firstSteps = vi.hoisted(() => ({ countDocumentsStillReading: vi.fn(), listDocumentNameWords: vi.fn() }))
+const firstSteps = vi.hoisted(() => ({ countDocumentsStillReading: vi.fn(), listDocumentNameWords: vi.fn(), reachesPlanNumbers: vi.fn() }))
 vi.mock('./first-steps-repository', () => firstSteps)
 const providers = vi.hoisted(() => ({
   searchAnnotations: vi.fn(),
@@ -128,6 +128,7 @@ beforeEach(() => {
   repository.countDocumentsWithoutDetails.mockResolvedValue(4)
   firstSteps.countDocumentsStillReading.mockResolvedValue(0)
   firstSteps.listDocumentNameWords.mockResolvedValue([])
+  firstSteps.reachesPlanNumbers.mockResolvedValue(false)
   for (const provider of Object.values(providers)) provider.mockResolvedValue({ hits: [], total: 0 })
   providers.searchProjects.mockReturnValue({ hits: [], total: 0 })
 })
@@ -386,7 +387,9 @@ describe('runSearch', () => {
 
     expect(answer.sections.document?.total).toBe(1)
     expect(answer.sections.document?.totalIsLowerBound).toBe(true)
-    expect(answer.contentPartial).toBe(true)
+    expect(answer).toMatchObject({ contentPartial: true, contentFailed: true })
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
+    expect(await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })).not.toHaveProperty('contentFailed')
   })
 
   it('labels facets: project names, reference spellings, statuses folded into their families', async () => {
@@ -437,6 +440,22 @@ describe('runSearch', () => {
     repository.searchDocumentPage.mockReset().mockResolvedValue({ rows: [row()], total: 1, similar: 0 })
     expect(await ask('Brandschutz')).not.toHaveProperty('suggestion')
     expect(firstSteps.listDocumentNameWords).not.toHaveBeenCalled()
+  })
+
+  it('says with an empty answer alone whether the documents carry plan numbers, and answers when that cannot be told', async () => {
+    const ask = () => runSearch(session, {}, { kinds: ['document'], facets: false, text: 'Aufzug' })
+    expect(await ask()).not.toHaveProperty('planNumbersKnown')
+    expect(firstSteps.reachesPlanNumbers).not.toHaveBeenCalled()
+
+    repository.searchDocumentPage.mockReset().mockResolvedValue({ rows: [], total: 0, similar: 0 })
+    firstSteps.reachesPlanNumbers.mockResolvedValueOnce(true)
+    expect(await ask()).toMatchObject({ planNumbersKnown: true })
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    firstSteps.reachesPlanNumbers.mockRejectedValueOnce(new Error('timeout'))
+    expect(await ask()).toMatchObject({ planNumbersKnown: false })
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
   })
 
   it('asks for no name words for a long text that finds nothing, and suggests nothing', async () => {

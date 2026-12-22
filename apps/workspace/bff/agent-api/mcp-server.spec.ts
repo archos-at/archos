@@ -5,9 +5,8 @@
 import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { AGENT_OPERATIONS, findDoorOperation } from './catalog'
+import { findDoorOperation } from './catalog'
 import { MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
-import { BACKEND_OPERATIONS } from './backend-operations'
 import { capabilityLines } from './door/capability-list'
 import { annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
@@ -73,20 +72,6 @@ describe('the tools a client lists', () => {
     const tools = await listTools(everyFlag)
     const combined = tools.filter((tool) => ['oneOf', 'anyOf', 'allOf'].some((key) => key in (tool.inputSchema as object)))
     expect(combined.map((tool) => tool.name)).toEqual([])
-  })
-})
-
-describe('backend read operations', () => {
-  it('are reads, open-world only for the law lookup', () => {
-    for (const op of BACKEND_OPERATIONS) {
-      expect(op.annotations.readOnlyHint, op.name).toBe(true)
-      expect(op.annotations.openWorldHint, op.name).toBe(op.name === 'law-lookup')
-    }
-  })
-
-  it('never reuse a catalog name', () => {
-    const catalog = new Set(AGENT_OPERATIONS.map((op) => op.name))
-    for (const op of BACKEND_OPERATIONS) expect(catalog.has(op.name)).toBe(false)
   })
 })
 

@@ -142,12 +142,6 @@ describe('useFileUpload', () => {
   })
 
   describe('initialization', () => {
-    test('calls handleSessionChange on initial mount with collectionName', () => {
-      renderHook(() => useFileUpload({ collectionName: 'session-1' }))
-
-      expect(mockOrchestratorFns.handleSessionChange).toHaveBeenCalledWith('session-1', 'session')
-    })
-
     test('calls handleSessionChange when collectionName changes', () => {
       const { rerender } = renderHook(({ collectionName }) => useFileUpload({ collectionName }), {
         initialProps: { collectionName: 'session-1' },
@@ -180,16 +174,6 @@ describe('useFileUpload', () => {
       expect(result.current.sessionFiles).toHaveLength(2)
       expect(result.current.sessionFiles[0].fileName).toBe('file1.pdf')
       expect(result.current.sessionFiles[1].fileName).toBe('file3.pdf')
-    })
-
-    test('returns empty array when no session', () => {
-      mockDocumentsStoreState.trackedFiles = [
-        { id: '1', fileName: 'file1.pdf', collectionName: 'session-1', fileSize: 1000 },
-      ] as unknown[]
-
-      const { result } = renderHook(() => useFileUpload())
-
-      expect(result.current.sessionFiles).toHaveLength(0)
     })
   })
 

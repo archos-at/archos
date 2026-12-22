@@ -1,12 +1,8 @@
 import { z } from 'zod'
+import { calendarDaySchema } from '@/lib/calendar-day'
 import { MAX_ISSUE_BODY, PROJECT_ISSUE_STATUSES } from './vocabulary'
 
 export { ISSUE_REFUSAL, MAX_ISSUE_BODY, MAX_OPEN_PROJECT_ISSUES, PROJECT_ISSUE_STATUSES, type ProjectIssueStatus } from './vocabulary'
-
-const calendarDay = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'not a calendar day')
 
 const body = z.string().trim().min(1).max(MAX_ISSUE_BODY)
 const assignee = z.string().trim().min(1).max(128).nullable()
@@ -17,7 +13,7 @@ export const createProjectIssueSchema = z
     messageId: z.guid().describe('The answer, from conversation-get `view: messages`.'),
     body: body.optional().describe('What has to be settled, in the person’s words. Omit for the answer’s first paragraph.'),
     assigneeUserId: assignee.optional().describe('Who is to settle it, from people-list `of: issue-assignees`.'),
-    dueOn: calendarDay.nullable().optional().describe('By when, as YYYY-MM-DD.'),
+    dueOn: calendarDaySchema.nullable().optional().describe('By when, as YYYY-MM-DD.'),
   })
   .strict()
 export type CreateProjectIssueRequest = z.infer<typeof createProjectIssueSchema>
@@ -26,7 +22,7 @@ export const updateProjectIssueSchema = z
   .object({
     body: body.optional().describe('The new text.'),
     assigneeUserId: assignee.optional().describe('Who is to settle it, from people-list `of: issue-assignees`; null for nobody.'),
-    dueOn: calendarDay.nullable().optional().describe('By when, as YYYY-MM-DD; null for no date.'),
+    dueOn: calendarDaySchema.nullable().optional().describe('By when, as YYYY-MM-DD; null for no date.'),
     status: z.enum(PROJECT_ISSUE_STATUSES).optional().describe('`resolved` once settled, `dismissed` when it needs nothing, `open` to reopen.'),
     expectedStatus: z.enum(PROJECT_ISSUE_STATUSES).optional().describe('The status last read; another one now is refused (409).'),
   })

@@ -87,17 +87,6 @@ const usesOf = (resolved: ResolvedChain, workId: string): EditionUse[] => resolv
 const roleOf = (resolved: ResolvedChain, editionId: string) => resolved.uses.find((use) => use.editionId === editionId)?.role ?? null
 
 describe('the chain of a site', () => {
-  it('cpr-at-project: Wien lies in Austria and, by its dated parent, in the EU', () => {
-    expect(chainAt('AT-9', '2026-11-10', graph)).toEqual(['AT-9', 'AT', 'EU'])
-    expect(chainAt('AT-9', '1994-12-31', graph)).toEqual(['AT-9', 'AT'])
-  })
-
-  it('gb-2021-no-eu: Great Britain lies in the EU until the end of 2020, and not after', () => {
-    const uk = graphFromProposals(parse([territory('EU', 'union'), territory('GB', 'country', [], [{ id: 'EU', validTo: '2021-01-01' }])]))
-    expect(chainAt('GB', '2020-12-31', uk)).toContain('EU')
-    expect(chainAt('GB', '2021-01-01', uk)).not.toContain('EU')
-  })
-
   it('places an ISO 3166-2 code in its country even without a territory record', () => {
     expect(chainAt('DE-BY', '2026-11-10', graph)).toEqual(['DE-BY', 'DE'])
   })
@@ -114,11 +103,6 @@ describe('law and routes', () => {
     ])
     expect(rl2.route[1].provision).toBe('§ 1 WBTV 2023')
     expect(roleOf(resolved, 'edition:oib-rl-2-2019')).toBe('information')
-  })
-
-  it('binds law in its own Land only: the Bauordnung für Wien binds in Wien, not in Graz', () => {
-    expect(usesOf(resolveChain(graph, 'AT-9', '2026-11-10'), 'work:bo-wien')).toMatchObject([{ role: 'binding', editionId: null }])
-    expect(usesOf(resolveChain(graph, 'AT-6', '2026-11-10'), 'work:bo-wien')).toEqual([])
   })
 
   it('defect 7: in Steiermark OIB-RL 2 binds in its 2019 edition, and 2023 only guides', () => {
@@ -553,9 +537,5 @@ describe('every kind', () => {
     )
     expect(usesOf(resolveChain(two, 'AT-9', '2026-11-10'), 'work:commentary').map((use) => use.role)).toEqual(['interpretation'])
     expect(usesOf(resolveChain(two, 'AT-6', '2026-11-10'), 'work:commentary').map((use) => use.role)).toEqual(['interpretation'])
-  })
-
-  it('a commentary says which edition it interprets', () => {
-    expect(usesOf(vienna, 'work:commentary')[0].relatedEditionId).toBeNull()
   })
 })

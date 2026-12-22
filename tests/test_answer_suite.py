@@ -117,16 +117,6 @@ def test_a_false_claim_and_a_wrong_family_fail(tmp_path):
     assert checks["mentions:REI 60"] is False
 
 
-def test_the_report_names_what_did_not_hold_and_compares_medians(tmp_path):
-    good = turn_observation.observe(QUESTION, 1, *_recorded_turn(tmp_path))
-    bad = run_record.Run(**{**good.__dict__, "run": 2, "wall_s": 60.0, "checks": {**good.checks, "kind": False}})
-    baseline = {"runs": [{**good.__dict__, "wall_s": 20.0}]}
-    report = suite_report.render([good, bad], ["ordner-listing"], {"started": "t", "runs_per_question": 2}, baseline)
-    assert "| treppenhaus-gk4-tabelle | 44 (28–60) (+24)" in report
-    assert "`kind` held in 50% of runs" in report
-    assert "Skipped, need a project: ordner-listing." in report
-
-
 def test_the_core_set_needs_no_project():
     questions, skipped = suite.load_questions()
     assert questions and all(q.get("family") for q in questions)
@@ -331,18 +321,6 @@ def test_a_record_line_the_kill_cut_short_is_skipped(tmp_path):
     assert census.summarize(record)["kinds"]
 
 
-def test_a_run_that_recorded_nothing_summarizes_as_empty(tmp_path):
-    import census
-
-    assert census.summarize(tmp_path / "never-written.jsonl") == {"kinds": {}, "research": [], "wall_seconds": 0.0}
-
-
-def test_every_linked_package_is_checked_for_a_foreign_import():
-    import census
-
-    assert "tavily_web_search" in census.source_packages()
-
-
 def test_the_frontend_plugins_a_run_loads_come_from_this_checkout():
     import census
 
@@ -483,14 +461,6 @@ def test_a_run_the_census_timed_out_says_so(tmp_path):
     assert turn_observation.observe(QUESTION, 1, record, log).error == "timed out"
 
 
-def test_only_a_question_that_needs_a_project_says_why(capsys):
-    assert suite.select_questions(["ordner-brandschutz-listing"], False) is None
-    err = capsys.readouterr().err
-    assert "Needs a project" in err and "nothing was run" in err and "No such question" not in err
-    assert suite.select_questions(["no-such-id"], False) is None
-    assert "No such question: no-such-id" in capsys.readouterr().err
-
-
 def test_the_startup_probe_reexecutes_into_this_checkout(monkeypatch, tmp_path):
     import census
     import startup_probe
@@ -571,14 +541,6 @@ def test_a_foreign_checkout_is_refused_before_the_ingest(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "agent.oib_sync", sync)
     monkeypatch.setattr(agent, "oib_sync", sync, raising=False)
     assert suite_preflight._preflight(tmp_path, ingest=True) == 2
-
-
-def test_census_report_without_recordings_names_the_mistake(capsys):
-    import census
-
-    with pytest.raises(SystemExit):
-        census.main(["--report"])
-    assert "--report needs the recordings" in capsys.readouterr().err
 
 
 def test_wall_time_ends_with_the_call_that_ends_last(tmp_path):

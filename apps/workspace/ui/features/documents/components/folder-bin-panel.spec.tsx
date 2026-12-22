@@ -60,11 +60,6 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     expect(screen.getByTestId('bin-blocked-f-ro')).toHaveTextContent('read only')
   })
 
-  test('says the bin is empty', () => {
-    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([])} />)
-    expect(screen.getByText('The bin is empty.')).toBeDefined()
-  })
-
   test('offers restore only where the reader may restore, and purge only to a project admin', () => {
     render(
       <FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([entry(), entry({ folderId: 'f-ro', name: 'Honorare', canRestore: false, restoreBlocked: 'folder_read_only' })])} />

@@ -36,7 +36,7 @@
 
 1. **Pods.** `kubectl -n grid get deploy code-runner`: ready `1/1` or more, pods `Running`.
    `kubectl -n grid get scaledobject code-runner`: `READY True`.
-2. **Health**, from a chat pod (the NetworkPolicy admits only the chat tier and `agent-worker`; `chat`
+2. **Health**, from a chat pod (the NetworkPolicy admits only the chat tier, `agent-worker` and the frontend; `chat`
    is a StatefulSet, so `chat-0` exists):
 
    ```bash

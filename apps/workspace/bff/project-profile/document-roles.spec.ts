@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   DOCUMENT_ROLES,
@@ -25,12 +26,6 @@ describe('roles written before the English names', () => {
 describe('the role registry', () => {
   it('covers exactly the declared vocabulary, in the same order', () => {
     expect(DOCUMENT_ROLE_DEFINITIONS.map((d) => d.role)).toEqual([...DOCUMENT_ROLES])
-  })
-
-  it('gives every role a non-empty German label', () => {
-    for (const definition of DOCUMENT_ROLE_DEFINITIONS) {
-      expect(definition.label.trim(), definition.role).not.toBe('')
-    }
   })
 })
 

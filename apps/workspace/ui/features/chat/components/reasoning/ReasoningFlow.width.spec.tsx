@@ -1,7 +1,7 @@
 import { act, render } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { ReasoningFlow } from './ReasoningFlow'
-import { FALLBACK_W, measuredFanWidth, sheetRoom } from './flow/flow-layout'
+import { FALLBACK_W, sheetRoom } from './flow/flow-layout'
 import { storedSteps } from '@/test-utils/wire-v2-steps'
 
 const steps = storedSteps([
@@ -66,16 +66,6 @@ afterEach(() => restore())
 describe('sheetRoom', () => {
   test('leaves 1px on each side for a card’s ring edge, which the pane would clip', () => {
     expect(sheetRoom(648)).toBe(646)
-  })
-})
-
-describe('measuredFanWidth', () => {
-  test('takes a real measurement', () => {
-    expect(measuredFanWidth(648, 342)).toBe(342)
-  })
-
-  test('keeps the last real width when the container reads 0', () => {
-    expect(measuredFanWidth(648, 0)).toBe(648)
   })
 })
 

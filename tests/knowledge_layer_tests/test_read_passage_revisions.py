@@ -97,12 +97,6 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         assert "Statik_Index_A.pdf" in first and "Statik_Index_C.pdf" in first
         assert "Statik_Index_B.pdf" not in first
 
-    async def test_one_line_only_and_before_the_block(self, store):
-        out = await _read(document="Statik_Index_B.pdf", clause="2.1")
-
-        assert out.count(NOTICE) == 1
-        assert out.index(NOTICE) < out.index("\n[1] ")
-
     async def test_the_outline_of_an_older_revision_says_so_too(self, store):
         out = await _read(document="Statik_Index_B.pdf")
 
@@ -110,11 +104,6 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
 
     async def test_the_current_revision_reads_without_a_notice(self, store):
         out = await _read(document="Statik_Index_C.pdf", clause="2.1")
-
-        assert NOTICE not in out
-
-    async def test_a_file_nobody_replaced_reads_without_a_notice(self, store):
-        out = await _read(document="Brandschutz.pdf", clause="2.1")
 
         assert NOTICE not in out
 

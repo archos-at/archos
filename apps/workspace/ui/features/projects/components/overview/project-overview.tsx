@@ -5,6 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import {
   CalendarDays,
+  CircleHelp,
   ClipboardList,
   FileText,
   Lock,
@@ -89,7 +90,7 @@ export function ProjectOverview({
           data={data}
           activity={activity}
           access={access}
-          setupOpen={setupOpen || setupProgress !== undefined}
+          setupOpen={setupOpen || (setupProgress !== undefined && setupProgress.status !== 'completed')}
           setupProgress={setupProgress}
         />
         <DocumentsTile
@@ -287,6 +288,14 @@ function HeroTile({
         {/* One way into the profile at a time: while the setup is open it is
             where the profile is filled, and a second button to the wizard read
             as a second, different thing to do. */}
+        {access.editProfile && setupProgress?.status === 'completed' && setupProgress.openQuestions > 0 && (
+          <Button asChild variant="secondary" data-testid="overview-open-questions">
+            <Link href={`${projectPath}/setup?step=questions`}>
+              <CircleHelp className="size-4" aria-hidden />
+              {tSetup('overview.questions', { count: setupProgress.openQuestions })}
+            </Link>
+          </Button>
+        )}
         {access.editProfile && !setupOpen && (
           <Button asChild variant="secondary">
             <Link href={`${projectPath}/intake`}>

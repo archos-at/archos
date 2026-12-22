@@ -131,19 +131,6 @@ describe("installDns", () => {
     }
   });
 
-  it("publishes no otel host: the dashboard behind it is retired", async () => {
-    const { records } = await install({
-      ...dnsConfig(),
-      "grid-oib:observabilityEnabled": "true",
-      "grid-oib:otelPrimaryApiKey": "otel-key", // pragma: allowlist secret
-      "grid-oib:otelDomain": `otel.dev.${ZONE}`,
-      "grid-oib:otelOidcIssuer": "https://tenant.authkit.app",
-      "grid-oib:otelOidcClientId": "client_test",
-      "grid-oib:otelOidcClientSecret": "otel-secret", // pragma: allowlist secret
-    });
-    expect(records.map((r) => r.inputs.name)).not.toContain(`otel.dev.${ZONE}`);
-  });
-
   it("leaves the zone-level records alone unless this stack claims the baseline", async () => {
     const { result, records } = await install(dnsConfig());
     expect(result?.baselineRecords).toEqual([]);

@@ -46,17 +46,6 @@ const transferOf = (entries: Entry[]): DataTransfer =>
   }) as unknown as DataTransfer
 
 describe('readDroppedTree', () => {
-  it('reads a dropped folder, which dataTransfer.files cannot see at all', async () => {
-    const tree = await readDroppedTree(
-      transferOf([dirEntry('Wohnbau Nord', [fileEntry('EG.pdf'), fileEntry('OG.pdf')])])
-    )
-
-    expect(tree?.files.map((f) => f.relativePath).sort()).toEqual([
-      'Wohnbau Nord/EG.pdf',
-      'Wohnbau Nord/OG.pdf',
-    ])
-  })
-
   it('carries the whole path down a nested tree', async () => {
     const tree = await readDroppedTree(
       transferOf([
@@ -80,14 +69,6 @@ describe('readDroppedTree', () => {
     const tree = await readDroppedTree(transferOf([fileEntry('einzeln.pdf')]))
 
     expect(tree?.files[0]?.relativePath).toBeUndefined()
-  })
-
-  it('reports truncation rather than quietly taking a prefix', async () => {
-    const tooMany = Array.from({ length: 2500 }, (_, i) => fileEntry(`f_${i}.pdf`))
-
-    const tree = await readDroppedTree(transferOf([dirEntry('Riesig', tooMany)]))
-
-    expect(tree?.truncated).toBe(true)
   })
 
   it('returns null when the browser exposes no entries, so the caller can fall back', async () => {

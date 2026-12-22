@@ -30,7 +30,7 @@ import {
   markConversationMinted,
   markConversationOnServer,
   resetConversationsOnServer,
-} from '@/features/chat/lib/conversation-on-server'
+} from '@/features/chat/conversation-on-server'
 import { useSharedThread } from './use-shared-thread'
 
 const CONVERSATION_ID = 's_conv_shared'

@@ -93,15 +93,6 @@ describe('AgentPrompt', () => {
     expect(screen.getByText('Option A')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /option a/i })).toHaveAttribute('aria-disabled', 'true')
   })
-
-  test('keeps non-approval prompt content untouched', () => {
-    render(
-      <AgentPrompt content="Which building class applies?" />
-    )
-
-    expect(screen.getByTestId('markdown')).toHaveTextContent('Which building class applies?')
-    expect(screen.queryByText(/several minutes/i)).not.toBeInTheDocument()
-  })
 })
 
 describe('AgentPrompt — three-way plan decision', () => {

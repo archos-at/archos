@@ -10,7 +10,6 @@ from jsonschema import Draft202012Validator
 from jsonschema import FormatChecker
 
 import agent.project_context as pc
-from agent.cards.catalog import render_card_details
 from agent.cards.model_cards import REFUSED_CONFINED
 from agent.cards.model_cards import register_answer_card
 from agent.cards.model_cards import validate_model_card
@@ -220,6 +219,3 @@ class TestTheIdIsNeverTheModels:
 
         (card,) = registry.snapshot()
         assert "proposal_id" not in card
-
-    def test_the_shape_the_model_is_taught_has_no_such_field(self):
-        assert "proposal_id" not in render_card_details(["project_profile_patch"])

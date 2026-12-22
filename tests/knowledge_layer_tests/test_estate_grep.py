@@ -132,3 +132,71 @@ class TestThePattern:
     def test_what_cannot_run_is_refused_with_the_rule(self, pattern: str, mode: str) -> None:
         with pytest.raises(GrepRefused):
             compile_query(pattern, mode, False)
+
+
+PLAN = "Plan.pdf"
+
+
+def _plan(document_id: str, folder: str) -> FileRow:
+    return FileRow(file_name=PLAN, shelf="project", collection=COLLECTION, folder=folder, document_id=document_id)
+
+
+def _plan_chunk(document_id: str, text: str):
+    chunk = _chunks()[0]
+    metadata = {**chunk.metadata, "document_id": document_id}
+    return chunk.model_copy(update={"chunk_id": document_id, "file_name": PLAN, "content": text, "metadata": metadata})
+
+
+class _FilteringRetriever(Retriever):
+    async def find_text(self, collection, pattern, *, filters=None, **options):
+        left_out = [
+            document_id
+            for clause in (filters or {}).get("$and", [])
+            for document_id in clause.get("document_id", {}).get("$nin", [])
+        ]
+        found = await super().find_text(collection, pattern, **options)
+        return [chunk for chunk in found if chunk.metadata.get("document_id") not in left_out]
+
+
+def _two_plans() -> tuple[_FilteringRetriever, list[FileRow]]:
+    found = [_plan_chunk("doc-eg", "Tür T30 im EG"), _plan_chunk("doc-og", "Tür T30, Tür T30 im OG")]
+    return _FilteringRetriever({COLLECTION: found}), [_plan("doc-eg", "EG"), _plan("doc-og", "OG")]
+
+
+class TestTwoDocumentsOfOneName:
+    async def test_each_match_stands_under_its_own_path(self) -> None:
+        retriever, rows = _two_plans()
+        text = (await _backend(retriever, rows=rows).grep("T30", output_mode="count")).text
+        assert "/project/EG/Plan.pdf.md: 1" in text
+        assert "/project/OG/Plan.pdf.md: 2" in text
+
+    async def test_a_folder_leaves_out_the_namesake_filed_elsewhere(self) -> None:
+        retriever, rows = _two_plans()
+        text = (await _backend(retriever, rows=rows).grep("T30", path="/project/EG", output_mode="count")).text
+        assert "/project/EG/Plan.pdf.md: 1" in text
+        assert "/project/OG" not in text
+
+    async def test_the_stored_pages_are_read_for_the_document_that_matched(self) -> None:
+        asked: list[str | None] = []
+
+        async def reader(collection, file_name, *, wanted=None, document_id=None, version=None):
+            asked.append(document_id)
+
+        retriever, rows = _two_plans()
+        backend = _backend(retriever, rows=rows)
+        backend._stored_reader = reader
+        await backend.grep("T30")
+        assert sorted(asked) == ["doc-eg", "doc-og"]
+
+
+class TestThePathOfOneDocument:
+    @pytest.mark.parametrize("path", ["/project/OG/Plan.pdf.md", "/project/OG/Plan.pdf"])
+    async def test_it_limits_the_search_to_that_document(self, path) -> None:
+        retriever, rows = _two_plans()
+        result = await _backend(retriever, rows=rows).grep("T30", path=path, output_mode="count")
+        assert "/project/OG/Plan.pdf.md: 2" in result.text
+        assert "/project/EG" not in result.text
+
+    async def test_a_path_that_names_nothing_is_still_no_folder(self) -> None:
+        result = await _backend(Retriever({})).grep("T30", path="/project/Fehlt.pdf")
+        assert result.text.startswith('No folder "/project/Fehlt.pdf')

@@ -11,7 +11,7 @@ import { mapServerMessagesToChatMessages, type ServerMessageInput } from '@/feat
 import {
   isConversationOnServer,
   useConversationOnServer,
-} from '@/features/chat/lib/conversation-on-server'
+} from '@/features/chat/conversation-on-server'
 import type { ConversationEngagement } from '@/lib/db/schema/conversations'
 import {
   publishThreadRole,

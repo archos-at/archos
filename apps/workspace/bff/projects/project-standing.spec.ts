@@ -13,7 +13,7 @@ vi.mock('@/lib/annotations/project-repository', () => ({ countProjectAnnotations
 vi.mock('@/lib/project-issues/repository', () => ({ countOpenProjectIssues: handedOver }))
 vi.mock('@/lib/documents/repository', () => ({ listProjectDocumentsAddedSince: listed }))
 vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: links }))
-vi.mock('./service', () => ({ projectOverviewReader: async () => SEES }))
+vi.mock('./overview-reader', () => ({ projectOverviewReader: async () => SEES }))
 
 import { getProjectStanding } from './project-standing'
 

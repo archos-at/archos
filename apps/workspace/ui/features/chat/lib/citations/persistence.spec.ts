@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { decodeCitations, encodeCitations, CITATIONS_PAYLOAD_VERSION } from './persistence'
+import { decodeCitations, encodeCitations } from './persistence'
 import { buildCitationModel } from './build'
 import { citationNumbers, citedPages } from './model'
 import type { CitationSource } from '../../types'
@@ -55,15 +56,6 @@ describe('citation persistence', () => {
     }
     const [restored] = decodeCitations(encodeCitations([{ ...source(3, 1), project }]), WHEN)!
     expect(restored!.project).toEqual(project)
-  })
-
-  it('carries the version explicitly rather than leaving it to be guessed', () => {
-    expect(encodeCitations([source(5, 1)])!.v).toBe(CITATIONS_PAYLOAD_VERSION)
-  })
-
-  it('stores nothing for a turn with no citations', () => {
-    expect(encodeCitations([])).toBeUndefined()
-    expect(encodeCitations(undefined)).toBeUndefined()
   })
 
   it('keeps the retrieved-but-not-cited distinction', () => {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))

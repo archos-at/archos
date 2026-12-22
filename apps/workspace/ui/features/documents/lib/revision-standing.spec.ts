@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { DocumentReadFamily } from '@/lib/documents/document-status'
 import type { DocumentVersionStanding as DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'

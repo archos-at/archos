@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from agent.cards.catalog import render_card_details
 from agent.cards.formula_card import COVERAGE_OF_GATE
 from agent.cards.formula_card import MAX_SITE_EDITIONS
 from agent.cards.model_cards import validate_model_card
@@ -149,7 +148,3 @@ def test_a_formula_leaf_of_a_surface_is_stamped_as_well():
     assert refusal is None, refusal
     formula = next(component for component in validated["components"] if component["id"] == "a")
     assert _edition(formula["site_binding"], U_VALUE_WORK) == "Ausgabe September 2025"
-
-
-def test_the_model_is_never_taught_the_stamp():
-    assert "site_binding" not in render_card_details(["formula"])

@@ -227,7 +227,7 @@ export const collaboration: typeof en.collaboration = {
   inbox: {
     bell: {
       late: '{count} überfällig',
-      news: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
+      news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
       open: 'Postfach öffnen',
       back: 'Postfach verlassen',
     },
@@ -267,6 +267,7 @@ export const collaboration: typeof en.collaboration = {
     unarchive: 'Wiederherstellen',
     unarchived: 'Wiederhergestellt',
     markRead: 'Als gelesen markieren',
+    markNewsRead: 'Alle als gelesen markieren',
     markUnread: 'Als ungelesen markieren',
     moreActions: 'Weitere Aktionen',
     loadMore: 'Ältere Einträge laden',
@@ -293,6 +294,7 @@ export const collaboration: typeof en.collaboration = {
     queue: {
       waiting: 'Wartet auf Sie',
       news: 'Neuigkeiten',
+      unread: '{count} ungelesen',
       late: '{count} überfällig',
       nothingWaiting: 'Keine offenen Anfragen.',
       newsRead: 'Als gelesen markieren',
@@ -333,6 +335,9 @@ export const collaboration: typeof en.collaboration = {
       needsMeTitle: 'Alles erledigt',
       needsMeDescription:
         'Neues erscheint hier, sobald es da ist.',
+      onlyNewsTitle: 'Nichts wartet auf Sie',
+      onlyNewsDescription: '{count, plural, one {# ungelesener Eintrag steht} other {# ungelesene Einträge stehen}} unter Neuigkeiten.',
+      showNews: 'Neuigkeiten zeigen',
       allTitle: 'Ihr Postfach ist leer',
       allDescription: 'Neuigkeiten aus Ihrem Team und von {productName} erscheinen hier.',
       archivedTitle: 'Nichts archiviert',
@@ -706,6 +711,12 @@ export const collaboration: typeof en.collaboration = {
         variants: {
           issue_closed: {
             title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
+          },
+          issue_resolved: {
+            title: '{actor} hat einen offenen Punkt erledigt, den Sie übergeben haben',
+          },
+          issue_dismissed: {
+            title: '{actor} hat einen offenen Punkt verworfen, den Sie übergeben haben',
           },
           resolved: {
             title: '{actor} hat eine Anmerkung erledigt',

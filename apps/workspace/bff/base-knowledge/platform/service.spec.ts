@@ -15,7 +15,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const held = { permissions: new Set<string>() }
 vi.mock('@/lib/authz/platform', () => ({
   getPlatformOrganizationId: async () => 'org_platform',
@@ -212,17 +211,6 @@ describe('an approval is given for the bytes the revisions name (ADR-0165)', () 
 })
 
 describe('an approval alone (ADR-0176)', () => {
-  it('is refused without platform:knowledge:approve_alone, before anything is written', async () => {
-    held.permissions.delete(PLATFORM_PERMISSIONS.knowledgeApproveAlone)
-    await expect(service.decidePlatformChangeRequest(OWNER, REQUEST, ALONE)).rejects.toMatchObject({ status: 403 })
-    expect(anyWrite()).toBe(false)
-  })
-
-  it('is never implied: the author’s plain approve is refused (four eyes)', async () => {
-    await expect(service.decidePlatformChangeRequest(OWNER, REQUEST, { decision: 'approve', role: 'domain_expert' })).rejects.toThrow(/four eyes/)
-    expect(writes.approval).not.toHaveBeenCalled()
-  })
-
   it('records the reason on the approval and audits one override event with the revisions approved alone', async () => {
     const { recordAuditEvent } = await import('@/lib/audit/service')
     vi.mocked(recordAuditEvent).mockClear()

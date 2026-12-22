@@ -4,7 +4,7 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
+import { ArrowUpNarrowWide, BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -24,7 +24,7 @@ import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
 import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, withOlderRevisions, type SearchUrlState, type SearchView } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, withOlderRevisions, type SearchUrlState, type SearchView } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
@@ -192,6 +192,8 @@ export function SearchWorkspaceView({
   const lowerBound = visibleSections.some((section) => section.totalIsLowerBound)
   const olderHidden = Boolean(state.filters.currentOnly) && visibleSections.some((section) => section.olderHidden)
   const showOlder = (): void => onStateChange(withOlderRevisions(state, true))
+  const near = officeWide ? preferredProject(state) : null
+  const nearName = near ? (response?.facets?.project?.find((facet) => facet.value === near)?.label ?? null) : null
   const documents = sections.document as SectionView<DocumentHit> | undefined
   const placeholder = phone ? t('field.placeholderShort') : t(`field.placeholder.${surface.kind}`)
   const building = response?.building.length ?? 0
@@ -209,7 +211,8 @@ export function SearchWorkspaceView({
   })
   const setAsideNote = setAsideNotes.map((note) => (phone ? note.short : note.long))
 
-  const status = failed
+  const contentFailed = response?.contentFailed === true
+  const status = failed || (contentFailed && !anyHits && !loading)
     ? null
     : response === null || loading
       ? t('loading')
@@ -241,6 +244,11 @@ export function SearchWorkspaceView({
   )
 
   const emptyActions = [
+    contentFailed ? (
+      <Button key="retry" type="button" variant={suggestion ? 'secondary' : 'default'} size="sm" onClick={onRetry} data-testid="search-empty-retry">
+        {t('retry')}
+      </Button>
+    ) : null,
     suggestion ? (
       <Button key="suggestion" type="button" size="sm" onClick={() => onStateChange({ ...state, text: suggestion })} data-testid="search-empty-suggestion">
         {t('suggestion.search', { text: suggestion })}
@@ -283,7 +291,16 @@ export function SearchWorkspaceView({
   ].filter(Boolean)
   const understoodEmpty = understoodNone(t, response?.understood, !officeWide, locale)
   const readingEmpty = stillReading > 0 ? t('stillReading.none', { count: stillReading }) : null
-  const emptyDescription = suggestion
+  const typedWords = state.text.trim().split(/\s+/).filter(Boolean).length
+  const emptyTip =
+    typedWords === 0
+      ? undefined
+      : response?.planNumbersKnown
+        ? t('empty.description')
+        : t(`empty.tip.${typedWords > 1 ? 'words' : 'word'}.${officeWide ? 'office' : 'place'}`)
+  const emptyDescription = contentFailed
+    ? [t('contentFailed.empty'), suggestion ? t('suggestion.ask', { text: suggestion }) : null].filter(Boolean).join(' ')
+    : suggestion
     ? [t('suggestion.ask', { text: suggestion }), readingEmpty].filter(Boolean).join(' ')
     : olderHidden
     ? t('older.onlyOlder')
@@ -297,7 +314,7 @@ export function SearchWorkspaceView({
         ? t('empty.withFilters')
         : oneKind
           ? t('empty.oneKind', { kind: t(`kinds.${oneKind}`) })
-          : t('empty.description')
+          : emptyTip
 
   return (
     <SearchFrame
@@ -408,7 +425,7 @@ export function SearchWorkspaceView({
                   data-testid={`search-kind-${kind}`}
                 >
                   {t(`kinds.${kind}`)}
-                  {section ? <KindCount>{section.totalIsLowerBound ? `${section.total}+` : section.total}</KindCount> : null}
+                  {section && !(section.totalIsLowerBound && section.total === 0) ? <KindCount>{section.totalIsLowerBound ? `${section.total}+` : section.total}</KindCount> : null}
                 </ToggleGroupItem>
               )
             })}
@@ -426,9 +443,35 @@ export function SearchWorkspaceView({
           {note}
         </SearchNote>
       ))}
-      {response?.contentPartial ? (
+      {contentFailed && anyHits && !failed ? (
+        <SearchNote
+          icon={SearchX}
+          testId="search-note-content-failed"
+          action={
+            <Button type="button" variant="link" size="sm" onClick={onRetry} data-testid="search-content-retry">
+              {t('retry')}
+            </Button>
+          }
+        >
+          {t('contentFailed.hits')}
+        </SearchNote>
+      ) : null}
+      {response?.contentPartial && !contentFailed ? (
         <SearchNote icon={BookOpenCheck} testId="search-note-partial">
           {t('notes.contentPartial')}
+        </SearchNote>
+      ) : null}
+      {near && anyHits && !failed ? (
+        <SearchNote
+          icon={ArrowUpNarrowWide}
+          testId="search-note-near"
+          action={
+            <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...state, nearProjectId: null })} data-testid="search-near-off">
+              {t('near.off')}
+            </Button>
+          }
+        >
+          {nearName ? t('near.named', { project: nearName }) : t('near.unnamed')}
         </SearchNote>
       ) : null}
       {olderHidden && anyHits && !failed ? (
@@ -450,8 +493,8 @@ export function SearchWorkspaceView({
         loading ? <ResultsSkeleton /> : null
       ) : !anyHits ? (
         <EmptyState
-          icon={building + stillReading > 0 ? Hourglass : SearchX}
-          title={building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
+          icon={!contentFailed && building + stillReading > 0 ? Hourglass : SearchX}
+          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
           description={emptyDescription}
           action={emptyActions.length > 0 ? <EmptyActions>{emptyActions}</EmptyActions> : undefined}
           variant="bare"

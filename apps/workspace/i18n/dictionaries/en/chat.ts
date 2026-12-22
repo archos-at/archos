@@ -71,6 +71,7 @@ export const chat = {
     choose: 'Which file?',
     showing: 'Showing {label}',
   },
+  messageFiles: 'Files with this message',
   fileReference: {
     openAria: 'Open file: {name}',
     openAskAria: 'Open {name} and ask about it',
@@ -162,6 +163,26 @@ export const chat = {
       law: 'Building law & guidelines',
       project: 'Project documents',
       office: 'Office library',
+    },
+  },
+  projectStarters: {
+    label: 'First questions for your documents',
+    reading: 'Your documents are being read. You can already ask.',
+    short: {
+      decisions: 'Decisions in {document}',
+      conditions: 'Conditions in {document}',
+      requirements: 'Requirements in {document}',
+      agreed: 'Terms in {document}',
+      shown: 'Rooms and sizes in {document}',
+      summary: 'Overview of {document}',
+    },
+    questions: {
+      decisions: 'What does “{document}” say was decided, and what is still open?',
+      conditions: 'Which conditions and deadlines does “{document}” set?',
+      requirements: 'What does “{document}” require of the design?',
+      agreed: 'What does “{document}” agree on, and what does it exclude?',
+      shown: 'Which rooms, areas and dimensions does “{document}” give?',
+      summary: 'What is “{document}” about, and what follows from it for the project?',
     },
   },
   standing: {
@@ -362,6 +383,7 @@ export const chat = {
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
     renameAria: 'Rename session — click to edit the title',
+    renameTitled: 'Rename “{title}”',
     renameInputAria: 'Session title',
   },
   cards: {
@@ -2195,6 +2217,7 @@ export const chat = {
     },
     offered: {
       off: '{productName} suggests this place',
+      elsewhere: 'Not opened while another chat was open',
       typing: 'Not opened while you were typing',
       leaves: 'Opens over the chat',
       model: 'Opens the model view',

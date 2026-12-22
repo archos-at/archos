@@ -296,9 +296,6 @@ class TestManyStates:
         values = records.call_args.args[1]
         assert values["count"] == 3 and values["decided"] == 2 and values["skipped"] == "error"
 
-    async def test_nothing_to_decide_is_all_none_without_a_request(self):
-        assert await decide_many([], QUESTIONS, slot="x") == []
-
     async def test_one_transport_serves_every_call_of_a_batch(self, records):
         transport = _ClosingTransport(_ok)
         decided = await decide_many(["a", "b", "c", "d"], QUESTIONS, slot="fingerprint_verify", transport=transport)

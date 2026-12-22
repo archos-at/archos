@@ -1,5 +1,7 @@
 import asyncio
 import logging
+from collections.abc import Mapping
+from collections.abc import Sequence
 from typing import Any
 
 from knowledge_layer.search import fusion
@@ -24,6 +26,7 @@ from .folder_channel import folder_lines
 from .page_furniture import page_furniture
 from .passage_pieces import in_reading_order
 from .table_parts import whole_tables
+from .unread import UnreadCollections
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +34,17 @@ AGENT_FILTER_OVERFETCH = 3
 
 
 class RankedSearch:
-    def __init__(self, engine: Any, outcome: Any, args: Any, targets: list, base_collection: str, budgets: tuple):
+    def __init__(
+        self,
+        engine: Any,
+        outcome: Any,
+        args: Any,
+        targets: list,
+        base_collection: str,
+        budgets: tuple,
+        *,
+        folder_keys: Mapping[str, Sequence[str]] | None = None,
+    ):
         from knowledge_layer.vector_store import plan as qdrant_plan
         from knowledge_layer.vector_store import post_filtered as qdrant_post_filtered
 
@@ -52,6 +65,8 @@ class RankedSearch:
             qdrant_post_filtered(title_contains=args.title_contains, file_name=args.file_name)
         )
         self.reads_changes = reads_changes(doc_class=args.doc_class, file_name=args.file_name)
+        self.folder_keys = folder_keys or {}
+        self.unread = UnreadCollections()
         self.base = BaseChannels(self)
         self.folder_task = None
         self.requery_skipped_reason: str | None = None
@@ -88,19 +103,22 @@ class RankedSearch:
         try:
             return await self._ranked()
         except Exception as e:
-            from agent.common.tool_calls import FETCH_FAILED_MARKER
-
             logger.error(f"Knowledge search failed: {e}")
             self.outcome.failed = True
-            return (
-                f"{FETCH_FAILED_MARKER} Knowledge search failed for query={self.query!r}. "
-                "Retry once with the same query; if it fails again, say you "
-                "could not search the knowledge base and do not invent a citation. "
-                f"Technical detail: {e}"
-            )
+            return self._failed(e)
         finally:
             if self.folder_task is not None and not self.folder_task.done():
                 self.folder_task.cancel()
+
+    def _failed(self, detail: object) -> str:
+        from agent.common.tool_calls import FETCH_FAILED_MARKER
+
+        return (
+            f"{FETCH_FAILED_MARKER} Knowledge search failed for query={self.query!r}. "
+            "Retry once with the same query; if it fails again, say you "
+            "could not search the knowledge base and do not invent a citation. "
+            f"Technical detail: {detail}"
+        )
 
     async def _prepare(self) -> None:
         self.superseded = await revisions.superseded_files(self.user_collections)
@@ -136,6 +154,7 @@ class RankedSearch:
         reranked, verdict = await asyncio.gather(self._reranked(merged.chunks), self._judged(merged.chunks))
         if verdict is not None and verdict.wants_requery:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
+        merged = self.unread.said_in(merged)
         pool = list(merged.chunks)
         reranked = binding_editions_first(reranked)
         furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
@@ -185,12 +204,16 @@ class RankedSearch:
         if coll == self.base_collection and self.args.file_name:
             name_filter = {"file_name": {"$eq": self.args.file_name}}
             coll_filters = {"$and": [coll_filters, name_filter]} if coll_filters else name_filter
-        coll_filters = self.pushdown.narrow(coll_filters, user_shelf=coll != self.base_collection)
-        result = await retriever.retrieve(
-            query=search_query or self.retrieval_query,
-            collection_name=coll,
-            top_k=self.candidate_k,
-            filters=coll_filters,
+        pushdown = self.pushdown.in_folders(self.folder_keys.get(coll, ()))
+        coll_filters = pushdown.narrow(coll_filters, user_shelf=coll != self.base_collection)
+        result = await self.unread.watching(
+            entry,
+            retriever.retrieve(
+                query=search_query or self.retrieval_query,
+                collection_name=coll,
+                top_k=self.candidate_k,
+                filters=coll_filters,
+            ),
         )
         result = self.without_hidden(coll, result)
         hit_metadata.tag_with_collection(result, entry)
@@ -406,6 +429,8 @@ class RankedSearch:
         self.outcome.record_chunks(merged.chunks)
         degraded = not merged.success or bool(getattr(merged, "error_message", None))
         self.outcome.failed = not merged.chunks and degraded
+        if not merged.success and self.unread.entries:
+            return self._failed(merged.error_message)
         if not merged.chunks:
             if degraded:
                 with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL):
@@ -431,7 +456,7 @@ class RankedSearch:
                 "",
                 frozenset(),
                 coverage_gap=coverage.reason() if coverage is not None else None,
-                searched=search_results.searched_places(entry.shelf for entry in self.targets),
+                searched=search_results.searched_places(entry.shelf for entry in self.unread.without(self.targets)),
             )
         logger.info(f"Knowledge search returned {len(merged.chunks)} chunks")
         logger.debug(f"Formatted result for LLM:\n{formatted[:500]}...")

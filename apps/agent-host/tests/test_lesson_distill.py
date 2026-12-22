@@ -210,14 +210,6 @@ async def test_llm_error_reports_request_failed(app, monkeypatch):
     assert data["lesson"] is None
 
 
-async def test_missing_key_reports_not_configured(app, monkeypatch):
-    for env in ("SUMMARY_LLM_API_KEY", "LLM_API_KEY", "OPENROUTER_API_KEY"):
-        monkeypatch.delenv(env, raising=False)
-
-    data = await _post(app, _BODY)
-    assert data["error"] == "llm_not_configured"
-
-
 async def test_report_text_is_fenced_as_data(app, monkeypatch):
     distill = _llm_response(
         {

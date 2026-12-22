@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
@@ -24,13 +25,44 @@ describe('handing an answer over', () => {
     const user = userEvent.setup()
     render(<HandOverDialog from={FROM} onClose={onClose} />)
     await user.type(screen.getByTestId('hand-over-body'), ' Bitte prüfen.')
-    await user.type(screen.getByTestId('issue-due'), '2027-01-15')
+    await user.type(screen.getByTestId('issue-due'), '01/15/2027')
     await user.tab()
     await user.click(screen.getByTestId('hand-over-submit'))
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
     const [path, init] = fetchMock.mock.calls.find(([, sent]) => sent?.method === 'POST') ?? []
     expect(path).toBe('/api/projects/p1/issues')
-    expect(JSON.parse(String(init.body))).toMatchObject({ conversationId: 'c1', messageId: 'm1', body: 'Fluchtweg 3 m zu lang. Bitte prüfen.', assigneeUserId: null })
+    expect(JSON.parse(String(init.body))).toMatchObject({ conversationId: 'c1', messageId: 'm1', body: 'Fluchtweg 3 m zu lang. Bitte prüfen.', assigneeUserId: null, dueOn: '2027-01-15' })
+  })
+
+  it.each(['02/31/2027', '13/32/2026'])('stays open and says so at the field when %s does not exist', async (typed) => {
+    fetchMock.mockImplementation(async () => reply(PEOPLE))
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<HandOverDialog from={FROM} onClose={onClose} />)
+    await user.type(screen.getByTestId('issue-due'), typed)
+    await user.click(screen.getByTestId('hand-over-submit'))
+    expect(await screen.findByTestId('issue-due-error')).toHaveTextContent(`There is no ${typed}.`)
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('gives the keyboard back to the press that opened it', async () => {
+    fetchMock.mockImplementation(async () => reply(PEOPLE))
+    function Answer() {
+      const [handing, setHanding] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setHanding(true)}>As an open point</button>
+          {handing && <HandOverDialog from={FROM} onClose={() => setHanding(false)} />}
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Answer />)
+    const opener = screen.getByRole('button', { name: 'As an open point' })
+    await user.click(opener)
+    await user.keyboard('{Escape}')
+    await vi.waitFor(() => expect(opener).toHaveFocus())
   })
 
   it('says why an answer from restricted material stays, and keeps what was written', async () => {

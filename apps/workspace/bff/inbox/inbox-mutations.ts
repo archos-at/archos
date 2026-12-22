@@ -11,11 +11,12 @@ import {
   markAnchorItemsRead,
   markInboxItemsRead,
   markInboxItemsUnread,
+  markInboxNewsRead,
   markResourceItemsRead,
   unarchiveInboxItem,
   unarchiveInboxItemsArchivedAt,
 } from './repository'
-import { countPendingAcross, lanesFor, mutateAcross, type InboxLane } from './inbox-lanes'
+import { countBadgeAcross, lanesFor, mutateAcross, type InboxLane } from './inbox-lanes'
 import type { InboxArchiveAllResult, InboxMutationResult } from './types'
 
 async function publishPending(
@@ -23,8 +24,8 @@ async function publishPending(
   lanes: readonly InboxLane[],
   affected: number,
 ): Promise<InboxMutationResult> {
-  const pending = await countPendingAcross(session, lanes)
-  await publishToUser(session.userId, { kind: 'inbox.changed', pending })
+  const { pending, unread } = await countBadgeAcross(session, lanes)
+  await publishToUser(session.userId, { kind: 'inbox.changed', pending, unread })
   return { affected, pending }
 }
 
@@ -44,6 +45,12 @@ export async function markAllRead(session: AuthorizedSession): Promise<InboxMuta
   const affected = await mutateAcross(session, lanes, (lane) =>
     markAllInboxItemsRead(lane.organizationId, session.userId, lane.types),
   )
+  return publishPending(session, lanes, affected)
+}
+
+export async function markNewsRead(session: AuthorizedSession, upTo: string): Promise<InboxMutationResult> {
+  const lanes = await lanesFor(session)
+  const affected = await mutateAcross(session, lanes, (lane) => markInboxNewsRead(lane.organizationId, session.userId, new Date(upTo), lane.types))
   return publishPending(session, lanes, affected)
 }
 
@@ -118,7 +125,7 @@ export async function markAnchorItemsReadFor(
   const affected = await mutateAcross(session, lanes, (lane) =>
     markAnchorItemsRead(lane.organizationId, session.userId, resourceType, resourceId, anchorId, lane.types),
   )
-  if (affected === 0) return { affected, pending: await countPendingAcross(session, lanes) }
+  if (affected === 0) return { affected, pending: (await countBadgeAcross(session, lanes)).pending }
   return publishPending(session, lanes, affected)
 }
 
@@ -130,7 +137,7 @@ export async function markRevisionReadFor(session: AuthorizedSession, documentId
       types: lane.types.filter((type) => REVISION_INBOX_TYPES.includes(type)),
     }),
   )
-  if (affected === 0) return { affected, pending: await countPendingAcross(session, lanes) }
+  if (affected === 0) return { affected, pending: (await countBadgeAcross(session, lanes)).pending }
   return publishPending(session, lanes, affected)
 }
 
@@ -146,6 +153,6 @@ export async function markMarksSetReadFor(
       types: lane.types,
     }),
   )
-  if (affected === 0) return { affected, pending: await countPendingAcross(session, lanes) }
+  if (affected === 0) return { affected, pending: (await countBadgeAcross(session, lanes)).pending }
   return publishPending(session, lanes, affected)
 }

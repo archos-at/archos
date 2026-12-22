@@ -31,7 +31,7 @@ features:
     uses:
       - event: project_setup_completed
     agent_tools: [intake_needs, record_values, finish_intake]
-    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept]
+    clicks: [intake-next, intake-save, intake-go-to, intake-pick-folder, intake-pick-files, intake-add-more, project-setup-add-building, reading-add-documents, intake-start-unknown, intake-date-unknown, intake-date-accept, intake-answer-open]
   - id: projects.settings
     capability: Projects
     label: Steckbrief, Status, ähnliche Projekte
@@ -46,6 +46,7 @@ features:
     uses:
       - event: project_member_access_changed
     visits: ['/app/projects/[id]/members', '/app/projects/[id]/settings/members']
+    clicks: [project-member-invite-office]
   - id: projects.usage
     capability: Projects
     label: Verbrauch und Budget
@@ -68,7 +69,7 @@ features:
       - /app/personal/chat
       - '/app/projects/[id]/chat'
       - '/app/projects/[id]/history'
-    clicks: [effort-dial-trigger]
+    clicks: [effort-dial-trigger, project-starter-ask]
   - id: chat.sources
     capability: Chat and answers
     label: Quellen öffnen und im Viewer zeigen
@@ -410,7 +411,7 @@ features:
     capability: Working as a team
     label: Postfach
     visits: [/app/inbox]
-    clicks: [inbox-archive-all, inbox-mail-open, inbox-mail-select]
+    clicks: [inbox-archive-all, inbox-entry-back, inbox-news-mark-read, inbox-mail-open, inbox-mail-select]
   - id: team.push
     capability: Working as a team
     label: Benachrichtigungen aufs Handy
@@ -435,7 +436,7 @@ features:
       - /app/organization/quarantine
       - /app/organization/screening
       - /app/organization/storage
-    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save]
+    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, invitation-send]
 
   - id: office.appearance
     capability: The office
@@ -466,6 +467,7 @@ features:
       - event: product_tour_completed
       - event: product_tour_skipped
     visits: [/app/onboarding/organization]
+    clicks: [first-steps-project-create, first-steps-colleague-invite]
   - id: person.product_feedback
     capability: The person
     label: Rückmeldung ans Team

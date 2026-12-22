@@ -104,6 +104,22 @@ describe('useChatStore', () => {
       expect(useChatStore.getState().currentConversation).toBeNull()
     })
 
+    test('startNewSessionDraft keeps a chat whose message still waits in the composer', () => {
+      const conv = uploadOnlyConv('with-draft')
+      useChatStore.setState({
+        currentUserId: 'user-1',
+        currentConversation: conv,
+        conversations: [conv],
+        composerDrafts: { 'with-draft': 'Was steht im Plan?' },
+      })
+
+      useChatStore.getState().startNewSessionDraft()
+
+      expect(mockDiscardSessionResources).not.toHaveBeenCalled()
+      expect(useChatStore.getState().conversations.map((c) => c.id)).toContain('with-draft')
+      useChatStore.setState({ composerDrafts: {} })
+    })
+
     test('startNewSessionDraft keeps session after user has chatted', () => {
       const conv: Conversation = {
         ...uploadOnlyConv('with-user'),

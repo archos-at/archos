@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { namespaceRoot, translatorFor } from '@/i18n/namespace'

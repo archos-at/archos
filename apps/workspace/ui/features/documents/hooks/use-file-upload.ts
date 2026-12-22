@@ -208,6 +208,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
 
       const entries = validFiles.map((file) => ({
         file,
+        controller: new AbortController(),
         tracked: {
           id: uuidv4(),
           file,
@@ -228,7 +229,10 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         } satisfies TrackedFile as TrackedFile,
       }))
 
-      for (const entry of entries) addTrackedFile(entry.tracked)
+      for (const { tracked, controller } of entries) {
+        addTrackedFile(tracked)
+        abortControllersRef.current.set(tracked.id, controller)
+      }
 
       let taken = 0
       try {
@@ -268,7 +272,6 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           asksAboutConflicts: options?.onNameConflicts !== undefined,
           asNorm,
           screeningReleased: (file) => options?.screeningReleased?.(file),
-          abortControllers: abortControllersRef.current,
           failureCopy,
           outcome,
           updateTrackedFile,
@@ -301,7 +304,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         if (held && !handOver) await sealHeldUploadBatch(held, 0)
         handOver?.(nameConflicts, held, options ?? {})
 
-        taken = results.filter((result) => result.status === 'fulfilled').length - nameConflicts.length
+        taken = results.filter((result) => result.status === 'fulfilled' && result.value).length
         const firstFailure = results.find((result) => result.status === 'rejected')
         if (firstFailure && firstFailure.status === 'rejected') {
           const failedCount = results.filter((result) => result.status === 'rejected').length
@@ -337,6 +340,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           updateTrackedFile(tracked.id, { status: 'failed', errorMessage: message })
         }
       } finally {
+        for (const { tracked } of entries) abortControllersRef.current.delete(tracked.id)
         const settled = entries.map(({ tracked }) =>
           useDocumentsStore.getState().trackedFiles.find((f) => f.id === tracked.id)
         )
@@ -399,6 +403,15 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     [t]
   )
 
+  const cancelSending = useCallback(
+    (fileId: string) => {
+      abortControllersRef.current.get(fileId)?.abort()
+      const file = useDocumentsStore.getState().trackedFiles.find((f) => f.id === fileId)
+      if (file?.status === 'uploading') updateTrackedFile(fileId, { status: 'canceled' })
+    },
+    [updateTrackedFile]
+  )
+
   const cancelFile = useCallback(
     (fileId: string) => {
       const file = useDocumentsStore.getState().trackedFiles.find((f) => f.id === fileId)
@@ -406,16 +419,16 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         void stopReading(fileId, file.serverFileId)
         return
       }
-      abortControllersRef.current.get(fileId)?.abort()
+      cancelSending(fileId)
     },
-    [stopReading]
+    [stopReading, cancelSending]
   )
 
   const cancelUpload = useCallback(() => {
-    for (const controller of abortControllersRef.current.values()) controller.abort()
+    for (const fileId of [...abortControllersRef.current.keys()]) cancelSending(fileId)
     abortControllersRef.current.clear()
     setUploading(false)
-  }, [setUploading])
+  }, [setUploading, cancelSending])
 
   const dismissFiles = useCallback(
     (fileIds: string[]) => {

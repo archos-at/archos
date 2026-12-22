@@ -25,12 +25,6 @@ def test_the_reading_rides_the_listing_under_its_wire_names():
     assert json.loads(files[1].model_dump_json())["dossier"] is None
 
 
-def test_a_value_the_file_already_carries_is_not_overwritten():
-    file = _file("BSK.pdf", coverage={"pages": 1})
-    _merge_summaries([file], [AvailableDocument(file_name="BSK.pdf", coverage=COVERAGE)])
-    assert file.coverage == {"pages": 1}
-
-
 async def test_a_listing_read_without_the_metadata_store_says_so(monkeypatch):
     from unittest.mock import MagicMock
 

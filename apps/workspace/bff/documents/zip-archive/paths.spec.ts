@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { folderLayout, selectionLayout, subtreeOf, zipSegment, type ZipDocument, type ZipFolder } from './paths'
 

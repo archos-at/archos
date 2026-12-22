@@ -307,9 +307,6 @@ class TestFromTheStore:
 
         assert chunk == TableChunk(page="Raumliste", locator="Raumliste: Zeilen 2-4", text="x")
 
-    def test_a_text_chunk_is_no_table(self) -> None:
-        assert table_chunk_from_store("x", {"content_type": "text", "page_label": "1"}) is None
-
 
 class TestTheRowNumberColumnOfASheet:
     def test_is_no_column_and_never_the_key(self) -> None:

@@ -14,8 +14,8 @@ sheets rise, one black action per area.
 3. **Rank by two channels.** Each heading level differs from the next by 1.2x size or a weight step, plus spacing. A level
    outranks what it holds; a label is muted, its value ink.
 4. **The shape says what a press does.** One look never serves two of these:
-   - *Press*: 32px, radius 4, the 12% edge, its shadow only under the pointer (`variant="secondary"`).
-   - *Thumb*: white with that shadow, only inside a desk track; the current choice.
+   - *Press*: 36px (32px small), radius 4, the 12% edge, no shadow (`variant="secondary"`).
+   - *Thumb*: white with a 1px shadow, only inside a desk track; the current choice.
    - *Sheet*: radius 8, elevation 1; an object that opens.
    - *Chip*: 28px, radius full, the desk's fill and no edge; picked, the selected grey and a tick.
    - Bare words or a bare glyph only for navigation, disclosure, a menu row, or an icon whose row is the target.
@@ -24,7 +24,7 @@ sheets rise, one black action per area.
 6. **Actions appear where the hand is.** A row shows its action at rest only when rows differ in what they offer;
    otherwise on hover, focus and selection, and always on a coarse pointer (`ROW_REVEAL`).
 7. **Colour is a verdict or a source, never decoration.** Ochre needs you, red failed or destroys, green is done. The
-   sources are law blue, project green, office gold and automatic grey. Always with its glyph and its word. Actions and
+   sources are law blue, project green, office gold, model measurement teal and automatic grey. Always with its glyph and its word. Actions and
    focus are ink; there is no accent colour. A control that must stand out gets contrast.
 8. **Dense by default, calm by alignment.** Row 40 for one line, 56 for a name and one meta line, one left edge, tabular
    numerals, one focal point per screen. Where room runs out, a place keeps its word

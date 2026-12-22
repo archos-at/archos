@@ -17,7 +17,6 @@ runs both (and `evals/`); `task be:test:ci` adds CI's 65% coverage floor on
 | `tests/conftest.py` | Every test under `tests/` loads it, so it imports only what every test needs; a fixture imports a heavy package in its body. `tests/test_import_weight.py` fails a conftest that loads LangChain, the agent runtime, Qdrant or a whole package |
 | Fixtures on disk | `tests/fixtures/<area>/`, real captured payloads rather than hand-written approximations |
 | Tenancy | This suite does not exercise row-level security; `task db:test:rls` does |
-| A package's own suite | Listed in the three places [`packages/AGENTS.md`](../packages/AGENTS.md) names, with no `__init__.py` |
 
 Assert an LLM call's contract (tools bound, prompt block present, bounds respected), not its
 prose: a wording test fails the day the model rewords.

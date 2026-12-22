@@ -106,14 +106,6 @@ describe('when the model writes broken mermaid', () => {
       expect(frame.querySelector('[data-state="drawing"]')).not.toBeInTheDocument()
     )
   })
-
-  it('does not throw out of the component', async () => {
-    renderer.mockRejectedValue(new Error('boom'))
-    expect(() => render(<MermaidDiagram source={SOURCE} />)).not.toThrow()
-    await waitFor(() =>
-      expect(screen.getByTestId('mermaid-diagram')).toHaveAttribute('data-state', 'failed')
-    )
-  })
 })
 
 describe('when it draws', () => {

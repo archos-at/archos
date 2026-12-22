@@ -133,9 +133,9 @@ function locationOf(response: ProxyResponse): URL {
 }
 
 describe('a redirect that cannot complete', () => {
-  test('is replaced by our sign-in route when a client-side navigation asks for the page', async () => {
+  test('is replaced by our sign-in route, without the router’s own query, when a browser opens an address the router fetched', async () => {
     const request = new NextRequest('https://app.dev.piloti.at/app/projects/abc/chat?_rsc=1x&tab=files', {
-      headers: { accept: 'text/x-component', rsc: '1' },
+      headers: { accept: 'text/html' },
     })
 
     const response = await throughProxy(request, authkitRedirect())
@@ -147,7 +147,7 @@ describe('a redirect that cannot complete', () => {
 
   test('names the sign-in route by an absolute URL on the public origin', async () => {
     vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.dev.piloti.at/api/auth/callback')
-    const request = new NextRequest('http://frontend:3000/app/projects', { headers: { accept: 'application/json' } })
+    const request = new NextRequest('http://frontend:3000/app/projects', { headers: { accept: 'text/html' } })
 
     const location = (await throughProxy(request, authkitRedirect()))?.headers.get('location') ?? ''
 
@@ -160,7 +160,7 @@ describe('a redirect that cannot complete', () => {
   test('falls back to the request origin when no redirect URI is configured', async () => {
     vi.stubEnv('WORKOS_REDIRECT_URI', '')
     vi.stubEnv('NEXT_PUBLIC_WORKOS_REDIRECT_URI', '')
-    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'application/json' } })
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'text/html' } })
 
     const location = (await throughProxy(request, authkitRedirect()))?.headers.get('location') ?? ''
 
@@ -214,16 +214,30 @@ describe('a page the open app fetches after the session has ended', () => {
     expect(await response?.text()).toBe('Failed to fetch')
   })
 
+  test.each([
+    ['a page fetch', { accept: '*/*' }],
+    ['a server action', { accept: 'text/x-component', 'next-action': 'a1' }],
+  ])('refuses %s in place too when the browser does not say what it fetches for', async (_kind, headers) => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers })
+    expect((await throughProxy(request, authkitRedirect()))?.status).toBe(401)
+  })
+
+  test('leads a browser that does not say so to the sign-in when it opens the address', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } })
+    expect(locationOf(await throughProxy(request, authkitRedirect())).pathname).toBe('/api/auth/signin')
+  })
+
   test('still leads to the sign-in when the browser itself opens the address', async () => {
     const response = await throughProxy(fetched('/app/projects', 'document'), authkitRedirect())
 
     expect(locationOf(response).pathname).toBe('/api/auth/signin')
   })
 
-  test('leaves what a script fetches from the API as it was', async () => {
-    const response = await throughProxy(fetched('/api/documents', 'empty'), authkitRedirect())
+  test.each(['/app/projects', '/api/documents'])('marks the refusal of %s, so the page knows the session is over', async (path) => {
+    const response = await throughProxy(fetched(path, 'empty'), authkitRedirect())
 
-    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+    expect(response?.status).toBe(401)
+    expect(response?.headers.get('x-signed-out')).toBe('1')
   })
 
   test('passes a signed-in answer through', async () => {

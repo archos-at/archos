@@ -9,7 +9,7 @@ export const POST = apiRoute<Params>(
   async ({ session, request, params }) => {
     const { title } = await parseJsonBody(request, documentThreadRequestSchema)
     const doc = await getAccessibleDocument(session, params.id, 'read')
-    return { conversationId: await ensureDocumentThread(session, doc, title) }
+    return { conversationId: await ensureDocumentThread(session, doc, { title }) }
   },
   {
     authz: {

@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useRevisionCompare } from '../components/revision-compare'
 import type { FileItem } from '../file-types'
 import { COMPARE_PARAM } from '../lib/revision-compare-link'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 export function useCompareParam(files: readonly FileItem[], listingComplete = true): JSX.Element | null {
   const router = useRouter()
@@ -35,7 +36,7 @@ export function useCompareParam(files: readonly FileItem[], listingComplete = tr
     params.delete(COMPARE_PARAM)
     const query = params.toString()
     const path = pathname ?? ''
-    router.replace(query ? `${path}?${query}` : path, { scroll: false })
+    settleAddress(() => router.replace(query ? `${path}?${query}` : path, { scroll: false }))
   }, [files, listingComplete, newerId, olderId, openRevisionCompare, pathname, router, searchParams])
 
   return compareElement

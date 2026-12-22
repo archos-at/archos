@@ -3,6 +3,7 @@ import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server'
 import { LOCALE_COOKIE, isLocale } from '@/i18n/config'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { SIGNED_IN_COOKIE_NAME, serializeSignedInCookie, signedInCookieScopeFromEnv } from '@/lib/auth/signed-in-cookie'
+import { SIGNED_OUT_HEADER } from '@/shared/session/signed-out-answer'
 
 const middleware = authkitMiddleware({
   debug: process.env.NODE_ENV === 'development',
@@ -35,7 +36,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   const response = await middleware(inPreviewLanguage(request), event)
   if (!response) return response
   warnIfSessionIsDiscarded(request, response)
-  if (isScriptFetchOfAPage(request) && isAuthorizeRedirect(response.headers.get('location'))) return signedOutAnswer()
+  if (isScriptFetch(request) && isAuthorizeRedirect(response.headers.get('location'))) return signedOutAnswer()
   const signedInCookie = signedInCookieFor(request, response)
   const answer = rerouteIncompleteSignIn(request, response)
   if (signedInCookie) answer.headers.append('set-cookie', signedInCookie)
@@ -91,14 +92,19 @@ function isAuthorizeRedirect(location: string | null): boolean {
   }
 }
 
-function isScriptFetchOfAPage(request: NextRequest): boolean {
-  return request.headers.get('sec-fetch-dest') === 'empty' && !request.nextUrl.pathname.startsWith('/api/')
+function isScriptFetch(request: NextRequest): boolean {
+  const destination = request.headers.get('sec-fetch-dest')
+  if (destination) return destination === 'empty'
+  return request.headers.has('next-action') || request.headers.get('accept')?.includes('text/html') === false
 }
 
 const AUTHKIT_RELOADS_ON = 'Failed to fetch'
 
 function signedOutAnswer(): Response {
-  return new NextResponse(AUTHKIT_RELOADS_ON, { status: 401, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } })
+  return new NextResponse(AUTHKIT_RELOADS_ON, {
+    status: 401,
+    headers: { 'content-type': 'text/plain', 'cache-control': 'no-store', [SIGNED_OUT_HEADER]: '1' },
+  })
 }
 
 function carriesVerifierCookie(response: Response): boolean {

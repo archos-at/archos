@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import type { BimRoomSchedule } from '@/lib/bim/schedule'

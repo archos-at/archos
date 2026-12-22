@@ -11,18 +11,21 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
 import { useInboxBadge, useInboxList } from '../hooks/use-inbox'
-import { isOverdue, newestFirstOverdueOnTop } from '../lib/inbox-entry-order'
+import { isOverdue } from '../lib/inbox-due'
+import { earliestDueFirst } from '../lib/inbox-entry-order'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { InboxBadge } from './InboxBadge'
 import { InboxEntry } from './InboxEntry'
+import { InboxNewsDot } from './InboxNewsDot'
 
 export const INBOX_HREF = '/app/inbox'
+const INBOX_NEWS_HREF = `${INBOX_HREF}?tab=news`
 export const INBOX_GLANCE_LIMIT = 4
 
 function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const list = useInboxList(true, 'requests')
-  const waiting = newestFirstOverdueOnTop(list.items)
+  const waiting = earliestDueFirst(list.items)
   const late = waiting.filter((item) => isOverdue(item)).length
   const open = (item: InboxItemView): void => onLeave(`${INBOX_HREF}?item=${encodeURIComponent(item.id)}`)
   return (
@@ -30,7 +33,7 @@ function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
       <p className="border-base flex items-baseline gap-2 border-b px-4 py-3">
         <span className="text-foreground text-base font-semibold">{t('inbox.queue.waiting')}</span>
         <span className="text-muted-foreground text-sm tabular-nums" data-testid="inbox-glance-count">{list.counts.requests}</span>
-        {late > 0 && <span className="text-error text-sm">{t('inbox.bell.late', { count: late })}</span>}
+        {late > 0 && <span className="text-warning text-sm font-medium">{t('inbox.bell.late', { count: late })}</span>}
       </p>
       {waiting.length === 0 && !list.loading ? (
         <p className="text-muted-foreground px-4 py-4 text-sm">{t('inbox.empty.needsMeDescription')}</p>
@@ -44,10 +47,12 @@ function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
         </ul>
       )}
       <div className="border-base flex items-center justify-between gap-2 border-t px-4 py-3">
-        <span className="text-muted-foreground text-xs" data-testid="inbox-glance-news">
-          {t('inbox.bell.news', { count: list.counts.unread })}
-        </span>
-        <Link href={INBOX_HREF} onClick={() => onLeave(INBOX_HREF)} className="text-foreground inline-flex items-center gap-1.5 text-sm font-medium hover:underline" data-testid="inbox-glance-open">
+        {list.counts.unread > 0 && (
+          <Link href={INBOX_NEWS_HREF} onClick={() => onLeave(INBOX_NEWS_HREF)} className="text-foreground text-sm hover:underline" data-testid="inbox-glance-news">
+            {t('inbox.bell.news', { count: list.counts.unread })}
+          </Link>
+        )}
+        <Link href={INBOX_HREF} onClick={() => onLeave(INBOX_HREF)} className="text-foreground ms-auto inline-flex items-center gap-1.5 text-sm font-medium hover:underline" data-testid="inbox-glance-open">
           {t('inbox.bell.open')}
           <ArrowRight className="size-4" aria-hidden />
         </Link>
@@ -69,7 +74,11 @@ export function InboxBell({ compact = false, tourAnchor, pathname: pathnameOverr
   const routerPathname = usePathname()
   const pathname = pathnameOverride ?? routerPathname ?? ''
   const here = pathname === INBOX_HREF || pathname.startsWith(`${INBOX_HREF}/`)
-  const { pending } = useInboxBadge(true)
+  const { pending, unread } = useInboxBadge(true)
+  const name = [
+    pending > 0 ? t('inbox.badgeAria', { count: pending }) : t('inbox.navLabel'),
+    ...(unread > 0 ? [t('inbox.bell.news', { count: unread })] : []),
+  ].join(', ')
   const [open, setOpen] = useState(false)
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>): void => {
@@ -89,7 +98,7 @@ export function InboxBell({ compact = false, tourAnchor, pathname: pathnameOverr
         <Link
           href={INBOX_HREF}
           onClick={onClick}
-          aria-label={here ? t('inbox.bell.back') : pending > 0 ? t('inbox.badgeAria', { count: pending }) : t('inbox.navLabel')}
+          aria-label={here ? t('inbox.bell.back') : name}
           aria-current={here ? 'page' : undefined}
           aria-expanded={here ? undefined : open}
           title={here ? t('inbox.bell.back') : t('inbox.navLabel')}
@@ -103,7 +112,10 @@ export function InboxBell({ compact = false, tourAnchor, pathname: pathnameOverr
             className
           )}
         >
-          <Bell className="size-4 shrink-0" aria-hidden />
+          <span className="relative shrink-0">
+            <Bell className="size-4" aria-hidden />
+            <InboxNewsDot unread={unread} className="absolute -top-0.5 -right-0.5 size-2" />
+          </span>
           <InboxBadge pending={pending} />
         </Link>
       </PopoverAnchor>

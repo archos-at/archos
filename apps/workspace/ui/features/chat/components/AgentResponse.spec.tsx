@@ -37,11 +37,6 @@ describe('AgentResponse', () => {
   })
 
   describe('a streaming answer', () => {
-    test('an answer still streaming cannot be copied', () => {
-      render(<AgentResponse content="Die Antwort ist ja, ab GK4." isStreaming />)
-
-      expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
-    })
 
     test('a card no marker claimed lands as soon as the streamed prose is complete', () => {
       const cards = [

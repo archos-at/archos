@@ -130,14 +130,6 @@ describe('the change marks', () => {
     expect(opened()).toEqual([{ document_id: 'doc-1', guard: 'fire_rating', from: 'mark', list_from: null }])
   })
 
-  it('says „△" on a sheet drawn narrower than the words need, drawn light where words are drawn dark', async () => {
-    serve()
-    render(view())
-    const labels = await screen.findAllByTestId('change-mark-label')
-    expect(labels.map((one) => one.textContent)).toEqual(['△', '△', '△'])
-    for (const label of labels) expect(label).toHaveAttribute('data-short')
-  })
-
   it('says its words once the sheet is drawn wide enough for them', async () => {
     restoreLayout()
     restoreLayout = installLayoutObservers({ frameWidth: WORDS_FROM_PX, intersecting: true })

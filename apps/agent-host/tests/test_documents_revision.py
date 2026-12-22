@@ -504,18 +504,6 @@ class TestThePayloadTheBffGets:
         )
         assert merged[NEWER].revision_suggestion is None
 
-    def test_a_file_with_none_of_it_has_none_of_it(self):
-        merged = self._merged([AvailableDocument(file_name=NEWER, summary="x")])
-        file = merged[NEWER]
-        assert file.superseded_by is None and file.supersedes is None
-        assert file.revision_suggestion is None and file.change_summary is None and file.change_basis is None
-
-    def test_what_the_file_list_already_holds_is_not_overwritten(self):
-        file = _file(NEWER)
-        file.change_summary, file.change_basis = "- schon da", OLDER
-        _merge_summaries([file], [AvailableDocument(file_name=NEWER, change_summary="- Store", change_basis="x.pdf")])
-        assert (file.change_summary, file.change_basis) == ("- schon da", OLDER)
-
 
 class TestTheChangeCallIsTraced:
     @pytest.fixture

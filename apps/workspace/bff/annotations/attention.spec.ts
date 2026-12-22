@@ -112,6 +112,7 @@ describe('onWakeEnded', () => {
       resourceType: 'document',
       resourceId: 'doc_1',
       anchorId: 'ann_1',
+      actorUserId: null,
       groupKey: 'agent.work_done:document:doc_1:ann_1',
       payload: { subject: 'Grundriss EG.pdf', related: '4' },
     })
@@ -195,12 +196,6 @@ describe('onWakeEnded', () => {
       expect(emitInboxItems).not.toHaveBeenCalled()
     },
   )
-
-  it('carries no actor, so the person is told about the agent’s work and not dropped as their own act', async () => {
-    await onWakeEnded({ ...wake, trigger: 'assigned', outcome: 'answered' })
-
-    expect(emitted().actorUserId).toBeNull()
-  })
 
   it('names no file when the document cannot be described, and still tells', async () => {
     vi.mocked(describeResource).mockReturnValue({ describeRef: vi.fn().mockRejectedValue(new Error('gone')) } as never)
@@ -500,6 +495,18 @@ describe('onAssigneeChanged', () => {
 })
 
 describe('onDueChanged', () => {
+  it('tells nobody of a date the holder moved themself, and keeps the entry they have on the new one', async () => {
+    await onDueChanged({ ...act, assigneeUserId: act.actorUserId, dueOn: '2027-01-15' })
+    expect(emitInboxItems).not.toHaveBeenCalled()
+    expect(rewriteInboxPayloadsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: act.organizationId,
+      types: ['annotation.assigned_to_you'],
+      anchorId: act.annotationId,
+      recipientUserId: act.actorUserId,
+      facts: { dueOn: '2027-01-15', reminder: null, variant: 'person' },
+    })
+  })
+
   const act = { ...ref, actorUserId: 'user_anna', byAgent: false, markText: 'Tür T30 fehlt', open: true }
 
   it('tells the Zuständige the new date, in the row they have for the mark, named by who moved it', async () => {

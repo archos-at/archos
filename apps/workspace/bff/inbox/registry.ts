@@ -307,6 +307,8 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
           created: 'created',
           created_piloti: 'created',
           issue_closed: 'resolved',
+          issue_resolved: 'resolved',
+          issue_dismissed: 'dismissed',
         },
       },
     },

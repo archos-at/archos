@@ -47,7 +47,21 @@ export const onboarding = {
     heading: 'What happens next',
     private: 'Documents, chats and research stay inside your organization.',
     admin: 'As admin, you invite colleagues and decide what they can do.',
-    tour: 'A one-minute tour shows you around.',
+    tour: 'Three steps take you to a first result: project, documents, question.',
+  },
+  firstSteps: {
+    title: 'Three steps to a first result',
+    steps: {
+      project: { title: 'Create a project.', body: 'A name is enough.' },
+      documents: { title: 'Upload documents.', body: '{productName} reads them and says what each one contains.' },
+      question: { title: 'Ask.', body: 'Three questions about your documents are then ready. Every answer shows its source.' },
+    },
+    create: 'Create the first project',
+    invite: 'Invite colleagues',
+    waiting: {
+      title: 'You are not in a project yet',
+      body: 'Projects appear here as soon as a colleague adds you. Until then you can ask {productName} anything that needs no project.',
+    },
   },
   success: {
     title: 'Organization created',

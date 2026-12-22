@@ -2,6 +2,7 @@ import type { en } from '../en'
 
 export const nav: typeof en.nav = {
   offline: 'Keine Verbindung. Was Sie geöffnet haben, bleibt. Neue Seiten laden erst, wenn sie wieder da ist.',
+  serverUnreachable: 'Unser Server antwortet gerade nicht. Neue Seiten laden von selbst, sobald er wieder antwortet.',
   projectNavigation: 'Projektnavigation',
   projectSections: 'Projektbereiche',
   railMode: 'Persönlich oder Projekt',
@@ -45,7 +46,7 @@ export const nav: typeof en.nav = {
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
     settings: 'Projekteinstellungen',
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
   },
   sectionGroups: {
@@ -87,7 +88,7 @@ export const nav: typeof en.nav = {
     profile: 'zum Profil',
   },
   tabTitle: {
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',

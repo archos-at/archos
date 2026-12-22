@@ -160,11 +160,6 @@ describe('If-Match', () => {
     await expect(callOperation(op, { body: {}, ifMatch: '"7"' }, session)).rejects.toThrow(/has no field "ifMatch"/)
     expect(called).toBe(false)
   })
-
-  it('is offered only where the route reads it: the project profile PUT', async () => {
-    const { AGENT_OPERATIONS } = await import('./catalog')
-    expect(AGENT_OPERATIONS.filter((op) => op.ifMatchHeader).map((op) => op.name)).toEqual(['project-profile-replace'])
-  })
 })
 
 describe('a redirect', () => {

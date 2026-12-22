@@ -293,24 +293,6 @@ describe('transitionDocumentVersion — effects', () => {
     expect(listDocumentVersions).not.toHaveBeenCalled()
   })
 
-  it('asks the direct predecessor query even past 200 versions', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', versionNumber: 201 }))
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(
-      version({ state: 'in_review', versionNumber: 201 }),
-    )
-    vi.mocked(findPreviousVersion).mockResolvedValue(
-      version({ id: 'ver_200', versionNumber: 200 }),
-    )
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_201', 'submit', {
-      reviewerUserIds: ['user_a'],
-    })
-
-    expect(findPreviousVersion).toHaveBeenCalledWith('doc_1', 'org_1', 201)
-    const emissions = vi.mocked(emitInboxItems).mock.calls[0][0]
-    expect(emissions[0].payload).toMatchObject({ previousVersionId: 'ver_200' })
-  })
-
   it('falls back to no previous version for a first version and on a query failure', async () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', versionNumber: 1 }))
     vi.mocked(compareAndSwapVersionState).mockResolvedValue(

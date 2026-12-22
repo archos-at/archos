@@ -36,6 +36,7 @@ interface GroundingBlockProps {
   minDocuments?: number
   guidelineNeed?: TemplateGuidelineNeed
   details?: Readonly<Record<string, DocumentDetail>>
+  hiddenDocuments?: number
 }
 
 const detailLine = (detail: DocumentDetail | undefined): string =>
@@ -51,6 +52,7 @@ export function GroundingBlock({
   minDocuments = 0,
   guidelineNeed = 'optional',
   details: knownDetails = {},
+  hiddenDocuments = 0,
 }: GroundingBlockProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [picked, setPicked] = useState<Record<string, DocumentDetail>>({})
@@ -96,7 +98,7 @@ export function GroundingBlock({
 
       {!incomplete && (
         <p role="status" className="text-meta text-muted-foreground clear-both" data-testid="grounding-scope">
-          {t(`grounding.scope.${basisScope(value)}`)}
+          {t(`grounding.scope.${basisScope({ ...value, hiddenDocuments })}`)}
         </p>
       )}
 
@@ -104,7 +106,12 @@ export function GroundingBlock({
         <span className="text-meta text-foreground font-medium">{t('grounding.documents')}</span>
         <div className="bg-sheet rounded-lg shadow-press">
           <div ref={docsRef}>
-            {value.documents.length === 0 ? (
+            {hiddenDocuments > 0 && (
+              <p className="text-meta text-muted-foreground px-3 py-2.5" data-testid="grounding-hidden">
+                {t('grounding.hiddenKept', { count: hiddenDocuments })}
+              </p>
+            )}
+            {value.documents.length + hiddenDocuments === 0 ? (
               <p className="text-meta text-muted-foreground px-3 py-2.5" data-testid="grounding-empty">
                 {minDocuments > 0 ? t('grounding.needsDocuments', { count: minDocuments }) : t('grounding.noDocuments')}
               </p>

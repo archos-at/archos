@@ -50,7 +50,7 @@ describe('the server tells the personal chat whether it resumes one, so its firs
 
   test('no personal chat to resume: the greeting, with the name the server knows', async () => {
     cookieNames.add('chat_resume.p1')
-    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger' })
+    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger', standing: null })
   })
 
   test('a personal chat to resume: the skeleton', async () => {

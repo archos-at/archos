@@ -93,11 +93,6 @@ class TestMarkdown:
         assert [doc.text for doc in storeys] == ["BIM-Modell: Wohnanlage Musterstraße › Geschoße"]
         assert storeys[0].metadata["clause_depth"] == 1
 
-    def test_section_order_is_document_order(self, tmp_path):
-        docs = extract_text_format_documents(_write(tmp_path, "digest.md", DIGEST.encode()), "digest.md", 1)
-        orders = [doc.metadata["section_order"] for doc in docs]
-        assert orders == sorted(orders)
-
 
 class TestText:
     def test_paragraph_blocks_with_line_ranges(self, tmp_path):
@@ -145,9 +140,6 @@ class TestCsv:
 
 
 class TestRouting:
-    def test_other_extensions_are_not_ours(self, tmp_path):
-        assert extract_text_format_documents(_write(tmp_path, "x.json", b"{}"), "x.json", 1) is None
-
     def test_the_original_name_decides_over_the_temp_path(self, tmp_path):
         path = _write(tmp_path, "tmpabc123", b"# Titel\n\n## Teil\n\nText.")
         docs = extract_text_format_documents(path, "notiz.md", 1)

@@ -15,10 +15,6 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 afterEach(() => vi.restoreAllMocks())
 
 describe('bestEffort', () => {
-  it('answers what the work returns', async () => {
-    expect(await bestEffort('read', async () => 7)).toBe(7)
-  })
-
   it('answers null for an ordinary failure, and warns', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(await bestEffort('read', async () => Promise.reject(new Error('upstream down')))).toBeNull()
