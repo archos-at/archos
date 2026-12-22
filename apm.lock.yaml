@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-22T03:49:28.277941+00:00'
+generated_at: '2026-12-22T04:42:35.448002+00:00'
 apm_version: 0.40.0
 manifest_targets:
 - agent-skills
@@ -95,11 +95,11 @@ dependencies:
   - .claude/skills/verify-on-dev
   - .claude/skills/verify-on-dev/SKILL.md
   deployed_file_hashes:
-    .agents/skills/verify-on-dev/SKILL.md: sha256:24385325aba359c9945071697c1d8df65fd3c78a1d5ab088f3e89e8825669ed9
-    .claude/skills/verify-on-dev/SKILL.md: sha256:24385325aba359c9945071697c1d8df65fd3c78a1d5ab088f3e89e8825669ed9
+    .agents/skills/verify-on-dev/SKILL.md: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
+    .claude/skills/verify-on-dev/SKILL.md: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
   source: local
   local_path: ./skills/verify-on-dev
-  content_hash: sha256:708f5db899ca0c85ac77679f4cd553fce5b9338a473b35d5fbe789df225927e5
+  content_hash: sha256:5d956e833cef9fd25753a05a7adb1e37dc0def65c1d39f2f6664800f6bf689a1
 - repo_url: anthropics/skills
   name: frontend-design
   host: github.com
@@ -3372,7 +3372,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:24385325aba359c9945071697c1d8df65fd3c78a1d5ab088f3e89e8825669ed9
+  content_hash: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
 - kind: project-relative
   target: claude
   value: .claude/skills/agent-browser
@@ -5613,7 +5613,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:24385325aba359c9945071697c1d8df65fd3c78a1d5ab088f3e89e8825669ed9
+  content_hash: sha256:03e0f6bfd50ace6da8dc6c90b22c61b170024554d96334af25b549f443ad33a1
 - kind: uri
   target: mcp
   value: slack
