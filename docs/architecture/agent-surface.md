@@ -1041,6 +1041,7 @@ Markdown beside the module, embedded by `door/docs.spec.ts`
 |---|---|
 | `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`), then the [core workflows](#core-workflows) built from `CORE_WORKFLOWS` |
 | `workspace://glossary` | The office's German words and the catalog words they find: `glossary.md` and the search vocabulary |
+| `workspace://inbox` | What waits for the person: unread news and open requests, from `inbox-get`; a client can [listen](#listening) to it |
 | `workspace://catalog` | Every operation this caller may run, by domain, read or write, except code-only ones, with a line on how to find those ([code-mode tier](#the-code-mode-tier)); generated per caller |
 | `skill://<name>/SKILL.md` and the files beside it | Every skill the person's agent may read, as MCP skills ([below](#the-offices-skills)); `skill://projects/<projectId>/<name>/…` in a project's reach |
 | `ui://workspace/proposal-card` | The agent's proposal card, an MCP Apps view (`text/html;profile=mcp-app`); drawn by the host from `proposal-get`'s result ([below](#mcp-apps-cards-in-the-persons-own-assistant)) |
@@ -1215,8 +1216,9 @@ changes (rename, status, profile, documents), and
 `notifications/resources/list_changed` when the office's projects do (created,
 renamed, deleted, restored, status). The tool and prompt lists change only with
 a deploy, so `tools.listChanged` and `prompts.listChanged` are advertised false.
+It can name `workspace://inbox` the same way and hear when something new waits for the person.
 `resources.subscribe` and `resources.listChanged` are advertised only to an
-outside agent on the modern era and only where the project resource exists; a
+outside agent on the modern era and only where one of the two resources exists; a
 2025-era request is stateless and cannot hold a stream, so it is told false, and
 the agent's own client and the platform door are offered no stream.
 
@@ -1232,11 +1234,18 @@ the agent's own client and the platform door are offered no stream.
 - **Tenancy.** The SDK filters a stream only by the URIs the client names and
   checks no access. So `serveListen` (`mcp-server.ts`) cuts the named URIs to
   the projects the person can read, by the read `resources/read` makes
-  (`readableProjectUris`, at most 50), before the SDK sees the request; the
+  (`readableUris`, at most 50 projects), before the SDK sees the request; the
   acknowledgement shows what was honored. The stream is opened inside
-  `listeningAs(organizationId)`, and the bus delivers only events of that
-  organization. An event without one (the SDK's `handler.notify.*`) reaches
+  `listeningAs(session)`, and the bus delivers only events of that
+  organization, and of the inbox only the listening person's: the `inbox.changed` every inbox write
+  already sends to the app (`events/bus.ts`). An event without one (the SDK's `handler.notify.*`) reaches
   nobody; publish with `door-events.ts`.
+- **A person's share.** One member holds at most 20 open streams per pod
+  (`door/open-streams.ts`); the next one is answered 429. The SDK's own limit of 1024 is shared by
+  every office.
+- **Leaving the office.** A stream for `taskIds`, and an A2A stream or blocking send, asks after every
+  read whether the person is still a member (`stillMember`, cached 60 seconds) and ends if not. An ask in a
+  project is read only while its asker may see that project.
 - **Not covered.** Access is checked when the stream opens: a person removed
   from a project mid-stream still hears that it changed (a pointer, no content;
   the read is refused) until the stream ends. Project membership changes do not

@@ -4,6 +4,7 @@ import {
   type AuthInfo,
   CLIENT_CAPABILITIES_META_KEY,
   McpServer,
+  ProtocolError,
   TRACEPARENT_META_KEY,
   type ServerEventBus,
   WebStandardStreamableHTTPServerTransport,
@@ -35,10 +36,11 @@ import {
 import { type AgentOperation, annotationsOf } from './operation'
 import { type AgentDoor, doorOfPrincipal, findVisibleOperation } from './policy'
 import type { AgentPrincipal } from './principal'
-import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersProjectResource, readableProjectUris, registerDoorGuide } from './door'
+import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersListening, readableUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
+import { withinOpenStreams } from './door/open-streams'
 import { registerSkills } from './door/skills'
-import { asksForTasks, serveTaskListen } from './door/task-listen'
+import { asksForTasks, jsonRpcError, serveTaskListen } from './door/task-listen'
 import { DOOR_CACHE_HINTS } from './door/cache-hints'
 import { CAPABILITY_LIST } from './door/capability-list'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
@@ -189,7 +191,7 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
 export type McpEra = 'modern' | 'legacy'
 
 function capabilitiesFor(ctx: McpCallContext, era: McpEra) {
-  const live = era === 'modern' && offersProjectResource(ctx)
+  const live = era === 'modern' && offersListening(ctx)
   const tasks = era === 'modern' && offersAskTasks(ctx.principal)
   const apps = era === 'modern' && offersAppViews(ctx)
   const extensions = { ...(tasks ? { [TASKS_EXTENSION]: {} } : {}), ...(apps ? { [UI_EXTENSION]: {} } : {}) }
@@ -314,8 +316,11 @@ export function createAgentDoorHandler(
       if (await isLegacyRequest(request)) return serveLegacyAsJson(request, options.authInfo, onerror)
       if (request.headers.get('mcp-method') === 'subscriptions/listen' && options.authInfo) {
         const body: unknown = await request.clone().json().catch(() => null)
-        if (asksForTasks(body)) return serveTaskListen(body, options.authInfo.extra as unknown as AgentDoorRequest, request.signal, onerror)
-        return serveListen((r, o) => modern.fetch(r, o), request, options.authInfo)
+        const { authInfo } = options
+        const door = authInfo.extra as unknown as AgentDoorRequest
+        return withinOpenStreams(door.principal.session, request.signal, () =>
+          asksForTasks(body) ? serveTaskListen(body, door, request.signal, onerror) : serveListen((r, o) => modern.fetch(r, o), request, authInfo),
+        )
       }
       if (!options.authInfo) return modern.fetch(request, options)
       const extra = { ...options.authInfo.extra, ...(await requestMetaOf(request)) }
@@ -325,6 +330,7 @@ export function createAgentDoorHandler(
 }
 
 interface ListenBody {
+  id?: string | number
   params?: { notifications?: { resourceSubscriptions?: unknown } }
 }
 
@@ -339,11 +345,17 @@ async function serveListen(handle: (request: Request, options: { authInfo?: Auth
   const asked = body?.params?.notifications?.resourceSubscriptions
   let forwarded = request
   if (body && Array.isArray(asked)) {
-    const allowed = await readableProjectUris({ principal }, asked.filter((uri): uri is string => typeof uri === 'string'))
+    let allowed: string[]
+    try {
+      allowed = await readableUris({ principal }, asked.filter((uri): uri is string => typeof uri === 'string'))
+    } catch (error) {
+      if (!(error instanceof ProtocolError)) throw error
+      return jsonRpcError(body.id ?? null, error.code, error.message)
+    }
     const headers = new Headers(request.headers)
     headers.delete('content-length')
     const narrowed = { ...body, params: { ...body.params, notifications: { ...body.params?.notifications, resourceSubscriptions: allowed } } }
     forwarded = new Request(request.url, { method: 'POST', headers, body: JSON.stringify(narrowed), signal: request.signal })
   }
-  return listeningAs(principal.session.organizationId, () => handle(forwarded, { authInfo }))
+  return listeningAs(principal.session, () => handle(forwarded, { authInfo }))
 }

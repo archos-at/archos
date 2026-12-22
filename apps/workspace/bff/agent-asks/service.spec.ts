@@ -460,6 +460,14 @@ describe('getAsk and cancelAsk', () => {
     expect(cancelHeadlessTurn).not.toHaveBeenCalled()
   })
 
+  it('keeps an answer from its asker once they may no longer see the project', async () => {
+    row = askRow({ state: 'completed', endedAt: new Date() })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view')
+  })
+
   it('refuses to stop an ask that has ended (A2A TaskNotCancelableError)', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     await expect(cancelAsk(SESSION, row.id)).rejects.toBeInstanceOf(ConflictError)

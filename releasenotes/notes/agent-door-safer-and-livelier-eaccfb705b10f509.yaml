@@ -5,7 +5,13 @@ improvements:
   - >
     A connected AI client now sees progress while a long action or script runs
     in ARCHOS, instead of giving up on it.
+  - >
+    A connected AI client can follow your inbox and hear at once when something
+    new waits for you.
 fixes:
+  - >
+    An answer from ARCHOS to an outside agent can no longer be read by someone
+    who has lost access to the project or has left the office.
   - >
     An outside agent can no longer skip the question that asks you to confirm a
     deletion, and a confirmed change is made once, even when the client sends it

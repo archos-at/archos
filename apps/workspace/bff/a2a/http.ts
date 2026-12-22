@@ -5,6 +5,8 @@ export const AGENT_DOOR_REFUSAL =
   PRODUCT_NAME + ' cannot ask ' + PRODUCT_NAME + ': the A2A door is for other agents, and a turn may not start another.'
 
 export const PARSE_ERROR = -32700
+export const INVALID_REQUEST = -32600
+const INTERNAL_ERROR = -32603
 export const VERSION_NOT_SUPPORTED = -32009
 
 export function protocolVersionOf(request: Request): '1.0' | '0.3' | null {
@@ -23,7 +25,7 @@ export const jsonRpcErrorResponse = (code: number, message: string): Response =>
 const isAsyncIterable = (value: unknown): value is AsyncGenerator<unknown, void, undefined> =>
   typeof value === 'object' && value !== null && Symbol.asyncIterator in value
 
-export function jsonRpcResponse(result: unknown): Response {
+export function jsonRpcResponse(result: unknown, id: unknown = null): Response {
   if (!isAsyncIterable(result)) return Response.json(result)
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
@@ -37,6 +39,8 @@ export function jsonRpcResponse(result: unknown): Response {
         controller.enqueue(encoder.encode(formatSSEEvent(next.value)))
       } catch (error) {
         console.error('[a2a] the stream failed:', error)
+        const failure = { code: INTERNAL_ERROR, message: 'The stream broke off. Read the task with GetTask, or subscribe to it again.' }
+        controller.enqueue(encoder.encode(formatSSEEvent({ jsonrpc: '2.0', id, error: failure })))
         controller.close()
       }
     },

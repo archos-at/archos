@@ -118,6 +118,16 @@ describe('completions and the project resource, through the real SDK', () => {
     read.mockRestore()
   })
 
+  it('reads the inbox as a resource, only what waits', async () => {
+    const read = vi.spyOn(discovery, 'readOperationBody').mockResolvedValue({ body: { items: [{ id: 'i-1' }] } })
+    const listed = (await rpc(outside, 'resources/list')).result?.resources as { uri: string }[]
+    expect(listed.map((resource) => resource.uri)).toContain('workspace://inbox')
+    const { result } = await rpc(outside, 'resources/read', { uri: 'workspace://inbox' })
+    expect(JSON.parse((result?.contents as { text: string }[])[0].text)).toEqual({ items: [{ id: 'i-1' }] })
+    expect(read).toHaveBeenCalledWith(expect.anything(), 'inbox-get', { view: 'list', query: { filter: 'pending' } })
+    read.mockRestore()
+  })
+
   it('lists the person’s projects as attachable resources and reads one as its overview', async () => {
     const read = vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, name) =>
       name === 'project-list' ? { body: PROJECTS } : { body: { project: { id: 'p-1' }, counts: { documents: 1 } } },

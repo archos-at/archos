@@ -501,6 +501,7 @@ const startServer = async () => {
       const frameObserver = watchClientFrames(socket, sessionKey(req))
       if (frameObserver && head && head.length > 0) frameObserver.push(head)
 
+      delete req.headers['sec-websocket-extensions']
       try {
         backendProxy.ws(
           req,

@@ -473,6 +473,12 @@ since interaction and control messages are small. A message the window could
 *not* read to the end — padded past 512 bytes, or fragmented — supports no
 conclusion, so it is charged as a chat turn.
 
+Two things keep "read" true. The gateway drops the client's `Sec-WebSocket-Extensions`
+offer before it forwards the upgrade: a compressed frame is unreadable here, and
+every browser offers `permessage-deflate`. And the type is read from the parsed
+JSON, so `"user_\u006dessage"` is a user message, and text that does not parse is
+charged as one.
+
 Both un-read cases exist because a client controls its own bytes: it can write
 600 bytes of padding before `type`, in one frame or split across several, and
 either way the window closes before the answer arrives. Accumulating the peek

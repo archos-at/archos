@@ -8,6 +8,7 @@ import {
   TRACEPARENT_META_KEY,
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import { stillMember } from '@/lib/auth/pinned-session'
 import { isTerminalAskState, type AskView } from '@/lib/agent-asks/ask-wire'
 import { TASKS_EXTENSION, askOperationsFor, detailedTaskOf, readTask, type AskOperations } from '../ask-calls'
 import type { AgentPrincipal } from '../principal'
@@ -34,8 +35,8 @@ export function asksForTasks(body: unknown): boolean {
   return message?.method === 'subscriptions/listen' && Array.isArray(message.params?.notifications?.taskIds)
 }
 
-function jsonRpcError(id: string | number | null, code: number, message: string, data?: unknown): Response {
-  return Response.json({ jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } }, { status: 200 })
+export function jsonRpcError(id: string | number | null, code: number, message: string, data?: unknown, status = 200): Response {
+  return Response.json({ jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } }, { status })
 }
 
 function declaresTasks(meta: Record<string, unknown> | undefined): boolean {
@@ -72,7 +73,7 @@ export async function serveTaskListen(
   if (!declaresTasks(meta)) {
     return jsonRpcError(message.id, ProtocolErrorCode.MissingRequiredClientCapability, `Listening to tasks needs the ${TASKS_EXTENSION} extension.`, {
       requiredCapabilities: { extensions: { [TASKS_EXTENSION]: {} } },
-    })
+    }, 400)
   }
   const ops = askOperationsFor(door.principal)
   const traceparent = meta?.[TRACEPARENT_META_KEY]
@@ -143,7 +144,7 @@ function streamTasks(
     let last = start.view
     while (!closed && !isTerminalAskState(last.state)) {
       const next = await readable(listener!, taskId, TASK_FOLLOW_WAIT_SECONDS)
-      if (!next || closed) return false
+      if (!next || closed || !(await stillMember(listener!.ctx.principal.session))) return false
       if (next.view.state !== last.state || next.view.updatedAt !== last.updatedAt) notify(next.task)
       last = next.view
     }
@@ -160,13 +161,13 @@ function streamTasks(
       }
       for (const read of first.values()) notify(read.task)
       keepAlive = setInterval(() => write(': keepalive\n\n'), TASK_LISTEN_KEEP_ALIVE_MS)
-      const followed = [...first.entries()].map(([taskId, read]) => follow(taskId, read))
-      void Promise.allSettled(followed).then((outcomes) => {
-        for (const outcome of outcomes) {
-          if (outcome.status === 'rejected') onerror(outcome.reason instanceof Error ? outcome.reason : new Error(String(outcome.reason)))
-        }
-        close(outcomes.every((outcome) => outcome.status === 'fulfilled' && outcome.value))
-      })
+      void Promise.all([...first.entries()].map(([taskId, read]) => follow(taskId, read))).then(
+        (ended) => close(ended.every(Boolean)),
+        (error: unknown) => {
+          onerror(error instanceof Error ? error : new Error(String(error)))
+          close(false)
+        },
+      )
     },
     cancel() {
       close(false)
