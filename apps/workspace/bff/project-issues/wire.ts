@@ -14,6 +14,7 @@ export const createProjectIssueSchema = z
     body: body.optional().describe('What has to be settled, in the person’s words. Omit for the answer’s first paragraph.'),
     assigneeUserId: assignee.optional().describe('Who is to settle it, from people-list `of: issue-assignees`.'),
     dueOn: calendarDaySchema.nullable().optional().describe('By when, as YYYY-MM-DD.'),
+    again: z.boolean().optional().describe('True to hand over an answer that already became a point, once the person said so.'),
   })
   .strict()
 export type CreateProjectIssueRequest = z.infer<typeof createProjectIssueSchema>
@@ -47,6 +48,25 @@ export const projectIssueViewSchema = z.object({
 })
 export type ProjectIssueView = z.infer<typeof projectIssueViewSchema>
 
+export const createIssueReplySchema = z.object({ body: body.describe('The reply, in the person’s words.') }).strict()
+export type CreateIssueReplyRequest = z.infer<typeof createIssueReplySchema>
+
+export const issueReplySchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  createdBy: z.string(),
+  createdByName: z.string().nullable(),
+  byAgent: z.boolean(),
+  createdAt: z.string(),
+})
+export type IssueReplyView = z.infer<typeof issueReplySchema>
+
+export const issueOfAnswerSchema = projectIssueViewSchema.extend({
+  /** The answer of the chat this point was handed over from. */
+  messageId: z.string(),
+})
+export type IssueOfAnswer = z.infer<typeof issueOfAnswerSchema>
+
 export const handedAnswerSchema = z.object({
   content: z.string(),
   answeredAt: z.string(),
@@ -57,6 +77,7 @@ export type HandedAnswer = z.infer<typeof handedAnswerSchema>
 export const projectIssueDetailSchema = z.object({
   issue: projectIssueViewSchema,
   canChange: z.boolean(),
+  replies: z.array(issueReplySchema),
   answer: handedAnswerSchema.nullable(),
   /** True when the answer cites a file in a folder this reader may not open. */
   answerWithheld: z.boolean(),

@@ -9,6 +9,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 import { selectedExcerpt } from '../lib/selected-excerpt'
 import { useChatStore } from '../store'
+import { useReadHandedPoints } from '../stores/handed-points-store'
 import { HandOverDialog, type HandedOver } from './HandOverDialog'
 
 export function AnswerExcerptAsk({ conversationId }: { conversationId: string | null | undefined }): JSX.Element | null {
@@ -18,6 +19,7 @@ export function AnswerExcerptAsk({ conversationId }: { conversationId: string | 
   const { selected, clear, pillRef } = useSelectionReading(selectedExcerpt)
 
   const projectId = useChatStore((state) => state.projectId)
+  useReadHandedPoints(projectId, conversationId)
   const [handing, setHanding] = useState<HandedOver | null>(null)
 
   if (handing) return <HandOverDialog from={handing} onClose={() => setHanding(null)} />

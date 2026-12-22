@@ -701,6 +701,12 @@ export const collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} new replies on annotation {related}',
         titleRelatedNoSubjectNone: 'Replies on annotation {related}',
         variants: {
+          issue_reply: {
+            title: '{actor} replied on an open point',
+          },
+          issue_reply_agent: {
+            title: '{productName} replied on an open point for {actor}',
+          },
           issue_closed: {
             title: '{actor} closed an open point you handed over',
           },

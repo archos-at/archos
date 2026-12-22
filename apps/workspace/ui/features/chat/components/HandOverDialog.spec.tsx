@@ -65,6 +65,30 @@ describe('handing an answer over', () => {
     await vi.waitFor(() => expect(opener).toHaveFocus())
   })
 
+  it('asks first when somebody handed this answer over meanwhile, and sends again only once that is meant', async () => {
+    const taken = { ...ISSUE, number: 2, assigneeUserId: 'bert', assigneeName: 'Bert', messageId: 'm-taken' }
+    const sent: unknown[] = []
+    fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { again?: boolean }
+        sent.push(body.again)
+        return body.again ? reply({ issue: ISSUE }, 201) : reply({ error: 'no', code: 'CONFLICT', details: { reason: 'answer-already-handed-over' } }, 409)
+      }
+      return path.includes('conversationId=') ? reply({ issues: [taken], nextCursor: null }) : reply(PEOPLE)
+    })
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<HandOverDialog from={{ ...FROM, messageId: 'm-taken' }} onClose={onClose} />)
+    await user.type(screen.getByTestId('hand-over-body'), ' Dringend.')
+    await user.click(screen.getByTestId('hand-over-submit'))
+    expect(await screen.findByTestId('handed-points')).toHaveTextContent('Open point 2 · Bert · Open')
+    await user.click(screen.getByTestId('hand-over-again'))
+    expect(screen.getByTestId('hand-over-body')).toHaveValue('Fluchtweg 3 m zu lang. Dringend.')
+    await user.click(screen.getByTestId('hand-over-submit'))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(sent).toEqual([undefined, true])
+  })
+
   it('says why an answer from restricted material stays, and keeps what was written', async () => {
     fetchMock.mockImplementation(async (_path: string, init?: RequestInit) =>
       init?.method === 'POST' ? reply({ error: 'no', code: 'CONFLICT', details: { reason: 'answer-not-for-the-project' } }, 409) : reply(PEOPLE)

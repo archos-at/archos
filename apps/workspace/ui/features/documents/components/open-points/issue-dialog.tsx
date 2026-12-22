@@ -13,8 +13,9 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { AnnotationRequestError } from '@/lib/annotations/client'
 import { formatDate } from '@/lib/format'
-import { readProjectIssue, updateProjectIssue } from '@/lib/project-issues/client'
+import { readProjectIssue, replyToProjectIssue, updateProjectIssue } from '@/lib/project-issues/client'
 import type { ProjectIssueDetail, UpdateProjectIssueRequest } from '@/lib/project-issues/wire'
+import { IssueReplies } from './issue-replies'
 
 type Failure = 'notFound' | 'loadFailed' | 'moved' | 'saveFailed'
 
@@ -119,6 +120,17 @@ export function IssueDialog({
               </div>
               {detail.answer && <HandedAnswer answer={detail.answer} />}
             </section>
+            <IssueReplies
+              replies={detail.replies}
+              onReply={
+                canChange
+                  ? async (body) => {
+                      const reply = await replyToProjectIssue(projectId, issueId, body)
+                      setDetail((shown) => shown && { ...shown, replies: [...shown.replies, reply] })
+                    }
+                  : null
+              }
+            />
             {canChange && (
               <DialogFooter>
                 {issue.status === 'open' ? (

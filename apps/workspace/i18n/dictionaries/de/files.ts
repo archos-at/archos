@@ -1831,6 +1831,7 @@ export const files: typeof en.files = {
       noAnswer: 'Zu diesem Punkt ist keine Antwort gespeichert.',
       answerWithheld: 'Die Antwort stützt sich auf eine Datei, die Sie nicht öffnen dürfen.',
       openChat: 'Im Chat öffnen',
+      replies: 'Antworten',
       loading: 'Der Punkt wird geladen',
       notFound: 'Diesen Punkt gibt es nicht, oder Sie dürfen ihn nicht sehen.',
       loadFailed: 'Der Punkt konnte nicht geladen werden.',

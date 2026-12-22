@@ -13,7 +13,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
 import { emitInboxItems, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import type { InboxItemView } from '@/lib/inbox/types'
-import { onIssueClosed, onIssueHeld } from './notices'
+import { onIssueClosed, onIssueHeld, onIssueReplied } from './notices'
 
 const ISSUE = { id: 'i1', organizationId: 'org', projectId: 'p1', number: 4, body: 'Fluchtweg kürzen', dueOn: '2027-01-15', createdBy: 'anna' }
 
@@ -32,6 +32,18 @@ describe('what the person who handed a point over hears', () => {
   ] as const)('names that it was %s', async (as, german, english) => {
     await onIssueClosed(ISSUE, as, 'bert')
     expect([saidTo('de'), saidTo('en')]).toEqual([german, english])
+  })
+})
+
+describe('a reply on a point', () => {
+  it('reaches everyone it is meant for with what was written, as news and not as work', async () => {
+    await onIssueReplied(ISSUE, { text: 'Welche Tür?', recipients: ['anna', 'cleo'], actorUserId: 'bert', byAgent: false })
+    const sent = vi.mocked(emitInboxItems).mock.calls.flatMap(([items]) => items)
+    expect(sent.map((item) => [item.recipientUserId, item.type, item.anchorId, item.payload?.excerpt])).toEqual([
+      ['anna', 'annotation.activity', 'i1', 'Welche Tür?'],
+      ['cleo', 'annotation.activity', 'i1', 'Welche Tür?'],
+    ])
+    expect([saidTo('de'), saidTo('en')]).toEqual(['Bert hat zu einem offenen Punkt geantwortet', 'Bert replied on an open point'])
   })
 })
 
