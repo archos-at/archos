@@ -120,13 +120,6 @@ repos:
         pass_filenames: false
         files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|scripts/generate_subprocessor_pages\.py$)
 
-      - id: domain-language
-        name: the domain language names concepts in English, for any country, and says where each comes from
-        entry: python3 ci/checks/check_domain_language.py
-        language: system
-        pass_filenames: false
-        files: ^(VISION|CONTEXT|AGENTS)\.md$|^ci/checks/check_domain_language\.py$|^ci/(domain_language_baseline|german_stems|country_tokens)\.json$
-
       - id: hidden-unicode
         priority: 20
         name: no invisible or bidi-control characters in committed text

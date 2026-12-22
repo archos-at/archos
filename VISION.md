@@ -10,8 +10,7 @@ question-answering tool about building law, it is out of date, and fixing it is
 part of the change that noticed it.
 
 It is written in English concepts that hold in any country. A German word
-appears only as the copy a German-speaking office reads, in „…“. The domain
-words are in [`CONTEXT.md`](CONTEXT.md).
+appears only as the copy a German-speaking office reads, in „…“.
 
 ## Why it exists
 
@@ -88,7 +87,7 @@ notice the agent raises about a new revision. The meeting walks through the
 open issues and its minutes are derived from them. A closed project's issues
 are the office's memory of what was decided and why.
 
-Three things are not issues, and each keeps its own word ([`CONTEXT.md`](CONTEXT.md)):
+Three things are not issues, and each keeps its own word:
 a **proposal** is a change to the record waiting for a yes, a **task** is a
 procedure the agent runs, and the **inbox** is where a person's notifications
 wait. An issue the agent or a guest raised waits in **triage** until someone in
@@ -164,7 +163,7 @@ places, not the frame around them.
    Copy is in the office's language and uses the words of its trade. The
    concept behind a word has one English name, in code, in docs and in what an
    agent reads. Nothing knows a file is a drawing until its document type says
-   so, so copy and code say document, file or revision (`CONTEXT.md`).
+   so, so copy and code say document, file or revision.
 3. **Grounded and traceable.** A claim resolves to a passage a person can open.
    An action leaves a trace a person can follow. What ARCHOS cannot ground, it
    does not present as fact.

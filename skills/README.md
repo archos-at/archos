@@ -5,7 +5,7 @@ into the harness directories that read them, so this is the only copy you edit
 and the only copy git tracks.
 
 ```bash
-task agents:setup   # publish this folder (and the pinned third-party skills) to every target
+task agents:setup   # publish this folder to every target
 task agents:audit   # drift against the lock, plus a hidden-Unicode scan
 ```
 

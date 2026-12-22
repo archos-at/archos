@@ -106,6 +106,9 @@ needs every staged object and kept original erased first
 
 ### Moving the app archive off-cluster
 
+**A PostgreSQL parameter and `imageName` change in separate deploys.** CNPG rolls a changed pod
+spec by switchover.
+
 **Restore drill (do it after the move, then quarterly).** Restore into a new
 cluster beside `grid-pg`, never over it:
 
