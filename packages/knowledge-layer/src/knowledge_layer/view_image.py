@@ -181,6 +181,7 @@ class View:
     printed: CropText | None = None
     what: str = ""
     version: SourceVersion | None = None
+    pages: tuple[int, int] | None = None
 
     def with_text(self, text: str) -> View:
         return replace(self, text=text)
@@ -534,7 +535,7 @@ async def _sheet_view(pdf: bytes, first: int, limits: ViewLimits, what: str, too
         return f"[{tool}] Could not draw a contact sheet of {what}: {type(e).__name__}."
     if isinstance(drawn, int):
         return f"[{tool}] {_capital(what)} has no page {first}; it has {drawn}."
-    return View(_sheet_text(drawn, what), drawn.jpeg, drawn.width, drawn.height)
+    return View(_sheet_text(drawn, what), drawn.jpeg, drawn.width, drawn.height, pages=(drawn.first, drawn.last))
 
 
 def _sheet_text(sheet: ContactSheet, what: str) -> str:

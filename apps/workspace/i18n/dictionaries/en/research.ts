@@ -19,6 +19,7 @@ export const research = {
       stopped: 'Stopped',
       failed: 'Failed',
       handedOff: 'Task created',
+      interrupted: 'Answer interrupted',
       refused: 'Not handled',
     },
     loggedOutTitle: '{productName} opens after your organization is verified.',

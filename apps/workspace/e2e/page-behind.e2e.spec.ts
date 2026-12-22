@@ -103,6 +103,8 @@ describe('the page behind an open menu', () => {
       if (!box) throw new Error(`${String(name)} has no box`)
       await phone.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
     }
+    const layerListens = (): Promise<void> =>
+      phone.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))))
     const presses = (): Promise<string | null> => phone.getByTestId('behind').textContent()
 
     for (const [trigger, layer] of [
@@ -113,6 +115,7 @@ describe('the page behind an open menu', () => {
       it(`${trigger}: a tap outside closes it and presses nothing, the next tap presses`, async () => {
         await tapMiddleOf(trigger)
         await phone.locator(layer).waitFor()
+        await layerListens()
         await tapMiddleOf(/^0$/)
         await phone.locator(layer).waitFor({ state: 'detached' })
         expect(await presses()).toBe('0')
@@ -123,6 +126,7 @@ describe('the page behind an open menu', () => {
       it(`${trigger}: a tap on its own button closes it and leaves it closed`, async () => {
         await tapMiddleOf(trigger)
         await phone.locator(layer).waitFor()
+        await layerListens()
         await tapMiddleOf(trigger)
         await phone.locator(layer).waitFor({ state: 'detached' })
         await phone.waitForTimeout(300)

@@ -408,6 +408,8 @@ async def _measure(
         _trace(name, detail, outcome=failure.outcome)
         return failure.text(exc)
     outcome.failed = not source.get("resolved")
+    if read := (source.get("model") or {}).get("filename"):
+        outcome.placed = {"target": read}
     if isinstance(payload, dict) and isinstance(payload.get("elements"), list):
         outcome.hits = len(payload["elements"])
     reply = _reply(name, detail, source, payload, handle)

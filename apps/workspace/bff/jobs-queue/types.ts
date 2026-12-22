@@ -99,6 +99,7 @@ export type BinEntryRunPayload = z.infer<typeof binEntryRunPayloadSchema>
 export const documentMoveRunPayloadSchema = z.object({
   runId: z.guid(),
   requester: requesterSchema,
+  byAgent: z.literal(true).optional(),
 })
 export type DocumentMoveRunPayload = z.infer<typeof documentMoveRunPayloadSchema>
 

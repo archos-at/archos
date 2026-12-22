@@ -23,6 +23,7 @@ from agent.common.focus_region import FOCUS_REGION_ABOUT
 from agent.common.focus_region import POINTS_FIELD
 from agent.common.focus_region import FocusRegion
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
+from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
@@ -79,31 +80,6 @@ class QuoteStamp(_Model):
     url: str | None = None
 
 
-class ConfidenceFinding(_Model):
-    statement: str = Field(max_length=300)
-    problem: Literal["unbacked", "contradicted"]
-    reason: str = Field(max_length=1000)
-    source: str = Field(max_length=200)
-
-
-class ConfidenceUnavailable(_Model):
-    cause: Literal["no_judge", "timeout", "error", "unparseable", "no_reply"]
-    error_type: str | None = Field(default=None, max_length=100)
-    finish_reason: str | None = Field(default=None, max_length=40)
-    truncated: bool = False
-    elapsed_ms: int | None = Field(default=None, ge=0)
-    evidence_chars: int | None = Field(default=None, ge=0)
-    answer_chars: int | None = Field(default=None, ge=0)
-
-
-class ConfidenceCheck(_Model):
-    status: Literal["judged", "unavailable"]
-    level: Literal["low", "medium", "high"] | None = None
-    findings: list[ConfidenceFinding] = Field(default_factory=list)
-    unavailable_reason: ConfidenceUnavailable | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
-    sources_checked: int | None = Field(default=None, ge=0)
-
-
 class TurnResult(_Model):
     message_id: str = Field(min_length=1, description="turn.response.answer_message_id(conversation, turn).")
     text: str
@@ -131,6 +107,9 @@ class TurnResult(_Model):
     confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
     pending_interaction: InteractionRequestValue | None = Field(default=None, description="Set on awaiting_input.")
+    interrupted: bool = Field(
+        default=False, description="On cancelled: the platform ended the turn, nobody stopped it."
+    )
 
 
 class Envelope(_Model):

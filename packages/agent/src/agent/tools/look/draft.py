@@ -3,11 +3,9 @@ from __future__ import annotations
 from typing import Any
 
 from agent import project_context
-from agent.common.estate_paths import is_draft_path
 from agent.common.merged_routes import merged_call
 
 from ..documents.draft_store import DRAFT_ROOT
-from ..documents.draft_store import RUN_WORKSPACE
 from ..documents.draft_store import draft_path
 from ..documents.draft_store import get_draft_backend
 from ..workspace.client import WorkspaceError
@@ -72,11 +70,6 @@ TOO_LARGE = "`{path}` is too large to be made into a PDF for a look. " + UNSEEN
 NO_ENVELOPE = "This run carries no signed request context, so `{path}` cannot be made into a PDF to look at. " + UNSEEN
 
 REFUSED = "`{path}` could not be made into a PDF to look at (HTTP {status}). " + UNSEEN
-
-
-def names_draft(document: str | None) -> bool:
-    candidate = (document or "").strip()
-    return candidate.startswith(RUN_WORKSPACE) or (candidate.startswith("/") and is_draft_path(candidate))
 
 
 async def draft_view(

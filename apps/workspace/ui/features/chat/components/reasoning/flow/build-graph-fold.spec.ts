@@ -40,7 +40,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
     expect([...defaultFoldedRounds(4)]).toEqual([])
     const g = spine(3, { folded: defaultFoldedRounds(3), onToggle: () => {} })
     expect(g.nodes.map((n) => n.id)).toEqual([
-      'framing',
       'round-0',
       'r0-col-0',
       'round-1',
@@ -50,7 +49,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
       'findings',
     ])
     expect(g.rows).toEqual([
-      ['framing'],
       ['round-0'],
       ['r0-col-0'],
       ['round-1'],

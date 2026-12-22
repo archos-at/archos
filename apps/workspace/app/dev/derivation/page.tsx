@@ -290,6 +290,7 @@ const workCommon = {
   citations: mockupCitations(),
   messageFiles: [],
   userQuestion: MOCKUP_QUESTION,
+  answerDurationMs: 95_000,
 }
 const workLiveCommon = {
   ...workCommon,

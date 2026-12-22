@@ -13,6 +13,7 @@ vi.mock('./repository', () => ({
   updateDocumentMoveRun: vi.fn(),
   failStalledDocumentMoveRun: vi.fn(),
 }))
+vi.mock('@/lib/projects/folder-service', () => ({ requirePersonForAccessChange: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job' }) }))
 vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
@@ -21,6 +22,7 @@ import { ForbiddenError } from '@/lib/api/errors'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
+import { requirePersonForAccessChange } from '@/lib/projects/folder-service'
 import {
   findDocumentMoveRun,
   findFolderCandidates,
@@ -123,6 +125,17 @@ describe('startDocumentMoveRun', () => {
     )
     expect(enqueueJob).toHaveBeenCalledWith(expect.objectContaining({ kind: 'move_items', organizationId: 'org_1' }))
     expect(view).toMatchObject({ status: 'moving', total: 3, folderId: SITE })
+  })
+
+  it('starts nothing when an agent’s move, or its undo, waits for the person', async () => {
+    vi.mocked(findFolderCandidates).mockResolvedValue([projectFolder(PLANS, 'Pläne')])
+    vi.mocked(requirePersonForAccessChange).mockRejectedValueOnce(new ForbiddenError()).mockRejectedValueOnce(new ForbiddenError())
+    await expect(startDocumentMoveRun(session, { folderId: SITE, items: [{ kind: 'folder', id: PLANS }] })).rejects.toBeInstanceOf(ForbiddenError)
+    vi.mocked(findDocumentMoveRun).mockResolvedValueOnce(runRow({ status: 'moved', moved: [{ kind: 'folder', id: PLANS, from: null }] }))
+    await expect(returnDocumentMoveRun(session, 'run_1')).rejects.toBeInstanceOf(ForbiddenError)
+    expect(vi.mocked(requirePersonForAccessChange).mock.calls.map(([, , moves]) => moves)).toEqual([[{ folderId: PLANS, to: SITE }], [{ folderId: PLANS, to: null }]])
+    expect(insertDocumentMoveRun).not.toHaveBeenCalled()
+    expect(enqueueJob).not.toHaveBeenCalled()
   })
 
   it('refuses a folder into itself or its own subtree before anything moves', async () => {

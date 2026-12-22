@@ -21,6 +21,7 @@ export const research: typeof en.research = {
       stopped: 'Gestoppt',
       failed: 'Fehlgeschlagen',
       handedOff: 'Aufgabe angelegt',
+      interrupted: 'Antwort unterbrochen',
       refused: 'Nicht bearbeitet',
     },
     loggedOutTitle: '{productName} wird verfügbar, sobald Ihre Organisation verifiziert ist.',
