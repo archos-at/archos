@@ -52,6 +52,10 @@ export interface AgentOperation {
   readonly destructive?: boolean
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
+  /** The write this answer prepared: the door puts it before the person at once, instead of waiting for the agent to ask. */
+  readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
+  /** The same thing proposed twice in a conversation is one proposal. */
+  readonly proposedOnceAs?: (input: OperationInput) => string | undefined
   readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true
@@ -68,6 +72,11 @@ export interface AgentOperation {
   readonly tier?: OperationTier
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
+}
+
+export interface PreparedWrite {
+  readonly operation: string
+  readonly input: OperationInput
 }
 
 export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }
