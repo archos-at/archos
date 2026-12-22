@@ -148,4 +148,6 @@ def _settable(catalogue: PropertyCatalogue, key: str, known: AttributeList, path
         options=tuple(known.by_name),
         attribute=known.kind,
         path=path,
+        group=alike.group if alike else "",
+        name=alike.name if alike else KIND_WORDS[known.kind],
     )
