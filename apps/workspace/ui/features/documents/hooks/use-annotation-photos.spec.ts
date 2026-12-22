@@ -113,4 +113,52 @@ describe('the photos of a message being written', () => {
 
     expect(send.remove.mock.calls).toEqual([['photo-2']])
   })
+
+  it('keeps a photo that did not go up and sends it again on request', async () => {
+    const send = transport()
+    send.upload.mockRejectedValueOnce(new TypeError('offline'))
+    const { result } = mount(send)
+    act(() => result.current.add([jpeg()]))
+    await waitFor(() => expect(result.current.drafts).toMatchObject([{ state: 'failed', previewUrl: 'blob:preview' }]))
+    expect(result.current).toMatchObject({ failed: true, problem: 'failed' })
+
+    act(() => result.current.retry(result.current.drafts[0]?.key ?? ''))
+
+    await waitFor(() => expect(result.current.drafts).toMatchObject([{ state: 'ready' }]))
+    expect(result.current).toMatchObject({ failed: false, problem: null })
+  })
+
+  it('offers to upload again what the server had already thrown away', async () => {
+    const { result } = mount(transport())
+    act(() => result.current.add([jpeg()]))
+    await waitFor(() => expect(result.current.drafts[0]?.state).toBe('ready'))
+    act(() => {
+      result.current.take()
+      result.current.settle(false, new AnnotationRequestError(422, 'UNPROCESSABLE', 'gone', 'not-your-draft'))
+    })
+    expect(result.current.drafts).toMatchObject([{ state: 'failed' }])
+
+    act(() => result.current.retry(result.current.drafts[0]?.key ?? ''))
+    await waitFor(() => expect(result.current.drafts[0]?.state).toBe('ready'))
+    expect(result.current.take()).toEqual(['photo-2'])
+  })
+
+  it('sends up the photos still under way when they come back after being put away', async () => {
+    const send = transport()
+    let arrive: (photo: unknown) => void = () => undefined
+    send.upload.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)))
+    const { result } = mount(send)
+    act(() => result.current.add([jpeg()]))
+    await waitFor(() => expect(send.upload).toHaveBeenCalledTimes(1))
+    let away: ReturnType<typeof result.current.putAway> = []
+    act(() => {
+      away = result.current.putAway()
+    })
+    expect(result.current.drafts).toEqual([])
+    act(() => result.current.takeBack(away))
+    await waitFor(() => expect(result.current.drafts).toMatchObject([{ state: 'ready' }]))
+    await act(async () => arrive({ id: 'late', addedBy: 'user_anna', addedAt: '2026-12-04T09:00:00.000Z' }))
+    expect(send.remove).toHaveBeenCalledWith('late')
+    expect(result.current.drafts).toHaveLength(1)
+  })
 })
