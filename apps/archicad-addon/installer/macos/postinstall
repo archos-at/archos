@@ -4,6 +4,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="${3%/}"
 . "$here/settings.sh"
 . "$here/archicad.sh"
+umask 022
+
+# What a package's scripts unpack still belongs to the person who built it.
+give_to_system() {
+    if [ "$(id -u)" = 0 ]; then
+        chown -R root:wheel "$1"
+    fi
+}
 
 install_connector() {
     local processor=x86_64
@@ -13,6 +21,7 @@ install_connector() {
     rm -rf "$state/cad-connector"
     if [ -d "$here/connector/$processor" ]; then
         ditto "$here/connector/$processor" "$state/cad-connector"
+        give_to_system "$state/cad-connector"
     fi
 }
 
@@ -22,6 +31,7 @@ install_panel() {
     mkdir -p "$panel"
     rm -rf "${panel:?}/$bundle" "$panel/cad-connector"
     ditto "$here/panels/$bundle" "$panel/$bundle"
+    give_to_system "$panel/$bundle"
     if [ -d "$state/cad-connector" ]; then
         ln -s "$state/cad-connector" "$panel/cad-connector"
     fi
@@ -46,6 +56,7 @@ $existing"
     rm -rf "$own"
     mkdir -p "$2/Tapir"
     ditto -x -k "$here/tapir/TapirAddOn_AC$1_Mac.zip" "$2/Tapir"
+    give_to_system "$own"
     remember_tapir "$own"
 }
 

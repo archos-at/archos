@@ -4,5 +4,6 @@
 operators:
   - >
     ARCHOS can be opened inside Archicad on Windows, where the agent reads, shows, checks and
-    changes the open model. Nobody sees it until the WorkOS flag cad-connector is created and
-    switched on for an organization.
+    changes the open model. A package for macOS is built as well, but nobody has opened it in
+    Archicad on a Mac yet, so do not offer it to offices. Nobody sees it until the
+    WorkOS flag cad-connector is created and switched on for an organization.

@@ -163,6 +163,11 @@ class RealScenario(Scenario):
         self.refusals()
         self.installation()
         self.check(self.settings() == {**OWN_CONFIG, "onlineChecks": "onRequest"}, "only Tapir's online checks change")
+        placed = [self.panel, self.tapir(self.first, 27), self.support]
+        self.check(
+            {one.lstat().st_uid for folder in placed for one in folder.rglob("*")} == {0},
+            "all of it belongs to the system",
+        )
         if with_connector:
             connector = self.panel / "cad-connector" / "cad-connector"
             subprocess.run([sys.executable, FOLDER / "tools" / "check_connector.py", connector], check=True)

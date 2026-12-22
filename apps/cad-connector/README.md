@@ -23,10 +23,10 @@ The add-on starts `cad-connector run --parent addon --workspace <url>` instead:
 stdin and stdout are the pipe, and the end of stdin stops everything. Several
 connectors on one machine agree on one that works; the others repeat its status.
 
-The token is in the credential store of the machine (on macOS the Keychain). The log, `connector.log`,
-holds no model content and lies in the data folder: `%LOCALAPPDATA%` on Windows,
-`~/Library/Application Support` on macOS, `~/.local/state/cad-connector`
-elsewhere, or `CAD_CONNECTOR_HOME`.
+The token is in the credential store of the machine, on macOS the Keychain. The
+log, `connector.log`, holds no model content and lies in the data folder:
+`%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS,
+`~/.local/state/cad-connector` elsewhere, or `CAD_CONNECTOR_HOME`.
 
 ## Run the whole product without Archicad
 

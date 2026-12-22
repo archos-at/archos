@@ -91,7 +91,7 @@ find_archicads() {
 
 is_any_archicad_running() {
     local programs folder
-    programs="$(ps -axo comm= | grep -i '\.app/Contents/MacOS/archicad$' || true)"
+    programs="$(ps -axwwo comm= | grep -i '\.app/Contents/MacOS/archicad$' || true)"
     for folder in "${folders[@]}"; do
         if [[ "$programs" == *"$folder/"* ]]; then
             echo "In use: $folder"
