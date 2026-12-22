@@ -196,12 +196,12 @@ def end(office) -> None:
         office.workspace.changed.notify_all()
 
 
-def test_a_connection_ended_while_it_waits_is_over_at_once(office):
+def test_a_connection_ended_while_it_waits_is_over_with_that_request(office):
     wait_for_a_quiet_long_poll(office)
-    started = time.monotonic()
+    polls = office.workspace.polls
     end(office)
     office.connector.reaches("not-connected")
-    assert time.monotonic() - started < 3
+    assert office.workspace.polls == polls
 
 
 @pytest.mark.parametrize("held_up_by", ["the way to it", "the person drawing"])
