@@ -15,6 +15,9 @@ improvements:
     An office without a project now sees the three steps to a first result
     instead of a tour, and the setup of a project moves on to the reading by
     itself.
+  - >
+    The setup now says how many documents were evaluated for the profile, and
+    beside the open sidebar the chat no longer repeats the unfinished setup.
 fixes:
   - >
     A finished setup says how many questions are still open and takes the
