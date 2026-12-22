@@ -97,7 +97,7 @@ export const DownloadPreviewChip: FC<{
           detail={detail}
         />
       </button>
-      <HoverPeekPanel peek={peek} className="w-80 p-3">
+      <HoverPeekPanel peek={peek} sheetOnPhone className="phone:px-5 w-80 p-3">
         <CitationPeek
           citation={citation}
           snippet={target.snippet}

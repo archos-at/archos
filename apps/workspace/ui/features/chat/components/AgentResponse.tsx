@@ -134,7 +134,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
   }
 
   const sources = (
-    <div className="flex min-w-48 flex-1 empty:hidden">
+    <div className="phone:min-w-0 phone:flex-none flex min-w-48 flex-1 empty:hidden">
       <AnswerSourcesRow
         documents={controller.documents}
         anchorPrefix={controller.anchorPrefix}
