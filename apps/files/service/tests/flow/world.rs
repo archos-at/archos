@@ -177,6 +177,7 @@ pub(crate) struct World {
     pub(crate) database: String,
     pub(crate) outside: Outside,
     pub(crate) service: Child,
+    log: String,
 }
 
 impl World {
@@ -192,7 +193,7 @@ impl World {
         let (server, _) = control_url.rsplit_once('/').ok_or("FILES_FLOW_DATABASE_URL names no database")?;
         let control = PgPool::connect(&control_url).await?;
         sqlx::query(AssertSqlSafe(format!("CREATE DATABASE flow_{run}"))).execute(&control).await?;
-        let http = Client::new();
+        let http = Client::builder().pool_max_idle_per_host(0).build()?;
         forget_buckets(&http, &endpoint).await?;
         let bucket = format!("flow-{run}");
         let bucket_at = format!("{endpoint}/{bucket}");
@@ -209,7 +210,8 @@ impl World {
             .with_state(outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
-        let log = std::fs::File::create(format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR")))?;
+        let log_at = format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR"));
+        let log = std::fs::File::create(&log_at)?;
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
             ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
@@ -236,8 +238,18 @@ impl World {
         let qdrant = Qdrant::from_url(&qdrant_url).skip_compatibility_check().build()?;
         forget_collections(&qdrant).await?;
         let database = format!("{server}/flow_{run}");
-        let world =
-            Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, endpoint, tenant_buckets, qdrant, database, outside, service: command.spawn()? };
+        let world = Self {
+            http,
+            base: format!("http://127.0.0.1:{port}"),
+            bucket_at,
+            endpoint,
+            tenant_buckets,
+            qdrant,
+            database,
+            outside,
+            service: command.spawn()?,
+            log: log_at,
+        };
         let started = Instant::now();
         while !world.http.get(format!("{}/readyz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
@@ -325,6 +337,11 @@ impl World {
         Ok(document)
     }
 
+    fn said_of(&self, id: Uuid) -> String {
+        let id = id.to_string();
+        std::fs::read_to_string(&self.log).unwrap_or_default().lines().filter(|line| line.contains(&id)).collect::<Vec<_>>().join("\n")
+    }
+
     pub(crate) async fn settled(&self, id: Uuid, state: &str) -> Fallible<Value> {
         let started = Instant::now();
         loop {
@@ -332,7 +349,7 @@ impl World {
             if document.get("state").and_then(Value::as_str) == Some(state) {
                 return Ok(document);
             }
-            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}");
+            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}\n{}", self.said_of(id));
             tokio::time::sleep(LOOK).await;
         }
     }
