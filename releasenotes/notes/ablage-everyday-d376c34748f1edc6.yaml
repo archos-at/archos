@@ -1,0 +1,16 @@
+---
+# area: documents
+# date: 2026-12-22
+improvements:
+  - >
+    Every message that offers to undo something now stays for ten seconds, and
+    longer while you point at it or have it in focus.
+fixes:
+  - >
+    A file name keeps enough room in the list to tell two plans apart, also on a
+    phone, in search and beside open marks or a filing suggestion.
+  - >
+    The number at a folder no longer counts older versions that the list hides.
+  - >
+    A file that already lies in the suggested folder no longer shows the
+    suggestion to file it there.
