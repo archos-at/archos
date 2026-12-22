@@ -1,21 +1,18 @@
-import { afterEach, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@/test-utils'
+import { expect, it, vi } from 'vitest'
+import { render, screen } from '@/test-utils'
+
+const offline = vi.hoisted(() => ({ value: false }))
+vi.mock('next/offline', () => ({ useOffline: () => offline.value }))
+
 import { OfflineNotice } from './offline-notice'
 
-function connection(online: boolean): void {
-  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
-  act(() => {
-    window.dispatchEvent(new Event(online ? 'online' : 'offline'))
-  })
-}
-
-afterEach(() => vi.restoreAllMocks())
-
 it('announces a lost connection in a region that stood there before, and goes when it returns', () => {
-  render(<OfflineNotice />)
+  const { rerender } = render(<OfflineNotice />)
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
-  connection(false)
+  offline.value = true
+  rerender(<OfflineNotice />)
   expect(screen.getByRole('status')).toHaveTextContent(/No connection|Keine Verbindung/)
-  connection(true)
+  offline.value = false
+  rerender(<OfflineNotice />)
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
 })

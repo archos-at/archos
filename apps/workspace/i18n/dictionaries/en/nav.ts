@@ -1,5 +1,5 @@
 export const nav = {
-  offline: 'No connection. What you have open stays. New pages load only once it is back.',
+  offline: 'No connection. What you have open stays; the rest loads once it is back.',
   projectNavigation: 'Project navigation',
   projectSections: 'Project sections',
   railMode: 'Personal or project',
