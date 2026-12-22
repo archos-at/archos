@@ -49,6 +49,7 @@ export const cadStateFrame = z.strictObject({
   building: ifcId.nullable(),
   north: z.number().nullable(),
   storeys: z.array(z.strictObject({ index: z.number().int(), name, elevation: z.number(), globalId: ifcId.nullable() })).max(500),
+  hidden: z.array(guid).max(MOST_ELEMENTS),
   surfaces: z.record(guid, z.strictObject({ name, color: z.tuple([share, share, share]), transparency: share })),
 })
 export type CadStateFrame = z.output<typeof cadStateFrame>

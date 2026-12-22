@@ -55,6 +55,16 @@ def test_a_linked_model_reaches_its_project_by_itself_and_then_only_what_changed
     assert len(office.workspace.pieces) == pieces + 2
 
 
+def test_what_is_on_a_hidden_layer_is_named_as_hidden(office):
+    office.archicad.person_hides(FIRST_DOOR)
+    office.workspace.share()
+    first = office.workspace.wait_for_state()
+    assert first["frame"]["hidden"] == [FIRST_DOOR]
+    assert FIRST_DOOR in first["elements"]
+    other = next(guid for guid, one in office.archicad.elements.items() if one.kind == "Slab")
+    assert other not in first["frame"]["hidden"]
+
+
 def test_a_change_applied_here_is_a_state_with_its_title(office):
     office.workspace.share()
     first = office.workspace.wait_for_state()

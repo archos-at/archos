@@ -10,6 +10,8 @@ features:
     A model that was linked before asks its person once whether the project may see its state; until they agree,
     nothing is shared.
   - >
+    Elements on hidden layers do not appear in the project's model, just as in an IFC export from Archicad.
+  - >
     Compare a model with any of its earlier states, each named by its time, its author and the change behind it.
 improvements:
   - >

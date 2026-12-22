@@ -17,6 +17,7 @@ export const frame = (given: Partial<CadStateFrame> = {}): CadStateFrame =>
     building: null,
     north: Math.PI / 2,
     storeys: [UPPER, GROUND],
+    hidden: [],
     surfaces: {
       [PAINT]: { name: 'Putz weiß', color: [0.9, 0.9, 0.9], transparency: 0 },
       [GLASS]: { name: 'Glas', color: [0.6, 0.8, 0.9], transparency: 0.7 },
