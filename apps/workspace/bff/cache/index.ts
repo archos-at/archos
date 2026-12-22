@@ -6,6 +6,7 @@ export interface CacheStore {
   delete(key: string): Promise<void>
   deletePrefix(prefix: string): Promise<void>
   increment?(key: string, by: number, ttlMs: number): Promise<number>
+  setIfAbsent?(key: string, value: string, ttlMs: number): Promise<boolean>
 }
 
 export interface CacheCounters {
@@ -69,6 +70,12 @@ class InProcessStore implements CacheStore {
     }
   }
 
+  async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean> {
+    if ((await this.get(key)) !== null) return false
+    await this.set(key, value, ttlMs)
+    return true
+  }
+
   async increment(key: string, by: number, ttlMs: number): Promise<number> {
     const held = this.entries.get(key)
     const live = held && Date.now() < held.expiresAt ? held : null
@@ -92,6 +99,10 @@ export class RedisStore implements CacheStore {
 
   async set(key: string, value: string, ttlMs: number): Promise<void> {
     await this.client.set(key, value, 'PX', Math.max(1, Math.round(ttlMs)))
+  }
+
+  async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean> {
+    return (await this.client.set(key, value, 'PX', Math.max(1, Math.round(ttlMs)), 'NX')) === 'OK'
   }
 
   async delete(key: string): Promise<void> {
@@ -225,6 +236,29 @@ export class CacheUnavailableError extends Error {
   constructor(key: string, cause: unknown) {
     super(`the shared cache could not be reached for ${key}`, { cause })
     this.name = 'CacheUnavailableError'
+  }
+}
+
+export async function claimOrRefuse(key: string, owner: string, ttlMs: number): Promise<boolean> {
+  try {
+    if (!store.setIfAbsent) throw new Error('the store cannot hold a claim')
+    return await store.setIfAbsent(key, owner, ttlMs)
+  } catch (error) {
+    counters.errors += 1
+    const holder = await store.get(key).catch(() => null)
+    if (holder === null) throw new CacheUnavailableError(key, error)
+    return holder === owner
+  }
+}
+
+export async function releaseClaim(key: string): Promise<boolean> {
+  try {
+    await store.delete(key)
+    return true
+  } catch (error) {
+    counters.errors += 1
+    console.warn(`[cache] a claim was not released for ${key}:`, error)
+    return false
   }
 }
 

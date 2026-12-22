@@ -1,0 +1,10 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    When you click an answer that is a number, ARCHOS now takes that number.
+    It could take the option next to it.
+  - >
+    When the connection breaks off, a connected AI client can send the same call
+    again and gets the first result. A change is not proposed to you twice.

@@ -12,7 +12,8 @@ import { rolePermissions } from '@/lib/authz/org-role-permissions'
 import { lookupSubjectMembership, resolveSubjectMembership } from '@/lib/authz/project-membership'
 import { enabledFlagsForOrganization } from '@/lib/workos/feature-flags'
 import { resolvePerson } from './person'
-import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from './pinned-session'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict, stillMember } from './pinned-session'
 
 const requester = { userId: 'user_owner', email: 'owner@example.test', organizationId: 'org_1' }
 
@@ -115,5 +116,20 @@ describe('resolvePinnedRequesterSessionStrict', () => {
   it('throws when WorkOS could not be asked, so a caller does not act on "they left"', async () => {
     vi.mocked(lookupSubjectMembership).mockRejectedValueOnce(new Error('workos 503'))
     await expect(resolvePinnedRequesterSessionStrict(requester)).rejects.toThrow('workos 503')
+  })
+})
+
+describe('stillMember', () => {
+  const session = requester as AuthorizedSession
+
+  it('says no only when WorkOS said the person left', async () => {
+    expect(await stillMember(session)).toBe(true)
+    vi.mocked(lookupSubjectMembership).mockResolvedValueOnce(null)
+    expect(await stillMember(session)).toBe(false)
+  })
+
+  it('lets an open stream go on when WorkOS could not be asked', async () => {
+    vi.mocked(lookupSubjectMembership).mockRejectedValueOnce(new Error('workos 503'))
+    expect(await stillMember(session)).toBe(true)
   })
 })

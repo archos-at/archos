@@ -198,6 +198,19 @@ describe('a script as an MCP task', () => {
     expect((await get(taskId)).result).toMatchObject({ status: 'completed', result: { isError: true } })
   })
 
+  it('keeps the ending it told a client, and stops the script behind it', async () => {
+    const taskId = await startedTask()
+    const [key, value] = [...kept.entries()][0]
+    kept.set(key, JSON.stringify({ ...JSON.parse(value), aliveAt: Date.now() - 60_000 }))
+    const told = (await get(taskId)).result
+    expect(told).toMatchObject({ status: 'completed', result: { isError: true } })
+    await vi.advanceTimersByTimeAsync(2_100)
+    expect(handed.aborted).toBe(true)
+    finish(done)
+    await vi.advanceTimersByTimeAsync(10)
+    expect((await get(taskId)).result).toEqual(told)
+  })
+
   it('stays a plain call when the task cannot be stored', async () => {
     cacheDown = true
     const answer = start()

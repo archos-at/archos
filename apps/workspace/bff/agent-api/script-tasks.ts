@@ -70,7 +70,7 @@ function endedRun(run: StoredRun, result: CallToolResult, stopped: boolean): Sto
 async function keepEnd(taskId: string, run: StoredRun): Promise<void> {
   for (let attempt = 1; attempt <= KEEP_ATTEMPTS; attempt += 1) {
     try {
-      await setCachedOrRefuse(runKey(taskId), run, SCRIPT_TASK_KEPT_MS)
+      if (!(await alreadyEnded(taskId))) await setCachedOrRefuse(runKey(taskId), run, SCRIPT_TASK_KEPT_MS)
       return
     } catch (error) {
       console.error('[mcp] the end of a script task was not kept', attempt, error)
@@ -79,11 +79,20 @@ async function keepEnd(taskId: string, run: StoredRun): Promise<void> {
   }
 }
 
+const alreadyEnded = async (taskId: string): Promise<boolean> => {
+  const told = await read<StoredRun>(runKey(taskId))
+  return told !== null && told.status !== 'working'
+}
+
 async function beat(taskId: string, run: StoredRun, message: string, stop: AbortController): Promise<StoredRun> {
   const now = Date.now()
   const next = { ...run, aliveAt: now, ...(message === run.message ? {} : { message, changedAt: new Date(now).toISOString() }) }
   try {
     if (await read<boolean>(cancelKey(taskId))) stop.abort()
+    if (await alreadyEnded(taskId)) {
+      stop.abort()
+      return next
+    }
     await setCachedOrRefuse(runKey(taskId), next, SCRIPT_TASK_KEPT_MS)
   } catch (error) {
     console.warn('[mcp] a script task missed a beat', error)
@@ -152,7 +161,9 @@ export async function readScriptTask(principal: AgentPrincipal, taskId: string):
   const run = await read<StoredRun>(runKey(taskId))
   if (!run || run.owner !== ownerOf(principal)) return null
   if (run.status !== 'working' || Date.now() - run.aliveAt < LOST_AFTER_MS) return taskOf(taskId, run)
-  return taskOf(taskId, { ...run, status: 'completed', message: BROKEN_OFF, result: problemFailure(BROKEN_OFF, 503, 'UNAVAILABLE') })
+  const brokenOff: StoredRun = { ...run, status: 'completed', message: BROKEN_OFF, result: problemFailure(BROKEN_OFF, 503, 'UNAVAILABLE') }
+  await setCachedOrRefuse(runKey(taskId), brokenOff, SCRIPT_TASK_KEPT_MS)
+  return taskOf(taskId, brokenOff)
 }
 
 export async function nextOfScriptTask(

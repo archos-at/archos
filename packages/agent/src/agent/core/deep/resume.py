@@ -31,6 +31,7 @@ FOLLOW_UP = "follow_up_after_unanswered"
 class Reply:
     interaction_id: str
     text: str
+    typed: bool = False
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,7 @@ def reset_reply(token: Token[Reply | None]) -> None:
     _REPLY.reset(token)
 
 
-def clicked_label(messages: Sequence[BaseMessage], reply: str) -> str | None:
+def answered_label(messages: Sequence[BaseMessage], reply: Reply) -> str | None:
     answered = {message.tool_call_id for message in messages if isinstance(message, ToolMessage)}
     asked = next(
         (
@@ -78,9 +79,9 @@ async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[B
     reply = _REPLY.get()
     answered = next((interrupt for interrupt in pending if reply and interrupt.id == reply.interaction_id), None)
     if answered is not None and reply is not None:
-        return TurnStart(Command(resume={answered.id: resume_value(answered, reply.text)}))
+        return TurnStart(Command(resume={answered.id: resume_value(answered, reply)}))
     if not pending and reply is not None:
-        label = clicked_label(snapshot.values.get("messages") or (), reply.text) or reply.text
+        label = answered_label(snapshot.values.get("messages") or (), reply) or reply.text
         messages = [m.model_copy(update={"content": label}) if m.content == reply.text else m for m in messages]
     if not pending:
         return TurnStart({"messages": list(messages)})
@@ -108,8 +109,9 @@ def open_question(interrupt: Interrupt) -> InteractionRequestValue:
     )
 
 
-def resume_value(interrupt: Interrupt, reply: str) -> str:
-    said = reply.strip()
+def resume_value(interrupt: Interrupt, reply: Reply) -> str:
+    said = reply.text.strip()
     options = open_question(interrupt).options
-    chosen = next((option for option in options if said.casefold() in {option.id, option.label.casefold()}), None)
-    return chosen.label if chosen is not None else said
+    clicked = None if reply.typed else next((option.label for option in options if option.id == said), None)
+    named = next((option.label for option in options if option.label.casefold() == said.casefold()), None)
+    return clicked or named or said

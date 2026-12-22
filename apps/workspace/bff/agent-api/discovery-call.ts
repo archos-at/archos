@@ -32,6 +32,7 @@ import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, annotationsOf } from './operation'
 import { doorNameOf, findMergedOperation, renamedTo } from './catalog'
+import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
 import { valuesBefore } from './read-before'
@@ -290,6 +291,15 @@ function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult)
   return isRecord(details) && details.reason === NOT_AGENT_OWN
 }
 
+const fileOncePerKey = (principal: AgentPrincipal, op: AgentOperation, input: OperationInput) =>
+  oncePerKey(
+    op,
+    { ...input, ...(input.idempotencyKey === undefined ? {} : { idempotencyKey: `propose:${input.idempotencyKey}` }) },
+    principal.session,
+    false,
+    async () => ({ status: 202, ok: true, body: await proposeOperation({ principal, op, input }) }),
+  )
+
 async function proposeCall(
   ctx: McpCallContext,
   op: AgentOperation,
@@ -304,9 +314,14 @@ async function proposeCall(
   }
   try {
     const parsed = validateOperationInput(op, input)
-    const proposal = await proposeOperation({ principal: ctx.principal, op, input: parsed })
-    record(202)
-    const { proposalId, summary } = proposal
+    const filed = await fileOncePerKey(ctx.principal, op, parsed)
+    if (!filed.ok || filed.replayed) await returnProposal(budget)
+    record(filed.status)
+    if (!filed.ok) {
+      const { error, code } = filed.body as { error: string; code: string }
+      return problemFailure(error, filed.status, code)
+    }
+    const { proposalId, summary } = filed.body as Awaited<ReturnType<typeof proposeOperation>>
     const waits = `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
     return withRecords(answer, { proposal: { id: proposalId, operation: called, summary } })

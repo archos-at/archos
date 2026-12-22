@@ -85,12 +85,13 @@ def _relayable(message: InteractionResponse | CancelTurn | Steer) -> dict[str, A
 
 
 def reply_turn(message: InteractionResponse) -> tuple[UserMessage, Reply]:
+    typed = isinstance(message.answer, TextAnswer)
     text = message.answer.text if isinstance(message.answer, TextAnswer) else message.answer.option_id
     key = f"grid:reply:{message.conversation_id}:{message.turn_id}:{message.interaction_id}"
     question = UserMessage(
         conversation_id=message.conversation_id, message_id=str(uuid.uuid5(uuid.NAMESPACE_URL, key)), text=text
     )
-    return question, Reply(interaction_id=message.interaction_id, text=text)
+    return question, Reply(interaction_id=message.interaction_id, text=text, typed=typed)
 
 
 def _client_type(raw: object) -> str | None:
