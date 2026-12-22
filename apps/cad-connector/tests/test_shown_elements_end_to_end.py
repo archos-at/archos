@@ -65,7 +65,7 @@ def test_what_3d_does_not_show_is_shown_on_the_story_with_the_most_of_it(office)
 def test_marks_on_stories_the_plan_does_not_show_are_counted(office):
     zones = [*of_kind(office, 0, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
     found = office.workspace.result("show", {"groups": [{"guids": zones}]})
-    assert (found["shown"], found["alsoMarkedOnStories"]) == (2, {"0": 1})
+    assert (found["shown"], found["marked"], found["alsoMarkedOnStories"]) == (2, 3, {"0": 1})
     assert set(office.archicad.highlight.colors) == set(zones)
     found = office.workspace.result("show", {"groups": [{"guids": zones}], "mode": "select"})
     assert "alsoMarkedOnStories" not in found

@@ -97,7 +97,7 @@ class ModelSharing:
         archicad = one.instance.archicad
         kept_busy = archicad.seconds_answering
         try:
-            with standing_back_until(self.session.nobody_asks):
+            with standing_back_until(self.session.watch.nobody_asks):
                 await self._step(one)
             one.failures = 0
             one.next_at = time.monotonic() + (REST_SHARE * (archicad.seconds_answering - kept_busy) or IDLE_SECONDS)

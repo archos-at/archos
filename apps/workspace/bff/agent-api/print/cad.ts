@@ -327,10 +327,10 @@ export function cadRead(body: Row): Layout | null {
 
 const placeOf = (window: unknown): string => (window === 'plan' ? ', in the floor plan' : window === '3d' ? ', in the 3D window' : '')
 
-function markedElsewhere(stories: unknown): string[] {
+function markedElsewhere(marked: unknown, stories: unknown): string[] {
   const counts = isRecord(stories) ? Object.entries(stories) : []
   if (counts.length === 0) return []
-  return [`marked just the same, seen once the person opens that story: ${counts.map(([story, count]) => `${String(count)} on story ${story}`).join(', ')}. So all of them are marked: give the person the whole number`]
+  return [`marked in all: ${String(marked)}, which is the number to tell the person. The others are seen once they open that story: ${counts.map(([story, count]) => `${String(count)} on story ${story}`).join(', ')}`]
 }
 
 export function cadShow(body: Row): Layout | null {
@@ -341,7 +341,7 @@ export function cadShow(body: Row): Layout | null {
     rows: missing.map((id) => ({ id })),
     columns: [plainColumn('id')],
     head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}.`],
-    facts: markedElsewhere(body.alsoMarkedOnStories),
+    facts: markedElsewhere(body.marked, body.alsoMarkedOnStories),
     notes:
       body.zoomed === false
         ? ['The person does not see them there: they are on another story, hidden or cut away. Say so, and offer the other `window`.']

@@ -30,7 +30,8 @@ describe('the open model print', () => {
   })
 
   it('counts what is marked on the stories the person does not see now', () => {
-    const text = said(cadShow({ shown: 12, notFound: [], window: 'plan', zoomed: true, alsoMarkedOnStories: { 0: 9, 2: 20 } }))
+    const text = said(cadShow({ shown: 12, notFound: [], window: 'plan', zoomed: true, marked: 41, alsoMarkedOnStories: { 0: 9, 2: 20 } }))
+    expect(text).toContain('marked in all: 41')
     expect(text).toContain('9 on story 0, 20 on story 2')
   })
 

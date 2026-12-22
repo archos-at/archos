@@ -8,7 +8,7 @@ SHOW_ROUTE = "cad-show"
 SELECTION = "selected"
 CLEARED = "clear"
 
-_COUNTED = {READ_ROUTE: "total", SHOW_ROUTE: "shown"}
+_COUNTED = {READ_ROUTE: ("total",), SHOW_ROUTE: ("marked", "shown")}
 
 
 def row_words(route: str, given: Mapping[str, Any]) -> dict[str, str]:
@@ -29,5 +29,5 @@ def row_words(route: str, given: Mapping[str, Any]) -> dict[str, str]:
 
 
 def counted(route: str, structured: Mapping[str, Any]) -> int | None:
-    count = structured.get(_COUNTED.get(route, ""))
+    count = next((structured[key] for key in _COUNTED.get(route, ()) if key in structured), None)
     return count if isinstance(count, int) and not isinstance(count, bool) and count >= 0 else None

@@ -27,6 +27,7 @@ def test_a_row_names_what_the_call_is_about(route, given, words) -> None:
 def test_a_row_counts_the_elements_read_and_shown() -> None:
     assert counted("cad-read", {"total": 58, "rows": []}) == 58
     assert counted("cad-show", {"shown": 57, "notFound": []}) == 57
+    assert counted("cad-show", {"shown": 12, "marked": 41, "notFound": []}) == 41
     assert counted("cad-read", {"stories": []}) is None
     assert counted("project-list", {"total": 3}) is None
 

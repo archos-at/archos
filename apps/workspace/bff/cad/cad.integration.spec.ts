@@ -469,7 +469,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
     const [, call] = await Promise.all([
       showing.showInModel(ANNA, projectId, { ...clear, mode: 'highlight', again: answerId }),
-      machine.work(() => completed({ shown: 56, notFound: [DOOR] })),
+      machine.work(() => completed({ shown: 12, marked: 56, alsoMarkedOnStories: { 1: 44 }, notFound: [DOOR] })),
     ])
     expect(call.input).toEqual(asked)
     expect(await shown()).toEqual({ elements: 56, showing: true, plan: null })

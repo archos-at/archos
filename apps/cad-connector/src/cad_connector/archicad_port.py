@@ -25,7 +25,7 @@ WRONG_MOMENT = "4001"
 BLOCKED = "Archicad is not answering. A dialog is probably open in it: close it, then try again."
 DRAWING = "The person is drawing in Archicad right now, which refuses everything else meanwhile. Nothing was changed."
 time_left: ContextVar[Callable[[], float] | None] = ContextVar("time_left", default=None)
-own_turn: ContextVar[asyncio.Event | None] = ContextVar("own_turn", default=None)
+own_turn: ContextVar["OwnTurn | None"] = ContextVar("own_turn", default=None)
 
 
 class NoAnswer(Exception):
@@ -53,11 +53,23 @@ def waiting_for_the_person(left: Callable[[], float] | None) -> Iterator[None]:
         time_left.reset(before)
 
 
+@dataclass
+class OwnTurn:
+    nobody_asks: asyncio.Event
+    waited: float = 0.0
+
+    async def comes(self) -> None:
+        since = time.monotonic()
+        await self.nobody_asks.wait()
+        self.waited += time.monotonic() - since
+
+
 @contextmanager
-def standing_back_until(nobody_asks: asyncio.Event) -> Iterator[None]:
-    before = own_turn.set(nobody_asks)
+def standing_back_until(nobody_asks: asyncio.Event) -> Iterator[OwnTurn]:
+    turn = OwnTurn(nobody_asks)
+    before = own_turn.set(turn)
     try:
-        yield
+        yield turn
     finally:
         own_turn.reset(before)
 
@@ -127,7 +139,7 @@ class ArchicadPort:
         try:
             while True:
                 if turn is not None:
-                    await turn.wait()
+                    await turn.comes()
                 try:
                     return await self._send_once(command, params, page_token, seconds)
                 except WrongMoment as refused:

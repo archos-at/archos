@@ -15,6 +15,8 @@ import type { CadShowInput, CadShowRequest } from './show-wire'
 const SHOW_MS = 20_000
 const READ_MS = 20_000
 
+const countOf = (value: unknown): number | null => (typeof value === 'number' ? value : null)
+
 /** What the agent shows during a turn stays with its answer, which can end it or show it again. */
 export async function showInModel(
   session: AuthorizedSession,
@@ -31,7 +33,7 @@ export async function showInModel(
   const input = earlier?.input ?? { ...asked, groups: await namedElements(asked.groups, readRows) }
   const { plan: drawn, ...answer } = await askToShow(owner, model, input, signal)
   const plan = pictureOf({ plan: drawn })?.plan ?? null
-  const elements = typeof answer.shown === 'number' ? answer.shown : 0
+  const elements = countOf(answer.marked) ?? countOf(answer.shown) ?? 0
   const answerId = again ?? actingTurn()?.answerMessageId
   const kept = answerId && input.mode !== 'clear' && elements > 0
   await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan } : null, new Date())

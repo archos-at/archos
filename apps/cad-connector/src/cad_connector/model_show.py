@@ -47,7 +47,7 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
     elsewhere = _marked_elsewhere(seen, stories) if wanted.mode == "highlight" else {}
     return (
         {"shown": shown, "notFound": missing, **seen.as_result()}
-        | ({"alsoMarkedOnStories": elsewhere} if elsewhere else {})
+        | ({"marked": shown + sum(elsewhere.values()), "alsoMarkedOnStories": elsewhere} if elsewhere else {})
         | ({"plan": plan} if plan else {})
     )
 

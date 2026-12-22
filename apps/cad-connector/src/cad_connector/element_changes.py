@@ -1,8 +1,9 @@
+import asyncio
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from cad_connector.archicad_port import ArchicadPort, canonical
+from cad_connector.archicad_port import ArchicadPort, canonical, standing_back_until
 from cad_connector.instances import Instance
 from cad_connector.wire import CallFailed
 
@@ -26,21 +27,23 @@ class ElementChanges:
     revision: int | None = None
     restless: Mapping[str, str] = field(default_factory=dict)
 
-    async def look(self, instance: Instance) -> bool:
+    async def look(self, instance: Instance, nobody_asks: asyncio.Event) -> bool:
         started = time.monotonic()
         written = instance.revision != self.revision
         if self.next_at is not None and started < self.next_at and not written:
             return False
         known = instance.revision_known
-        try:
-            moved = await self._moved(instance)
-        except CallFailed as error:
-            if error.code != "archicad":
-                raise
-            self.state_id, instance.revision_known, moved = None, False, known
-        finally:
-            self.revision = instance.revision if instance.archicad.unchanging.is_set() else None
-            self.next_at = time.monotonic() + max(REVISION_SECONDS, IDLE_SHARE * (time.monotonic() - started))
+        with standing_back_until(nobody_asks) as turn:
+            try:
+                moved = await self._moved(instance)
+            except CallFailed as error:
+                if error.code != "archicad":
+                    raise
+                self.state_id, instance.revision_known, moved = None, False, known
+            finally:
+                self.revision = instance.revision if instance.archicad.unchanging.is_set() else None
+                looked = time.monotonic() - started - turn.waited
+                self.next_at = time.monotonic() + max(REVISION_SECONDS, IDLE_SHARE * looked)
         return moved
 
     async def _moved(self, instance: Instance) -> bool:

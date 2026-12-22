@@ -27,8 +27,12 @@ class ModelWatch:
     news: asyncio.Event = field(default_factory=asyncio.Event)
     look_again: asyncio.Event = field(default_factory=asyncio.Event)
     first_look: asyncio.Event = field(default_factory=asyncio.Event)
+    nobody_asks: asyncio.Event = field(default_factory=asyncio.Event)
     watchers: dict[str, asyncio.Task] = field(default_factory=dict)
     reported: tuple[list[Problem], list[Waiting | None]] = ([], [])
+
+    def __post_init__(self) -> None:
+        self.nobody_asks.set()
 
     async def run(self) -> None:
         problems = asyncio.create_task(self._watch_problems())
@@ -100,7 +104,7 @@ class ModelWatch:
                 await instance.archicad.unchanging.wait()
                 await self._look_at_selection(instance)
                 await instance.archicad.unchanging.wait()
-                if await changes.look(instance):
+                if await changes.look(instance, self.nobody_asks):
                     self.news.set()
                 if instance.catalogue_cache is None:
                     await instance.catalogue()
