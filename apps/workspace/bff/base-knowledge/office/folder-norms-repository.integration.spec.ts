@@ -4,8 +4,7 @@
  * The files of an office shelf folder the folder's norm notice reads, and the „Im Ordner lassen“ rows
  * (migration 0256), against a REAL Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/office/folder-norms-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/office/folder-norms-repository.integration.spec.ts
  *
  * What the SQL must hold: a file in an ordinary folder is read, one in the
  * standards tree, at the top level, already recorded or kept is not; a kept row

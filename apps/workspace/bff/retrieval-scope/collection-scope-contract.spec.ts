@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
 import { encodeCollectionScopeHeader } from './collection-scope-request'
 import type { ScopedCollection } from './collection-scope'
 
@@ -27,18 +28,14 @@ const contract = JSON.parse(readFileSync(FIXTURE, 'utf-8')) as {
 }
 
 describe('X-Collection-Scope — the shape the agent decodes', () => {
-  const emitted = contract.cases.filter((entry) => entry.emittedByBff)
-
-  test.each(emitted)('the BFF still encodes "$name" byte-for-byte', (scopeCase) => {
-    const encoded = encodeCollectionScopeHeader(scopeCase.entries as ScopedCollection[])
-
-    expect(encoded).toBe(scopeCase.header)
-  })
-
-  test.each(contract.cases)('"$name" round-trips back to its entries', (scopeCase) => {
-    const decoded: unknown = JSON.parse(Buffer.from(scopeCase.header, 'base64url').toString('utf-8'))
-
-    expect(decoded).toEqual(scopeCase.entries)
+  test('the encoded copies are what the entries encode to: edit the entries, never a header', () => {
+    const cases = contract.cases.map((scopeCase) => ({
+      ...scopeCase,
+      header: scopeCase.emittedByBff
+        ? encodeCollectionScopeHeader(scopeCase.entries as ScopedCollection[])
+        : Buffer.from(JSON.stringify(scopeCase.entries), 'utf-8').toString('base64url'),
+    }))
+    expectGenerated(FIXTURE, `${JSON.stringify({ ...contract, cases }, null, 2)}\n`)
   })
 
   test('an unattributable collection omits the shelf rather than defaulting it', () => {

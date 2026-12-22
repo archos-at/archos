@@ -16,7 +16,7 @@ const Checkbox = React.forwardRef<
     ref={ref}
     data-slot="checkbox"
     className={cn(
-      'peer border-(--ds-line-strong) dark:bg-input-background data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:border-primary size-4 shrink-0 rounded-inline border outline-none disabled:cursor-not-allowed disabled:opacity-50 touch-target',
+      'peer border-(--ds-line-strong) dark:bg-input-background data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:border-primary size-4 shrink-0 rounded-inline border disabled:cursor-not-allowed disabled:opacity-50 touch-target',
       PRESSABLE_SMALL,
       'dark:data-[state=checked]:bg-primary dark:data-[state=checked]:text-primary-foreground',
       'data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground data-[state=indeterminate]:border-primary',

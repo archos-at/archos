@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { unzipSync, zipSync } from 'fflate'
+import { packedByAMac } from '@/test-utils/zip-raw-names'
 import {
   MAX_SKILL_FILE_BYTES,
   SKILL_MD,
@@ -263,6 +264,11 @@ describe('zip import and export', () => {
     const back = folderFromZip(zip)
     expect(back.name).toBe(NAME)
     expect(back.files.map(({ path }) => path).sort()).toEqual([SKILL_MD, 'assets/a.txt'])
+  })
+
+  it('keeps the umlauts of a file name a Mac packed', () => {
+    const zip = packedByAMac({ [`${NAME}/${SKILL_MD}`]: skillMd(), [`${NAME}/assets/Übersicht Straße.txt`]: 'a' })
+    expect(folderFromZip(zip).files.map(({ path }) => path).sort()).toEqual([SKILL_MD, 'assets/Übersicht Straße.txt'])
   })
 
   it('refuses two top-level folders, and an unreadable zip', () => {

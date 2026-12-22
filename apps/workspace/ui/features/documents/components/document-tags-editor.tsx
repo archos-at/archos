@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -50,7 +51,7 @@ export function DocumentTagsEditor({
       setTags(next)
       setIsSaving(true)
       try {
-        const res = await fetch(`/api/documents/${fileId}/tags`, {
+        const res = await changeDocuments(`/api/documents/${fileId}/tags`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tags: next }),
@@ -121,7 +122,7 @@ export function DocumentTagsEditor({
                 onClick={() => removeTag(tag)}
                 disabled={isSaving}
                 aria-label={t('preview.removeTag', { tag: labelOf(tag) })}
-                className="duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
+                className="duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target -mr-0.5 rounded-control p-0.5 transition-colors ease-out focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
               >
                 <X className="size-3" aria-hidden />
               </button>
@@ -185,7 +186,7 @@ export function DocumentTagsEditor({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => addTag(tag)}
               disabled={isSaving}
-              className="border-border text-muted-foreground duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:px-3.5 inline-flex items-center rounded-control border bg-transparent px-2 py-0.5 text-xs font-medium transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
+              className="border-border text-muted-foreground duration-snap hover:bg-hover hover:text-foreground focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:px-3.5 inline-flex items-center rounded-control border bg-transparent px-2 py-0.5 text-xs font-medium transition-colors ease-out focus-visible:ring-2 disabled:opacity-50 motion-reduce:transition-none"
             >
               {labelOf(tag)}
             </button>

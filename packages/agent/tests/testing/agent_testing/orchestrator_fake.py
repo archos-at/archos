@@ -71,6 +71,18 @@ class FakeWorkflow:
     def name(self) -> str:
         return self.options["name"]
 
+    @property
+    def tasks(self) -> list[FakeStep]:
+        return [step for step in self.steps if not step.on_failure]
+
+    @property
+    def concurrency_arr(self) -> list[Any]:
+        declared = self.options.get("concurrency") or []
+        return list(declared) if isinstance(declared, (list, tuple)) else [declared]
+
+    def HasField(self, name: str) -> bool:
+        return name == "on_failure_task" and any(step.on_failure for step in self.steps)
+
     def to_proto(self) -> FakeWorkflow:
         return self
 
@@ -189,4 +201,5 @@ def install_for(monkeypatch) -> FakeHatchet:
     monkeypatch.setenv("JOB_PAYLOAD_KEK", base64.b64encode(b"k" * 32).decode())
     fake = FakeHatchet()
     monkeypatch.setattr(orchestrator_client, "_client", fake)
+    monkeypatch.setattr(orchestrator_client, "_worker_name", None)
     return fake

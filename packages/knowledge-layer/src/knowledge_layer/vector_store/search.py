@@ -21,7 +21,7 @@ from .schema import physical_for_scope
 from .scope import ScopeRead
 from .scope import scope_filter
 from .store import QdrantStore
-from .store import bm25
+from .store import bm25_query
 
 RRF_K = 60
 
@@ -63,6 +63,7 @@ class Hit:
     fused: float
     cosine: float
     lexical: bool = False
+    point_id: Any = None
 
 
 def phrase(term: str) -> models.FieldCondition:
@@ -128,7 +129,7 @@ def _prefetches(
     if lexical_text.strip():
         prefetch.append(
             models.Prefetch(
-                query=bm25(lexical_text, length), using=LEXICAL, limit=candidates, filter=query_filter, params=idf
+                query=bm25_query(lexical_text, length), using=LEXICAL, limit=candidates, filter=query_filter, params=idf
             )
         )
     for term in exact_terms:
@@ -153,16 +154,16 @@ def _cosines(
 ) -> dict[str, float]:
     if not ids:
         return {}
-    result = store.client.query_points(
+    points = store.query(
         alias,
-        query=list(vector),
+        list(vector),
         using=DENSE,
         query_filter=read.filter(None, models.HasIdCondition(has_id=list(ids))),
         search_params=models.SearchParams(exact=True),
         limit=len(ids),
         with_payload=False,
     )
-    return {str(point.id): float(point.score) for point in result.points}
+    return {str(point.id): float(point.score) for point in points}
 
 
 def _hit(point: Any, cosines: dict[str, float]) -> Hit:
@@ -173,6 +174,7 @@ def _hit(point: Any, cosines: dict[str, float]) -> Hit:
         payload=payload,
         fused=float(point.score),
         cosine=cosines.get(str(point.id), 0.0),
+        point_id=point.id,
     )
 
 
@@ -192,31 +194,46 @@ def hybrid_search(
     if opened is None or limit <= 0:
         return []
     read, alias = opened
-    query_filter = read.filter(filters)
-    formula = ranking_formula(None, _binding_editions())
-    prefetch = [
-        boosted(channel, formula)
-        for channel in _prefetches(
-            scopes,
-            query_filter,
-            vector,
-            lexical_text,
-            exact_terms,
-            candidates or limit,
-            RANKING,
-            store.bm25_length(scopes[0]),
-        )
-    ]
-    result = store.client.query_points(
+    hits = _fused(
+        store,
         alias,
-        prefetch=prefetch,
-        query=_fusion(RANKING, len(prefetch)),
+        read,
+        read.filter(filters),
+        ranking_formula(None, _binding_editions()),
+        vector,
+        lexical_text,
+        exact_terms,
+        candidates=candidates or limit,
         limit=limit + _tie_slack(limit) if RANKING.cosine_tie_break else limit,
-        with_payload=True,
     )
-    cosines = _cosines(store, alias, read, vector, [point.id for point in result.points])
-    hits = [_hit(point, cosines) for point in result.points]
-    return _cosine_ordered_ties(hits)[:limit] if RANKING.cosine_tie_break else hits
+    return hits[:limit]
+
+
+def _fused(
+    store: QdrantStore,
+    alias: str,
+    read: ScopeRead,
+    query_filter: models.Filter,
+    formula: models.FormulaQuery | None,
+    vector: Sequence[float],
+    lexical_text: str,
+    exact_terms: Sequence[str],
+    *,
+    candidates: int,
+    limit: int,
+) -> list[Hit]:
+    scopes = read.scopes
+    length = store.bm25_length(scopes[0])
+    channels = _prefetches(scopes, query_filter, vector, lexical_text, exact_terms, candidates, RANKING, length)
+    points = store.query(
+        alias,
+        _fusion(RANKING, len(channels)),
+        prefetch=[boosted(channel, formula) for channel in channels],
+        limit=limit,
+    )
+    cosines = _cosines(store, alias, read, vector, [point.id for point in points])
+    hits = [_hit(point, cosines) for point in points]
+    return _cosine_ordered_ties(hits) if RANKING.cosine_tie_break else hits
 
 
 def _binding_editions() -> frozenset[str]:
@@ -257,35 +274,24 @@ def grouped_search(
         return []
     read, alias = opened
     query_filter = read.filter(filters)
-    formula = ranking_formula(boost, _binding_editions())
-    prefetch = [
-        boosted(channel, formula)
-        for channel in _prefetches(
-            scopes, query_filter, vector, lexical_text, exact_terms, candidates, RANKING, store.bm25_length(scopes[0])
-        )
-    ]
-    result = store.client.query_points(
+    hits = _fused(
+        store,
         alias,
-        prefetch=prefetch,
-        query=_fusion(RANKING, len(prefetch)),
+        read,
+        query_filter,
+        ranking_formula(boost, _binding_editions()),
+        vector,
+        lexical_text,
+        exact_terms,
+        candidates=candidates,
         limit=max(candidates, groups * group_size),
-        with_payload=True,
     )
-    points = list(result.points)
-    cosines: dict[str, float] | None = None
-    if RANKING.cosine_tie_break:
-        cosines = _cosines(store, alias, read, vector, [point.id for point in points])
-        points.sort(key=lambda point: _tie_order(_hit(point, cosines)))
-    collected = _group_in_order(points, group_by, groups, group_size)
-    kept = [point.id for group in collected.values() for point in group]
-    if cosines is None:
-        cosines = _cosines(store, alias, read, vector, kept)
+    collected = _group_in_order(hits, group_by, groups, group_size)
+    kept = [hit.point_id for group in collected.values() for hit in group]
     lexical = _lexical_ids(store, alias, scopes, query_filter, vector, lexical_text, exact_terms, kept)
-    return [(key, _stated(group, cosines, lexical)) for key, group in collected.items()]
-
-
-def _stated(points: Sequence[Any], cosines: dict[str, float], lexical: set[str]) -> list[Hit]:
-    return [replace(_hit(point, cosines), lexical=str(point.id) in lexical) for point in points]
+    return [
+        (key, [replace(hit, lexical=str(hit.point_id) in lexical) for hit in group]) for key, group in collected.items()
+    ]
 
 
 def _lexical_ids(
@@ -304,20 +310,20 @@ def _lexical_ids(
     channels = _prefetches(
         scopes, among, vector, lexical_text, exact_terms, len(ids), RANKING, store.bm25_length(scopes[0])
     )[1:]
-    result = store.client.query_points(
+    points = store.query(
         alias,
+        models.RrfQuery(rrf=models.Rrf(k=RANKING.rrf_k)),
         prefetch=channels,
-        query=models.RrfQuery(rrf=models.Rrf(k=RANKING.rrf_k)),
         limit=len(ids),
         with_payload=False,
     )
-    return {str(point.id) for point in result.points}
+    return {str(point.id) for point in points}
 
 
-def _group_in_order(points: Sequence[Any], group_by: str, groups: int, group_size: int) -> dict[str, list[Any]]:
-    collected: dict[str, list[Any]] = {}
-    for point in points:
-        key = (point.payload or {}).get(group_by)
+def _group_in_order(hits: Sequence[Hit], group_by: str, groups: int, group_size: int) -> dict[str, list[Hit]]:
+    collected: dict[str, list[Hit]] = {}
+    for hit in hits:
+        key = hit.payload.get(group_by)
         if key is None:
             continue
         key = str(key)
@@ -326,5 +332,5 @@ def _group_in_order(points: Sequence[Any], group_by: str, groups: int, group_siz
                 continue
             collected[key] = []
         if len(collected[key]) < group_size:
-            collected[key].append(point)
+            collected[key].append(hit)
     return collected

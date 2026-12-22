@@ -58,6 +58,7 @@ SPAN = re.compile(r"`([^`\n]+)`")
 PATH_SHAPE = re.compile(r"^[A-Za-z0-9._\-/\[\]]+$")
 PAGE_NAME = re.compile(r"(?<![\w./-])[a-z][\w-]*\.md\b")
 SUFFIXES = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".sql", ".yml", ".yaml", ".sh", "/")
+WORKAROUNDS = re.compile(r"^#+ .*\bgotchas?\b", re.IGNORECASE | re.MULTILINE)
 TASK = re.compile(r"\btask ([a-z0-9][\w.-]*(?::[\w.-]+)+)")
 ADR = re.compile(r"\bADR-(\d{4})\b")
 ROW = re.compile(r"^\| (\d{4}) \|", re.MULTILINE)
@@ -104,6 +105,12 @@ def check_guide_loads(path: str, files: set[str]) -> list[str]:
     if bridge in files and "@AGENTS.md" in Path(bridge).read_text(encoding="utf-8").splitlines():
         return []
     return [f"{path}: Claude Code reads only CLAUDE.md. Commit {bridge} with the line '@AGENTS.md'."]
+
+
+def check_workarounds(path: str, text: str) -> list[str]:
+    if not WORKAROUNDS.search(text):
+        return []
+    return [f"{path}: a list of gotchas. Fix each cause, or make it a check that names the fix; then drop the heading."]
 
 
 def check_links(path: str, text: str, paths: set[str]) -> list[str]:
@@ -225,6 +232,7 @@ def main() -> int:
     for path in pages(files):
         text = Path(path).read_text(encoding="utf-8")
         errors += check_budget(path, len(text.encode())) + check_links(path, text, paths)
+        errors += check_workarounds(path, text)
         if path != DECISIONS and not DATED.search(path):
             errors += check_paths(path, text, known) + check_tasks(path, text, tasks)
         if PurePosixPath(path).name == "AGENTS.md":

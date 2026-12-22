@@ -30,7 +30,7 @@ class JWTValidator(TokenValidator):
 
         self._jwks_uri: str | None = jwks_uri
         self._cached_keys: list[tuple[str | None, Any]] | None = None
-        self._jwks_keys_fetched_at: float = 0.0
+        self._jwks_keys_fetched_at: float | None = None
         self._jwks_lock = threading.Lock()
 
     def can_handle(self, token: str) -> bool:
@@ -90,7 +90,8 @@ class JWTValidator(TokenValidator):
 
         with self._jwks_lock:
             now = time.monotonic()
-            if self._cached_keys is None or (now - self._jwks_keys_fetched_at) > self._jwks_cache_ttl:
+            fetched_at = self._jwks_keys_fetched_at
+            if self._cached_keys is None or fetched_at is None or now - fetched_at > self._jwks_cache_ttl:
                 if self._jwks_uri is None:
                     config = self._fetch_oidc_config()
                     self._jwks_uri = config["jwks_uri"]

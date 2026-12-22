@@ -17,7 +17,7 @@ import { useShellOverlays } from './shell-overlays'
 import { ShellSearchButton } from './shell-search-button'
 
 export const PHONE_FLOAT_BUTTON = cn(
-  'bg-sheet text-foreground shadow-press active:bg-pressed relative flex size-11 shrink-0 items-center justify-center rounded-full outline-none',
+  'bg-sheet text-foreground shadow-press active:bg-pressed relative flex size-11 shrink-0 items-center justify-center rounded-full',
   PRESSABLE,
   FOCUS_RING
 )

@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0205. ORDER: roll the frontend back first; the newer build reads and
 -- writes these tables and columns.
 --

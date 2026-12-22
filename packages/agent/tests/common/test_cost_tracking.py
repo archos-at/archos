@@ -286,9 +286,6 @@ class TestTrackLlmCosts:
         with patch("agent.common.cost_tracking._post_usage_events") as post:
             with track_llm_costs(identity={"organization_id": "org_1"}, budget=BudgetSnapshot()) as tracker:
                 tracker.on_llm_end(_openrouter_result())
-            from agent.common.cost_tracking import _flush_executor
-
-            _flush_executor.submit(lambda: None).result()
         assert post.call_count == 1
 
     def test_configure_hook_attaches_handler_to_langchain_config(self):

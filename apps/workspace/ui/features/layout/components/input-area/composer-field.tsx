@@ -130,7 +130,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
                   type="button"
                   onClick={controller.clearError}
                   aria-label={controller.t('dismissError')}
-                  className="focus-visible:ring-ring/60 duration-quick inline-flex shrink-0 items-center justify-center rounded-md p-1 opacity-70 transition-opacity ease-out hover:opacity-100 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:-m-2.5 pointer-coarse:size-11"
+                  className="focus-visible:ring-ring/60 duration-quick inline-flex shrink-0 items-center justify-center rounded-md p-1 opacity-70 transition-opacity ease-out hover:opacity-100 focus-visible:ring-2 pointer-coarse:-m-2.5 pointer-coarse:size-11"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
@@ -165,7 +165,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
               type="button"
               onClick={() => controller.setComposerNote(null)}
               aria-label={controller.tCapture('dictation.dismiss')}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 pointer-coarse:size-11"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>

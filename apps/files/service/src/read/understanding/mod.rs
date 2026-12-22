@@ -571,7 +571,7 @@ fn by_rule(page: &Page) -> PageRead {
 
 #[cfg(test)]
 pub(crate) const RAISE_THE_VERSION: &str = "what this step asks, or how its answer is judged, changed: when the answers it stored are out of date, \
-raise the step's VERSION so that reading a document again asks them again (gotchas.md, „Erneut lesen“), then pin the version and digest shown here";
+raise the step's VERSION so that reading a document again asks them again, then pin the version and digest shown here";
 
 #[cfg(test)]
 pub(crate) fn pinned(version: u32, decided_by: &[&str]) -> (u32, String) {

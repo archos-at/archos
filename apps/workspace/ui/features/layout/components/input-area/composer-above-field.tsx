@@ -97,7 +97,7 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         <button data-attr="chat-manage-files-open"
           type="button"
           onClick={() => controller.setManageFilesOpen(true)}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none @sm:hidden"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 @sm:hidden"
         >
           {controller.t('inputArea.manageFilesMobile', { count: controller.attachedFilesCount })}
         </button>

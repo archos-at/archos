@@ -10,7 +10,7 @@ import { AuthorityTag } from '../AuthorityTag'
 
 const chipButtonClasses = cn(
   'inline-flex h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 truncate whitespace-nowrap pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:whitespace-normal pointer-coarse:py-1.5 pointer-coarse:text-left',
-  'rounded-control border px-2.5 text-xs font-medium outline-none',
+  'rounded-control border px-2.5 text-xs font-medium',
   '[&>svg]:size-3 [&>svg]:shrink-0 hover:brightness-95 dark:hover:brightness-125 aria-busy:cursor-progress',
   PRESSABLE,
   FOCUS_RING
@@ -21,7 +21,7 @@ export type CitationVariant = 'chip' | 'card'
 export type CitationDetail = 'full' | 'name-only'
 
 const cardButtonClasses = cn(
-  'flex w-full cursor-pointer gap-3 rounded-surface border bg-card p-3 text-left outline-none hover:bg-sheet-hover',
+  'flex w-full cursor-pointer gap-3 rounded-surface border bg-card p-3 text-left hover:bg-sheet-hover',
   'aria-busy:cursor-progress',
   PRESSABLE,
   FOCUS_RING

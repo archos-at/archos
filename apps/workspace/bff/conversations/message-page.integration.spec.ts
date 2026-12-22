@@ -4,8 +4,7 @@
  * The message page's bounds against a REAL Postgres, through the restricted
  * runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/conversations/message-page.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/conversations/message-page.integration.spec.ts
  *
  * What it proves: `until` ends the page before the turn a reader who joined
  * later may not see, in the order the server received the messages, so a

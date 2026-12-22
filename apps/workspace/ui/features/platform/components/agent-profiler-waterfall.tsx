@@ -151,7 +151,7 @@ function SpanFailure({ text }: { text: string }): JSX.Element {
       onClick={() => setOpen((value) => !value)}
       className={cn(
         'text-error col-span-full text-left break-words sm:order-[10000]',
-        'pointer-coarse:py-3.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+        'pointer-coarse:py-3.5 rounded-sm focus-visible:ring-2 focus-visible:ring-ring/60',
         !open && 'line-clamp-2'
       )}
       data-testid="span-failure"

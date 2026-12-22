@@ -1,0 +1,17 @@
+{
+  "_note": "The type check reads the route types `next typegen` just wrote, never `.next/dev/types`, which a running or stopped `next dev` leaves half written or stale.",
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    "app/.well-known/**/*.ts",
+    ".next/types/**/*.ts",
+    "purger/**/*.js",
+    "workers/**/*.js"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next/dev"
+  ]
+}

@@ -81,7 +81,7 @@ export function EntryTable({
             <TableCell className="w-full max-w-0">
               <button
                 type="button"
-                className="focus-visible:ring-ring rounded-control block w-full min-w-0 text-left focus-visible:ring-2 focus-visible:outline-none"
+                className="focus-visible:ring-ring rounded-control block w-full min-w-0 text-left focus-visible:ring-2"
                 onClick={(event) => {
                   event.stopPropagation()
                   onOpen(entry)

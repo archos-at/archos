@@ -34,7 +34,9 @@ const render = (condition: unknown) => new PgDialect().sqlToQuery(condition as S
 const occurrences = (text: string, needle: string) => text.split(needle).length - 1
 
 describe('findStoredFilesByCollectionAndFilename', () => {
-  beforeEach(() => whereArg.mockReset())
+  beforeEach(() => {
+    whereArg.mockReset()
+  })
 
   it('never makes authorship an access rule: an agent-authored file the person may open is read like an upload (#2556)', async () => {
     await findStoredFilesByCollectionAndFilename('proj_abc', 'brandschutz-2026-08-20.pdf')
@@ -85,7 +87,9 @@ describe('findStoredFilesByCollectionAndFilename', () => {
 })
 
 describe('findReadableStoredFileById', () => {
-  beforeEach(() => whereArg.mockReset())
+  beforeEach(() => {
+    whereArg.mockReset()
+  })
 
   it('addresses the row by id inside its collection, as a screened, live document outside the bin, whoever wrote it', async () => {
     await findReadableStoredFileById('4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', 'proj_abc', 'org-1')
@@ -103,7 +107,9 @@ describe('findReadableStoredFileById', () => {
 })
 
 describe('listDocumentIdsInCollection', () => {
-  beforeEach(() => whereArg.mockReset())
+  beforeEach(() => {
+    whereArg.mockReset()
+  })
 
   it('lists the rows that can own chunks: what a person uploaded and what the indexed agent producers filed', async () => {
     await listDocumentIdsInCollection('proj_abc')

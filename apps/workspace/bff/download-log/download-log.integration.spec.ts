@@ -4,8 +4,7 @@
  * The download log against a REAL Postgres with every migration applied, as the
  * restricted runtime role (migration 0114, ADR-0088):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/download-log/download-log.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/download-log/download-log.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *

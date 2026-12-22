@@ -364,7 +364,7 @@ export const PlatformLessons: FC = () => {
                     }}
                     tabIndex={-1}
                     aria-busy={busy || undefined}
-                    className="focus-visible:ring-ring flex flex-col gap-2.5 rounded-sm py-4 outline-none focus-visible:ring-2"
+                    className="focus-visible:ring-ring flex flex-col gap-2.5 rounded-sm py-4 focus-visible:ring-2"
                     data-testid={`lesson-${lesson.id}`}
                   >
                     <p className="text-sm leading-relaxed">{lesson.content}</p>

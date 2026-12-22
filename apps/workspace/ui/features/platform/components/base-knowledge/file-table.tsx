@@ -143,7 +143,7 @@ export function KnowledgeFileTable({
                   <TableCell className="w-full max-w-0 sm:w-auto sm:max-w-[22rem]">
                     <button
                       type="button"
-                      className="pointer-coarse:min-h-11 focus-visible:ring-ring/60 block w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2"
+                      className="pointer-coarse:min-h-11 focus-visible:ring-ring/60 block w-full rounded-sm text-left focus-visible:ring-2"
                       aria-label={t('knowledgeAdmin.openDetail', { name: file.fileName })}
                       onClick={(event) => {
                         event.stopPropagation()

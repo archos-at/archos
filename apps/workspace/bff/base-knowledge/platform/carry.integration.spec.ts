@@ -5,7 +5,7 @@
  * migrated schema as `scripts/rls-test-db.sh` makes it (the deployment the releases are carried to):
  *
  *   TEST_CARRY_DATABASE_URL=postgres://app_rw@host:port/<the copy> \
- *     npx vitest run bff/base-knowledge/platform/carry.integration.spec.ts
+ *     bun run test:specs ./bff/base-knowledge/platform/carry.integration.spec.ts
  *
  * Two bundles as a source deployment exports them, the synthetic union XB and country XA (whose territory lies
  * in XB, and whose edition has one text): a bundle whose digest is not the manifest's is refused before anything

@@ -5,8 +5,7 @@
  * them now (`memory-evidence.ts`), against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/memory-evidence.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/memory-evidence.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  * a decision drafted while its files were open keeps citing one only while

@@ -5,6 +5,7 @@ import threading
 import time
 from datetime import UTC
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from agent.common import norm_registry
@@ -239,24 +240,15 @@ class NormRegistryStore:
 
     def seed_from_yaml_if_empty(self, country: str = DEFAULT_COUNTRY) -> bool:
         existing, _ = self.get(country)
-        if existing is not None:
-            return False
-
-        import yaml
-
         seed_file = next(
             (path for path in norm_registry.registry_yaml_files() if path.parent.name == country),
             None,
         )
-        if seed_file is None:
-            logger.warning("No YAML seed for country '%s' — norm store left empty", country)
+        norms_file = _read_seed(seed_file, country)
+        if norms_file is None:
             return False
-
-        try:
-            data = yaml.safe_load(seed_file.read_text(encoding="utf-8"))
-            norms_file = NormsFile.model_validate(data)
-        except Exception as e:
-            logger.warning("Failed to parse norm seed %s (%s) — norm store left empty", seed_file, e)
+        if existing is not None:
+            _warn_of_unused_entries(existing, norms_file, seed_file)
             return False
 
         new_version = self.put(norms_file, country=country, expected_version=None)
@@ -279,6 +271,31 @@ class NormRegistryStore:
                     pass
             cls._sync_engine_cache.clear()
             cls._tables_initialized.clear()
+
+
+def _read_seed(seed_file: Path | None, country: str) -> NormsFile | None:
+    import yaml
+
+    if seed_file is None:
+        logger.warning("No YAML seed for country '%s'", country)
+        return None
+    try:
+        return NormsFile.model_validate(yaml.safe_load(seed_file.read_text(encoding="utf-8")))
+    except Exception as e:
+        logger.warning("Failed to parse norm seed %s (%s)", seed_file, e)
+        return None
+
+
+def _warn_of_unused_entries(stored: NormsFile, seed: NormsFile, seed_file: Path) -> None:
+    held = {entry.id for entry in stored.entries}
+    unused = [entry.id for entry in seed.entries if entry.id not in held]
+    if unused:
+        logger.warning(
+            "%s lists norms the store does not hold, and the store is what is read: %s. Add them through "
+            "/api/platform/norms, or delete the norm_registry row of a database you created to seed it again",
+            seed_file,
+            ", ".join(unused),
+        )
 
 
 _norm_store: NormRegistryStore | None = None

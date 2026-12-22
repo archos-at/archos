@@ -296,7 +296,7 @@ export const FileSourceCard: FC<FileSourceCardProps> = ({
             type="button"
             onClick={() => onOpen?.(id)}
             aria-label={t('fileSourceCard.open', { title })}
-            className="focus-visible:ring-ring/50 -m-1 flex min-w-0 flex-1 items-center gap-3 rounded-control p-1 text-left focus-visible:outline-none focus-visible:ring-2"
+            className="focus-visible:ring-ring/50 -m-1 flex min-w-0 flex-1 items-center gap-3 rounded-control p-1 text-left focus-visible:ring-2"
           >
             {rowBody}
           </button>

@@ -2,6 +2,7 @@ import 'server-only'
 import { and, eq, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboundMailAddresses, inboundMailDecisions, inboundMailParts, inboundMails, type InboundMailDecisionRow } from '@/lib/db/schema/inbound-mail'
+import { atInstant } from '@/lib/db/predicates'
 import type {
   InboundMailCapNotice,
   InboundMailContentFinding,
@@ -328,8 +329,7 @@ export async function recordReread(mail: UnreadText, text: RereadText): Promise<
 
 class TextNoLongerWaiting extends Error {}
 
-const faultSeen = (mail: UnreadText) =>
-  sql`date_trunc('milliseconds', ${inboundMails.readerFaultAt}) = ${mail.readerFaultAt.toISOString()}::timestamptz`
+const faultSeen = (mail: UnreadText) => atInstant(inboundMails.readerFaultAt, mail.readerFaultAt)
 
 export async function leaseReread(mail: UnreadText, leasedAt: Date): Promise<UnreadText | null> {
   const rows = await getDb()

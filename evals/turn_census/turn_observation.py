@@ -103,6 +103,13 @@ def last_envelope(research: list[dict]) -> tuple[dict | None, int | None]:
     return found, at
 
 
+def provider_refusal(log_text: str, answer: str) -> str:
+    from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
+
+    codes = re.findall(r"Error code: [45]\d\d", _ANSI.sub("", log_text))
+    return f"the model provider refused the turn ({codes[-1]})" if codes and GENERIC_ERROR_MESSAGE in answer else ""
+
+
 def _no_answer(log_text: str) -> str:
     return "timed out" if timed_out(log_text) else "no Workflow Result in the log"
 
@@ -168,7 +175,9 @@ def observe(
         run.kind = run.kind or "handoff"
     run.checks = check(question, run, envelope)
     _fixture_checks(run, question, record, requests, door_offset, look_on)
-    if "escalated" not in run.signals and not run.answer:
+    if refused := provider_refusal(log_text, run.answer):
+        run.error = refused
+    elif "escalated" not in run.signals and not run.answer:
         run.error = _no_answer(log_text)
     return run
 

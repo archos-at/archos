@@ -121,6 +121,7 @@ pub(crate) struct Ask<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(Deserialize))]
 pub(crate) struct Decided(Map<String, Value>);
 
 impl Decided {
