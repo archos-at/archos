@@ -18,10 +18,10 @@ export function LeftOutList({ leftOut }: { leftOut: readonly CadLeftOut[] }): JS
     <div className="flex flex-col items-start gap-1 text-sm" data-testid="cad-left-out">
       <p className="text-meta text-muted-foreground">{t('change.leftOut')}</p>
       <ul className="flex flex-col gap-1">
-        {(whole ? leftOut : leftOut.slice(0, NAMED)).map(({ what, why }, index) => (
+        {(whole ? leftOut : leftOut.slice(0, NAMED)).map(({ what, why, unlike }, index) => (
           <li key={index} className="text-pretty [overflow-wrap:anywhere]">
             <span className="font-medium">{what}</span>
-            <span className="text-muted-foreground">: {why}</span>
+            <span className="text-muted-foreground">: {why ?? t(`change.unlike.${unlike ?? 'no_composite'}`)}</span>
           </li>
         ))}
       </ul>

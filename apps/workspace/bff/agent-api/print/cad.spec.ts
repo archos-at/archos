@@ -118,6 +118,17 @@ describe('the change print', () => {
     expect(text).toContain('"Liftwand W-09" | hat keinen mehrschichtigen Aufbau')
   })
 
+  it('gives the reason for walls unlike the others, and says when typed values replace a formula', () => {
+    const numbered = { guid: GUID, type: 'Door', elementId: 'T-01', story: 2, action: 'set', field: 'Doors/Number', before: '7', after: 'T2.01' }
+    const change = { id: GUID, title: 'Türnummern', cadProjectName: 'Haus', leftOut: [{ guid: GUID, what: 'W-09', unlike: 'no_composite' }], outcome: null }
+    const printed = (status: string, beforeStatus: string) =>
+      said(cadChange({ ...change, status, changes: [{ ...numbered, beforeStatus, afterStatus: 'own' }] }))
+    expect(printed('previewed', 'calculated')).toContain('A formula gives Doors/Number now, and typed values would replace it on 1 element(s)')
+    expect(printed('previewed', 'own')).not.toContain('formula')
+    expect(printed('applied', 'calculated')).not.toContain('formula')
+    expect(printed('previewed', 'own')).toContain('built unlike the others: it has no composite')
+  })
+
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {
     const zones = (count: number) => Array.from({ length: count }, (_, at) => ({ guid: `${GUID}${at}` }))
     const change = { id: GUID, title: 'AW dicker', cadProjectName: 'Haus', changes: [], outdatedZones: zones(3), outcome: null }

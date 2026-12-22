@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
-import { type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
+import { MODEL_CHANGES_HEADER, type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
 
 const DIR = join(process.cwd(), 'tests/fixtures/workspace')
 
@@ -43,6 +43,10 @@ function render(): string {
     workspace,
     proposalsHeader: withOne.at(-2),
     proposalLine: withOne.at(-1),
+    openModelLine: renderWorkspaceBlock({ ...facts, openModels: [{ name: '{model}', linked: true, selected: 0 }] })
+      .split('\n')
+      .find((line) => line.includes('{model}')),
+    modelChangesHeader: MODEL_CHANGES_HEADER,
   }
   return `${JSON.stringify(fixture, null, 1)}\n`
 }

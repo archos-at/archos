@@ -178,6 +178,10 @@ export const cad = {
     acceptDelete: 'Delete {elements}',
     nothingLeft: 'No element selected.',
     leftOut: 'Not included',
+    unlike: {
+      no_composite: 'Has no composite, unlike the others.',
+      other_name_and_thickness: 'Has another name and thickness than the others.',
+    },
     leftOutMore: '{count, plural, one {Show # more} other {Show # more}}',
     takenOut: '{count, plural, one {# element taken out.} other {# elements taken out.}}',
     takeAllIn: 'Include all again',

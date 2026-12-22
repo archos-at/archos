@@ -20,6 +20,7 @@ def our_middleware(build: BuildContext) -> list[Any]:
     from .middleware import empty_reply
     from .middleware import grounding
     from .middleware import guards
+    from .middleware import open_model
     from .middleware import prompt
     from .middleware import resume
     from .middleware import rounds
@@ -34,6 +35,7 @@ def our_middleware(build: BuildContext) -> list[Any]:
         *rounds.middleware(build),
         *cite.middleware(build),
         *empty_reply.middleware(build),
+        *open_model.middleware(build),
         *steering.middleware(build),
         *guards.middleware(build),
         *grounding.middleware(build),

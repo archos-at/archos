@@ -358,7 +358,9 @@ async function proposeCall(
       return problemFailure(error, filed.status, code)
     }
     const { proposalId, summary } = filed.body as Awaited<ReturnType<typeof proposeOperation>>
-    const waits = filed.replayed
+    const waits = filed.replayed && op.proposedOnceAs
+      ? `Still waits for the person, and is shown to them again with this answer: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
+      : filed.replayed
       ? `Proposed before under this key: ${oneLine(summary)} (proposal ${proposalId}). It was not proposed again. The person may have decided it since: proposal-get tells.`
       : `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
