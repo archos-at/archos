@@ -34,7 +34,7 @@ export const EMPTY_SEARCH_STATE: SearchUrlState = {
   kinds: null,
   sort: null,
   dir: null,
-  filters: {},
+  filters: { currentOnly: true },
   projectId: null,
   columns: null,
 }
@@ -202,7 +202,7 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
     planIndex: list(params, P.planIndex, (value) => shortText(value) ?? null, 20),
     planDate: range(day(params.get(P.planFrom)), day(params.get(P.planTo))),
     scale: list(params, P.scale, (value) => shortText(value) ?? null, 20),
-    currentOnly: (view === 'register' ? current !== '0' : current === '1') ? true : undefined,
+    currentOnly: current !== '0' ? true : undefined,
     parties: (() => {
       const parties = params.getAll(P.party).flatMap((value) => {
         const party = parsePartyParam(value)
@@ -254,15 +254,8 @@ export function parseColumnsParam(value: string | null): RegisterColumn[] | null
   return named.length > 0 ? normalizeRegisterColumns(named) : null
 }
 
-export function currentOnlyDefault(view: SearchView): boolean {
-  return view === 'register'
-}
-
-export function withView(state: SearchUrlState, view: SearchView): SearchUrlState {
-  if (view === state.view) return state
-  const current = Boolean(state.filters.currentOnly)
-  const currentOnly = current === currentOnlyDefault(state.view) ? currentOnlyDefault(view) : current
-  return { ...state, view, filters: compactFilters({ ...state.filters, currentOnly: currentOnly || undefined }) }
+export function withOlderRevisions(state: SearchUrlState, shown: boolean): SearchUrlState {
+  return { ...state, filters: compactFilters({ ...state.filters, currentOnly: !shown }) }
 }
 
 export function writeSearchParams(state: SearchUrlState, base: URLSearchParams = new URLSearchParams()): URLSearchParams {
@@ -290,9 +283,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.planFrom, f.planDate?.from)
   set(P.planTo, f.planDate?.to)
   add(P.scale, f.scale)
-  if (state.view === 'register') {
-    if (!f.currentOnly) set(P.current, 0)
-  } else if (f.currentOnly) set(P.current, 1)
+  if (!f.currentOnly) set(P.current, 0)
   add(P.party, f.parties?.map(writePartyParam))
   set(P.place, f.place)
   add(P.fact, f.facts?.map(writeFactParam))
@@ -365,9 +356,10 @@ export function fromSearchBody(body: SearchBody, projectId: string | null = null
 }
 
 export function activeFilterCount(state: SearchUrlState): number {
-  let total = state.projectId ? 1 : 0
+  const olderShown = !state.filters.currentOnly && state.view === 'list'
+  let total = Number(state.projectId !== null) + Number(olderShown)
   for (const [key, value] of Object.entries(compactFilters(state.filters))) {
-    if (key === 'currentOnly' && state.view === 'register') continue
+    if (key === 'currentOnly') continue
     total += Array.isArray(value) ? value.length : 1
   }
   return total
@@ -380,7 +372,6 @@ const READ_FILTER_FIELDS: ReadonlyArray<keyof DocumentFilters> = [
   'planIndex',
   'planDate',
   'scale',
-  'currentOnly',
   'parties',
   'place',
   'municipalities',

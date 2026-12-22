@@ -434,6 +434,7 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
       documentCount: 'number',
       markCount: 'number',
       proposalCount: 'number',
+      issueCount: 'number',
     },
   },
   'search.plan_list.exported': {

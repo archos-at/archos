@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    The file search in the Ablage finds a file however its name is
+    separated: „Floor Plan GF“ finds Floor_Plan_GF_Index_C.pdf and
+    „Protokoll Statik“ finds Protokoll-Statik.md, in a large project and
+    in the office shelf as well, and „ue“ still finds „ü“.

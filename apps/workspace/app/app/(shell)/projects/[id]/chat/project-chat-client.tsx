@@ -244,6 +244,15 @@ const ProjectChatContent = ({
     }
   }, [subjectId, projectId, projectName, canCollaborate])
 
+  const startsEmptyWithoutStanding =
+    useChatStore((s) => !s.currentConversation) &&
+    arrival !== undefined &&
+    arrival.standing === undefined &&
+    !searchParams?.has('session')
+  useEffect(() => {
+    if (startsEmptyWithoutStanding) router.refresh()
+  }, [startsEmptyWithoutStanding, router])
+
   return (
     <ChatArrivalProvider value={arrival ?? NO_ARRIVAL}>
       <MainLayout

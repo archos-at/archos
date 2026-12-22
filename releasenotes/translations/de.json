@@ -104,6 +104,10 @@
     "de": "Eine Markdown-Notiz oder eine Tabelle mit „Plan“ im Namen, etwa „Projektplan.md“, zeigt auf ihrer Karte keinen Grundriss mehr. Das Vorschaubild richtet sich nach dem Dateiformat."
   },
   {
+    "en": "A PDF now opens in its final size and place. Before, the pages appeared in the middle of the window and jumped to the top.",
+    "de": "Ein PDF öffnet sich jetzt in der endgültigen Größe und Position. Zuvor erschienen die Seiten in der Fenstermitte und sprangen nach oben."
+  },
+  {
     "en": "A PDF now opens the same way everywhere: a cited source, a file in Files, its enlarged view and the file beside the chat. The pages lie on one stage, with the controls in one bar at its foot.",
     "de": "Ein PDF wird jetzt überall auf dieselbe Weise geöffnet: als zitierte Quelle, als Datei in Files, in der vergrößerten Ansicht und neben dem Chat. Die Seiten liegen auf einer gemeinsamen Fläche, die Bedienelemente befinden sich in einer Leiste am unteren Rand."
   },
@@ -330,6 +334,10 @@
   {
     "en": "A click on a component names it and offers „Eigenschaften“, and the rarer tools („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) are rows in Details that open over the building instead of on a page of their own.",
     "de": "Ein Klick auf eine Komponente zeigt ihren Namen an und bietet „Eigenschaften“; die seltener genutzten Werkzeuge („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) sind Zeilen in „Details“, das sich über dem Gebäude statt auf einer eigenen Seite öffnet."
+  },
+  {
+    "en": "A click on a link while the connection is gone no longer replaces the open page with the browser's error page.",
+    "de": "Ein Klick auf einen Link bei unterbrochener Verbindung ersetzt die geöffnete Seite nicht mehr durch die Fehlerseite des Browsers."
   },
   {
     "en": "A click on a room stamp in the Grundriss selects that room and opens its properties. Until now a click on a room's floor only ever reached the slab beneath.",
@@ -1334,6 +1342,10 @@
   {
     "en": "A project now opens with its newest documents and the open points that wait for you, below the question field.",
     "de": "Beim Öffnen eines Projekts sehen Sie jetzt unter dem Fragefeld die neuesten Dokumente und offenen Punkte, die auf Sie warten."
+  },
+  {
+    "en": "A project that has never received mail says so at once in „E-Mail-Eingang“. Before, it briefly said that nothing was waiting.",
+    "de": "Ein Projekt, das noch nie E-Mails erhalten hat, zeigt das im „E-Mail-Eingang“ jetzt sofort an. Bisher wurde kurz angezeigt, dass nichts wartet."
   },
   {
     "en": "A project whose creation failed partway through is no longer left unreachable for the person who created it.",
@@ -5248,6 +5260,10 @@
     "de": "Auf dem Smartphone verschiebt „Mit … vergleichen“ in den Revisionen eines Modells die Seite nicht mehr seitlich: Ein langer Dateiname wird mit Auslassungspunkten gekürzt."
   },
   {
+    "en": "On a phone, „Neue Aufgabe“ stands beside the title of „Automatisierung“, and the list below it no longer moves while the page loads.",
+    "de": "Auf einem Smartphone erscheint „Neue Aufgabe“ neben dem Titel „Automatisierung“, und die Liste darunter bewegt sich nicht mehr, während die Seite lädt."
+  },
+  {
     "en": "On a plan page with no scale, „Messen“ now says „Kein Maßstab gefunden“ and where to set one, instead of asking for a point a click would not set. A screen reader now hears each line the tool in hand says.",
     "de": "Auf einer Planseite ohne Maßstab zeigt „Messen“ jetzt „Kein Maßstab gefunden“ und wo Sie einen Maßstab festlegen können, statt nach einem Punkt zu fragen, den ein Klick nicht festlegen könnte. Ein Screenreader gibt jetzt jede Zeile wieder, die das aktive Werkzeug ausgibt."
   },
@@ -7208,6 +7224,10 @@
     "de": "Die Dateivorschau lässt sich deutlich breiter ziehen als bisher, breit genug für eine A3-Zeichnung in lesbarer Zoomstufe, und merkt sich die Breite, die Sie einstellen."
   },
   {
+    "en": "The file search in the Ablage finds a file however its name is separated: „Floor Plan GF“ finds Floor_Plan_GF_Index_C.pdf and „Protokoll Statik“ finds Protokoll-Statik.md, in a large project and in the office shelf as well, and „ue“ still finds „ü“.",
+    "de": "Die Dateisuche in der Ablage findet Dateien auch bei abweichender Trennung im Namen: „Floor Plan GF“ findet Floor_Plan_GF_Index_C.pdf und „Protokoll Statik“ findet Protokoll-Statik.md – sowohl in einem großen Projekt als auch im Büroregal. „ue“ findet weiterhin „ü“."
+  },
+  {
     "en": "The file search now finds folders by name too, „Plaene“ finds „Pläne“, and lists them above the files with the place they lie in.",
     "de": "Die Dateisuche findet jetzt auch Ordner anhand ihres Namens, findet mit „Plaene“ also „Pläne“, und listet sie oberhalb der Dateien samt Speicherort auf."
   },
@@ -8108,6 +8128,10 @@
     "de": "Unter „Belegt durch“ erscheint jede Quelle jetzt genau einmal, mit ihrer Fundstelle. Bisher konnte dieselbe Quelle zweimal auftauchen, einmal davon als Chip ohne Ziel."
   },
   {
+    "en": "Undoing a move no longer takes a file away from the folder a colleague has moved it to in the meantime. It stays there, and a message says so.",
+    "de": "Wenn Sie eine Verschiebung rückgängig machen, wird eine Datei nicht mehr aus dem Ordner entfernt, in den ein Kollege sie inzwischen verschoben hat. Sie bleibt dort, und eine Meldung informiert Sie darüber."
+  },
+  {
     "en": "Unknown addresses show a proper \"page not found\" page in German or English with ways back, instead of a bare error.",
     "de": "Bei unbekannten Adressen wird statt einer schlichten Fehlermeldung eine richtige Seite mit „Seite nicht gefunden“ auf Deutsch oder Englisch und Möglichkeiten zur Rückkehr angezeigt."
   },
@@ -8610,6 +8634,10 @@
   {
     "en": "When another edition of a standard binds on your project's reference day than the one in the Büroablage, the answer may still use your copy, and says which edition binds and under what. Without a reference day it says that it used today's date.",
     "de": "Wenn am Stichtag Ihres Projekts eine andere Ausgabe einer Norm maßgeblich ist als die in der Büroablage, kann die Antwort dennoch Ihre Kopie heranziehen und nennt, welche Ausgabe maßgeblich ist und unter welchen Voraussetzungen. Ohne Stichtag gibt sie an, dass sie das heutige Datum verwendet."
+  },
+  {
+    "en": "When colleagues have added documents since you last wrote in a project, or open points are waiting for you, its empty chat offers a short button for each. With nothing new, it stays empty.",
+    "de": "Wenn Kolleginnen und Kollegen seit Ihrem letzten Beitrag in einem Projekt Dokumente hinzugefügt haben oder offene Punkte auf Sie warten, zeigt der leere Chat jeweils eine kompakte Schaltfläche. Gibt es nichts Neues, bleibt er leer."
   },
   {
     "en": "When everything an upload brought in has been read, your inbox tells you, with a summary of what arrived, where it was filed, what each file is, and what was held back or failed. Project settings list every upload with its outcome and who uploaded it.",

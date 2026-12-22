@@ -6,8 +6,9 @@ import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendS
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
 import {
   contentKey,
-  countUnreadDocuments,
+  countDocumentsWithoutDetails,
   documentFacetCounts,
+  findsSupersededDocument,
   listCandidateDocuments,
   readReferenceSubject,
   searchDocumentPage,
@@ -298,21 +299,38 @@ export async function structuredQuery(reach: SearchReach, filters: DocumentFilte
   return { filters, citedBy, citing }
 }
 
+async function hidesOlder(reach: SearchReach, query: DocumentQuery, nothingCurrent: boolean, intent: SearchTextIntent | null): Promise<boolean> {
+  if (await findsSupersededDocument(reach, query)) return true
+  const { text } = query
+  if (!nothingCurrent || !text || text.text.length < CONTENT_MIN_CHARS) return false
+  const everyRevision = { ...query, text: null, filters: { ...query.filters, currentOnly: undefined } }
+  const found = ((await rankedContent(reach, everyRevision, text.text)).hits ?? []).filter((hit) => keepsContent(hit, intent))
+  if (found.length === 0) return false
+  return findsSupersededDocument(reach, {
+    ...query,
+    text: {
+      ...text,
+      contentKeys: found.map((hit) => (hit.document_id ? '' : contentKey(hit.collection, hit.file_name))),
+      contentIds: found.map((hit) => hit.document_id ?? ''),
+    },
+  })
+}
+
 async function searchDocuments(
   reach: SearchReach,
   body: SearchBody,
   documents: Omit<DocumentQuery, 'text'> | null,
-  page: { limit: number; offset: number },
+  page: { limit: number; offset: number; nearProjectId?: string },
   withFacets: boolean,
   resolved: ResolvedSearchText | null = null
-): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; unread: number | null; contentPartial: boolean; contentMs: number }> {
-  const unreadCount = withFacets ? countUnreadDocuments(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
-  unreadCount.catch(() => undefined)
+): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; withoutDetails: number | null; contentPartial: boolean; contentMs: number }> {
+  const missingCount = withFacets ? countDocumentsWithoutDetails(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
+  missingCount.catch(() => undefined)
   if (!documents) {
     return {
       section: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null },
       facets: withFacets ? {} : null,
-      unread: await unreadCount,
+      withoutDetails: await missingCount,
       contentPartial: false,
       contentMs: 0,
     }
@@ -376,6 +394,7 @@ async function searchDocuments(
     )
   )
   const nextOffset = page.offset + hits.length
+  const olderHidden = page.offset === 0 && Boolean(query.filters.currentOnly) && (await hidesOlder(reach, query, result.total === 0, intent))
   return {
     section: {
       hits,
@@ -383,9 +402,10 @@ async function searchDocuments(
       totalIsLowerBound: Boolean(text) && (content.partial || found.length >= CONTENT_CANDIDATES),
       nextCursor: nextOffset < result.total && nextOffset <= SEARCH_OFFSET_MAX ? encodeSearchCursor('document', nextOffset) : null,
       ...(text ? { similar: result.similar ?? 0 } : {}),
+      ...(olderHidden ? { olderHidden } : {}),
     },
     facets: counts ? labelFacets(reach, counts, Object.keys(FACET_KEYS) as SearchFacetDimension[], people) : null,
-    unread: await unreadCount,
+    withoutDetails: await missingCount,
     contentPartial: content.partial,
     contentMs: content.ms,
   }
@@ -393,7 +413,7 @@ async function searchDocuments(
 
 function sectionOf<T extends SearchResponse['sections'][SearchKind]>(
   kind: SearchKind,
-  result: { hits: NonNullable<T>['hits']; total: number },
+  result: { hits: NonNullable<T>['hits']; total: number; olderHidden?: boolean },
   offset: number
 ): NonNullable<T> {
   const next = offset + result.hits.length
@@ -402,6 +422,7 @@ function sectionOf<T extends SearchResponse['sections'][SearchKind]>(
     total: result.total,
     totalIsLowerBound: false,
     nextCursor: next < result.total && next <= SEARCH_OFFSET_MAX ? encodeSearchCursor(kind, next) : null,
+    ...(result.olderHidden ? { olderHidden: true } : {}),
   } as NonNullable<T>
 }
 
@@ -430,7 +451,7 @@ export async function runTimedSearch(
   if (body.cursor && !single) throw new BadRequestError('A cursor pages one kind: ask with kinds set to that kind alone')
   const offset = body.cursor ? decodeSearchCursor(body.cursor, kinds[0]) : 0
   const limit = body.limit ?? SEARCH_LIMIT_DEFAULT
-  const pageFor = (kind: SearchKind) => ({ limit: single || kind === 'document' ? limit : Math.min(limit, SEARCH_SECTION_PREVIEW), offset })
+  const pageFor = (kind: SearchKind) => ({ limit: single || kind === 'document' ? limit : Math.min(limit, SEARCH_SECTION_PREVIEW), offset, ...(body.nearProjectId ? { nearProjectId: body.nearProjectId } : {}) })
   const text = body.text?.trim() || null
   const setAside = setAsideKinds(body)
   const searched = kinds.filter((kind) => !setAside[kind])
@@ -439,7 +460,7 @@ export async function runTimedSearch(
   const freshness = refreshStaleShelves(reach.organizationId, reachShelves(reach))
   const sections: SearchResponse['sections'] = {}
   let facets: SearchResponse['facets'] = null
-  let unread: number | null = null
+  let withoutDetails: number | null = null
   let contentPartial = false
   let contentMs = 0
   await Promise.all(
@@ -448,7 +469,7 @@ export async function runTimedSearch(
         const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
         sections.document = found.section
         facets = found.facets
-        unread = found.unread
+        withoutDetails = found.withoutDetails
         contentPartial = found.contentPartial
         contentMs = found.contentMs
         return
@@ -473,7 +494,7 @@ export async function runTimedSearch(
     setAside,
     sections,
     facets,
-    unread,
+    withoutDetails,
     building: (await freshness).building,
     contentPartial,
     ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),

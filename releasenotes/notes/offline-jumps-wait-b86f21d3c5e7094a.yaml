@@ -1,0 +1,12 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    Without a connection, the switch between „Persönlich“ and „Projekt“ and a
+    jump from the search window keep the open page too. The page you chose
+    opens by itself once the connection is back.
+  - >
+    The buttons for new documents and open points now also show when you start
+    a new chat from an open one, and count only the current version of a
+    document.

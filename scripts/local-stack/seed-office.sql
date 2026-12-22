@@ -1,4 +1,8 @@
--- One project with folders and documents, both shelves and four more projects, for `local-stack.sh measure`.
+-- One project with folders, documents and waiting mails, both shelves and four more projects, for `local-stack.sh measure`.
+INSERT INTO user_preferences (workos_user_id, prefs)
+VALUES ('user_01LOCALANNA000000000000000', '{"tourWelcomeSeenAt": "2026-12-01T08:00:00Z", "tourProjectSeenAt": "2026-12-01T08:00:00Z"}')
+ON CONFLICT (workos_user_id) DO UPDATE SET prefs = user_preferences.prefs || EXCLUDED.prefs;
+
 DO $$
 DECLARE
   office text := 'org_01LOCALOFFICE0000000000000';
@@ -38,4 +42,40 @@ BEGIN
   SELECT office, anna, format('Notiz_%s.pdf', i), 'personal_' || anna, 500000, 'application/pdf', 'completed', 'personal', anna, gen_random_uuid()
   FROM generate_series(1, 12) AS i
   ON CONFLICT DO NOTHING;
+END $$;
+
+DO $$
+DECLARE
+  office text := 'org_01LOCALOFFICE0000000000000';
+  project uuid := (SELECT id FROM projects WHERE organization_id = 'org_01LOCALOFFICE0000000000000' AND name = 'Messprojekt Lindengasse');
+  address uuid;
+  mail uuid;
+  subject text;
+  nth int := 0;
+BEGIN
+  IF EXISTS (SELECT 1 FROM inbound_mail_addresses WHERE project_id = project) THEN RETURN; END IF;
+
+  INSERT INTO inbound_mail_addresses (organization_id, project_id, token, slug, created_by)
+  VALUES (office, project, 'messprojekta', 'lindengasse', 'user_01LOCALANNA000000000000000') RETURNING id INTO address;
+  INSERT INTO task_definitions (organization_id, project_id, kind, title, plan, requester_user_id, trigger, schedule_cron, schedule_timezone, next_run_at)
+  SELECT office, project, 'deep-research', title, '{"prompt": "Fasse die Woche zusammen", "skill": {}, "dataSources": null}',
+    'user_01LOCALANNA000000000000000', 'schedule', '0 9 * * 1', 'Europe/Vienna', now() + interval '7 days'
+  FROM unnest(ARRAY['Wochenbericht', 'Offene Fristen prüfen', 'Planstände abgleichen']) AS title;
+  FOREACH subject IN ARRAY ARRAY['Statik Dachgeschoss, Index C', 'Bescheid MA 37', 'Protokoll Baubesprechung 14', 'Angebot Fenster',
+    'Bodengutachten Nachtrag', 'Leitungsauskunft Wiener Netze', 'Rückfrage Brandschutz', 'Terminplan KW 3'] LOOP
+    nth := nth + 1;
+    INSERT INTO inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, raw_file_id, read_file_id,
+      raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject, sender_trust, sender_class, sender_reason,
+      signer_domain, message_id, participant_domains, sent_at, received_at, expires_at)
+    VALUES (office, project, address, 'waiting', encode(sha256(subject::bytea), 'hex'), 2048, gen_random_uuid(), gen_random_uuid(),
+      'clean', now(), format('planer%s@fachplaner.example', nth), format('Fachplaner %s', nth), subject, lower(subject),
+      'external_verified', 'external', 'dkim_pass', 'fachplaner.example', format('<mess-%s@fachplaner.example>', nth),
+      '{fachplaner.example}', now() - nth * interval '5 hours', now() - nth * interval '5 hours', now() + interval '30 days')
+    RETURNING id INTO mail;
+    INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, content_type, size_bytes, sha256, scan_status)
+    VALUES (office, project, mail, 0, 'message', 'text/plain', 120, repeat('a', 64), 'not_applicable');
+    INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, file_id, scan_status, scanned_at)
+    SELECT office, project, mail, i, 'attachment', format('Beilage_%s_%s.pdf', nth, i), 'application/pdf', 100000 * i, repeat('b', 64), gen_random_uuid(), 'clean', now()
+    FROM generate_series(1, 3) AS i;
+  END LOOP;
 END $$;

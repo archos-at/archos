@@ -9,6 +9,7 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { addCalendarDays, calendarDayIn } from '@/lib/format'
+import { openIssuesOf } from '@/lib/project-issues/service'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { inPool } from '@/lib/utils/in-pool'
 import {
@@ -101,13 +102,11 @@ export async function listProjectAnnotations(
     assigneeUserId: query.assignee === ASSIGNEE_ME ? session.userId : (query.assignee ?? null),
     due: dueRangeOf(query.due, calendarDayIn(timeZone, now)),
   }
-  const page = await listProjectAnnotationPage(session.organizationId, projectId, {
-    ...selection,
-    order: query.order,
-    cursor,
-    limit: query.limit,
-  })
-  if (page.records.length === 0) return { marks: [], nextCursor: null, ...(cursor ? {} : { restricted: false }) }
+  const [page, issues] = await Promise.all([
+    listProjectAnnotationPage(session.organizationId, projectId, { ...selection, order: query.order, cursor, limit: query.limit }),
+    cursor || query.status === 'proposed' ? [] : openIssuesOf(session, projectId, selection),
+  ])
+  if (page.records.length === 0) return { marks: [], issues, nextCursor: null, ...(cursor ? {} : { restricted: false }) }
   const restricted = cursor
     ? undefined
     : await selectionReachesRestrictedDocuments(session.organizationId, projectId, {
@@ -126,6 +125,7 @@ export async function listProjectAnnotations(
   })
   return {
     marks,
+    issues,
     nextCursor: page.next ? encodeProjectMarkCursor(page.next) : null,
     ...(restricted === undefined ? {} : { restricted }),
   }
