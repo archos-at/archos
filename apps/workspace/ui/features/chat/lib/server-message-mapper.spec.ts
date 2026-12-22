@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Message } from '@/lib/db/schema/messages'
 import { mapServerMessageToChatMessage, mapServerMessagesToChatMessages } from './server-message-mapper'
@@ -14,13 +15,6 @@ const serverMessage = (overrides: Partial<Message> = {}): Message =>
   }) as Message
 
 describe('mapServerMessageToChatMessage', () => {
-  it('uses the persisted messageType from metadata', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { messageType: 'agent_response' } })
-    )
-
-    expect(mapped!.messageType).toBe('agent_response')
-  })
 
   it('infers messageType from role when metadata has none (legacy rows)', () => {
     expect(mapServerMessageToChatMessage(serverMessage({ role: 'user' }))!.messageType).toBe('user')

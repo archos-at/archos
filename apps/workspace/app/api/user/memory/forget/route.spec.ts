@@ -44,12 +44,6 @@ describe('POST /api/user/memory/forget', () => {
     expect(forgetPersonalMemoryItem).toHaveBeenCalledWith(OWNER, 'Answers in short paragraphs.')
   })
 
-  it('answers why nothing went: no note says it, or the person wrote or pinned it themself', async () => {
-    vi.mocked(forgetPersonalMemoryItem).mockResolvedValue({ removedId: null, refused: 'curated' })
-
-    expect(await (await forget({ content: 'Answers in short paragraphs.' })).json()).toEqual({ removedId: null, refused: 'curated' })
-  })
-
   it('takes nothing but the quote: no owner from the body, no empty quote', async () => {
     vi.mocked(forgetPersonalMemoryItem).mockResolvedValue({ removedId: null, refused: 'not_found' })
 

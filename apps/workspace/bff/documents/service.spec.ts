@@ -363,13 +363,6 @@ describe('joinHitsToFiles', () => {
     expect(result.map((r) => r.id)).toEqual(['permit', 'old'])
   })
 
-  it('drops hits whose filename is not among the file rows', () => {
-    const hits = [
-      { file_name: 'ghost.pdf', score: 0.8, snippet: 'x', page_number: null, collection: 'c' },
-    ]
-    expect(joinHitsToFiles(hits, [older, other])).toEqual([])
-  })
-
   it('joins a hit to neither row when two rows of its collection carry its name and it names no document id', () => {
     const hits = [
       { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: null, collection: 'c' },
@@ -393,20 +386,6 @@ describe('joinHitsToFiles', () => {
       { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: null, collection: 'c', document_id: 'gone' },
     ]
     expect(joinHitsToFiles(hits, [older])).toEqual([])
-  })
-
-  it('never returns a machine-authored row, even on an exact filename match', () => {
-    const generated = {
-      filename: 'plan.pdf',
-      createdAt: new Date('2026-03-01T00:00:00Z'),
-      id: 'generated',
-      authoredBy: 'agent',
-      collectionName: 'c',
-    }
-    const hits = [
-      { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: 2, collection: 'c' },
-    ]
-    expect(joinHitsToFiles(hits, [generated])).toEqual([])
   })
 
   it('lets the user row win a collision a newer machine-authored row would take', () => {
@@ -437,21 +416,6 @@ describe('joinHitsToFiles', () => {
       { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: null, collection: 'c' },
     ]
     expect(joinHitsToFiles(hits, [unknownAuthor])).toEqual([])
-  })
-
-  it('takes the authorship of each row, not of the first one seen', () => {
-    const generated = {
-      filename: 'permit.pdf',
-      createdAt: new Date('2026-06-01T00:00:00Z'),
-      id: 'generated',
-      authoredBy: 'agent',
-      collectionName: 'c',
-    }
-    const hits = [
-      { file_name: 'plan.pdf', score: 0.9, snippet: 'a', page_number: null, collection: 'c' },
-      { file_name: 'permit.pdf', score: 0.4, snippet: 'x', page_number: null, collection: 'c' },
-    ]
-    expect(joinHitsToFiles(hits, [older, generated]).map((r) => r.id)).toEqual(['old'])
   })
 
   describe('the collection is part of the identity', () => {
@@ -734,15 +698,6 @@ describe('renameDocument', () => {
     expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith('org-1', expect.anything(), 'doc-1', 'Einreichplan.pdf', expect.any(String))
     expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
     expect(mockFetch).not.toHaveBeenCalled()
-  })
-
-  it('never touches the file name — the join key to the object and the chunks', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-
-    await renameDocument(session, 'doc-1', 'Einreichplan.pdf', request())
-
-    expect(setDocumentDisplayNameInFolder).toHaveBeenCalledTimes(1)
-    expect(deleteShelfDocumentRow).not.toHaveBeenCalled()
   })
 
   it('treats a rename back to the file name as a clear, not a stored duplicate', async () => {

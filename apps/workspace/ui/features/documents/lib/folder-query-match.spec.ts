@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { foldName, foldersMatching } from './folder-query-match'
 

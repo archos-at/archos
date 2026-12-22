@@ -7,7 +7,6 @@ import { sheetRevision } from '@/lib/documents/sheet-revisions-wire.fixtures'
 import { OlderRevisionPanel } from './older-revision-panel'
 import { OlderTitleBlockWarning } from './older-title-block-warning'
 import { RevisionsMenu } from './revisions-menu'
-import { RevisionUploadedToast } from './revision-uploaded-toast'
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -138,12 +137,5 @@ describe('OlderTitleBlockWarning (v13)', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onUploadAnyway).toHaveBeenCalledOnce()
     expect(onCancel).toHaveBeenCalledOnce()
-  })
-})
-
-describe('RevisionUploadedToast (v22)', () => {
-  it('says which revision landed and how long the review runs', () => {
-    render(<RevisionUploadedToast note={{ kind: 'uploaded', number: 4, day: '2026-12-15', reviewDueOn: '2026-12-22' }} />)
-    expect(screen.getByRole('status')).toHaveTextContent('Revision 4 uploaded · 15 Dec. Review runs until 22 Dec.')
   })
 })

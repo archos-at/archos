@@ -194,7 +194,7 @@ impl World {
         let (server, _) = control_url.rsplit_once('/').ok_or("FILES_FLOW_DATABASE_URL names no database")?;
         let control = PgPool::connect(&control_url).await?;
         sqlx::query(AssertSqlSafe(format!("CREATE DATABASE flow_{run}"))).execute(&control).await?;
-        let http = Client::new();
+        let http = Client::builder().pool_max_idle_per_host(0).build()?;
         forget_buckets(&http, &endpoint).await?;
         let bucket = format!("flow-{run}");
         let bucket_at = format!("{endpoint}/{bucket}");

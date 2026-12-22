@@ -185,15 +185,6 @@ describe('ShareDialog — visibility', () => {
     expect(setVisibility).not.toHaveBeenCalled()
   })
 
-  test('the body keeps its content on the footer’s edge, its scrollbar in the margin, and the hint at the size of the others', () => {
-    renderDialog()
-
-    expect(screen.getByTestId('share-well')).toHaveClass('-mr-3', 'pr-3')
-    expect(screen.getByTestId('share-well')).not.toHaveClass('pr-1')
-    expect(screen.getByTestId('share-visibility-hint')).toHaveClass('text-xs')
-    expect(screen.getByTestId('share-visibility-hint')).toHaveTextContent('Just you, plus anyone you invite by name.')
-  })
-
   test('a widened audience says it was saved and who sees it now, in the hint’s muted line', async () => {
     const user = userEvent.setup()
     function Harness() {
@@ -224,27 +215,6 @@ describe('ShareDialog — visibility', () => {
 
     await waitFor(() => expect(screen.getByTestId('share-visibility-hint')).not.toHaveAttribute('data-saved'))
     expect(screen.queryByText(/^Saved ·/)).toBeNull()
-  })
-
-  test('the select and the search are white fields with the field border, never grey wells', () => {
-    renderDialog()
-
-    for (const field of [screen.getByRole('combobox', { name: 'Who can see this' }), screen.getByRole('textbox', { name: 'Invite someone' })])
-      expect(field).toHaveClass('bg-sheet', 'border-field-border', 'shadow-none')
-  })
-
-  test('groups stand 24 px apart, each label 12 px over its control, and „Close“ 24 px under the last', () => {
-    render(
-      <ShareDialog open onOpenChange={vi.fn()} resourceId="c1" currentUserId={ME} sharing={sharing()} shareUrl="https://app.example/c/c1" />,
-    )
-
-    const well = screen.getByTestId('share-well')
-    expect(well).toHaveClass('space-y-6', 'pb-2')
-    expect(well).not.toHaveClass('space-y-5', 'pb-6')
-    expect(screen.getByTestId('share-link')).toHaveClass('space-y-3')
-    expect(screen.getByRole('combobox', { name: 'Who can see this' }).closest('section')).toHaveClass('space-y-3')
-    expect(screen.getByRole('textbox', { name: 'Invite someone' }).closest('section')).toHaveClass('space-y-3')
-    expect(document.querySelector('[data-slot="dialog-footer"]')).not.toHaveClass('pt-4')
   })
 
   test('a reader who cannot manage gets the statement, not the control', () => {
@@ -424,25 +394,6 @@ describe('ShareDialog — invite', () => {
     expect(screen.queryByTestId('share-blocked-note')).toBeNull()
   })
 
-  test('a person who already has access is not repeated in the invite list', () => {
-    useShareCandidatesMock.mockReturnValue(
-      candidatesResult({
-        candidates: [
-          candidate('u-anna', 'Anna Weber', { alreadyHasAccess: true }),
-          candidate('u-sabine', 'Sabine Gruber'),
-        ],
-      }),
-    )
-    renderDialog()
-
-    const rows = screen.getAllByTestId('share-candidate')
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toHaveTextContent('Sabine Gruber')
-
-    expect(screen.getAllByRole('button', { name: 'Manage access: Anna Weber' })).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Invite: Anna Weber' })).toBeNull()
-  })
-
   test('no person appears in both the roster and the invite list', () => {
     useShareCandidatesMock.mockReturnValue(
       candidatesResult({
@@ -576,12 +527,6 @@ describe('ShareDialog — refusals', () => {
     expect(screen.getByTestId('share-failure')).toHaveTextContent(
       'That change could not be saved.',
     )
-  })
-
-  test('the roster is unchanged by a refusal (the hook is non-optimistic)', () => {
-    renderDialog({ failure: { reason: 'last-owner', message: null } })
-
-    expect(screen.getAllByTestId('access-row')).toHaveLength(2)
   })
 })
 

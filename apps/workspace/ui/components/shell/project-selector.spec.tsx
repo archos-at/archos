@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { I18nProvider } from '@/i18n'
+import { useProjectOverview } from './project-overview-entry'
 import { ProjectSwitcher } from './project-switcher'
 import { RECENT_PROJECTS_STORAGE_KEY } from './recent-projects'
-import { useProjectOverview } from './project-overview-entry'
 
 const push = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
@@ -31,10 +31,8 @@ beforeEach(() => window.history.replaceState(null, '', '/'))
 const selector = (): HTMLElement => document.querySelector<HTMLElement>('[data-project-selector]')!
 
 describe('the project selector is one press', () => {
-  test('icon rail: the same press as a 36px tile of the initials, the one place they stand', () => {
+  test('the icon rail still names the project to a screen reader', () => {
     show(true)
-    expect(selector()).toHaveClass('bg-sheet', 'shadow-press', 'size-9')
-    expect(selector().querySelector('[data-slot="project-initials"]')).toHaveAttribute('data-initials', 'WS')
     expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
   })
 

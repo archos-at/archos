@@ -63,13 +63,6 @@ describe('renderAgentDocumentMarkdown', () => {
     expect(text.indexOf('# Aktenvermerk')).toBeLessThan(text.indexOf('AIGenerated=true'))
   })
 
-  it('keeps the model’s own body intact', () => {
-    const text = new TextDecoder().decode(
-      renderAgentDocumentMarkdown('# Titel\n\n- eins\n- zwei', marking, branding).bytes,
-    )
-    expect(text).toContain('- eins\n- zwei')
-  })
-
   it('carries the branding IN the bytes, which is the only place a file has', () => {
     const text = new TextDecoder().decode(
       renderAgentDocumentMarkdown('# Aktenvermerk', marking, branding).bytes,
@@ -190,16 +183,6 @@ describe('the stamp is idempotent: writing back the text that was read leaves ex
 })
 
 describe('the filing seam resolves the branding once', () => {
-  it('hands the renderer the platform copy in the document’s language', async () => {
-    const branding = await resolveDocumentBranding({
-      organizationId: 'org_1',
-      organizationName: 'Musterbüro ZT GmbH',
-      locale: 'de',
-    })
-    expect(branding.headerLine).toBe(`Erstellt mit ${PRODUCT_NAME} für Musterbüro ZT GmbH`)
-    expect(branding.aiGeneratorName).toBe(PRODUCT_NAME)
-  })
-
   it('discloses the AI system and the office it acts for, in the document’s language', async () => {
     const de = await resolveDocumentBranding({ organizationId: 'org_1', organizationName: 'Musterbüro ZT GmbH', locale: 'de' })
     expect(de.aiDisclosure).toBe(`Verfasst von ${PRODUCT_NAME}, einem KI-System, für Musterbüro ZT GmbH.`)

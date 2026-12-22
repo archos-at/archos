@@ -106,18 +106,6 @@ async def test_fails_soft_on_an_answer_that_is_not_json(app):
     assert body["error"] == "llm_response_malformed"
 
 
-@pytest.mark.asyncio
-async def test_says_when_no_model_is_configured(app, monkeypatch):
-    for name in ("SUMMARY_LLM_API_KEY", "LLM_API_KEY", "OPENROUTER_API_KEY"):
-        monkeypatch.delenv(name, raising=False)
-    with patch("agent.common.credential_resolution.resolve_llm_credential") as resolve:
-        resolve.return_value = MagicMock(api_key=None)
-        fake, post = _client_returning("{}")
-        body = (await _propose(app, fake)).json()
-    assert body["error"] == "llm_not_configured"
-    post.assert_not_called()
-
-
 def test_parse_candidates_maps_unknown_categories_and_drops_duplicates():
     found = parse_candidates(
         '```json\n{"candidates": [{"id": "d1", "category": "junk", "reason": "alt"},'

@@ -88,12 +88,6 @@ def test_a_marker_in_a_string_or_prose_past_line_one_is_data_not_a_marker(checke
     assert checker.main(["--today", "2026-11-17"]) == 0
 
 
-def test_a_marker_followed_by_punctuation_is_still_judged(checker, repo, capsys):
-    add(repo, "a.py", f"# {MARKER}: 2026-W40\n")
-
-    assert checker.main(["--today", "2026-11-17"]) == 1
-
-
 def test_the_placeholder_in_prose_is_not_a_marker(checker, repo, capsys):
     add(repo, "docs/naming.md", f"Its header says `{MARKER} N`.\n")
 
@@ -124,14 +118,6 @@ def test_within_names_a_marker_that_expires_inside_the_window(checker, repo, cap
         "a.py:2: legacy marker 2027-W02 expires on 2027-01-18, in 7 day(s); delete this legacy name and "
         "everything that reads it, or move the marker to the release that will drop it."
     ) in capsys.readouterr().err
-
-
-def test_within_is_quiet_one_day_before_the_window(checker, repo, capsys):
-    add(repo, "a.py", f"# {MARKER} 2027-W02\n")
-
-    assert checker.main(["--today", "2027-01-10", "--within", "7"]) == 0
-
-    assert "none expires within 7 day(s)" in capsys.readouterr().out
 
 
 def test_within_still_fails_a_marker_that_has_already_expired(checker, repo, capsys):

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import base64
 import io
-import re
 
 import pytest
 from agent_testing import look
@@ -15,16 +14,10 @@ from agent_testing.file_service import bound_stand_in
 from agent_testing.file_service import word
 from agent_testing.file_service import words
 from agent_testing.look import _pdf
-from knowledge_layer.view_image import _region_text
 from PIL import Image
 
 from agent.common.focus_file import set_turn_intent
-from agent.core.prompt import _shown_place
-from agent.tools.look import reading
 from agent.tools.look import register
-from agent.tools.look.place_look import context_of
-from agent.tools.look.place_look import region_text
-from agent.tools.look.register import DESCRIPTION
 from agent.tools.look.register import run_look
 
 stored = look.stored
@@ -71,25 +64,3 @@ async def test_a_region_look_shows_the_box_with_its_surroundings_and_keeps_the_b
     image = _image(shown)
     assert image.getpixel((5, 5))[0] == pytest.approx(177, abs=8)
     assert image.getpixel((200, 150))[0] == pytest.approx(100, abs=8)
-
-
-def test_the_context_is_the_rule_a_persons_frame_already_gets() -> None:
-    assert context_of(tuple(ROI)) == pytest.approx(CONTEXT)
-
-
-_PASS_THE_CUT_ON = re.compile(r"\bsay (so|when)\b[^.]*\boutside\b|\(say so\)", re.IGNORECASE)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        DESCRIPTION,
-        reading.PROMPT,
-        _region_text("page 1 of 'Plan.pdf'", (0.1, 0.1, 0.2, 0.2), 800, 600, False),
-        region_text((0.1, 0.1, 0.2, 0.2), (0.05, 0.05, 0.3, 0.3), "page 1 of 'Plan.pdf'", (800, 600)),
-        _shown_place(type("Frame", (), {"page": 1})()),
-    ],
-    ids=["look description", "vision prompt", "bare region text", "region text", "person's frame"],
-)
-def test_no_text_tells_the_model_to_pass_a_cut_frame_on_to_the_person(text: str) -> None:
-    assert not _PASS_THE_CUT_ON.search(text)

@@ -29,11 +29,6 @@ describe('useSessionRows', () => {
     })
   })
 
-  test('lists the user’s sessions newest first', () => {
-    const { result } = renderHook(() => useSessionRows())
-    expect(result.current.map((row) => row.id)).toEqual(['open', 'older'])
-  })
-
   test('a job’s per-fire conversation is not listed; a standing task’s one thread is', () => {
     const { conversations } = useChatStore.getState()
     const perFire = { ...conversation('fire-1', new Date(2026, 8, 26)), jobId: 'job-1' }

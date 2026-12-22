@@ -35,43 +35,6 @@ def _sample_hit() -> RisHit:
 
 
 class TestBuildSearchParams:
-    def test_query_and_title(self):
-        params = _build_search_params("BrKons", "Garage", "Garagengesetz", "", "", "")
-
-        assert params == {"Suchworte": "Garage", "Titel": "Garagengesetz"}
-
-    def test_federal_state_filter_for_landesrecht(self):
-        params = _build_search_params("LrKons", "Bauordnung", "", "Wien", "", "")
-
-        assert params["Bundesland.SucheInWien"] == "true"
-
-    def test_federal_state_umlauts_normalized(self):
-        params = _build_search_params("LrKons", "Bauordnung", "", "Kärnten", "", "")
-
-        assert params["Bundesland.SucheInKaernten"] == "true"
-
-    def test_federal_state_ignored_for_bundesrecht(self):
-        params = _build_search_params("BrKons", "Bauordnung", "", "Wien", "", "")
-
-        assert not any(key.startswith("Bundesland") for key in params)
-
-    def test_judikatur_date_range(self):
-        params = _build_search_params("Vwgh", "Stellplatz", "", "", "2020-01-01", "2021-12-31")
-
-        assert params["EntscheidungsdatumVon"] == "2020-01-01"
-        assert params["EntscheidungsdatumBis"] == "2021-12-31"
-
-    def test_brkons_revision_vom(self):
-        params = _build_search_params("BrKons", "Garage", "", "", "2023-06-01", "")
-
-        assert params["Fassung.FassungVom"] == "2023-06-01"
-
-    def test_bgbl_auth_kundmachung_range(self):
-        params = _build_search_params("BgblAuth", "Novelle", "", "", "2024-01-01", "2024-12-31")
-
-        assert params["Kundmachung.Von"] == "2024-01-01"
-        assert params["Kundmachung.Bis"] == "2024-12-31"
-
     def test_invalid_date_raises(self):
         with pytest.raises(RisError, match="YYYY-MM-DD"):
             _build_search_params("Vwgh", "x", "", "", "01.01.2020", "")

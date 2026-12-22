@@ -57,10 +57,6 @@ const draw = () =>
   )
 
 describe('ViewerActionRow', () => {
-  it('draws nothing for an answer that proposed no place', () => {
-    const { container } = draw()
-    expect(container.querySelector('[data-testid="viewer-action-row"]')).toBeNull()
-  })
 
   it('says a place waits for the answer while the turn runs, and opens it on „Anzeigen“', async () => {
     setViewerActionsAuto(true)

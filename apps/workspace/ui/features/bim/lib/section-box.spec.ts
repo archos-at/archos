@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { SECTION_BOX_MARGIN_METRES, sectionBoxAround } from './section-box'
 

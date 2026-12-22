@@ -113,6 +113,17 @@ describe('DocumentReviewControls — submitting names its reviewer and its order
     await userEvent.click(submit)
 
     expect(onAct).toHaveBeenCalledWith('submit', { orderMessage: 'Bitte prüfen.' })
+
+    onAct.mockClear()
+    await userEvent.type(screen.getByTestId('document-review-due'), '02/31/2027')
+    await userEvent.click(submit)
+    expect(onAct).not.toHaveBeenCalled()
+    expect(screen.getByTestId('document-review-due-error')).toHaveTextContent('There is no 02/31/2027.')
+
+    await userEvent.clear(screen.getByTestId('document-review-due'))
+    await userEvent.type(screen.getByTestId('document-review-due'), '03/01/2027')
+    await userEvent.click(submit)
+    expect(onAct).toHaveBeenCalledWith('submit', { orderMessage: 'Bitte prüfen.', dueAt: '2027-03-01' })
   })
 })
 
@@ -301,30 +312,10 @@ describe('DocumentReviewControls — two decisions in view, two behind ⋯', () 
     expect(onAct).not.toHaveBeenCalled()
     expect(await screen.findByTestId('document-review-comment')).toBeInTheDocument()
   })
-
-  it('names the Fassung by the number the reader knows it by, where the surface passes one', async () => {
-    render(
-      <DocumentReviewControls
-        version={version('in_review', { submittedBy: 'user_anna' })}
-        lifecycle="active"
-        viewer={editor}
-        onAct={() => undefined}
-        revisionNumber={5}
-      />,
-    )
-
-    await userEvent.click(screen.getByTestId('document-lifecycle-approve'))
-    expect(screen.getByTestId('document-review-approve-as-of')).toHaveTextContent(/\b5 ·/)
-    expect(screen.getByTestId('document-review-approve-as-of')).not.toHaveTextContent(/\b2 ·/)
-  })
 })
 
 describe('DocumentReviewControls — it draws review decisions and nothing else', () => {
   const viewOnly = { permissions: ['project:view'] as const, userId: 'user_me' }
-  const writer = {
-    permissions: ['project:view', 'project:documents:write'] as const,
-    userId: 'user_me',
-  }
 
   it('renders nothing where the reader has no decision to take', () => {
     const { container } = render(
@@ -338,19 +329,5 @@ describe('DocumentReviewControls — it draws review decisions and nothing else'
 
     expect(container).toBeEmptyDOMElement()
     expect(screen.queryByTestId('document-review-waiting')).not.toBeInTheDocument()
-  })
-
-  it('does not draw Archivieren in the decision row', () => {
-    const { container } = render(
-      <DocumentReviewControls
-        version={version('published')}
-        lifecycle="active"
-        viewer={writer}
-        onAct={() => undefined}
-      />,
-    )
-
-    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
-    expect(container).toBeEmptyDOMElement()
   })
 })

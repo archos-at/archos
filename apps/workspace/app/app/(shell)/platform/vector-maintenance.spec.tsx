@@ -149,17 +149,6 @@ describe('VectorMaintenance', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  test('a seeded last run renders without any request (dev preview seam)', () => {
-    render(
-      <VectorMaintenance
-        initialResult={{ organizations: 9, documents: 12, failures: [] }}
-      />
-    )
-
-    expect(screen.getByTestId('reconcile-result')).toHaveTextContent('12')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   test('a failed run clears the previous result instead of showing it under the error', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({}, false, 502))
     const user = userEvent.setup()

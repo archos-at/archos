@@ -189,7 +189,6 @@ export const baseKnowledge = {
     issuer: 'Issuer',
     inForceFrom: 'In force from',
     inForceFromHint: 'Leave empty when it applies from its edition date. Decides which edition applies to a project.',
-    dateTokens: { day: 'DD', month: 'MM', year: 'YYYY' },
     kind: 'Kind',
     designation: 'Designation',
     designationHint: 'How it is cited, e.g. ÖNORM B 1600:2017. Empty for commentaries and directives without a number.',

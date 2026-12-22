@@ -1,10 +1,11 @@
+// @vitest-environment node
 // @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import postcss, { type Root, type Rule } from 'postcss'
 import { describe, expect, it } from 'vitest'
-import { calleeName, nodesOf, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
+import { calleeName, nodesOf, parseSource, sourcesNaming, ts, walk } from '@/test-utils/source-ast'
 import { srcEntries, srcJoin, srcPath } from '@/test-utils/source-tree'
 
 const CLASS_SEPARATORS = [' ', '\t', '\n', '\r']
@@ -136,7 +137,7 @@ const layeredRules = (root: Root): Set<Rule> => {
 
 describe('a hover reveal always has a second way in', () => {
   it('never hides a control behind hover alone', () => {
-    const offenders = inspectSources(productionSources(), (file) =>
+    const offenders = inspectSources(sourcesNaming(['group-hover:opacity-100']), (file) =>
       classRegions(file)
         .filter(
           (tokens) =>
@@ -151,7 +152,7 @@ describe('a hover reveal always has a second way in', () => {
   })
 
   it('never hides a control at rest on a screen that has no hover (a touch tablet past md)', () => {
-    const offenders = inspectSources(productionSources(), (file) =>
+    const offenders = inspectSources(sourcesNaming(['md:opacity-0']), (file) =>
       classRegions(file)
         .filter((tokens) => tokens.includes('md:opacity-0') && !tokens.includes('pointer-coarse:opacity-100'))
         .map((tokens) => tokens.join(' ').slice(0, 100)),
@@ -163,7 +164,7 @@ describe('a hover reveal always has a second way in', () => {
 describe('no height is measured against the large viewport', () => {
   it('sizes nothing in vh', () => {
     const offenders = inspectSources(
-      productionSources().filter((path) => !path.startsWith('app/dev/')),
+      sourcesNaming(['vh', 'h-screen']).filter((path) => !path.startsWith('app/dev/')),
       (file) => textsOf(file).flatMap((text) => [...viewportHeightAtoms(text), ...screenHeightAtoms(text)]),
     )
     expect(offenders, 'Size with dvh, svh or a container unit: vh and h-screen are the large viewport, taller than a phone shows.').toEqual([])
@@ -183,7 +184,7 @@ describe('no height is measured against the large viewport', () => {
 
 describe('no text field invites the iOS zoom', () => {
   it('gives every hand-written field a 16px floor where a soft keyboard is likely', () => {
-    const offenders = inspectSources(productionSources(), (file) =>
+    const offenders = inspectSources(sourcesNaming(['<input', '<textarea']), (file) =>
       elementsNamed(file, ['input', 'textarea'])
         .filter((element) => !exemptField(element))
         .map(classTokensOf)
@@ -194,7 +195,7 @@ describe('no text field invites the iOS zoom', () => {
   })
 
   it('never rebuilds the floor out of a viewport breakpoint', () => {
-    const offenders = inspectSources(productionSources(), (file) =>
+    const offenders = inspectSources(sourcesNaming(['<input', '<textarea']), (file) =>
       elementsNamed(file, ['input', 'textarea'])
         .filter((element) => !exemptField(element))
         .flatMap(classTokensOf)
@@ -206,7 +207,7 @@ describe('no text field invites the iOS zoom', () => {
 
 describe('a dialog footer is pinned by the primitive, not by hand', () => {
   it('no DialogFooter carries its own sticky', () => {
-    const offenders = inspectSources(productionSources(), (file) =>
+    const offenders = inspectSources(sourcesNaming(['<DialogFooter']), (file) =>
       elementsNamed(file, ['DialogFooter'])
         .filter((element) => {
           const className = attributeOf(element, 'className')?.initializer

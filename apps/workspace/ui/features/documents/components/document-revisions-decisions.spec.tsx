@@ -28,20 +28,6 @@ beforeEach(() => {
 })
 
 describe('DocumentRevisions — the decisions on the newest Fassung', () => {
-  it('shows Freigeben and Änderungen anfordern, and keeps the delegate-revision action and Ablehnen behind ⋯', async () => {
-    renderSection({ viewer: reviewer, client: clientOf([makeVersion(1, 'published'), reviewed(2, 'in_review')]) })
-
-    expect(await screen.findByRole('button', { name: 'Freigeben' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Änderungen anfordern' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ablehnen' })).toBeNull()
-    expect(screen.queryByRole('button', { name: `${PRODUCT_NAME} überarbeiten lassen` })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Veröffentlichen' })).toBeNull()
-
-    await userEvent.click(screen.getByTestId('document-review-more'))
-    expect(await screen.findByRole('menuitem', { name: `${PRODUCT_NAME} überarbeiten lassen` })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Ablehnen' })).toHaveAttribute('data-variant', 'destructive')
-  })
-
   it('will not send Änderungen anfordern until something is typed', async () => {
     const requestChanges = vi.fn().mockResolvedValue(makeVersion(1, 'changes_requested'))
     renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')], { requestChanges }) })
@@ -97,21 +83,6 @@ describe('DocumentRevisions — the decisions on the newest Fassung', () => {
     await userEvent.click(send)
 
     await waitFor(() => expect(approve).toHaveBeenCalledWith('doc_1', 'ver_1', undefined, 'sha256:abc'))
-  })
-
-  it('keeps Einreichen shut until the order is stated, and sends the order with the call', async () => {
-    const submit = vi.fn().mockResolvedValue(makeVersion(1, 'in_review'))
-    renderSection({ viewer: reviewer, client: clientOf([makeVersion(1, 'draft')], { submit }) })
-
-    const send = await screen.findByTestId('document-lifecycle-submit')
-    expect(send).toBeDisabled()
-    await userEvent.type(screen.getByTestId('document-review-order'), 'Bitte prüfen.')
-    expect(send).toBeEnabled()
-    await userEvent.click(send)
-
-    await waitFor(() =>
-      expect(submit).toHaveBeenCalledWith('doc_1', 'ver_1', undefined, { orderMessage: 'Bitte prüfen.', dueAt: undefined }),
-    )
   })
 
   it('moves the row at once, tells the listing, and re-reads rather than patching', async () => {

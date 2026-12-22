@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw'
 import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
-import type { SearchBody } from '@/lib/search/search-wire'
+import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -275,6 +275,31 @@ describe('CommandPalette: the workspace search', () => {
     expect(calls).toBe(2)
   })
 
+  it('says that the search inside documents is not answering, never that nothing is there, shows the names it found and asks again', async () => {
+    const section = SEARCH_FIXTURE_RESPONSE.sections.document!
+    const two = { ...section, hits: section.hits.slice(0, 2), total: 2, similar: 0, totalIsLowerBound: true }
+    let answer: SearchResponse = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { ...two, hits: [], total: 0 } }, contentPartial: true, contentFailed: true }
+    server.use(http.post('*/api/search', () => HttpResponse.json(answer)))
+    render(palette())
+    typeWithoutPause('xyz')
+    const retry = await screen.findByTestId('palette-search-retry')
+    expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Die Suche im Inhalt antwortet gerade nicht')
+    expect(screen.queryByText(/Kein Inhalt gefunden/)).not.toBeInTheDocument()
+    await waitFor(() => expect(retry).toHaveAttribute('aria-selected', 'true'))
+
+    answer = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: two }, contentPartial: true, contentFailed: true }
+    await userEvent.keyboard('{Enter}')
+    const documents = await screen.findByTestId('palette-group-document')
+    expect(documents).not.toHaveTextContent('von')
+    expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Gezeigt wird nur, was nach Namen und Angaben passt.')
+    expect(screen.getByTestId('palette-search-retry')).toBeInTheDocument()
+
+    answer = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { ...two, hits: [], total: 0, totalIsLowerBound: false } } }
+    await userEvent.click(screen.getByTestId('palette-search-retry'))
+    await screen.findByText('Kein Inhalt gefunden für „xyz“')
+    expect(screen.queryByTestId('palette-search-retry')).not.toBeInTheDocument()
+  })
+
   it('lists what was opened from here last, newest first, and opens it again', async () => {
     const view = render(palette())
     await userEvent.type(field(), 'Fluchtweg')
@@ -493,7 +518,7 @@ describe('CommandPalette: the workspace search', () => {
     await userEvent.type(field(), 'Fluchtweg')
     await userEvent.click(screen.getByTestId('palette-kind-chats'))
     const all = await screen.findByTestId('palette-workspace-search')
-    await waitFor(() => expect(all).toHaveTextContent('Alle 1 Treffer mit Filtern öffnen'))
+    await waitFor(() => expect(all).toHaveTextContent('Den einen Treffer mit Filtern öffnen'))
     await userEvent.click(all)
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&kind=conversation')
   })

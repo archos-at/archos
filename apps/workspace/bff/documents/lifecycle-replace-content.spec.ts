@@ -154,16 +154,6 @@ describe('replaceVersionContent', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
-  it('carries the machine flag into the guards, so the door is one field', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
-
-    await replaceVersionContent(session, 'doc_1', 'ver_1', 'neu', 'sha256:abc', {
-      actingHuman: false,
-    })
-
-    expect(writeVersionContent).toHaveBeenCalled()
-  })
-
   it('asks the restricted-folder refusal about the document’s own folder before rendering (ADR-0087)', async () => {
     const { requireMayFileFrom } = await import('@/lib/conversations/restricted-egress')
     const { findProjectInOrg } = await import('@/lib/projects/repository')

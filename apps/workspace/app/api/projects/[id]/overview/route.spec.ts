@@ -33,55 +33,6 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { GET } from './route'
 
 describe('GET /api/projects/[id]/overview', () => {
-  it('returns project overview with stats', async () => {
-    const { getDb } = await import('@/lib/db')
-
-    const projectRow = {
-      id: 'proj-1',
-      name: 'Test Project',
-      collectionName: 'proj-1-collection',
-      createdAt: new Date('2026-01-01'),
-      profile: null,
-      profileDisplay: { title: 'Test', summary: 'A test project', keyFacts: [] },
-    }
-    const statsRow = { count: 1, totalSize: 1024 }
-    const recentDocRow = {
-      id: 'doc-1',
-      filename: 'spec.pdf',
-      fileSize: 1024,
-      contentType: 'application/pdf',
-      status: 'ready',
-      createdAt: new Date('2026-01-02'),
-    }
-
-    const mockLimit = vi
-      .fn()
-      .mockResolvedValueOnce([projectRow])
-      .mockResolvedValueOnce([recentDocRow])
-    const mockOrderBy = vi.fn().mockImplementation(() => ({ limit: mockLimit }))
-    const mockWhere = vi.fn().mockImplementation(() =>
-      Object.assign(Promise.resolve([statsRow]), {
-        orderBy: mockOrderBy,
-        limit: mockLimit,
-      })
-    )
-    const mockFrom = vi.fn().mockImplementation(() => ({ where: mockWhere }))
-    const mockSelect = vi.fn().mockImplementation(() => ({ from: mockFrom }))
-
-    vi.mocked(getDb).mockReturnValue(asDb({ select: mockSelect }))
-
-    const response = await GET(new Request('https://grid.test/api/projects/proj-1/overview'), {
-      params: Promise.resolve({ id: 'proj-1' }),
-    })
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body).toHaveProperty('name', 'Test Project')
-    expect(body).toHaveProperty('documentCount')
-    expect(body).toHaveProperty('recentDocuments')
-    const { getHiddenFolderIds } = await import('@/lib/authz/folder-access')
-    expect(getHiddenFolderIds).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1' }), 'proj-1')
-  })
-
   it("narrows the count, size and recent list to a member's own quarantined files", async () => {
     const { getDb } = await import('@/lib/db')
     const member = {

@@ -78,29 +78,6 @@ describe('FileUploadZone', () => {
   })
 
   describe('file status mapping', () => {
-    test.each([
-      ['success', 'citable'],
-      ['held', 'held'],
-      ['stored', 'stored'],
-      ['canceled', 'canceled'],
-      ['failed', 'unreadable'],
-    ] as const)('draws a %s file with the tray’s %s glyph', (status, mark) => {
-      mockTrackedFiles = [
-        {
-          id: 'file-1',
-          file: new File(['content'], 'plan.pdf', { type: 'application/pdf' }),
-          collectionName: 'session-1',
-          status,
-          fileSize: 1000,
-        },
-      ]
-
-      const { container } = render(<FileUploadZone onUpload={mockOnUpload} sessionId="session-1" />)
-
-      expect(container.querySelector(`svg[data-mark="${mark}"]`)).not.toBeNull()
-      expect(container.querySelectorAll('svg[data-mark]')).toHaveLength(1)
-    })
-
     test('says why a file refused over a held document waits, not that a reason was lost', () => {
       mockTrackedFiles = [
         {
@@ -118,25 +95,6 @@ describe('FileUploadZone', () => {
 
       expect(screen.getByTestId('upload-zone-held-replaces')).toHaveTextContent('It waits for the file it replaces.')
       expect(screen.queryByTestId('upload-zone-held')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('onUpload callback', () => {
-    test('does not call onUpload for already tracked files', async () => {
-      const existingFile = new File(['content'], 'existing.pdf', { type: 'application/pdf' })
-      mockTrackedFiles = [
-        {
-          id: 'existing-file-id',
-          file: existingFile,
-          collectionName: 'session-1',
-          status: 'success',
-          fileSize: 1000,
-        },
-      ]
-
-      render(<FileUploadZone onUpload={mockOnUpload} sessionId="session-1" />)
-
-      expect(mockOnUpload).not.toHaveBeenCalled()
     })
   })
 

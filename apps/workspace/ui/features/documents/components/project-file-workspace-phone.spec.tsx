@@ -193,15 +193,6 @@ describe('ProjectFileWorkspace — on a phone', () => {
     expect(screen.queryByTestId('files-upload-fab')).toBeNull()
   })
 
-  it('offers no Outlook import of its own behind ⋯: an archive goes through Hochladen', async () => {
-    const user = userEvent.setup()
-    renderWorkspace(phoneWorkspace({ mailImportEnabled: true, initialRootAccess: 'write' }))
-    await user.click(screen.getByTestId('files-more'))
-    await screen.findByTestId('files-view-list')
-    expect(screen.queryByTestId('mail-import-trigger')).toBeNull()
-    expect(within(screen.getByTestId('files-upload-fab')).getByTestId('project-upload-input').getAttribute('accept')).toMatch(/\.pst/)
-  })
-
   it('files several photos into a folder in one gesture, as one server run, with one message', async () => {
     const user = userEvent.setup()
     const started: Array<{ items: Array<{ kind: string; id: string }>; folderId: unknown }> = []

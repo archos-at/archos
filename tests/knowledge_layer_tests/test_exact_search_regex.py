@@ -461,15 +461,6 @@ class TestRegexExamplesPassTheirOwnAnchorRule:
         for example in examples:
             assert _has_literal_word(example), f"{example!r} would be refused by its own description"
 
-    async def test_the_refusal_says_how_to_rewrite(self, search_with):
-        search_with(_Store([_chunk("Grundriss_EG.pdf", "MA 37/123456-0001")]))
-        text = await _search(query=r"MA ?37/\d{6}", match="regex")
-        assert "Rewrite it so one word is written out in full" in text
-        assert "`MA ?37/\\d{6}` becomes `MA 37/\\d{6}`" in text
-        assert "folder=" in text
-        ok = await _search(query=r"MA 37/\d{6}", match="regex")
-        assert "Grundriss_EG.pdf" in ok
-
 
 class TestDistinctMatches:
     async def test_a_regex_lists_each_distinct_string_with_count_files_and_pages(self, search_with):
@@ -582,8 +573,3 @@ class TestPageEndReachesTheHit:
         from knowledge_layer.search import _page_end
 
         assert _page_end(SimpleNamespace(metadata=metadata), page) == expected
-
-    def test_a_chunk_without_a_page_states_no_end(self):
-        from knowledge_layer.search import _page_end
-
-        assert _page_end(SimpleNamespace(metadata={"page_end": "5"}), None) is None

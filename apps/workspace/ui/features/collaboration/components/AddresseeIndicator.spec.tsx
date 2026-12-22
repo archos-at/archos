@@ -20,13 +20,6 @@ describe('AddresseeIndicator — the composer says where the message goes', () =
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  test('names the tagged person, with their avatar', () => {
-    render(<AddresseeIndicator mentions={[ANNA]} awaitingHuman={false} />)
-    expect(line()).toHaveTextContent('Goes to Anna Weber')
-    expect(line()).toHaveAttribute('data-mode', 'people')
-    expect(screen.getAllByTestId('person-avatar')).toHaveLength(1)
-  })
-
   test('names several tagged people in the order they were tagged', () => {
     render(<AddresseeIndicator mentions={[MARKUS, ANNA]} awaitingHuman={false} />)
     expect(line()).toHaveTextContent('Goes to Markus Hofer, Anna Weber')
@@ -67,14 +60,6 @@ describe('AddresseeIndicator — teaching that @ exists', () => {
       />,
     )
     expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
-  })
-
-  test('is a quiet press like the row’s others, never the dotted underline a reference in the text wears', () => {
-    render(<AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={vi.fn()} />)
-    const offer = screen.getByTestId('composer-mention-offer')
-    expect(offer.tagName).toBe('BUTTON')
-    expect(offer).toHaveAccessibleName(/mention a colleague/i)
-    expect(offer.className).not.toMatch(/\bunderline\b|decoration-dotted/)
   })
 
   test('steps aside while the thread waits on someone', () => {

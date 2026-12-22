@@ -3,7 +3,7 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { type SearchableOperation, nameCoverage, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
+import { type SearchableOperation, nameCoverageOf, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
@@ -80,9 +80,20 @@ export function searchableValues(principal: AgentPrincipal, scope: SearchScope =
   ]
 }
 
+const MERGED_TEXTS = new WeakMap<MergedOperation, Map<string, SearchableOperation>>()
+
 function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation, scope: SearchScope): SearchableOperation {
   if (!('variants' in op)) return op
   const values = rankedValues(principal, op, scope)
+  const texts = MERGED_TEXTS.get(op) ?? new Map<string, SearchableOperation>()
+  MERGED_TEXTS.set(op, texts)
+  const key = values.join(' ')
+  const text = texts.get(key) ?? mergedText(op, values)
+  texts.set(key, text)
+  return text
+}
+
+function mergedText(op: MergedOperation, values: readonly string[]): SearchableOperation {
   const variants = values.map((value) => op.variants[value] as VariantRoutes)
   return {
     name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
@@ -135,6 +146,7 @@ function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number,
 export function rank(ctx: McpCallContext, query: string, domain: string | undefined, code = false): Hit[] {
   const scope: SearchScope = { code, query }
   const score = scorerFor(ctx, query, scope)
+  const coverage = nameCoverageOf(query)
   const offered = searchable(ctx.principal)
   const catalog: Hit[] = offered.catalog
     .filter((op) => ranksBy(ctx.principal, op, scope))
@@ -152,7 +164,7 @@ export function rank(ctx: McpCallContext, query: string, domain: string | undefi
     }))
   return [...catalog, ...backend]
     .filter((hit) => hit.score > 0)
-    .sort((a, b) => b.score - a.score || nameCoverage(query, b.name) - nameCoverage(query, a.name))
+    .sort((a, b) => b.score - a.score || coverage(b.name) - coverage(a.name))
 }
 
 function searchInput(principal: AgentPrincipal) {
@@ -207,7 +219,8 @@ export function clearMatch(hits: readonly Hit[], query: string): Hit | null {
   if (named) return named
   if (!second) return first
   if (first.score >= 2 * second.score) return first
-  if (first.score >= second.score && nameCoverage(query, first.name) > nameCoverage(query, second.name)) return first
+  const coverage = nameCoverageOf(query)
+  if (first.score >= second.score && coverage(first.name) > coverage(second.name)) return first
   return null
 }
 

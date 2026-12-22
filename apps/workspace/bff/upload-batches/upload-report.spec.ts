@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { DocumentReference, Dossier, DossierFact, ReadingCoverage } from '@/lib/documents/dossier'
 import type { FindingsDocument } from '@/lib/documents/findings'

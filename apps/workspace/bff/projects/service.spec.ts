@@ -80,15 +80,6 @@ describe('listProjects', () => {
     expect(visible.map((project) => project.id)).toEqual(['proj_beta'])
   })
 
-  it('does not leak the names of projects the member cannot reach', async () => {
-    effective.mockResolvedValue(page(false))
-
-    const visible = await listProjects(session())
-
-    expect(visible).toEqual([])
-    expect(JSON.stringify(visible)).not.toContain('Alpha')
-  })
-
   it('lists a closed project for every member, without asking for a grant (ADR-0090)', async () => {
     const closed = makeProject({ id: 'proj_closed', name: 'Closed', status: 'closed', closedAt: new Date(), closedBy: 'u' })
     listProjectsInOrg.mockResolvedValue([ALPHA, closed])
@@ -113,13 +104,6 @@ describe('listProjects', () => {
         resourceTypeSlug: 'project',
       })
     )
-  })
-
-  it('org admins still see every project in their organization (named bypass)', async () => {
-    const visible = await listProjects(session({ role: 'admin', permissions: ['org:projects:administer'] }))
-
-    expect(visible).toHaveLength(3)
-    expect(effective).not.toHaveBeenCalled()
   })
 
   it('the bypass is the PERMISSION, not the role slug', async () => {

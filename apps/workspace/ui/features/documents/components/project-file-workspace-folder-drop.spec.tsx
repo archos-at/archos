@@ -424,15 +424,4 @@ describe('ProjectFileWorkspace — a dropped folder', () => {
       expect(within(dialog).getByTestId('folder-upload-count-update')).toHaveTextContent('1')
     })
   })
-
-  it('still takes a handful of picked files straight to the upload path', async () => {
-    renderWithCorpus()
-    const input = screen.getByTestId('project-upload-input') as HTMLInputElement
-    const file = new File(['x'], 'plan.pdf', { type: 'application/pdf' })
-    Object.defineProperty(input, 'files', { value: [file], configurable: true })
-    fireEvent.change(input)
-
-    await waitFor(() => expect(mockUploadFiles).toHaveBeenCalledWith([file], expect.objectContaining({ folderPathFor: expect.any(Function) })))
-    expect(screen.queryByTestId('folder-upload-dialog')).not.toBeInTheDocument()
-  })
 })

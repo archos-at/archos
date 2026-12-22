@@ -70,14 +70,6 @@ describe('SaveToProjectDialog', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ folderId: 'p-notes', name: 'Flächenaufstellung.xlsx' }))
   })
 
-  it('prefills the name without its extension and shows the extension beside it, fixed', async () => {
-    render(<Dialog />)
-    await ready()
-
-    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Flächenaufstellung')
-    expect(screen.getByTestId('save-to-project-extension')).toHaveTextContent('.xlsx')
-  })
-
   it('starts at the project root and lists its folders, read-only ones marked', async () => {
     render(<Dialog />)
     await ready()

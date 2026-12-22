@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { validateOperationInput } from '@/lib/agent-api/dispatch'

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { REGION_MAX_ZOOM, regionZoom, unionBox } from './use-pdf-region-frame'
 

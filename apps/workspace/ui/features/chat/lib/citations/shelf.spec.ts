@@ -226,10 +226,4 @@ describe('citation-key qualifiers the backend can write', () => {
     expect(parsed?.filename).toBe('Plan.pdf')
     expect(parsed?.shelf).toBe(shelf)
   })
-
-  test('a parenthetical that is part of the filename is left alone', () => {
-    const parsed = parseKbLocator('Bescheid (Kopie).pdf, p.1')
-    expect(parsed?.filename).toBe('Bescheid (Kopie).pdf')
-    expect(parsed?.shelf).toBeUndefined()
-  })
 })

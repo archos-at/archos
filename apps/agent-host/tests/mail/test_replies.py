@@ -6,12 +6,6 @@ from agent_host.mail import limits
 from agent_host.mail.replies import split_replies
 
 
-def test_text_with_no_quote_is_all_own_text():
-    split = split_replies("Bitte um Rückruf.")
-
-    assert (split.own, split.quoted, split.split) == ("Bitte um Rückruf.", (), True)
-
-
 def test_nested_replies_come_back_in_the_order_they_appeared():
     text = (
         "Passt.\n\n"

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { whatsNew as de } from '@/i18n/dictionaries/de/whats-new'
 import { whatsNew as en } from '@/i18n/dictionaries/en/whats-new'

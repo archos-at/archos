@@ -34,6 +34,7 @@ export interface LevelPageBody {
   documents: DocumentWireRow[]
   nextCursor: string | null
   collectionName?: string
+  suggestion?: string
 }
 
 type Fetcher = typeof fetch
@@ -98,6 +99,7 @@ export async function fetchLevelPage(
     documents: Array.isArray(body.documents) ? (body.documents as DocumentWireRow[]) : [],
     nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
     ...(typeof body.collectionName === 'string' ? { collectionName: body.collectionName } : {}),
+    ...(typeof body.suggestion === 'string' ? { suggestion: body.suggestion } : {}),
   }
 }
 

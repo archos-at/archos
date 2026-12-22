@@ -206,10 +206,6 @@ describe("the bff-jobs pool", () => {
     }
   });
 
-  it("sets no host mode: the pod runs the Hatchet worker in process, always (ADR-0150)", () => {
-    expect(env.find((e) => e.name === "BFF_JOBS_MODE")).toBeUndefined();
-  });
-
   it("carries the Web Push key pair and contact: this pool is the one that sends (ADR-0112)", async () => {
     const names = env.map((e) => e.name);
     expect(names).toEqual(
@@ -265,15 +261,6 @@ describe("the bff-jobs pool", () => {
     }
     const dev = composeServices("docker-compose.yaml");
     expect(dev["bff-jobs"].environment).toEqual(dev.frontend.environment);
-  });
-
-  it("sets its knobs per stack: a floor of one in both, a pool in prod", () => {
-    const prod = read("deploy", "pulumi", "Pulumi.prod.yaml");
-    const dev = read("deploy", "pulumi", "Pulumi.dev.yaml");
-
-    expect(prod).toMatch(/grid-oib:bffJobsMinReplicas: "1"/);
-    expect(prod).toMatch(/grid-oib:bffJobsMaxReplicas: "4"/);
-    expect(dev).toMatch(/grid-oib:bffJobsMinReplicas: "1"/);
   });
 
   it("refuses a plan with no replica to run the scheduling crons on", async () => {

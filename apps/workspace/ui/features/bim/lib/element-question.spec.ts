@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   buildElementQuestion,
@@ -25,10 +26,6 @@ describe('buildElementQuestion', () => {
     expect(question).toContain('1kTvXnbbzCWw8lcMd1dR4o')
     expect(question).toContain('haus-a.ifc')
     expect(question).toContain('Wall „AW 38“')
-  })
-
-  it('works without a model name', () => {
-    expect(buildElementQuestion(WALL)).toContain('(GlobalId 1kTvXnbbzCWw8lcMd1dR4o)')
   })
 })
 

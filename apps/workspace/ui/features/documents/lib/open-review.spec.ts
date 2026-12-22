@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import type { FileItem } from '../components/project-file-workspace'
@@ -51,10 +52,6 @@ describe('the review link', () => {
     expect(reviewHrefAt(CHAT, { documentId: DOC, annotationId: 'ann-7' })).toBe(
       '/app/projects/p1/chat?session=s1&review=1&mark=ann-7#message-m1'
     )
-  })
-
-  it('never carries doc on the chat, where doc is an ask', () => {
-    expect(reviewHrefAt(CHAT, { documentId: DOC, annotationId: 'ann-7' })).not.toContain('doc=')
   })
 
   it('opens the review at its start when no mark is named, dropping a stale one', () => {

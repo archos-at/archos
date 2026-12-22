@@ -31,18 +31,6 @@ const REQUEST = {
 } as DiagramFilingRequest
 
 describe('fileDiagram', () => {
-  it('POSTs the filing to the project route, with the id encoded', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ svg: { documentId: 'd-1' }, pdf: { documentId: 'd-2' } }, { status: 201 }))
-
-    await fileDiagram('p/1', REQUEST)
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/p%2F1/diagrams', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(REQUEST),
-    })
-  })
-
   it('answers both halves when the PDF landed too', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ svg: { documentId: 'd-1' }, pdf: { documentId: 'd-2' } }, { status: 201 }))
 

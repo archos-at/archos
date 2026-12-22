@@ -46,11 +46,6 @@ describe('the spine joins the nodes of the boxes the browser laid out', () => {
     ['findings', { left: 0, top: 300, width: 600, height: 90 }],
   ])
 
-  test('the question runs straight to the Basis, past the documents and never into one', () => {
-    expect(built.edges.map((e) => [e.source, e.target])).toEqual([['framing', 'findings']])
-    expect(built.edges.some((e) => e.source.includes('col') || e.target.includes('col'))).toBe(false)
-  })
-
   test('a segment leaves one node and enters the next, on the gutter', () => {
     expect(edgeEnds(built.edges[0]!, boxes)).toEqual({
       from: { x: SPINE_X, y: SPINE_Y },

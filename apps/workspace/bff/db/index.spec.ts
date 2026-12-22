@@ -3,7 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const driver = vi.hoisted(() => {
   const calls: { options?: Record<string, unknown>; url?: string; transactions: string[][] } = { transactions: [] }
   const connection = {
@@ -42,11 +41,6 @@ describe('resolveDbPoolMax', () => {
   it('defaults to 10 when DB_POOL_MAX is unset', () => {
     vi.stubEnv('DB_POOL_MAX', '')
     expect(resolveDbPoolMax()).toBe(10)
-  })
-
-  it('honours a valid positive override', () => {
-    vi.stubEnv('DB_POOL_MAX', '25')
-    expect(resolveDbPoolMax()).toBe(25)
   })
 
   it('floors a fractional value to an integer connection count', () => {

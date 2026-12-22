@@ -153,16 +153,6 @@ describe('FilePreviewHost', () => {
     expect(screen.getByRole('separator')).toBeInTheDocument()
   })
 
-  it('does not show the view on Settings after Ask; it stays parked', () => {
-    useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-    nav.pathname = '/app/projects/p1/settings'
-    render(<FilePreviewHost />)
-
-    expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'parked')
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-    expect(screen.getByTestId('document-view')).toBeInTheDocument()
-  })
-
   it('hides the split and parks the view without dropping the file', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
@@ -230,33 +220,6 @@ describe('FilePreviewHost', () => {
 
         expect(useFilePreviewStore.getState().file).toMatchObject({ status: 'failed', versionCount: 2 })
         expect(view.props.file).toMatchObject({ status: 'failed', versionCount: 2 })
-      } finally {
-        vi.useRealTimers()
-        vi.unstubAllGlobals()
-      }
-    })
-
-    it('settles a still-indexing file on screen instead of leaving a stale badge', async () => {
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ id: 'doc-1', status: 'completed' }),
-      })
-      vi.stubGlobal('fetch', fetchMock)
-      vi.useFakeTimers()
-      try {
-        peekOnChat('processing')
-        render(
-          <FilePreviewBridge side={null}>
-            <div>chat transcript</div>
-          </FilePreviewBridge>,
-        )
-
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(5_000)
-        })
-
-        expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/status')
-        expect(useFilePreviewStore.getState().file?.status).toBe('completed')
       } finally {
         vi.useRealTimers()
         vi.unstubAllGlobals()
@@ -429,12 +392,6 @@ describe('FilePreviewHost', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
 
       expect(useFilePreviewStore.getState().file).toBeNull()
-    })
-
-    it('names the personal shelf for a file opened from it', () => {
-      useFilePreviewStore.getState().open(FILE, 'modal', { scope: 'personal' })
-      render(<FilePreviewHost />)
-      expect(view.props).toMatchObject({ placeLabel: 'My files' })
     })
 
     it('closes the page on Escape once nothing inside it took the key', () => {

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { foldSearchText, nameCoverage, operationScorer, searchWordGroups, stemSearchWord } from './operation-search'
+import { foldSearchText, nameCoverageOf, operationScorer, searchWordGroups, stemSearchWord } from './operation-search'
 
 const memberAdd = {
   name: 'project-member-add',
@@ -132,9 +132,9 @@ describe('a phrase that means something its words do not', () => {
   })
 })
 
-describe('nameCoverage', () => {
+describe('nameCoverageOf', () => {
   it('counts the query words an operation’s own name holds', () => {
-    expect(nameCoverage('Grundriss messen', 'drawing-measure')).toBe(2)
-    expect(nameCoverage('Grundriss messen', 'document-read')).toBe(0)
+    expect(nameCoverageOf('Grundriss messen')('drawing-measure')).toBe(2)
+    expect(nameCoverageOf('Grundriss messen')('document-read')).toBe(0)
   })
 })

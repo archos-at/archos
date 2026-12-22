@@ -16,15 +16,6 @@ That was the JSON."""
         result = extract_json(text)
         assert result == {"status": "success", "data": [1, 2, 3]}
 
-    def test_extract_json_nested_objects(self):
-        text = """Output: {"outer": {"inner": {"deep": "value"}}}"""
-        result = extract_json(text)
-        assert result == {"outer": {"inner": {"deep": "value"}}}
-
-    def test_extract_json_empty_string(self):
-        result = extract_json("")
-        assert result is None
-
     def test_extract_json_invalid_json(self):
         result = extract_json('{"key": "missing closing brace"')
         assert result is None

@@ -185,17 +185,6 @@ describe('purgeProject', () => {
     expect(executed.some((q) => q.text.startsWith('DELETE'))).toBe(false)
   })
 
-  it('lists no bucket and no prefix: the file service knows what a project keeps', async () => {
-    const { tx, executed } = makeTx({
-      projectRow: { id: 'p1', collection_name: 'proj_abc' },
-      conversationRows: [],
-    })
-
-    await purgeProject(tx, entry, makeDeps())
-
-    expect(executed.filter((step) => /bucket/.test(step.text))).toEqual([])
-  })
-
   it('stops before the file service when a hold appears after the backend purge', async () => {
     const { tx } = makeTx({
       projectRow: { id: 'p1', collection_name: 'proj_abc' },

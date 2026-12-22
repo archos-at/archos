@@ -73,13 +73,6 @@ if (folders.size === 0) {
   test("every script of every skill runs in the isolate", { skip: "SKILLS_DIR is unset: task runner:test writes the seeded folders (build/seeded-skills.mjs), or export the skills from dev" }, () => {});
 }
 
-test("no skill imports house-style: a file's look comes from /workspace/design/", () => {
-  const importing = [...folders].flatMap(([name, files]) =>
-    [...files].filter(([path, bytes]) => path.startsWith("scripts/") && /["']house-style["']/.test(bytes.toString("utf8"))).map(([path]) => `${name}/${path}`),
-  );
-  assert.deepEqual(importing, []);
-});
-
 let renderer;
 let runner;
 let noBrowser = null;

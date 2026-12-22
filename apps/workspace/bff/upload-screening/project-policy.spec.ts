@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { screenUploadName } from './name-screen'
 import { SUGGESTED_SCREENING_POLICY } from './policy'

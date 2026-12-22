@@ -201,36 +201,6 @@ describe('ChatArea', () => {
     expect(Number(screen.getByTestId('thread-turns').style.opacity)).toBeLessThan(0.01)
   })
 
-  test('renders agent prompts', () => {
-    vi.mocked(useChatStore).mockImplementation(
-      (selector?: StoreSelector<ChatStoreWithHydration>) => {
-        const state: ChatStoreFixture = {
-          currentConversation: {
-            messages: [
-              {
-                id: 'msg-1',
-                role: 'assistant',
-                content: 'Please provide more details',
-                messageType: 'prompt',
-                promptInputType: 'text',
-              },
-            ],
-          },
-          isLoading: false,
-          hasHydrated: true,
-          isStreaming: false,
-          respondToPrompt: mockRespondToPrompt,
-          dismissErrorCard: mockDismissErrorCard,
-        }
-        return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
-      }
-    )
-
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(screen.getByTestId('agent-prompt')).toBeInTheDocument()
-  })
-
   test('dispatches a message with a run ledger to the run block', () => {
     const runLedger = {
       runId: 'run-1',

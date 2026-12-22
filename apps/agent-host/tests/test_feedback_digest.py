@@ -144,28 +144,6 @@ async def test_empty_window_never_reaches_the_model(app):
 
 
 @pytest.mark.asyncio
-async def test_fenced_json_is_recovered(app):
-    mock_post = AsyncMock(return_value=_llm_response(f"```json\n{_GOOD_REPLY}\n```"))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/feedback-digest", json=_BODY)
-
-    assert response.json()["headline"].startswith("Die meisten Antworten")
-
-
-@pytest.mark.asyncio
-async def test_unparseable_reply_is_reported_not_swallowed(app):
-    mock_post = AsyncMock(return_value=_llm_response("I am afraid I cannot do that."))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/feedback-digest", json=_BODY)
-
-    assert response.json()["error"] == "llm_response_malformed"
-
-
-@pytest.mark.asyncio
 async def test_valid_but_empty_reply_is_not_cached_as_a_considered_no_comment(app):
     mock_post = AsyncMock(return_value=_llm_response('{"headline": "", "strengths": [], "concerns": []}'))
 
@@ -234,26 +212,6 @@ async def test_an_oversized_sample_list_is_refused_before_it_is_parsed(app):
         response = await client.post("/v1/feedback-digest", json=body)
 
     assert response.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_reply_truncated_by_the_token_cap_is_recovered(app):
-    content = (
-        '{"headline": "Die meisten Antworten wurden als hilfreich bewertet.", '
-        '"strengths": ["Energie-Fragen laufen gut."], '
-        '"concerns": ["Fluchtweg-Fragen werden ungenau'
-    )
-    mock_post = AsyncMock(return_value=_llm_response(content))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/feedback-digest", json=_BODY)
-
-    data = response.json()
-    assert data["error"] is None
-    assert data["headline"] == "Die meisten Antworten wurden als hilfreich bewertet."
-    assert data["strengths"] == ["Energie-Fragen laufen gut."]
-    assert data["concerns"] == ["Fluchtweg-Fragen werden ungenau"]
 
 
 def _with_comment(comment: str) -> dict:

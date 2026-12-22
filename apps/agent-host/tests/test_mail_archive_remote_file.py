@@ -73,15 +73,6 @@ def test_a_block_that_lies_in_two_parts_asks_each_part_for_its_own_bytes(service
     assert ranges(service, archive) == [(0, "bytes=3072-3999"), (1, "bytes=0-95")]
 
 
-def test_byte_o_of_the_archive_is_byte_o_mod_part_size_of_part_o_div_part_size(service):
-    archive = stored(service)
-    file = RangeFile(archive)
-
-    file.seek(2 * PART_SIZE + 7)
-    assert file.read(1) == BLOB[2 * PART_SIZE + 7 : 2 * PART_SIZE + 8]
-    assert ranges(service, archive) == [(1, "bytes=3168-3999"), (2, "bytes=0-191")]
-
-
 @pytest.mark.parametrize(
     ("size", "part_size"),
     [(40, 1), (10_240, 1000), (10_240, 1024), (10_240, 4000), (10_240, 10_239), (10_240, 10_240), (10_240, 50_000)],

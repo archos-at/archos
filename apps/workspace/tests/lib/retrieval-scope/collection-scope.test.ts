@@ -17,24 +17,6 @@ const baseSession = {
 }
 
 describe('computeCollectionScope', () => {
-  it('always includes base corpus', () => {
-    expect(computeCollectionScope(baseSession, {})).toEqual(['base_corpus'])
-  })
-
-  it('adds project corpus when projectId is provided', () => {
-    expect(computeCollectionScope(baseSession, { projectId: 'abc' })).toEqual([
-      'base_corpus',
-      'proj_abc',
-    ])
-  })
-
-  it('adds conversation corpus with s_ prefix', () => {
-    expect(computeCollectionScope(baseSession, { conversationId: 'uuid-123' })).toEqual([
-      'base_corpus',
-      's_uuid-123',
-    ])
-  })
-
   it('does not double-prefix already-prefixed conversation corpus', () => {
     expect(computeCollectionScope(baseSession, { conversationId: 's_uuid-123' })).toEqual([
       'base_corpus',

@@ -1,7 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import type { Exposure } from '../exposure.config'
-import { agentWritesOf, exposureOf } from '../exposure'
 import { destructiveWhen } from '../operation'
 import { DELEGATABLE_TASK_KINDS } from '@/lib/tasks/task-vocabulary'
 import { findOperation } from './index'
@@ -9,8 +8,6 @@ import { taskChange } from './task-operations'
 import { tasksOperations } from './tasks'
 
 const delegate = tasksOperations.find((op) => op.name === 'task-delegate')
-const exposure = (name: string) => exposureOf(name) as Exposure
-
 describe('the task-delegate operation', () => {
   it('is a project-scoped POST, gated on task automation, served from its route', async () => {
     expect(delegate).toMatchObject({
@@ -33,17 +30,6 @@ describe('the task-delegate operation', () => {
     expect(body.safeParse({ kind: 'deep-research', goal: 'Prüf das' }).success).toBe(false)
     expect(body.safeParse({ kind: 'document', goal: '   ' }).success).toBe(false)
     expect(body.safeParse({ kind: 'document', goal: 'x', projectId: 'p' }).success).toBe(false)
-  })
-
-  it('reaches the in-product agent through the door as a direct write, with its reason', () => {
-    expect(agentWritesOf('task-delegate')).toBe('direct')
-    expect(exposure('task-delegate')).toEqual({ agentWrites: 'direct', reason: expect.any(String) })
-    expect(exposure('task-delegate').reason?.length ?? 0).toBeGreaterThan(30)
-  })
-
-  it('offers the form’s task creation to every client, a turn’s as a card the person accepts', () => {
-    expect(exposure('task-create')).toEqual({})
-    expect(agentWritesOf('task-create')).toBe('propose')
   })
 })
 

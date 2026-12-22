@@ -16,7 +16,6 @@ if (hasDom) {
   const { configure } = await import('@testing-library/dom')
   configure({ asyncUtilTimeout: 15_000 })
 }
-const server = hasDom ? (await import('../../tests/mocks/server')).server : null
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
   AuthKitProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -288,21 +287,19 @@ refuseNetwork()
 runClockAhead(Number(process.env.SPEC_CLOCK_AHEAD_DAYS ?? 0), expect.getState().testPath)
 
 beforeAll(() => {
+  refuseNetwork()
   localStorageMock.clear()
   sessionStorageMock.clear()
-  return server?.listen({ onUnhandledRequest: 'bypass' })
 })
 
 beforeEach(startCase)
 
 afterEach(() => {
   endCase()
-  server?.resetHandlers()
   resetHoverPopovers()
 })
 
 afterAll(async () => {
   vi.unstubAllEnvs()
-  server?.close()
   await (globalThis as { happyDOM?: { abort(): Promise<void> } }).happyDOM?.abort()
 })

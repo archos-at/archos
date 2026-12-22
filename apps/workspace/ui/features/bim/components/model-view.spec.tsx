@@ -814,9 +814,16 @@ describe('ModelView — one document at a time', () => {
 
 describe('ModelView — a link to the view', () => {
   it('copies a link into the project files', async () => {
+    const writeText = vi.fn(async (_href: string) => {})
     render(<Harness />)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true })
     await screen.findByTestId('ifc-canvas')
-    expect(controller.copyViewLink).not.toBeNull()
+    await act(async () => controller.copyViewLink?.())
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const link = new URL(writeText.mock.calls[0]![0])
+    expect(link.origin).toBe(window.location.origin)
+    expect(link.pathname).toBe('/app/projects/p1/files')
+    expect(link.searchParams.get('model')).toBe('Haus-A.ifc')
   })
 
   it('offers no link where no route opens the model again', async () => {

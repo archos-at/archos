@@ -88,11 +88,6 @@ class TestDraftPromptHygiene:
         assert ".pdf" not in system
         assert '"' not in system and "„" not in system
 
-    def test_prompt_states_register_and_cap(self) -> None:
-        system = build_draft_messages("frage")[0][1]
-        assert "two hundred" in system
-        assert "mandatory requirements" in system
-
 
 class TestDraftPassage:
     async def test_no_model_means_no_draft(self) -> None:

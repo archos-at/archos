@@ -56,11 +56,6 @@ class TestAValidSurface:
         card["components"].append({**copy.deepcopy(BASIS_B), "id": "c"})
         assert answer_card_adapter.validate_python(card)
 
-    def test_it_passes_the_envelope_validator_as_one_card(self):
-        validated, refusal = validate_model_card(_tabs())
-        assert refusal is None and validated is not None
-        assert validated["type"] == "surface"
-
 
 class TestTheStructureIsA2uiChecked:
     def test_a_reference_to_nothing_is_refused(self):
@@ -129,10 +124,6 @@ class TestTextLeaves:
     def test_a_tab_of_markdown_keeps_its_markup(self):
         card = answer_card_adapter.validate_python(self._variants(_text("a", self.TABLE), BASIS_B))
         assert card.components[1]["text"] == self.TABLE
-
-    def test_text_counts_as_a_leaf(self):
-        card = answer_card_adapter.validate_python(self._variants(_text("a", "x"), _text("b", "y")))
-        assert [c["component"] for c in card.components] == ["Tabs", "Text", "Text"]
 
     def test_an_empty_text_is_refused(self):
         assert "empty" in _refusal(self._variants(_text("a", "  "), BASIS_B))

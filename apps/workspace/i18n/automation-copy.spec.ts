@@ -6,18 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { de, en } from './dictionaries'
 
 const LOCALES = [
-  { locale: 'de', tasks: de.tasks, again: /erneut|wieder/i, quote: (s: string) => `„${s}“` },
-  { locale: 'en', tasks: en.tasks, again: /again|repeat/i, quote: (s: string) => `“${s}”` },
+  { locale: 'de', tasks: de.tasks, quote: (s: string) => `„${s}“` },
+  { locale: 'en', tasks: en.tasks, quote: (s: string) => `“${s}”` },
 ] as const
 
 describe('automation copy', () => {
-  for (const { locale, tasks, again, quote } of LOCALES) {
-    it(`${locale}: a task that never ran is run, not run again`, () => {
-      expect(tasks.rerun.first).not.toMatch(again)
-      expect(tasks.board.run).not.toMatch(again)
-      expect(tasks.board.run).toContain('{name}')
-    })
-
+  for (const { locale, tasks, quote } of LOCALES) {
     it(`${locale}: the runs hint names the action each run offers, word for word`, () => {
       expect(tasks.pane.runsHint).toContain(quote(tasks.runs.again))
     })

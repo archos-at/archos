@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { fileViewOf, type FileViewFacts, type FileViewState } from './file-view-machine'
 import { entriesAt, type MenuFacts, type MenuLine, type MenuTarget } from './file-view-menu'

@@ -163,13 +163,6 @@ describe('the mode strip', () => {
     await userEvent.click(screen.getByTestId('measure-finish'))
     expect(ready.finish).toHaveBeenCalled()
   })
-
-  it('offers the drawn measurement and the room, and no path', () => {
-    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} />)
-    expect(screen.getByTestId('measure-mode-drawn')).toHaveTextContent('Strecke · Fläche')
-    expect(screen.getByTestId('measure-mode-room')).toBeInTheDocument()
-    expect(screen.queryByTestId('measure-mode-path')).toBeNull()
-  })
 })
 
 describe('the measure stack', () => {

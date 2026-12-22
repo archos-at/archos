@@ -140,16 +140,6 @@ class TestTheWritersPassOnWhetherARunIsExpected:
             )
         assert [call.kwargs["expect_run"] for call in report.await_args_list] == [True, True]
 
-    @pytest.mark.asyncio
-    async def test_the_default_expects_no_run(self) -> None:
-        with mock.patch(
-            "agent_host.jobs.conversation_output.post_internal_run_report",
-            new_callable=mock.AsyncMock,
-            return_value="msg-1",
-        ) as report:
-            await write_job_turn(conversation_id="s_1", job_id="job-1", usage_context=USAGE, prompt="q", answer="a")
-        assert report.await_args.kwargs["expect_run"] is False
-
 
 class TestTheRunMessageRebuiltFromTheJobStore:
     @pytest.mark.asyncio

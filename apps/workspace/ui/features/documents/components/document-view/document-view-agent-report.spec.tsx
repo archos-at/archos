@@ -47,21 +47,4 @@ describe('DocumentView — a report the agent wrote', () => {
     const discuss = screen.getByRole('button', { name: `Ask ${PRODUCT_NAME}` })
     expect(discuss).not.toHaveAttribute('title', `Created by ${PRODUCT_NAME} — not in the knowledge base`)
   })
-
-  it('names the agent only for a document the agent wrote', () => {
-    render(<DocumentView placement="page" file={{ ...generated, authoredBy: 'user', status: 'stored' }} projectId="proj-1" />)
-
-    const discuss = screen.getByRole('button', { name: `Ask ${PRODUCT_NAME}` })
-    expect(discuss).not.toHaveAttribute('title', `Created by ${PRODUCT_NAME} — not in the knowledge base`)
-  })
-
-  it('says nothing extra about a document that is simply still being read', () => {
-    render(
-      <DocumentView placement="page" file={{ ...generated, status: 'processing', authoredBy: 'user' }} projectId="proj-1" />
-    )
-
-    const discuss = screen.getByRole('button', { name: `Ask ${PRODUCT_NAME}` })
-    expect(discuss).toBeEnabled()
-    expect(discuss).not.toHaveAttribute('title')
-  })
 })

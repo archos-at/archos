@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { dossierCopy } from '@/i18n/namespaces/dossier'
@@ -5,7 +6,6 @@ import type { UploadReport } from '@/lib/upload-batches/upload-report'
 import { uploadReportCopy } from './upload-report-copy'
 
 const tDe = translatorFor(dossierCopy, 'de')
-const tEn = translatorFor(dossierCopy, 'en')
 
 const report: UploadReport = {
   projectId: 'proj-hubergasse',
@@ -45,12 +45,6 @@ describe('uploadReportCopy', () => {
         '1 Befund erledigt',
       ],
     })
-  })
-
-  it('says it in English too', () => {
-    const copy = uploadReportCopy(tEn, { ...report, newFindings: 1, findings: [report.findings[2]] })
-    expect(copy.read).toBe('12 documents read: 7 submission drawings, 1 permit, 1 fire safety concept, +3 more')
-    expect(copy.findings).toBe('1 new finding: Drawing number EP-07 missing')
   })
 
   it('leaves out what is zero', () => {

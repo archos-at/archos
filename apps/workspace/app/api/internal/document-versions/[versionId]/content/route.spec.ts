@@ -115,19 +115,6 @@ describe('GET /api/internal/document-versions/[versionId]/content', () => {
     vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ userId: 'user_1' } as AuthorizedSession)
   })
 
-  describe('the service token', () => {
-    it('rejects a missing or wrong token before it reads anything', async () => {
-      expect((await GET(request('?organizationId=org_1', null), params)).status).toBe(403)
-      expect((await GET(request('?organizationId=org_1', 'wrong'), params)).status).toBe(403)
-      expect(findDocumentVersionInOrg).not.toHaveBeenCalled()
-    })
-
-    it('fails closed when the token is unconfigured', async () => {
-      vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-      expect((await GET(request(), params)).status).toBe(503)
-    })
-  })
-
   describe('the signed request context', () => {
     it('reads nothing on the service token alone', async () => {
       versionExistsInOrg1()

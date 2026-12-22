@@ -6,7 +6,7 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { withTenant } from '@/lib/db/tenant-context'
 import { countInboxFilters, countPendingInboxItems } from './repository'
 import { PLATFORM_INBOX_PERMISSION, platformInboxTypes, visibleInboxTypes } from './registry'
-import type { InboxListResponse } from './types'
+import type { InboxCounts } from './types'
 
 function typesVisibleTo(session: Pick<UserSession, 'featureFlags'>): InboxItemType[] {
   return visibleInboxTypes(isCollaborationEnabled(session))
@@ -57,14 +57,14 @@ export async function mutateAcross(
 export async function countFiltersAcross(
   session: AuthorizedSession,
   lanes: readonly InboxLane[],
-): Promise<InboxListResponse['counts']> {
+): Promise<InboxCounts> {
   const counts = await Promise.all(
     lanes.map((lane) =>
       inLane(session, lane, () => countInboxFilters(lane.organizationId, session.userId, lane.types)),
     ),
   )
   return counts.reduce(
-    (sum, value) => ({ requests: sum.requests + value.requests, unread: sum.unread + value.unread }),
-    { requests: 0, unread: 0 },
+    (sum, value) => ({ requests: sum.requests + value.requests, news: sum.news + value.news, unread: sum.unread + value.unread }),
+    { requests: 0, news: 0, unread: 0 },
   )
 }

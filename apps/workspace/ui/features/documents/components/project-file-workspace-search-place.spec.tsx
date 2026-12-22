@@ -113,6 +113,8 @@ const here = row('d-here', 'Plan-Pläne.pdf', 'f-plans')
 const below = row('d-below', 'Plan-EG.pdf', 'f-eg')
 const beside = row('d-beside', 'Plan-Bescheid.pdf', 'f-notices')
 
+const FINISHED_QUERY = 'Plan'
+
 let reads: URLSearchParams[]
 
 beforeEach(() => {
@@ -123,8 +125,10 @@ beforeEach(() => {
     http.get('/api/documents', ({ request }) => {
       const params = new URL(request.url).searchParams
       reads.push(params)
-      if (!params.get('q')) return HttpResponse.json({ documents: [here], nextCursor: null })
-      const documents = params.get('subtree') === 'true' ? [here, below] : [here, below, beside]
+      const query = params.get('q')
+      if (!query) return HttpResponse.json({ documents: [here], nextCursor: null })
+      const wholeShelf = query === FINISHED_QUERY && params.get('subtree') !== 'true'
+      const documents = wholeShelf ? [here, below, beside] : [here, below]
       return HttpResponse.json({ documents, nextCursor: null })
     }),
     http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: FOLDERS })),
@@ -180,6 +184,24 @@ describe('ProjectFileWorkspace — where a name search looks', () => {
     await user.click(await screen.findByTestId('document-action-show-in-folder'))
     expect(routerPush).toHaveBeenCalledWith('/app/projects/p1/files?folder=f-notices&doc=d-beside', { scroll: false })
     expect(field).toHaveValue('')
+  })
+
+  it('offers the spelling the shelf suggests for a name that is not on screen, and searches for it', async () => {
+    const user = userEvent.setup()
+    searchParams = new URLSearchParams('folder=f-plans')
+    server.use(
+      http.get('/api/documents', ({ request }) => {
+        const q = new URL(request.url).searchParams.get('q')
+        if (q === 'Bescheit') return HttpResponse.json({ documents: [], nextCursor: null, suggestion: 'Plan-Bescheid' })
+        return HttpResponse.json({ documents: q ? [beside] : [here], nextCursor: null })
+      }),
+    )
+    workspace()
+    const field = screen.getByRole('textbox', { name: /search/i })
+    await user.type(field, 'Bescheit')
+    await user.click(await screen.findByRole('button', { name: 'Search for “Plan-Bescheid”' }))
+    expect(field).toHaveValue('Plan-Bescheid')
+    expect(await findFileButton(/Plan-Bescheid\.pdf/)).toBeInTheDocument()
   })
 
   it('offers „Show in folder“ on no file of the folder on screen while nothing is searched', async () => {
