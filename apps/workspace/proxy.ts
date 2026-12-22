@@ -83,7 +83,9 @@ function isAuthorizeRedirect(location: string | null): boolean {
 }
 
 function isScriptFetch(request: NextRequest): boolean {
-  return request.headers.get('sec-fetch-dest') === 'empty'
+  const destination = request.headers.get('sec-fetch-dest')
+  if (destination) return destination === 'empty'
+  return request.headers.has('next-action') || request.headers.get('accept')?.includes('text/html') === false
 }
 
 const AUTHKIT_RELOADS_ON = 'Failed to fetch'
