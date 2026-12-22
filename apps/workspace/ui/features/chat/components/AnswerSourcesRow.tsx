@@ -2,8 +2,9 @@
 
 import { useRef, useState, type CSSProperties, type FC } from 'react'
 import { useHeightGlide } from '@/components/motion/height-glide'
-import { ChevronDown, ChevronRight, Globe, Lock } from 'lucide-react'
+import { ChevronRight, Globe, Lock } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -19,7 +20,6 @@ import {
 import { useChatStore } from '../store'
 import { isPrecedent } from '../lib/precedent'
 import { SourcePreviewChip } from './SourcePreview'
-import { WholeChipsRow } from './whole-chips-row'
 import { useCitationScope } from './CitationScope'
 import { useCurrentProject } from '@/features/projects/lib/current-project'
 import { useAnswerFooter } from './agent-response/footer-context'
@@ -30,7 +30,7 @@ interface AnswerSourcesRowProps {
   routingDecision?: 'meta' | 'shallow' | 'deep' | 'error'
   isStreaming?: boolean
   withDivider?: boolean
-  /** `strip`: one line of the sources that fit whole, for the answer footer's single row. */
+  /** `strip`: one line that scrolls sideways, for the answer footer's single row. */
   /** `list`: every source, wrapped, with no label: the footer drawer's full list. */
   layout?: 'wrap' | 'strip' | 'list'
 }
@@ -100,11 +100,10 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   const scope = useCitationScope()
 
   const [expanded, setExpanded] = useState(false)
-  const [foldedAway, setFoldedAway] = useState(0)
+  const [overflowing, setOverflowing] = useState(false)
   const strip = layout === 'strip'
   const footer = useAnswerFooter()
   const listOpen = footer?.panel === 'sources'
-  const folds = Boolean(footer) && (foldedAway > 0 || listOpen)
   const rowRef = useRef<HTMLDivElement>(null)
   useHeightGlide(rowRef, expanded)
   const [arrivesLive] = useState(isStreaming)
@@ -210,26 +209,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
   if (strip) {
     return (
       <div className={cn('flex min-w-0 flex-1 items-center gap-1.5', entrance)}>
-        {folds ? (
-          <button
-            data-attr="answer-sources-count"
-            type="button"
-            onClick={() => footer?.send({ type: 'toggle', panel: 'sources' })}
-            aria-expanded={listOpen}
-            aria-controls={listOpen ? footer?.drawerId : undefined}
-            aria-label={listOpen ? t('answerSources.less') : t('answerSources.showAll', { count: documents.length })}
-            data-testid="answer-sources-count"
-            className={cn(
-              'text-muted-foreground hover:bg-hover hover:text-foreground duration-quick -ml-1.5 inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-xs font-medium tabular-nums transition-colors ease-out phone:hidden pointer-coarse:min-h-11',
-              FOCUS_RING
-            )}
-          >
-            {t('answerSources.count', { count: documents.length })}
-            <ChevronDown aria-hidden className={cn('duration-quick size-3.5 transition-transform ease-out motion-reduce:transition-none', listOpen && 'rotate-180')} />
-          </button>
-        ) : (
-          <SectionLabel className={cn(footer && 'phone:hidden')}>{t('answerSources.label')}</SectionLabel>
-        )}
+        <SectionLabel className={cn(footer && 'phone:hidden')}>{t('answerSources.label')}</SectionLabel>
         {footer && (
           <button
             data-attr="answer-sources-open"
@@ -247,11 +227,36 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
             <ChevronRight aria-hidden className="size-3.5" />
           </button>
         )}
-        {!(folds && listOpen) && (
-          <WholeChipsRow label={t('answerSources.ariaLabel')} onFoldedChange={setFoldedAway} className={cn(footer && 'phone:hidden')}>
-            {chips}
-          </WholeChipsRow>
+        {footer && (overflowing || listOpen) && (
+          <button
+            data-attr="answer-sources-count"
+            type="button"
+            onClick={() => footer.send({ type: 'toggle', panel: 'sources' })}
+            aria-expanded={listOpen}
+            aria-controls={listOpen ? footer.drawerId : undefined}
+            aria-label={
+              listOpen
+                ? t('answerSources.less')
+                : t('answerSources.showAll', { count: documents.length })
+            }
+            data-testid="answer-sources-count"
+            className={cn(
+              'phone:hidden rounded-control text-muted-foreground duration-quick hover:bg-hover hover:text-foreground focus-visible:ring-ring/60 inline-flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums transition-colors ease-out focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+              listOpen && 'bg-hover text-foreground'
+            )}
+          >
+            {documents.length}
+          </button>
         )}
+        <HorizontalScroll
+          aria-label={t('answerSources.ariaLabel')}
+          onOverflowChange={setOverflowing}
+          className={cn('scrollbar-hide min-w-0 flex-1 pointer-coarse:py-1.5', footer && 'phone:hidden')}
+        >
+          <div role="list" aria-label={t('answerSources.ariaLabel')} className="flex gap-1.5 [&>*]:shrink-0">
+            {chips}
+          </div>
+        </HorizontalScroll>
       </div>
     )
   }
