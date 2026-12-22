@@ -349,7 +349,8 @@ def identity_mismatch(stored: dict[str, Any] | None, identity: dict[str, str]) -
         return None
     return (
         f"embedding mismatch: Qdrant collection was written with {stored.get(EMBED_IDENTITY_KEYS[1])!r}, "
-        f"this process embeds with {identity.get(EMBED_IDENTITY_KEYS[1])!r}"
+        f"this process embeds with {identity.get(EMBED_IDENTITY_KEYS[1])!r}. Set EMBED_MODEL and EMBED_BASE_URL to the "
+        "embedder that wrote it, or on a dev stack drop the Qdrant volume and let the corpus sync ingest again"
     )
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import dataclasses
 import logging
@@ -301,7 +302,7 @@ class DeepChatHarness:
         skills = turn_skills(context)
         final = assembled_state(state, values, provider=provider, skills=skills, lane_hits=get_lane_captures())
         final.pending_interaction = await awaiting_input(self.graph, config)
-        final.confidence_pending = self._hand_over_check(state, values, final)
+        final.confidence_pending = await asyncio.to_thread(self._hand_over_check, state, values, final)
         return final
 
     async def _run(self, context: ChatTurnContext, opening: list[BaseMessage]) -> AsyncIterator[EventBody]:

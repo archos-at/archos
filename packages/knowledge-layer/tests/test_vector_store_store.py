@@ -315,7 +315,7 @@ def test_strict_mode_refuses_an_unindexed_filter_at_the_server(store):
 def test_a_foreign_embedder_is_refused(store):
     store.upsert("proj_a", [_record("x", "a.pdf")])
     other = QdrantStore(store.client, {"embed_fingerprint": "other", "embed_model": "other-model"})
-    with pytest.raises(RuntimeError, match="embedding mismatch"):
+    with pytest.raises(RuntimeError, match="embedding mismatch.*other-model.*Set EMBED_MODEL"):
         other.check_identity("proj_a")
     with pytest.raises(RuntimeError, match="embedding mismatch"):
         other.upsert("proj_a", [_record("y", "a.pdf")])

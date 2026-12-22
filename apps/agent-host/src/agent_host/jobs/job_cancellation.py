@@ -3,9 +3,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
-from .event_store import BatchingEventStore
 from .event_store import EventStore
 
 logger = logging.getLogger(__name__)
@@ -84,43 +85,40 @@ async def _cancel(task: asyncio.Task) -> None:
         pass
 
 
-def _beat(event_store: EventStore | BatchingEventStore | None, start_time: float, last_heartbeat: float) -> float:
-    now = time.monotonic()
-    if not event_store or (now - last_heartbeat) < HEARTBEAT_INTERVAL_SECONDS:
-        return last_heartbeat
-    event_store.store(
-        {
-            "type": "job.heartbeat",
-            "data": {"uptime_seconds": int(now - start_time)},
-        }
-    )
-    return now
+async def _beat(db_url: str, job_id: str) -> None:
+    start_time = time.monotonic()
+    while True:
+        await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
+        beat = {"type": "job.heartbeat", "data": {"uptime_seconds": int(time.monotonic() - start_time)}}
+        try:
+            await asyncio.to_thread(lambda: EventStore(db_url, job_id).store(beat))
+        except Exception:
+            logger.warning("Could not store a heartbeat of job %s", job_id, exc_info=True)
 
 
-async def run_with_cancellation(
-    coro,
-    monitor: CancellationMonitor,
-    event_store: EventStore | BatchingEventStore | None = None,
-) -> Any:
+@asynccontextmanager
+async def heartbeats(db_url: str, job_id: str) -> AsyncIterator[None]:
+    task = asyncio.create_task(_beat(db_url, job_id))
+    try:
+        yield
+    finally:
+        await _cancel(task)
+
+
+async def run_with_cancellation(coro, monitor: CancellationMonitor) -> Any:
     task = asyncio.create_task(coro)
     monitor.start()
     try:
-        await _watch(task, monitor, event_store)
+        await _watch(task, monitor)
         return task.result()
     finally:
         monitor.stop()
 
 
-async def _watch(
-    task: asyncio.Task, monitor: CancellationMonitor, event_store: EventStore | BatchingEventStore | None
-) -> None:
-    start_time = time.monotonic()
-    last_heartbeat = start_time
+async def _watch(task: asyncio.Task, monitor: CancellationMonitor) -> None:
     while not task.done():
         if monitor.is_cancelled:
             await _cancel(task)
             raise asyncio.CancelledError("Job cancelled by user")
-
-        last_heartbeat = _beat(event_store, start_time, last_heartbeat)
 
         await asyncio.sleep(0.1)

@@ -1,7 +1,15 @@
+import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import pytest
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration
+from langchain_core.outputs import LLMResult
 
+from agent.common.cost_tracking import BudgetSnapshot
+from agent.common.cost_tracking import track_llm_costs
 from agent.common.profiler import AgentProfiler
 from agent.common.profiler import agent_profiler_var
 from agent.common.profiler import current_span_var
@@ -430,3 +438,29 @@ class TestTheRootSpanCarriesTheCacheCounters:
                 cache.get_json("c")
         assert post.call_args_list[0].args[0]["spans"][0]["metadata"]["cache_local_misses"] == 2
         assert post.call_args_list[1].args[0]["spans"][0]["metadata"]["cache_local_misses"] == 1
+
+
+class TestTheEventLoopStaysFree:
+    @pytest.mark.parametrize(
+        ("module", "post"),
+        [
+            ("agent.common.profiler", "_post_profiler_spans"),
+            ("agent.common.cost_tracking", "_post_usage_events"),
+        ],
+    )
+    async def test_a_ledger_closed_on_the_loop_is_posted_from_its_own_thread(self, monkeypatch, module, post):
+        pool = ThreadPoolExecutor(max_workers=1)
+        posted_from: list[threading.Thread] = []
+        monkeypatch.setattr(f"{module}._flush_executor", pool)
+        monkeypatch.setattr(f"{module}.{post}", lambda _payload: posted_from.append(threading.current_thread()))
+
+        with (
+            track_agent_profile(agent_name="stage:follow_ups", identity={"organization_id": "org_1"}),
+            track_llm_costs(identity={"organization_id": "org_1"}, budget=BudgetSnapshot()) as tracker,
+        ):
+            generation = ChatGeneration(message=AIMessage(content="a"))
+            usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15, "cost": 0.001}
+            tracker.on_llm_end(LLMResult(generations=[[generation]], llm_output={"token_usage": usage}))
+        await asyncio.to_thread(pool.shutdown)
+
+        assert posted_from and threading.main_thread() not in posted_from
