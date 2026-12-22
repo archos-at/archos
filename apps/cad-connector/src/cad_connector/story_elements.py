@@ -13,6 +13,7 @@ DRAWN_FIELDS = frozenset(
         "endThickness",
         "offsetFromOutside",
         "flipped",
+        "structureType",
         "polygonOutline",
         "polygonArcs",
         "origin",

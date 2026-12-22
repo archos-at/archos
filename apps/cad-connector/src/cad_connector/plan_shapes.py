@@ -5,7 +5,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from cad_connector.element_details import TOLERANCE, is_number
+from cad_connector.element_details import TOLERANCE, is_number, outer_face_of
 
 SHAPE_POINTS = 500
 ARC_STEP = math.radians(10)
@@ -86,8 +86,8 @@ def outline_of(kind: str, leaves: Leaves, host: Leaves | None = None) -> Outline
 
 def faces_of(leaves: Leaves) -> tuple[float, float] | None:
     """How far left of the reference line the outer and the inner face of a wall lie."""
-    thickness, outside = leaves.get("begThickness"), leaves.get("offsetFromOutside")
-    if not is_number(thickness) or not is_number(outside) or thickness < TOLERANCE:
+    thickness, outside = leaves.get("begThickness"), outer_face_of(leaves)
+    if not is_number(thickness) or outside is None or thickness < TOLERANCE:
         return None
     inward = 1.0 if leaves.get("flipped") else -1.0
     return -outside * inward, (thickness - outside) * inward

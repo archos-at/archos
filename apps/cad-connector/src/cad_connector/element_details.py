@@ -178,3 +178,9 @@ def line_length(begin: Mapping, end: Mapping, arc_angle: float = 0.0) -> float:
     chord = math.hypot(end["x"] - begin["x"], end["y"] - begin["y"])
     bend = abs(arc_angle)
     return chord if bend < TOLERANCE else chord * (bend / 2) / math.sin(min(bend, 2 * math.pi - TOLERANCE) / 2)
+
+
+def outer_face_of(leaves: Mapping[str, Any]) -> float | None:
+    """How far the outer face of a wall is from its reference line; a profile places its body by its own drawing."""
+    outside = leaves.get("offsetFromOutside")
+    return outside if is_number(outside) and leaves.get("structureType") != "Profile" else None

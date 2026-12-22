@@ -2,14 +2,14 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from cad_connector.composite_builds import CompositeBuild, Layer
-from cad_connector.element_details import is_number, same
+from cad_connector.element_details import is_number, outer_face_of, same
 
 Leaves = Mapping[str, Any]
 
 
 def section_of(leaves: Leaves) -> dict[str, float]:
     """How thick an element is and, for a wall, how far its faces lie from its reference line."""
-    return _section(_thickness(leaves), leaves.get("offsetFromOutside"))
+    return _section(_thickness(leaves), outer_face_of(leaves))
 
 
 def section_after(before: Leaves, after: Leaves, builds: Mapping[str, CompositeBuild]) -> dict[str, float]:
@@ -17,9 +17,11 @@ def section_after(before: Leaves, after: Leaves, builds: Mapping[str, CompositeB
     old, new = _build(before, builds), _build(after, builds)
     if after.get("structureType") == "Composite" and new is None:
         return {}
+    if after.get("structureType") == "Profile" and not same(before.get("profileId"), after.get("profileId")):
+        return {}
     thickness = new.thickness if new else _thickness(after)
-    outside, place = before.get("offsetFromOutside"), after.get("referenceLineLocation")
-    if not is_number(outside) or not is_number(thickness) or not same(before.get("offset"), 0.0):
+    outside, place = outer_face_of(before), after.get("referenceLineLocation")
+    if outside is None or not is_number(thickness) or not same(before.get("offset"), 0.0):
         return _section(thickness, None)
     known = _outside(before.get("referenceLineLocation"), old, _thickness(before))
     expected = _outside(place, new, thickness)

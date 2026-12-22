@@ -4,6 +4,7 @@ import pytest
 
 from cad_connector.composite_builds import CompositeBuild, Layer
 from cad_connector.plan_shapes import SHAPE_POINTS, Track, faces_of, lies_on, odd_ones, outline_of
+from cad_connector.story_elements import StoryElements
 from cad_connector.wall_sections import section_after, section_of
 
 
@@ -99,3 +100,19 @@ def test_faces_that_do_not_follow_the_rule_today_are_not_foretold(unclear):
 def test_an_unread_composite_foretells_nothing():
     before = wall(referenceLineLocation="Outside", structureType="Basic", offsetFromOutside=0.0)
     assert section_after(before, {**before, "structureType": "Composite", "compositeId": "NEW"}, {}) == {}
+
+
+def test_a_profile_wall_is_drawn_as_its_line_because_its_thickness_does_not_say_where_its_body_lies():
+    railing = wall(structureType="Profile", profileId="A", referenceLineLocation="Outside", outside=0.0)
+    assert not outline_of("Wall", railing).closed
+    assert section_of(railing) == {"thickness": 0.45}
+    assert section_after(railing, {**railing, "profileId": "B"}, {}) == {}
+    plain = {**railing, "structureType": "Basic", "profileId": None}
+    assert section_after(plain, railing, {}) == {}
+    assert section_after(railing, plain, {}) == {"thickness": 0.45}
+
+
+def test_the_surroundings_kept_of_a_story_still_know_a_profile_wall():
+    around = StoryElements(rows=())
+    around.keep({"W": {"type": "Wall", "details": {"structureType": "Profile", "flipped": True, "height": 3.0}}})
+    assert around.details["W"]["details"] == {"structureType": "Profile", "flipped": True}
