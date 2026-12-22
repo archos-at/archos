@@ -10,10 +10,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from uuid import uuid4
 
+from cad_connector.state_wire import ModelState, Pieces, PiecesWanted, hash_of, state_hash
 from cad_connector.wire import EnrollRequest, SyncRequest
 
 CODE, TOKEN = "one-time-code", "token-" + "x" * 58
 PERSON, OFFICE = "Anna Berger", "Berger Architekten"
+STATE_PATH = "/api/cad/connector/states"
 CALL_PATH = re.compile(r"^/api/cad/connector/calls/([^/]+)/(result|file)$")
 
 
@@ -45,6 +47,8 @@ class FakeWorkspace:
         self.refusals: list[tuple[str, int]] = []
         self.bindings: list[dict] = []
         self.clock_shift = clock_shift
+        self.pieces: dict[str, dict] = {}
+        self.states: list[dict] = []
         self.before_delivery: Callable[[], None] = lambda: None
         self.before_file: Callable[[], object] = lambda: None
         self.changed = threading.Condition()
@@ -110,6 +114,41 @@ class FakeWorkspace:
                 assert left > 0, f"No such sync came; the last was {self.syncs[-1:] or 'none'}"
                 self.changed.wait(left)
 
+    def share(self, on: bool = True) -> None:
+        key = self.instance().project_key
+        with self.changed:
+            self.bindings = [
+                {"projectKey": key, "projectId": str(uuid4()), "projectName": "Lindengasse 12", "share": on}
+            ]
+            self.changed.notify_all()
+
+    def wait_for_state(self, number: int = 1, seconds: float = 60) -> dict:
+        with self.changed:
+            assert self.changed.wait_for(lambda: len(self.states) >= number, seconds), (
+                f"Only {len(self.states)} states came, with {len(self.pieces)} pieces"
+            )
+            return self.states[number - 1]
+
+    def elements_of(self, state: dict) -> dict[str, dict]:
+        return {guid: self.pieces[one] for guid, one in state["elements"].items()}
+
+    def take_state(self, path: str, body: bytes) -> dict:
+        with self.changed:
+            if path.endswith("/missing"):
+                wanted = PiecesWanted.model_validate_json(body)
+                return {"missing": [one for one in wanted.hashes if one not in self.pieces]}
+            if path.endswith("/pieces"):
+                texts = Pieces.model_validate_json(body).pieces
+                self.pieces |= {hash_of(one): json.loads(one) for one in texts}
+                return {"kept": len(texts)}
+            state = ModelState.model_validate_json(body)
+            missing = sorted(set(state.elements.values()) - self.pieces.keys())
+            if missing:
+                return {"status": "missing", "missing": missing}
+            self.states.append(state.model_dump(by_alias=True) | {"frame": json.loads(state.frame)})
+            self.changed.notify_all()
+            return {"status": "kept", "contentHash": state_hash(state.frame, state.elements)}
+
     def instance(self):
         return self.wait_for(lambda request: request.instances).request.instances[0]
 
@@ -144,6 +183,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif method == "DELETE":
             workspace.tokens.discard(token)
             self._send(200, {})
+        elif self.path.startswith(STATE_PATH):
+            self._send(200, workspace.take_state(self.path, body))
         elif self.path.endswith("/sync"):
             self._sync(SyncRequest.model_validate_json(body), token)
         else:
@@ -166,10 +207,15 @@ class _Handler(BaseHTTPRequestHandler):
             if not request.busy and any(one.document["id"] not in request.working_on for one in running):
                 workspace.faults.append("a sync left out a call that was running")
             workspace.changed.notify_all()
-            ends = time.monotonic() + request.wait_seconds
+            ends, bindings = time.monotonic() + request.wait_seconds, workspace.bindings
             call = self._next_call(request)
             mine = workspace.polls = workspace.polls + (not request.busy)
-            while call is None and time.monotonic() < ends and token in workspace.tokens:
+            while (
+                call is None
+                and time.monotonic() < ends
+                and token in workspace.tokens
+                and workspace.bindings is bindings
+            ):
                 workspace.changed.wait(min(0.5, max(0.0, ends - time.monotonic())))
                 if workspace.polls != mine:
                     return

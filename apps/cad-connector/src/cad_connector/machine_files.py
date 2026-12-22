@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import time
+import traceback
 from hashlib import sha256
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -13,6 +14,13 @@ from cad_connector.product import DEFAULT_WORKSPACE, PRODUCT_NAME
 LOG_BYTES, LOG_FILES = 1_000_000, 3
 REPLACE_TRIES, REPLACE_PAUSE_SECONDS = 20, 0.02
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
+def place_of(error: Exception) -> str:
+    """Where it failed, without its text: a message can quote the model."""
+    return " < ".join(
+        f"{Path(at.filename).name}:{at.lineno}" for at in reversed(traceback.extract_tb(error.__traceback__)[-4:])
+    )
 
 
 def data_folder() -> Path:

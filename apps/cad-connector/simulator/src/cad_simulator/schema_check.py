@@ -43,6 +43,10 @@ def available_since(command: str) -> int:
     return BUNDLE["commands"][command]["since"]
 
 
+def quantity_names(kind: str) -> list[str]:
+    return BUNDLE["definitions"][f"{kind}Quantities"]["required"]
+
+
 def input_problem(command: str, parameters: dict) -> str | None:
     return _problem(_validator(command, "input", False), parameters)
 

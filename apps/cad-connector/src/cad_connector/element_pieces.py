@@ -26,6 +26,26 @@ VALUE_TYPES = {
 }
 DECIMALS = 6
 
+BUILT = (
+    "Wall",
+    "Column",
+    "Beam",
+    "Slab",
+    "Roof",
+    "Shell",
+    "Mesh",
+    "Stair",
+    "Railing",
+    "CurtainWall",
+    "Morph",
+    "Window",
+    "Door",
+    "Skylight",
+    "Opening",
+    "Zone",
+)
+FURNISHED = ("Object", "Lamp")
+
 
 def office_properties(properties: Iterable[Property]) -> list[Property]:
     return [one for one in properties if one.custom or one.key in (LAYER_KEY, COMPOSITE_KEY)]
