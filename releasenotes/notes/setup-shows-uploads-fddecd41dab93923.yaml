@@ -1,0 +1,7 @@
+---
+# area: projects
+# date: 2026-12-22
+fixes:
+  - >
+    The project setup now keeps showing how far your documents have uploaded
+    while you go on to the next step, and any question about them.

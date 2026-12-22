@@ -108,10 +108,18 @@ export function defaultClosing(suggested: Month | null, startedOn: Month | null,
   return max
 }
 
-export const SCHEDULE_SKIPPED_BECAUSE = { paused: 'Project is paused', closed: 'Project is closed' } as const
+export const SCHEDULE_SKIPPED_BECAUSE = { paused: 'Project is paused', closed: 'Project is closed', deleted: 'Project is deleted' } as const
 
 export function runsOnSchedule(project: { status?: ProjectStatus | string | null } | null | undefined): boolean {
   return project?.status === 'active'
+}
+
+export function parkedBecause(
+  project: { status?: ProjectStatus | string | null } | null | undefined
+): keyof typeof SCHEDULE_SKIPPED_BECAUSE | null {
+  if (!project) return 'deleted'
+  if (runsOnSchedule(project)) return null
+  return isProjectClosed(project) ? 'closed' : 'paused'
 }
 
 export const PROJECT_CLOSED_REASON = 'project-closed'

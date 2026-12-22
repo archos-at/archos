@@ -10,6 +10,7 @@ const UPLOADS_AT_ONCE: usize = 16;
 const SEARCHABLE_BEFORE_THE_OUTAGE_FULL: usize = 20;
 const OUTAGE: Duration = Duration::from_secs(20);
 const LIMIT: Duration = Duration::from_secs(900);
+const RETRY_LOOK: Duration = Duration::from_millis(50);
 
 fn left(rows: &[Row]) -> impl Iterator<Item = &Row> {
     rows.iter().filter(|row| row.left())
@@ -45,7 +46,15 @@ async fn a_storage_outage_makes_documents_wait_and_fails_none() -> Proof {
     let during = world.until("every unfinished document waits for the store", LIMIT, all_waiting).await?;
     world.note("seconds_until_every_unfinished_document_waits_with_its_reason", seconds(stopped))?;
     assert!(during.iter().all(|row| row.failed.is_none()), "no document is failed by the outage");
-    let (_, seen) = desk.seen(left(&during).next().ok_or("nothing was left waiting")?.id).await?;
+    let waiting = left(&during).next().ok_or("nothing was left waiting")?.id;
+    let between_retries = Instant::now();
+    let seen = loop {
+        let (_, seen) = desk.seen(waiting).await?;
+        if seen.pointer("/state") != Some(&"reading".into()) || between_retries.elapsed() > LIMIT {
+            break seen;
+        }
+        tokio::time::sleep(RETRY_LOOK).await;
+    };
     assert_eq!(
         (seen.pointer("/state"), seen.pointer("/reason")),
         (Some(&"waiting".into()), Some(&"store_unreachable".into())),

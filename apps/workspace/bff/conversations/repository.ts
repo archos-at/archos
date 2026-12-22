@@ -227,6 +227,7 @@ export async function insertConversation(values: {
   subjectResourceId?: string | null
   temporary?: boolean
   startedInPersonal?: boolean
+  startedByAgent?: boolean
 }): Promise<Conversation | null> {
   const [row] = await getDb().insert(conversations).values(values).onConflictDoNothing().returning()
   return row ?? null
@@ -249,13 +250,19 @@ export async function updateConversationTitleInOrg(
 export async function updateConversationMetaInOrg(
   conversationId: string,
   organizationId: string,
-  meta: { title: string; tags: string[] },
+  meta: { title: string; tags: string[]; replacing: string | null },
 ): Promise<Conversation | null> {
   const db = getDb()
   const [row] = await db
     .update(conversations)
     .set({ title: meta.title, tags: meta.tags, updatedAt: new Date() })
-    .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
+    .where(
+      and(
+        eq(conversations.id, conversationId),
+        eq(conversations.organizationId, organizationId),
+        meta.replacing === null ? isNull(conversations.title) : eq(conversations.title, meta.replacing),
+      ),
+    )
     .returning()
   return row ?? null
 }

@@ -180,6 +180,13 @@ export const research = {
     addFile: '+ Add File',
   },
 
+  waitingText: {
+    onItsWay: 'Your text goes into the chat as soon as it is open.',
+    kept: 'This text is not in any chat yet. It goes in when you open the chat you wrote it for again.',
+    copy: 'Copy',
+    copied: 'Copied',
+    discard: 'Discard',
+  },
   inputArea: {
     subjectCleared: 'No longer asking about that file.',
     subjectClearedUndo: 'Undo',
@@ -281,8 +288,7 @@ export const research = {
     filterAll: 'All',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'No deep research runs yet',
-    noRunsDescription: 'Deep research runs from this project will be listed here.',
+    startedByAgent: 'By {productName}',
   },
 
 

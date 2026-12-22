@@ -13,6 +13,7 @@ use service::TenantBuckets;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::io::{Cursor, Write};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -177,6 +178,7 @@ pub(crate) struct World {
     pub(crate) database: String,
     pub(crate) outside: Outside,
     pub(crate) service: Child,
+    log: PathBuf,
 }
 
 impl World {
@@ -209,7 +211,8 @@ impl World {
             .with_state(outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
-        let log = std::fs::File::create(format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR")))?;
+        let log_at = PathBuf::from(format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR")));
+        let log = std::fs::File::create(&log_at)?;
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
             ("FILES_CALLBACK_TOKEN", TOKEN.to_owned()),
@@ -236,8 +239,18 @@ impl World {
         let qdrant = Qdrant::from_url(&qdrant_url).skip_compatibility_check().build()?;
         forget_collections(&qdrant).await?;
         let database = format!("{server}/flow_{run}");
-        let world =
-            Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, endpoint, tenant_buckets, qdrant, database, outside, service: command.spawn()? };
+        let world = Self {
+            http,
+            base: format!("http://127.0.0.1:{port}"),
+            bucket_at,
+            endpoint,
+            tenant_buckets,
+            qdrant,
+            database,
+            outside,
+            service: command.spawn()?,
+            log: log_at,
+        };
         let started = Instant::now();
         while !world.http.get(format!("{}/readyz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
@@ -312,10 +325,11 @@ impl World {
         Ok(rows)
     }
 
-    pub(crate) async fn closed(self) -> Fallible<()> {
+    pub(crate) async fn closed(mut self) -> Fallible<()> {
         assert_eq!(self.ask(Method::DELETE, "/v1/homes/project:kinds").send().await?.status(), StatusCode::NO_CONTENT);
         self.until("the bytes are erased", async || Ok(self.objects_left().await? == 0)).await?;
         self.http.delete(&self.bucket_at).send().await?.error_for_status()?;
+        self.service.kill().await?;
         forget_collections(&self.qdrant).await
     }
 
@@ -325,6 +339,12 @@ impl World {
         Ok(document)
     }
 
+    fn said_about(&self, id: Uuid) -> Fallible<String> {
+        let id = id.to_string();
+        let log = std::fs::read_to_string(&self.log)?;
+        Ok(log.lines().filter(|line| line.contains(&id)).collect::<Vec<_>>().join("\n"))
+    }
+
     pub(crate) async fn settled(&self, id: Uuid, state: &str) -> Fallible<Value> {
         let started = Instant::now();
         loop {
@@ -332,7 +352,7 @@ impl World {
             if document.get("state").and_then(Value::as_str) == Some(state) {
                 return Ok(document);
             }
-            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}");
+            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}\n{}", self.said_about(id)?);
             tokio::time::sleep(LOOK).await;
         }
     }
@@ -423,9 +443,9 @@ impl World {
 }
 
 pub(crate) async fn forget_collections(qdrant: &Qdrant) -> Fallible<()> {
-    for alias in qdrant.list_aliases().await?.aliases {
-        if Collection::ALL.iter().any(|collection| collection.alias() == alias.alias_name) {
-            qdrant.delete_collection(alias.collection_name).await?;
+    for collection in qdrant.list_collections().await?.collections {
+        if Collection::ALL.iter().any(|known| collection.name.starts_with(known.alias())) {
+            qdrant.delete_collection(collection.name).await?;
         }
     }
     Ok(())

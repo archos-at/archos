@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from collections.abc import Sequence
-from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 
@@ -13,14 +12,10 @@ from agent.common.source_kinds import parse_shelf
 from agent.knowledge.inventory_notes import INVENTORY_ORDER as _INVENTORY_ORDER
 from agent.knowledge.inventory_notes import focus_paragraph
 from agent.knowledge.inventory_notes import in_flight_paragraph
-
-_listing_shelf: ContextVar[Shelf | None] = ContextVar("listing_shelf", default=None)
-
-_inventory_drops: ContextVar[dict[Shelf | None, int]] = ContextVar("inventory_drops", default={})
-
-_turn_documents: ContextVar[tuple[Any, ...]] = ContextVar("turn_documents", default=())
-
-_norm_families: ContextVar[tuple[Any, ...]] = ContextVar("norm_families", default=())
+from agent.knowledge.turn_inventory import get_inventory_drops
+from agent.knowledge.turn_inventory import get_norm_families
+from agent.knowledge.turn_inventory import get_turn_documents
+from agent.knowledge.unread_shelves import turn_unread_lines
 
 _USER_SHELF_ORDER: tuple[Shelf, ...] = (Shelf.OFFICE_SHELF, Shelf.PROJECT, Shelf.SESSION)
 
@@ -358,30 +353,6 @@ def shelf_hint_from_query(query: str) -> Shelf | None:
     return None
 
 
-def set_inventory_drops(drops: dict[Shelf | None, int] | None) -> None:
-    _inventory_drops.set({shelf: n for shelf, n in (drops or {}).items() if n > 0})
-
-
-def get_inventory_drops() -> dict[Shelf | None, int]:
-    return _inventory_drops.get()
-
-
-def set_turn_documents(docs: Sequence[Any] | None) -> None:
-    _turn_documents.set(tuple(docs or ()))
-
-
-def get_turn_documents() -> tuple[Any, ...]:
-    return _turn_documents.get()
-
-
-def set_norm_families(families: Sequence[Any] | None) -> None:
-    _norm_families.set(tuple(families or ()))
-
-
-def get_norm_families() -> tuple[Any, ...]:
-    return _norm_families.get()
-
-
 def _family_lines(families: Sequence[Any]) -> list[str]:
     if not families:
         return []
@@ -396,14 +367,6 @@ def _family_lines(families: Sequence[Any]) -> list[str]:
         "but not described."
     )
     return lines
-
-
-def set_listing_shelf(shelf: Shelf | str | None) -> None:
-    _listing_shelf.set(parse_shelf(shelf))
-
-
-def get_listing_shelf() -> Shelf | None:
-    return _listing_shelf.get()
 
 
 def _parse_scope_shelves(values: Sequence[Any] | None) -> list[Shelf]:
@@ -450,7 +413,13 @@ def _folded_base_lines(count: int) -> list[str]:
         "OIB corpus and that you reach them through search. Do not invent "
         "file names.",
         *_family_lines(get_norm_families()),
+        *turn_unread_lines(Shelf.BASE),
     ]
+
+
+def _listed_lines(shelf: Shelf, rows: Sequence[Any], shared: frozenset[tuple[str, str]]) -> list[str]:
+    listed = [_row_line(doc, shared) for doc in rows]
+    return turn_unread_lines(shelf) + listed or ["(empty — no files on this shelf)"]
 
 
 _SHELF_LINES: tuple[str, ...] = (
@@ -568,10 +537,7 @@ def render_inventory_block(
             lines.extend(_folded_base_lines(base_total))
             lines.append("")
             continue
-        if not rows:
-            lines.append("(empty — no files on this shelf)")
-        else:
-            lines.extend(_row_line(doc, shared) for doc in rows)
+        lines.extend(_listed_lines(shelf, rows, shared))
         missing = dropped.get(shelf, 0)
         if missing > 0:
             lines.append(

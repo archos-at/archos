@@ -19,6 +19,8 @@ from agent.knowledge import learned_revisions
 from agent.knowledge.inventory import allocate_inventory_detailed
 from agent.knowledge.inventory import stamp_document
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.unread_shelves import note_unread
+from agent.knowledge.unread_shelves import noting_unread
 from agent.turn.admission import spanned
 
 logger = logging.getLogger(__name__)
@@ -94,6 +96,7 @@ async def _stamped_rows(collections: Iterable[ScopedCollection], fetch_one: Fetc
             return entry, await fetch_one(entry.collection)
         except Exception as exc:  # noqa: BLE001 - one shelf's outage must not empty the others
             logger.warning("No document summaries for collection %s: %s", entry.collection, exc)
+            note_unread(entry)
             return entry, []
 
     per_collection = await asyncio.gather(*(_guarded(entry) for entry in collections))
@@ -110,20 +113,22 @@ class ListedDocuments:
     families: tuple
     drops: dict[Shelf | None, int]
     every_row: tuple
+    unread: tuple = ()
 
 
 async def list_documents(
     scope: Iterable[ScopedCollection], fetch_one: FetchOne, max_documents: int | None = None
 ) -> ListedDocuments:
     scope = list(scope)
-    rows = await _stamped_rows(scope, fetch_one)
+    with noting_unread() as unread:
+        rows = await _stamped_rows(scope, fetch_one)
     limit = available_documents_limit() if max_documents is None else max_documents
     kept, dropped = allocate_inventory_detailed(rows, limit)
     if limit and limit > 0 and len(rows) > len(kept):
         logger.info("Capping available_documents from %d to %d (AVAILABLE_DOCUMENTS_MAX)", len(rows), len(kept))
     logger.info("Loaded %d document summaries across collections %s", len(kept), [entry.collection for entry in scope])
     drops = {shelf: count for shelf, count in dropped.items() if count}
-    return ListedDocuments(kept, tuple(_base_families(rows)), drops, tuple(rows))
+    return ListedDocuments(kept, tuple(_base_families(rows)), drops, tuple(rows), tuple(unread.values()))
 
 
 async def await_ingest_settling(
@@ -180,6 +185,7 @@ class Inventory:
     pending: dict[str, list[str]] = field(default_factory=dict)
     all_documents: tuple = field(default=(), compare=False)
     still_reading: list[str] | None = None
+    unread: tuple = field(default=(), compare=False)
 
 
 def _inventory(
@@ -192,6 +198,7 @@ def _inventory(
         inventory_drops=listed.drops,
         pending=pending,
         all_documents=listed.every_row,
+        unread=listed.unread,
         still_reading=still_reading,
     )
 
@@ -215,7 +222,7 @@ async def load_inventory(
         )
     except Exception:  # noqa: BLE001 - see above; an answer without the inventory beats no answer
         logger.warning("Document inventory load failed; continuing without one", exc_info=True)
-        return Inventory(None, None)
+        return Inventory(None, None, unread=tuple(scope))
     held = held_uploads(scope, pending)
     still_reading = in_flight_names(findable) or None
     return _inventory(listed, in_flight_names(pending), held, still_reading)

@@ -17,6 +17,7 @@ import {
   normalizeSendResult,
   releaseSoftKeyboard,
 } from '../components/input-area/composer-helpers'
+import type { HeldForUpload, TextToHold } from './use-held-message'
 import type { ScreeningHold } from '../components/input-area/composer-types'
 
 interface ComposerSubmitInput {
@@ -34,8 +35,7 @@ interface ComposerSubmitInput {
   isResponseMode: boolean
   showStop: boolean
   pendingCount: number
-  heldForUpload: string | null
-  setHeldForUpload: (value: string | null) => void
+  heldForUpload: HeldForUpload
   screeningHold: ScreeningHold | null
   setScreeningHold: (value: ScreeningHold | null) => void
   screenChat: (text: string) => MaskedText
@@ -60,7 +60,6 @@ export function useComposerSubmit({
   showStop,
   pendingCount,
   heldForUpload,
-  setHeldForUpload,
   screeningHold,
   setScreeningHold,
   screenChat,
@@ -74,10 +73,22 @@ export function useComposerSubmit({
   const setComposerDraft = useChatStore((state) => state.setComposerDraft)
   const stopStreaming = useChatStore((s) => s.stopStreaming)
   const { sendMessage, respondToInteraction, noteSendIntent, steer } = wsChat
+  const { held, holdForUpload, release, readyToSend } = heldForUpload
+
+  const restoreUnsent = useCallback(
+    (text: string, chatId: string | undefined, isNewer: (draft: string) => boolean) => {
+      const { currentConversation, getComposerDraft } = useChatStore.getState()
+      const draft = chatId ? getComposerDraft(chatId) : ''
+      const both = joinTexts(text, isNewer(draft) ? draft : '')
+      if (chatId) setComposerDraft(chatId, both)
+      if (!chatId || chatId === currentConversation?.id) setMessage(both)
+    },
+    [setMessage, setComposerDraft]
+  )
 
   const handleSubmit = useCallback(
-    async (heldText?: string, maskedText?: string) => {
-      const source = maskedText ?? heldText ?? message
+    async (heldMessage?: TextToHold, maskedText?: string) => {
+      const source = maskedText ?? heldMessage?.text ?? message
       if (!source.trim() || (disabled && !steering)) return
       noteSendIntent()
       const currentMessage = source.trim()
@@ -85,7 +96,7 @@ export function useComposerSubmit({
       if (maskedText === undefined) {
         const screened = screenChat(currentMessage)
         if (screened.findings.length > 0) {
-          setScreeningHold({ original: currentMessage, masked: screened, heldText })
+          setScreeningHold({ original: currentMessage, masked: screened, held: heldMessage })
           return
         }
       }
@@ -111,62 +122,53 @@ export function useComposerSubmit({
 
       const sent = resolveAddressee({
         text: currentMessage,
-        mentions,
+        mentions: heldMessage?.mentions ?? mentions,
         awaitingHuman: threadAwaitsHuman,
         canCollaborate,
       })
       const sentHumans = sent.humans
 
-      if (heldText === undefined && pendingCount > 0) {
-        setHeldForUpload(currentMessage)
+      if (heldMessage === undefined && pendingCount > 0) {
+        holdForUpload({ text: currentMessage, mentions: sent.mentions })
         setMessage('')
         setMentionQuery(null)
         onStoppedTyping()
         return
       }
 
-      const drafted = (heldText ?? message).trim()
-      const typedSince = (): string => {
-        const draft = submittingSessionId ? useChatStore.getState().getComposerDraft(submittingSessionId) : ''
-        return draft.trim() === drafted ? '' : draft
-      }
-      const restoreUnsent = (): void => {
-        const text = joinTexts(currentMessage, typedSince())
-        if (submittingSessionId) setComposerDraft(submittingSessionId, text)
-        if (useChatStore.getState().currentConversation?.id === submittingSessionId) setMessage(text)
-      }
-
-      setMessage('')
+      const sentText = (heldMessage?.text ?? message).trim()
+      const typedSince = (text: string): boolean => text.trim() !== sentText
+      if (!typedSince(message)) setMessage('')
       setMentionQuery(null)
       releaseSoftKeyboard(textareaRef.current)
       onStoppedTyping()
       const excerpt = excerptFor(useChatStore.getState().composerExcerpt, submittingSessionId)
+      let sentIn = submittingSessionId
       const answerExcerpt = excerpt ? { messageId: excerpt.messageId, text: excerpt.text } : undefined
       try {
-        const { ok, outcome } = normalizeSendResult(
-          await (() => {
-            const routed = sendMessageOptions(sent.routing)
-            const options = answerExcerpt ? { ...routed, answerExcerpt } : routed
-            return options ? sendMessage(currentMessage, options) : sendMessage(currentMessage)
-          })()
-        )
+        const routed = sendMessageOptions(sent.routing)
+        const options = answerExcerpt ? { ...routed, answerExcerpt } : routed
+        const sending = options ? sendMessage(currentMessage, options) : sendMessage(currentMessage)
+        sentIn ??= useChatStore.getState().currentConversation?.id
+        const { ok, outcome } = normalizeSendResult(await sending)
         if (!ok) {
-          restoreUnsent()
+          restoreUnsent(currentMessage, sentIn, typedSince)
           const refusal = mentionRefusalMessage(outcome, sentHumans, tCollab)
           toast.error(refusal ?? t('inputArea.messageNotSent'), {
             description: refusal ? undefined : t('inputArea.messageNotSentDesc'),
           })
           return
         }
-        if (submittingSessionId && !typedSince()) clearComposerDraft(submittingSessionId)
+        const sentDraft = submittingSessionId ? useChatStore.getState().getComposerDraft(submittingSessionId) : ''
+        if (submittingSessionId && !typedSince(sentDraft)) clearComposerDraft(submittingSessionId)
         if (excerpt && useChatStore.getState().composerExcerpt === excerpt) useChatStore.getState().setComposerExcerpt(null)
-        setMentions([])
+        if (sentIn === useChatStore.getState().currentConversation?.id) setMentions([])
         if (sent.mentions.length > 0 && submittingSessionId) {
           bumpThreadRevision(submittingSessionId)
         }
       } catch (error) {
         console.error('Failed to send message:', error)
-        restoreUnsent()
+        restoreUnsent(currentMessage, sentIn, typedSince)
         toast.error(t('inputArea.messageNotSent'), {
           description: t('inputArea.messageNotSentDesc'),
         })
@@ -188,7 +190,9 @@ export function useComposerSubmit({
       canCollaborate,
       currentConversationId,
       clearComposerDraft,
-      setComposerDraft,
+      holdForUpload,
+      restoreUnsent,
+      setScreeningHold,
       onStoppedTyping,
       t,
       tCollab,
@@ -196,31 +200,29 @@ export function useComposerSubmit({
   )
 
   useEffect(() => {
-    if (heldForUpload === null || pendingCount > 0) return
-    const text = heldForUpload
-    setHeldForUpload(null)
-    void handleSubmit(text)
-  }, [heldForUpload, pendingCount, handleSubmit])
+    if (held === null || !readyToSend || disabled) return
+    release()
+    void handleSubmit(held)
+  }, [held, readyToSend, disabled, release, handleSubmit])
 
   const sendScreenedMasked = useCallback(() => {
     if (screeningHold === null) return
     setScreeningHold(null)
-    void handleSubmit(screeningHold.heldText, screeningHold.masked.text)
-  }, [screeningHold, handleSubmit])
+    void handleSubmit(screeningHold.held, screeningHold.masked.text)
+  }, [screeningHold, setScreeningHold, handleSubmit])
 
   const editScreened = useCallback(() => {
     if (screeningHold === null) return
     setScreeningHold(null)
-    if (screeningHold.heldText !== undefined && !message.trim()) setMessage(screeningHold.original)
+    if (screeningHold.held !== undefined && !message.trim()) setMessage(screeningHold.original)
     textareaRef.current?.focus()
-  }, [screeningHold, message])
+  }, [screeningHold, setScreeningHold, message])
 
   const sendHeldNow = useCallback(() => {
-    if (heldForUpload === null) return
-    const text = heldForUpload
-    setHeldForUpload(null)
-    void handleSubmit(text)
-  }, [heldForUpload, handleSubmit])
+    if (held === null || (disabled && !steering)) return
+    release()
+    void handleSubmit(held)
+  }, [held, disabled, steering, release, handleSubmit])
 
   const handleSendControlClick = useCallback(() => {
     if (performance.now() - sendControlSwappedAtRef.current < SEND_CONTROL_SWAP_GUARD_MS) return

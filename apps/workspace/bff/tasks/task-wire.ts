@@ -9,7 +9,7 @@ import {
   type TaskRunStatus,
   type TaskRunTrigger,
 } from './task-vocabulary'
-import type { GroundingSnapshot, TaskGroundingView } from './grounding'
+import type { GroundingSnapshotView, TaskGroundingView } from './grounding'
 
 export const TASK_PAGE_DEFAULT_LIMIT = 50
 export const TASK_PAGE_MAX_LIMIT = 200
@@ -100,7 +100,7 @@ export interface TaskRunView {
   createdAt: string
   finishedAt: string | null
   error: string | null
-  grounding?: GroundingSnapshot | null
+  grounding?: GroundingSnapshotView | null
   runSummary?: TaskRunSummary | null
 }
 

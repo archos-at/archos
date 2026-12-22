@@ -31,7 +31,7 @@ DROPPED = {
     "reference_projects": "cross-project-search ranks the office's projects itself",
     "deep_research_enabled": "the deep-research subagent's gate answers a disallowed call",
     "confined": "the deep-research gate and the confined tools refuse; nothing to tell in advance",
-    "available_documents": "ls and glob list the files; a listing is a tool call, not a prompt block",
+    "available_documents": "ls and glob list the shelves; only the names attached to this chat stand in the note",
     "document_inventory": "as available_documents",
 }
 PROFILE = "PROJECT_CONTEXT v1\n\nconfirmed:\n- name=Wohnbau"

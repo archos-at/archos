@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useChatStore } from '@/features/chat/store'
-import { hasArrived, joinTexts, takeWaitingText, useChatOnItsWay } from '@/features/chat/waiting-text'
+import { chatSideOf } from '@/components/shell/rail-mode'
+import { linkedSession, useChatStore } from '@/features/chat/store'
+import { hasArrived, joinTexts, keptFor, setTextAside, takeWaitingText, useWaitingText } from '@/features/chat/waiting-text'
 
 interface ArrivingTextInput {
   textareaRef: RefObject<HTMLTextAreaElement | null>
   canWrite: boolean
+  refusesText: boolean
   conversationId: string | undefined
   message: string
   write: (text: string) => void
@@ -21,23 +23,31 @@ export function useNewChatPending(): boolean {
   return asked && draftsStarted === draftsBefore
 }
 
-export function useHeldText(): { held: RefObject<string | null>; hold: (text: string) => void } {
-  const held = useRef<string | null>(null)
-  const hold = useCallback((text: string) => {
-    held.current = text.trim() ? text : null
+export function useEarlyText(): { typedEarly: RefObject<string | null>; keepEarly: (text: string) => void } {
+  const typedEarly = useRef<string | null>(null)
+  const keepEarly = useCallback((text: string) => {
+    typedEarly.current = text.trim() ? text : null
   }, [])
-  return { held, hold }
+  return { typedEarly, keepEarly }
 }
 
 export function useArrivingText(
-  { textareaRef, canWrite, conversationId, message, write }: ArrivingTextInput,
-  held: RefObject<string | null>,
+  { textareaRef, canWrite, refusesText, conversationId, message, write }: ArrivingTextInput,
+  typedEarly: RefObject<string | null>,
   newChatPending: boolean
 ): void {
   const pathname = usePathname()
-  const onItsWay = useChatOnItsWay((state) => state.onItsWay)
+  const onItsWay = useWaitingText((state) => state.onItsWay)
+  const kept = useWaitingText((state) => state.kept)
   const draftsStarted = useChatStore((state) => state.draftsStarted)
   const userId = useChatStore((state) => state.currentUserId)
+  const expected = onItsWay?.pathname === pathname ? onItsWay : null
+  const missing = useChatStore(
+    (state) =>
+      expected?.session != null &&
+      linkedSession(state, chatSideOf(expected.pathname), expected.session) === 'gone' &&
+      !state.conversations.some((conversation) => conversation.id === expected.session)
+  )
   const ready = canWrite && !newChatPending
 
   useLayoutEffect(() => {
@@ -48,25 +58,34 @@ export function useArrivingText(
   }, [])
 
   useEffect(() => {
-    if (!ready || held.current === null) return
-    const text = held.current
-    held.current = null
-    if (text.trim()) write(text)
-  }, [ready, userId, held, write])
+    if (!ready || typedEarly.current === null) return
+    const text = typedEarly.current
+    typedEarly.current = null
+    write(text)
+  }, [ready, userId, typedEarly, write])
+
+  const refused =
+    refusesText &&
+    expected !== null &&
+    (expected.startsNew ? conversationId === undefined : expected.session === null || expected.session === conversationId)
+  useEffect(() => {
+    if (refused || missing) setTextAside()
+  }, [refused, missing])
 
   useEffect(() => {
-    if (!ready || !onItsWay || !hasArrived(onItsWay, { pathname, conversationId, draftsStarted })) return
-    const { text, wasWriting } = takeWaitingText()
+    if (!ready) return
+    const now = { pathname, conversationId, draftsStarted }
+    const arrived = onItsWay !== null && hasArrived(onItsWay, now)
+    if (!arrived && keptFor(kept, now).length === 0) return
+    const { text, wasWriting } = takeWaitingText(now)
     const field = textareaRef.current
-    if (text) {
-      const draft = conversationId ? useChatStore.getState().getComposerDraft(conversationId) : ''
-      write(joinTexts(draft, text))
-    }
+    if (text) write(joinTexts(conversationId ? useChatStore.getState().getComposerDraft(conversationId) : message, text))
     const fine = window.matchMedia?.('(pointer: fine)').matches
-    if (!field || !(wasWriting || (onItsWay.byPointer && fine))) return
+    if (!field || !(wasWriting || (arrived && onItsWay.byPointer && fine))) return
     field.focus({ preventScroll: true })
     requestAnimationFrame(() => {
       if (document.activeElement === field) field.setSelectionRange(field.value.length, field.value.length)
     })
-  }, [ready, onItsWay, pathname, conversationId, draftsStarted, textareaRef, write])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, onItsWay, kept, pathname, conversationId, draftsStarted, textareaRef, write])
 }

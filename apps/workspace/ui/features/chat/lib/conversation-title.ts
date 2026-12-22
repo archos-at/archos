@@ -25,3 +25,8 @@ export function settledTitle(conversation: Conversation): Conversation {
 export function keepsProvisionalTitle(local: Conversation | undefined, serverTitle: string | null | undefined): boolean {
   return local?.titleProvisional === true && (!serverTitle || serverTitle === local.title)
 }
+
+export function isRenamed(conversation: Conversation, firstQuestion: string): boolean {
+  if (conversation.titleProvisional || !conversation.title) return false
+  return conversation.title !== provisionalTitle(firstQuestion)
+}

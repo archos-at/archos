@@ -99,8 +99,10 @@ def hit_folder_path(chunk, resolved: dict[tuple[str, str], str]) -> str | None:
 
 
 def _folder_matches(stored: str | None, requested: str) -> bool:
-    have = (stored or "").strip().strip("/").casefold()
-    want = (requested or "").strip().strip("/").casefold()
+    from knowledge_layer.browse import fold
+
+    have = fold((stored or "").strip().strip("/"))
+    want = fold((requested or "").strip().strip("/"))
     if not want:
         return True
     if not have:

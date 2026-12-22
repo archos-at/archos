@@ -37,6 +37,7 @@ export interface ArrivalConversation extends ResumableSession {
   userId: string
   projectId?: string | null
   jobId?: string | null
+  startedByAgent?: boolean
 }
 
 export interface ArrivalState {
@@ -54,17 +55,20 @@ export function openOnSide(
   return open && open.userId === state.currentUserId && conversationMatchesProject(open, side) ? open.id : null
 }
 
+const ownChatsOnSide = (state: ArrivalState, side: string | null | undefined): ArrivalConversation[] =>
+  conversationsOnSide(state.conversations, state.currentUserId, side).filter((c) => !c.startedByAgent)
+
 export function chatToReopen(state: ArrivalState, side: string | null | undefined, now: number = Date.now()): string | null {
   return (
     openOnSide(state, side) ??
     rememberedOnSide(state, side) ??
-    resumableSessionId(conversationsOnSide(state.conversations, state.currentUserId, side), now)
+    resumableSessionId(ownChatsOnSide(state, side), now)
   )
 }
 
 export function resumesUntil(state: ArrivalState, side: string | null, now: number = Date.now()): number | null {
   if (openOnSide(state, side) || rememberedOnSide(state, side)) return Number.POSITIVE_INFINITY
-  const onSide = conversationsOnSide(state.conversations, state.currentUserId, side)
+  const onSide = ownChatsOnSide(state, side)
   const resumed = onSide.find((c) => c.id === resumableSessionId(onSide, now))
   return resumed ? timeOf(resumed.updatedAt) + RESUME_WINDOW_MS : null
 }

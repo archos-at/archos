@@ -21,6 +21,12 @@ describe('sendErrorKind', () => {
     expect(sendErrorKind({ stage: 'start', error: new MailImportSendBusyError() })).toBe('busy')
   })
 
+  it('never offers „Weiter senden“ for an import that did not start: there is none to continue', () => {
+    expect(sendErrorKind({ stage: 'start', error: new TypeError('Failed to fetch') })).toBe('notStarted')
+    expect(sendErrorKind({ stage: 'start', error: at(502) })).toBe('notStarted')
+    expect(sendErrorKind({ stage: 'start', error: at(418) })).toBe('notStarted')
+  })
+
   it('reads a broken connection, a part that kept failing and an outage as resumable', () => {
     expect(sendErrorKind({ stage: 'send', error: new TypeError('Failed to fetch') })).toBe('connection')
     expect(sendErrorKind({ stage: 'send', error: at(503, 'PART_FAILED') })).toBe('connection')

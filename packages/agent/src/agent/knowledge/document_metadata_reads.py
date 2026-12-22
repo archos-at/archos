@@ -116,7 +116,7 @@ def get_all(store, collection: str) -> list[AvailableDocument]:
             return store._attach_supersedes([store._row_to_document(row, collection) for row in result])
     except Exception as e:
         logger.warning("Failed to get metadata for %s: %s", collection, e)
-        return []
+        raise
 
 
 def _select(store, conn, collection: str, asked: tuple[str, dict[str, Any]]) -> list[AvailableDocument]:

@@ -13,6 +13,7 @@ from agent.drawings.sheet_probe import MERGE_PT
 from agent.drawings.sheet_probe import _intersection
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_scale import Hint
+from agent.drawings.sheet_scale import contains
 from agent.drawings.sheet_scale import corroborate
 from agent.drawings.sheet_scale import decode_region
 from agent.drawings.sheet_scale import display_ratio
@@ -29,6 +30,8 @@ MAX_PAIRED_IN_CELL = 24
 _CELL_PT = 16.0
 _DIGITS = 5
 
+type Ends = tuple[float, float, float, float]
+
 
 @dataclass(frozen=True)
 class Linework:
@@ -42,10 +45,10 @@ def _quantised(point: Point) -> tuple[int, int]:
     return round(point[0] / MERGE_PT), round(point[1] / MERGE_PT)
 
 
-def _distinct(sheet: Sheet) -> list[tuple[float, float, float, float]]:
+def _distinct(sheet: Sheet) -> list[Ends]:
     table = sheet.segments
     seen: set[tuple[tuple[int, int], ...]] = set()
-    kept: list[tuple[float, float, float, float]] = []
+    kept: list[Ends] = []
     for index in range(len(table)):
         ends = table.ends(index)
         if math.hypot(ends[2] - ends[0], ends[3] - ends[1]) < MIN_SEGMENT_PT:
@@ -57,7 +60,24 @@ def _distinct(sheet: Sheet) -> list[tuple[float, float, float, float]]:
     return kept
 
 
-def _cells_of(ends: tuple[float, float, float, float]) -> set[tuple[int, int]]:
+def _span_inside(step: float, room: float) -> tuple[float, float]:
+    if step == 0:
+        return (0.0, 1.0) if room >= 0 else (1.0, 0.0)
+    return (0.0, room / step) if step > 0 else (room / step, 1.0)
+
+
+def _on_page(sheet: Sheet, ends: Ends) -> Ends | None:
+    x0, y0, x1, y1 = ends
+    run, rise = x1 - x0, y1 - y0
+    edges = ((-run, x0), (run, sheet.width_pt - x0), (-rise, y0), (rise, sheet.height_pt - y0))
+    spans = [_span_inside(step, room) for step, room in edges]
+    enters, leaves = max(0.0, *(span[0] for span in spans)), min(1.0, *(span[1] for span in spans))
+    if enters > leaves:
+        return None
+    return x0 + enters * run, y0 + enters * rise, x0 + leaves * run, y0 + leaves * rise
+
+
+def _cells_of(ends: Ends) -> set[tuple[int, int]]:
     x0, y0, x1, y1 = ends
     steps = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / (_CELL_PT / 2)))
     return {
@@ -66,16 +86,14 @@ def _cells_of(ends: tuple[float, float, float, float]) -> set[tuple[int, int]]:
     }
 
 
-def _crossings_in_cell(
-    segments: Sequence[tuple[float, float, float, float]], cell: tuple[int, int], members: list[int]
-) -> Iterable[Point]:
+def _crossings_in_cell(segments: Sequence[Ends], cell: tuple[int, int], members: list[int]) -> Iterable[Point]:
     for first, second in combinations(members, 2):
         met = _intersection(segments[first], segments[second])
         if met is not None and (int(met[0] // _CELL_PT), int(met[1] // _CELL_PT)) == cell:
             yield met
 
 
-def _crossings(segments: Sequence[tuple[float, float, float, float]]) -> Iterable[Point]:
+def _crossings(segments: Sequence[Ends]) -> Iterable[Point]:
     cells: dict[tuple[int, int], list[int]] = defaultdict(list)
     for index, ends in enumerate(segments):
         for cell in _cells_of(ends):
@@ -87,22 +105,26 @@ def _crossings(segments: Sequence[tuple[float, float, float, float]]) -> Iterabl
 
 def _shares(sheet: Sheet, points: Iterable[Point]) -> tuple[float, ...]:
     width, height = sheet.width_pt, sheet.height_pt
-    return tuple(value for x, y in points for value in (round(x / width, _DIGITS), round(y / height, _DIGITS)))
+    return tuple(round(min(1.0, max(0.0, share)), _DIGITS) for x, y in points for share in (x / width, y / height))
 
 
 def _read_linework(sheet: Sheet) -> Linework:
-    distinct = _distinct(sheet)
+    distinct = [ends for ends in _distinct(sheet) if _on_page(sheet, ends) is not None]
     truncated = len(distinct) > MAX_SEGMENTS
     if truncated:
         distinct = heapq.nlargest(MAX_SEGMENTS, distinct, key=lambda e: math.hypot(e[2] - e[0], e[3] - e[1]))
     vertices: dict[tuple[int, int], Point] = {}
     ends = (point for e in distinct for point in ((e[0], e[1]), (e[2], e[3])))
+    page = (-MERGE_PT, -MERGE_PT, sheet.width_pt + MERGE_PT, sheet.height_pt + MERGE_PT)
     for point in (*ends, *_crossings(distinct)):
+        if not contains(page, point):
+            continue
         vertices.setdefault(_quantised(point), point)
         if len(vertices) >= MAX_VERTICES:
             truncated = True
             break
-    segment_points = (point for e in distinct for point in ((e[0], e[1]), (e[2], e[3])))
+    drawn = (part for e in distinct if (part := _on_page(sheet, e)) is not None)
+    segment_points = (point for e in drawn for point in ((e[0], e[1]), (e[2], e[3])))
     return Linework(_shares(sheet, segment_points), _shares(sheet, vertices.values()), len(sheet.segments), truncated)
 
 

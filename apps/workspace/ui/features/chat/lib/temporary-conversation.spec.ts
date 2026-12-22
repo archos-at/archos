@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { markConversationMinted, markConversationOnServer, resetConversationsOnServer } from './conversation-on-server'
+import { markConversationMinted, markConversationOnServer, resetConversationsOnServer } from '../conversation-on-server'
 import { afterTemporarySettled, onTemporaryRefused, resetTemporarySettling, setConversationTemporary } from './temporary-conversation'
 import { recordCreateStarted, recordCreatedTemporary, resetCreatedTemporary } from './temporary-created'
 import { useChatStore } from '../store'

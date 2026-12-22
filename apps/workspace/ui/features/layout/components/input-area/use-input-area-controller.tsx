@@ -41,9 +41,11 @@ import { selectKnowledgeLayerOpen } from '../../source-catalog'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
-import { useArrivingText, useHeldText, useNewChatPending } from '../../hooks/use-arriving-text'
+import { useArrivingText, useEarlyText, useNewChatPending } from '../../hooks/use-arriving-text'
+import { useComposerPrefill } from '../../hooks/use-composer-prefill'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
+import { isBeingRead, useHeldMessage, usePerChat } from '../../hooks/use-held-message'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
 import { useComposerKeyboard } from '../../hooks/use-composer-keyboard'
 import { useComposerAttachments } from '../../hooks/use-composer-attachments'
@@ -125,8 +127,6 @@ export function useInputAreaController({
   const canMention = canCollaborate && chatHasProject
   const ensureSession = useChatStore((state) => state.ensureSession)
 
-  const composerPrefill = useChatStore((state) => state.composerPrefill)
-  const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
   const composerSubject = useChatStore((state) => state.composerSubject)
   const setComposerSubject = useChatStore((state) => state.setComposerSubject)
   const composerExcerpt = useChatStore((state) => excerptFor(state.composerExcerpt, state.currentConversation?.id))
@@ -166,12 +166,11 @@ export function useInputAreaController({
   })
   const { sessionFiles, deleteFile, retryFile, isUploading, error: uploadError, clearError } = upload
 
-  const pendingCount = sessionFiles.filter(
-    (f) => f.status === 'uploading' || f.status === 'ingesting'
-  ).length
+  const pendingCount = sessionFiles.filter(isBeingRead).length
 
-  const [heldForUpload, setHeldForUpload] = useState<string | null>(null)
-  const [screeningHold, setScreeningHold] = useState<ScreeningHold | null>(null)
+  const heldForUpload = useHeldMessage(currentConversationId, sessionFiles)
+  const heldText = heldForUpload.held?.text
+  const [screeningHold, setScreeningHold] = usePerChat<ScreeningHold>(currentConversationId)
   const screenChat = useChatScreening()
 
   const subject = useComposerSubject(sessionFiles)
@@ -269,45 +268,17 @@ export function useInputAreaController({
   const newChatPending = useNewChatPending()
   const signingIn = isDisabledByAuth && authLoading && canChatInProject
   const stillArriving = newChatPending || signingIn
-  const { held: heldText, hold: holdText } = useHeldText()
+  const { typedEarly, keepEarly } = useEarlyText()
 
   useEffect(() => {
     if (loadedDraftSessionRef.current === currentSessionId) return
     loadedDraftSessionRef.current = currentSessionId
-    if (heldText.current !== null) return
-    setMessage(currentSessionId ? getComposerDraft(currentSessionId) : '')
-  }, [currentSessionId, getComposerDraft, heldText])
+    if (typedEarly.current !== null) return
+    const draft = currentSessionId ? getComposerDraft(currentSessionId) : ''
+    setMessage(draft.trim() === heldText ? '' : draft)
+  }, [currentSessionId, getComposerDraft, heldText, typedEarly])
 
-  useEffect(() => {
-    if (composerPrefill === null || isDisabledByAuth) return
-    const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
-    const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
-    if (composerHasText && !composerPrefill.replace) {
-      consumeComposerPrefill()
-      return
-    }
-    const prefill = consumeComposerPrefill()
-    if (prefill === null) return
-    setMessage(prefill.text)
-    if (prefill.mentions && prefill.mentions.length > 0) setMentions(prefill.mentions)
-    else if (prefill.replace) setMentions([])
-    if (currentSessionId) setComposerDraft(currentSessionId, prefill.text)
-    requestAnimationFrame(() => {
-      const el = textareaRef.current
-      if (!el) return
-      el.focus()
-      const end = el.value.length
-      el.setSelectionRange(end, end)
-    })
-  }, [
-    composerPrefill,
-    consumeComposerPrefill,
-    isDisabledByAuth,
-    currentSessionId,
-    getComposerDraft,
-    setComposerDraft,
-    message,
-  ])
+  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth, message, setMessage, setMentions })
 
   const getPlaceholder = (): string => {
     if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
@@ -331,7 +302,7 @@ export function useInputAreaController({
 
       setMessage(value)
       setScreeningHold(null)
-      holdText(sessionId ? '' : value)
+      keepEarly(sessionId ? '' : value)
       if (sessionId) setComposerDraft(sessionId, value)
       syncMentionQuery(value, caret)
       syncSlashQueryRef.current?.(value, caret ?? value.length)
@@ -344,17 +315,25 @@ export function useInputAreaController({
       signingIn,
       currentConversationId,
       stillArriving,
-      holdText,
+      keepEarly,
       ensureSession,
       setComposerDraft,
+      setScreeningHold,
       syncMentionQuery,
       onTyping,
       onStoppedTyping,
     ]
   )
   useArrivingText(
-    { textareaRef, canWrite: !isDisabledByAuth && !draftLocked, conversationId: currentConversationId, message, write: handleValueChange },
-    heldText,
+    {
+      textareaRef,
+      canWrite: !isDisabledByAuth && !draftLocked,
+      refusesText: !isDisabledByAuth && cannotContribute,
+      conversationId: currentConversationId,
+      message,
+      write: handleValueChange,
+    },
+    typedEarly,
     newChatPending
   )
 
@@ -509,7 +488,6 @@ export function useInputAreaController({
     showStop,
     pendingCount,
     heldForUpload,
-    setHeldForUpload,
     screeningHold,
     setScreeningHold,
     screenChat,

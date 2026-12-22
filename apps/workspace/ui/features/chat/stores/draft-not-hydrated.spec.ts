@@ -30,7 +30,7 @@ vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: cli
 import { useChatStore } from '../store'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
 import { forgetSideLoads } from './session-server-sync'
-import { markConversationOnServer } from '../lib/conversation-on-server'
+import { markConversationOnServer } from '../conversation-on-server'
 
 const listedElsewhere = {
   id: 's_srv',

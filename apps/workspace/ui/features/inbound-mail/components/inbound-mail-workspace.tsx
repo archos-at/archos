@@ -60,6 +60,7 @@ import { SelectionPreview } from './selection-preview'
 import { SelectionBar, type BulkBlock } from './selection-bar'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 export interface InboundMailWorkspaceProps {
   projectId: string
@@ -195,7 +196,7 @@ export function InboundMailWorkspace({
   const sections = useMemo(() => sectionsOf(items, groups), [sectionsOf, items, groups])
   const quietOpen = quietToggled ?? !hasLoudMail(sections)
   const rows = useMemo(() => visibleMails(sections, quietOpen), [sections, quietOpen])
-  const firstMail = useOpenFirstMail({ mailId, firstId: rows[0]?.id ?? null, scope: `${status}:${outcome ?? ''}`, open: (id) => router.replace(paths.mail(id, filter)) })
+  const firstMail = useOpenFirstMail({ mailId, firstId: rows[0]?.id ?? null, scope: `${status}:${outcome ?? ''}`, open: (id) => settleAddress(() => router.replace(paths.mail(id, filter))) })
 
   const empty = list.kind === 'ready' && list.items.length === 0
   const never = empty && status === 'waiting' && everReceived === false
@@ -215,10 +216,10 @@ export function InboundMailWorkspace({
       const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(() => null)))
       const next = new Map(views)
       for (const view of read) if (view) next.set(view.id, view)
-      setViews(next)
+      if (mounted.current) setViews(next)
       return next
     },
-    [items, views, client, projectId]
+    [items, views, client, projectId, mounted]
   )
 
   const blockFor = useCallback((ids: string[], reasonOf: (id: string) => IncompleteReason | null): BulkBlock => {

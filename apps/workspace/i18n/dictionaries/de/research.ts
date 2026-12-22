@@ -186,6 +186,13 @@ export const research: typeof en.research = {
     addFile: '+ Datei hinzufügen',
   },
 
+  waitingText: {
+    onItsWay: 'Ihr Text kommt in den Chat, sobald er offen ist.',
+    kept: 'Dieser Text ist noch in keinem Chat. Er kommt hinein, wenn Sie den Chat wieder öffnen, für den Sie ihn geschrieben haben.',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    discard: 'Verwerfen',
+  },
   inputArea: {
     subjectCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     subjectClearedUndo: 'Rückgängig',
@@ -288,8 +295,7 @@ export const research: typeof en.research = {
     filterAll: 'Alle',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'Noch keine Deep-Research-Durchläufe',
-    noRunsDescription: 'Deep-Research-Durchläufe aus diesem Projekt erscheinen hier.',
+    startedByAgent: 'Von {productName}',
   },
 
 
