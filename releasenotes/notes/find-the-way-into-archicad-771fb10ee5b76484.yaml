@@ -1,0 +1,15 @@
+---
+# area: bim
+# date: 2026-12-22
+fixes:
+  - >
+    The way back to your profile or the organization is named correctly in German.
+operators:
+  - >
+    Where the cad-connector flag is on, a person finds Archicad from every new chat, their own menu,
+    the search (Ctrl+K) and the profile, and the agent answers how to set it up, whether it is
+    connected and how to remove it without searching.
+  - >
+    The page at /app/cad now answers the download with the next step. An administrator finds one text
+    to send to the office's IT there and in the organization settings, with versions, rights, exit
+    codes, updating and removing.

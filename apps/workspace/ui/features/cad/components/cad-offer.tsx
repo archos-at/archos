@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Laptop, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,8 +21,19 @@ export function CadOffer({
   const t = useTranslations(cadCopy, 'offer')
   const offered = useCadOffered()
   const end = useEndOffer()
-  if (!offered) return null
+  const [declined, setDeclined] = useState(false)
   const short = place === 'viewer'
+  if (declined)
+    return (
+      <p
+        role="status"
+        className={cn('text-muted-foreground text-sm text-pretty', short && 'bg-sheet rounded-surface max-w-72 px-3 py-2 shadow-sm', className)}
+        data-testid="cad-offer-later"
+      >
+        {t('later')}
+      </p>
+    )
+  if (!offered) return null
   return (
     <aside
       className={cn(
@@ -52,7 +63,10 @@ export function CadOffer({
         className="size-8 shrink-0"
         aria-label={t('dismiss')}
         title={t('dismiss')}
-        onClick={end}
+        onClick={() => {
+          setDeclined(true)
+          end()
+        }}
         data-attr="cad-offer-dismiss"
       >
         <X aria-hidden />

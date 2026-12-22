@@ -3,6 +3,7 @@ import type { en } from '../en'
 export const profile: typeof en.profile = {
   title: 'Profil',
   subtitle: 'Verwalten Sie Ihr Konto, das Erscheinungsbild und Ihre Spracheinstellungen.',
+  subtitleWithCad: 'Ihr Konto, Archicad, das Erscheinungsbild und die Sprache.',
   loading: 'Profil wird geladen…',
   backToApp: 'Zurück zum Chat',
   savedToast: 'Einstellungen gespeichert',

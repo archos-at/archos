@@ -40,6 +40,7 @@ const draw = (scene: CadScene, children: ReactNode, client: CadClient = fakeCadC
     </AppConfigProvider>
   )
 
+const ROLLOUT = 'Für das ganze Büro: Anleitung für Ihre IT'
 const onProject = vi.fn()
 const page = (name: SceneName, client?: CadClient) => {
   const scene = sceneNamed(name)
@@ -80,7 +81,39 @@ describe('the page that leads into the CAD program', () => {
     expect(screen.getByTestId('cad-setup-picture')).toBeTruthy()
     expect(within(screen.getByTestId('cad-installer')).getAllByRole('listitem')).toHaveLength(3)
     expect(screen.getByText(warning)).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('Sobald Archicad verbunden ist, geht es hier weiter.')
+    expect(screen.getByRole('status').textContent).toBe('Lassen Sie diese Seite offen. Sobald Archicad verbunden ist, geht es hier weiter.')
+    expect(screen.queryByText(/6 Wände ändern/)).toBeNull()
+  })
+
+  it('answers the press: where the file is, what it looks like, and that the first step is now', async () => {
+    page('browser-new')
+    const link = await download()
+    expect(screen.queryByTestId('cad-file-taken')).toBeNull()
+    fireEvent.click(link)
+    expect(screen.getByText('Die Datei kommt in Ihre Downloads.')).toBeTruthy()
+    expect(screen.getByTestId('cad-file-taken').textContent).toBe('workspace-panel-setup-1.0.0.exe')
+    const [first] = within(screen.getByTestId('cad-installer')).getAllByRole('listitem')
+    expect(first.getAttribute('aria-current')).toBe('step')
+    expect(first.textContent).toContain('Jetzt diese Datei öffnen')
+    noDownload()
+    expect(screen.getByRole('link', { name: /Noch einmal laden/ }).getAttribute('href')).toBe('/api/cad/installer/windows')
+    expect(screen.getByText(/geht es hier weiter/)).toBeTruthy()
+  })
+
+  it('lets a person choose where the browser does not say which computer it is', async () => {
+    at('Linux x86_64')
+    page('browser-new')
+    expect(await screen.findByText('Auf welchem Rechner läuft Ihr Archicad?')).toBeTruthy()
+    expect(within(screen.getByTestId('cad-installer')).getAllByRole('listitem')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('link', { name: 'Für Mac laden' }))
+    expect(screen.getByTestId('cad-file-taken').textContent).toMatch(/\.pkg$/)
+    expect(screen.getByText(/Dennoch öffnen/)).toBeTruthy()
+  })
+
+  it('says when a code is needed and what to do with it, before it makes one', async () => {
+    page('browser-new')
+    fireEvent.click(await screen.findByRole('button', { name: 'Archicad fragt nach einem Code' }))
+    expect(await screen.findByText(/^Nur nötig, wenn .* dort einfügen\.$/)).toBeTruthy()
   })
 
   it('keeps quiet about a warning a signed file does not raise', async () => {
@@ -152,6 +185,8 @@ describe('the page that leads into the CAD program', () => {
     expect(await screen.findByText(/^Für den Mac gibt es .* noch nicht\.$/)).toBeTruthy()
     expect(screen.queryByText(/geht es hier weiter/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Windows' }).getAttribute('href')).toBe('/api/cad/installer/windows')
+    fireEvent.click(screen.getByRole('link', { name: 'Windows' }))
+    expect(screen.getByText(/Öffnen Sie sie auf dem anderen Rechner/)).toBeTruthy()
   })
 
   it('has no dead button where the operator gave no file, and keeps the code within reach', async () => {
@@ -178,16 +213,16 @@ describe('the page that leads into the CAD program', () => {
     expect(screen.getByTestId('cad-setup-picture')).toBeTruthy()
   })
 
-  it('gives the command for every computer to the person who manages the office, and to nobody else', async () => {
+  it('gives the instructions for the office’s IT to the person who manages the office, and to nobody else', async () => {
     page('browser-new')
     await download()
-    expect(screen.queryByRole('button', { name: 'Für das ganze Büro installieren' })).toBeNull()
+    expect(screen.queryByRole('button', { name: ROLLOUT })).toBeNull()
     cleanup()
     page('browser-admin')
-    fireEvent.click(await screen.findByRole('button', { name: 'Für das ganze Büro installieren' }))
-    const [windows, macos] = await screen.findAllByTestId('cad-rollout')
-    expect(windows.textContent).toContain(`workspace-panel-setup-1.0.0.exe /VERYSILENT /WORKSPACE=${window.location.origin}`)
-    expect(macos.textContent).toContain('sudo installer -pkg workspace-panel-setup-1.0.0.pkg -target /')
+    fireEvent.click(await screen.findByRole('button', { name: ROLLOUT }))
+    const text = await screen.findByTestId('cad-rollout-text')
+    expect(text.textContent).toContain(`workspace-panel-setup-1.0.0.exe /VERYSILENT /WORKSPACE=${window.location.origin}`)
+    expect(text.textContent).toContain('sudo installer -pkg workspace-panel-setup-1.0.0.pkg -target /')
   })
 
   it('waits for the bridge when the program opened it, instead of offering the file inside the program', async () => {
@@ -218,13 +253,14 @@ describe('the offer to set the program up', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/app/cad', '/app/cad'])
   })
 
-  it('is gone everywhere after one no, and the server keeps it', async () => {
+  it('is gone everywhere after one no, says there where to find it later, and the server keeps it', async () => {
     offer()
     const [dismiss] = await screen.findAllByRole('button', { name: 'Nicht mehr anzeigen' })
     const sent = vi.fn((..._: Parameters<typeof fetch>) => Promise.resolve(Response.json({ prefs: {} })))
     window.fetch = sent as unknown as typeof fetch
     fireEvent.click(dismiss)
     expect(shown()).toHaveLength(0)
+    expect(screen.getByTestId('cad-offer-later').textContent).toMatch(/im Menü bei Ihrem Namen/)
     expect(sent.mock.calls[0][0]).toBe('/api/user/preferences')
     expect(JSON.parse(String(sent.mock.calls[0][1]?.body))).toEqual({ prefs: { cadOfferEndedAt: expect.any(String) } })
   })

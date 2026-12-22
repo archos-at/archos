@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   Compass,
   Globe,
+  Laptop,
   LogOut,
   MessagesSquare,
   Monitor,
@@ -34,6 +35,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DOORWAY_PATH, useCadAvailable } from '@/features/cad'
 import { useLayoutStore } from '@/features/layout/store'
 import { useStartProductTour } from '@/features/onboarding/components/product-tour'
 import {
@@ -43,6 +45,7 @@ import {
 } from '@/features/product-feedback/components'
 import type { ThemeMode } from '@/features/layout/types'
 import { useTranslations, useLocale, locales } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -109,6 +112,8 @@ export function SidebarUserMenu({
   const openFeedbackThreads = useOpenFeedbackThreads()
   const feedbackUpdatedCount = useFeedbackUpdatedCount()
   const feedbackAvailable = useFeedbackAvailable()
+  const cadAvailable = useCadAvailable()
+  const tCad = useTranslations(cadCopy)
   const tFeedback = useTranslations(feedbackCopy)
 
   const displayName = user?.name || user?.email || t('userMenu.defaultUser')
@@ -208,6 +213,14 @@ export function SidebarUserMenu({
             {t('userMenu.memory')}
           </Link>
         </DropdownMenuItem>
+        {cadAvailable && (
+          <DropdownMenuItem asChild className="gap-2">
+            <Link href={DOORWAY_PATH} data-attr="user-menu-cad">
+              <Laptop className="size-4 text-muted-foreground" aria-hidden />
+              {tCad('setup.title')}
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         {(canViewOrganization || canManageOrganization) && (
           <DropdownMenuItem asChild className="gap-2">

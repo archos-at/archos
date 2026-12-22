@@ -1,5 +1,7 @@
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { WorkspaceRead } from '@/lib/conversation-context/types'
+import { cadStandingLines } from './cad-standing'
+import type { CadStanding } from '@/lib/cad/turn-standing'
 import { overviewLines } from './open-model-overview'
 import type { CadModelNames } from '@/lib/cad/wire'
 
@@ -35,6 +37,7 @@ export interface WorkspaceFacts {
   /** What is filed of the project's model, where it is known not to be open. */
   filedModels?: readonly FiledModelFact[] | null
   modelChanges?: readonly string[] | null
+  cadStanding?: CadStanding | null
 }
 
 export interface FiledModelFact {
@@ -126,6 +129,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
       )
     }
   }
+  if (facts.cadStanding) lines.push(...cadStandingLines(facts.cadStanding))
   const openModels = facts.openModels ?? []
   for (const model of openModels) lines.push(openModelLine(model), ...(model.linked ? [ONE_CALL_CHANGES_IT] : []), ...(model.overview ? overviewLines(model.overview) : []))
   if (!openModels.some(({ linked }) => linked) && facts.filedModels?.length) lines.push(filedModelLine(facts.filedModels))

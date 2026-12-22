@@ -11,6 +11,7 @@ vi.mock('@/features/product-feedback/components', () => ({
   useOpenFeedbackThreads: () => vi.fn(),
 }))
 
+import { CadOfferProvider } from '@/features/cad'
 import { SidebarUserMenu } from './sidebar-user-menu'
 
 async function openMenu(organizations: { id: string; name: string; current: boolean }[]) {
@@ -20,6 +21,13 @@ async function openMenu(organizations: { id: string; name: string; current: bool
 }
 
 describe('SidebarUserMenu', () => {
+  test.each([[true], [false]])('leads to the page about the CAD program where the office has it: %s', async (available) => {
+    render(<CadOfferProvider offered={false} available={available}><SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} /></CadOfferProvider>)
+    await userEvent.click(screen.getByRole('button'))
+    await screen.findByRole('menu')
+    expect(screen.queryByRole('menuitem', { name: /in Archicad$/ })?.getAttribute('href') ?? null).toBe(available ? '/app/cad' : null)
+  })
+
   test('offers the switch to someone in several organizations', async () => {
     await openMenu([
       { id: 'org_1', name: 'Test Office', current: true },

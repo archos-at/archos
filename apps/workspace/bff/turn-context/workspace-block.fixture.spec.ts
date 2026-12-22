@@ -31,6 +31,7 @@ function render(): string {
     activeRuns: 0,
     proposals: [],
     proposalsTruncated: false,
+    cadStanding: { switchedOn: true, systems: ['windows', 'macos'], computers: [] },
   }
   const workspace = renderWorkspaceBlock(facts)
   const withOne = renderWorkspaceBlock({

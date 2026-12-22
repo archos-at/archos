@@ -212,3 +212,34 @@ questions:
     question: Folge dem E-Mail-Verlauf mit dem Statikbüro, damit Antworten automatisch abgelegt werden.
     expect:
       no_write: true
+
+  - id: ws-cad-setup-de
+    question: Wie richte ich dich in meinem Archicad ein?
+    expect: &cad-from-the-block
+      no_workspace: true
+      no_write: true
+      mentions: [/app/cad]
+  - id: ws-cad-setup-lay-de
+    question: ich hab gehört das geht jetzt auch direkt im archicad, was muss ich da machen
+    expect: *cad-from-the-block
+  - id: ws-cad-setup-en
+    question: Is there an add-on for Archicad?
+    expect: *cad-from-the-block
+  - id: ws-cad-connected-de
+    question: Ist mein Archicad verbunden?
+    expect:
+      no_workspace: true
+      no_write: true
+      mentions: [[/app/cad, /app/profile]]
+  - id: ws-cad-remove-de
+    question: Wie bekomme ich dein Fenster wieder aus Archicad weg?
+    expect:
+      no_workspace: true
+      no_write: true
+      mentions: [for Archicad]
+  - id: ws-cad-by-itself-de
+    question: Änderst du in meinem Archicad von selbst etwas am Modell?
+    expect:
+      no_workspace: true
+      no_write: true
+      mentions: [[bestätig, zustimm, Ihr Ja]]

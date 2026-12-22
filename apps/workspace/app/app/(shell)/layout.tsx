@@ -33,7 +33,7 @@ export default async function AppShellLayout({
   return (
     <RailChatsProvider projectIds={projectIds}>
     <ShellNormDialog>
-    <CadOfferProvider offered={chrome.cadSetupOffered}>
+    <CadOfferProvider offered={chrome.cadSetupOffered} available={chrome.cadAvailable}>
     <AppShellChrome
       projects={chrome.projects}
       projectActivity={chrome.projectActivity}

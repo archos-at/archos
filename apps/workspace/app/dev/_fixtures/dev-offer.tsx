@@ -7,5 +7,5 @@ import { CadOfferProvider } from '@/features/cad'
 export function DevOffer({ children }: { children: ReactNode }): JSX.Element {
   const [offered, setOffered] = useState(false)
   useEffect(() => setOffered(new URLSearchParams(window.location.search).has('offer')), [])
-  return <CadOfferProvider offered={offered}>{children}</CadOfferProvider>
+  return <CadOfferProvider offered={offered} available={offered}>{children}</CadOfferProvider>
 }

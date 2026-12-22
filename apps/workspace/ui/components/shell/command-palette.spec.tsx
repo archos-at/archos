@@ -10,6 +10,7 @@ import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { CadOfferProvider } from '@/features/cad'
 import { useLayoutStore } from '@/features/layout/store'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
@@ -355,6 +356,16 @@ describe('CommandPalette: the workspace search', () => {
     await screen.findByTestId('palette-workspace-search')
     await userEvent.click(screen.getByRole('option', { name: 'Profil' }))
     expect(push).toHaveBeenCalledWith('/app/profile')
+  })
+
+  it('puts the page about the CAD program first, before a file and a chat of that name, and opens with Enter', async () => {
+    render(<CadOfferProvider offered={false} available>{palette()}</CadOfferProvider>)
+    await userEvent.type(field(), 'Archicad')
+    await screen.findByTestId('palette-group-document')
+    expect(optionNames()[0]).toMatch(/ in Archicad$/)
+    expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{Enter}')
+    expect(push).toHaveBeenCalledWith('/app/cad')
   })
 
   it('offers where to go next before anything is typed, and signs out only for who types it', async () => {

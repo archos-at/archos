@@ -64,7 +64,7 @@ export function CadConnectionCard(): JSX.Element {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />
-          {t('connect.title')}
+          {t('setup.title')}
         </CardTitle>
         <CardDescription>{t('connect.description')}</CardDescription>
       </CardHeader>
