@@ -29,11 +29,20 @@ describe('tidying the address of a page a person may already be leaving', () => 
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('happens after all when the person is still here because the jump never landed', () => {
+  it('waits as long as the jump is held, which without a connection is until it is back', () => {
     const replace = vi.fn()
     onRouterTransitionStart('/app/projects/p1/files', 'push')
     settleAddress(replace)
-    vi.advanceTimersByTime(61_000)
+    vi.advanceTimersByTime(60 * 60_000)
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('happens after all once another navigation has taken the place of the jump', () => {
+    const replace = vi.fn()
+    onRouterTransitionStart('/app/projects/p1/files', 'push')
+    settleAddress(replace)
+    onRouterTransitionStart('/app/projects/p1/chat?new=1', 'replace')
+    vi.advanceTimersByTime(1_000)
     expect(replace).toHaveBeenCalledTimes(1)
   })
 
