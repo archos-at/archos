@@ -41,7 +41,7 @@ export function ProjectStarters({ projectId, starters }: { projectId: string; st
   useRefreshOnNews(projectId, starters.length === 0)
   if (starters.length === 0) {
     return (
-      <p role="status" className="text-muted-foreground text-center text-[13px]" data-testid="project-starters-reading">
+      <p role="status" className="text-muted-foreground text-balance text-center text-[13px]" data-testid="project-starters-reading">
         {t('reading')}
       </p>
     )
