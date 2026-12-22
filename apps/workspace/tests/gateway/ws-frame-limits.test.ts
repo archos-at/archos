@@ -12,6 +12,7 @@ const UI_ROOT = path.resolve(__dirname, '../..')
 
 let upstream: http.Server
 let upstreamPort = 0
+let offeredExtensions: string | string[] | undefined
 const running: ChildProcess[] = []
 const openSockets = new Set<Duplex>()
 
@@ -36,7 +37,8 @@ beforeAll(async () => {
     openSockets.add(sock)
     sock.on('close', () => openSockets.delete(sock))
   })
-  upstream.on('upgrade', (_req, sock) => {
+  upstream.on('upgrade', (req, sock) => {
+    offeredExtensions = req.headers['sec-websocket-extensions']
     openSockets.add(sock)
     sock.on('data', () => {})
     sock.on('error', () => {})
@@ -119,6 +121,7 @@ function openSocket(port: number, cookie: string): Promise<Duplex> {
         Upgrade: 'websocket',
         'Sec-WebSocket-Version': '13',
         'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
+        'Sec-WebSocket-Extensions': 'permessage-deflate; client_max_window_bits',
         Cookie: cookie,
       },
     })
@@ -177,6 +180,24 @@ describe('gateway WS frame limiting', () => {
 
     const burst = CHAT_TURN_LIMIT.burst?.limit ?? CHAT_TURN_LIMIT.limit
     for (let i = 0; i < burst + 5; i++) socket.write(chatTurn(i))
+
+    expect(await closedWithin(socket, 5000)).toBe(true)
+  })
+
+  it('lets no client compress its frames, which the limiter could not read', async () => {
+    const port = await startGateway()
+    const socket = await openSocket(port, 'session=browser')
+
+    expect(offeredExtensions).toBeUndefined()
+    socket.destroy()
+  })
+
+  it('closes a socket that floods chat turns whose type is written with an escape', async () => {
+    const port = await startGateway()
+    const socket = await openSocket(port, 'session=escaper')
+
+    const burst = CHAT_TURN_LIMIT.burst?.limit ?? CHAT_TURN_LIMIT.limit
+    for (let i = 0; i < burst + 5; i++) socket.write(textFrame('{"type":"user_\\u006dessage"}'))
 
     expect(await closedWithin(socket, 5000)).toBe(true)
   })

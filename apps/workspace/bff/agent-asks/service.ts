@@ -272,6 +272,7 @@ export async function endLostAsks(now: Date = new Date()): Promise<number> {
 
 async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<AskView> {
   const conversation = await findConversationInOrg(row.conversationId, row.organizationId)
+  if (conversation?.projectId) await requireProjectAccess(session, conversation.projectId, 'project:view', { unavailableWhenUnread: true })
   const question = await findMessageInConversation(row.conversationId, row.id)
   let answer: AskView['answer'] = null
   if (row.state === 'completed') {
@@ -371,7 +372,20 @@ export async function askAgent(
     if (now?.state === 'canceled') await stopTurn(now)
   }
   const current = (await findAsk(session.organizationId, id)) ?? ask
-  return viewOf(session, await waitForEnd(current, deadline))
+  const settled = await waitForEnd(current, deadline)
+  try {
+    return await viewOf(session, settled)
+  } catch (error) {
+    return receiptOf(settled, projectId, input.question, error)
+  }
+}
+
+async function receiptOf(row: AgentAskRow, projectId: string | null, question: string | null, error: unknown): Promise<AskView> {
+  console.error('[agent-ask] the ask ran, its answer could not be read:', error)
+  const refused = isAuthzRefusal(error)
+  if (refused && !isTerminalAskState(row.state)) await stopTurn(row)
+  const reason = refused ? 'You may no longer see this project, so its answer stays closed.' : 'The ask could not be read just now. Read it with agent-ask-get.'
+  return { ...baseView(row, projectId, question), reason: row.reason ?? reason }
 }
 
 async function requireOwnAsk(session: AuthorizedSession, id: string): Promise<AgentAskRow> {
@@ -422,7 +436,11 @@ export async function cancelAsk(session: AuthorizedSession, id: string): Promise
   if (!isTerminalAskState(settled.state)) {
     settled = (await endAsk(row.organizationId, row.id, { state: 'canceled' })) ?? (await findAsk(row.organizationId, row.id)) ?? settled
   }
-  return viewOf(session, settled)
+  try {
+    return await viewOf(session, settled)
+  } catch (error) {
+    return receiptOf(settled, null, null, error)
+  }
 }
 
 export function askEndOf(request: Pick<TurnOutcomeRequest, 'outcome' | 'reason'>): AskEnd {

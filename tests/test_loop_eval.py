@@ -460,11 +460,12 @@ class TestTheSocket:
         assert other.result is None
 
     def test_a_round_that_reached_a_passage_an_earlier_round_had_is_a_cross_round_fetch(self):
+        from agent.common import wire_steps
         from agent.common import wire_v2
 
         turn = loop_eval_socket.SocketTurn(message_id="t")
         for index in (0, 1):
-            turn.steps[f"status:retrieval:{index}"] = wire_v2.RetrievalStep(
+            turn.steps[f"status:retrieval:{index}"] = wire_steps.RetrievalStep(
                 id=f"status:retrieval:{index}", round=index, key="status.retrieval", tools=["knowledge_search"]
             )
         doc = {"name": "oib-rl_2.pdf", "detail": "Pkt. 5.1"}

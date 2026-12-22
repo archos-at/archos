@@ -14,7 +14,7 @@ from agent.common import status_keys
 from agent.common import tool_calls
 from agent.common import turn_notices
 from agent.common import turn_status
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.skills.events import ALL_SKILL_KEYS
 
 _STORED_OIB = "oib-rl-2-2023-text-80c174ce27a0.pdf"
@@ -253,26 +253,26 @@ class TestRetrieval:
         assert [payload.key for payload in _live(steps)] == ["status.action.annotationsRead"]
         assert all(payload.values == {} for payload in _live(steps))
 
-    def test_a_memory_write_does_not_steal_the_next_search_slot(self, steps) -> None:
+    def test_a_memory_write_and_the_next_search_are_two_steps(self, steps) -> None:
         written = [
             {
                 "name": "call_operation",
                 "args": {"name": "memory-note-create", "input": {"body": {"scope": "project", "content": "x"}}},
             }
         ]
-        assert retrieval_status.emit_retrieval(written, round_index=0) is False
+        assert retrieval_status.emit_retrieval(written, round_index=0) is True
         assert (
             retrieval_status.emit_retrieval(
                 [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
-                round_index=0,
+                round_index=1,
             )
             is True
         )
         assert _started(steps, "status:action") + _started(steps, "status:retrieval") == [
-            "status:action:remember",
-            "status:retrieval:0",
+            "status:action:0",
+            "status:retrieval:1",
         ]
-        assert turn_status.current_retrieval_round() == 0
+        assert turn_status.current_retrieval_round() == 1
 
     def test_a_conclusion_travels_as_reason_not_as_a_value(self, steps) -> None:
         retrieval_status.emit_retrieval(

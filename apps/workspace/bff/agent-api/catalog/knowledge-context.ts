@@ -40,7 +40,6 @@ export const knowledgeContextOperations = [
   {
     name: 'project-base-get',
     domain: 'projects',
-    links: 'project',
     summary: 'Read a project’s base knowledge: gate, chain, editions and their roles',
     description:
       'What answers about the project’s site rest on: the gate (organization_unplaced, site_unknown, not_entitled, ' +
@@ -59,7 +58,6 @@ export const knowledgeContextOperations = [
   {
     name: 'project-base-confirm',
     domain: 'projects',
-    links: 'project',
     summary: 'Confirm a project’s base knowledge as it reads now',
     description:
       'Stores the base project-get `view: base` shows, resolved again on the server, on the person’s own yes. Send the packs you ' +

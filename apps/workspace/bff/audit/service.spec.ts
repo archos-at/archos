@@ -54,7 +54,7 @@ describe('recordAuditEvent (WorkOS-native audit trail)', () => {
 
   it('emits an org-scoped WorkOS audit event with actor, target and context', async () => {
     const request = new Request('https://app.example.test/api/organization/budgets', {
-      headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1', 'user-agent': 'vitest' },
+      headers: { 'x-forwarded-for': '10.0.0.1, 203.0.113.7', 'user-agent': 'vitest' },
     })
     await recordAuditEvent({
       organizationId: 'org_1',

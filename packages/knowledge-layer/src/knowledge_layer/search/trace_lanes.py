@@ -1,8 +1,8 @@
 import logging
 from contextlib import nullcontext
 
-from agent.common.wire_v2 import TraceLane
-from agent.common.wire_v2 import TraceLaneSource
+from agent.common.wire_steps import TraceLane
+from agent.common.wire_steps import TraceLaneSource
 from knowledge_layer.search.grounding_hits import grounding_hit
 from knowledge_layer.search.hit_metadata import resolve_display_titles
 from knowledge_layer.search.hit_metadata import resolve_doc_classes

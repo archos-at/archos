@@ -19,7 +19,7 @@ import { LEGACY_AGENT_KIND } from '@/lib/legacy-agent-kind'
 import { conversationRecord } from '@/lib/conversations/restricted-use'
 import { READ_REFUSALS, proposalReachRefusal } from './conversation-audience'
 import type { AgentOperation } from './operation'
-import { MAX_TARGETS, requireTargetsReadable } from './operation-targets'
+import { MAX_FILE_TARGETS, requireTargetsReadable } from './operation-targets'
 import type { AgentPrincipal } from './principal'
 import { SHARED_WRITES, SHARED_WRITE_REFUSAL, directWriteRefusal } from './write-gate'
 
@@ -68,7 +68,7 @@ describe('a write the agent makes directly', () => {
   })
 
   it('refuses one it cannot check for naming too much', async () => {
-    const ids = Array.from({ length: MAX_TARGETS + 1 }, (_, index) => `doc_${index}`)
+    const ids = Array.from({ length: MAX_FILE_TARGETS + 1 }, (_, index) => `doc_${index}`)
 
     expect(await directWriteRefusal(agent, write('annotation-create'), { body: { documentIds: ids } })).toBe(READ_REFUSALS.tooMany)
     expect(requireTargetsReadable).not.toHaveBeenCalled()

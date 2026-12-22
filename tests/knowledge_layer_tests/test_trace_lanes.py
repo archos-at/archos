@@ -11,8 +11,8 @@ from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import get_grounding_block
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
 from agent.common.source_kinds import AGENT_AUTHORED_LANE_LABEL
-from agent.common.wire_v2 import TraceLane
-from agent.common.wire_v2 import TraceLaneSource
+from agent.common.wire_steps import TraceLane
+from agent.common.wire_steps import TraceLaneSource
 
 
 @pytest.fixture(autouse=True)

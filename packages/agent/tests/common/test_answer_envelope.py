@@ -5,7 +5,7 @@ import json
 from agent.common.answer_envelope import ENVELOPE_VERSION
 from agent.common.answer_envelope import AnswerMeta
 from agent.common.envelope_gates import gate_answer_meta
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 
 
 def _fenced(payload: dict) -> str:

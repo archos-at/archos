@@ -49,7 +49,7 @@ def test_every_side_has_a_mirror_or_a_reason(capabilities: dict[str, dict]) -> N
 def test_a_named_step_kind_exists_on_the_wire(capabilities: dict[str, dict]) -> None:
     from pydantic import TypeAdapter
 
-    from agent.common.wire_v2 import Step
+    from agent.common.wire_steps import Step
 
     schema = TypeAdapter(Step).json_schema()
     wire_kinds = set(schema["discriminator"]["mapping"])

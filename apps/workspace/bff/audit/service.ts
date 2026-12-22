@@ -1,3 +1,4 @@
+import { clientAddress } from '@/lib/limits/client-address'
 import 'server-only'
 import { createHmac } from 'node:crypto'
 import { configuredAppOrigin } from '@/lib/app-origin'
@@ -61,7 +62,7 @@ export const SYSTEM_ACTORS = {
 } as const
 
 function requestContext(request?: Request): { location: string; userAgent?: string } {
-  const forwarded = request?.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  const forwarded = clientAddress(request?.headers.get('x-forwarded-for'))
   const userAgent = request?.headers.get('user-agent') ?? undefined
   return { location: forwarded || 'unknown', userAgent }
 }

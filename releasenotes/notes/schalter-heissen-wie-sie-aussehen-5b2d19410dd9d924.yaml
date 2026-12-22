@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    Voice control and screen readers find the project switch, the account menu,
+    „Temporär“, the folders and the preview of an attachment by the words on
+    them. A screen reader now also says how many items a folder holds.

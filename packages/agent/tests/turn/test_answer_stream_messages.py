@@ -90,6 +90,14 @@ async def test_the_answer_streams_its_prose_between_one_start_and_one_end():
     assert bodies[-1] == TextMessageEndBody(message_id="m1")
 
 
+async def test_the_summary_of_a_long_conversation_is_not_streamed_as_the_answer():
+    relay = MessagesAnswerRelay("m1")
+    for chunk in _chunks("## SESSION INTENT intern", "summary"):
+        assert await relay.feed(chunk, {**MODEL, "lc_source": "summarization"}) == []
+    bodies = await _relay(_chunks("Antwort.", "run-1"), relay=relay)
+    assert _of(bodies, AnswerRetractedBody) == [] and _text(bodies).rstrip() == "Antwort."
+
+
 async def test_the_closed_answer_is_settled_into_one_snapshot_off_the_event_loop():
     live = _Live(settled=_settled("In GK 4 … 40 m [1].", [{"content": "[OIB] a.pdf", "number": 1}]))
     bodies = await _relay(_chunks(ANSWER, "run-1"), live)

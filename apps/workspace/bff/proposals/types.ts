@@ -191,6 +191,7 @@ const proposedChangeBaseSchema = z.object({
   decidedAt: z.string().nullable(),
   results: z.array(proposedChangeResultSchema).nullable(),
   canDecide: z.boolean(),
+  canOnlyDismiss: z.literal(true).optional(),
 })
 
 export const proposedChangeViewSchema = z.discriminatedUnion('kind', [

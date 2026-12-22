@@ -8,6 +8,7 @@ import { findVisibleOperation } from '../policy'
 import type { McpCallContext } from '../telemetry'
 import { PERSON_SURFACE } from './cache-hints'
 import { offersDoorGuide } from './index'
+import { throwIfBroken } from './read-failure'
 
 export const SKILL_URI_ROOT = 'skill://'
 export const PROJECT_SKILL_URI_TEMPLATE = `${SKILL_URI_ROOT}projects/{projectId}/{name}/${SKILL_MD}`
@@ -90,6 +91,7 @@ function sourceFor(ctx: McpCallContext): SkillSource {
   return {
     async list() {
       const read = await readOperationBody(ctx, 'skill-get', { view: 'search', query: { limit: SKILL_SEARCH_MAX } })
+      throwIfBroken(SKILL_URI_ROOT, read)
       if ('refusal' in read) return { skills: [] }
       const hits = (read.body as { skills?: SkillAnswer[] } | null)?.skills ?? []
       return { skills: hits.flatMap((hit) => skillEntryOf(hit) ?? []) }
@@ -98,6 +100,7 @@ function sourceFor(ctx: McpCallContext): SkillSource {
       const address = skillAddressOf(uri)
       if (!address || address.path !== SKILL_MD) return undefined
       const read = await readOperationBody(ctx, 'skill-get', skillReadInput(address))
+      throwIfBroken(uri, read)
       const skill = 'refusal' in read ? undefined : (read.body as { skill?: SkillAnswer } | null)?.skill
       return skill?.name === address.name ? skillEntryOf(skill, address.projectId) : undefined
     },
@@ -105,6 +108,7 @@ function sourceFor(ctx: McpCallContext): SkillSource {
       const address = skillAddressOf(uri)
       if (!address) return undefined
       const read = await readOperationBody(ctx, 'skill-get', skillReadInput(address, address.path))
+      throwIfBroken(uri, read)
       const file = 'refusal' in read ? undefined : (read.body as { file?: FileAnswer } | null)?.file
       if (!file || file.skill !== address.name) return undefined
       if ('text' in file) return { text: file.text, mimeType: mimeTypeOf(file.path, true) }
