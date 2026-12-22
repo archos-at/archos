@@ -107,7 +107,9 @@ class UploadOrchestratorImpl {
       return
     }
 
-    if (store.isUploading || store.isPolling) {
+    const uploadingHere =
+      store.isUploading && store.trackedFiles.some((file) => file.status === 'uploading' && file.collectionName === sessionId)
+    if (uploadingHere || store.isPolling) {
       store.setLoadingFiles(false)
       return
     }

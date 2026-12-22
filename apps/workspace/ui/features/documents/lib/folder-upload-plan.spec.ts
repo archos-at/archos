@@ -836,6 +836,21 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
     expect(result.files[0].refusal).toEqual({ code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' })
   })
 
+  it('refuses the files under a folder path the server would refuse, plans no folder for them, and keeps the rest', () => {
+    const deep = `Drop/${Array.from({ length: 12 }, (_, index) => `d${index}`).join('/')}`
+    const long = 'x'.repeat(121)
+    const files = [pathed('Drop/Statik/a.pdf'), pathed(`${deep}/b.pdf`), pathed('Drop/aux/Plan/c.pdf'), pathed(`Drop/${long}/d.pdf`)]
+    const result = plan({ files })
+    expect(result.files.map((file) => file.refusal)).toEqual([
+      undefined,
+      { code: 'FOLDER_PATH', reason: 'too_deep' },
+      { code: 'FOLDER_PATH', reason: 'reserved_name' },
+      { code: 'FOLDER_PATH', reason: 'name_too_long' },
+    ])
+    expect(filesToUpload(result).map((file) => file.file)).toEqual([files[0]])
+    expect(result.folders.map((each) => each.path)).toEqual(['Drop', 'Drop/Statik'])
+  })
+
   it('creates no folder that would hold only refused files', () => {
     const result = plan({
       refusalOf,

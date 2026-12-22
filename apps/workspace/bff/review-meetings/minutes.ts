@@ -1,4 +1,5 @@
 import { isAgentKind } from '@/lib/agent-kind'
+import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { isMeasureShape } from '@/lib/annotations/measure-shapes'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
@@ -182,7 +183,7 @@ export function minutesOf(input: MinutesInput): MinutesContent {
       label: person.label,
       follows: person.role === 'follows',
       response: person.response,
-      respondedOn: person.respondedAt ? person.respondedAt.slice(0, 10) : null,
+      respondedOn: person.respondedAt ? calendarDayIn(OFFICE_TIME_ZONE, new Date(person.respondedAt)) : null,
       dueOn: input.review?.dueOn ?? null,
     }))
 

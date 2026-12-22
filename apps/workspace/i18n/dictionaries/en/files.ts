@@ -1038,6 +1038,13 @@ export const files = {
       rowTooLarge: '{size}, the limit is {limit}',
       empty: '{count, plural, one {# file is} other {# files are}} empty (0 bytes): upload the {count, plural, one {file} other {files}} again',
       rowEmpty: 'Empty (0 bytes), upload it again',
+      tooDeep: '{count, plural, one {# file is} other {# files are}} more than {limit} folder levels deep',
+      rowTooDeep: 'More than {limit} folder levels deep',
+      reservedFolder:
+        '{count, plural, one {# file is} other {# files are}} in a folder with a reserved name (con, prn, aux or nul): please rename it',
+      rowReservedFolder: 'Folder name is reserved',
+      longFolder: '{count, plural, one {# file is} other {# files are}} in a folder whose name is longer than {limit} characters',
+      rowLongFolder: 'Folder name longer than {limit} characters',
     },
     revision: {
       title: '{count, plural, one {# new revision} other {# new revisions}}',

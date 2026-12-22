@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { MAX_ENSURE_PATHS } from '@/lib/projects/folders'
 import type { FolderItem } from '../file-types'
 import { takeDroppedFiles } from '../lib/dropped-file-handover'
 import { droppedPath, filesToUpload, samePlanOutcome, type FolderUploadPlan } from '../lib/folder-upload-plan'
@@ -209,16 +210,19 @@ export function useShelfUpload({
 
   const ensureFolders = useCallback(
     async (paths: string[]): Promise<Record<string, string> | null> => {
-      if (paths.length === 0) return {}
+      const folderIdByPath: Record<string, string> = {}
       try {
-        const res = await fetch(ensureUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ parentId: base.current.folderId, paths }),
-        })
-        if (!res.ok) throw new Error(`Folders failed (${res.status})`)
-        const data = (await res.json()) as { folderIdByPath?: Record<string, string> }
-        return data.folderIdByPath ?? {}
+        for (let start = 0; start < paths.length; start += MAX_ENSURE_PATHS) {
+          const res = await fetch(ensureUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ parentId: base.current.folderId, paths: paths.slice(start, start + MAX_ENSURE_PATHS) }),
+          })
+          if (!res.ok) throw new Error(`Folders failed (${res.status})`)
+          const data = (await res.json()) as { folderIdByPath?: Record<string, string> }
+          Object.assign(folderIdByPath, data.folderIdByPath)
+        }
+        return folderIdByPath
       } catch {
         setPending(false)
         toast.error(t('folderUpload.foldersError'))

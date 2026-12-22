@@ -19,6 +19,7 @@ interface UploadDocumentResponse {
 interface UploadEntry {
   file: File
   tracked: TrackedFile
+  controller: AbortController
 }
 
 
@@ -48,7 +49,6 @@ export interface UploadTrackedFileContext
   asksAboutConflicts: boolean
   asNorm?: boolean
   screeningReleased: (file: File) => boolean | undefined
-  abortControllers: Map<string, AbortController>
   failureCopy: UploadFailureCopy
   outcome: UploadOutcome
 }
@@ -57,7 +57,7 @@ export const isAbort = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
 
 export async function uploadTrackedFile(
-  { file, tracked }: UploadEntry,
+  { file, tracked, controller }: UploadEntry,
   {
     shelf,
     uploadUrl,
@@ -71,7 +71,6 @@ export async function uploadTrackedFile(
     asksAboutConflicts,
     asNorm = false,
     screeningReleased,
-    abortControllers,
     failureCopy,
     outcome,
     updateTrackedFile,
@@ -79,9 +78,11 @@ export async function uploadTrackedFile(
     removeRecentlyDeletedIds,
     dismissTrackedFiles,
   }: UploadTrackedFileContext
-): Promise<void> {
-  const controller = new AbortController()
-  abortControllers.set(tracked.id, controller)
+): Promise<boolean> {
+  if (controller.signal.aborted) {
+    updateTrackedFile(tracked.id, { status: 'canceled' })
+    return false
+  }
   updateTrackedFile(tracked.id, { uploadStartedAt: Date.now() })
 
   const formData = new FormData()
@@ -136,10 +137,11 @@ export async function uploadTrackedFile(
       bytesUploaded: file.size,
     })
     outcome.uploadedTypes.push(fileExtensionLabel(file.name).toLowerCase() || 'unknown')
+    return result.unchanged !== true
   } catch (err) {
     if (isAbort(err)) {
       updateTrackedFile(tracked.id, { status: 'canceled' })
-      return
+      return false
     }
     const refusal = uploadRefusalOf(err)
     if (refusal?.kind === 'held-replace') {
@@ -151,17 +153,17 @@ export async function uploadTrackedFile(
         replacesHeld: { documentId: refusal.documentId, ownUpload: refusal.ownUpload },
       })
       outcome.heldReplaced.push(sentence)
-      return
+      return false
     }
     if (refusal?.kind === 'name-conflict' && asksAboutConflicts) {
       dismissTrackedFiles([tracked.id])
       outcome.nameConflicts.push({ file, conflict: refusal.conflict })
-      return
+      return false
     }
     if (refusal?.kind === 'name-stop') {
       dismissTrackedFiles([tracked.id])
       outcome.serverStopped.push({ file, matches: refusal.matches })
-      return
+      return false
     }
     const message = uploadFailureSentence(err, failureCopy, file.name)
     updateTrackedFile(tracked.id, {
@@ -171,7 +173,5 @@ export async function uploadTrackedFile(
     })
     console.warn('[upload] %s was not uploaded:', file.name, err)
     throw new UploadFailureSentence(message, { cause: err })
-  } finally {
-    abortControllers.delete(tracked.id)
   }
 }

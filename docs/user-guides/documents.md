@@ -320,7 +320,10 @@ ways to give ARCHOS one:
 
 Everything under the folder is uploaded, at any depth. What ARCHOS will not read
 is refused per file, in the usual upload report; the folder as a whole is never
-rejected for containing one file of the wrong kind.
+rejected for containing one file of the wrong kind. The same holds for a folder
+ARCHOS cannot create: more than 12 levels deep, named `con`, `prn`, `aux` or
+`nul`, or with a name over 120 characters. The files under it are skipped, and
+the upload dialog says how many and why before you confirm.
 
 **The original path is recorded, and shown.** A file that arrives this way keeps
 where it came from — `Wohnbau Nord/03_Einreichung/Grundrisse/EG.pdf` — visible
@@ -481,6 +484,8 @@ When you select files, the UI shows each file's status in real time:
 The upload answers the document's real state at once: a file ARCHOS had read before is citable straight away, and one the service refused or the screening held shows that instead of a reading that never comes. After that the `UploadOrchestrator` follows each row by its document id (`/api/documents/{id}/status`) until it settles: at once when the shelf's live channel says a read settled, and once a minute otherwise.
 
 On **page refresh**, the tray of a chat session resumes from the session's documents; on a shelf, the listing shows each document's state.
+
+**„Alle abbrechen“** stops every file that has not arrived yet, the ones still waiting for their turn included; the × on a row does the same for that file. What had arrived before stays, and a cancelled file is not counted as uploaded.
 
 A batch in which **everything succeeded** retires its panel a few seconds after it settles — success gets confirmed and then out of the way. A batch containing anything failed or canceled never retires on its own, because those rows carry an action. The countdown **holds** while the pointer is over the panel or keyboard focus is inside it, and starts again when you leave: an unattended panel gets out of the way, one being read does not.
 

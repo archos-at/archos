@@ -128,6 +128,13 @@ describe('minutesOf', () => {
     expect(row(30)).toMatchObject({ kind: 'note', status: 'closed' })
   })
 
+  it('dates a response by the office day, not the UTC day', () => {
+    const base = input()
+    const late = person('guest_jakob', 'Jakob Huber', 'responds', { response: 'comments_proceed', respondedAt: '2026-12-01T23:30:00.000Z' })
+    const night = minutesOf({ ...base, review: { ...base.review!, people: [late] } })
+    expect(night.responses[0].respondedOn).toBe('2026-12-02')
+  })
+
   it('reads the meeting line and the responses as the frame does', () => {
     expect(minutes.meeting?.present.map((who) => who.name)).toEqual(['Miriam Hofer', 'Anna Berger', 'Jakob Huber'])
     expect(minutes.meeting?.absent.map((who) => `${who.name} (${who.label})`)).toEqual(['Lena Gruber (MEP)', 'Andreas Lang (Client)'])

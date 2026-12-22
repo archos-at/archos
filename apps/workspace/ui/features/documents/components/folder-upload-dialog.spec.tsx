@@ -769,6 +769,28 @@ describe('FolderUploadDialog — files the upload will skip', () => {
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
   })
 
+  it('says how many files are under a folder that cannot be created, and why', () => {
+    const deep = Array.from({ length: 13 }, (_, index) => `d${index}`).join('/')
+    renderDialog(
+      buildFolderUploadPlan({
+        files: [pathed('W/New.pdf'), pathed(`${deep}/a.pdf`), pathed(`${deep}/b.pdf`), pathed('W/nul/c.pdf'), pathed(`W/${'x'.repeat(121)}/d.pdf`)],
+        documents: [],
+        folders: [],
+        currentFolderId: null,
+      })
+    )
+    const refused = screen.getByTestId('folder-upload-refused')
+    expect(refused).toHaveTextContent('4 files will be skipped')
+    const reasons = within(refused).getAllByTestId('folder-upload-refused-reason').map((node) => node.textContent)
+    expect(reasons).toEqual([
+      '2 files are more than 12 folder levels deep',
+      '1 file is in a folder with a reserved name (con, prn, aux or nul): please rename it',
+      '1 file is in a folder whose name is longer than 120 characters',
+    ])
+    expect(refused).toHaveTextContent('Folder name is reserved')
+    expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
+  })
+
   it('offers nothing to upload when every file would be skipped', () => {
     renderDialog(
       buildFolderUploadPlan({ files: [pathed('W/a.dwg')], documents: [], folders: [], currentFolderId: null, refusalOf })

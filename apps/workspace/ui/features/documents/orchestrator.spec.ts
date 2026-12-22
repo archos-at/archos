@@ -304,6 +304,24 @@ describe('UploadOrchestrator', () => {
       expect(mockUnmarkSessionCollection).toHaveBeenCalledWith(CHAT)
     })
 
+    test('loads a chat opened while files still go up to another shelf, and waits for its own', async () => {
+      mockListSessionDocuments.mockResolvedValue([row('success')])
+      mockDocumentsStore.isUploading = true
+      try {
+        mockDocumentsStore.trackedFiles = [reading({ status: 'uploading', collectionName: 'proj-1' })]
+        await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+        expect(mockDocumentsStore.setFilesFromServer).toHaveBeenCalledWith(CHAT, [row('success')])
+
+        UploadOrchestrator.cleanup()
+        mockListSessionDocuments.mockClear()
+        mockDocumentsStore.trackedFiles = [reading({ status: 'uploading', collectionName: CHAT })]
+        await UploadOrchestrator.handleSessionChange(CHAT, 'session')
+        expect(mockListSessionDocuments).not.toHaveBeenCalled()
+      } finally {
+        mockDocumentsStore.isUploading = false
+      }
+    })
+
     test('polls by re-listing until nothing is in flight', async () => {
       mockListSessionDocuments
         .mockResolvedValueOnce([row('ingesting')])

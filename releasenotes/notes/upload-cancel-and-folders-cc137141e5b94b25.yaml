@@ -1,0 +1,21 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    Cancelling an upload now also stops the files still waiting for their
+    turn. Cancelled files no longer count as uploaded in the message at the
+    end.
+  - >
+    Folder trees with more than 300 folders now upload completely. If a
+    folder cannot be created, only the files in it are skipped, and the
+    upload window says how many and why.
+  - >
+    Meine Ablage now updates by itself when a file or folder in it changes in
+    another window or through a connected agent.
+  - >
+    A chat you open while files are still uploading elsewhere now shows its
+    attached files.
+  - >
+    Review minutes now give the right day for a response sent shortly after
+    midnight.
