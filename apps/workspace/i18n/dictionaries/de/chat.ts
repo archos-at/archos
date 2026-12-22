@@ -236,6 +236,7 @@ export const chat: typeof en.chat = {
     label: 'Belegt durch',
     ariaLabel: 'Quellen, auf die sich diese Antwort stützt',
     gapLabel: 'Ohne Quellenbeleg',
+    gapLabelShort: 'Ohne Quelle',
     gapAria: 'Diese Antwort nennt keine Quellen',
     sourceNumber: 'Quelle {number}',
     page: 'S. {page}',
@@ -244,6 +245,8 @@ export const chat: typeof en.chat = {
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
     more: '+{count} weitere',
     showAll: 'Alle {count} Quellen zeigen',
+    sheetDescription: 'Alle Quellen, die diese Antwort zitiert.',
+    count: '{count, plural, one {# Quelle} other {# Quellen}}',
     less: 'Weniger anzeigen',
     clause: 'Pkt. {clause}',
     clausePage: 'Pkt. {clause} · S. {page}',
@@ -318,6 +321,8 @@ export const chat: typeof en.chat = {
     close: 'Schließen',
   },
   answerActions: {
+    more: 'Weitere Aktionen',
+    moreAttention: 'Weitere Aktionen, mit Hinweisen zu dieser Antwort',
     copy: 'Antwort kopieren',
     copyWithSources: 'Antwort mit ausgeschriebenen Quellenangaben kopieren',
     copyMenu: 'Kopieren',
@@ -1137,6 +1142,7 @@ export const chat: typeof en.chat = {
   },
   answerStoppedMarker: 'Gestoppt',
   answerDetails: {
+    sheetDescription: 'Wie diese Antwort zustande kam.',
     trigger: 'Antwortdetails',
     triggerAria: 'Details zu dieser Antwort anzeigen',
     triggerAriaAttention: 'Details zu dieser Antwort anzeigen, mit Hinweisen zur Antwort',

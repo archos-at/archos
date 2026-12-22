@@ -293,7 +293,7 @@ describe('uploadOfficeShelfDocument', () => {
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.uploaded', organizationId: 'org-1' }),
     )
-    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf', versionId: 'version_1' })
   })
 
   describe('into a folder', () => {

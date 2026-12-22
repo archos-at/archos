@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { CadCallKind, CadChangeInput, CadChangeRow, CadResult } from '../wire'
+import type { CadCallKind, CadChangeInput, CadChangeRow, CadOutdatedZone, CadResult } from '../wire'
 
 type Fields = Record<string, unknown>
 
@@ -30,6 +30,8 @@ export class FakeProgram {
   alsoChanged: CadChangeRow[] = []
   picture: Fields = {}
   inverse: CadChangeInput['steps'] | null = null
+  zonesBeside: CadOutdatedZone[] = []
+  answerZonesWith: CadResult | null = null
 
   add(guid: string, element: Partial<ModelElement> & Pick<ModelElement, 'type' | 'elementId'>): void {
     this.elements.set(guid, { properties: {}, details: {}, ...element })
@@ -38,6 +40,7 @@ export class FakeProgram {
   answer(kind: CadCallKind, input: Fields): CadResult {
     this.asked.push({ kind, input })
     if (kind === 'call') return { outcome: 'completed', result: { answer: this.describe(input), nextPageToken: null } }
+    if (kind === 'zones') return this.answerZonesWith ?? { outcome: 'completed', result: { updatedZones: this.zonesBeside, outdatedZones: [] } }
     if (kind === 'elements') return { outcome: 'completed', result: this.walk(input) }
     if (kind !== 'rehearse' && kind !== 'apply') return { outcome: 'completed', result: {} }
     const unknown = Object.keys(input).filter((name) => !KNOWN_FIELDS.has(name))
@@ -57,7 +60,7 @@ export class FakeProgram {
     this.undoSteps.push(change.title)
     return {
       outcome: 'completed',
-      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.speaksOldAnswers ? {} : { alsoChanged: this.alsoChanged }), ...(this.inverse ? { inverse: this.inverse, rehearsed: false, missed: [] } : {}) },
+      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.speaksOldAnswers ? {} : { alsoChanged: this.alsoChanged }), ...(this.inverse ? { inverse: this.inverse, rehearsed: false, missed: [] } : {}), ...(this.zonesBeside.length > 0 ? { outdatedZones: this.zonesBeside, zonesFollow: true } : {}) },
     }
   }
 

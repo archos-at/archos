@@ -121,6 +121,13 @@ export type BimNewerVersion = (typeof BIM_NEWER_VERSIONS)[number]
 
 export type BimModelStatus = (typeof BIM_MODEL_STATUSES)[number]
 
+/** Which state of its file a model is of: the version, when it was filed and by whom. */
+export interface FiledState {
+  version: number
+  at: string
+  by: string | null
+}
+
 export const BIM_MODEL_LIFECYCLE = defineLifecycle<BimModelStatus, 'start' | 'complete' | 'fail'>({
   id: 'bim-model',
   initial: 'pending',

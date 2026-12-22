@@ -23,6 +23,7 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
+import { OpenModelMarks } from './OpenModelMarks'
 import { questionsFor, selectedType, type ModelQuestion } from '../lib/model-questions'
 
 const ICONS: Readonly<Record<ModelQuestion, LucideIcon>> = {
@@ -43,6 +44,7 @@ export function ModelStart({ children }: { children?: ReactNode }): JSX.Element 
   return (
     <div className="flex flex-col gap-4">
       {model ? <ModelStarters model={model} /> : children}
+      {model?.linkedProjectId && <OpenModelMarks projectId={model.linkedProjectId} />}
       {model && <Elsewhere />}
     </div>
   )

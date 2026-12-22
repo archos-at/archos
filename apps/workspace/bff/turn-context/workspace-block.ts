@@ -32,7 +32,15 @@ export interface WorkspaceFacts {
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
   openModels?: readonly OpenModelFact[] | null
+  /** What is filed of the project's model, where it is known not to be open. */
+  filedModels?: readonly FiledModelFact[] | null
   modelChanges?: readonly string[] | null
+}
+
+export interface FiledModelFact {
+  name: string
+  at: string
+  by: string | null
 }
 
 export interface OpenModelFact {
@@ -80,6 +88,17 @@ function openModelLine({ name, linked, selected }: OpenModelFact): string {
   return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read · ${chosen}`
 }
 
+function filedModelLine(models: readonly FiledModelFact[]): string {
+  const states = models.map(
+    ({ name, at, by }) => `"${clip(name, MAX_PROPOSAL_LINE_CHARS)}", state of ${at}${by ? ` by ${clip(by, MAX_PROPOSAL_LINE_CHARS)}` : ''}`
+  )
+  return (
+    `this project's model is not open in the asker's Archicad; filed in the project: ${states.join(' · ')}. ` +
+    'Answer from the filed model (bim-model-query) and say in the answer from which state. ' +
+    'Changing the model needs it open in Archicad: when the asker wants a change, say that in one sentence.'
+  )
+}
+
 const ONE_CALL_CHANGES_IT =
   '- a change to it is one call and the first one: cad-change, act preview. It finds the elements by itself, leaves out the odd ones, writes ' +
   'nothing and shows the asker the card. Read, search or plan before it only when the request needs a value you cannot fill in. The inputs of ' +
@@ -109,6 +128,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   }
   const openModels = facts.openModels ?? []
   for (const model of openModels) lines.push(openModelLine(model), ...(model.linked ? [ONE_CALL_CHANGES_IT] : []), ...(model.overview ? overviewLines(model.overview) : []))
+  if (!openModels.some(({ linked }) => linked) && facts.filedModels?.length) lines.push(filedModelLine(facts.filedModels))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
       MODEL_CHANGES_HEADER,

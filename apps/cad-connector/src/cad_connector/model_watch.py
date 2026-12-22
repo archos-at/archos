@@ -56,7 +56,9 @@ class ModelWatch:
             await asyncio.sleep(PROBLEM_SECONDS)
 
     async def _discover(self) -> None:
-        if any(one.archicad.blocked for one in self.open_instances.by_port.values()):
+        if any(
+            one.archicad.blocked or not one.archicad.unchanging.is_set() for one in self.open_instances.by_port.values()
+        ):
             return
         try:
             server = await self.bridge.server()
@@ -89,12 +91,15 @@ class ModelWatch:
     async def _watch(self, instance: Instance) -> None:
         changes, project_at = ElementChanges(), 0.0
         while True:
+            await instance.archicad.unchanging.wait()
             started = time.monotonic()
             try:
                 if started >= project_at:
                     await instance.confirm_project()
                     project_at = started + PROJECT_SECONDS
+                await instance.archicad.unchanging.wait()
                 await self._look_at_selection(instance)
+                await instance.archicad.unchanging.wait()
                 if await changes.look(instance):
                     self.news.set()
                 if instance.catalogue_cache is None:

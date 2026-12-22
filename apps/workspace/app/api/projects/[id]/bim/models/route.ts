@@ -1,5 +1,6 @@
 import { apiRoute, parseQuery } from '@/lib/api/handler'
 import { nextOffsetCursor, offsetPageOf } from '@/lib/api/offset-page'
+import { withFiledState } from '@/lib/bim/filed-state'
 import { bimModelListQuerySchema, listedModels } from '@/lib/bim/model-list'
 import { listAccessibleModels } from '@/lib/bim/model-service'
 
@@ -10,7 +11,8 @@ export const GET = apiRoute<Params>(
     const query = parseQuery(request, bimModelListQuerySchema)
     const page = offsetPageOf(query)
     const fetched = await listAccessibleModels(session, params.id, { limit: page.limit + 1, offset: page.offset })
-    return { models: listedModels(fetched.slice(0, page.limit), query.detail), nextCursor: nextOffsetCursor(page, fetched.length) }
+    const models = listedModels(fetched.slice(0, page.limit), query.detail)
+    return { models: await withFiledState(session, params.id, models), nextCursor: nextOffsetCursor(page, fetched.length) }
   },
   {
     authz: {

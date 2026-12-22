@@ -55,11 +55,12 @@ def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:
     return [one for one in FACES if one in before and one in after and abs(after[one] - before[one]) > MOVED]
 
 
-async def pictures_of(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, Any]:
+async def pictures_of(
+    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], zones: Mapping[str, dict] | None
+) -> dict[str, Any]:
     marked = {one.row.guid: one.row.story for one in rows if one.row.guid}
     drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations))
     composites = await unless_it_fails("the composites", _named_composites(instance, rows))
-    zones = await zones_left_behind(instance, plan, rows)
     found = {
         "plan": drawn,
         "composites": composites or None,

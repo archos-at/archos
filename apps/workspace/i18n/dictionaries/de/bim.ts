@@ -560,6 +560,13 @@ export const bim: typeof en.bim = {
     removeBox: 'Box entfernen',
     stopMeasuring: 'Messen beenden',
   },
+  stand: {
+    today: 'Stand von {time}',
+    earlier: 'Stand vom {day}',
+    current: 'aktuell',
+    arriving: 'neuer Stand wird gelesen',
+    unreadable: 'neuer Stand nicht lesbar',
+  },
   view: {
     tools: 'Messen, schneiden, begehen und anmerken',
     place: 'Blick auf das Modell',

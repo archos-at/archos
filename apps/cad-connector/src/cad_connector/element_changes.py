@@ -23,11 +23,13 @@ class ElementChanges:
 
     state_id: dict | None = None
     next_at: float | None = None
+    revision: int | None = None
     restless: Mapping[str, str] = field(default_factory=dict)
 
     async def look(self, instance: Instance) -> bool:
         started = time.monotonic()
-        if self.next_at is not None and started < self.next_at:
+        written = instance.revision != self.revision
+        if self.next_at is not None and started < self.next_at and not written:
             return False
         known = instance.revision_known
         try:
@@ -37,6 +39,7 @@ class ElementChanges:
                 raise
             self.state_id, instance.revision_known, moved = None, False, known
         finally:
+            self.revision = instance.revision if instance.archicad.unchanging.is_set() else None
             self.next_at = time.monotonic() + max(REVISION_SECONDS, IDLE_SHARE * (time.monotonic() - started))
         return moved
 
@@ -50,6 +53,9 @@ class ElementChanges:
             return True
         if not await self._differs(archicad):
             return False
+        if not archicad.unchanging.is_set():
+            instance.changed()
+            return True
         before, now = self.state_id, await _capture(archicad)
         found = await _changes_since(archicad, before)
         self.state_id = now

@@ -287,6 +287,11 @@ export const cad: typeof en.cad = {
     clear: 'Hervorhebung aufheben',
     byAnswer: '{elements} hervorgehoben',
   },
+  marks: {
+    open: '{count, plural, one {# offene Anmerkung am Modell} other {{shown} offene Anmerkungen am Modell}}',
+    view: 'Im Viewer öffnen',
+    missed: 'Die Anmerkung ließ sich nicht lesen.',
+  },
   starters: {
     label: 'Fragen zum geöffneten Modell',
     selected: '{elements} ausgewählt',
@@ -370,7 +375,7 @@ export const cad: typeof en.cad = {
     choose: 'Modell wählen',
   },
   notice: {
-    closed: 'Das Modell ist in Archicad nicht mehr offen.',
+    closed: 'Das Modell ist in Archicad nicht mehr offen. Fragen geht weiter, zum Ändern bitte wieder öffnen.',
     notConnected: 'Archicad ist noch nicht verbunden.',
     connect: 'Verbinden',
     elsewhere: '„{model}“ gehört zum Projekt „{project}“.',

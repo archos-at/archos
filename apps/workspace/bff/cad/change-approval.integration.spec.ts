@@ -256,6 +256,45 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect((await applied(heights([W1], 3))).outcome).toMatchObject({ verified: 1, alsoChanged: [] })
     })
 
+    describe('the rooms beside a changed wall', () => {
+      const [updated, left] = ['01', '02'].map((number) => ({ guid: randomUUID(), elementId: `R-${number}`, story: 0, name: 'Zimmer', number }))
+      const done = { zonesFollow: false }
+
+      it('are asked for once the change is answered, and told on the same change', async () => {
+        await open()
+        program.zonesBeside = [updated, left]
+        program.answerZonesWith = { outcome: 'completed', result: { updatedZones: [updated], outdatedZones: [left] } }
+        const view = await applied(fire([W1]))
+        expect(view).toMatchObject({ status: 'applied', outcome: { verified: 1 } })
+        await vi.waitFor(async () => expect((await look(view.id)).outcome).toMatchObject({ ...done, verified: 1, updatedZones: [updated], outdatedZones: [left] }), 5_000)
+        expect(program.asked.filter(({ kind }) => kind === 'zones').map(({ input }) => input)).toEqual([{ zones: [updated.guid, left.guid] }])
+        expect(await execute(ANNA, sql`SELECT id FROM cad_calls WHERE kind = 'zones'`)).toEqual([])
+      })
+
+      it('count as left when Archicad refuses, and the change stays applied', async () => {
+        await open()
+        program.zonesBeside = [left]
+        program.answerZonesWith = { outcome: 'failed', error: { code: 'archicad', message: 'no', changed: 'none' } }
+        const view = await applied(fire([W1]))
+        await vi.waitFor(async () => expect(await look(view.id)).toMatchObject({ status: 'applied', outcome: { ...done, outdatedZones: [left] } }), 5_000)
+      })
+
+      it('count as left when the machine is gone before it took them up', async () => {
+        const { stopWorking } = await open()
+        program.zonesBeside = [left]
+        const answer = program.answer.bind(program)
+        program.answer = (kind, input) => {
+          if (kind === 'apply') void stopWorking()
+          return answer(kind, input)
+        }
+        const view = await applied(fire([W1]))
+        expect(view.outcome).toMatchObject({ zonesFollow: true, outdatedZones: [left] })
+        const { sweepCadCalls } = await import('./sweep')
+        await sweepCadCalls(new Date(Date.now() + 61_000))
+        expect(await look(view.id)).toMatchObject({ status: 'applied', outcome: { ...done, outdatedZones: [left] } })
+      })
+    })
+
     it('leaves out what the person took out, in one click, and says which', async () => {
       await open()
       const { view, proposal } = await ask(fire([W1, W2, W3]))

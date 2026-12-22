@@ -3,10 +3,12 @@
 import type { JSX } from 'react'
 import { SAMPLE_IFC } from '../file-preview-model/sample-model'
 import { AGENT_KIND } from '@/lib/agent-kind'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useMemo } from 'react'
 import { I18nProvider } from '@/i18n'
 import { PersonInks } from '@/components/ui/person-inks'
 import { FilePreviewDialog } from '@/features/documents/components/file-preview-dialog'
+import { CadClientProvider, CadOfficeProvider, NO_OFFICE } from '@/features/cad'
+import { fakeCadClient, isSceneName, model as openModel, sceneNamed } from '../_fixtures/cad'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import type { BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
 import type { BimViewerElement } from '@/features/bim/lib/model-index'
@@ -41,6 +43,7 @@ const MODEL: BimModelHeaderView = {
   errorMessage: null,
   summary: null,
   updatedAt: '2026-12-01T09:30:00.000Z',
+  filed: { version: 2, at: minutesAgo(35), by: ANNA.name },
   extractedAt: null,
   newerVersion: null,
 }
@@ -334,7 +337,9 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
         return json({ element: null }, 404)
       }
       if (url.includes('/source')) return json({ url: BUILDING })
-      if (url.includes('/bim/models')) return json({ models: [MODEL] })
+      if (url.includes('/bim/models')) {
+        return json({ models: [params.has('newer') ? { ...MODEL, newerVersion: 'reading' } : MODEL] })
+      }
       if (url.includes('/profile')) return json({ facts: {} })
       if (path.endsWith('/api/realtime/send')) return new Response(null, { status: 204 })
       if (url.includes('/api/inbox/unread-anchors')) return json({ anchorIds: [] })
@@ -499,7 +504,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   }
 }
 
-/** A model in the one view with annotations on a real IFC fixture, the API faked: `?mark=mark-1`, `?empty=1`, `?readonly=1`. */
+/** A model in the one view with annotations on a real IFC fixture, the API faked: `?mark=mark-1`, `?empty=1`, `?readonly=1`,
+ *  `?newer=1` while a newer state is being read, `?cad=<scene>` with the model open in the CAD program, `?locale=de`. */
 function useSnapshotStandIn(): void {
   useEffect(() => {
     const picture = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SNAPSHOT_SVG)}`
@@ -523,12 +529,26 @@ function useSnapshotStandIn(): void {
 
 export default function ModelMarksDevPage(): JSX.Element {
   useSnapshotStandIn()
+  const name = params.get('cad')
+  const scene = isSceneName(name) ? sceneNamed(name) : null
+  const client = useMemo(
+    () =>
+      fakeCadClient({
+        connection: { installers: [], devices: [], models: scene ? [openModel({ linkedProjectId: PROJECT_ID })] : [] },
+        show: params.has('missing') ? 'missing' : undefined,
+      }),
+    [scene]
+  )
   return (
-    <I18nProvider initialLocale="en" fixedLocale>
+    <I18nProvider initialLocale={params.get('locale') === 'de' ? 'de' : 'en'} fixedLocale>
       <PersonInks inks={INKS} />
-      <Suspense fallback={null}>
-        <FilePreviewDialog file={FILE} projectId={PROJECT_ID} canManage canCollaborate={!READ_ONLY} onClose={() => {}} />
-      </Suspense>
+      <CadClientProvider value={client}>
+        <CadOfficeProvider value={scene && NO_OFFICE}>
+          <Suspense fallback={null}>
+            <FilePreviewDialog file={FILE} projectId={PROJECT_ID} canManage canCollaborate={!READ_ONLY} onClose={() => {}} />
+          </Suspense>
+        </CadOfficeProvider>
+      </CadClientProvider>
     </I18nProvider>
   )
 }

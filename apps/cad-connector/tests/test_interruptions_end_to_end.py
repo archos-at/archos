@@ -15,7 +15,7 @@ def test_archicad_quitting_during_an_apply_leaves_it_unknown(office, moment):
     office.archicad.interruption = Interruption("ExecuteCommands", "quit", after_running=moment == "after")
     error = office.workspace.error("apply", wanted)
     assert (error["code"], error["changed"]) == ("unavailable", "unknown")
-    assert office.archicad.commands_run.count("ExecuteCommands") == 3
+    assert office.archicad.commands_run.count("ExecuteCommands") == 2
 
 
 def test_archicad_quitting_during_a_rehearsal_changed_nothing(office):
@@ -31,7 +31,7 @@ def test_an_apply_that_was_sent_and_not_answered_in_time_is_unknown(office):
     assert (error["code"], error["changed"]) == ("timeout", "unknown")
     office.archicad.close_dialog()
     assert fire_of(office) == RATED
-    assert office.archicad.commands_run.count("ExecuteCommands") == 3
+    assert office.archicad.commands_run.count("ExecuteCommands") == 2
 
 
 @pytest.mark.parametrize("kind", ["overview", "rehearse", "apply"])

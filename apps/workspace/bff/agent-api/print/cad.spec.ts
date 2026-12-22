@@ -137,6 +137,7 @@ describe('the change print', () => {
     const text = said(cadChange({ ...change, status: 'applied', outcome }))
     expect(text).toContain('zones updated along with it: 2')
     expect(text).toContain('zones that could NOT be updated, tell the person: 1')
+    expect(said(cadChange({ ...change, status: 'applied', outcome: { ...outcome, zonesFollow: true } }))).toContain('zones being updated right now: 1')
     expect(said(cadChange({ ...change, status: 'applying', waiting: 'drawing' }))).toContain('the person is drawing in Archicad')
   })
 })

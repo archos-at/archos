@@ -19,6 +19,7 @@ import {
   type AnnotationRecord,
 } from './repository'
 import type { AnnotationStatus } from './types'
+import type { AnnotationAnchor } from './viewpoint-wire'
 
 export const NO_DUE_DATE = '9999-12-31'
 
@@ -37,6 +38,7 @@ export interface ProjectAnnotationPageQuery {
   statuses: readonly AnnotationStatus[]
   assigneeUserId?: string | null
   due?: DueRange | null
+  anchor?: AnnotationAnchor
   order: ProjectMarkOrder
   cursor: ProjectMarkCursor | null
   limit: number
@@ -88,6 +90,7 @@ function selectionWhere(organizationId: string, projectId: string, query: Select
     anmerkungRows(),
     ...(query.assigneeUserId ? [eq(documentAnnotations.assigneeUserId, query.assigneeUserId)] : []),
     ...dueWhere(query.due),
+    ...(query.anchor ? [eq(documentAnnotations.anchor, query.anchor)] : []),
   ]
 }
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX, type KeyboardEvent } from 'react'
 import {
   Camera,
   Eye,
@@ -17,6 +17,7 @@ import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { FloatingToolbar } from '@/components/ui/floating-toolbar'
+import { OpenModelHere } from '@/features/cad'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CadOffer } from '@/features/cad'
 import { cn } from '@/lib/utils'
@@ -29,6 +30,9 @@ import type { BimModelTab } from '../lib/model-link'
 import { ModelAdvancedSheet } from './model-advanced-sheet'
 import { ModelInspector } from './model-inspector'
 import { ModelMarksPanel } from './model-marks-panel'
+import { ModelStand } from './model-stand'
+import { PillNote, PillShow, useMenuWithShow } from './show-in-program'
+import { PillWord } from './model-pill'
 import { StageCanvas } from './stage-canvas'
 import { StageViewMenu } from './stage-view-menu'
 import { visibilityActions } from './model-stage-helpers'
@@ -51,6 +55,14 @@ function opensSearch(event: KeyboardEvent<HTMLElement>): boolean {
 }
 
 export function ModelView({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
+  return (
+    <OpenModelHere projectId={model.projectId}>
+      <ModelStage model={model} narrow={narrow} />
+    </OpenModelHere>
+  )
+}
+
+function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
   const camera = model.viewport.camera
   const kind = camera.section?.axis ? 'section' : 'plan'
   const drawn = kind === 'plan' ? [model.storey, model.t('view.plan')] : [model.t('view.section'), model.t(`viewer.view.${camera.view}`)]
@@ -125,7 +137,7 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
 function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element {
   const { mode, t, viewport } = model
   return (
-    <div className="absolute top-3 left-3 z-20">
+    <div className="pointer-events-none absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-2 *:pointer-events-auto">
       <ToggleGroup
         type="single"
         segmented
@@ -146,6 +158,7 @@ function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element
           {t('view.model')}
         </ToggleGroupItem>
       </ToggleGroup>
+      <ModelStand model={model} />
     </div>
   )
 }
@@ -153,6 +166,7 @@ function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element
 function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: PlanDownload }): JSX.Element {
   const { hoverStore, lookup, marks, measureLabels, models, model: shown, source, stageAnnouncement, viewport } = model
   const newest = viewport.measure.measurements.at(-1)
+  const withShow = useMenuWithShow()
   const rooms = useRoomStamps(model.modelId, modeOf(viewport.camera) === 'plan')
   return (
     <>
@@ -162,7 +176,7 @@ function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: P
       <p className="sr-only" role="status" aria-live="polite">
         {newest ? measurementText(newest, measureLabels) : ''}
       </p>
-      <ActionMenu mode="context" entries={model.menuEntries} onOpenChange={model.onMenuOpenChange} keepHost asChild>
+      <ActionMenu mode="context" entries={withShow(model.menuEntries, model.menuTarget?.element ?? null)} onOpenChange={model.onMenuOpenChange} keepHost asChild>
         <div
           className="size-full"
           onContextMenu={(event) => {
@@ -202,6 +216,10 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
     return hoverStore.follow(place)
   }, [resting, hoverStore])
   const picks = viewport.picks.ids
+  const picked = useMemo(
+    () => (picks.size > 1 ? model.elementList.filter(({ expressId }) => picks.has(expressId)).map(({ globalId }) => globalId) : []),
+    [picks, model.elementList]
+  )
   const offered = selected && picks.size === 0 && !propertiesOpen && !marks.open && !toolTab ? selected : null
   return (
     <>
@@ -241,9 +259,9 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           role="group"
           aria-label={t('stage.picks.count', { count: picks.size })}
           data-testid="model-picks"
-          className="absolute bottom-16 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
+          className="absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
         >
-          <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">{t('stage.picks.count', { count: picks.size })}</span>
+          <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">{narrow ? picks.size : t('stage.picks.count', { count: picks.size })}</span>
           <PillWord
             label={t('stage.selection.isolate')}
             data-attr="model-picks-isolate"
@@ -261,6 +279,7 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
               model.handleSelect(null)
             }}
           />
+          <PillShow globalIds={picked} />
           <button
             type="button"
             aria-label={t('stage.picks.clear')}
@@ -272,12 +291,13 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           </button>
         </div>
       )}
+      {(offered || (picked.length > 0 && !marks.open && !toolTab)) && <PillNote globalIds={offered ? [offered.globalId] : picked} />}
       {offered && (
         <div
           role="group"
           aria-label={elementName(offered)}
           data-testid="model-element-offer"
-          className="absolute bottom-16 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
+          className="absolute bottom-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-stretch overflow-hidden rounded-control bg-foreground text-xs text-background shadow-md"
         >
           <span className="min-w-0 truncate px-2.5 py-1.5 font-medium">
             {elementName(offered)}
@@ -287,6 +307,7 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
           {model.askAboutSelected && (
             <PillWord label={t('view.ask')} data-attr="model-element-ask" onClick={model.askAboutSelected} />
           )}
+          <PillShow globalIds={[offered.globalId]} />
           {!narrow && marks.available && marks.review.canAnnotate && (
             <PillWord label={t('view.annotate')} data-attr="model-element-annotate" onClick={marks.startMark} />
           )}
@@ -302,27 +323,6 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
         </div>
       )}
     </>
-  )
-}
-
-function PillWord({
-  label,
-  'data-attr': attr,
-  onClick,
-}: {
-  label: string
-  'data-attr': string
-  onClick: () => void
-}): JSX.Element {
-  return (
-    <button
-      type="button"
-      data-attr={attr}
-      className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 shrink-0 border-l px-2.5 py-1.5 pointer-coarse:min-h-11"
-      onClick={onClick}
-    >
-      {label}
-    </button>
   )
 }
 

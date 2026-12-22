@@ -556,6 +556,13 @@ export const bim = {
     removeBox: 'Remove the box',
     stopMeasuring: 'Stop measuring',
   },
+  stand: {
+    today: 'As of {time}',
+    earlier: 'As of {day}',
+    current: 'current',
+    arriving: 'reading a newer state',
+    unreadable: 'newer state could not be read',
+  },
   view: {
     tools: 'Measure, section, walk and annotate',
     place: 'View of the model',

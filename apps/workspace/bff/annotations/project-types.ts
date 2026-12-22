@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ANNOTATION_EXPORT_FORMATS, type AnnotationExportFormat } from './export-request'
 import { projectIssueViewSchema } from '@/lib/project-issues/wire'
 import { annotationViewSchema } from './types'
+import { ANNOTATION_ANCHORS } from './viewpoint-wire'
 
 export const PROJECT_MARK_STATUSES = ['open', 'proposed', 'all-live'] as const
 export type ProjectMarkStatus = (typeof PROJECT_MARK_STATUSES)[number]
@@ -32,12 +33,16 @@ const filterShape = {
 
 export const projectMarksQuerySchema = z.object({
   ...filterShape,
+  anchor: z
+    .enum(ANNOTATION_ANCHORS)
+    .optional()
+    .describe('Only marks set on this: `view` a view of a building model, `page` a page, `passage` words of a text.'),
   limit: z.coerce.number().int().min(1).max(MAX_PROJECT_MARKS_PAGE).default(PROJECT_MARKS_PAGE_SIZE),
   cursor: z.string().min(1).max(PROJECT_MARKS_CURSOR_MAX_LENGTH).optional(),
 })
 export type ProjectMarksQuery = z.output<typeof projectMarksQuerySchema>
 
-export type ProjectMarksFilters = Partial<Pick<ProjectMarksQuery, 'status' | 'assignee' | 'due' | 'order'>>
+export type ProjectMarksFilters = Partial<Pick<ProjectMarksQuery, 'status' | 'assignee' | 'due' | 'order' | 'anchor'>>
 
 export const projectMarkViewSchema = annotationViewSchema.extend({
   documentName: z.string(),
@@ -83,6 +88,7 @@ export function projectMarksHref(
   page: { limit?: number; cursor?: string | null } = {}
 ): string {
   const query = filterParams(filters)
+  if (filters.anchor) query.set('anchor', filters.anchor)
   if (page.limit !== undefined) query.set('limit', String(page.limit))
   if (page.cursor) query.set('cursor', page.cursor)
   return withQuery(projectPath(projectId), query)

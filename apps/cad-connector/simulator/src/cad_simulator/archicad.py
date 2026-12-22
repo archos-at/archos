@@ -78,6 +78,8 @@ class Archicad:
     wall_tool: WallTool = field(default_factory=WallTool)
     active_story: int = 0
     keeps_its_window: bool = False
+    refused_windows: tuple[str, ...] = ()
+    seconds_per_command: float = 0.0
     cut_away: frozenset[str] = frozenset()
     drawing: bool = False
     question_open: bool = False

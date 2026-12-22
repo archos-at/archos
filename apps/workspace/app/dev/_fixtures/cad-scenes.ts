@@ -19,6 +19,8 @@ export interface CadScene {
   relink?: boolean
   install?: boolean
   show?: 'missing' | 'failed'
+  /** How many annotations colleagues left open on the model. */
+  marks?: number
 }
 
 const OFFICE: CadOffice = {
@@ -82,6 +84,7 @@ const selected = (count: number, types?: Record<string, number>): CadScene =>
 
 export const SCENES = {
   linked: inside(),
+  marks: inside({ marks: 3 }),
   unlinked: inside({ connection: connection({ models: [unlinked] }), host: { state: 'connected', openProject: 'Lindengasse_12_Wohnbau' } }),
   'no-projects': inside({ connection: connection({ models: [unlinked] }), host: { state: 'connected', openProject: 'Lindengasse_12_Wohnbau' }, projects: [] }),
   relink: inside({ relink: true, connection: connection({ models: [model({ linkedProjectId: 'project-0' })] }) }),
