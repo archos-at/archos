@@ -109,7 +109,7 @@ export const createSessionNavigationSlice: StateCreator<
         )
       : []
     const newCurrentConversation = shouldClearCurrent
-      ? userConversations[0] || null
+      ? (userConversations.find((c) => !c.startedByAgent) ?? null)
       : currentConversation
 
     set(

@@ -514,6 +514,7 @@ export async function createTaskThread(definition: TaskDefinition): Promise<stri
       projectId: definition.projectId,
       visibility: 'project',
       jobId: definition.id,
+      startedByAgent: true,
     })
     return id
   } catch (err) {

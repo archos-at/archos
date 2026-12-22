@@ -13,7 +13,7 @@ import { serverSideKey, useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { useSessionRows } from '../hooks/use-session-rows'
+import { useSessionRows, type SessionRow } from '../hooks/use-session-rows'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
 import { useLayoutStore } from '../store'
 import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
@@ -76,7 +76,10 @@ export function RailChatsProvider({
   const allHref = chatPathOf(mode === 'personal' ? null : projectId)
   const onChatPath = useCallback((rowProjectId: string | null) => under(pathname, chatPathOf(rowProjectId)), [pathname])
   const rows = useMemo(
-    () => confirmedOnSide(sideRows, listing, (row) => onChatPath(row.projectId) && row.id === openId),
+    () => {
+      const isOpen = (row: SessionRow): boolean => onChatPath(row.projectId) && row.id === openId
+      return confirmedOnSide(sideRows, listing, isOpen).filter((row) => !row.startedByAgent || isOpen(row))
+    },
     [sideRows, listing, onChatPath, openId]
   )
   const projectOf = useMemo(() => new Map(rows.map((row) => [row.id, row.projectId])), [rows])

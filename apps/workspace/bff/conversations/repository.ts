@@ -229,6 +229,7 @@ export async function insertConversation(values: {
   subjectResourceId?: string | null
   temporary?: boolean
   startedInPersonal?: boolean
+  startedByAgent?: boolean
 }): Promise<Conversation | null> {
   const [row] = await getDb().insert(conversations).values(values).onConflictDoNothing().returning()
   return row ?? null

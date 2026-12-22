@@ -29,7 +29,9 @@ without a project, under Projekt that project's chats: at most eight, newest
 first and always with the chat you have open, with a people mark when you share
 one. A new chat appears at the top the moment you send its first message,
 titled by that message's first line in a lighter grey until ARCHOS names it;
-the name then takes its place in the same row. While the list loads, grey
+the name then takes its place in the same row. A chat ARCHOS started itself, for a
+task, for a reply to an Anmerkung or for another agent's question, is not in this list
+while you do not have it open: it stands in the history, marked **„Von ARCHOS“**. While the list loads, grey
 placeholder rows stand in. When the side has more, **„Alle Chats“** ends the list and opens that
 side's history. Switching between Persönlich and Projekt moves the rail at once;
 the page follows when it has loaded. The chat you had open stays on its side:
@@ -37,7 +39,7 @@ the other side reopens the chat you last had open there (a new one if there
 is none), never the one you left. Coming back to a side from another page, or
 after the page loads again, opens the chat you last had open on it, however old
 it is and wherever it sits in the history; only a side where you never opened a
-chat in this browser picks up its newest one. A chat opens only on its own side: a link to a
+chat in this browser picks up its newest one that you began yourself. A chat opens only on its own side: a link to a
 project's chat on the personal page, or to a personal chat in a project, takes you to
 where that chat lives (to a new chat, if it is not yours to see). A chat without a project has no `@`: to bring someone in, share it
 through **Teilen**. Opening a side's chat fresh shows the greeting at once when no
@@ -185,7 +187,7 @@ Its heading names the panel and its size (**Chat history · 12 chats**). Below t
 
 - **New chat** — starts a fresh conversation. Disabled while ARCHOS is still answering, and the panel then says so rather than leaving you to discover it.
 - **Search chats** — filters by title, and by the "Untitled chat" placeholder for chats that never got one, so what you see is what you can search. A live **n of N chats** count sits under the field and a **✕** inside it restores the full list; a query that matches nothing gets an empty state that quotes the query and offers the way back. On desktop the field takes focus when the panel opens, so you can open the panel and type. The field is hidden entirely in a project with no chats.
-- **All / Chats / Deep Research** — in a project with deep research, a filter: **Deep Research** shows only the chats that hold a research run (with their count), **Chats** the others. It works together with the search.
+- **All / Chats / Deep Research / By ARCHOS** — a filter, shown once the side holds a chat with a research run or one ARCHOS started: **Deep Research** shows the chats that hold a research run, **By ARCHOS** those ARCHOS started for a task, a reply to an Anmerkung or another agent's question (each with its count), **Chats** the ones you began yourself without either. It works together with the search.
 
 The list groups chats by day (Today, Yesterday, then the date) with sticky day headings. A row in **Today** carries a relative time ("4 minutes ago"); every other row carries the time of day ("14:32"), because its day is already on the heading above it. Each row shows a status icon, and the row's accessible name says the same thing in words:
 
@@ -194,7 +196,7 @@ The list groups chats by day (Today, Yesterday, then the date) with sticky day h
 - **Warning mark**: the chat's newest research run failed
 - **Chat bubble**: any other chat
 
-Rename and delete appear on the row on hover or keyboard focus; on a touch screen each row has a visible menu at its end instead. A chat that holds a deep research run, started in it or by a scheduled task, carries a **Deep Research** mark beside its title; there is no separate list of runs, because a run is a message in its chat. A run is stopped from its block in the chat. An office without deep research sees no filter and no marks; reading a project's documents after an upload is not a research run.
+Rename and delete appear on the row on hover or keyboard focus; on a touch screen each row has a visible menu at its end instead. A chat that holds a deep research run, started in it or by a scheduled task, carries a **Deep Research** mark beside its title; there is no separate list of runs, because a run is a message in its chat. A run is stopped from its block in the chat. A chat ARCHOS started carries **By ARCHOS** the same way. An office with neither sees no filter and no marks; reading a project's documents after an upload is not a research run.
 
 The footer explains that chats are saved in your workspace and available on every device, and that research reports may expire on the server, and holds **Delete all chats** — the destructive bulk action, kept at the far end of the panel rather than above the list it deletes. It deletes the chats you started on the side you are on: under **Persönlich** the chats you started there (chats without a project from before Persönlich existed are kept but listed nowhere, and this does not delete them), in a project your chats in that project. The confirmation says which. Chats in other projects, your personal chats when you are in a project, and chats others started stay. A chat under a legal hold is kept, and a message names it. If the deletion fails, nothing disappears from the list and a message says why.
 
@@ -504,6 +506,8 @@ file"). Law, RIS and web citations never auto-open, and neither do answers
 that cite two or more project files — picking would be a guess. Dismissing
 the peek drops the retrieval focus; it does not come back on the next render
 of the same answer.
+
+The peek belongs to the chat it was opened in: switching to another chat closes it.
 
 **An open file is a hint, not a limit.** While you ask about a file, „dieses
 Dokument“ means that file and its passages come first, but ARCHOS still reads

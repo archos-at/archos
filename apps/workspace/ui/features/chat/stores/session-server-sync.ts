@@ -109,6 +109,7 @@ export const createSessionServerSyncSlice: StateCreator<
           updatedAt: new Date(serverConv.updatedAt as unknown as string),
           jobId: serverConv.jobId ?? null,
           temporary: serverConv.temporary === true,
+          startedByAgent: serverConv.startedByAgent === true,
           shared: serverConv.shared === true,
           subjectResourceType: locked
             ? null

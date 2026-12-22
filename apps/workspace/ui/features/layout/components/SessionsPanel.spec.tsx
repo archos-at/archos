@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { SessionsPanel } from './SessionsPanel'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { LayoutStore } from '../types'
@@ -294,6 +295,30 @@ describe('SessionsPanel', () => {
     expect(within(screen.getByRole('button', { name: /Chat: Completed Report/ })).getByText('Deep Research')).toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /Chat: Plain chat/ })).queryByText('Deep Research')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Filter history')).toBeInTheDocument()
+  })
+
+  test('a chat the agent started is marked, left out of „Chats“, and found under its own filter (KAN-91)', async () => {
+    const user = userEvent.setup()
+    render(
+      <SessionsPanel
+        sessions={[
+          { id: 'task', title: 'Aufgabe: Wochencheck', date: new Date(), startedByAgent: true },
+          { id: 'own', title: 'My question', date: new Date() },
+        ]}
+      />
+    )
+    const chat = (name: RegExp) => screen.queryByRole('button', { name })
+    expect(within(chat(/Chat: Aufgabe/)!).getByText(`By ${PRODUCT_NAME}`)).toBeInTheDocument()
+    expect(within(chat(/Chat: My question/)!).queryByText(`By ${PRODUCT_NAME}`)).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Deep Research/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Chats' }))
+    await waitFor(() => expect(chat(/Chat: Aufgabe/)).not.toBeInTheDocument())
+    expect(chat(/Chat: My question/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: new RegExp(`By ${PRODUCT_NAME}`) }))
+    await waitFor(() => expect(chat(/Chat: My question/)).not.toBeInTheDocument())
+    expect(chat(/Chat: Aufgabe/)).toBeInTheDocument()
   })
 
   test('a chat the agent is working on says so in its name', () => {

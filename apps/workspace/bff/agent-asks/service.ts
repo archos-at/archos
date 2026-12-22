@@ -136,6 +136,7 @@ async function threadFor(
     title: clip(input.question, MAX_TITLE),
     projectId,
     startedInPersonal: thread.personal,
+    startedByAgent: true,
   })
   return thread
 }

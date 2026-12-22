@@ -5367,3 +5367,38 @@ apply_in sc_0344 0344_proposal_own_shelf.down.sql
 check_in sc_0344 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'proposed_changes' AND column_name = 'own_shelf_of'" "0" "0344 down drops the record"
 check_in sc_0344 "SELECT count(*) FROM proposed_changes WHERE organization_id = 'org_0344'" "1" "0344 down keeps the proposal"
 echo "==> 0344 own-shelf record of a proposal verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0353: a chat a task, an ask or a wake opened is marked as started
+# by the agent; a person's chat and a document thread they opened are not.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0353 mark of chats the agent started, run twice and its down migration on sb_0353"
+migrate_before sb_0353 0353_conversation_started_by_agent
+sql_in sb_0353 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('dddddddd-0000-4000-8000-000000000353', 'org_0353', 'Chats 0353', 'user_1', 'proj_0353');
+INSERT INTO task_definitions (project_id, id, organization_id, title, requester_user_id, kind, plan, trigger)
+VALUES ('dddddddd-0000-4000-8000-000000000353', 'aaaaaaaa-0000-4000-8000-000000000353', 'org_0353', 'Wochencheck', 'user_1', 'agent', '{}', 'manual');
+INSERT INTO conversations (id, organization_id, created_by, job_id, subject_resource_type, subject_resource_id) VALUES
+  ('own', 'org_0353', 'user_1', NULL, NULL, NULL),
+  ('task', 'org_0353', 'user_1', 'aaaaaaaa-0000-4000-8000-000000000353', NULL, NULL),
+  ('ask', 'org_0353', 'user_1', NULL, NULL, NULL),
+  ('wake', 'org_0353', 'user_1', NULL, 'document', 'd1'),
+  ('canvas', 'org_0353', 'user_1', NULL, 'document', 'd2'),
+  ('empty', 'org_0353', 'user_1', NULL, 'document', 'd3');
+INSERT INTO agent_asks (id, organization_id, conversation_id, requested_by)
+VALUES ('bbbbbbbb-0000-4000-8000-000000000353', 'org_0353', 'ask', 'user_1');
+INSERT INTO messages (id, conversation_id, role, content, metadata, created_at) VALUES
+  ('cccccccc-0000-4000-8000-000000000001', 'wake', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-01'),
+  ('cccccccc-0000-4000-8000-000000000002', 'wake', 'user', 'Und?', NULL, '2026-12-02'),
+  ('cccccccc-0000-4000-8000-000000000003', 'canvas', 'user', 'Was steht hier?', NULL, '2026-12-01'),
+  ('cccccccc-0000-4000-8000-000000000004', 'canvas', 'user', 'Antwort', '{"trigger": {"kind": "reply"}}', '2026-12-02');
+CREATE TABLE activity_0353 AS SELECT id, updated_at FROM conversations;
+SQL
+apply_in sb_0353 0353_conversation_started_by_agent.sql
+apply_in sb_0353 0353_conversation_started_by_agent.sql   # up twice: idempotent
+check_in sb_0353 "SELECT string_agg(id, ',' ORDER BY id) FROM conversations WHERE started_by_agent" "ask,task,wake" "0353 marks the chats a task, an ask or a wake opened and no other"
+check_in sb_0353 "SELECT count(*) FROM conversations c JOIN activity_0353 a USING (id) WHERE c.updated_at <> a.updated_at" "0" "0353 moves no chat up the list"
+apply_in sb_0353 0353_conversation_started_by_agent.down.sql
+check_in sb_0353 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'conversations' AND column_name = 'started_by_agent'" "0" "0353 down drops the mark"
+echo "==> 0353 mark of chats the agent started verified"

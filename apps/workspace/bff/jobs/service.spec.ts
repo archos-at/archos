@@ -550,6 +550,7 @@ describe('fireJob', () => {
         visibility: 'project',
         jobId: DEFINITION,
         createdBy: 'user_1',
+        startedByAgent: true,
       })
     )
     const inserted = vi.mocked(repository.insertRun).mock.calls[0][0]
