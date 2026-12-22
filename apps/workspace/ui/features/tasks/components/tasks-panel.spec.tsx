@@ -413,10 +413,12 @@ describe('setting up from a template', () => {
   test('saving selects the new task and leaves the template URL', async () => {
     window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel()
-    const saved = await screen.findByTestId('wizard-saved')
+    await screen.findByTestId('wizard-saved')
     jobs = [...jobs, jobFixture({ id: 'job-saved', name: 'Neu angelegt', scheduleCron: null })]
-    fireEvent.click(saved)
-    expect(await within(await screen.findByTestId('task-page')).findByRole('heading', { level: 2, name: 'Neu angelegt' })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('wizard-saved'))
+    await settle()
+    await settle()
+    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Neu angelegt')
     expect(new URL(window.location.href).searchParams.get('template')).toBeNull()
   })
 

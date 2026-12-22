@@ -18,6 +18,7 @@ import { useTranslations } from '@/i18n'
 import {
   INBOUND_MAIL_DECISION_MAX_MAILS,
   INBOUND_MAIL_LIST_LIMIT,
+  type InboundMailAddressView,
   type InboundMailListStatus,
   type InboundMailListView,
   type InboundMailSummaryView,
@@ -69,6 +70,7 @@ export interface InboundMailWorkspaceProps {
   outcome: InboundMailOutcome | null
   initialQuery?: string
   initialList: InboundMailListView | null
+  initialAddress?: InboundMailAddressView | null
   mailId: string | null
   initialMail: InboundMailView | null
   initialText?: InboundMailTextView | null
@@ -97,6 +99,7 @@ export function InboundMailWorkspace({
   outcome,
   initialQuery = '',
   initialList,
+  initialAddress = null,
   mailId,
   initialMail,
   initialText,
@@ -132,7 +135,7 @@ export function InboundMailWorkspace({
   const { enabled: shortcutsOn } = useShortcutsPreference()
   const [closedNoticeHidden, setClosedNoticeHidden] = useState(false)
   const [addressOpen, setAddressOpen] = useState(false)
-  const address = useInboundMailAddress(projectId, true, addressClient)
+  const address = useInboundMailAddress(projectId, true, addressClient, initialAddress)
   const addressView = address.state.kind === 'ready' ? address.state.address : null
   const everReceived = addressView ? addressView.lastReceivedAt !== null : address.state.kind === 'error' ? true : null
   const startHint = useStartHint(projectId, addressView)
