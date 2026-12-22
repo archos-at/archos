@@ -52,6 +52,12 @@ export const planDoor =
     return refused(404, 'NOT_FOUND')
   }
 
+export const measureDoor: Door = (name, args) => {
+  if (name === 'plan-measure-page') return picture(newerSheet())
+  if (name === 'plan-measure-keep') return answered({ annotation: { id: 'a-2', ...args } })
+  return name === 'plan-measure-keep-rooms' ? answered({ kept: (args.rooms as unknown[]).length, annotationIds: [], skipped: [] }) : unknownTool
+}
+
 export const evidenceDoor: Door = (name, args) => {
   if (name === 'answer-evidence-place') return answered({ state: 'completed', answer: { text: null, sources: [{ name: 'Brandschutzkonzept Haus B.pdf', page: 3, regions: LETTER_PLACE }] } })
   return evidencePage(name, args)

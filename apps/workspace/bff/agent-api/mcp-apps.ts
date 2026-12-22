@@ -15,6 +15,7 @@ import { RESOURCE_ICONS } from './icons'
 import { offersAppViews } from './app-host'
 import { isAppToolFor, isOnDoor } from './exposure'
 import { type AgentOperation, annotationsOf } from './operation'
+import { findVisibleRouteOperation } from './policy'
 import type { McpCallContext } from './telemetry'
 
 export { UI_EXTENSION, appHostOf, declaresMcpApps, offersAppViews } from './app-host'
@@ -111,7 +112,7 @@ function registerAppTools(server: McpServer, ctx: McpCallContext): void {
   const credential = ctx.principal.credential
   for (const tool of APP_TOOLS) {
     const op = findOperation(tool.operation)
-    if (!op || !isAppToolFor(credential, tool.name)) continue
+    if (!op || !isAppToolFor(credential, tool.name) || !findVisibleRouteOperation(ctx.principal, op.name)) continue
     const readOnlyHint = annotationsOf(op).readOnlyHint
     registerAppTool(
       server,
@@ -137,7 +138,7 @@ export function registerAppViews(
   registerViewResources(server)
   for (const view of APP_VIEWS) {
     for (const name of view.drawsResultOf) {
-      const op = findOperation(name)
+      const op = findVisibleRouteOperation(ctx.principal, name)
       if (op) registerOperationTool(op)
     }
   }

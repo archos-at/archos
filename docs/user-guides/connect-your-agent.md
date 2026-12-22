@@ -125,13 +125,16 @@ what ARCHOS proposes for the Lindengasse project“.
 - **One kind is decided in ARCHOS.** A change to the project context (its
   facts) is compared with the current values, which only ARCHOS can show. The
   card says so; open the project in ARCHOS to decide it.
-- **More than proposals.** The same assistants show five more views, when you ask
+- **More than proposals.** The same assistants show six more views, when you ask
   for what they draw. Two versions of a plan, laid over each other under
   a slider, with each change numbered and shown before and after; a press keeps a
   change as an open point on the new sheet. What an answer
   from ARCHOS rests on: press a number in the text and the cited passage opens,
   marked on its page. The building model, with the elements you asked about in
-  colour: which doors are too narrow, where the rooms of a storey lie. The
+  colour: which doors are too narrow, where the rooms of a storey lie. A PDF
+  drawing with what was measured outlined on it: a clear width, or every room
+  beside the area its stamp prints, with the ones that differ in red. A press
+  keeps the measurements on the drawing. The
   open points of a project as pins on their plan, which you accept, settle or
   dismiss with a note. And the project's folders, to drop files from your
   computer onto: they go straight to ARCHOS, not through the assistant.

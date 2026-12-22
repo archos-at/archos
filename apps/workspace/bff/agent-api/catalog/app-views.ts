@@ -1,13 +1,16 @@
 import { z } from 'zod'
 import type { OperationName } from './index'
 import type { OperationInput } from '../dispatch'
+import { MEASURE_SHAPES, measurePointsSchema } from '@/lib/annotations/measure-shapes'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { keepRoomsRequestSchema } from '@/lib/drawing-tape/wire'
 
 export const PROPOSAL_CARD_URI = 'ui://workspace/proposal-card'
 export const PLAN_COMPARE_URI = 'ui://workspace/plan-compare'
 export const ANSWER_EVIDENCE_URI = 'ui://workspace/answer-evidence'
 export const OPEN_POINTS_URI = 'ui://workspace/open-points'
 export const FILE_DROP_URI = 'ui://workspace/file-drop'
+export const PLAN_MEASURE_URI = 'ui://workspace/plan-measure'
 export const MODEL_VIEW_URI = 'ui://workspace/model-view'
 
 export interface AppView {
@@ -82,6 +85,17 @@ export const APP_VIEWS = [
     toolNote:
       'shows the building in 3D with the elements the answer names coloured: `compliance` what fails and what is undecidable, `elements` what matches, ' +
       '`schedule` the rooms with their areas. Read and count with call-operation; call this tool once, when the person should see where.',
+  },
+  {
+    uri: PLAN_MEASURE_URI,
+    name: 'plan-measure',
+    title: 'Measured drawing',
+    description: 'A page of a PDF drawing with what was measured drawn on it, from the document-measure result: a length, an area, every room against its stamp, or each symbol counted.',
+    file: 'plan-measure.html',
+    drawsResultOf: ['document-measure'],
+    toolNote:
+      'shows the drawing with the measured length, the rooms or the counted symbols outlined on it, where the person checks them and keeps them on the sheet. ' +
+      'Find the points with call-operation; call this tool once, for the measurement your answer rests on.',
   },
 ] as const satisfies readonly AppView[]
 
@@ -217,6 +231,53 @@ export const APP_TOOLS = [
     description: 'Read by the building model for the element the person picked, as bim-model-query `op: element` does.',
     input: z.object({ modelId: modelIdArgument, op: z.literal('element'), globalId: z.string().min(1).max(64) }).strict(),
     places: { modelId: 'params.modelId', op: 'body.op', globalId: 'body.globalId' },
+  },
+  {
+    name: 'plan-measure-page',
+    view: PLAN_MEASURE_URI,
+    title: 'Draw the page that was measured',
+    description: 'Read by the measured drawing to draw its page, as document-get `view: page-picture` does.',
+    ...DRAWS_A_PAGE,
+  },
+  {
+    name: 'plan-measure-keep',
+    view: PLAN_MEASURE_URI,
+    operation: 'annotation-create',
+    title: 'Keep a measurement on the drawing',
+    description: 'Pressed by the person on the measured drawing. Sets the measurement on the sheet, where the server measures it again, as issue-change `act: create` does.',
+    input: z
+      .object({
+        documentId: documentIdArgument,
+        page: z.number().int().min(1),
+        shape: z.enum(MEASURE_SHAPES),
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+        points: measurePointsSchema,
+        body: z.string().trim().min(1).max(2_000),
+        kind: z.literal('hint'),
+        proposed: z.literal(false),
+      })
+      .strict(),
+    places: {
+      documentId: 'params.id',
+      page: 'body.page',
+      shape: 'body.shape',
+      x: 'body.x',
+      y: 'body.y',
+      points: 'body.points',
+      body: 'body.body',
+      kind: 'body.kind',
+      proposed: 'body.proposed',
+    },
+  },
+  {
+    name: 'plan-measure-keep-rooms',
+    view: PLAN_MEASURE_URI,
+    operation: 'document-rooms-keep',
+    title: 'Keep the measured rooms on the drawing',
+    description: 'Pressed by the person on the measured drawing. Keeps its rooms as measurements on the sheet, as drawing-change `act: rooms-keep` does.',
+    input: z.object({ documentId: documentIdArgument, ...keepRoomsRequestSchema.shape }).strict(),
+    places: { documentId: 'params.id', page: 'body.page', versionId: 'body.versionId', rooms: 'body.rooms' },
   },
   {
     name: 'open-points-page',

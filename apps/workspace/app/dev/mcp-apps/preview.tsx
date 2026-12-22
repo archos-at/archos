@@ -4,11 +4,13 @@ import { useMemo } from 'react'
 import type { McpUiHostContext } from '@modelcontextprotocol/ext-apps/app-bridge'
 import type { AppViewName } from '@/lib/agent-api/catalog/app-views'
 import { PRODUCT_NAME } from '@/lib/brand'
+import type { MeasureResponse } from '@/lib/drawing-tape/wire'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import { answered, evidenceDoor, fileDoor, modelDoor, planDoor, pointsDoor, proposalDoor } from './fake-doors'
+import { answered, evidenceDoor, fileDoor, measureDoor, modelDoor, planDoor, pointsDoor, proposalDoor } from './fake-doors'
 import { checkedHouse, HOUSE_MODEL, roomsOfHouse, type DrawnHouse } from './house-model'
 import { ANSWERED_ASK, CHECKED_ANSWER, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
 import { HostFrame, type Scene } from './host-frame'
+import { MEASURED_ROOMS, MEASURED_WIDTH } from './measured-plan'
 
 const styles = { variables: HOST_STYLES }
 
@@ -35,6 +37,15 @@ const plan = (label: string, hostContext: McpUiHostContext): Scene => ({
   input: { params: { id: COMPARE.newer }, body: { older: COMPARE.older, page: 1 } },
   result: answered(COMPARE.result),
   door: () => planDoor(COMPARE.older),
+})
+
+const measured = (label: string, hostContext: McpUiHostContext, result: MeasureResponse): Scene => ({
+  label,
+  says: 'Measured on the first floor plan, index C.',
+  hostContext,
+  input: { params: { id: COMPARE.newer }, body: { page: 1 } },
+  result: answered(result),
+  door: () => measureDoor,
 })
 
 const evidence = (label: string, hostContext: McpUiHostContext): Scene => ({
@@ -97,6 +108,9 @@ const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['proposal-card', proposal('read only', LIGHT, READ_ONLY_PROPOSAL)],
   ['plan-compare', plan('plan compare', GERMAN)],
   ['plan-compare', plan('plan compare, dark', DARK)],
+  ['plan-measure', measured('measured rooms', GERMAN, MEASURED_ROOMS)],
+  ['plan-measure', measured('measured rooms, dark', DARK, MEASURED_ROOMS)],
+  ['plan-measure', measured('measured width', GERMAN, MEASURED_WIDTH)],
   ['answer-evidence', evidence('answer evidence', GERMAN)],
   ['answer-evidence', evidence('answer evidence, dark', DARK)],
   ['answer-evidence', checked('checked answer', GERMAN)],

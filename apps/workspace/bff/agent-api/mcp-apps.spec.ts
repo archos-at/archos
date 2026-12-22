@@ -48,6 +48,7 @@ import { VIEW_UI_META, declaresMcpApps, runAppTool, uiMetaOf } from './mcp-apps'
 import type { AgentPrincipal } from './principal'
 import { readGateFor } from './read-gate'
 import { recordOperationCalled } from './telemetry'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const session = {
@@ -59,7 +60,7 @@ const session = {
   organizationMembershipId: 'om_1',
   role: 'member' as const,
   permissions: [],
-  featureFlags: null,
+  featureFlags: Object.values(FEATURE_FLAGS),
 }
 const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'client_claude', scopes: [], session }
 const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
@@ -91,6 +92,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  vi.stubEnv('REQUIRE_AUTH', 'true')
   vi.mocked(callOperation).mockReset().mockResolvedValue({ status: 200, ok: true, body: { proposal: proposal('proposed') } })
   vi.mocked(recordOperationCalled).mockReset()
 })
@@ -217,6 +219,14 @@ describe('every view', () => {
   })
 })
 
+describe('a view of something the office has not switched on', () => {
+  it('offers neither the tool nor the buttons that need it', async () => {
+    const names = (await tools({ ...outside, session: { ...session, featureFlags: [] } })).map((tool) => tool.name)
+    for (const name of ['document-measure', 'plan-measure-keep-rooms']) expect(names, name).not.toContain(name)
+    expect(names).toContain('document-revision-compare')
+  })
+})
+
 describe('what a button sends', () => {
   const DOC = '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c'
   const inputOf = (name: string, args: Record<string, unknown>) => operationInputOf(APP_TOOLS.find((tool) => tool.name === name) as AppTool, args)
@@ -242,6 +252,9 @@ describe('what a button sends', () => {
       'answer-evidence-page': { id: DOC, page: 1 },
       'answer-evidence-place': { quotes: [{ documentId: DOC, page: 1, quote: 'mindestens 1,20 m' }] },
       'plan-compare-point': { documentId: DOC, page: 1, shape: 'region', x: 0.1, y: 0.1, w: 0.2, h: 0.2, body: 'Neue Wand', proposed: false },
+      'plan-measure-page': { id: DOC, page: 1 },
+      'plan-measure-keep': { documentId: DOC, page: 1, shape: 'line', x: 0.1, y: 0.2, points: [[0.1, 0.2], [0.3, 0.2]], body: 'Lichte Breite', kind: 'hint', proposed: false },
+      'plan-measure-keep-rooms': { documentId: DOC, page: 1, versionId: PROJECT, rooms: [{ index: 0, at: [0.2, 0.3], body: 'Bad' }] },
       'model-view-shape': { modelId: DOC, part: 1 },
       'model-view-element': { modelId: DOC, op: 'element', globalId: '3vB2YO$MX4xv5uCqZZG05x' },
       'open-points-page': { id: DOC, page: 1 },
