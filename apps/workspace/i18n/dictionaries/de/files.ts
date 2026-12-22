@@ -752,6 +752,7 @@ export const files: typeof en.files = {
     dismissError: 'Fehler ausblenden',
     createFolderError: 'Ordner konnte nicht erstellt werden. Bitte versuchen Sie es erneut.',
     foldersLoadError: 'Ordner konnten nicht geladen werden.',
+    sortError: 'Die Dateien konnten nicht sortiert werden. Die Reihenfolge ist wie vorher.',
     documentsLoadError: 'Dokumente konnten nicht geladen werden.',
     listTruncated: 'Angezeigt werden die neuesten {count} Dokumente. Ältere fehlen in dieser Liste, in Suche, Filtern und beim Abgleich eines Ordner-Uploads.',
     tryAgain: 'Erneut versuchen',

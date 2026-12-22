@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    In a folder with many files, sorting and selecting answer at once. The files
+    stay on screen while they are sorted.
