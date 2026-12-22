@@ -52,6 +52,7 @@ select = [
   "PL",
   "UP",
   "TID251",
+  "A005",
 ]
 
 extend-ignore = [
@@ -89,6 +90,19 @@ extend-ignore = [
 [tool.ruff.lint.per-file-ignores]
 "docs/notebooks/*.ipynb" = ["E501", "E402"]
 "packages/agent/src/agent/common/files_contract.py" = ["PLC2401"]
+"apps/agent-host/src/agent_host/mail/calendar.py" = ["A005"]
+"packages/agent/src/agent/drawings/site.py" = ["A005"]
+"packages/agent/src/agent/knowledge/folder_cards/queue.py" = ["A005"]
+"packages/agent/src/agent/knowledge/law_lookup/trace.py" = ["A005"]
+"packages/agent/src/agent/tokenomics/profile.py" = ["A005"]
+"packages/agent/src/agent/tools/bim/trace.py" = ["A005"]
+"packages/agent/src/agent/tools/execute/trace.py" = ["A005"]
+"packages/knowledge-layer/src/knowledge_layer/estate/glob.py" = ["A005"]
+"packages/knowledge-layer/src/knowledge_layer/vector_store/selectors.py" = ["A005"]
+"packages/ris-adapter/src/ris_adapter/lookup/trace.py" = ["A005"]
+
+[tool.ruff.lint.flake8-builtins]
+strict-checking = true
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
