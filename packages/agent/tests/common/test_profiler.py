@@ -279,24 +279,23 @@ class TestDeferredFlush:
         assert post.call_count == 1
 
     def test_flush_without_wait_returns_the_workers_future(self):
-        from agent.common.profiler import _flush_executor
-
         profiler = AgentProfiler(organization_id="org_1", conversation_id="conv_1", turn_id="turn_1")
         profiler.end_span(profiler.start_span("node", "x"))
         with patch("agent.common.profiler._post_profiler_spans") as post:
             future = profiler.flush(wait=False)
             assert future is not None
             future.result(timeout=5)
-            _flush_executor.submit(lambda: None).result()
         assert post.call_count == 1
         assert profiler.flush(wait=False) is None
 
-    async def test_flush_after_answer_posts_every_ledger_off_the_loop(self):
+    async def test_flush_after_answer_posts_every_ledger_off_the_loop(self, monkeypatch):
         import threading
+        from concurrent.futures import ThreadPoolExecutor
 
         from agent.common.cost_tracking import track_llm_costs
         from agent.common.profiler import flush_after_answer
 
+        monkeypatch.setattr("agent.common.profiler._flush_executor", ThreadPoolExecutor(max_workers=1))
         loop_thread = threading.current_thread().name
         posting_threads: list[str] = []
 
