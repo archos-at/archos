@@ -162,6 +162,15 @@ def test_writing_over_a_formula_is_said_and_can_be_taken_back(open_office):
     assert open_office.workspace.result("rehearse", back)["unchanged"] == 1
 
 
+def test_an_undo_that_names_the_calculated_text_gives_the_formula_back_instead_of_fixing_the_text(open_office):
+    written = applied(open_office, change(setting("T2.01", NUMBER)))["changes"][0]
+    assert written["beforeCalculated"] is True
+    undo = change({"guid": FIRST_DOOR, "property": NUMBER, "value": written["before"], "calculated": True})
+    assert open_office.workspace.result("rehearse", undo)["changes"][0]["beforeCalculated"] is False
+    found = applied(open_office, undo)["changes"][0]
+    assert (found["after"], found["afterStatus"]) == (written["before"], "calculated")
+
+
 def test_a_value_is_either_given_or_left_to_the_default(open_office):
     both = {**setting(), "useDefault": True}
     neither = {"guid": FIRST_DOOR, "property": FIRE}

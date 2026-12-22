@@ -349,6 +349,7 @@
             "before": null,
             "after": "EI2 30-C",
             "beforeStatus": "default",
+            "beforeCalculated": true,
             "afterStatus": "own"
           }
         ],
@@ -427,7 +428,7 @@
         },
         "outdatedZones": []
       },
-      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall or what it is a copyOf. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context; `odd` ones differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated. Each of these keys is left out where it could not be read."
+      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall or what it is a copyOf. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `beforeCalculated` says the same in short, true for `default` and `calculated`; `calculated: true` beside a `value` is taken as `useDefault`, and the value is not written. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context; `odd` ones differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated. Each of these keys is left out where it could not be read."
     },
     "apply": {
       "writes": true,
@@ -449,6 +450,7 @@
             "before": null,
             "after": "EI2 30-C",
             "beforeStatus": "default",
+            "beforeCalculated": true,
             "afterStatus": "own"
           },
           {
@@ -461,6 +463,7 @@
             "before": "EI 30",
             "after": "EI2 30-C",
             "beforeStatus": "calculated",
+            "beforeCalculated": true,
             "afterStatus": "own"
           }
         ],
@@ -492,6 +495,7 @@
             "before": "EI 30",
             "after": "EI2 30-C",
             "beforeStatus": "calculated",
+            "beforeCalculated": true,
             "afterStatus": "own",
             "found": "EI 30"
           }
