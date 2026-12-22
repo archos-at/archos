@@ -58,20 +58,19 @@ with each other and does not stand for a customer's.
 
 ### Layout shift on the local stack
 
-CLS with the processor slowed four times. „Start“ is the state before #2896,
-„#2896“ the state it left, „now“ the state after the fixes named below. „–“ was
-not measured.
+CLS with the processor slowed four times. „Start“ is the state before #2896.
+„Before“ and „now“ are `develop` on 22 December without and with #2911, measured
+one after the other with the same command. „–“ was not measured.
 
-| Page | Desktop: start | #2896 | now | Phone: start | #2896 | now |
+| Page | Desktop: start | before | now | Phone: start | before | now |
 |---|---|---|---|---|---|---|
 | Project mail, no mail yet | 0.255 | 0.223 | 0 | – | 0.147 | 0.001 |
-| Project mail, eight mails | – | 0.005 | 0.004 | – | 0.044 | 0 |
-| Automation, no task yet | 0.078 | 0.041 | 0 | 0.198 | 0.133 | 0.004 |
+| Project mail, eight mails | – | 0.004 | 0.004 | – | 0.044 | 0 |
+| Automation, no task yet | 0.078 | 0.037 | 0 | 0.198 | 0.109 | 0.004 |
 | Automation, three tasks | – | 0 | 0 | – | 0.050 | 0.004 |
-| Personal shelf | 0.055 | 0.002 | 0.001 | 0.182 | 0 | 0 |
-| Office shelf | 0.052 | 0.001 | 0.001 | 0.119 | 0.031 | 0.031 |
-| Project files | 0.037 | 0 | 0 | 0.063 | 0.001 | 0.001 |
-| Project files, empty | – | 0 | 0 | – | 0.028 | 0.028 |
+| Personal shelf | 0.055 | 0.001 | 0.001 | 0.182 | 0 | 0 |
+| Office shelf | 0.052 | 0.003 | 0.001 | 0.119 | 0 | 0 |
+| Project files | 0.037 | 0 | 0 | 0.063 | 0 | 0 |
 | Project settings | 0.036 | 0.017 | 0.017 | 0.066 | 0 | 0 |
 | Project members | 0.032 | 0 | 0 | 0.066 | 0 | 0 |
 | Project chat | 0.009 | 0.022 | 0.022 | 0.024 | 0.019 | 0.019 |
@@ -80,9 +79,8 @@ not measured.
 
 The start was measured with another script, which did not say whether a project
 was empty; the mail and automation rows are matched by their size, and the 0.255
-of mail was recorded without its device. Open points,
-personal chat, projects, inbox and profile are at 0.003 or less. Clicking through
-seven pages on the desktop shifts 0.004 at most.
+of mail was recorded without its device. The other pages are at 0.003 or less.
+Clicking through seven pages on the desktop shifts 0.004 at most.
 
 What moved, and what holds it now:
 
@@ -95,8 +93,9 @@ What moved, and what holds it now:
   middle of the window, and jumped to the top. The placeholder now stays until
   the size is known.
 
-**Not at the target.** LCP is 0.4 to 5.7 s with the slowed processor and did not
-improve. The axe rule `label-content-name-mismatch` (WCAG 2.5.3) fails on 19 of
+**Not at the target.** LCP with the slowed processor did not improve: the
+median page went from 3.7 to 3.8 s on the desktop and from 3.6 to 3.4 s on the
+phone, and the slowest is project files with 5.7 s. The axe rule `label-content-name-mismatch` (WCAG 2.5.3) fails on 19 of
 the 34 cold pages, so `task local:measure` still ends in failure: the project switch, the account
 menu, „Temporär“ and the folder cards carry a label that leaves out some of
 their visible text.
