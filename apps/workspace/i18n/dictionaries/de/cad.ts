@@ -135,6 +135,7 @@ export const cad: typeof en.cad = {
     shown: 'In Archicad hervorgehoben',
     missing: 'Im geöffneten Modell nicht gefunden',
     clear: 'Hervorhebung aufheben',
+    byAnswer: '{elements} hervorgehoben',
   },
   starters: {
     label: 'Fragen zum geöffneten Modell',

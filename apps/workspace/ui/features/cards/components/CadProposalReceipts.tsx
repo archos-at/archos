@@ -35,7 +35,7 @@ function ChangeProposal({
   const askInChat = useHtmlViewAsk()
   const onAsk = askInChat ? (text: string) => void askInChat(text) : undefined
   const eyebrow = (
-    <SectionLabel className="truncate" title={change?.cadProjectName}>
+    <SectionLabel className="[overflow-wrap:anywhere]">
       {t('change.eyebrow')}
       {change?.cadProjectName ? `${CLAUSE_JOIN}${change.cadProjectName}` : ''}
     </SectionLabel>

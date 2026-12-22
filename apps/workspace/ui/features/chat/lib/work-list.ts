@@ -351,8 +351,11 @@ export function recoveredFailures(steps: readonly StoredThinkingStep[]): Readonl
   const madeGood = new Set<string>()
   for (const { id, scope, action } of steps.toReversed()) {
     if (scope === 'deep' || !action) continue
-    const subject = callSubject(action)
-    if (action.status === 'ok' && !action.proposed) madeGood.add(subject)
+    const { failure } = action
+    const programAway = failure === 'not_open' || failure === 'not_answering'
+    const anyQuery = callSubject({ ...action, query: undefined, title: undefined })
+    const subject = programAway ? anyQuery : callSubject(action)
+    if (action.status === 'ok' && !action.proposed) madeGood.add(subject).add(anyQuery)
     else if (action.status === 'error' && !outcomeUnclear(action) && madeGood.has(subject)) recovered.add(id)
   }
   return recovered

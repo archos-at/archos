@@ -45,6 +45,8 @@ Soll ich das als Aufgabe anlegen, damit der Abgleich bei jeder neuen Fassung wie
   },
 ]
 
+const SETTLES_AFTER_MS = 6_000
+
 const CAD_CLIENT = fakeCadClient(SCENES.linked, [CHAT_CHANGE.change])
 const PROPOSALS = transportFor([CHAT_CHANGE])
 
@@ -61,6 +63,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
     }),
     [model]
   )
+  const live = turn === 'streaming' || turn === 'settle'
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const conversation = {
@@ -72,9 +75,15 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
-    useChatStore.setState({ conversations: [conversation], currentConversation: conversation, hasHydrated: true, isStreaming: turn === 'streaming', currentUserMessageId: turn === 'streaming' ? 'cad-q' : null })
+    useChatStore.setState({ projectId, conversations: [conversation], currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
     setReady(true)
-  }, [projectId, fresh, turn])
+    if (turn !== 'settle') return
+    const timer = setTimeout(
+      () => useChatStore.setState({ currentConversation: { ...conversation, messages: CAD_TURNS.shown }, isStreaming: false, currentUserMessageId: null }),
+      SETTLES_AFTER_MS
+    )
+    return () => clearTimeout(timer)
+  }, [projectId, fresh, turn, live])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
 

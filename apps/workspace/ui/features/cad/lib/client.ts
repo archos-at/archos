@@ -5,7 +5,8 @@ import type {
   CadCode,
   CadConnectionView,
   CadErrorCode,
-  CadShowInput,
+  CadShowRequest,
+  CadShownView,
 } from '@/lib/cad/wire'
 
 export interface CadShown {
@@ -21,10 +22,11 @@ export interface CadClient {
   link(projectId: string, projectKey: string): Promise<void>
   unlink(projectId: string, projectKey: string): Promise<void>
   show(projectId: string, input: ShowRequest, signal?: AbortSignal): Promise<CadShown>
+  shown(projectId: string, answerId: string, signal?: AbortSignal): Promise<CadShownView>
   change(projectId: string, changeId: string, signal?: AbortSignal): Promise<CadChangeView>
 }
 
-export type ShowRequest = CadShowInput & { projectKey?: string }
+export type ShowRequest = CadShowRequest
 
 export type CadProblem =
   CadErrorCode | 'no_model' | 'several_models' | 'offline' | 'denied' | 'gone' | 'network'
@@ -118,6 +120,8 @@ export const HTTP_CAD_CLIENT: CadClient = {
     })
     return { shown: countOf(answer.shown), notFound: countOf(answer.notFound) }
   },
+  shown: (projectId, answerId, signal) =>
+    json(`${ofProject(projectId)}/read`, { method: 'POST', body: { view: 'shown', answerId }, signal }),
   change: (projectId, changeId, signal) =>
     json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}`, { signal }),
 }

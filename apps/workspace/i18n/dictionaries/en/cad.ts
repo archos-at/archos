@@ -125,6 +125,7 @@ export const cad = {
     shown: 'Highlighted in Archicad',
     missing: 'Not found in the open model',
     clear: 'Clear highlight',
+    byAnswer: '{elements} highlighted',
   },
   starters: {
     label: 'Questions about the open model',

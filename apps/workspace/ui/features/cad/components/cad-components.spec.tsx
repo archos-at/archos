@@ -14,6 +14,7 @@ import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { ChangeBody } from './change-body'
 import { CadDoorway } from './doorway'
 import { ModelStarters } from './model-starters'
+import { ShownByAnswer } from './shown-by-answer'
 
 const rows = (count: number): CadChangeRow[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -249,5 +250,33 @@ describe('the doorway', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Wohnbau Lindengasse/ }))
     await waitFor(() => expect(onProject).toHaveBeenCalledWith('p7'))
     expect(link).toHaveBeenCalledWith('p7', 'k')
+  })
+})
+
+describe('the elements an answer highlighted', () => {
+  it('ends the highlight, and shows the same elements again', async () => {
+    const show = vi.fn(() => Promise.resolve({ shown: 57, notFound: 0 }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Aufheben' }))
+    expect(show).toHaveBeenLastCalledWith('p1', { mode: 'clear', zoom: false, groups: [] })
+    fireEvent.click(await screen.findByRole('button', { name: 'In Archicad zeigen' }))
+    expect(show).toHaveBeenLastCalledWith('p1', { mode: 'highlight', zoom: true, groups: [], again: 'a1' })
+    expect(await screen.findByText('57 Elemente hervorgehoben')).toBeTruthy()
+  })
+
+  it('goes back to what the model shows when Archicad does not answer', async () => {
+    const show = vi.fn(() => Promise.reject(new ApiRequestError('x', 503, 'timeout', {})))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false }) }))
+    fireEvent.click(await screen.findByRole('button', { name: 'In Archicad zeigen' }))
+    expect(await screen.findByText(/nicht rechtzeitig geantwortet/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'In Archicad zeigen' })).toBeTruthy()
+  })
+
+  it('is not there for an answer that showed nothing', async () => {
+    const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
+    await waitFor(() => expect(shown).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
   })
 })

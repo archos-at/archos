@@ -238,6 +238,7 @@ const refuse = (reason: string): Promise<never> =>
 
 export function fakeCadClient(scene: CadScene, changes: readonly CadChangeView[] = []): CadClient {
   let linked = scene.connection
+  let showing = true
   return {
     live: false,
     connection: () =>
@@ -260,10 +261,12 @@ export function fakeCadClient(scene: CadScene, changes: readonly CadChangeView[]
       linked = connection({ models: [unlinked] })
       return soon(undefined)
     },
-    show: () =>
-      scene.show === 'failed'
-        ? refuse('unavailable')
-        : soon({ shown: scene.show === 'missing' ? 0 : 1, notFound: 0 }, 250),
+    shown: () => soon({ elements: 57, showing }),
+    show: (_project, { mode }) => {
+      if (scene.show === 'failed') return refuse('unavailable')
+      showing = mode !== 'clear'
+      return soon({ shown: scene.show === 'missing' ? 0 : 1, notFound: 0 }, 250)
+    },
     change: (_project, id) => {
       const found = changes.find((entry) => entry.id === id)
       return found ? soon(found) : refuse('gone')

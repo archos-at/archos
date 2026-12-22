@@ -18,6 +18,7 @@ import { AgentAuthoredMarkdown } from '@/shared/components/MarkdownRenderer/agen
 import { AnswerDataProvider } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
 import { LookupFoundNothingNote } from './agent-response/answer-notes'
+import { AnswerInModel } from './agent-response/answer-in-model'
 import { AnswerFooter } from './agent-response/answer-footer'
 import { StreamingCaret } from './agent-response/answer-role'
 import { proseClass } from './agent-response/answer-prose'
@@ -255,6 +256,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   {/* What arrives below the prose: never before it, since an answer
               that opens with three diagrams has pushed itself below the fold. */}
                   {controller.lateBlocks}
+                  {!props.readOnly && <AnswerInModel answerId={controller.messageId} live={controller.live} />}
                 </div>
 
                 {/* Provenance footer — ONE tinted zone under the body's hairline that

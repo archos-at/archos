@@ -1,0 +1,40 @@
+import type { Translator } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import type { ChatMessage } from '../types'
+import type { StoredAction } from '@/lib/conversations/message-provenance'
+
+const READ = 'cad-read'
+const SHOW = 'cad-show'
+const SELECTION = 'selected'
+const CLEARED = 'clear'
+
+const KNOWN_TYPES = new Set(Object.keys(chatCopy.messages.en.thinking.work.openModel.types))
+
+export const isOpenModelCall = (action: Pick<StoredAction, 'verb' | 'target'>): boolean =>
+  action.verb === 'workspace' && (action.target?.startsWith('cad-') ?? false)
+
+/** What a step in the open model reads or paints, where the call named it. */
+export function openModelWords(t: Translator, action: StoredAction, form: 'doing' | 'done'): string | null {
+  if (!isOpenModelCall(action)) return null
+  const words = (key: string, values?: Record<string, string>) => t(`thinking.work.openModel.${key}.${form}`, values)
+  if (action.target === SHOW) return action.query === CLEARED ? words('clears') : null
+  if (action.target !== READ) return null
+  if (action.title) return words('looksUp', { property: action.title })
+  if (action.query === SELECTION) return words('readsSelection')
+  const types = action.query?.split(', ') ?? []
+  if (types.length === 0 || !types.every((type) => KNOWN_TYPES.has(type))) return null
+  return words('reads', { what: types.map((type) => t(`thinking.work.openModel.types.${type}`)).join(', ') })
+}
+
+const isQuestion = (message: ChatMessage): boolean => message.messageType === 'user' || message.role === 'user'
+
+/** Whether the turn this answer ends painted something in the open model. */
+export function answerShowedModel(messages: readonly ChatMessage[], answerId: string): boolean {
+  const at = messages.findLastIndex((message) => message.id === answerId)
+  const question = messages.slice(0, Math.max(at, 0)).findLast(isQuestion)
+  return (
+    question?.thinkingSteps?.some(
+      ({ action }) => action?.target === SHOW && action.status === 'ok' && action.query !== CLEARED
+    ) ?? false
+  )
+}

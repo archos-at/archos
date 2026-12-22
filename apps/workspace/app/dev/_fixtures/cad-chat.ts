@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@/features/chat/types'
+import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { change, PROJECT_ID } from './cad'
 import { proposalIdOf, type DecidedChange } from './cad-proposals'
 
@@ -17,7 +18,43 @@ const CHECKED = `Ich habe **1.284 Elemente** im geöffneten Modell geprüft. **Z
 
 Die 11 Elemente sind in Archicad hervorgehoben. Das ist eine Orientierung und kein Nachweis.`
 
-const ask = (content: string): ChatMessage => ({
+const step = (id: string, action: StoredAction): StoredThinkingStep => ({
+  id,
+  userMessageId: 'cad-q',
+  timestamp: '2026-12-22T09:12:04+01:00',
+  kind: 'action',
+  round: 1,
+  isComplete: true,
+  action,
+})
+
+const TODOS: StoredThinkingStep = {
+  id: 'todos',
+  userMessageId: 'cad-q',
+  timestamp: '2026-12-22T09:12:02+01:00',
+  kind: 'todos',
+  isComplete: true,
+  todos: [
+    { text: 'Wände im Erdgeschoss und ihre Brandschutzangaben lesen', status: 'completed' },
+    { text: 'Wände ohne Angabe im Modell hervorheben', status: 'completed' },
+  ],
+}
+
+const SHOWN_STEPS: StoredThinkingStep[] = [
+  TODOS,
+  step('s1', { verb: 'workspace', status: 'ok', target: 'cad-read', title: 'Brandschutz' }),
+  step('s2', { verb: 'workspace', status: 'error', target: 'cad-read', query: 'Wall', failure: 'not_answering' }),
+  step('s3', { verb: 'workspace', status: 'ok', target: 'cad-read', query: 'Wall', counts: { items: 58 } }),
+  step('s4', { verb: 'workspace', status: 'ok', target: 'cad-show', counts: { items: 57 } }),
+]
+
+const AWAY_STEPS: StoredThinkingStep[] = [
+  step('s1', { verb: 'workspace', status: 'error', target: 'cad-read', query: 'Wall', failure: 'not_answering' }),
+  step('s2', { verb: 'workspace', status: 'error', target: 'cad-read', failure: 'not_open' }),
+]
+
+const ask = (content: string, thinkingSteps?: StoredThinkingStep[]): ChatMessage => ({
+  ...(thinkingSteps ? { thinkingSteps } : {}),
   id: 'cad-q',
   role: 'user',
   messageType: 'user',
@@ -35,6 +72,21 @@ const answer = (over: Partial<ChatMessage>): ChatMessage => ({
 })
 
 export const CAD_TURNS: Record<string, ChatMessage[]> = {
+  shown: [
+    ask('Welche Wände im Erdgeschoss haben keine Brandschutzangabe? Zeig sie mir im Modell.', SHOWN_STEPS),
+    answer({
+      content:
+        'Im Erdgeschoss haben **57 Wände keine eingetragene Brandschutz-Minutenangabe**. Ich habe sie im Archicad-Modell hervorgehoben. Eine Wand hat einen Eintrag: AW_trag017 mit 90 Minuten.',
+    }),
+  ],
+  settle: [
+    ask('Welche Wände im Erdgeschoss haben keine Brandschutzangabe? Zeig sie mir im Modell.', SHOWN_STEPS),
+    answer({ content: 'Im Erdgeschoss haben **57 Wände keine eingetragene', isStreaming: true }),
+  ],
+  away: [
+    ask('Welche Wände im Erdgeschoss haben keine Brandschutzangabe?', AWAY_STEPS),
+    answer({ content: 'Ich konnte das Modell gerade nicht lesen: Archicad hat nicht geantwortet.' }),
+  ],
   check: [
     ask('Prüfe das geöffnete Modell gegen die Bauvorschriften.'),
     answer({
