@@ -10,5 +10,8 @@ fixes:
     Text you type while a chat is still opening is kept from the first letter,
     and so is the next question you write while the last one is being sent.
   - >
+    When the chat you typed for does not open, your text stays in view: you can
+    copy it, and it goes in once you open that chat.
+  - >
     A new chat stays under „Letzte Chats“ when you open another one right after
     asking.
