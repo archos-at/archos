@@ -45,6 +45,22 @@ describe('ProjectSectionFrame', () => {
     expect(slot()).toContain('empty:hidden')
   })
 
+  test('on a phone a section’s action stands on the title’s line, so its arrival pushes nothing down', () => {
+    pathname = '/app/projects/p1/automation'
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+    )
+    render(
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
+        <ProjectSectionActions>
+          <button type="button">New task</button>
+        </ProjectSectionActions>
+      </ProjectSectionFrame>,
+    )
+    vi.mocked(window.matchMedia).mockRestore()
+    expect(screen.getByRole('button', { name: 'New task' }).closest('header')).toHaveClass('flex-row')
+  })
+
   test('renders children only on the chat route — no page heading', () => {
     pathname = '/app/projects/p1/chat'
     render(
