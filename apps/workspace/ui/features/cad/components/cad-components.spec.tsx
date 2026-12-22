@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { ApiRequestError } from '@/adapters/api/api-error'
-import { useChatStore } from '@/features/chat/store'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
@@ -13,7 +12,6 @@ import { useShownStore } from '../hooks/shown-element'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { ChangeBody } from './change-body'
 import { CadDoorway } from './doorway'
-import { ModelStarters } from './model-starters'
 import { ShownByAnswer } from './shown-by-answer'
 
 const rows = (count: number): CadChangeRow[] =>
@@ -187,20 +185,6 @@ describe('a change', () => {
     unmount()
     draw(<ChangeBody change={refused('unknown')} />)
     expect(screen.queryByText('Am Modell wurde nichts geändert.')).toBeNull()
-  })
-})
-
-describe('the first questions about an open model', () => {
-  const asked = () => screen.getAllByRole('button').map((button) => button.textContent)
-
-  it('offers the selection only when something is selected, and puts the whole question into the field', () => {
-    const { unmount } = draw(<ModelStarters model={{ name: 'Lindengasse', selected: 0 }} />)
-    expect(asked()).toEqual(['Modell prüfen', 'Fehlende Angaben', 'Überblick'])
-    fireEvent.click(screen.getByRole('button', { name: 'Modell prüfen' }))
-    expect(useChatStore.getState().consumeComposerPrefill()?.text).toContain('„Lindengasse“')
-    unmount()
-    draw(<ModelStarters model={{ name: 'Lindengasse', selected: 4 }} />)
-    expect(asked()).toEqual(['Auswahl prüfen', 'Modell prüfen', 'Fehlende Angaben'])
   })
 })
 

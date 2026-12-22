@@ -4,7 +4,7 @@ import { bestEffort } from '@/lib/best-effort'
 import { openModelsForTurn } from '@/lib/cad/connection-service'
 import { getProjectStanding } from '@/lib/projects/project-standing'
 import { getProjectStarters } from '@/lib/projects/project-starters'
-import { ModelStarters } from '@/features/cad'
+import { ModelStarters } from '@/features/cards/components/ModelStarters'
 import { ProjectStarters } from '@/features/cards/components/ProjectStarters'
 import { ProjectStanding } from '@/features/projects/components/project-standing'
 
