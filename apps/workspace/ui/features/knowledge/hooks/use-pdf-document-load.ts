@@ -59,8 +59,13 @@ export function usePdfDocumentLoad({
     )
     task
       .then((loading) => loading.promise)
-      .then((loaded) => {
+      .then(async (loaded) => {
+        const first = await loaded.getPage(1).then((opened) => opened.getViewport({ scale: 1 }), () => null)
         if (cancelled) return
+        if (first) {
+          setDefaultAspect(first.height / first.width)
+          setFirstPageWidth(first.width)
+        }
         setDoc(loaded)
         setLoadState('ready')
       })
@@ -81,23 +86,6 @@ export function usePdfDocumentLoad({
   useEffect(() => {
     if (loadState === 'failed') onLoadError?.()
   }, [loadState, onLoadError])
-
-  useEffect(() => {
-    if (!doc) return
-    let cancelled = false
-    doc
-      .getPage(1)
-      .then((first) => {
-        if (cancelled) return
-        const base = first.getViewport({ scale: 1 })
-        setDefaultAspect(base.height / base.width)
-        setFirstPageWidth(base.width)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [doc])
 
   useEffect(() => {
     foundRef.current = false

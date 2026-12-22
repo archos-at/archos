@@ -149,6 +149,6 @@ tasks:
       - bash scripts/local-stack/local-stack.sh explore {{.CLI_ARGS}}
 
   local:measure:
-    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, against a budget (`-- /app/inbox` for one page); needs the production UI, captures land in the stack directory'
+    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, and the shift while clicking through them, against a budget (`-- /app/inbox` for one page); needs the production UI and the flags in LOCAL_STACK_MEASURE_FLAGS, and says how to start with them; captures land in the stack directory'
     cmds:
       - bash scripts/local-stack/local-stack.sh measure {{.CLI_ARGS}}
