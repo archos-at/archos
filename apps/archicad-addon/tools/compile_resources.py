@@ -67,7 +67,9 @@ def convert(preprocessed: Path, devkit: Path, version: int, out: Path) -> None:
 
 
 def compile_script(script: Path, devkit: Path, out: Path) -> None:
-    subprocess.run(["rc", "/nologo", "/i", devkit / "Inc", "/i", out, "/fo", out / "addon.res", script], check=True)
+    folders = [devkit / "Inc", devkit / "Modules" / "DGLib", out]
+    included = [part for folder in folders for part in ("/i", folder)]
+    subprocess.run(["rc", "/nologo", *included, "/fo", out / "addon.res", script], check=True)
 
 
 def collect_for_bundle(out: Path) -> None:

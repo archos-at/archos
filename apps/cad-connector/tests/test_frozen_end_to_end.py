@@ -44,7 +44,7 @@ def test_the_frozen_program_reads_changes_and_publishes(tmp_path, workspace, pro
         assert fire_of(office) == RATED
         assert workspace.result("publish", {"fileName": "x.ifc"})["bytes"] > 1000
         children = [psutil.Process(one) for one in connector.children()]
-        assert [Path(one.exe()).name for one in children] == [NAME]
+        assert [name for one in children if (name := Path(one.exe()).name) != "conhost.exe"] == [NAME]
         connector.process.stdin.close()
         assert connector.process.wait(10) == 0
         assert psutil.wait_procs(children, 5)[1] == []

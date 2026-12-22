@@ -40,6 +40,8 @@ package = [
 
 [tool.uv]
 default-groups = ["dev"]
+exclude-newer = "7 days"
+exclude-newer-package = { tapir-archicad-mcp = "2026-12-22T00:00:00Z", multiconn-archicad = "2026-12-22T00:00:00Z" }
 
 [tool.uv.sources]
 cad-simulator = { path = "simulator", editable = true }

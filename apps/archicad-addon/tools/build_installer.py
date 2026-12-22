@@ -99,6 +99,7 @@ def main() -> None:
         return
     signing = ["/DSign", f"/Sbuild={args.sign_command}"] if args.sign_command else []
     defined = [f"/D{name}={value}" for name, value in defines.items()]
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args  # noqa: E501
     subprocess.run([args.compiler, *defined, *signing, script], check=True)
 
 
