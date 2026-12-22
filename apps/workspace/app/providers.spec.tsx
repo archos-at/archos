@@ -34,6 +34,7 @@ const authState = {
 }
 
 vi.mock('@/adapters/auth', () => ({
+  SessionStanding: ({ children }: { children: ReactNode }) => <>{children}</>,
   useAuth: () => ({
     ...authState,
     signIn: vi.fn(async () => {}),

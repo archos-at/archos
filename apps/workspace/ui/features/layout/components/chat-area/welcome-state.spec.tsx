@@ -5,7 +5,11 @@ import { markConversationMinted, resetConversationsOnServer } from '@/features/c
 import { resetTemporarySettling, setConversationTemporary } from '@/features/chat/lib/temporary-conversation'
 import { WelcomeState } from './chat-area-states'
 
-const auth = { user: { name: 'Anna Berger' } as { name: string } | null, isLoading: false }
+const auth = {
+  user: { name: 'Anna Berger' } as { name: string } | null,
+  isLoading: false,
+  absence: null as null | 'signed-out' | 'without-organization',
+}
 vi.mock('@/adapters/auth', () => ({ useAuth: () => auth }))
 
 describe('WelcomeState', () => {
@@ -38,11 +42,18 @@ describe('WelcomeState', () => {
     expect(screen.getByTestId('new-chat-greeting')).toHaveTextContent(/Anna/)
   })
 
-  test('once the sign-in has settled without a person, it asks to sign in', () => {
-    auth.user = null
-    auth.isLoading = false
+  test('somebody signed out reads that, with the way back in, and nothing about their organization', () => {
+    Object.assign(auth, { user: null, absence: 'signed-out' })
     render(<WelcomeState isAuthenticated={false} />)
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading')).toHaveTextContent('You are signed out')
+    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('target', '_blank')
+    expect(screen.queryByText(/organization/i)).not.toBeInTheDocument()
+  })
+
+  test('only somebody without a verified organization reads about it', () => {
+    Object.assign(auth, { user: null, absence: 'without-organization' })
+    render(<WelcomeState isAuthenticated={false} />)
+    expect(screen.getByRole('heading')).toHaveTextContent(/organization/i)
   })
 
   test('a temporary chat swaps the greeting for its title and what it means, in the same place', () => {
@@ -68,6 +79,7 @@ describe('WelcomeState', () => {
 afterEach(() => {
   auth.user = { name: 'Anna Berger' }
   auth.isLoading = false
+  auth.absence = null
   act(() => {
     resetConversationsOnServer()
     resetTemporarySettling()

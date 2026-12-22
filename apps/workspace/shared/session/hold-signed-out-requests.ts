@@ -1,4 +1,5 @@
 import { actBehindARequest, watchActs } from './person-acts'
+import { failWhenServerIsAway } from './server-is-away'
 import { mayAskToSignIn, waitForSignIn } from './sign-in-wait'
 import { SIGNED_OUT_HEADER } from './signed-out-answer'
 import { pageHoldsTypedText, watchTypedText } from './typed-text'
@@ -30,7 +31,7 @@ const personIsActing = (): boolean => navigator.userActivation?.isActive ?? fals
 
 function holding(send: Fetch): Fetch {
   return async function fetchOnceSignedIn(input, init) {
-    if (opensAPage(input, init)) return send(input, init)
+    if (opensAPage(input, init)) return failWhenServerIsAway(await send(input, init))
     const actedAt = actBehindARequest()
     const acting = personIsActing()
     for (;;) {
