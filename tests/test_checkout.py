@@ -31,7 +31,7 @@ def checkout(tmp_path: Path) -> Path:
     shutil.copy(ROOT / "scripts" / "checkout.sh", root / "scripts")
     (root / "apps" / "workspace" / "scripts").mkdir(parents=True)
     shutil.copy(ROOT / "apps" / "workspace" / "scripts" / "check-install.mjs", root / "apps" / "workspace" / "scripts")
-    shutil.copytree(ROOT / "scripts" / "git-hooks", root / "scripts" / "git-hooks")
+    shutil.copytree(ROOT / "scripts/checkout/git-hooks", root / "scripts/checkout/git-hooks")
     (root / "package.json").write_text("{}")
     (root / ".gitignore").write_text(".venv\nnode_modules\n")
     run(root, "git", "init", "-q")

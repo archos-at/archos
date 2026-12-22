@@ -1,6 +1,6 @@
 # What counts as using each feature, for PostHog's feature-usage views (deploy/posthog/README.md, "Features").
 # Held to the event unions, the catalogue and APP_ROUTE_URLS by tests/test_feature_map.py;
-# scripts/generate_feature_views.py writes the views from it.
+# scripts/generate/feature_views.py writes the views from it.
 
 areas:
   Projects: Projekte

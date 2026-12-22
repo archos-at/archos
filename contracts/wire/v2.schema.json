@@ -5060,6 +5060,6 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Generated from packages/agent/src/agent/common/wire_v2.py by scripts/generate_wire_schema.py. Do not edit by hand; packages/agent/tests/common/test_wire_v2.py fails when it is stale.",
+  "description": "Generated from packages/agent/src/agent/common/wire_v2.py by scripts/generate/wire_schema.py. Do not edit by hand; packages/agent/tests/common/test_wire_v2.py fails when it is stale.",
   "title": "Chat wire v2"
 }

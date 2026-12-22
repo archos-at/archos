@@ -19,7 +19,7 @@ def _load(name: str, relative: str):
     return module
 
 
-pull = _load("scripts.prompts_pull", "scripts/prompts_pull.py")
+pull = _load("prompts_pull", "scripts/langfuse-sync/prompts_pull.py")
 
 BUNDLED = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
 
@@ -118,10 +118,10 @@ class TestMain:
 
 class TestThePullOnlyReads:
     def test_there_is_one_push_path(self):
-        assert _scripts_calling("create_prompt(", "update_prompt(") == {"scripts/prompts_push.py"}
+        assert _scripts_calling("create_prompt(", "update_prompt(") == {"scripts/langfuse-sync/prompts_push.py"}
 
     def test_there_is_one_read_of_a_version(self):
-        assert _scripts_calling("get_prompt(") == {"scripts/prompts_pull.py"}
+        assert _scripts_calling("get_prompt(") == {"scripts/langfuse-sync/prompts_pull.py"}
 
 
 def _scripts_calling(*needles: str) -> set[str]:

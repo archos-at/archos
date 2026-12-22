@@ -1,4 +1,4 @@
-# The release notes' sections and template, read by scripts/release_notes.py.
+# The release notes' sections and template, read by scripts/release_notes/cli.py.
 #
 # Release notes in this repo are written for CUSTOMERS, not for the commit log.
 # Three tiers read them (ADR-0156):
@@ -22,7 +22,7 @@
 # list belongs in support docs, not in product news.
 #
 # Which sections reach no reader is decided by INTERNAL_SECTIONS in
-# scripts/release_notes_rules.py; the three at the bottom are those.
+# scripts/release_notes/rules.py; the three at the bottom are those.
 sections:
   - [features, New features]
   - [improvements, Improvements]

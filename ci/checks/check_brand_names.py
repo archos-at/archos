@@ -44,7 +44,7 @@ EXCLUDED = re.compile(
             r"^packages/brand/identity\.json$|^apps/[^/]+/(.*/)?identity\.json$|^packages/agent/src/agent/common/identity\.json$",
             r"^deploy/postgres/rename-legacy-names\.sh$|^deploy/pulumi/src/data/postgres-rename\.ts$",
             r"^deploy/pulumi/index-postgres-rename\.spec\.ts$|^tests/test_postgres_rename_legacy_names\.py$",
-            r"^scripts/rls-test-db\.sh$",
+            r"^scripts/rls-test-db(\.sh$|/)",
             r"^apps/workspace/bff/turns/headless-mode\.ts$",
             r"^apps/website/redirects\.mjs$",
             r"document-design/default/build/print\.css$",  # fonts as base64 data: URLs, which spell anything

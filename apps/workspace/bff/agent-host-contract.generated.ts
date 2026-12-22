@@ -1,4 +1,4 @@
-// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate_agent_host_contract.py`
+// AUTO-GENERATED from the Python sources named below — do not edit; run `uv run python scripts/generate/agent_host_contract.py`
 
 /** The seconds a chat turn runs before the socket ends it, where the deploy sets no `CHAT_TURN_DEADLINE_SECONDS`: `TURN_DEADLINE_SECONDS` in `apps/agent-host/src/agent_host/chat_turn.py`. */
 export const CHAT_TURN_DEADLINE_SECONDS = 2700.0 as const
