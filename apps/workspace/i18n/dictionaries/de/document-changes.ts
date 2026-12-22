@@ -14,7 +14,6 @@ export const documentChanges: typeof en.documentChanges = {
     reading: 'wird gelesen, dann verglichen …',
     pending: 'wird verglichen …',
     notCompared: 'nicht verglichen',
-    notYet: 'noch nicht verglichen',
     failed: 'Vergleich fehlgeschlagen',
     newer: '{name} ist neuer',
     newerPlain: 'neuere Fassung vorhanden',

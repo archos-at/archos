@@ -526,12 +526,6 @@ describe('what the plan says while a new Fassung is read and compared', () => {
     await waitFor(async () => expect(await chip()).toHaveTextContent('not compared'))
   })
 
-  it('says that nothing was compared yet while the question is open', async () => {
-    serve({ question: QUESTION, changes: changesResponse([], [], { status: 'none' }) })
-    render(view())
-    await waitFor(async () => expect(await chip()).toHaveTextContent('not compared yet'))
-  })
-
   it('says that nothing changed, and never when a page is missing from the comparison', async () => {
     serve({ changes: changesResponse([comparisonRow(1, { declared: SAME_INDEX })], []) })
     const whole = render(view())

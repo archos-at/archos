@@ -12,7 +12,6 @@ export const documentChanges = {
     reading: 'being read, then compared …',
     pending: 'comparing …',
     notCompared: 'not compared',
-    notYet: 'not compared yet',
     failed: 'comparison failed',
     newer: '{name} is newer',
     newerPlain: 'newer revision available',

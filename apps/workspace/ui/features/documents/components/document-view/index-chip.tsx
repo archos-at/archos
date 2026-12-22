@@ -28,13 +28,11 @@ export function IndexChip({
   file,
   review,
   changes,
-  asking = false,
   onOpenDocument,
 }: {
   file: Pick<FileItem, 'id' | 'revisionFacts' | 'revision'>
   review: Pick<DocumentReview, 'revisions' | 'revisionChanges'>
   changes: Pick<PlanChanges, 'pages' | 'summary' | 'newest' | 'open' | 'openList' | 'close'>
-  asking?: boolean
   onOpenDocument?: (documentId: string) => void
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
@@ -93,7 +91,7 @@ export function IndexChip({
 
   const { summary } = changes
   if (summary.state === 'none' && lead.length === 0 && !shownIndex) return null
-  const tail = comparedWords(summary, compared.older) ?? (asking ? t('chip.notYet') : null)
+  const tail = comparedWords(summary, compared.older)
   return (
     <ChipFace
       lead={lead}
