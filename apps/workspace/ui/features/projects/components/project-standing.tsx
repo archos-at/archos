@@ -19,7 +19,7 @@ import {
 
 const COLUMNS = 'grid w-full grid-cols-1 gap-x-10 gap-y-5 @2xl/chat:grid-cols-2'
 const ROW =
-  'hover:bg-hover focus-visible:ring-ring/60 -mx-2 flex h-11 min-w-0 flex-col justify-center rounded-control px-2 transition-colors duration-quick ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2'
+  'hover:bg-hover focus-visible:ring-ring/60 -mx-2 flex h-11 min-w-0 flex-col justify-center rounded-control px-2 transition-colors duration-quick ease-out motion-reduce:transition-none focus-visible:ring-2'
 
 function Column({
   title,
@@ -38,7 +38,7 @@ function Column({
         <h2 className="text-foreground text-[13px] font-medium">{title}</h2>
         <Link
           href={href}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 -mr-2 inline-flex min-h-8 items-center gap-1 rounded-control px-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-11"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/60 -mr-2 inline-flex min-h-8 items-center gap-1 rounded-control px-2 text-[13px] focus-visible:ring-2 pointer-coarse:min-h-11"
         >
           {all}
           <ArrowRight className="size-3.5" aria-hidden />
