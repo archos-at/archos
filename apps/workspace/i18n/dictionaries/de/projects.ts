@@ -487,7 +487,7 @@ export const projects: typeof en.projects = {
       full: 'Das bestehende Projekt-Briefing konnte nicht geladen werden. Ihre Eingaben ersetzen es beim Speichern.',
     },
     eyebrowEdit: 'Projekt-Briefing bearbeiten',
-    eyebrowCreate: 'Projekteinrichtung',
+    eyebrowCreate: 'Projekt-Briefing',
     titleFallback: 'Erzählen Sie {productName} von diesem Projekt',
     subtitle:
       'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',

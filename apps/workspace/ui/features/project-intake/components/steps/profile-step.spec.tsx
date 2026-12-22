@@ -560,7 +560,7 @@ describe('ProfileStep', () => {
     it('keeps the finish while reading with something found, and says more is coming', () => {
       setup(INTAKE_READING)
       expect(screen.getByTestId('profile-finish')).toBeInTheDocument()
-      expect(screen.getByTestId('profile-findings')).toHaveTextContent(`${PRODUCT_NAME} is still reading. More values will be added.`)
+      expect(screen.getByTestId('profile-findings')).toHaveTextContent(`${PRODUCT_NAME} is still evaluating. More values will be added.`)
     })
   })
 })

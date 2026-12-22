@@ -478,7 +478,7 @@ export const projects = {
       full: 'The existing project brief could not be loaded. Anything you enter here will replace it when you save.',
     },
     eyebrowEdit: 'Edit project brief',
-    eyebrowCreate: 'Project setup',
+    eyebrowCreate: 'Project brief',
     titleFallback: 'Tell {productName} about this project',
     subtitle:
       'About 2 minutes. {productName} uses this brief to work on your building and to show which OIB guidelines apply.',

@@ -61,6 +61,9 @@ vi.mock('@/lib/workos/client', () => ({
   }),
 }))
 
+const rolePermissions = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/authz/org-role-permissions', () => ({ rolePermissions }))
+
 import { ForbiddenError } from '@/lib/api/errors'
 import { PROJECT_PERMISSION_SPECS } from '@/lib/authz/catalog'
 import { listProjectMembers, setProjectMemberRole, removeProjectRoleAssignment } from './members-service'
@@ -108,6 +111,7 @@ const editor = (id: string, membershipId: string): Assignment => ({
 
 beforeEach(() => {
   listRoleAssignmentsForResource.mockReset()
+  rolePermissions.mockReset().mockResolvedValue(new Set())
   removeRoleAssignment.mockClear()
   assignRole.mockClear()
   writes.length = 0
@@ -430,6 +434,25 @@ describe('listProjectMembers — the removal a row offers', () => {
     })
     const { members } = await listProjectMembers(session, 'p1')
     expect(members).toEqual([expect.objectContaining({ organizationMembershipId: 'om_x', role: 'project-editor', roleAssignmentId: 'ra_x' })])
+  })
+
+  it('says who opens every project through their office role, project role or not', async () => {
+    rolePermissions.mockImplementation(async (_organization: string, roles: string[]) =>
+      new Set(roles.includes('admin') ? ['org:projects:administer'] : ['org:projects:create'])
+    )
+    stubRoster([], {})
+    const page = <T>(items: T[]) => ({ autoPagination: () => Promise.resolve(items) })
+    listOrganizationMemberships.mockResolvedValue(
+      page([
+        { id: 'om_a', userId: 'u_a', role: { slug: 'admin' } },
+        { id: 'om_m', userId: 'u_m', role: { slug: 'member' } },
+      ])
+    )
+    const { members } = await listProjectMembers(session, 'p1', { scope: 'organization' })
+    expect(members.map(({ userId, role, officeAccess }) => [userId, role, officeAccess])).toEqual([
+      ['u_a', null, true],
+      ['u_m', null, false],
+    ])
   })
 
   it('offers nothing for a role only a directory group carries', async () => {

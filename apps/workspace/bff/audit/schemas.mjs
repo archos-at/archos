@@ -120,6 +120,10 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'model_config_version' }],
     metadata: { ...MODEL_GROUP_METADATA, reset: 'boolean', rollback: 'boolean' },
   },
+  'org.invitation.sent': {
+    targets: [{ type: 'organization' }],
+    metadata: { invitationId: 'string', role: 'string' },
+  },
   'org.role.created': {
     targets: [{ type: 'organization' }],
     metadata: { role: 'string', permissions: 'string' },
