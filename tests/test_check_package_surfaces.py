@@ -17,7 +17,7 @@ INIT = '_LAZY: dict[str, str] = {"RankedSearch": ".ranked_search"}\n'
 @pytest.fixture(scope="module")
 def checker():
     spec = importlib.util.spec_from_file_location(
-        "check_package_surfaces", ROOT / "scripts" / "check_package_surfaces.py"
+        "check_package_surfaces", ROOT / "ci" / "checks" / "check_package_surfaces.py"
     )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -147,7 +147,7 @@ def test_code_inside_the_package_imports_its_siblings(checker, repo):
 
 def test_the_real_tree_names_no_submodule_from_outside():
     done = subprocess.run(
-        [sys.executable, "scripts/check_package_surfaces.py"], cwd=ROOT, capture_output=True, text=True, check=False
+        [sys.executable, "ci/checks/check_package_surfaces.py"], cwd=ROOT, capture_output=True, text=True, check=False
     )
 
     assert done.returncode == 0, done.stderr

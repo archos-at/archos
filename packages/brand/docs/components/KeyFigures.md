@@ -8,5 +8,5 @@ Zwei bis vier Kennzahlen in einer Reihe: der Wert groß, die Einheit kleiner, da
 - Desktop eine Spalte je Wert, unter 768px zwei Spalten.
 - `value` ist Text, so wie er gelesen wird („3,5“, „1.284“), und enthält eine Ziffer. Gleiche Quellen teilen sich eine Nummer.
 - Jede Zahl hat eine Quelle (Belegpflicht). Ohne Quelle gehört die Zahl nicht in diese Reihe.
-- Keine Bewegung: Zahlen zählen nicht hoch (`docs/ux/motion.md`, „Numbers counting up“).
+- Keine Bewegung: Zahlen zählen nicht hoch.
 - Fußnotenzeichen sind Links zur Quelle mit Namen „Quelle 1“; die Liste der Quellen ist ein `<ol>` mit Namen „Quelle“.

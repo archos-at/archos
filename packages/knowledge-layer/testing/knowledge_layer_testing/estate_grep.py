@@ -17,8 +17,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
 
-REPO_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "scripts" / "turn_census").is_dir())
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+REPO_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "evals" / "turn_census").is_dir())
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import fixture_files  # noqa: E402
 

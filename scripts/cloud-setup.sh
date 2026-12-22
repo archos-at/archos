@@ -8,7 +8,7 @@
 #
 # (the script starts in the directory ABOVE the clone; this file finds the repo
 # from its own location, so any working directory works. Only the clone's
-# directory name has to be right: see docs/contributing/agent-skills.md.)
+# directory name has to be right)
 #
 # WHY A SECOND FILE BESIDE .claude/hooks/session-start.sh. The environment runs
 # this before Claude Code starts, as root. If it finishes in about five minutes
@@ -93,7 +93,7 @@ install_npm_tools &
 install_uv_and_warm_apm &
 wait
 
-# gh is only checked: --attach needs 2.99 or newer (docs/ux/visual-screenshots.md).
+# gh is only checked: --attach needs 2.99 or newer.
 log "gh: $(gh --version 2>/dev/null | head -1 || echo missing)"
 log "task: $(task --version 2>/dev/null || echo missing)"
 log "agent-browser: $(agent-browser --version 2>/dev/null || echo missing)"

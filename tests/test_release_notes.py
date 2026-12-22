@@ -697,7 +697,7 @@ def test_tests_and_docs_do_not_need_a_note():
             "tests/test_release_notes.py",
             "packages/agent/src/agent/tools/bim/tests/test_measure.py",
             "apps/workspace/app/page.spec.tsx",
-            "docs/architecture/overview.md",
+            "docs/deployment/kubernetes.md",
             "deploy/pulumi/src/index.ts",
             "apps/website/src/pages/changelog.astro",
         ]

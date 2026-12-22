@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-CENSUS = ROOT / "scripts" / "turn_census"
+CENSUS = ROOT / "evals" / "turn_census"
 sys.path[:0] = [str(CENSUS / "door_benchmark"), str(CENSUS)]
 
 import judge  # noqa: E402

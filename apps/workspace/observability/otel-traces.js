@@ -1,5 +1,5 @@
 /**
- * The BFF's request traces, for PostHog Tracing (ADR-0029 Amendment 6).
+ * The BFF's request traces, for PostHog Tracing (ADR-0100).
  *
  * Registering a tracer provider is all Next.js needs: it then records its own
  * spans for every request (the `[method] [route]` root, the route handler or

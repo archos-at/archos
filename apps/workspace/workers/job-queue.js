@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * What the plain Node processes still do to `bff_job_queue` (ADR-0079, ADR-0150).
+ * What the plain Node processes still do to `bff_job_queue` (ADR-0150).
  *
  * The BFF's jobs run on Hatchet now (`bff/jobs-queue/orchestrator.ts`); the table is
  * each job's record and saved progress, written by the BFF itself

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import examples from './examples.json';
 import { BLOCK_PARSERS, SOURCE_KINDS, parseCell, parseChart, parseChartTable, parseCompare, parseContentBlock, parseKeyFigures, parseQaExcerpt } from './contracts';
 
 const image = (width = 1600, height = 1000) => ({ src: '/a.png', alt: 'Grundriss', width, height });
@@ -92,10 +93,8 @@ describe('the other blocks', () => {
   });
 });
 
-describe('the contract document', () => {
-  test('every example payload in README.md parses', () => {
-    const readme = readFileSync(join(import.meta.dir, 'README.md'), 'utf8');
-    const examples = [...readme.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]) as { blockType: string });
+describe('examples.json', () => {
+  test('holds one payload of each block, and each parses', () => {
     expect(examples.map((e) => e.blockType).sort()).toEqual(Object.keys(BLOCK_PARSERS).sort());
     for (const { blockType, ...fields } of examples) {
       expect({ blockType, issues: issues(parseContentBlock(blockType, fields)) }).toEqual({ blockType, issues: [] });

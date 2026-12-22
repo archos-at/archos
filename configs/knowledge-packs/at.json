@@ -199,7 +199,7 @@
       "issuer": "Landesregierung Burgenland",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -235,7 +235,7 @@
       "issuer": "Landesregierung Kärnten",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -271,7 +271,7 @@
       "issuer": "Landesregierung Niederösterreich",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -307,7 +307,7 @@
       "issuer": "Landesregierung Oberösterreich",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -343,7 +343,7 @@
       "issuer": "Landesregierung Salzburg",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -379,7 +379,7 @@
       "issuer": "Landesregierung Steiermark",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -415,7 +415,7 @@
       "issuer": "Landesregierung Tirol",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -451,7 +451,7 @@
       "issuer": "Landesregierung Vorarlberg",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -487,7 +487,7 @@
       "issuer": "Landesregierung Wien",
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
@@ -5586,7 +5586,7 @@
       "validTo": null,
       "citations": [
         {
-          "note": "docs/architecture/country-extensibility.md, OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
+          "note": "OIB editions per Land (checked 2026-11-06); re-check the LGBl. on RIS before quoting it"
         }
       ]
     },
