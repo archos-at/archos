@@ -147,7 +147,6 @@ export type MinutesItem = z.infer<typeof minutesItemSchema>
 
 export const minutesChangeSchema = z.object({
   annotationId: z.string(),
-  number: z.number().int(),
   title: z.string(),
   answers: z.number().int().nullable(),
   notedBy: z.array(z.string()),

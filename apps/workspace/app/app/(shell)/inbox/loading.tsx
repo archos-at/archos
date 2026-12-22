@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { ShellContent } from '@/components/shell'
+import { PageLoadingStatus } from '@/components/ui/page-loading-status'
 import { Skeleton } from '@/components/ui/skeleton'
 import { InboxQueueSkeleton } from '@/features/collaboration/components/InboxSkeleton'
 import { getTranslations } from '@/i18n/server'
@@ -9,9 +10,7 @@ export default async function InboxLoading(): Promise<JSX.Element> {
   const t = await getTranslations(commonCopy)
   return (
     <ShellContent width="tool" fill aria-busy="true">
-      <span className="sr-only" role="status">
-        {t('states.loading')}
-      </span>
+      <PageLoadingStatus>{t('states.loading')}</PageLoadingStatus>
       <Skeleton className="mb-6 h-6 w-28 rounded-full" />
       <div className="mb-6 space-y-2">
         <Skeleton className="h-7 w-40" />

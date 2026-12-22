@@ -16,6 +16,7 @@ import { Composer, type ComposerSend } from '../composer'
 import { useFocusBackOnClose } from '../focus-return'
 import { MessagePhotos } from '../photos/message-photos'
 import { Message } from './message'
+import { markRef } from '../../../lib/mark-ref'
 
 export function ReplyEntry({
   review,
@@ -104,7 +105,7 @@ export function ReplyEntry({
         body={reply.body}
         mentions={reply.mentions}
         viewerId={review.me}
-        woken={reply.wokenBy ? { trigger: reply.wokenBy, number: annotation.number } : null}
+        woken={reply.wokenBy ? { trigger: reply.wokenBy, number: markRef(annotation) } : null}
         editedAt={reply.editedAt}
         attachments={<MessagePhotos documentId={review.documentId} photos={reply.photos} testId="thread-reply-photos" />}
         actions={

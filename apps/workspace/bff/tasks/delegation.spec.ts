@@ -20,6 +20,7 @@ vi.mock('@/lib/jobs/service', () => ({
   submitAgentRun: vi.fn(),
   createTaskThread: vi.fn(async () => 's_definition_thread'),
 }))
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 vi.mock('@/lib/skills/service', () => ({ resolveSkillSnapshot: vi.fn() }))
 vi.mock('@/lib/conversations/restricted-use', () => ({
   recordedRestrictedFolders: vi.fn(async () => []),
@@ -376,6 +377,15 @@ describe('delegateTask', () => {
         metadata: expect.objectContaining({ kind: 'compliance_check', trigger: 'delegated' }),
       }),
     )
+  })
+})
+
+describe('a one-off with a deadline', () => {
+  it('keeps the office’s time zone with it, so the deadline reads as the day that was asked', async () => {
+    const dueAt = new Date('2026-09-18T21:59:59.999Z')
+    await delegateTask(session, { projectId: PROJECT, kind: 'document', goal: 'Prüf das', dueAt })
+
+    expect(insertedDefinition).toMatchObject({ trigger: 'once', dueAt, scheduleTimezone: 'Europe/Vienna', nextRunAt: null })
   })
 })
 

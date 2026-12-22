@@ -1,6 +1,7 @@
-import { render, screen } from '@/test-utils'
+import { act, render, screen } from '@/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConnectionPresence } from '@/shared/hooks/use-connection-presence'
+import { endSignInWait } from '@/shared/session/sign-in-wait'
 import { ConnectionBand } from './connection-band'
 
 let presence: ConnectionPresence = 'connected'
@@ -57,4 +58,15 @@ describe('ConnectionBand', () => {
     expect(band()).toHaveClass('sr-only')
     expect(band().querySelector('[role="status"]')).toBeInTheDocument()
   })
+})
+
+it.each(['band', 'line', 'rail'] as const)('keeps saying in the %s that the person is signed out after they postponed, with the way back in', (appearance) => {
+  presence = 'connected'
+  endSignInWait('postponed')
+  const { unmount } = render(<ConnectionBand appearance={appearance} />)
+  expect(screen.getByRole('status', { name: 'You are signed out' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('target', '_blank')
+  act(() => endSignInWait('signed-in'))
+  expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  unmount()
 })

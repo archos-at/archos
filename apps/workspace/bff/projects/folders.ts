@@ -6,14 +6,31 @@ export interface FolderNameValidationResult {
   error?: string
 }
 
+export const FOLDER_NAME_MAX_LENGTH = 120
+
+export const FOLDER_PATH_MAX_DEPTH = 12
+
+export const MAX_ENSURE_PATHS = 300
+
+export type FolderPathRefusal = 'too_deep' | 'reserved_name' | 'name_too_long'
+
+export const FOLDER_PATH_REFUSALS: Record<FolderPathRefusal, string> = {
+  too_deep: `A folder path may be at most ${FOLDER_PATH_MAX_DEPTH} levels deep.`,
+  reserved_name: 'Folder name is reserved.',
+  name_too_long: `Folder name must be ${FOLDER_NAME_MAX_LENGTH} characters or fewer.`,
+}
+
+function folderNameRefusal(name: string): FolderPathRefusal | null {
+  if (RESERVED_FOLDER_NAMES.has(name.toLowerCase())) return 'reserved_name'
+  return name.length > FOLDER_NAME_MAX_LENGTH ? 'name_too_long' : null
+}
+
 export function normalizeFolderName(value: string): string {
   return value
     .replace(/[\\/\u0000-\u001f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
-
-export const FOLDER_NAME_MAX_LENGTH = 120
 
 export function validateFolderName(value: string): FolderNameValidationResult {
   const name = normalizeFolderName(value)
@@ -23,12 +40,8 @@ export function validateFolderName(value: string): FolderNameValidationResult {
   if (name === '..') {
     return { ok: false, error: 'Folder name cannot be . or ...' }
   }
-  if (RESERVED_FOLDER_NAMES.has(name.toLowerCase())) {
-    return { ok: false, error: 'Folder name is reserved.' }
-  }
-  if (name.length > FOLDER_NAME_MAX_LENGTH) {
-    return { ok: false, error: `Folder name must be ${FOLDER_NAME_MAX_LENGTH} characters or fewer.` }
-  }
+  const refusal = folderNameRefusal(name)
+  if (refusal) return { ok: false, error: FOLDER_PATH_REFUSALS[refusal] }
   return { ok: true, name }
 }
 
@@ -44,6 +57,12 @@ export function normalizeFolderPath(value: string | null | undefined): string {
 export function pathSegments(value: string | null | undefined): string[] {
   const normalized = normalizeFolderPath(value)
   return normalized ? normalized.split('/') : []
+}
+
+export function folderPathRefusal(value: string): FolderPathRefusal | null {
+  const segments = pathSegments(value)
+  if (segments.length > FOLDER_PATH_MAX_DEPTH) return 'too_deep'
+  return segments.map(folderNameRefusal).find((refusal) => refusal !== null) ?? null
 }
 
 export function buildFolderPath(parentPath: string | null | undefined, name: string): string {

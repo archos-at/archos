@@ -333,6 +333,9 @@ export const collaboration: typeof en.collaboration = {
       needsMeTitle: 'Alles erledigt',
       needsMeDescription:
         'Neues erscheint hier, sobald es da ist.',
+      onlyNewsTitle: 'Nichts wartet auf Sie',
+      onlyNewsDescription: '{count, plural, one {# ungelesener Eintrag steht} other {# ungelesene Einträge stehen}} unter Neuigkeiten.',
+      showNews: 'Neuigkeiten zeigen',
       allTitle: 'Ihr Postfach ist leer',
       allDescription: 'Neuigkeiten aus Ihrem Team und von {productName} erscheinen hier.',
       archivedTitle: 'Nichts archiviert',

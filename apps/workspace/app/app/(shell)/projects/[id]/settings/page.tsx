@@ -11,7 +11,7 @@ import { findProjectIntake } from '@/lib/project-intake/repository'
 import { getIntakeView } from '@/lib/project-intake/service'
 import { getProjectActivity } from '@/lib/projects/activity'
 import { getProjectOverviewData } from '@/lib/projects/overview-query'
-import { projectOverviewReader } from '@/lib/projects/service'
+import { projectOverviewReader } from '@/lib/projects/overview-reader'
 import { resolveProjectSettingsAccess } from '@/lib/projects/settings-access'
 import { getProjectRecord } from '@/lib/projects/project-record-service'
 import { getSimilarProjects } from '@/lib/references/service'
@@ -53,7 +53,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
 
     const usage = access.manageBudget ? await getProjectUsage(session, id) : null
     const setupOpen = intake !== null && intake.status !== 'completed'
-    const setupView = setupOpen ? await getIntakeView(session, id).catch(() => null) : null
+    const setupView = intake ? await getIntakeView(session, id).catch(() => null) : null
 
     return (
       <ProjectOverview

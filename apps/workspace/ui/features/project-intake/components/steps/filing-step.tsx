@@ -1,11 +1,10 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FolderUp, Upload } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-upload'
 import { isFolderUpload } from '@/features/documents/lib/folder-upload-plan'
 import type { FilingFolderSuggestion } from '@/features/documents/lib/filing-suggestions'
@@ -24,15 +23,17 @@ import { accessFolders, isFolderExcluded } from '../filing/folder-tree'
 import { ProjectFoldersCard } from '../filing/project-folders-card'
 import { ScreeningSummary } from '../filing/screening-panel'
 import { useFilingSetup, type FilingChoice } from '../filing/use-filing-setup'
-import type { SetupStepProps, SetupStepSlots } from './types'
+import type { SetupStepProps } from './types'
 
-export interface FilingStepProps extends SetupStepProps, SetupStepSlots {
+export interface FilingStepProps extends SetupStepProps {
+  processing?: boolean
+  uploadsFailed?: boolean
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
   client?: FilingSetupClient
   initialChoice?: readonly File[]
 }
 
-type Mode = 'empty' | 'chosen' | 'uploading' | 'project'
+type Mode = 'empty' | 'chosen' | 'uploading' | 'arrived' | 'project'
 
 function leftOut(choice: FilingChoice, t: Translator, locale: string): string {
   const size = formatBytes(choice.summary.size, locale)
@@ -51,13 +52,14 @@ export function FilingStep({
   projectId,
   canUpload,
   uploading,
+  processing = false,
   onFiles,
   onNext,
   onGoTo,
   filing,
-  children,
   client = filingSetupClient,
   initialChoice,
+  uploadsFailed = false,
 }: FilingStepProps): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
   const { locale } = useLocale()
@@ -69,7 +71,19 @@ export function FilingStep({
   const documents = view.counts.documentsRead + view.counts.unreadDocuments
   const taking = canUpload && !finished
   const { choice } = setup
-  const mode: Mode = choice ? 'chosen' : uploading ? 'uploading' : documents === 0 && taking ? 'empty' : 'project'
+  const underway = view.status === 'reading' || (view.status === 'waiting' && documents > 0)
+  const wasUnderway = useRef(underway)
+  useEffect(() => {
+    const started = !wasUnderway.current && underway
+    wasUnderway.current = underway
+    if (started && !choice && !uploadsFailed) onGoTo('reading')
+  }, [choice, onGoTo, underway, uploadsFailed])
+  const withoutChoice = (): Mode => {
+    if (uploading) return 'uploading'
+    if (processing && taking) return 'arrived'
+    return documents > 0 || !taking ? 'project' : 'empty'
+  }
+  const mode: Mode = choice ? 'chosen' : withoutChoice()
 
   const choose = (files: File[]): void => {
     setSent(false)
@@ -217,12 +231,6 @@ export function FilingStep({
       {mode === 'uploading' && (
         <div className="mx-auto w-full max-w-[640px] space-y-6" data-testid="filing-uploading">
           <FilingHead title={t('head.uploadingTitle')}>{t('head.uploading')}</FilingHead>
-          {!children && (
-            <FilingCard className="flex items-center gap-3 px-[18px] py-4 text-sm">
-              <Spinner size="sm" />
-              {t('actions.uploading')}
-            </FilingCard>
-          )}
           <StepFooter
             primary={
               <BusyButton type="button" className={PRIMARY_ACTION_CLASS} busy busyLabel={t('actions.uploading')}>
@@ -230,6 +238,12 @@ export function FilingStep({
               </BusyButton>
             }
           />
+        </div>
+      )}
+
+      {mode === 'arrived' && (
+        <div className="mx-auto w-full max-w-[640px]" data-testid="filing-arrived">
+          <FilingHead title={t('head.arrivedTitle')}>{t('head.arrived')}</FilingHead>
         </div>
       )}
 
@@ -250,8 +264,6 @@ export function FilingStep({
           {filing && !finished && <FilingSection entries={filing.entries} onSettled={filing.onSettled} />}
         </div>
       )}
-
-      {children && <div className="mx-auto mt-6 w-full max-w-[1040px]">{children}</div>}
     </div>
   )
 }

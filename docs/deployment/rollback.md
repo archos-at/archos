@@ -1,5 +1,18 @@
 # Rolling back a deploy
 
+The one procedure for putting staging or production back on the build it ran
+before.
+
+## When
+
+- A deploy's **Smoke check** step is red. The deploy is live: the app did not
+  answer `/api/healthz` or `/api/health` through the ingress after it rolled out.
+- The smoke check passed, but something people use broke with the deploy
+  (PostHog's `deploy <env> <sha>` annotation dates it against errors).
+
+Roll back first, debug second. A rollback is a deploy of images CI already
+passed, through the same gates, and it takes about as long as a deploy.
+
 ## The command
 
 Every deploy's job summary has a **Rolling back** section with the tag the stack
@@ -21,6 +34,13 @@ deploy):
 gh workflow run deploy.yml --ref develop -f target=prod -f imageTag=sha-<40-hex>
 ```
 
+Or in the browser: Actions, **Deploy (staging)**, *Run workflow*, branch
+`develop`, with `target` and `imageTag` filled in.
+
+What happens: GHCR is checked for every image the stack runs at that tag, the vector-store
+floor is checked, the plan is validated (CRD schemas, policy pack), the rollout
+runs with the usual surge and readiness soak, and the smoke check runs again.
+
 ## After a production rollback
 
 A production rollback holds until the next push to `prod`, which applies the tag
@@ -28,7 +48,19 @@ A production rollback holds until the next push to `prod`, which applies the tag
 Open a PR to `prod` that pins either the rollback tag or a fixed build, the same
 way a promotion does. Until it merges, do not push anything else to `prod`.
 
+A push to `prod` whose pin is older than what prod runs is refused by the prod
+downgrade guard (`deploy/pulumi/scripts/prod-downgrade-guard.sh`), so pinning
+the rollback tag works only after the rollback itself has run: prod then runs
+that tag, and the pin equals it. A dispatch with `imageTag` is never guarded.
+
+Staging needs no follow-up: the next green `develop` commit deploys over it. The
+downgrade guard lets only an operator's tag move a service to an older commit,
+so the automatic deploy of a commit older than the rollback cannot happen.
+
 ## What a rollback cannot undo
+
+A rollback changes the **images**. It keeps the current **program** (what
+`deploy/pulumi` deploys) and the data.
 
 - **Database migrations stay applied.** The migration Job
   (`deploy/pulumi/src/app/migrations-job.ts`) runs `drizzle-kit migrate` from
@@ -42,10 +74,19 @@ way a promotion does. Until it merges, do not push anything else to `prod`.
   done right: it renamed three tables and kept each old name as a view for a
   release, so a build from before it still runs until the contract migration
   drops the views.
-
+- **The program is not rolled back.** For a fault in `deploy/pulumi` itself,
+  revert the change on `develop` (staging) or in a PR to `prod`.
 - **Not across the Chroma removal.** A backend from before it (ADR-0115) cannot
   run under today's program, and nothing checks for it any more: never pin a tag
   built before 2026-10-18 ([qdrant-runbook.md, "Chroma, retired"](qdrant-runbook.md#chroma-retired)).
 - **Not across the move to Hatchet.** An image rollback from a release on
   Hatchet to one before it leaves no scheduler and workers scaled on a backlog
   the old code never writes.
+- **The data tier is never replaced.** `protectDataResources` (on in prod) makes
+  Pulumi refuse to delete or replace Postgres and the storage StatefulSets.
+
+## Drill
+
+Roll staging back to the commit before develop's head once after any change to
+`deploy.yml`, then let the next merge deploy over it. Both runs should be green,
+the first with "rolling back" in its log and the second with the newer tag.

@@ -164,6 +164,7 @@ export interface Conversation {
   contentLocked?: boolean
   withheldFrom?: string
   temporary?: boolean
+  startedByAgent?: boolean
   shared?: boolean
   enabledDataSourceIds?: string[]
 }

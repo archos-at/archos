@@ -81,11 +81,16 @@ export const createConversationActions = (
         enabledDataSources?: string[]
         messageFiles?: Array<{ id: string; fileName: string }>
         answerExcerpt?: AnswerExcerpt
-      }
+      },
+      conversationId?: string
     ) => {
       const { currentConversation, conversations, currentUserId } = get()
+      const elsewhere =
+        conversationId === undefined || conversationId === currentConversation?.id
+          ? undefined
+          : conversations.find((c) => c.id === conversationId)
 
-      let conversation = currentConversation
+      let conversation = elsewhere ?? currentConversation
       if (!conversation) {
         if (!currentUserId) {
           throw new Error('Cannot create conversation without authenticated user')
@@ -126,17 +131,19 @@ export const createConversationActions = (
 
       set(
         {
-          currentConversation: updatedConversation,
           conversations: updatedConversations,
-          isLoading: true,
-          currentUserMessageId: newMessage.id,
-          currentTurnStartedAt: Date.now(),
+          ...(!elsewhere && {
+            currentConversation: updatedConversation,
+            isLoading: true,
+            currentUserMessageId: newMessage.id,
+            currentTurnStartedAt: Date.now(),
+          }),
         },
         false,
         'addUserMessage'
       )
 
-      void get()._appendMessage(newMessage)
+      void get()._appendMessage(newMessage, updatedConversation.id)
       return newMessage
     },
 

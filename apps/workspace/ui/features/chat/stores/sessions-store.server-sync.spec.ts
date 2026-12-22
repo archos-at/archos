@@ -35,7 +35,7 @@ vi.mock('@/adapters/api/conversations-client', () => ({
 import { useChatStore } from '../store'
 import { forgetSideLoads } from './session-server-sync'
 import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
-import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../lib/conversation-on-server'
+import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../conversation-on-server'
 import type { ChatMessage, Conversation } from '../types'
 import { readThreadPosition, rememberThreadPosition } from '@/features/layout/lib/thread-positions'
 

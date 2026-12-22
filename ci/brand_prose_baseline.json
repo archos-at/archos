@@ -6,7 +6,6 @@
   ".github/actions/build-image/action.yml": 1,
   ".github/workflows/turn-shapes-live.yml": 1,
   ".gitleaks.toml": 1,
-  "CONTEXT.md": 1,
   "NOTICE": 4,
   "apm.yml": 2,
   "apps/agent-host/pyproject.toml": 2,

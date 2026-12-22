@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    A message in a chat now shows the files that were attached with it. A click
+    opens the file beside the chat.
+  - >
+    A file you upload to a chat again counts as the newest file there, also
+    after the page is reloaded.

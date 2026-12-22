@@ -1,0 +1,13 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    When {productName} looks at a photo or picture, the answer shows the part
+    it looked at again, instead of saying there is no preview.
+  - >
+    Files you attached to a chat now also appear in it when you open the chat
+    in another browser or on another device.
+  - >
+    Searching for an exact word in one file or folder of Meine Ablage now
+    finds it, instead of answering that no such file exists.

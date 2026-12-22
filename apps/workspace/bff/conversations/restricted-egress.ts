@@ -52,7 +52,7 @@ export async function requireNoPersonalShelfEgress(origin: ConversationOrigin, o
 export async function requireMayLeaveConversation(
   origin: ConversationOrigin,
   organizationId: string,
-  action: Exclude<ConfinedAction, 'filing' | 'planDocument' | 'personalShelf'>
+  action: Exclude<ConfinedAction, 'filing' | 'planDocument' | 'taskBasis' | 'personalShelf'>
 ): Promise<void> {
   await requireNoPersonalShelfEgress(origin, organizationId)
   const [folders, projects] = await Promise.all([

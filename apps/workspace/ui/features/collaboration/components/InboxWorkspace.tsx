@@ -33,6 +33,7 @@ const EMPTY = {
   waiting: ['inbox.empty.needsMeTitle', 'inbox.empty.needsMeDescription'],
   news: ['inbox.empty.allTitle', 'inbox.empty.allDescription'],
   archived: ['inbox.empty.archivedTitle', 'inbox.empty.archivedDescription'],
+  waitingWithNews: ['inbox.empty.onlyNewsTitle', 'inbox.empty.onlyNewsDescription'],
 } as const
 
 /** Below this width an entry opens as its own page over the list; the `max-lg:` classes here say the same. */
@@ -208,6 +209,8 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
     const listed = key === 'waiting' ? list.counts.requests : list.counts.news
     return Math.max(0, key === tab ? listed - leaving : listed)
   }
+  const onlyNews = tab === 'waiting' && list.counts.requests === 0 && list.counts.unread > 0
+  const empty = EMPTY[onlyNews ? 'waitingWithNews' : tab]
   const hasAnything = entries.length > 0 || list.counts.requests + list.counts.news > 0
   const archiveAll = (): void => {
     go({ item: null })
@@ -256,7 +259,18 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
 
       {!list.loading && !list.error && entries.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center pb-16" data-testid="inbox-entries">
-          <EmptyState title={t(EMPTY[tab][0])} description={t(EMPTY[tab][1])} className="border-0 bg-transparent" />
+          <EmptyState
+            title={t(empty[0])}
+            description={t(empty[1], { count: list.counts.unread })}
+            action={
+              onlyNews && (
+                <Button size="sm" variant="secondary" onClick={() => go({ tab: 'news' })} data-testid="inbox-show-news">
+                  {t('inbox.empty.showNews')}
+                </Button>
+              )
+            }
+            className="border-0 bg-transparent"
+          />
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">

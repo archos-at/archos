@@ -49,7 +49,21 @@ export const onboarding: typeof en.onboarding = {
     heading: 'Wie es weitergeht',
     private: 'Dokumente, Chats und Recherchen bleiben in Ihrer Organisation.',
     admin: 'Als Administrator laden Sie Kolleginnen und Kollegen ein und legen fest, was sie dürfen.',
-    tour: 'Eine kurze Tour zeigt Ihnen alles Wichtige.',
+    tour: 'Drei Schritte führen Sie zum ersten Ergebnis: Projekt, Unterlagen, Frage.',
+  },
+  firstSteps: {
+    title: 'In drei Schritten zum ersten Ergebnis',
+    steps: {
+      project: { title: 'Projekt anlegen.', body: 'Der Name genügt.' },
+      documents: { title: 'Unterlagen hochladen.', body: '{productName} liest sie und sagt zu jeder, was darin steht.' },
+      question: { title: 'Fragen.', body: 'Drei Fragen zu Ihren Dokumenten stehen dann bereit. Jede Antwort zeigt ihre Quelle.' },
+    },
+    create: 'Erstes Projekt anlegen',
+    invite: 'Kolleginnen und Kollegen einladen',
+    waiting: {
+      title: 'Sie sind noch in keinem Projekt',
+      body: 'Projekte erscheinen hier, sobald Kolleginnen oder Kollegen Sie hinzufügen. Bis dahin können Sie {productName} hier alles fragen, was kein Projekt braucht.',
+    },
   },
   success: {
     title: 'Organisation erstellt',

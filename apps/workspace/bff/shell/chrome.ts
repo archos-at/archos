@@ -20,7 +20,7 @@ import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { resolveTourEligibility } from '@/lib/onboarding/tour-eligibility'
-import { NO_TOURS, type TourEligibility } from '@/lib/onboarding/product-tour'
+import { NO_TOURS, toursWithoutFirstSteps, type TourEligibility } from '@/lib/onboarding/product-tour'
 import { resolveWhatsNewNotice } from '@/lib/release-notes/summary-notice'
 import type { WhatsNewNoticeState } from '@/lib/release-notes/release-notes-wire'
 import type { SidebarUser } from '@/components/shell/sidebar-user-menu'
@@ -80,6 +80,7 @@ interface ShellProjects {
   projects: OverviewProject[]
   activity: Record<string, string>
   openSetups: Record<string, SetupStep | null>
+  createdProject: boolean
 }
 
 async function loadShellProjects(session: AuthorizedSession): Promise<ShellProjects> {
@@ -96,9 +97,10 @@ async function loadShellProjects(session: AuthorizedSession): Promise<ShellProje
       projects: overviewOrder(visible, activity ?? {}).map(toOverviewProject),
       activity: activity ?? {},
       openSetups: Object.fromEntries((intakes ?? []).map((intake) => [intake.projectId, intake.setupStep])),
+      createdProject: visible.some((project) => project.createdBy === session.userId),
     }
   } catch {
-    return { projects: [], activity: {}, openSetups: {} }
+    return { projects: [], activity: {}, openSetups: {}, createdProject: false }
   }
 }
 
@@ -121,7 +123,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
 
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
-    : Promise.resolve<ShellProjects>({ projects: [], activity: {}, openSetups: {} })
+    : Promise.resolve<ShellProjects>({ projects: [], activity: {}, openSetups: {}, createdProject: false })
 
   let navFlags = EMPTY_NAV_FLAGS
   try {
@@ -130,7 +132,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     // page that 500s because a capability lookup was slow or down.
   }
 
-  const { projects, activity: projectActivity, openSetups } = await shellProjects
+  const { projects, activity: projectActivity, openSetups, createdProject } = await shellProjects
 
   let organizationName: string | null = null
   try {
@@ -140,11 +142,12 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     organizationName = null
   }
 
-  const tours = session.organizationId
+  const unseenTours = session.organizationId
     ? await resolveTourEligibility(session as AuthorizedSession)
     : NO_TOURS
+  const tours = toursWithoutFirstSteps(unseenTours, { seesProjects: projects.length > 0, createdProject })
   const whatsNew = session.organizationId
-    ? await resolveWhatsNewNotice(session as AuthorizedSession, tours)
+    ? await resolveWhatsNewNotice(session as AuthorizedSession, unseenTours)
     : null
 
   return {

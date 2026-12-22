@@ -253,10 +253,19 @@ describe('InboxWorkspace', () => {
   })
 
   test('an empty tab says so across the whole width, with no opened pane beside it', () => {
-    serve('requests', [])
+    serve('requests', [], { counts: { requests: 0, news: 0, unread: 0 } })
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-entries')).toHaveTextContent('All caught up')
     expect(screen.queryByTestId('inbox-opened')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('inbox-show-news')).not.toBeInTheDocument()
+  })
+
+  test('says that news is unread when only no request waits, instead of calling everything done', () => {
+    serve('requests', [], { counts: { requests: 0, news: 2, unread: 2 } })
+    render(<InboxWorkspace />)
+    expect(screen.getByTestId('inbox-entries')).toHaveTextContent('2 unread items are under News.')
+    expect(screen.getByTestId('inbox-entries')).not.toHaveTextContent('All caught up')
+    expect(screen.getByTestId('inbox-show-news')).toBeInTheDocument()
   })
 
   test('J steps to the next entry, U marks the opened one unread again, E archives it', async () => {

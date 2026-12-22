@@ -1560,7 +1560,7 @@ services:
   #
   # Admin panel: http://localhost:3100/admin (admin@example.com / local-admin-password;
   # local only). The website reads it with CMS_URL=http://localhost:3100 and
-  # CMS_API_KEY=local-website-key (apps/website/README.md, "Blog").
+  # CMS_API_KEY=local-website-key.
   cms-postgres:
     image: postgres:16-alpine
     profiles: [cms]
