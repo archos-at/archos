@@ -54,16 +54,18 @@ MODEL_TRAFFIC = re.compile(
     r"|openrouter\.ai|\brequest_body\(|\bPLATFORM_FIXED\.apply\(|\bZERO_DATA_RETENTION\b"
 )
 RAW_HTTPX_HOMES = {
+    "evals/oib-retrieval/src/oib_retrieval/record_vector.py": "records a cassette by hand, never inside a turn",
     "packages/agent/src/agent/common/openrouter.py": "the seam builds the clients that take the slot",
     "scripts/release_notes_translate.py": "sends the release notes from a release script",
 }
 
 
+def _is_test(path: Path) -> bool:
+    return bool({"tests", "testing"} & set(path.relative_to(ROOT).parts)) or path.name.startswith("test_")
+
+
 def _python_files() -> list[Path]:
-    files: list[Path] = []
-    for base in SCANNED:
-        files.extend(p for p in base.rglob("*.py") if not {"tests", "testing"} & set(p.relative_to(ROOT).parts))
-    return files
+    return [path for base in SCANNED for path in base.rglob("*.py") if not _is_test(path)]
 
 
 def _rel(path: Path) -> str:

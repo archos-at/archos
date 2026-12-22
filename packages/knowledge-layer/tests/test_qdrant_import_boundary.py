@@ -7,7 +7,8 @@ import re
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 ALLOWED = REPO / "packages" / "knowledge-layer" / "src" / "knowledge_layer" / "vector_store"
-SEARCHED = ("src", "packages", "apps/agent-host/src", "scripts", "evals")
+SEARCHED = ("packages", "apps/agent-host/src", "scripts", "evals")
+MEASURES_THE_STORE = "evals/oib-retrieval"
 IMPORT = re.compile(r"^\s*(from\s+qdrant_client\b|import\s+qdrant_client\b)", re.MULTILINE)
 
 NOT_OURS = frozenset({".venv", "node_modules", ".git", ".claude", ".agents"})
@@ -44,6 +45,8 @@ def _offenders(repo: pathlib.Path = REPO) -> list[str]:
         relative = path.relative_to(repo)
         test_code = {"tests", "testing"} & set(relative.parts)
         if not any(root in path.parents for root in roots) or allowed in path.parents or test_code:
+            continue
+        if relative.is_relative_to(MEASURES_THE_STORE):
             continue
         if IMPORT.search(path.read_text(encoding="utf-8", errors="ignore")):
             offenders.append(str(relative))

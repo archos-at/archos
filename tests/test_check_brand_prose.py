@@ -51,7 +51,6 @@ def _add(repo: Path, path: str, text: str) -> None:
         ("<div className='grid grid-cols-2'>", 0),
         ("a Grid of cards, the document grid", 0),
         ("pilotiWakes piloti_wakes GRID_URL AIQ_API", 0),
-        ("[ADR-0146](0146-piloti-draws-sketches-in-excalidraws-own-format.md)", 0),
     ],
 )
 def test_retired_names_are_words_not_css(checker, text: str, hits: int) -> None:

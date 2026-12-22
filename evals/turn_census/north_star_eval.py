@@ -20,7 +20,7 @@ from visual_eval import resolve_gold
 from workspace_eval import load_questions as load_rows
 
 QUESTIONS = ROOT / "tests" / "fixtures" / "north_star" / "north_star_questions.yaml"
-DOC = ROOT / "docs" / "architecture" / "north-star-answers.md"
+DOC = Path(__file__).with_name("north-star-answers.md")
 FIXTURES = ("files", "visual")
 SCENES = frozenset({1, 2, 3, 4, 5, 6, 7, "restraint"})
 ROW_KEYS = frozenset(
