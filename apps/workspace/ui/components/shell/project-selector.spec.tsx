@@ -56,6 +56,13 @@ describe('the project selector is one press', () => {
     useProjectOverview.getState().setOpen(false)
   })
 
+  test('the menu names itself, so a screen reader says what opened', async () => {
+    const user = userEvent.setup()
+    show()
+    await user.click(selector())
+    expect(await screen.findByRole('dialog', { name: 'Switch project' })).toBeInTheDocument()
+  })
+
   test('choosing the current project only closes the menu; its gear alone opens the project settings', async () => {
     const user = userEvent.setup()
     show()

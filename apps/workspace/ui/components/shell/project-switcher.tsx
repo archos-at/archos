@@ -210,6 +210,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
         side={collapsed ? 'right' : 'bottom'}
         sideOffset={collapsed ? 22 : 6}
         className="w-80 max-w-[calc(100vw-2rem)] rounded-surface p-1 motion-reduce:animate-none"
+        aria-label={t('projectSwitcher.switchHeading')}
         data-testid="project-switcher-menu"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
