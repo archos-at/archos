@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { PageLoadingStatus } from '@/components/ui/page-loading-status'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -7,9 +8,7 @@ export default async function OrganizationLoading(): Promise<JSX.Element> {
   const t = await getTranslations(organizationCopy)
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
-      <span className="sr-only" role="status">
-        {t('loading')}
-      </span>
+      <PageLoadingStatus>{t('loading')}</PageLoadingStatus>
       {/* `PageHeader`: `text-xl` title + one-line `text-sm` subtitle. */}
       <div className="space-y-2">
         <Skeleton className="h-7 w-48" />

@@ -2,7 +2,7 @@
 
 import { useTranslations } from '@/i18n'
 import { presenceCopy } from '@/i18n/namespaces/presence'
-import { RefreshCw, WifiOff, type LucideIcon } from 'lucide-react'
+import { LogOut, RefreshCw, WifiOff, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -10,27 +10,32 @@ import {
   type ConnectionPresence,
 } from '@/shared/hooks/use-connection-presence'
 
-const STATE_ICON: Record<ConnectionPresence, LucideIcon | null> = {
+export type ShownPresence = ConnectionPresence | 'signedOut'
+
+const STATE_ICON: Record<ShownPresence, LucideIcon | null> = {
   connected: null,
   reconnecting: RefreshCw,
   offline: WifiOff,
+  signedOut: LogOut,
 }
-const ICON_COLOR: Record<ConnectionPresence, string> = {
+const ICON_COLOR: Record<ShownPresence, string> = {
   connected: 'text-muted-foreground',
   reconnecting: 'text-warning',
   offline: 'text-error',
+  signedOut: 'text-warning',
 }
 
-const DOT_COLOR: Record<ConnectionPresence, string> = {
+const DOT_COLOR: Record<ShownPresence, string> = {
   connected: 'bg-success',
   reconnecting: 'bg-warning',
   offline: 'bg-danger',
+  signedOut: 'bg-warning',
 }
 
 export interface ConnectionPresenceIndicatorProps {
   compact?: boolean
   className?: string
-  presence?: ConnectionPresence
+  presence?: ShownPresence
   iconSlot?: boolean
 }
 
