@@ -76,9 +76,9 @@ def main() -> None:
         args.out,
     )
     script = fill("addon.rc2", replacements, args.out)
-    subprocess.run(
-        ["rc", "/nologo", "/i", args.devkit / "Inc", "/i", args.out, "/fo", args.out / "addon.res", script], check=True
-    )
+    folders = [args.devkit / "Inc", args.devkit / "Modules" / "DGLib", args.out]
+    included = [part for folder in folders for part in ("/i", folder)]
+    subprocess.run(["rc", "/nologo", *included, "/fo", args.out / "addon.res", script], check=True)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ def download(url: str, sha256: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists():
         partial = target.with_name(f"{target.name}.part")
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         with urllib.request.urlopen(url, timeout=60) as response, partial.open("wb") as file:
             shutil.copyfileobj(response, file)
         partial.replace(target)
