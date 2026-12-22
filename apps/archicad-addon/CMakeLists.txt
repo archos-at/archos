@@ -23,6 +23,8 @@ file (READ ${IDENTITY} identityJson)
 string (JSON PRODUCT_NAME GET "${identityJson}" name)
 string (JSON ADDON_VERSION GET "${addonJson}" version)
 string (JSON DEFAULT_WORKSPACE_URL GET "${addonJson}" defaultWorkspaceUrl)
+string (JSON GERMAN_EDITIONS GET "${addonJson}" germanEditions)
+string (REGEX REPLACE "[^A-Z]+" " " GERMAN_EDITIONS "${GERMAN_EDITIONS}")
 
 if (MSVC)
     add_compile_options (/utf-8 /EHsc /MP)
@@ -45,7 +47,7 @@ add_library (core STATIC
 )
 target_include_directories (core PUBLIC core)
 target_compile_options (core PRIVATE ${STRICT_WARNINGS})
-target_compile_definitions (core PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"")
+target_compile_definitions (core PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"" "GERMAN_EDITIONS=\"${GERMAN_EDITIONS}\"")
 
 if (WIN32)
     add_library (platform STATIC

@@ -98,5 +98,51 @@ Press 'Close'
 Assert (@(Get-ChildItem (Join-Path $archicad 'Add-Ons')).Count -eq 0) 'nothing of the installation remains'
 Assert (-not (Test-Path (Split-Path $remover))) 'and nothing of the program'
 
+$vendor = 'SOFTWARE\GRAPHISOFT'
+if (Test-Path "HKLM:\$vendor") { throw "Run this on a computer without Archicad: HKLM:\$vendor exists" }
+$closing = "Schlie$([char] 0xDF)en"
+function Greets([string] $Text, [string] $Close, [string] $What) {
+    Start-Process $Setup
+    See $Text
+    Press $Close
+    Start-Sleep 1
+    Remove-Item "HKLM:\$vendor", "HKCU:\$vendor" -Recurse -ErrorAction SilentlyContinue
+    Write-Host "ok: $What"
+}
+function Installed([int] $Version, [string] $Edition) {
+    New-Item "HKLM:\$vendor\Archicad\Archicad $Version.0.0 $Edition R1" -Force | Set-ItemProperty -Name Folder -Value (Join-Path $graphisoft "Archicad $Version")
+}
+
+$german = (Get-Content (Join-Path $PSScriptRoot '..\..\addon.json') -Raw | ConvertFrom-Json).germanEditions
+foreach ($edition in $german) {
+    Installed 30 $edition
+    Greets 'Archicad 30 gefunden' $closing "on an English Windows the window speaks German to Archicad $edition"
+}
+Installed 30 'INT'
+Greets 'Found Archicad 30' 'Close' 'and English to Archicad INT'
+New-Item "HKCU:\$vendor\Archicad\Archicad 30.0.0 AUT R1" -Force | Out-Null
+Greets 'Archicad 30 gefunden' $closing 'and German when only the settings of the person tell'
+$second = Join-Path $graphisoft 'Archicad 27'
+New-Item -ItemType Directory (Join-Path $second 'Add-Ons') | Out-Null
+Copy-Item (Join-Path $archicad 'Archicad.exe') $second
+Installed 30 'INT'
+Installed 27 'AUT'
+Greets 'Found Archicad 27 and 30' 'Close' 'of several the newest decides'
+Remove-Item $second -Recurse
+
+Installed 30 'AUT'
+Start-Process $Setup
+See 'Archicad 30 gefunden'
+Press 'Installieren'
+See 'Fertig' 60
+Press $closing
+Start-Sleep 1
+Start-Process $remover
+See "$product entfernen?"
+Press 'Entfernen'
+See "$product ist entfernt"
+Press $closing
+Remove-Item "HKLM:\$vendor" -Recurse
+
 Remove-Item $graphisoft -Recurse -Force
 Write-Host 'window: passed'

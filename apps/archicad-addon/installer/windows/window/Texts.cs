@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 
 namespace PanelSetup
@@ -30,7 +31,14 @@ namespace PanelSetup
         public string Removing = "", RemovingBody = "", Removed = "", RemovedBody = "";
         public string RemoveOpenBody = "";
 
-        public static Texts ForThisComputer() => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? German : English;
+        /// <summary>In the language of the Archicad, as its add-on speaks; in that of Windows only when none is known.</summary>
+        public static Texts For(string? edition)
+        {
+            bool german = edition != null
+                ? Array.IndexOf(Facts.GermanEditions, edition) >= 0
+                : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
+            return german ? German : English;
+        }
 
         public static readonly Texts German = new Texts
         {

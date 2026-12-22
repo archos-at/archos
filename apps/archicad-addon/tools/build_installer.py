@@ -24,8 +24,10 @@ def facts(pins: dict, archicads: list[str], marks: list[str]) -> str:
         "LastArchicad": int(archicads[-1]),
         "TapirMajor": int(pins["tapir"]["version"].split(".")[0]),
     }
+    german = ", ".join(json.dumps(one) for one in pins["germanEditions"])
     lines = [f"public const string {key} = {json.dumps(value)};" for key, value in texts.items()]
     lines += [f"public const int {key} = {value};" for key, value in numbers.items()]
+    lines.append(f"public static readonly string[] GermanEditions = {{ {german} }};")
     described = {"Title": texts["Title"], "Product": texts["Title"], "Company": name}
     attributes = [
         f"[assembly: System.Reflection.Assembly{key}({json.dumps(value)})]" for key, value in described.items()
