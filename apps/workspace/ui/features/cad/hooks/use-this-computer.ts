@@ -3,13 +3,16 @@
 import { useEffect, useState } from 'react'
 import type { CadSystem } from '@/lib/cad/wire'
 
-export type ThisComputer = CadSystem | 'other'
+export type ThisComputer = CadSystem | 'handheld' | 'other'
+
+/** A computer the CAD program runs on. */
+export const isDesk = (computer: ThisComputer | null): computer is CadSystem => computer === 'windows' || computer === 'macos'
 
 /** An iPad calls itself a Mac; only its touch points give it away. */
 export function computerOf(platform: string, touchPoints: number): ThisComputer {
   if (/^win/i.test(platform)) return 'windows'
   if (/^mac/i.test(platform) && touchPoints < 2) return 'macos'
-  return 'other'
+  return touchPoints > 1 ? 'handheld' : 'other'
 }
 
 export function useThisComputer(): ThisComputer | null {

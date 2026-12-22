@@ -5,6 +5,7 @@ import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
 import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recorder'
 import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
+import { CadOfferProvider } from '@/features/cad'
 import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
@@ -31,6 +32,7 @@ export default async function AppShellLayout({
   return (
     <RailChatsProvider projectIds={projectIds}>
     <ShellNormDialog>
+    <CadOfferProvider offered={chrome.cadSetupOffered}>
     <AppShellChrome
       projects={chrome.projects}
       projectActivity={chrome.projectActivity}
@@ -76,6 +78,7 @@ export default async function AppShellLayout({
       <WaitingTextField />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
+    </CadOfferProvider>
     </ShellNormDialog>
     </RailChatsProvider>
   )

@@ -14,12 +14,14 @@ export interface CadScene {
   signedOut?: boolean
   switchedOff?: boolean
   relink?: boolean
+  install?: boolean
   show?: 'missing' | 'failed'
 }
 
 const OFFICE: CadOffice = {
   name: 'Berger Architekten',
   canCreateProjects: true,
+  managesOffice: false,
   organizations: [
     { id: 'org-1', name: 'Berger Architekten', current: true },
     { id: 'org-2', name: 'Atelier Nord', current: false },
@@ -29,8 +31,8 @@ const NAME = 'Lindengasse 12, Einreichung'
 const SECOND = '22222222-1111-4111-8111-111111111111'
 
 export const INSTALLERS: CadInstaller[] = [
-  { system: 'windows', signed: false },
-  { system: 'macos', signed: false },
+  { system: 'windows', signed: false, fileName: 'workspace-panel-setup-1.0.0.exe' },
+  { system: 'macos', signed: false, fileName: 'workspace-panel-setup-1.0.0.pkg' },
 ]
 
 export const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView => ({
@@ -76,7 +78,7 @@ const selected = (count: number, types?: Record<string, number>): CadScene =>
 export const SCENES = {
   linked: inside(),
   unlinked: inside({ connection: connection({ models: [unlinked] }), host: { state: 'connected', openProject: 'Lindengasse_12_Wohnbau' } }),
-  'no-projects': inside({ connection: connection({ models: [unlinked] }), projects: [] }),
+  'no-projects': inside({ connection: connection({ models: [unlinked] }), host: { state: 'connected', openProject: 'Lindengasse_12_Wohnbau' }, projects: [] }),
   relink: inside({ relink: true, connection: connection({ models: [model({ linkedProjectId: 'project-0' })] }) }),
   loading: inside({ connection: 'loading' }),
   connecting: inside({ connection: nothing, host: { state: 'connecting' } }),
@@ -87,7 +89,18 @@ export const SCENES = {
   'other-office': inside({ connection: nothing, host: { state: 'connected', organizationName: 'Atelier Nord' } }),
   'other-account': inside({ connection: nothing, host: { state: 'connected', organizationName: 'Studio Ost' } }),
   'not-connected': inside({ connection: nothing, host: { state: 'not-connected' } }),
-  'not-connected-browser': { connection: nothing },
+  'browser-new': { connection: nothing, office: OFFICE },
+  'browser-admin': { connection: nothing, office: { ...OFFICE, managesOffice: true } },
+  'browser-no-file': { connection: { ...nothing, installers: [] }, office: OFFICE },
+  'browser-windows-only': { connection: { ...nothing, installers: INSTALLERS.slice(0, 1) }, office: OFFICE },
+  'browser-linked': { connection: connection(), office: OFFICE },
+  'browser-install': { connection: connection(), office: OFFICE, install: true },
+  'browser-unlinked': { connection: connection({ models: [unlinked] }), office: OFFICE },
+  'browser-several': { connection: connection({ models: [unlinked, other] }), office: OFFICE },
+  'browser-no-model': { connection: connection({ models: [] }), office: OFFICE },
+  'browser-loading': { connection: 'loading', office: OFFICE },
+  'browser-unreachable': { connection: 'failed', office: OFFICE },
+  'browser-switched-off': { connection: nothing, switchedOff: true },
   'connector-missing': broken('connector_missing'),
   'connector-stopped': broken('connector_stopped'),
   'connector-outdated': broken('connector_outdated'),
@@ -101,7 +114,7 @@ export const SCENES = {
   several: inside({ connection: connection({ models: [unlinked, other] }), host: { state: 'connected', openProject: 'Umbau' } }),
   'no-model': inside({ connection: { installers: INSTALLERS, devices: [device()], models: [] }, host: { state: 'connected', openProject: '' } }),
   elsewhere: inside({ connection: connection({ models: [other] }), host: { state: 'connected', openProject: 'Volksschule Hietzing' } }),
-  away: { connection: { installers: INSTALLERS, devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
+  away: { office: OFFICE, connection: { installers: INSTALLERS, devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
   'switched-off': inside({ switchedOff: true }),
   'selected-none': inside({ connection: connection({ models: [model({ selection: { count: 0, guids: [], types: {} } })] }) }),
   'selected-walls': selected(17, { Wall: 17 }),

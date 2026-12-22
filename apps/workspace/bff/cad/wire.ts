@@ -447,7 +447,11 @@ export type CadSystem = (typeof CAD_SYSTEMS)[number]
 export interface CadInstaller {
   system: CadSystem
   signed: boolean
+  fileName: string
 }
+
+/** The preference that ends the offer to set the program up, on every device of the person. */
+export const OFFER_ENDED_KEY = 'cadOfferEndedAt'
 
 export interface CadConnectionView {
   installers: CadInstaller[]

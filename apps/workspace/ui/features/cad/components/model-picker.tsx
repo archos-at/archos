@@ -13,15 +13,17 @@ import { cn } from '@/lib/utils'
 export function ModelPicker({
   models,
   onPick,
+  className,
 }: {
   models: readonly CadModelView[]
   onPick: (instanceId: string) => void
+  className?: string
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const onSeveralComputers = new Set(models.map((model) => model.deviceId)).size > 1
   return (
     <div
-      className="mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto px-4 py-6"
+      className={cn('mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto px-4 py-6', className)}
       data-testid="cad-station"
       data-state="several"
     >
