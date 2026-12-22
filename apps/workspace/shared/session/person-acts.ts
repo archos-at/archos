@@ -24,10 +24,15 @@ function noteChoice(event: Event): void {
   if (event.target instanceof HTMLInputElement && event.target.type === 'file') note()
 }
 
+function noteEnter(event: Event): void {
+  if (event instanceof KeyboardEvent && event.key === 'Enter' && !event.shiftKey && !event.isComposing) note()
+}
+
 export function watchActs(): () => void {
   const watched = [
     ['click', noteControl],
     ['submit', note],
+    ['keydown', noteEnter],
     ['drop', note],
     ['change', noteChoice],
   ] as const

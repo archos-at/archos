@@ -136,3 +136,20 @@ it('asks again when the person presses a control after postponing, but not for t
   expect((await saving).status).toBe(200)
   expect(signInWait()).toBe('none')
 })
+
+it.each([
+  ['Enter', {}, true],
+  ['Shift and Enter, a new line', { shiftKey: true }, false],
+  ['Enter that picks a word from an input method', { isComposing: true }, false],
+])('knows after postponing whether %s is something the person did', async (_what, keys, asks) => {
+  const composer = document.body.appendChild(document.createElement('textarea'))
+  endSignInWait('postponed')
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...keys }))
+  const sending = window.fetch('/api/conversations', { method: 'POST' }).catch(() => null)
+  await vi.waitFor(() => expect(server).toHaveBeenCalled())
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  expect(isAsking()).toBe(asks)
+  endSignInWait('postponed')
+  await sending
+})

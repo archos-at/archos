@@ -83,3 +83,11 @@ it('notices the sign-in after the person postponed it, without asking again', as
   comeBack()
   await waitFor(() => expect(signInWait()).toBe('none'))
 })
+
+it('is not dismissed by the Enter somebody was about to press in their text', async () => {
+  void signedOut()
+  await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
+  await userEvent.keyboard('{Enter}')
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(signInWait()).toBe('asking')
+})

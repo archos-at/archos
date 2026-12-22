@@ -28,6 +28,11 @@ async function whoIsSignedIn(): Promise<Identity | 'other' | 'nobody'> {
   return answer?.status === 403 ? 'other' : 'nobody'
 }
 
+function focusTheDialogItself(event: Event): void {
+  event.preventDefault()
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+}
+
 export function SignedOutDialog(): JSX.Element {
   const t = useTranslations(presenceCopy)
   const wait = useSignInWait()
@@ -61,7 +66,7 @@ export function SignedOutDialog(): JSX.Element {
 
   return (
     <Dialog open={wait === 'asking'} onOpenChange={(next) => !next && endSignInWait('postponed')}>
-      <DialogContent>
+      <DialogContent onOpenAutoFocus={focusTheDialogItself}>
         <DialogHeader>
           <DialogTitle>{t('signedOut.title')}</DialogTitle>
           <DialogDescription>{t('signedOut.description')}</DialogDescription>
