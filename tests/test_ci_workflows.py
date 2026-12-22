@@ -499,25 +499,32 @@ def test_the_agent_engine_job_runs_when_the_script_it_calls_changes():
     assert "ci/hatchet_engine.sh" in filters["packages"]
 
 
-def test_the_files_job_holds_no_secret_so_no_test_can_reach_a_paid_provider():
-    job = json.dumps(JOBS["files"])
+@pytest.mark.parametrize("name", ["files", "files-memory"])
+def test_the_files_jobs_hold_no_secret_so_no_test_can_reach_a_paid_provider(name):
+    job = json.dumps(JOBS[name])
 
     assert "secrets." not in job
     assert "_API_KEY" not in job
-    assert JOBS["files"]["permissions"] == {"contents": "read"}
+    assert JOBS[name]["permissions"] == {"contents": "read"}
 
 
-def test_the_files_job_runs_the_tasks_a_contributor_runs():
-    runs_tasks = [task for step in JOBS["files"]["steps"] for task in TASK.findall(step.get("run", ""))]
+def _tasks_of(name: str) -> list[str]:
+    return [task for step in JOBS[name]["steps"] for task in TASK.findall(step.get("run", ""))]
 
-    assert runs_tasks == [
+
+def test_the_files_jobs_run_the_tasks_a_contributor_runs():
+    tasks = yaml.safe_load((ROOT / "taskfiles" / "files.yml").read_text(encoding="utf-8"))["tasks"]
+    assert [command["task"] for command in tasks["files:test"]["cmds"]] == ["files:test:memory", "files:test:code"]
+    assert _tasks_of("files-memory") == ["files:install", "files:test:memory"]
+    assert _tasks_of("files") == [
         "files:install",
         "files:deny",
         "files:lint",
-        "files:test",
+        "files:test:code",
         "files:stores:up",
         "files:test:index",
         "files:test:contract",
+        "files:clean:own",
     ]
 
 
@@ -529,7 +536,12 @@ def test_the_files_job_saves_its_crates_only_after_a_miss_on_a_push():
     assert save["if"] == "github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'"
     assert save["with"]["path"] == restore["with"]["path"]
     assert "hashFiles('apps/files/Cargo.lock')" in restore["with"]["key"]
-    assert "Cargo.lock" not in restore["with"]["restore-keys"]
+    older = restore["with"]["restore-keys"].removeprefix("${{").removesuffix("}}")
+    assert "Cargo.lock" not in older
+    assert evaluate(older, github={"event_name": "push"}) == ""
+
+    clean = next(step for step in steps if step.get("run") == "task files:clean:own")
+    assert clean["if"] == save["if"] and steps.index(clean) < steps.index(save)
 
 
 def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
@@ -931,6 +943,7 @@ ROOT = WORKFLOWS.parents[1]
 SCRIPT = re.compile(r"\b((?:ci|scripts)/[\w./-]+\.sh)\b")
 TASK = re.compile(r"\btask ([\w:-]+)")
 DOCKER_OR_ROOT = re.compile(r"^(?!\s*#).*\b(docker|sudo)\b", re.M)
+RUNNER_IMAGE_HAS_RUST = "rustup" in (ROOT / "deploy" / "ci-runner" / "Dockerfile").read_text(encoding="utf-8")
 DOCKER_FREE_CALLS = ("ci/hatchet_engine.sh require-ran",)
 
 
@@ -997,11 +1010,13 @@ def _step_reasons(step: dict, variables: dict) -> list[str]:
     no_docker = resolve(step.get("env", {}).get("NO_DOCKER", "false"), vars=variables) in (True, "true")
     if not no_docker and _needs_docker(step.get("run", "")):
         return [f"Docker or root in {step.get('name') or step['run'].splitlines()[0]!r}"]
+    if not RUNNER_IMAGE_HAS_RUST and "task files:install" in step.get("run", ""):
+        return ["a Rust toolchain, which the runner image does not carry"]
     return []
 
 
 @pytest.mark.parametrize("workflow", CLUSTER_WORKFLOWS)
-def test_a_job_runs_on_github_exactly_when_it_needs_docker_root_a_secret_or_a_write_token(workflow):
+def test_a_job_runs_on_github_exactly_when_it_needs_what_the_cluster_lacks(workflow):
     for name, job in load(workflow)["jobs"].items():
         if workflow == "ci.yml" and name in GATE_JOBS:
             assert job["runs-on"] == "ubuntu-latest", name
@@ -1044,8 +1059,9 @@ def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
     assert hosted == {
-        "packages",
+        "runners",
         "files",
+        "files-memory",
         "image",
         "image-push",
         "publish",

@@ -26,6 +26,13 @@ tasks:
     cmds:
       - 'if command -v cargo >/dev/null; then "{{.TASK_EXE}}" files:install; else echo "files:install skipped. {{.NO_RUST}}"; fi'
 
+  files:clean:own:
+    desc: 'apps/files: drop what our own crates compiled to, keep the dependencies'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo clean --locked -p memory -p passages -p reader -p screening -p service -p testing
+
   files:format:
     desc: 'apps/files: apply rustfmt'
     deps: [files:toolchain]
@@ -56,7 +63,22 @@ tasks:
     deps: [files:toolchain]
     dir: '{{.FILE_SERVICE}}'
     cmds:
-      - cargo test --locked -p reader -p passages -p screening -p memory -- --show-output
+      - task: files:test:memory
+      - task: files:test:code
+
+  files:test:memory:
+    desc: 'apps/files: how much memory and time a bulk read takes, measured against the pod''s budget (minutes of CPU: CI gives it a job of its own)'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo test --locked -p memory -- --show-output
+
+  files:test:code:
+    desc: 'apps/files: files:test without the measurements of files:test:memory'
+    deps: [files:toolchain]
+    dir: '{{.FILE_SERVICE}}'
+    cmds:
+      - cargo test --locked -p reader -p passages -p screening -- --show-output
       - cargo test --locked -p service --lib --bins -- --skip against_stores
 
   files:contract:

@@ -3,6 +3,8 @@ from __future__ import annotations
 import ast
 import difflib
 import json
+from concurrent.futures import ThreadPoolExecutor
+from typing import NamedTuple
 
 import pytest
 from agent_testing.generated import assert_generated
@@ -15,9 +17,22 @@ from agent_testing.model_facing_text import render
 FORWARDED_SCHEMA_PARAMETERS = frozenset({"schema", "reply_model"})
 
 
+class Live(NamedTuple):
+    as_shipped: dict
+    without_docstrings: dict
+
+
 @pytest.fixture(scope="module")
-def entries() -> dict:
-    return live()
+def both() -> Live:
+    with ThreadPoolExecutor() as pool:
+        as_shipped = pool.submit(live)
+        without_docstrings = pool.submit(live, without_docstrings=True)
+        return Live(as_shipped.result(), without_docstrings.result())
+
+
+@pytest.fixture(scope="module")
+def entries(both: Live) -> dict:
+    return both.as_shipped
 
 
 def _lines(value: object) -> list[str]:
@@ -61,8 +76,8 @@ EXPLICIT_FIELDS = (
 )
 
 
-def test_no_model_facing_text_comes_from_a_docstring(entries: dict) -> None:
-    stripped = live(without_docstrings=True)
+def test_no_model_facing_text_comes_from_a_docstring(both: Live) -> None:
+    entries, stripped = both
     assert entries == stripped, f"{EXPLICIT_FIELDS}\n\n{_diff(entries, stripped)}"
 
 
