@@ -53,11 +53,11 @@ import {
   markResourceItemsReadFor,
   markRevisionReadFor,
   markUnread,
-  snoozeItem,
   unarchiveAll,
   unarchiveItem,
   unsnoozeItem,
 } from './service'
+import { snoozeItem } from './inbox-snooze'
 import { ALL_TYPES, featureGrants, session } from './service.fixtures'
 
 beforeEach(() => {

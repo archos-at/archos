@@ -21,13 +21,13 @@ const SESSION = vi.hoisted(() => ({
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 
 const RESULT = { affected: 1, pending: 2 }
+vi.mock('@/lib/inbox/inbox-snooze', () => ({ snoozeItem: vi.fn(async () => RESULT) }))
 vi.mock('@/lib/inbox/service', () => ({
   INBOX_LIST_LIMIT: 50,
   listInbox: vi.fn(async () => ({ items: [], pending: 2, counts: { requests: 1, news: 0, unread: 2 }, hasMore: true, nextCursor: 'next' })),
   markRead: vi.fn(async () => RESULT),
   markAllRead: vi.fn(async () => RESULT),
   markNewsRead: vi.fn(async () => RESULT),
-  snoozeItem: vi.fn(async () => RESULT),
   unsnoozeItem: vi.fn(async () => RESULT),
   markAnchorItemsReadFor: vi.fn(async () => RESULT),
   markMarksSetReadFor: vi.fn(async () => RESULT),
@@ -47,13 +47,13 @@ import {
   markAnchorItemsReadFor,
   markMarksSetReadFor,
   markNewsRead,
-  snoozeItem,
   unsnoozeItem,
   markRead,
   markRevisionReadFor,
   unarchiveAll,
   unreadAnchorsFor,
 } from '@/lib/inbox/service'
+import { snoozeItem } from '@/lib/inbox/inbox-snooze'
 import { INBOX_READ_PATH } from '@/lib/inbox/client'
 import { GET as list } from './route'
 import { POST as read } from './read/route'

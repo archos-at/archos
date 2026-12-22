@@ -1,5 +1,5 @@
 import 'server-only'
-import { BadRequestError, NotFoundError } from '@/lib/api/errors'
+import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { publishToUser } from '@/lib/events/bus'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
@@ -13,17 +13,14 @@ import {
   markInboxItemsUnread,
   markInboxNewsRead,
   markResourceItemsRead,
-  snoozeInboxItem,
   unarchiveInboxItem,
   unarchiveInboxItemsArchivedAt,
   unsnoozeInboxItem,
 } from './repository'
-import { enqueueInboxReturn } from './inbox-return'
-import { SNOOZE_MAX_DAYS } from './inbox-state'
 import { countBadgeAcross, lanesFor, mutateAcross, type InboxLane } from './inbox-lanes'
 import type { InboxArchiveAllResult, InboxMutationResult } from './types'
 
-async function publishPending(
+export async function publishPending(
   session: AuthorizedSession,
   lanes: readonly InboxLane[],
   affected: number,
@@ -86,22 +83,6 @@ export async function archiveItem(session: AuthorizedSession, itemId: string): P
   )
   if (archived === 0) throw new NotFoundError()
   return publishPending(session, lanes, archived)
-}
-
-export async function snoozeItem(session: AuthorizedSession, itemId: string, until: string): Promise<InboxMutationResult> {
-  const returns = new Date(until)
-  const furthest = Date.now() + SNOOZE_MAX_DAYS * 24 * 60 * 60 * 1000
-  if (returns.getTime() <= Date.now() || returns.getTime() > furthest) {
-    throw new BadRequestError(`An item is postponed to a moment ahead, at most ${SNOOZE_MAX_DAYS} days away`)
-  }
-  const lanes = await lanesFor(session)
-  const postponed = await mutateAcross(session, lanes, async (lane) => {
-    if (!(await snoozeInboxItem(lane.organizationId, session.userId, itemId, returns, lane.types))) return 0
-    await enqueueInboxReturn({ organizationId: lane.organizationId, recipientUserId: session.userId, itemId, until: returns })
-    return 1
-  })
-  if (postponed === 0) throw new NotFoundError()
-  return publishPending(session, lanes, postponed)
 }
 
 export async function unsnoozeItem(session: AuthorizedSession, itemId: string): Promise<InboxMutationResult> {

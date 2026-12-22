@@ -1,6 +1,7 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { snoozeSchema } from '@/lib/inbox/inbox-wire'
-import { snoozeItem, unsnoozeItem } from '@/lib/inbox/service'
+import { snoozeItem } from '@/lib/inbox/inbox-snooze'
+import { unsnoozeItem } from '@/lib/inbox/service'
 
 export const POST = apiRoute<{ id: string }>(
   async ({ session, request, params }) => {

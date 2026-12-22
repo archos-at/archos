@@ -23,7 +23,6 @@ export type { ListInboxParams } from './inbox-listing'
 export { getInboxSummary, listInbox, unreadAnchorsFor, viewInboxItemAs } from './inbox-listing'
 export { decodeInboxCursor, encodeInboxCursor } from './inbox-cursor'
 export type { InboxArchiveAllResult, InboxMutationResult } from './types'
-export { listWaitingOn, remindWaitingOn } from './inbox-waiting'
 export {
   archiveAll,
   archiveItem,
@@ -35,7 +34,6 @@ export {
   markResourceItemsReadFor,
   markRevisionReadFor,
   markUnread,
-  snoozeItem,
   unsnoozeItem,
   unarchiveAll,
   unarchiveItem,
