@@ -4,6 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 import { documentDataParameters, documentParameters, loadPdfjs } from '../lib/pdfjs-runtime'
 import { fetchPageDocument } from '../lib/picture-page'
+import { nextStageFrame, type StageFrame } from '../lib/stage-frame'
 import type { PassageIndex } from '../lib/passage-highlight'
 import type { PdfDocumentViewProps } from '../components/pdf-document-view-props'
 import { passwordState, type LoadState, type PassageHit } from '../components/pdf-document-view-helpers'
@@ -22,7 +23,7 @@ export interface PdfDocumentLoadArgs extends Pick<PdfDocumentViewProps, 'src' | 
   setMissed: Dispatch<SetStateAction<number[]>>
   setDefaultAspect: Dispatch<SetStateAction<number | null>>
   setFirstPageWidth: Dispatch<SetStateAction<number | null>>
-  setFrame: Dispatch<SetStateAction<{ width: number; height: number }>>
+  setFrame: Dispatch<SetStateAction<StageFrame>>
 }
 
 export function usePdfDocumentLoad({
@@ -98,7 +99,7 @@ export function usePdfDocumentLoad({
     if (!node || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect
-      if (rect?.width) setFrame({ width: rect.width, height: rect.height || 0 })
+      if (rect?.width) setFrame((before) => nextStageFrame(before, node, { width: rect.width, height: rect.height || 0 }))
     })
     observer.observe(node)
     return () => observer.disconnect()
