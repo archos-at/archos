@@ -58,7 +58,7 @@ class Following:
     surfaces: dict[str, dict] = field(default_factory=dict)
     framed: int | None = None
     at_once: int = FIRST_SLICE
-    next_at: float = 0.0
+    next_at: float | None = None
     failures: int = 0
 
 
@@ -79,7 +79,7 @@ class ModelSharing:
             for name, instance in shared.items():
                 one = self.followed.setdefault(name, Following(instance, instance.project_key))
                 instance.follow()
-                if time.monotonic() >= one.next_at:
+                if one.next_at is None or time.monotonic() >= one.next_at:
                     await self._look_after(one)
 
     def _shared(self) -> dict[str, Instance]:

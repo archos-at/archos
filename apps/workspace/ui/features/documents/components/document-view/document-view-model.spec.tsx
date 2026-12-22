@@ -8,6 +8,8 @@ import { mockFile } from './document-view.fixtures'
 
 const MODEL = model({ documentId: 'doc-ifc', projectId: 'proj-1' })
 
+const { NO_ELEMENTS } = vi.hoisted(() => ({ NO_ELEMENTS: [] as never[] }))
+
 vi.mock('@/features/bim/components/ifc-viewer-canvas', () => ({
   IfcViewerCanvas: ({ onStatus }: { onStatus?: (status: unknown) => void }) => {
     useEffect(() => {
@@ -26,7 +28,7 @@ vi.mock('@/features/bim/hooks/use-bim-model', async (importOriginal) => ({
     reload: () => {},
   }),
   useDocumentBimModel: () => ({ data: null, isLoading: false, error: null, reload: () => {} }),
-  useBimElements: (modelId: string | null) => ({ data: modelId ? [] : null, isLoading: false, error: null, reload: () => {} }),
+  useBimElements: (modelId: string | null) => ({ data: modelId ? NO_ELEMENTS : null, readAt: null, isLoading: false, error: null, reload: () => {} }),
   useBimElementDetail: () => ({ data: null, isLoading: false, error: null }),
   useBimModelSource: (modelId: string | null) => ({
     data: modelId ? 'https://example.test/haus-a.ifc' : null,
