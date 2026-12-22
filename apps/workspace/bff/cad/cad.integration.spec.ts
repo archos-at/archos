@@ -261,13 +261,13 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(await applying).toMatchObject({ status: 'unknown', outcome: { error: { changed: 'unknown' } } })
   })
 
-  it('hands out one call at a time when several questions wait at once', async () => {
+  it('hands out one call at a time when a script asks all its questions at once', async () => {
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY)
-    const asked = Array.from({ length: 6 }, () => model.readModel(ANNA, projectId, { view: 'overview' }))
+    const asked = Array.from({ length: 50 }, () => model.readModel(ANNA, projectId, { view: 'overview' }))
     const waiting = async () => (await execute<{ n: number }>(ANNA, sql`SELECT count(*)::int AS n FROM cad_calls WHERE status = 'queued'`))[0].n
-    await vi.waitFor(async () => expect(await waiting()).toBe(6))
-    for (let left = 5; left >= 0; left -= 1) {
+    await vi.waitFor(async () => expect(await waiting()).toBe(50))
+    for (let left = 49; left >= 0; left -= 1) {
       const { call } = await machine.sync()
       expect(await waiting()).toBe(left)
       await machine.answer(call?.id ?? '', completed({ projectName: 'Haus', stories: [], elementCounts: {}, selection: { count: 0, rows: [] } }))

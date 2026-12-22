@@ -24,3 +24,9 @@ export function thinnedOut(states: readonly AgedState[], now: Date): string[] {
     return []
   })
 }
+
+/** Of one model, the state that was its newest at each of these moments: what went out then was drawn from it. */
+export function currentAt(states: readonly AgedState[], moments: readonly Date[]): Set<string> {
+  const newestFirst = [...states].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  return new Set(moments.flatMap((moment) => newestFirst.find(({ createdAt }) => createdAt <= moment)?.id ?? []))
+}

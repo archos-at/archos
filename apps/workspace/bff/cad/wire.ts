@@ -20,8 +20,6 @@ export const CAD_CALL_KINDS = [
   'commands',
   'command',
   'call',
-  'image',
-  'drawing',
   'rehearse',
   'apply',
   'undo',
@@ -129,7 +127,7 @@ const rowsPage = {
 }
 
 export const cadWalkSchema = z.strictObject({
-  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, the stairwell when the person names no start, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.'),
+  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.'),
   startAt: guid.optional().describe('Instead of `startRoom`: the element the walk starts at, such as the entrance door.'),
   direction: z.enum(['clockwise', 'counterclockwise']).default('clockwise'),
 }).refine((walk) => (walk.startRoom === undefined) !== (walk.startAt === undefined), 'Give either `startRoom` or `startAt`.')
@@ -169,28 +167,7 @@ export const cadCommandInputSchema = z.strictObject({ name: text(200).describe('
 export const cadCallInputSchema = z.strictObject({
   name: text(200).describe('A command with access `read` or `screen`, from `view: commands`.'),
   arguments: z.record(z.string(), z.unknown()).default({}).describe('Its parameters, by the schema `view: command` shows.'),
-  pageToken: z.string().max(400).nullable().default(null).describe('`nextPageToken` of the page before.'),
-})
-
-export const CAD_DRAWING_FINDINGS = [
-  'labelWithoutElement',
-  'labelTextTyped',
-  'dimensionPointLoose',
-  'dimensionTextTyped',
-  'textsOverlap',
-  'elementWithoutLabel',
-  'zoneWithoutName',
-  'zoneNumberTwice',
-  'zoneStampInOtherZone',
-  'layoutNameOffPattern',
-  'layoutNumberTwice',
-] as const
-
-export const cadDrawingInputSchema = z.strictObject({
-  stories: z.array(z.number().int()).max(100).default([]).describe('Story indexes from `view: overview`; none means all.'),
-  layers: z.array(text(200)).max(50).default([]).describe('Layer names; none means all.'),
-  kinds: z.array(z.enum(CAD_DRAWING_FINDINGS)).max(CAD_DRAWING_FINDINGS.length).default([]).describe('Findings to look for; none means all.'),
-  limit: z.number().int().min(1).max(CAD_LIMITS.rows).default(200),
+  pageToken: z.string().max(400).nullable().default(null).describe('`nextPageToken` of the answer before, when its list was too long to send whole.'),
 })
 
 const step = z.strictObject({
@@ -267,7 +244,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(cadNumberingSchema)
     .max(20)
     .default([])
-    .describe('Numbers every element that matches in one line, shaft and parapet walls as well: which ones, the first number and where the walk starts.'),
+    .describe('Numbers every element that matches in one line: which ones, the first number and where the walk starts.'),
   reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
   leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person excluded or might expect and is not in the change, with the reason. Matches of `sets` and `numbering` named here by guid stay as they are.'),
   replaces: z
@@ -584,7 +561,6 @@ export const cadReadInputSchema = z.discriminatedUnion('view', [
   cadCommandsInputSchema.extend({ view: z.literal('commands'), ...openModelNamed }),
   cadCommandInputSchema.extend({ view: z.literal('command'), ...openModelNamed }),
   cadCallInputSchema.extend({ view: z.literal('call'), ...openModelNamed }),
-  cadDrawingInputSchema.extend({ view: z.literal('drawing'), ...openModelNamed }),
   z.strictObject({ view: z.enum(['status', 'models']) }),
   z.strictObject({ view: z.literal('states'), modelId: guid.describe('A model from `view: models`.') }),
   z.strictObject({ view: z.literal('change'), changeId: guid.describe('A change from cad-change `act: preview`.') }),

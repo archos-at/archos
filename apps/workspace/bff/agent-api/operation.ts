@@ -77,6 +77,12 @@ export interface AgentOperation {
   readonly tier?: OperationTier
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
+  readonly picturesIn?: (answer: unknown) => PicturedAnswer
+}
+
+export interface PicturedAnswer {
+  readonly pictures: readonly { readonly mimeType: string; readonly base64: string }[]
+  readonly rest: unknown
 }
 
 export type ProposalEnd = { as: 'done' } | { as: 'failed'; reason: string } | { as: 'waiting' }

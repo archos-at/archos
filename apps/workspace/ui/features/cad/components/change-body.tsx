@@ -82,6 +82,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
       <ChangeHeadline change={change} selection={selection} />
+      {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
       <WaitingForPerson change={change} />
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
       {pictured && (
@@ -99,6 +100,9 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
     </div>
   )
 }
+
+const titleTellsMore = ({ status, changes, outcome }: ChangeOnCard): boolean =>
+  status === 'applied' && ((outcome?.answered ?? 0) > 0 || summarize(changes).elements === 0)
 
 function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
@@ -224,7 +228,7 @@ export function ChangeDetails({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex min-w-0 flex-col gap-3 pt-2">
-          {status !== 'previewed' && (
+          {status !== 'previewed' && !titleTellsMore(change) && (
             <p className="text-sm [overflow-wrap:anywhere] text-pretty">{title}</p>
           )}
           {reason && (

@@ -35,6 +35,12 @@ export interface PreparedMessage {
   createdRequests: number
 }
 
+function notInTheFuture(said: string | undefined): Date {
+  const now = new Date()
+  const at = said ? new Date(said) : now
+  return at > now ? now : at
+}
+
 export function buildMessageRow(
   conversationId: string,
   prepared: PreparedMessage,
@@ -59,7 +65,7 @@ export function buildMessageRow(
       ...(input.messageType ? { messageType: input.messageType } : {}),
       ...(prepared.addressees ? { addressees: prepared.addressees } : {}),
     },
-    createdAt: input.createdAt ? new Date(input.createdAt) : new Date(),
+    createdAt: notInTheFuture(input.createdAt),
   }
 }
 

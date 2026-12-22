@@ -6,8 +6,9 @@ import { cadModels, cadPieces, cadStates } from '@/lib/db/schema/cad'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { forgetBlobs } from '@/lib/files/blobs'
+import { issuedMoments } from './issued-moments'
 import { namedByNoState } from './state-repository'
-import { thinnedOut } from './thinning'
+import { currentAt, thinnedOut } from './thinning'
 
 const PROJECTS_PER_PAGE = 200
 const UNUSED_PIECE_MS = 24 * 3_600_000
@@ -49,7 +50,12 @@ const untied = sql.join(
 async function thinStates({ organizationId, projectId }: Project, now: Date): Promise<void> {
   const ofProject = and(eq(cadStates.organizationId, organizationId), eq(cadStates.projectId, projectId))
   const states = await getDb().select({ id: cadStates.id, modelId: cadStates.modelId, createdAt: cadStates.createdAt }).from(cadStates).where(and(ofProject, isNotNull(cadStates.versionId)))
-  const old = [...new Set(states.map(({ modelId }) => modelId))].flatMap((modelId) => thinnedOut(states.filter((state) => state.modelId === modelId), now))
+  const ofModels = [...Map.groupBy(states, ({ modelId }) => modelId).values()]
+  const thinned = ofModels.flatMap((ofOne) => thinnedOut(ofOne, now))
+  if (thinned.length === 0) return
+  const moments = await issuedMoments({ organizationId, projectId })
+  const issued = new Set(ofModels.flatMap((ofOne) => [...currentAt(ofOne, moments)]))
+  const old = thinned.filter((id) => !issued.has(id))
   if (old.length === 0) return
   const versions = await getDb()
     .select({ stateId: cadStates.id, versionId: documentVersions.id, documentId: documentVersions.documentId, fileId: documentVersions.fileId })

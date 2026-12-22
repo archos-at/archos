@@ -15,6 +15,7 @@ run          bff/cad/cad.integration.spec.ts
 run          bff/cad/office-computers.integration.spec.ts
 run          bff/cad/change-approval.integration.spec.ts
 run          bff/cad/states/states.integration.spec.ts
+run          bff/cad/states/issued-states.integration.spec.ts
 run          bff/documents/model-facts.integration.spec.ts
 run          bff/projects/memory-service.integration.spec.ts
 run          bff/projects/memory-restricted.integration.spec.ts

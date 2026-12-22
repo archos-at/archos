@@ -70,7 +70,6 @@ function sums(wall: Composite): Map<string, number> {
   return found
 }
 
-/** What an architect asks first: which material gets thicker, which goes and which comes. */
 export function layerDifferences({ before, after }: LayerChange): LayerDifference[] {
   if (!before) return []
   const [was, becomes] = [sums(before), sums(after)]

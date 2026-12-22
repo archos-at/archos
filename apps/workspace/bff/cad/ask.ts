@@ -8,7 +8,9 @@ import { callTopic, wakeDevice, type CadOwner } from './live'
 import { untilAnswered } from './wake'
 import type { CadCallKind, CadCallPurpose, CadChangeRow } from './wire'
 
-const MAX_WAITING_CALLS = 20
+const CALLS_OF_ONE_SCRIPT = 50
+const SCRIPTS_AT_ONCE = 2
+const MAX_WAITING_CALLS = CALLS_OF_ONE_SCRIPT * SCRIPTS_AT_ONCE
 const ANSWER_MARGIN_MS = 3_000
 
 export const personOf = (session: Pick<AuthorizedSession, 'organizationId' | 'userId'>): CadOwner => ({

@@ -11,10 +11,8 @@ from pydantic import ValidationError
 from cad_connector import (
     change_run,
     command_reads,
-    drawing_findings,
     drawing_run,
     element_reads,
-    model_image,
     model_overview,
     model_publish,
     model_show,
@@ -82,11 +80,6 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "commands": (wire.CommandsInput, lambda at, wanted: command_reads.list_commands(at.instance, wanted)),
     "command": (wire.CommandInput, lambda at, wanted: command_reads.describe_command(at.instance, wanted)),
     "call": (wire.CallInput, lambda at, wanted: command_reads.call_command(at.instance, wanted)),
-    "image": (wire.ImageInput, lambda at, wanted: model_image.read_image(at.instance, wanted)),
-    "drawing": (
-        drawing_findings.DrawingInput,
-        lambda at, wanted: drawing_findings.read_drawing(at.instance, wanted),
-    ),
     "rehearse": (wire.ChangeInput, _rehearse),
     "apply": (wire.ApplyInput, _apply),
     "show": (wire.ShowInput, lambda at, wanted: model_show.show(at.instance, wanted)),

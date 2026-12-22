@@ -396,65 +396,7 @@
         "answer": {},
         "nextPageToken": null
       },
-      "note": "Only access `read`; anything else is `refused`."
-    },
-    "image": {
-      "writes": false,
-      "input": {
-        "guid": null,
-        "width": 1024
-      },
-      "result": {
-        "mimeType": "image/png",
-        "base64": "iVBORw0KGgo=",
-        "width": 1024,
-        "height": 768
-      },
-      "note": "The 3D window as it stands, or one element's preview when `guid` is given."
-    },
-    "drawing": {
-      "writes": false,
-      "input": {
-        "stories": [
-          0
-        ],
-        "layers": [],
-        "kinds": [],
-        "limit": 200
-      },
-      "result": {
-        "findings": [
-          {
-            "kind": "labelTextTyped",
-            "guid": "A1B2C3D4-0000-4000-8000-000000000002",
-            "type": "Label",
-            "elementId": null,
-            "story": 0,
-            "layer": "Beschriftung",
-            "related": [
-              "A1B2C3D4-0000-4000-8000-000000000001"
-            ],
-            "detail": {
-              "text": "EI2 30-C"
-            }
-          }
-        ],
-        "total": 1,
-        "counts": {
-          "labelTextTyped": 1
-        },
-        "looked": {
-          "Label": 14,
-          "Text": 0,
-          "Dimension": 2,
-          "Zone": 4,
-          "Door": 4,
-          "Window": 6,
-          "Opening": 0,
-          "Layout": 5
-        }
-      },
-      "note": "What a drawing no longer says about its model, read from labels, texts, dimensions, zones and layouts. `guid` and `related` name elements to show; a layout has no `guid` but `detail.navigatorItemId`. Empty filters do not filter."
+      "note": "Access `read` and `screen`; anything else is `refused`. A list comes whole, up to what may be sent; `nextPageToken` then asks for the rest. Pictures are `images` in the answer, each a `mimeType` and its `base64`."
     },
     "rehearse": {
       "writes": false,

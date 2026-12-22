@@ -102,6 +102,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'Inside the extraction job: the files the version read before this one left, locked so the finished run replaces them. File ids to the job, nothing to a person.',
   'lib/cad/states/state-sweep.ts#thinStates|documentVersions':
     'The sweep that thins old automatic versions of an open model: which are superseded and tied to nothing. Ids into a deletion, nothing to a person.',
+  'lib/cad/states/issued-moments.ts#printedDays|documentVersions':
+    'The same sweep: the days printed on the issued sheets of the project, so the state of the model from such a day is kept. Dates to a job, nothing to a person.',
   'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
     'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
   'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
