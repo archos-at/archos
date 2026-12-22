@@ -819,6 +819,29 @@ Source: `apps/workspace/app/api/user/memory/route.ts`, `apps/workspace/app/api/u
 
 Source: `docs/technical-reference/websocket-gateway.md`
 
+## The open model in a CAD program (ADR-0228)
+
+Off without the WorkOS flag `cad-connector`. How the parts work together:
+[`cad-connection.md`](../architecture/cad-connection.md). The shapes the
+connector sends and receives: `contracts/cad-connector.json`.
+
+| Method | Path | Needs | Purpose |
+|---|---|---|---|
+| `GET`/`POST` | `/api/cad/connection` | session | The person's own machines and open models; `POST` makes a one-time code that connects a machine. |
+| `DELETE` | `/api/cad/devices/{deviceId}` | session, own machine | Disconnect a machine. What it was still asked for is settled first. |
+| `PUT`/`DELETE` | `/api/projects/{id}/cad/link` | `project:view` | Say which project an open model belongs to, or take that back. |
+| `POST` | `/api/projects/{id}/cad/read` | `project:view` | Read from the open model. |
+| `POST` | `/api/projects/{id}/cad/show` | `project:view` | Highlight elements in the open model, or clear the highlight. |
+| `POST` | `/api/projects/{id}/cad/check` | `project:view` | Export the open model and check it. Nothing is filed. |
+| `POST` | `/api/projects/{id}/cad/publish` | `project:documents:write` | Export the open model and file it as a document. |
+| `POST` | `/api/projects/{id}/cad/changes` | `project:edit` | Preview a change. The model stays as it is. |
+| `GET` | `/api/projects/{id}/cad/changes/{changeId}` | `project:view` | One change with its preview and its result. |
+| `POST` | `/api/projects/{id}/cad/changes/{changeId}/apply` | `project:edit`, a person's own decision | Apply a previewed change. Refused when the model has moved on since the preview. |
+| `POST`/`DELETE` | `/api/cad/connector/enroll` | one-time code; machine token | Connect a machine; a machine removes itself. |
+| `POST` | `/api/cad/connector/sync` | machine token | Report the open models and wait for work. |
+| `POST` | `/api/cad/connector/calls/{callId}/result` | machine token, its own call | Answer a call. |
+| `POST` | `/api/cad/connector/calls/{callId}/file` | machine token, its own export | Send the exported model. |
+
 ## BIM / IFC models (ADR-0045)
 
 Every route is gated by the `ifc-models` WorkOS flag AND the document's own
