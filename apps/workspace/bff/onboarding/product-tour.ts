@@ -10,8 +10,6 @@ export function tourStartUrl(path: string, tour: TourId): string {
   return `${path}?${TOUR_QUERY_PARAM}=${tour}`
 }
 
-export const TOUR_START_URL = tourStartUrl(TOUR_HOME, 'welcome')
-
 export function projectTourUrl(projectId: string): string {
   return tourStartUrl(`/app/projects/${projectId}/chat`, 'project')
 }
@@ -133,7 +131,7 @@ export function tourForPath(pathname: string): TourId | null {
 }
 
 export function isSetupPage(pathname: string, search = ''): boolean {
-  return /^\/app\/projects\/[^/]+\/intake(\/|$)/.test(pathname) || new URLSearchParams(search).has(SETUP_PARAM)
+  return /^\/app\/projects\/[^/]+\/(intake|setup)(\/|$)/.test(pathname) || new URLSearchParams(search).has(SETUP_PARAM)
 }
 
 export const TOUR_SEEN_KEYS = {
@@ -151,6 +149,14 @@ export function tourEligibility(prefs: Record<string, unknown>, hasWritten: bool
     welcome: !prefs[TOUR_SEEN_KEYS.welcome],
     project: !prefs[TOUR_SEEN_KEYS.project],
   }
+}
+
+/** No tour starts by itself over the first steps, or over a project its reader has just set up. */
+export function toursWithoutFirstSteps(
+  tours: TourEligibility,
+  reader: { seesProjects: boolean; createdProject: boolean }
+): TourEligibility {
+  return { welcome: tours.welcome && reader.seesProjects, project: tours.project && !reader.createdProject }
 }
 
 export function tourAnchorSelector(anchor: TourAnchor): string {

@@ -45,6 +45,7 @@ export interface IntakeSetupViewProps {
   stale: boolean
   canUpload: boolean
   uploading: boolean
+  uploadsFailed?: boolean
   processing?: boolean
   onFiles: (files: File[], info?: DropInfo) => void
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
@@ -95,7 +96,7 @@ export function setupStepSummaries(view: IntakeView, tShell: Translator): SetupS
     if (view.status === 'failed') return tShell('notes.failed')
     return counts.documentsRead > 0 ? tShell('notes.read', { count: counts.documentsRead }) : undefined
   }
-  const openQuestions = finished ? 0 : questionRound(view).openIds.length
+  const openQuestions = questionRound(view).openIds.length
   const profileNote = (): string | undefined => {
     if (finished) return tShell('notes.done')
     return counts.suggested > 0 ? tShell('notes.values', { count: counts.suggested }) : undefined
@@ -147,6 +148,7 @@ export function IntakeSetupView({
   stale,
   canUpload,
   uploading,
+  uploadsFailed,
   processing = false,
   onFiles,
   onDecide,
@@ -193,7 +195,7 @@ export function IntakeSetupView({
     view,
     projectId,
     busy,
-    canDecide: view.canDecide && !finished,
+    canDecide: view.canDecide && (!finished || step === 'questions'),
     canUpload: dropping,
     uploading,
     onDecide,
@@ -256,7 +258,7 @@ export function IntakeSetupView({
                     <AlertDescription>{t('header.readOnly')}</AlertDescription>
                   </Alert>
                 )}
-                {finished && <CompletedNote view={view} />}
+                {finished && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
                 {failedElsewhere && (
                   <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />
                 )}
@@ -266,7 +268,9 @@ export function IntakeSetupView({
             {children && <div className="mx-auto mb-6 w-full max-w-[1040px] empty:hidden">{children}</div>}
 
             {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
-            {step === 'filing' && <FilingStep {...stepProps} processing={processing} filing={filing} />}
+            {step === 'filing' && (
+              <FilingStep {...stepProps} processing={processing} uploadsFailed={uploadsFailed} filing={filing} />
+            )}
             {step === 'reading' && <ReadingStep {...stepProps} />}
             {step === 'questions' && <QuestionsStep {...stepProps} />}
             {step === 'profile' && <ProfileStep {...stepProps} onComplete={onComplete} onChangeBuilding={onChangeBuilding} />}

@@ -1,14 +1,12 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronDown, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { intakeReadingStepCopy } from '@/i18n/namespaces/intake-reading-step'
-import { cn } from '@/lib/utils'
 import { usePressed } from '../../hooks/use-pressed'
 import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
 import { foundValues, useArrivalOrder } from '../reading/found-values'
@@ -40,24 +38,6 @@ const BAND: Record<ReadingPhase, 'reading' | 'ready' | 'failed' | 'waiting'> = {
   ready: 'ready',
   completed: 'ready',
   failed: 'failed',
-}
-
-function SummaryDisclosure({ summary }: { summary: string }): JSX.Element {
-  const t = useTranslations(intakeReadingStepCopy)
-  const [open, setOpen] = useState(false)
-  return (
-    <Collapsible open={open} onOpenChange={setOpen} data-testid="reading-summary">
-      <CollapsibleTrigger asChild>
-        <Button type="button" variant="inline" className="text-muted-foreground hover:text-foreground gap-1 text-[13px] font-normal pointer-coarse:min-h-11">
-          {t('summary.toggle')}
-          <ChevronDown aria-hidden className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed">{summary}</p>
-      </CollapsibleContent>
-    </Collapsible>
-  )
 }
 
 export function ReadingStep({
@@ -119,9 +99,10 @@ export function ReadingStep({
       )}
 
       {readingOver(phase) && view.summary && (
-        <div className="mt-3">
-          <SummaryDisclosure summary={view.summary} />
-        </div>
+        <section className="mt-[22px]" aria-labelledby="reading-summary" data-testid="reading-summary">
+          <SectionLabel as="h2" id="reading-summary">{t('summary.heading')}</SectionLabel>
+          <p className="mt-2 max-w-prose whitespace-pre-line text-sm leading-relaxed">{view.summary}</p>
+        </section>
       )}
 
       <div className="mt-[26px]">

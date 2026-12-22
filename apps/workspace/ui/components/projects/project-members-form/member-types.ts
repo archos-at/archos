@@ -7,4 +7,5 @@ export interface Member {
   name: string
   profilePictureUrl: string | null
   role: ProjectRole | null
+  officeAccess?: boolean
 }

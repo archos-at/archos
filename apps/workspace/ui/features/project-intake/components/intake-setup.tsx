@@ -19,6 +19,7 @@ import { useIntake, type UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
 import type { SetupStepId } from './steps/types'
+import { withArrivedFiles } from '../lib/arrived-files'
 
 export interface IntakeSetupProps {
   projectId: string
@@ -121,14 +122,15 @@ export function IntakeSetupSession({
 
   return (
     <IntakeSetupView
-      view={view}
+      view={withArrivedFiles(view, files)}
       projectId={projectId}
       projectName={projectName}
       busy={intake.busy}
       stale={intake.stale}
       canUpload={!projectClosed}
       uploading={upload.isUploading}
-      processing={files.some((file) => uploadPhase(file) === 'processing')}
+      uploadsFailed={files.some((file) => file.status === 'failed')}
+      processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
       onFiles={send}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}
