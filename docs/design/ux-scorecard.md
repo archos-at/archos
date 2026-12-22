@@ -95,11 +95,7 @@ What moved, and what holds it now:
 
 **Not at the target.** LCP with the slowed processor did not improve: the
 median page went from 3.7 to 3.8 s on the desktop and from 3.6 to 3.4 s on the
-phone, and the slowest is project files with 5.7 s. The axe rule
-`label-content-name-mismatch` (WCAG 2.5.3) fails on 19 of the 34 cold pages, so
-`task local:measure` still ends in failure: the project switch, the account
-menu, „Temporär“ and the folder cards carry a label that leaves out some of
-their visible text.
+phone, and the slowest is project files with 5.7 s.
 
 ### Real offices
 

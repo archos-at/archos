@@ -2224,8 +2224,8 @@ export const chat: typeof en.chat = {
   },
   temporary: {
     label: 'Temporär',
-    switchOn: 'Temporären Chat einschalten',
-    switchOff: 'Temporären Chat ausschalten',
+    switchOn: 'Temporär chatten: einschalten',
+    switchOff: 'Temporär chatten: ausschalten',
     switchOnTitle: 'Temporären Chat einschalten: {productName} merkt sich aus diesem Chat nichts.',
     switchOffTitle:
       'Temporären Chat ausschalten: Ab jetzt kann {productName} sich wieder etwas merken. Was bisher gesagt wurde, bleibt außen vor.',
