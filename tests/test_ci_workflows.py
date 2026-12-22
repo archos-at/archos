@@ -434,7 +434,7 @@ def test_the_gate_records_a_tier_only_when_all_its_jobs_passed(tmp_path):
     assert gate["if"] == "always()"
     assert set(gate["needs"]) == set(JOBS) - {"ci-ok"}
     assert "github.event_name == 'pull_request'" in step["if"]
-    assert upload["with"]["name"] == "ci-passed-${{ steps.passed.outputs.keys }}"
+    assert upload["with"]["name"] == "ci-passed-${{ github.sha }}-${{ steps.passed.outputs.keys }}"
     for other in WORKFLOWS.glob("*.yml"):
         if other.name != "ci.yml":
             assert "ci-passed-" not in other.read_text(encoding="utf-8")
