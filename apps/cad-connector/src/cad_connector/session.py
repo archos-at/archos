@@ -48,10 +48,13 @@ class Session:
     failures: int = 0
     refused_token: str | None = None
     token: str | None = None
+    nobody_asks: asyncio.Event = field(default_factory=asyncio.Event)
     sharing: ModelSharing = field(init=False)
 
     def __post_init__(self) -> None:
         self.sharing = ModelSharing(self)
+
+        self.nobody_asks.set()
 
     @property
     def busy(self) -> bool:
@@ -165,6 +168,7 @@ class Session:
             self.received.add(call.id)
             self.unanswered.add(call.id)
             self.open_calls += 1
+            self.nobody_asks.clear()
             self.calls.put_nowait((synced, credential))
         if self.busy:
             await self._rest_until_news(HEARTBEAT_SECONDS)
@@ -177,6 +181,8 @@ class Session:
                 tasks.create_task(self._work_on(synced, credential.token, archicad_is_free))
                 await archicad_is_free.wait()
                 self.open_calls -= 1
+                if not self.busy:
+                    self.nobody_asks.set()
                 self.wake.set()
 
     async def _work_on(self, synced: Synced, token: str, archicad_is_free: asyncio.Event) -> None:

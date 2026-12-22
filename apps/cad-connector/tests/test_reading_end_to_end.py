@@ -136,6 +136,8 @@ def test_the_words_of_an_option_find_its_property(shared_office):
 def test_an_overview_names_what_a_change_can_choose_from(shared_office):
     found = shared_office.workspace.result("overview")
     assert set(found["composites"]) == set(COMPOSITES.values())
+    assert found["compositeThicknesses"]["AW 25 HLZ + 18 WDVS"] == 0.43
+    assert found["compositeThicknesses"].keys() == set(found["composites"])
     assert set(found["zoneCategories"]) == set(ZONE_CATEGORIES.values())
     on_layers = {one["name"]: one["elements"] for one in found["layers"]}
     assert on_layers["Räume"] == found["elementCounts"]["Zone"]

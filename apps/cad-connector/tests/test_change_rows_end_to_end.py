@@ -300,3 +300,15 @@ def test_part_of_a_previewed_change_can_be_applied_and_nothing_else(open_office)
     found = open_office.workspace.result("apply", {**part, "basis": basis})
     assert (found["verified"], len(found["changes"])) == (1, 1)
     assert open_office.archicad.elements[two.guid] == two
+
+
+def test_a_typed_thickness_is_refused_with_the_composites_that_come_closest(open_office):
+    layered = host(open_office)
+    applied(open_office, change(setting("AW 25 HLZ + 18 WDVS", "Construction_CompositeName", layered.guid)))
+    wanted = change(setting(0.5, "General_Thickness", layered.guid))
+    error = open_office.workspace.error("rehearse", wanted)
+    assert error["code"] == "invalid"
+    assert "is 0.43 m thick; 0.5 m has no composite" in error["message"]
+    assert "'AW 38 HLZ + 14 WDVS' 0.52 m" in error["message"]
+    exact = open_office.workspace.error("rehearse", change(setting(0.52, "General_Thickness", layered.guid)))
+    assert "0.52 m has a composite. The closest for a Wall: 'AW 38 HLZ + 14 WDVS' 0.52 m" in exact["message"]

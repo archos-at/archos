@@ -315,6 +315,7 @@ export type CadOutdatedZone = z.infer<typeof outdatedZones>[number]
 export const cadOverviewSchema = z.object({
   stories: z.array(z.object({ index: z.number().int(), name: z.string() })),
   composites: z.array(z.string()).default([]),
+  compositeThicknesses: z.record(z.string(), z.number()).default({}),
   layers: z.array(z.object({ name: z.string(), elements: z.number().int() })).default([]),
   zoneCategories: z.array(z.string()).default([]),
   choices: z.record(z.string(), z.array(z.string())).default({}),

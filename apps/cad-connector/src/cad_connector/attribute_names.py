@@ -97,6 +97,7 @@ async def read_composites(
             one["name"],
             one["totalThickness"],
             tuple(_layer(skin["compositeSkin"], materials) for skin in one["compositeSkins"]),
+            frozenset(one["useWith"]),
         )
         for one in found
     }

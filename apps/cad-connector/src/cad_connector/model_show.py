@@ -1,4 +1,5 @@
 import logging
+from collections import Counter
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -43,7 +44,20 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
         await _mark(instance, wanted, {})
     plan = await unless_it_fails("the floor plan", read_plan(instance, stories, {}, (), False))
     shown = len(seen.visible - set(refused))
-    return {"shown": shown, "notFound": missing, **seen.as_result()} | ({"plan": plan} if plan else {})
+    elsewhere = _marked_elsewhere(seen, stories) if wanted.mode == "highlight" else {}
+    return (
+        {"shown": shown, "notFound": missing, **seen.as_result()}
+        | ({"alsoMarkedOnStories": elsewhere} if elsewhere else {})
+        | ({"plan": plan} if plan else {})
+    )
+
+
+def _marked_elsewhere(seen: Seen, stories: Stories) -> dict[str, int]:
+    if seen.window != "plan" or not seen.visible:
+        return {}
+    here = {stories[guid] for guid in seen.visible}
+    others = Counter(story for story in stories.values() if story is not None and story not in here)
+    return {str(story): others[story] for story in sorted(others)}
 
 
 async def _mark(instance: Instance, wanted: ShowInput, colors: dict[str, list[int]]) -> list[str]:

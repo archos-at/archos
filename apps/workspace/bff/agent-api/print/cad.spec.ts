@@ -29,6 +29,17 @@ describe('the open model print', () => {
     expect(said(cadShow({ shown: 1, notFound: [] }))).toContain('Shown in Archicad: 1 element.')
   })
 
+  it('counts what is marked on the stories the person does not see now', () => {
+    const text = said(cadShow({ shown: 12, notFound: [], window: 'plan', zoomed: true, alsoMarkedOnStories: { 0: 9, 2: 20 } }))
+    expect(text).toContain('9 on story 0, 20 on story 2')
+  })
+
+  it('says how thick a wall really gets', () => {
+    const change = { guid: GUID, type: 'Wall', action: 'set', field: 'Construction_CompositeName', before: 'A', after: 'B', section: { before: { thickness: 0.45 }, after: { thickness: 0.52 } } }
+    const text = said(cadChange({ id: 'c', title: 't', cadProjectName: 'Haus', status: 'previewed', changes: [change, { ...change }] }))
+    expect(text).toContain('from 0.45 m to 0.52 m on 2 element(s)')
+  })
+
   it('names in the overview everything a change can name', () => {
     const text = said(
       cadRead({
@@ -37,12 +48,13 @@ describe('the open model print', () => {
         elementCounts: { Wall: 42 },
         selection: { count: 1, rows: [{ guid: GUID, type: 'Wall', elementId: 'W-01', story: 2, values: {} }] },
         composites: ['AW 38, verputzt', 'IW 12'],
+        compositeThicknesses: { 'IW 12': 0.12 },
         layers: [{ name: 'Wände', elements: 42 }, { name: 'Raster', elements: 0 }],
         zoneCategories: ['Wohnen'],
         choices: { Category_Position: ['Außen', 'Innen'] },
       })
     )
-    expect(text).toContain('composites (2): "AW 38, verputzt", "IW 12"')
+    expect(text).toContain('composites with their whole thickness (2): "AW 38, verputzt", "IW 12" 0.12 m')
     expect(text).toContain('layers with elements (1): "Wände" 42')
     expect(text).toContain('empty layers (1): "Raster"')
     expect(text).toContain('zone categories (1): "Wohnen"')

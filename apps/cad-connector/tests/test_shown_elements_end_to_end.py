@@ -62,6 +62,15 @@ def test_what_3d_does_not_show_is_shown_on_the_story_with_the_most_of_it(office)
     assert view(office) == ("FloorPlan", 1)
 
 
+def test_marks_on_stories_the_plan_does_not_show_are_counted(office):
+    zones = [*of_kind(office, 0, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
+    found = office.workspace.result("show", {"groups": [{"guids": zones}]})
+    assert (found["shown"], found["alsoMarkedOnStories"]) == (2, {"0": 1})
+    assert set(office.archicad.highlight.colors) == set(zones)
+    found = office.workspace.result("show", {"groups": [{"guids": zones}], "mode": "select"})
+    assert "alsoMarkedOnStories" not in found
+
+
 @pytest.mark.parametrize(
     ("window", "stories", "expected"),
     [("plan", (0, 0, 2), ("plan", ("FloorPlan", 0))), ("3d", (2,), ("3d", ("3DModel", 0)))],

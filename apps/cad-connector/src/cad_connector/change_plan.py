@@ -17,6 +17,7 @@ from cad_connector.property_catalogue import Property
 from cad_connector.property_states import PropertyState, read_states, with_calculated
 from cad_connector.shown_fields import refuse_unknown_attributes
 from cad_connector.step_schema import holds_reference, params_problem
+from cad_connector.typed_thickness import refuse_typed_thickness
 from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step, ValueStatus
 
 SET_PROPERTIES = "SetPropertyValuesOfElements"
@@ -159,6 +160,7 @@ async def make_plan(instance: Instance, wanted: ChangeInput) -> Plan:
     if not wanted.properties and not wanted.steps:
         raise CallFailed("invalid", "The change names no property value and no step.")
     steps = tuple([await _planned(instance, at, one) for at, one in enumerate(wanted.steps, start=1)])
+    await refuse_typed_thickness(instance, wanted.properties)
     named, values = await _named_values(instance, wanted.properties)
     items = ((step.title, item) for step in steps for item in step.items if isinstance(item, dict))
     hosts = created_elements.host_guids(items)

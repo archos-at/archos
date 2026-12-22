@@ -1,5 +1,6 @@
 from cad_connector.element_reads import FLOOR_PLAN, read_rows
 from cad_connector.instances import Instance
+from cad_connector.story_plans import read_builds, unless_it_fails
 from cad_connector.wire import CallFailed
 
 CHOICES = ("Category_Position", "Category_RenovationStatus", "Category_StructuralFunction")
@@ -17,6 +18,7 @@ async def read_overview(instance: Instance) -> dict:
         "elementCounts": {one["elementType"]: one["count"] for one in summary["byType"]},
         "selection": {"count": count, "rows": [one.model_dump(by_alias=True) for one in rows]},
         "composites": await _attribute_names(instance, "Composite"),
+        "compositeThicknesses": await unless_it_fails("the thickness of the composites", _thicknesses(instance)) or {},
         "layers": [
             {"name": name, "elements": elements_on.get(name, 0)} for name in await _attribute_names(instance, "Layer")
         ],
@@ -32,6 +34,12 @@ async def _attribute_names(instance: Instance, kind: str) -> list[str]:
         if error.code == "refused":
             return []
         raise
+
+
+async def _thicknesses(instance: Instance) -> dict[str, float]:
+    guids = [one.guid for one in (await instance.attributes("Composite")).attributes]
+    builds = await read_builds(instance, guids)
+    return {one.name: round(one.thickness, 4) for one in sorted(builds.values(), key=lambda one: one.name)}
 
 
 async def _choices(instance: Instance) -> dict[str, list[str]]:

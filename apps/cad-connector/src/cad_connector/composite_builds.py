@@ -13,6 +13,7 @@ class CompositeBuild:
     name: str
     thickness: float
     layers: tuple[Layer, ...]
+    used_with: frozenset[str] = frozenset()
 
     def drawn(self) -> dict:
         layers = [{"name": one.name, "thickness": one.thickness, "core": one.core} for one in self.layers]

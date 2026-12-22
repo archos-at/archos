@@ -11,6 +11,13 @@ const valueOf = (value: unknown): unknown => (isRecord(value) || Array.isArray(v
 const namesOf = (value: unknown): string => (Array.isArray(value) ? value : []).map((name) => quotedWord(String(name))).join(', ')
 const listed = (label: string, names: unknown): string[] => (Array.isArray(names) && names.length > 0 ? [`${label} (${names.length}): ${namesOf(names)}`] : [])
 
+function composites(names: unknown, thicknesses: unknown): string[] {
+  if (!Array.isArray(names) || names.length === 0) return []
+  const thick = isRecord(thicknesses) ? thicknesses : {}
+  const shown = names.map(String).map((name) => `${quotedWord(name)}${typeof thick[name] === 'number' ? ` ${thick[name]} m` : ''}`)
+  return [`composites with their whole thickness (${names.length}): ${shown.join(', ')}`]
+}
+
 function editability(properties: readonly Row[]): string[] {
   const calculated = properties.filter((one) => one.calculated === true && one.editable === true).map(({ key }) => String(key))
   const keys = (editable: boolean) => properties.filter((one) => one.editable === editable).map(({ key }) => String(key))
@@ -83,6 +90,25 @@ function formulaFacts(rows: readonly Row[]): string[] {
   return [`A formula gives ${fields} now, and typed values would replace it on ${replaced.length} element(s): tell the person.`]
 }
 
+const thicknessOn = (row: Row, side: 'before' | 'after'): unknown => {
+  const at = isRecord(row.section) ? row.section[side] : null
+  return isRecord(at) ? at.thickness : undefined
+}
+
+/** What was asked for and what a build-up really gives are two numbers, and the person hears the real one. */
+function thicknessFacts(rows: readonly Row[]): string[] {
+  const counted = new Map<string, number>()
+  for (const row of rows) {
+    const [before, after] = [thicknessOn(row, 'before'), thicknessOn(row, 'after')]
+    if (typeof before === 'number' && typeof after === 'number' && before !== after) {
+      const said = `from ${before} m to ${after} m`
+      counted.set(said, (counted.get(said) ?? 0) + 1)
+    }
+  }
+  if (counted.size === 0) return []
+  return [`thickness really goes ${[...counted].map(([said, count]) => `${said} on ${count} element(s)`).join(', ')}. When the person asked for another number, say so`]
+}
+
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 
 const WAITING: Record<string, string> = {
@@ -117,7 +143,7 @@ export function cadChange(body: Row): Layout | null {
     head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
-      ...(body.status === 'previewed' ? formulaFacts(recordsIn(body.changes)) : []),
+      ...(body.status === 'previewed' ? [...formulaFacts(recordsIn(body.changes)), ...thicknessFacts(recordsIn(body.changes))] : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...zoneFacts(body, outcome),
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
@@ -187,7 +213,7 @@ function overview(body: Row): Layout | null {
     head: [`Open model ${quotedWord(String(body.projectName))}.`],
     facts: [
       `elements: ${Object.entries(body.elementCounts).map(([type, count]) => `${type} ${String(count)}`).join(', ')}`,
-      ...listed('composites', body.composites),
+      ...composites(body.composites, body.compositeThicknesses),
       ...(used.length > 0 ? [`layers with elements (${used.length}): ${used.map(({ name, elements }) => `${quotedWord(String(name))} ${String(elements)}`).join(', ')}`] : []),
       ...listed('empty layers', empty.map(({ name }) => name)),
       ...listed('zone categories', body.zoneCategories),
@@ -301,6 +327,12 @@ export function cadRead(body: Row): Layout | null {
 
 const placeOf = (window: unknown): string => (window === 'plan' ? ', in the floor plan' : window === '3d' ? ', in the 3D window' : '')
 
+function markedElsewhere(stories: unknown): string[] {
+  const counts = isRecord(stories) ? Object.entries(stories) : []
+  if (counts.length === 0) return []
+  return [`marked just the same, seen once the person opens that story: ${counts.map(([story, count]) => `${String(count)} on story ${story}`).join(', ')}. So all of them are marked: give the person the whole number`]
+}
+
 export function cadShow(body: Row): Layout | null {
   if (typeof body.shown !== 'number') return null
   const missing = Array.isArray(body.notFound) ? body.notFound : []
@@ -309,6 +341,7 @@ export function cadShow(body: Row): Layout | null {
     rows: missing.map((id) => ({ id })),
     columns: [plainColumn('id')],
     head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}.`],
+    facts: markedElsewhere(body.alsoMarkedOnStories),
     notes:
       body.zoomed === false
         ? ['The person does not see them there: they are on another story, hidden or cut away. Say so, and offer the other `window`.']

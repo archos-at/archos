@@ -135,3 +135,13 @@ def test_a_slice_holds_one_kind_so_that_a_slow_one_never_rides_on_a_quick_one():
     assert (copy.next_kind, copy.next_to_read(40)) == ("Mesh", ["HILL"])
     copy.touch(["NEW"], 2)
     assert copy.next_to_read(40) == ["NEW"]
+
+
+def test_what_changes_while_it_is_being_read_is_read_once_more():
+    copy = settled(piece("A"), piece("B", at=30))
+    copy.touch(["A", "B"], now=1)
+    assert copy.next_to_read(40) == ["A", "B"]
+    copy.touch(["b"], now=2)
+    assert copy.being_read == {"A"}
+    assert copy.next_to_read(40) == ["B", "A"]
+    assert copy.being_read == {"A", "B"}

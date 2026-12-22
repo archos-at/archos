@@ -57,7 +57,7 @@ export const cadOperations = [
     description:
       'Works out a change and writes nothing: Archicad runs it and rolls it back. The person then sees a card with the picture, every value ' +
       'before and after and the button to apply it; only a preview made or shown again in this answer has one. So this one call is all a change takes: ' +
-      'never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by ' +
+      'never say that it is done. A wall gets thicker by another composite, whose whole thickness the overview says; none may give exactly what was asked: take the closest and say the real number. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by ' +
       'one, `steps` runs other commands. A new construction element names its favorite or its build-up (composite, profile, or building material with ' +
       'its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. Rooms beside a wall ' +
       'that changes are updated with it. No values in the answer means there was nothing to change.',
@@ -195,7 +195,10 @@ export const cadOperations = [
     path: '/api/projects/[id]/cad/show',
     params,
     body: cadShowRequestSchema,
-    examples: [{ params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Door'] }] } }],
+    examples: [
+      { params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Door'] }] } },
+      { params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Zone'], where: [{ property: 'General_Area', operator: 'lt', value: 10 }] }] } },
+    ],
     readOnly: true,
     load: () => import('@/app/api/projects/[id]/cad/show/route'),
   },
@@ -268,7 +271,8 @@ export const cadMergedOperations = [
       'Acts on the model the person has open in Archicad. By `act`: `preview` works out a change and writes nothing, `apply` writes a ' +
       'previewed change as one undo step once the person accepts it, `revert` takes an applied one back, `withdraw` closes one nobody applied, `check` runs the building rules over the open model, ' +
       '`show` highlights or selects elements on the person’s screen, `publish` files the model as IFC, `link` and `unlink` ' +
-      'say which project it is, `sharing` pauses or resumes sending its state there, `copies-delete` deletes what was sent for good. Read it first with cad-read.',
+      'say which project it is, `sharing` pauses or resumes sending its state there, `copies-delete` deletes what was sent for good. ' +
+      'What a wish names by type, story or condition goes straight into `preview` or `show`; cad-read only for what the answer still needs.',
     discriminator: 'act',
     variants: {
       preview: route('cad-change-preview'),

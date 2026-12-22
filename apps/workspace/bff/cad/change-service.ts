@@ -42,6 +42,7 @@ import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
 import { releaseCalls } from './sweep'
 import { changeView } from './views'
+import { withWholeNames } from './whole-names'
 import { refuseUndecided, writtenOut } from './written-out'
 import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView, type CadWaiting } from './wire'
 
@@ -127,7 +128,7 @@ export async function previewChange(
   const planned = { title, properties, steps }
   const { basis, changes, picture, rehearsed, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   refuseUndecided(changes, given)
-  const input = { ...planned, title: title.replaceAll(COUNT, String(elementsIn(changes))) }
+  const input = { ...planned, title: withWholeNames(title.replaceAll(COUNT, String(elementsIn(changes))), changes) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
   if (same) return changeView(same)

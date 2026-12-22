@@ -68,6 +68,7 @@ const many = (count: number): string[] => Array.from({ length: count }, (_, at) 
 const overview = {
   stories: many(40).map((name, index) => ({ index, name })),
   composites: many(500),
+  compositeThicknesses: Object.fromEntries(many(500).map((name) => [name, 0.4275])),
   layers: many(500).map((name) => ({ name, elements: 1 })),
   zoneCategories: many(500),
   choices: { Category_Position: many(500), Category_RenovationStatus: many(500), Category_StructuralFunction: many(500) },

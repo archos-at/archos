@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cad_connector.archicad_port import ConnectionLost, canonical
+from cad_connector.archicad_port import ConnectionLost, canonical, standing_back_until
 from cad_connector.element_facts import read_pieces
 from cad_connector.element_pieces import BUILT, FURNISHED
 from cad_connector.element_reads import elements_of, read_rows
@@ -97,7 +97,8 @@ class ModelSharing:
         archicad = one.instance.archicad
         kept_busy = archicad.seconds_answering
         try:
-            await self._step(one)
+            with standing_back_until(self.session.nobody_asks):
+                await self._step(one)
             one.failures = 0
             one.next_at = time.monotonic() + (REST_SHARE * (archicad.seconds_answering - kept_busy) or IDLE_SECONDS)
         except (ProjectSwitched, ConnectionLost):
@@ -149,9 +150,10 @@ class ModelSharing:
         pieces = await read_pieces(instance, there) if there else []
         await instance.confirm_project()
         one.at_once[kind] = _next_slice(size, instance.archicad.longest_answer)
-        copy.remove(set(guids) - {row.guid for row in there}, copy.changed_at)
+        copy.remove(copy.being_read - {row.guid for row in there}, copy.changed_at)
         for piece in pieces:
-            copy.keep(one.outbox.put(piece))
+            if piece["guid"] in copy.being_read:
+                copy.keep(one.outbox.put(piece))
         if one.outbox.is_full or not copy.to_read:
             await self._send_pieces(one)
         self.session.watch.news.set()

@@ -34,6 +34,7 @@ class ModelCopy:
     known: dict[str, KnownElement] = field(default_factory=dict)
     to_read: dict[str, bool] = field(default_factory=dict)
     kinds: dict[str, str] = field(default_factory=dict)
+    being_read: set[str] = field(default_factory=set)
     listed: bool = False
     frame: str | None = None
     told: str | None = None
@@ -63,10 +64,14 @@ class ModelCopy:
 
     def next_to_read(self, most: int) -> list[str]:
         kind = self.next_kind
-        return list(islice(takewhile(lambda guid: self.kinds.get(guid, NEW_KIND) == kind, self.to_read), most))
+        found = list(islice(takewhile(lambda guid: self.kinds.get(guid, NEW_KIND) == kind, self.to_read), most))
+        self.being_read = {*found}
+        return found
 
     def touch(self, guids: Iterable[str], now: float) -> None:
-        self.to_read = dict.fromkeys((one.upper() for one in guids), True) | self.to_read
+        touched = [one.upper() for one in guids]
+        self.being_read -= {*touched}
+        self.to_read = dict.fromkeys(touched, True) | self.to_read
         self.changed_at = now
 
     def remove(self, guids: Iterable[str], now: float) -> None:

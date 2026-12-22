@@ -1,0 +1,10 @@
+---
+# area: bim
+# date: 2026-12-22
+improvements:
+  - >
+    When you ask for thicker walls in Archicad, ARCHOS picks the build-up of your model that comes closest and
+    tells you how thick the walls really get.
+  - >
+    Rooms or walls marked on several stories are counted together, and a change can be taken back without
+    waiting for the copy of the model.
