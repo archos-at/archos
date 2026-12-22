@@ -83,7 +83,7 @@ function Sources({ app, sources }: { app: HostApp; sources: EvidenceSource[] }) 
   return (
     <section className="flex flex-col gap-3">
       <SectionLabel as="h2">{t('answerEvidence.sources', { count: sources.length })}</SectionLabel>
-      <ol className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-6" data-testid="answer-evidence-sources">
+      <ol className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-6" data-testid="answer-evidence-sources">
         {sources.map((source, index) => (
           <SourceSheet key={index} app={app} source={source} number={index + 1} />
         ))}

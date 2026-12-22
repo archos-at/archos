@@ -8,7 +8,7 @@ import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import { cn } from '@/lib/utils'
 import { WHOLE_SHEET, zoomAround, zoomMoved, type Zoom } from './zoom'
 
-export const SHEET_GLIDE = 'transition-transform duration-deliberate ease-in-out motion-reduce:transition-none'
+export const SHEET_GLIDE = 'transition-transform duration-deliberate ease-move motion-reduce:transition-none'
 const WHEEL_ZOOM = 0.01
 const ZOOM_STEP = 1.6
 

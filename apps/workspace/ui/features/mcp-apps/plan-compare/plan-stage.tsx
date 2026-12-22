@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { ChevronsLeftRight } from 'lucide-react'
 import { MARK_INK, NEWER_INK, OLDER_INK, rgbCss } from '@/features/documents/components/revision-compare/lib/tint'
 import { CommentPin } from '@/components/ui/comment-pin'
+import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import type { CompareRegion } from '@/lib/documents/revision-compare-types'
@@ -86,7 +87,7 @@ export function PlanStage({ sheets, compared, mode, picked, zoom, onZoom, onPick
     >
       <Sheet src={sheets.newer} alt={t('planCompare.newerSheet', { name: compared.newerName })} ink={overlay ? rgbCss(NEWER_INK) : null} />
       <div
-        className={cn('absolute inset-0 overflow-hidden', overlay ? 'mix-blend-multiply' : 'bg-white', !held && 'transition-[clip-path] duration-deliberate ease-in-out group-data-held/stage:transition-none motion-reduce:transition-none')}
+        className={cn('absolute inset-0 overflow-hidden', overlay ? 'mix-blend-multiply' : 'bg-white', !held && 'transition-[clip-path] duration-deliberate ease-move group-data-held/stage:transition-none motion-reduce:transition-none')}
         style={{ clipPath: `inset(0 ${overlay ? 0 : share(1 - showsOlderTo)} 0 0)` }}
       >
         <div className="absolute inset-0 origin-top-left" style={{ transform: olderTransform(compared.alignment, size.width, size.height) }}>
@@ -193,9 +194,7 @@ function VersionName({ ink, newer = false, children }: { ink: Parameters<typeof 
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', newer ? 'justify-end font-medium' : 'text-muted-foreground')}>
       {ink && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: rgbCss(ink) }} />}
-      <span className="min-w-0 truncate" title={children}>
-        {children}
-      </span>
+      <MiddleTruncate text={children} tail={12} />
     </span>
   )
 }

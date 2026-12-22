@@ -34,7 +34,7 @@ export function SourceSheet({ app, source, number }: { app: HostApp; source: Evi
             <span
               className={cn(
                 'rounded-inline text-paper-ink flex aspect-[1/1.414] h-full flex-col justify-between bg-white p-2 shadow-md transition-transform duration-base ease-out group-hover:-translate-y-0.5 motion-reduce:transition-none',
-                picture.state === 'loading' && 'animate-pulse motion-reduce:animate-none',
+                picture.state === 'loading' && 'animate-skeleton-shimmer motion-reduce:animate-none',
               )}
               aria-hidden
             >

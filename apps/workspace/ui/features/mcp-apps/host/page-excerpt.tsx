@@ -69,7 +69,7 @@ export function PageExcerpt({ src, box, label, frame, alignment, className, chil
           <image href={src} width={ratio} height={1} preserveAspectRatio="none" transform={placed} />
         </svg>
       ) : (
-        <span aria-hidden className="bg-muted rounded-control absolute inset-0 animate-pulse motion-reduce:animate-none" />
+        <span aria-hidden className="bg-muted rounded-control absolute inset-0 animate-skeleton-shimmer motion-reduce:animate-none" />
       )}
       {src && children?.({ left: percent((box.x * ratio + (box.w * ratio) / 2 - view.x) / view.w), top: percent((box.y + box.h / 2 - view.y) / view.h) })}
     </span>

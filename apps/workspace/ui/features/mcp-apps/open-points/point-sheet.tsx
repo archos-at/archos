@@ -41,7 +41,7 @@ export function PointSheet({ app, points, current, onPick }: PointSheetProps) {
   return (
     <figure className="bg-desk rounded-surface flex flex-col gap-2 p-3" data-testid="point-sheet">
       {picture.state === 'loading' ? (
-        <div aria-hidden className="bg-sheet rounded-control aspect-[1.414] w-full animate-pulse shadow-sm motion-reduce:animate-none" />
+        <div aria-hidden className="bg-sheet rounded-control aspect-[1.414] w-full animate-skeleton-shimmer shadow-sm motion-reduce:animate-none" />
       ) : (
         <SheetStage
           frame={frame}

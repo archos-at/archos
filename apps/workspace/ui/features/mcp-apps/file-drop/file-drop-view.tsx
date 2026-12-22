@@ -141,7 +141,7 @@ function DropZone({ app, projectId, root }: { app: ViewProps['app']; projectId: 
         {place.mayFile ? (
           <div className="border-foreground/20 rounded-surface group-data-over/zone:border-foreground flex flex-col items-center gap-3 border border-dashed px-4 py-8 text-center transition-colors duration-quick">
             <SheetsMark lifted={isOver(place)} />
-            <p className="text-sm text-balance">{t('fileDrop.drop', { folder: nameOf(place) })}</p>
+            <p className="text-sm text-balance">{t(place.inside.length > 0 ? 'fileDrop.dropOrOnFolder' : 'fileDrop.drop', { folder: nameOf(place) })}</p>
             <Button size="sm" data-testid="file-drop-choose" onClick={() => picker.current?.click()}>
               {t('fileDrop.choose')}
             </Button>

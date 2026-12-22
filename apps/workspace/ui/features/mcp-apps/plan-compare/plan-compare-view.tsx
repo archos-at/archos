@@ -109,7 +109,7 @@ function Comparison({ app, first, pair, hostContext }: Pick<ViewProps, 'app' | '
             {sheets.sheets ? (
               <PlanStage key={page} sheets={sheets.sheets} compared={compared} mode={mode} picked={picked} zoom={zoom} onZoom={setZoom} onPick={pick} />
             ) : (
-              <div aria-hidden data-testid="plan-stage-loading" className="bg-sheet rounded-control aspect-[1.414] w-full animate-pulse shadow-sm motion-reduce:animate-none" />
+              <div aria-hidden data-testid="plan-stage-loading" className="bg-sheet rounded-control aspect-[1.414] w-full animate-skeleton-shimmer shadow-sm motion-reduce:animate-none" />
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <ToggleGroup type="single" segmented value={mode} onValueChange={(value) => value && setMode(value as CompareMode)} aria-label={t('planCompare.mode')}>
@@ -175,7 +175,7 @@ function Changes({ compared, sheets, picked, onPick }: ChangesProps) {
               aria-pressed={picked === change}
               onClick={() => onPick(picked === change ? null : change)}
               className={cn(
-                'rounded-surface hover:bg-hover flex w-full items-center gap-4 p-2 text-left transition-colors duration-quick',
+                'rounded-surface hover:bg-hover flex w-full items-center gap-4 p-2 text-left max-sm:flex-col max-sm:items-start max-sm:gap-2 transition-colors duration-quick',
                 FOCUS_RING,
                 picked === change && 'bg-desk',
               )}
