@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { render } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import { leadUpToMatch } from '../lib/passage-window'
-import { FieldShortcut } from './search-atoms'
+import { FieldShortcut, MatchedText } from './search-atoms'
 
 const inGerman = (ui: ReactElement) =>
   render(
@@ -43,5 +43,13 @@ describe('leadUpToMatch', () => {
     expect(lead.endsWith(shown[0].text)).toBe(true)
     expect(shown[0].text.startsWith(' ')).toBe(false)
     expect(shown[1]).toEqual({ text: 'Fluchtweglänge', match: true })
+  })
+})
+
+describe('MatchedText', () => {
+  it('lets a file name wrap after an underscore, with its text unchanged', () => {
+    const { container } = render(<MatchedText segments={[{ text: '02_', match: false }, { text: 'Ausführungsplanung_Plan', match: true }]} />)
+    expect(container.textContent).toBe('02_Ausführungsplanung_Plan')
+    expect(Array.from(container.querySelectorAll('wbr')).map((point) => point.previousSibling?.textContent)).toEqual(['_', '_'])
   })
 })

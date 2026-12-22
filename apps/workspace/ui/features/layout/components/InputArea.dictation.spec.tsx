@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, onTestFinished, test, vi } from 'vitest'
 import type { DictationButtonProps } from '@/features/dictation'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }))
@@ -52,7 +52,7 @@ vi.mock('@/features/documents/components/file-preview-dialog', () => ({ FilePrev
 
 vi.mock('@/features/dictation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/dictation')>()),
-  DictationButton: ({ onTranscript, onError, readContext }: DictationButtonProps) => (
+  DictationButton: ({ onTranscript, onError, readContext, channel }: DictationButtonProps) => (
     <>
       <button
         type="button"
@@ -68,10 +68,19 @@ vi.mock('@/features/dictation', async (importOriginal) => ({
       <button type="button" onClick={() => onError('The recording could not be transcribed.')}>
         fake failure
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          channel?.publish({ state: { phase: 'recording', elapsedSeconds: 1, levels: [] }, toggle: vi.fn(), release: vi.fn() })
+        }
+      >
+        fake recording
+      </button>
     </>
   ),
 }))
 
+import { useChatStore } from '@/features/chat/store'
 import { InputArea } from './InputArea'
 
 function composer(): HTMLTextAreaElement {
@@ -79,6 +88,25 @@ function composer(): HTMLTextAreaElement {
 }
 
 describe('InputArea dictation', () => {
+  test('a recording opens the resting composer, so its strip has a row of its own', () => {
+    const before = useChatStore.getState().currentConversation
+    onTestFinished(() => void useChatStore.setState({ currentConversation: before }))
+    const now = new Date()
+    useChatStore.setState({
+      currentConversation: {
+        id: 'chat-1', userId: 'u1', projectId: null, title: 'Fluchtwege', createdAt: now, updatedAt: now,
+        messages: [{ id: 'm1', role: 'user', content: 'Welche Fluchtweglänge gilt?', timestamp: now }],
+      },
+    })
+    const { container } = render(<InputArea isAuthenticated={true} />)
+    expect(container.querySelector('[data-resting]')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'fake recording' }))
+
+    expect(screen.getByTestId('dictation-strip')).toBeInTheDocument()
+    expect(container.querySelector('[data-resting]')).toBeNull()
+  })
+
   test('appends to the end when the composer never had a caret', async () => {
     render(<InputArea isAuthenticated={true} />)
 

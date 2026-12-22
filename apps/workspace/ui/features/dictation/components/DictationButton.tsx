@@ -303,6 +303,11 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
   )
 }
 
+export function useDictationUnderWay(channel: DictationChannel): boolean {
+  const underWay = () => ['recording', 'transcribing'].includes(channel.get().state.phase)
+  return useSyncExternalStore(channel.subscribe, underWay, underWay)
+}
+
 export function LiveDictationStrip({ channel, locale }: { channel: DictationChannel; locale: string }) {
   const { state, toggle } = useSyncExternalStore(channel.subscribe, channel.get, channel.get)
   return <DictationStrip state={state} locale={locale} onToggle={toggle} />

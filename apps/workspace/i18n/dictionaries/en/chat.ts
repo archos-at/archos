@@ -94,6 +94,7 @@ export const chat = {
     placeholder: 'Ask {productName} about this project …',
     placeholderPersonal: 'Ask {productName} anything …',
     placeholderSubject: 'Ask a question …',
+    placeholderResting: 'Ask a follow-up …',
     sources: 'Data basis',
     sourcesAria: 'Data basis — {enabled} of {total} sources enabled. Opens the data sources panel.',
     sourcesActiveMobile: '{count, plural, one {# source} other {# sources}} active',

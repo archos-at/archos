@@ -1,0 +1,17 @@
+---
+# area: general
+# date: 2026-12-22
+improvements:
+  - >
+    On a phone, the empty message box shrinks to one row while you read, so more
+    of the answer fits on the screen. Tap it and it opens again.
+  - >
+    On a phone, project settings and organization settings list all their
+    sections in one menu. Before, most of them stood past the edge of the screen.
+  - >
+    On a phone, the card of a Word, Excel or PDF file shows far more of the
+    file's name.
+fixes:
+  - >
+    Tapping the search in the project list no longer zooms the page on an
+    iPhone.
