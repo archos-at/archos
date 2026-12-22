@@ -12,8 +12,7 @@ repo.
 - **Committed artifacts:** none. That is the point.
 
 Both skills are pinned in [`apm.yml`](../../apm.yml) and deployed by
-`task agents:setup`. `before-and-after` lands at `.claude/skills/skill/`, not
-`before-and-after/` — see the note in `apm.yml` for why.
+`task agents:setup`.
 
 ## Why it is not a harness any more
 
