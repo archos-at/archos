@@ -7,13 +7,16 @@ import standardDesign from '@/shared/document-design/default/design.json'
 import type { DesignJson } from '@/adapters/api/design-systems-client'
 import { FadeIn } from '@/components/motion'
 import { Button } from '@/components/ui/button'
-import { useChatStore } from '@/features/chat/store'
+import {
+  APPEARANCE_PATH,
+  DesignSystemSamplePage,
+  LookFileButton,
+  useLookOffered,
+  useOfficeLook,
+} from '@/features/design-systems/office-look'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { DesignSystemSamplePage } from '../components/design-system-sample-page'
-import { LookFileButton } from '../components/look-file-button'
-import { APPEARANCE_PATH } from '../lib/appearance-path'
-import { useLookOffered, useOfficeLook } from './office-look-provider'
+import { useChatStore } from '../../store'
 
 /** On an empty chat, while the office's files still get the standard look. */
 export function LookOfferOnArrival(): JSX.Element | null {

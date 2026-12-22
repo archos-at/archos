@@ -1,7 +1,7 @@
 import 'server-only'
 import { BadRequestError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { DESIGN_FILE, README_FILE, type DesignJson } from '../compile'
+import { DESIGN_FILE, type DesignJson } from '../compile'
 import { DESIGN_SYSTEM_MAX_BYTES, PLATFORM_DEFAULT_ID, type DesignSystemImportInput, type TakenFile } from '../design-system-wire'
 import { platformDesignSystem } from '../resolve'
 import { type Material, sentFile, storedDocument } from './material'

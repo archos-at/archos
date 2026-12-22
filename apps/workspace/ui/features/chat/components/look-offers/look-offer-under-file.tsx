@@ -5,12 +5,15 @@ import Link from 'next/link'
 import { X } from 'lucide-react'
 import { FadeIn } from '@/components/motion'
 import { Button } from '@/components/ui/button'
-import { useChatStore } from '@/features/chat/store'
+import {
+  APPEARANCE_PATH,
+  holdsNewestFile,
+  useLookOffered,
+  useOfficeLook,
+} from '@/features/design-systems/office-look'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { APPEARANCE_PATH } from '../lib/appearance-path'
-import { holdsNewestFile } from '../lib/last-file-draft'
-import { useLookOffered, useOfficeLook } from './office-look-provider'
+import { useChatStore } from '../../store'
 
 const OFFER_BUTTON = 'max-sm:order-last max-sm:h-11 max-sm:w-full'
 

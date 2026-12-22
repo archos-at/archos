@@ -2,8 +2,10 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
-import { useChatStore } from '@/features/chat/store'
-import { LookOfferOnArrival, LookOfferUnderFile, OfficeLookProvider } from '.'
+import { OfficeLookProvider } from '@/features/design-systems/office-look'
+import { useChatStore } from '../../store'
+import { LookOfferOnArrival } from './look-offer-on-arrival'
+import { LookOfferUnderFile } from './look-offer-under-file'
 
 const PATH = '/drafts/report.docx'
 const RIGHTS = { canManage: true, designsInChat: true, holder: 'office:person' }
