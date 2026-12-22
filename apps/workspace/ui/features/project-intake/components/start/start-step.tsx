@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type JSX, type KeyboardEvent } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocale, useTranslations, type Locale, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -46,7 +47,7 @@ export function StartStep({ view, projectId, busy, canDecide, onDecide, onRefres
   const asksSite = canDecide && !reading && !siteLater && startPlace(view, locale).kind === 'unknown'
   return (
     <div className="mx-auto w-full max-w-[640px] md:pt-10" data-testid="setup-start">
-      <h1 className="text-[22px] font-medium md:text-2xl">{t(reading ? 'title.reading' : 'title.read')}</h1>
+      <h1 className={PAGE_TITLE_CLASS}>{t(reading ? 'title.reading' : 'title.read')}</h1>
       <p role="status" className="text-muted-foreground mt-1.5 text-pretty text-sm" data-testid="setup-start-line">
         {startLine(view, t, locale)}
       </p>
