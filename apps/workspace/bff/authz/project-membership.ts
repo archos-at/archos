@@ -108,7 +108,7 @@ async function holdsProjectPermission(
     if (CLOSED_PROJECT_OPEN_TO_ORGANIZATION.has(permission)) return true
   }
 
-  if (await rolesHoldPermission(session.organizationId, membership.roles, ORG_PERMISSIONS.projectsAdminister)) {
+  if (await rolesHoldPermission(session.organizationId, membership.roles, ORG_PERMISSIONS.projectsAdminister, { strict })) {
     return true
   }
 

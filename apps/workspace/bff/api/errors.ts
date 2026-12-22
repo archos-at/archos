@@ -89,6 +89,18 @@ export class NotFoundError extends ApiError {
   }
 }
 
+export class ConversationNotCreatedError extends ApiError {
+  constructor() {
+    super(404, 'CONVERSATION_NOT_CREATED', 'This chat is not on the server yet')
+  }
+}
+
+export class ConversationDeletedError extends ApiError {
+  constructor() {
+    super(410, 'CONVERSATION_DELETED', 'This chat was deleted')
+  }
+}
+
 export class ConflictError extends ApiError {
   constructor(message = 'Conflict', details?: unknown) {
     super(409, 'CONFLICT', message, details)

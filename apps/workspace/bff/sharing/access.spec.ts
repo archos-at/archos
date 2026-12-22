@@ -309,7 +309,7 @@ describe('resolveResourceAccess — a document in a restricted folder (ADR-0087)
     vi.mocked(isFolderVisibleTo).mockResolvedValue(false)
 
     await expect(resolveResourceAccess(session, 'document', 'doc_1')).rejects.toBeInstanceOf(NotFoundError)
-    expect(isFolderVisibleTo).toHaveBeenCalledWith(session, 'proj_1', 'folder_honorare')
+    expect(isFolderVisibleTo).toHaveBeenCalledWith(session, 'proj_1', 'folder_honorare', { strict: false })
   })
 
   it('resolves as before for a cleared session, and asks nothing for an unfiled document', async () => {
@@ -367,7 +367,18 @@ describe('the read gate: a role is not the right to read what the conversation d
 
     await requireResourceAccess(session, 'conversation', 'conv_1', 'viewer')
 
-    expect(peopleWhoMayRead).toHaveBeenCalledWith('org_1', 'conv_1', [session.userId], undefined, expect.anything())
+    expect(peopleWhoMayRead).toHaveBeenCalledWith('org_1', 'conv_1', [session.userId], undefined, expect.anything(), { strict: false })
+  })
+
+  it('does not lock the thread when the record’s readers could not be looked up for a caller that wants to know', async () => {
+    stubGrant('viewer')
+    const failure = new Error('WorkOS 503')
+    vi.mocked(peopleWhoMayRead).mockRejectedValue(failure)
+
+    await expect(
+      requireResourceAccess(session, 'conversation', 'conv_1', 'viewer', { unavailableWhenUnread: true }),
+    ).rejects.toBe(failure)
+    expect(peopleWhoMayRead).toHaveBeenLastCalledWith('org_1', 'conv_1', [session.userId], undefined, expect.anything(), { strict: true })
   })
 
   it('lets a caller who only manages their own place through: the roster, leaving, deleting their own', async () => {

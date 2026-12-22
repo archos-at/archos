@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
@@ -11,7 +11,12 @@ vi.mock('@/lib/conversations/service', () => ({
   persistInternalConversationMessages: vi.fn(),
 }))
 
-import { NotFoundError } from '@/lib/api/errors'
+vi.mock('@/lib/conversations/savable-conversation', () => ({ requireAskerMayStillSave: vi.fn() }))
+
+import { ConversationDeletedError, ConversationNotCreatedError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { FINISHED_ANSWER_CONTEXT_MAX_AGE_MS } from '@/lib/api/internal-envelope'
+import { requireAskerMayStillSave } from '@/lib/conversations/savable-conversation'
+import { buildRequestContextEnvelopeHeaders, REQUEST_CONTEXT_MAX_AGE_MS, type RequestContextInput } from '@/lib/request-context'
 import { persistInternalConversationMessages } from '@/lib/conversations/service'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import { POST } from './route'
@@ -20,12 +25,13 @@ const DEV_DEFAULT_TOKEN = 'grid-internal-dev-token'
 const REAL_TOKEN = 'a-real-secret-token'
 const CONVERSATION_ID = 'conv-1'
 
-const makeRequest = (body: unknown, token?: string) =>
+const makeRequest = (body: unknown, token?: string, envelope: Record<string, string> = {}) =>
   new Request(`https://example.test/api/internal/conversations/${CONVERSATION_ID}/messages`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       ...(token ? { 'x-internal-token': token } : {}),
+      ...envelope,
     },
     body: JSON.stringify(body),
   })
@@ -103,6 +109,59 @@ describe('POST /api/internal/conversations/[id]/messages', () => {
     const response = await POST(makeRequest(validPayload, REAL_TOKEN), routeContext)
 
     expect(response.status).toBe(404)
+  })
+
+  describe('with the envelope of the person who asked', () => {
+    const signed = (overrides: RequestContextInput = {}, secret = REAL_TOKEN) =>
+      buildRequestContextEnvelopeHeaders(
+        { organizationId: 'org-1', userId: 'user-1', conversationId: CONVERSATION_ID, issuedAt: Date.now(), contextTransport: 'bff', ...overrides },
+        secret,
+      )
+    const post = (envelope: Record<string, string>) => POST(makeRequest(validPayload, REAL_TOKEN, envelope), routeContext)
+
+    beforeEach(() => {
+      vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+      vi.mocked(persistInternalConversationMessages).mockResolvedValue([])
+      vi.mocked(requireAskerMayStillSave).mockResolvedValue(undefined)
+    })
+
+    it('checks that person before it writes', async () => {
+      expect((await post(signed())).status).toBe(201)
+      expect(requireAskerMayStillSave).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
+        CONVERSATION_ID,
+      )
+    })
+
+    it.each([
+      [new ConversationNotCreatedError(), 404, 'CONVERSATION_NOT_CREATED'],
+      [new ConversationDeletedError(), 410, 'CONVERSATION_DELETED'],
+      [new ForbiddenError(), 403, 'FORBIDDEN'],
+      [new Error('WorkOS 503'), 500, 'INTERNAL'],
+    ])('writes nothing and says why: %s', async (failure, status, code) => {
+      vi.mocked(requireAskerMayStillSave).mockRejectedValue(failure)
+      const response = await post(signed())
+      expect(response.status).toBe(status)
+      expect(await response.json()).toMatchObject({ code })
+      expect(persistInternalConversationMessages).not.toHaveBeenCalled()
+    })
+
+    it('takes an envelope that aged while the answer was written, but not one of another secret, office or chat', async () => {
+      expect((await post(signed({ issuedAt: Date.now() - REQUEST_CONTEXT_MAX_AGE_MS - 60_000 }))).status).toBe(201)
+      vi.mocked(persistInternalConversationMessages).mockClear()
+      expect((await post(signed({ issuedAt: Date.now() - FINISHED_ANSWER_CONTEXT_MAX_AGE_MS - 60_000 }))).status).toBe(401)
+      expect((await post(signed({}, 'another-secret'))).status).toBe(401)
+      expect((await post(signed({ organizationId: 'org-2' }))).status).toBe(400)
+      expect((await post(signed({ conversationId: 'conv-2' }))).status).toBe(400)
+      expect(persistInternalConversationMessages).not.toHaveBeenCalled()
+    })
+  })
+
+  it('still takes a save without an envelope: background jobs, and a host from before it was sent', async () => {
+    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
+    vi.mocked(persistInternalConversationMessages).mockResolvedValue([])
+    expect((await POST(makeRequest(validPayload, REAL_TOKEN), routeContext)).status).toBe(201)
+    expect(requireAskerMayStillSave).not.toHaveBeenCalled()
   })
 
   it('rejects a body missing the organizationId (400)', async () => {

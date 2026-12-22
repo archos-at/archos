@@ -261,6 +261,7 @@ export function verifyRequestContextEnvelope(
   signature: string | null | undefined,
   secret: string | null | undefined,
   now: number = Date.now(),
+  maxAgeMs: number = REQUEST_CONTEXT_MAX_AGE_MS,
 ): VerifiedRequestContext | null {
   if (!header || !signature || !secret) return null
 
@@ -288,7 +289,7 @@ export function verifyRequestContextEnvelope(
   const issuedAt = typeof fields.issuedAt === 'number' ? fields.issuedAt : null
   if (!organizationId || !userId || issuedAt === null) return null
   if (!Number.isFinite(issuedAt)) return null
-  if (Math.abs(now - issuedAt) > REQUEST_CONTEXT_MAX_AGE_MS) return null
+  if (Math.abs(now - issuedAt) > maxAgeMs) return null
   const contextKind = contextKindOf(fields.contextKind)
   if (!contextKind) return null
 

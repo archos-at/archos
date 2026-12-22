@@ -18,6 +18,7 @@ from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import Steer
+from agent_host.after_terminal_writes import DRAIN_AFTER_TERMINAL_SECONDS
 from agent_host.after_terminal_writes import drain_after_terminal
 from agent_host.after_terminal_writes import drain_cancel_grace
 from agent_host.chat_fencing import ConversationFencing
@@ -36,6 +37,7 @@ from agent_host.conversation_bus import ConversationBus
 from agent_host.conversation_bus import Envelope
 from agent_host.conversation_bus import get_bus
 from agent_host.conversation_bus import is_multi_replica_bus
+from agent_host.late_answers import late_answers
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +199,7 @@ class ChatRegistry(ConversationFencing):
         if pending:
             logger.warning("Cancelling %d chat turn(s) still running after the drain", len(pending))
             await asyncio.wait(pending, timeout=drain_cancel_grace())
-        await drain_after_terminal()
+        await asyncio.gather(drain_after_terminal(), late_answers().drain(DRAIN_AFTER_TERMINAL_SECONDS))
         return len(pending)
 
     def _supersede_local(self, conversation_id: str, newer_turn_id: str) -> None:
