@@ -607,6 +607,7 @@ async def test_a_second_stop_keeps_what_the_first_one_was_saving(harness, persis
         (TurnContextError("refused", status=403), "access_lost"),
         (TurnContextError("refused", status=404), "access_lost"),
         (TurnContextError("refused", status=500), "workflow_error"),
+        (TurnContextError("refused", status=503), "workflow_error"),
         (TurnContextError("unreachable"), "workflow_error"),
     ],
 )

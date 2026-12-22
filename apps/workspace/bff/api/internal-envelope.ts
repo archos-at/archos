@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { verifyRequestContextEnvelope, type VerifiedRequestContext } from '@/lib/request-context'
 
@@ -29,7 +29,7 @@ export function requireEnvelopeProject(
 export async function requirePinnedSession(
   context: VerifiedRequestContext,
 ): Promise<AuthorizedSession> {
-  const session = await resolvePinnedRequesterSession({
+  const session = await resolvePinnedRequesterSessionStrict({
     userId: context.userId,
     email: null,
     organizationId: context.organizationId,
