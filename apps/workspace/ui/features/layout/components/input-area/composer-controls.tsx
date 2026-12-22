@@ -26,7 +26,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                       want to wait for the file can ask now and get the answer they
                       would have got before this existed. */}
         <AnimatePresence initial={false}>
-          {controller.heldForUpload !== null && (
+          {controller.heldForUpload.held !== null && (
             <motion.span
               key="held-for-upload"
               initial={{ opacity: 0 }}

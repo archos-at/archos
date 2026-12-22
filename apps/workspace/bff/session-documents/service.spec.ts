@@ -246,7 +246,13 @@ describe('uploadSessionDocument, a file already attached under that name', () =>
     expect(replaceDocumentFile).toHaveBeenCalledWith(
       ORG_ID,
       'doc-existing',
-      expect.objectContaining({ fileId: storedIds()[0], fileSize: 3, contentHash: HASH, createdBy: USER_ID }),
+      expect.objectContaining({
+        fileId: storedIds()[0],
+        fileSize: 3,
+        contentHash: HASH,
+        createdBy: USER_ID,
+        metadata: { reuploadedAt: expect.any(String) },
+      }),
     )
   })
 
@@ -441,6 +447,20 @@ describe('listSessionDocuments and a quarantined attachment (ADR-0086)', () => {
 
     expect(documents.map((doc) => doc.id)).toEqual(['mine'])
     expect(documents[0]).not.toHaveProperty('createdBy')
+  })
+
+  it('dates an attachment by its last upload, so the newest stays the newest after a reload', async () => {
+    const createdAt = new Date('2026-12-01T08:00:00Z')
+    const row = (id: string, metadata: unknown) =>
+      ({ id, filename: `${id}.pdf`, status: 'completed', createdBy: USER_ID, createdAt, metadata }) as never
+    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([
+      row('once', null),
+      row('again', { reuploadedAt: '2026-12-02T08:00:00.000Z' }),
+    ])
+
+    const { documents } = await listSessionDocuments(session, 'conv_1')
+
+    expect(documents.map((doc) => doc.uploadedAt)).toEqual([createdAt, '2026-12-02T08:00:00.000Z'])
   })
 
   it("lists every attachment to an organization's admin", async () => {

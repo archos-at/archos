@@ -48,8 +48,9 @@ export function SuggestInput({
   const [active, setActive] = React.useState(-1)
   const [listed, setListed] = React.useState(options)
   if (listed !== options) {
+    const held = listed[active]?.value
     setListed(options)
-    setActive(-1)
+    setActive(held === undefined ? -1 : options.findIndex((option) => option.value === held))
   }
   const shown = open && options.length > 0
 

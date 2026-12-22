@@ -409,6 +409,8 @@ export async function restoreProject(
     )
   }
 
+  await rearmParkedOneShots(projectId, session.organizationId)
+
   await recordAuditEvent({
     organizationId: session.organizationId,
     actor: { userId: session.userId, email: session.email },

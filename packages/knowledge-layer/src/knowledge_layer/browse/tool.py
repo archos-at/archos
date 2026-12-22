@@ -22,6 +22,8 @@ from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.common.tool_facts import note_evidence
+from agent.knowledge.unread_shelves import noting_unread
+from agent.knowledge.unread_shelves import with_unread_note
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -190,6 +192,7 @@ from .turn import personal_shelf_rows
 from .turn import restrict_rows_to_turn  # noqa: F401
 from .turn import shelf_restricted_message  # noqa: F401
 from .turn import turn_shelves
+from .turn import unread_here
 from .versions import version_blocks
 
 logger = logging.getLogger(__name__)
@@ -320,26 +323,32 @@ async def listing(
         shelf=shelf,
     )
     try:
-        result = await _list_body(
-            search_config,
-            outcome,
-            folder,
-            name_contains,
-            doc_class,
-            added_since,
-            shelf,
-            sort,
-            offset,
-            limit,
-            topic,
-            revisions_of,
-            compare_to,
-            view,
-            depth,
-        )
+        with noting_unread() as unread:
+            result = await _list_body(
+                search_config,
+                outcome,
+                folder,
+                name_contains,
+                doc_class,
+                added_since,
+                shelf,
+                sort,
+                offset,
+                limit,
+                topic,
+                revisions_of,
+                compare_to,
+                view,
+                depth,
+            )
     except BaseException:
         row.finish("error")
         raise
+    asked_shelf = _check_shelf(shelf)[0] or shelf_and_folder(folder)[0]
+    if missing := unread_here(unread.values(), asked_shelf, default_shelves=USER_SHELVES):
+        result = with_unread_note(result, missing)
+        outcome.incomplete = True
+        outcome.failed = not (outcome.files or outcome.folders)
     outcome.settle(row, default="ok" if outcome.completed else "error", target=outcome.target)
     return note_evidence(result) if outcome.completed else result
 

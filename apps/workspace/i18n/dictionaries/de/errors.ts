@@ -62,6 +62,8 @@ export const errors: typeof en.errors = {
       'Dieses Dokument liegt in einem Ordner mit eingeschränktem Zugriff, deshalb kann {productName} es nicht überarbeiten: Die Aufgabe dafür wäre für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind. Fordern Sie die Änderungen ohne {productName} an.',
     planDocument:
       'Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff, deshalb lässt sie sich einer Recherche nicht als Unterlage mitgeben: Unterlagen und Bericht einer Recherche sind für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind.',
+    taskBasis:
+      'Eine gewählte Datei liegt in einem Ordner mit eingeschränktem Zugriff. Eine Aufgabe kann sie nicht lesen, denn ihr Ergebnis sehen alle im Projekt, auch Personen ohne Freigabe für diesen Ordner. Entfernen Sie die Datei aus der Aufgabe.',
   },
   crossProject: {
     audienceChanged:

@@ -238,10 +238,11 @@ export const SessionItem = forwardRef<HTMLLIElement, SessionItemProps>(function 
               {/* FB-10: a calm "Deep Research" badge marks sessions that carry a
                   research run. It lives on its own line so it never swaps with
                   the trailing actions. */}
-              {showResearchChip && (
-                <Badge variant="secondary" className="mt-0.5">
-                  {t('sessionsPanel.deepResearchChip')}
-                </Badge>
+              {(showResearchChip || session.startedByAgent) && (
+                <span className="mt-0.5 flex flex-wrap gap-1">
+                  {session.startedByAgent && <Badge variant="secondary">{t('sessionsPanel.startedByAgent')}</Badge>}
+                  {showResearchChip && <Badge variant="secondary">{t('sessionsPanel.deepResearchChip')}</Badge>}
+                </span>
               )}
             </button>
           </>

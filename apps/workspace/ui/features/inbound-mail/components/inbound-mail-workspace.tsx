@@ -215,10 +215,10 @@ export function InboundMailWorkspace({
       const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(() => null)))
       const next = new Map(views)
       for (const view of read) if (view) next.set(view.id, view)
-      setViews(next)
+      if (mounted.current) setViews(next)
       return next
     },
-    [items, views, client, projectId]
+    [items, views, client, projectId, mounted]
   )
 
   const blockFor = useCallback((ids: string[], reasonOf: (id: string) => IncompleteReason | null): BulkBlock => {

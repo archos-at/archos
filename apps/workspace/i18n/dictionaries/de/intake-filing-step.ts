@@ -9,6 +9,8 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
     other: 'Anderen Ordner wählen',
     uploadingTitle: 'Die Unterlagen sind unterwegs',
     uploading: 'Prüfen Sie im Dialog, wohin jede Datei kommt. {productName} beginnt zu lesen, sobald sie angekommen sind.',
+    arrivedTitle: 'Die Unterlagen sind angekommen',
+    arrived: '{productName} bereitet sie zum Lesen vor. Sie können inzwischen weitergehen.',
     inProjectTitle: 'Die Unterlagen sind im Projekt',
     inProject:
       '{count, plural, one {# Dokument liegt} other {# Dokumente liegen}} im Projekt. Weitere Ordner können Sie jederzeit dazunehmen.',

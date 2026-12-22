@@ -211,7 +211,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       }
       const ended = view.phase !== 'running' && (previous === undefined || previous.phase === 'running')
       if (ended && view.phase === 'finished' && view.outcome === 'answered' && view.text) {
-        void releaseViewerActions(view.messageId)
+        void releaseViewerActions(view.messageId, () => store().currentConversation?.id === conversationId)
       } else if (ended) {
         dropViewerActions(view.messageId)
       }
@@ -322,7 +322,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       for (const turnId of [...unacknowledged.keys()]) forget(turnId)
       socket.close()
     },
-    busy: () => unacknowledged.size > 0 || openTurns().length > 0,
+    busy: () => unacknowledged.size > 0 || waiting.length > 0 || openTurns().length > 0,
     ask: (message) => {
       asked.add(message.message_id)
       unacknowledged.set(message.message_id, message)

@@ -71,6 +71,7 @@ export const chat = {
     choose: 'Which file?',
     showing: 'Showing {label}',
   },
+  messageFiles: 'Files with this message',
   fileReference: {
     openAria: 'Open file: {name}',
     openAskAria: 'Open {name} and ask about it',
@@ -2196,6 +2197,7 @@ export const chat = {
     },
     offered: {
       off: '{productName} suggests this place',
+      elsewhere: 'Not opened while another chat was open',
       typing: 'Not opened while you were typing',
       leaves: 'Opens over the chat',
       model: 'Opens the model view',

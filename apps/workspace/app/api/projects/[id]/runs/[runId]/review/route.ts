@@ -11,7 +11,7 @@ export const POST = apiRoute<Params>(
     if (gated) return gated
     const input = await parseJsonBody(request, reviewTaskSchema)
     const reviewed = await reviewTask(session, params.id, params.runId, input, request)
-    const [run] = await toTaskRunViews(session.organizationId, [reviewed])
+    const [run] = await toTaskRunViews(session, params.id, [reviewed])
     return { run }
   },
   {

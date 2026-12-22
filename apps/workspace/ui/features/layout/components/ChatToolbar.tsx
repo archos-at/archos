@@ -22,7 +22,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAuth } from '@/adapters/auth'
 import { useChatStore } from '@/features/chat/store'
-import { useConversationOnServer } from '@/features/chat/lib/conversation-on-server'
+import { useConversationOnServer } from '@/features/chat/conversation-on-server'
 import { ParticipantStrip } from '@/features/collaboration/components/ParticipantStrip'
 import { ShareDialog } from '@/features/collaboration/components/ShareDialog'
 import { useSharing } from '@/features/collaboration/hooks/use-sharing'

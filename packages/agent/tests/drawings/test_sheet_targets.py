@@ -54,6 +54,15 @@ def test_two_lines_that_cross_give_their_crossing_and_a_twice_drawn_line_is_one_
     assert found.total_segments == 4
 
 
+def test_lines_past_the_page_are_cut_at_its_edge_and_never_give_a_target_off_it() -> None:
+    sheet = _bare((-200, 100, 300, 100), (500, 250, 1500, 750), (1100, 0, 1200, 400), (-300, 200, 200, -300))
+
+    found = sheet_targets.linework(sheet)
+
+    assert found.segments == (0.0, 0.2, 0.3, 0.2, 0.5, 0.5, 1.0, 1.0)
+    assert _pairs(found.vertices) == [(0.3, 0.2), (0.5, 0.5)]
+
+
 def test_a_dense_page_keeps_its_longest_lines_and_says_it_was_cut(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sheet_targets, "MAX_SEGMENTS", 1)
     sheet = _bare((0, 0, 10, 0), (0, 200, 900, 200), (0, 400, 20, 400))

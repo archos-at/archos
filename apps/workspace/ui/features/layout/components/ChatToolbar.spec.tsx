@@ -8,7 +8,7 @@ import {
   markConversationMinted,
   markConversationOnServer,
   resetConversationsOnServer,
-} from '@/features/chat/lib/conversation-on-server'
+} from '@/features/chat/conversation-on-server'
 
 let mockSharingState: ResourceSharingState | null = null
 let mockBesidePlan = false

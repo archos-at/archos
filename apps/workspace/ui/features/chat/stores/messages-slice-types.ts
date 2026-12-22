@@ -50,7 +50,8 @@ export type MessagesSlice = {
       enabledDataSources?: string[]
       messageFiles?: Array<{ id: string; fileName: string }>
       answerExcerpt?: AnswerExcerpt
-    }
+    },
+    conversationId?: string
   ) => ChatMessage
   adoptRunMessage: (conversationId: string, message: ChatMessage) => void
   patchConversationMessage: (
