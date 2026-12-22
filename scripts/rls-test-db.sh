@@ -221,6 +221,13 @@ fi
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
 mapfile -t specs < <(awk '$1 == "run" { print $2 }' "$PARTS/suites.txt")
+# RLS_CHANGED: a JSON list of changed files (ci/pr_selection.py), for the suites whose imports reach
+# one. The suites of bff/db/ prove the isolation itself and always run.
+if [ -n "${RLS_CHANGED:-}" ]; then
+  reached="$(node scripts/related-specs.mjs --changed "$RLS_CHANGED" "${specs[@]}")"
+  echo "==> the change reaches $(grep -c . <<<"$reached" || true) of ${#specs[@]} suites; every push to develop runs them all"
+  mapfile -t specs < <({ echo "$reached"; printf '%s\n' "${specs[@]}" | grep '^bff/db/'; } | grep . | sort -u)
+fi
 echo "==> running ${#specs[@]} suites as app_rw, each in its own copy of the database"
 run_specs --parallel "${specs[@]}"
 

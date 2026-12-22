@@ -253,6 +253,16 @@ UI_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1 REQUIRE_AUTH=true
 read -r -a _more_ui_env <<<"$LOCAL_STACK_UI_ENV"
 UI_ENV+=("${_more_ui_env[@]}")
 
+# What `bun run dev:next` does before it starts, without its fixed port. In the
+# background, because it needs nothing of the stack: `ui_up` waits for it.
+ASSETS_PID=""
+stage_ui_assets() {
+  say "ui: staging pdf.js, Excalidraw, view libraries and MCP app assets"
+  (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
+    bun run build:mcp-apps) >>"$LOG_DIR/next.log" 2>&1 &
+  ASSETS_PID=$!
+}
+
 ui_up() {
   claim_port next "$LOCAL_STACK_NEXT_PORT"
   claim_port gateway "$LOCAL_STACK_UI_PORT"
@@ -265,15 +275,22 @@ ui_up() {
   if ! running next; then
     next_lock_free
     fresh_dev_build
-    # What `bun run dev:next` does before it starts, without its fixed port.
-    say "ui: staging pdf.js, Excalidraw, view libraries and MCP app assets"
-    (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
-      bun run build:mcp-apps) >>"$LOG_DIR/next.log" 2>&1
+    if [ -z "$ASSETS_PID" ]; then stage_ui_assets; fi
+    wait "$ASSETS_PID" || die "staging the UI's assets failed; its log is $LOG_DIR/next.log"
   fi
   start next "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" node node_modules/next/dist/bin/next dev --turbopack \
     -H 127.0.0.1 -p "$LOCAL_STACK_NEXT_PORT"
   start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
     NEXT_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_NEXT_PORT" node server.js
+}
+
+# `next dev` compiles a route when it is first asked for, /api/mcp for 12 s. Asked here, while the
+# chat role still boots, the first chat turn does not wait for it. Each answers a refusal, unread.
+compile_first_turn() {
+  local route
+  for route in mcp agent-asks internal/turn-context; do
+    curl -s -o /dev/null --max-time 60 "http://127.0.0.1:$LOCAL_STACK_NEXT_PORT/api/$route" >/dev/null 2>&1 </dev/null &
+  done
 }
 
 ui_mode_matches_running() {
@@ -384,13 +401,16 @@ cmd_up() {
   # The UI writes the platform model defaults on its first boot, and only when
   # it can read the backend's config then: the backend comes first. Started
   # together on a fresh directory, both roles create the checkpoint tables in the
-  # one SQLite file and one dies with `database is locked` (2026-12-14).
+  # one SQLite file and one dies with `database is locked` (2026-12-14). Once the
+  # api role answers, the chat role and the UI need nothing of each other to start.
+  if [ "$LOCAL_STACK_UI_MODE" = dev ] && ! running next; then stage_ui_assets; fi
   backend_up api "$LOCAL_STACK_API_PORT"
   wait_http api "http://127.0.0.1:$LOCAL_STACK_API_PORT/health" 240
   backend_up chat "$LOCAL_STACK_CHAT_PORT"
-  wait_http chat "http://127.0.0.1:$LOCAL_STACK_CHAT_PORT/health" 240
   ui_up
   wait_http gateway "http://127.0.0.1:$LOCAL_STACK_UI_PORT/api/health" 300
+  if [ "$LOCAL_STACK_UI_MODE" = dev ]; then compile_first_turn; fi
+  wait_http chat "http://127.0.0.1:$LOCAL_STACK_CHAT_PORT/health" 240
   say "up in $((SECONDS - started)) s. Open $UI_URL with a session cookie: $0 session anna"
   if [ "$LOCAL_STACK_LLM" = fake ]; then
     say "the backend calls fake-llm.mjs: every chat turn answers one fixed text"

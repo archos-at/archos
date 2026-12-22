@@ -39,6 +39,7 @@ jobs:
       infra: ${{ steps.filter.outputs.infra || 'false' }}
       packages: ${{ steps.filter.outputs.packages || 'false' }}
       files: ${{ steps.filter.outputs.files || 'false' }}
+      files_memory: ${{ steps.filter.outputs.files_memory || 'false' }}
       migrations: ${{ steps.filter.outputs.migrations || 'false' }}
       sast: ${{ steps.filter.outputs.sast || 'false' }}
       runner_e2e: ${{ steps.filter.outputs.runner_e2e || 'false' }}
@@ -51,6 +52,7 @@ jobs:
       py_extra: ${{ steps.pysel.outputs.py_extra || '[]' }}
       ui_mode: ${{ steps.pysel.outputs.ui_mode || 'full' }}
       ui_files: ${{ steps.pysel.outputs.ui_files || '[]' }}
+      rls_mode: ${{ steps.pysel.outputs.rls_mode || 'full' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -532,7 +534,8 @@ jobs:
   workspace-rls:
     name: Tenant isolation (row-level security, real Postgres)
     needs: changes
-    if: needs.changes.outputs.workspace == 'true'
+    # Also on a push that reuses a pull request's green result: that run may have selected its suites.
+    if: needs.changes.outputs.workspace == 'true' || needs.changes.outputs.reused == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -545,6 +548,8 @@ jobs:
         env:
           RLS_SUITE_REQUIRED: "1"
           RLS_MIGRATION_CHECKS: ${{ needs.changes.outputs.migrations == 'true' && '1' || '0' }}
+          # A pull request runs the suites its change reaches; every push runs all of them.
+          RLS_CHANGED: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rls_mode == 'select' && needs.changes.outputs.ui_files || '' }}
 
   workspace-test:
     name: Workspace tests (shard ${{ matrix.shard }}/4)
@@ -782,8 +787,8 @@ jobs:
       - name: document-design (the compiler against the runner's libraries and Typst)
         run: task pkg:test:document-design
 
-  files:
-    name: Files (rustfmt, clippy, tests, index on real stores)
+  files-lint:
+    name: Files (rustfmt, clippy, cargo-deny)
     needs: changes
     if: needs.changes.outputs.files == 'true'
     runs-on: ubuntu-latest
@@ -799,21 +804,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-task
-      - name: Restore the crates and what they compiled to
-        id: crates
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/setup-rust
+        id: rust
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            apps/files/target
-          key: files-locked-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-${{ hashFiles('apps/files/Cargo.lock') }}
-          # A push that saves starts empty: restored crates of older lockfiles would be saved along, again and again.
-          restore-keys: ${{ github.event_name != 'push' && format('files-locked-crates-{0}-{1}-', runner.os, hashFiles('apps/files/rust-toolchain.toml')) || '' }}
-      - name: Install the pinned toolchain and fetch the locked crates
-        run: task files:install
+          kept: lint
       - name: Install cargo-deny
         env:
           CARGO_DENY_VERSION: "0.22.1"
@@ -828,6 +822,42 @@ jobs:
         run: task files:deny
       - name: Format and lint (rustfmt, clippy with warnings as errors)
         run: task files:lint
+      - name: Leave our own crates out of what is kept, for every run compiles them anew
+        if: steps.rust.outputs.save == 'true'
+        run: task files:clean:own
+      - name: Keep the crates for the next run
+        if: steps.rust.outputs.save == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            apps/files/target
+          key: ${{ steps.rust.outputs.key }}
+
+  files:
+    name: Files (tests, index and contract on real stores)
+    needs: changes
+    if: needs.changes.outputs.files == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        id: rust
+        with:
+          kept: tests
       - name: Tests that need no store
         run: task files:test:code
       - name: Keep the contract and fixture the service writes, when the committed ones differ
@@ -846,10 +876,10 @@ jobs:
       - name: The service's behaviour against its contract (Schemathesis on the real stores)
         run: task files:test:contract
       - name: Leave our own crates out of what is kept, for every run compiles them anew
-        if: github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'
+        if: steps.rust.outputs.save == 'true'
         run: task files:clean:own
       - name: Keep the crates for the next run
-        if: github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true'
+        if: steps.rust.outputs.save == 'true'
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -858,12 +888,12 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             apps/files/target
-          key: ${{ steps.crates.outputs.cache-primary-key }}
+          key: ${{ steps.rust.outputs.key }}
 
   files-memory:
     name: Files (a bulk read's memory and time)
     needs: changes
-    if: needs.changes.outputs.files == 'true'
+    if: needs.changes.outputs.files_memory == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -877,20 +907,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-task
-      - name: Restore the crates and what they compiled to
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/setup-rust
+        id: rust
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            apps/files/target
-          key: files-locked-crates-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml') }}-${{ hashFiles('apps/files/Cargo.lock') }}
-          # A push that saves starts empty: restored crates of older lockfiles would be saved along, again and again.
-          restore-keys: ${{ github.event_name != 'push' && format('files-locked-crates-{0}-{1}-', runner.os, hashFiles('apps/files/rust-toolchain.toml')) || '' }}
-      - name: Install the pinned toolchain and fetch the locked crates
-        run: task files:install
+          kept: tests
       - name: What a bulk read holds and takes, against the pod's budget
         run: task files:test:memory
 
@@ -1091,7 +1111,7 @@ jobs:
 
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, files, files-memory, agent-engine, runner-e2e, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -1149,7 +1169,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, workspace-e2e, chat-path, site, cms, infra, infra-preview, packages, runners, files-lint, files, files-memory, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
