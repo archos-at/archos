@@ -818,6 +818,7 @@ describe('a question for the asker', () => {
 })
 
 describe('a question the turn ended on (awaiting_input)', () => {
+  const REPLY = 'bf1b3b18-bf98-573b-8e22-6db79bf4f639'
   const QUESTION = {
     interaction_id: 'int-1',
     input: 'choice',
@@ -878,7 +879,64 @@ describe('a question the turn ended on (awaiting_input)', () => {
       },
     ])
     expect(messages().at(-1)).toMatchObject({ isPromptResponded: true, promptResponse: '2' })
-    expect(useChatStore.getState().turns['bf1b3b18-bf98-573b-8e22-6db79bf4f639']?.phase).toBe('running')
+    expect(useChatStore.getState().turns[REPLY]?.phase).toBe('running')
+  })
+
+  const thread = (prompt: ChatMessage) => conversationOf('conv_1', [questionOf('turn-1'), prompt])
+  const answeredPrompt: ChatMessage = { ...storedPrompt, isPromptResponded: true, promptResponse: '2' }
+  const ofReply = (seq: number, raw: Record<string, unknown>) => eventOf(frameOf(seq, raw, REPLY))
+  const replying = [
+    ofReply(1, { type: 'RUN_STARTED', message_id: 'answer-2' }),
+    ofReply(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }),
+  ]
+  const liveSteps = () => messages()[0]!.thinkingSteps?.map((step) => step.id)
+
+  it('streams the reply’s steps, card and text live on the question, as in a first turn', () => {
+    const { result } = open(thread(storedPrompt))
+    act(() => result.current.respondToInteraction('2'))
+    expect(useChatStore.getState()).toMatchObject({ currentUserMessageId: 'turn-1', isStreaming: true })
+    expect(useChatStore.getState().currentTurnStartedAt).not.toBeNull()
+
+    deliver(replying)
+    expect(liveSteps()).toEqual(['s1'])
+
+    const card = { type: 'operation_proposal', title: 'Move walls', operation: 'cad-change', input: {}, proposal_id: '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11' }
+    deliver([ofReply(3, { type: 'CUSTOM', name: 'card', value: { index: 0, key: 'p', card } })])
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-2', isStreaming: true, content: '', cards: [{ type: 'operation_proposal' }] })
+    expect(answering('conv_1')).toBe(true)
+  })
+
+  it('follows a reply still running after a reload, and in a second tab that saw the question answered', () => {
+    open(thread(answeredPrompt))
+    act(() => useChatStore.getState().restoreSessionState(useChatStore.getState().currentConversation!))
+
+    expect(sentOf('attach')).toEqual([{ type: 'attach', conversation_id: 'conv_1', turn_id: REPLY, after_seq: 0 }])
+    expect(useChatStore.getState().currentUserMessageId).toBe('turn-1')
+
+    deliver(replying)
+    expect(liveSteps()).toEqual(['s1'])
+  })
+
+  it('sends the answer again when the connection drops before the server took it up, and attaches to nothing', () => {
+    const { result } = open(thread(storedPrompt))
+    act(() => result.current.respondToInteraction('2'))
+    expect(socket().options.openTurns()).toEqual([])
+
+    status('connecting')
+    status('open')
+    expect(sentOf('interaction_response')).toHaveLength(2)
+
+    deliver(replying)
+    expect(socket().options.openTurns()).toEqual([{ turnId: REPLY, lastSeq: 2 }])
+  })
+
+  it('ends the reply with an error when the server refuses the answer', () => {
+    const { result } = open(thread(storedPrompt))
+    act(() => result.current.respondToInteraction('2'))
+    deliver([eventOf(frameOf(0, { type: 'CUSTOM', name: 'rejected', value: { of: 'interaction_response', code: 'invalid_message' } }, 'answer-1'))])
+
+    expect(answering('conv_1')).toBe(false)
+    expect(messages().at(-1)).toMatchObject({ messageType: 'error' })
   })
 })
 
