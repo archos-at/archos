@@ -30,4 +30,6 @@ export interface ComposerPrefill {
   mentions?: DraftMention[]
   subject?: ComposerSubject
   replace?: boolean
+  /** Submitted by the composer itself, under its own rules; a text it may not send stays in it. */
+  send?: boolean
 }

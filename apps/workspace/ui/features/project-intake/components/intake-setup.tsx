@@ -86,6 +86,7 @@ export interface IntakeSetupSessionProps {
   onStepShown?: (step: SetupStepId) => void
   heldStep?: SetupStepId
   onLeave?: () => void
+  onAsk?: (question: string) => void
 }
 
 export function IntakeSetupSession({
@@ -98,6 +99,7 @@ export function IntakeSetupSession({
   onStepShown,
   heldStep,
   onLeave,
+  onAsk,
 }: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
   const { send, shelfUpload, upload } = useIntakeUpload({
@@ -142,6 +144,7 @@ export function IntakeSetupSession({
       onStepShown={onStepShown}
       heldStep={heldStep}
       onLeave={onLeave}
+      onAsk={onAsk}
     >
       {files.length > 0 && (
         <UploadTray

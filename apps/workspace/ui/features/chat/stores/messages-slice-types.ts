@@ -71,6 +71,7 @@ export type MessagesSlice = {
   setComposerTemporary: (temporary: boolean) => void
   setComposerExcerpt: (excerpt: ComposerExcerpt | null) => void
   replaceComposerText: (text: string) => void
+  askThroughComposer: (text: string) => void
   consumeComposerPrefill: () => ComposerPrefill | null
   setChatSendFn: (fn: ChatSendFn | null) => void
   retryLastUserMessage: () => void

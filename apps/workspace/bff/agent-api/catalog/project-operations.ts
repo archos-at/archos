@@ -144,7 +144,7 @@ export const projectIntakeChange = mergeOperations({
     '`"all"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on ' +
     'suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; ' +
     '`building` adds, renames or removes one building of a site with several (remove deletes its values and is refused ' +
-    'for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be ' +
+    'for the last one); `complete` ends the setup so work can start, with open points left open and nothing confirmed, and closes a past project created to be ' +
     'closed. Follow it with project-get `view: intake`.',
   discriminator: 'act',
   variants: {
