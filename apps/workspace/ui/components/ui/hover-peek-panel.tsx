@@ -12,15 +12,16 @@ export const HoverPeekPanel: FC<{
   peek: HoverPopover
   className?: string
   align?: 'start' | 'center' | 'end'
+  sheetOnPhone?: boolean
   children: ReactNode
-}> = ({ peek, className, align = 'start', children }) => {
+}> = ({ peek, className, align = 'start', sheetOnPhone = false, children }) => {
   useBackCloses(peek.open, () => peek.onOpenChange(false))
   if (!peek.engaged) return null
   return (
     <Popover open={peek.open} onOpenChange={peek.onOpenChange}>
       <PopoverAnchor virtualRef={peek.anchorRef} />
       <PopoverContent
-        anchoredOnPhone
+        anchoredOnPhone={!sheetOnPhone}
         align={align}
         collisionPadding={VIEWPORT_GUTTER_PX}
         className={cn(

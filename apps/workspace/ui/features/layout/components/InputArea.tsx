@@ -59,7 +59,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             ref={controller.composerRef}
             data-temporary={temporary || undefined}
             className={cn(
-              '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
+              '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 phone:py-1.5 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
               // Solid on a phone: Safari's blur is not a cover the thread can be trusted under.
               'max-md:bg-card max-md:supports-[backdrop-filter]:bg-card max-md:backdrop-blur-none',
               'outline-1 -outline-offset-1 outline-dashed transition-[outline-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',
@@ -142,7 +142,8 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         data-testid="ai-disclosure"
         data-shown={chatStarted || undefined}
       >
-        {controller.t('inputArea.aiDisclosure')}
+        <span className="phone:hidden">{controller.t('inputArea.aiDisclosure')}</span>
+        <span className="phone:inline hidden">{controller.t('inputArea.aiDisclosureShort')}</span>
       </p>
 
       {/* Manage-files dialog — one controlled instance shared by the desktop

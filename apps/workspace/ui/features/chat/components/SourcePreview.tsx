@@ -128,7 +128,7 @@ export const SourcePreviewChip: FC<SourcePreviewChipProps> = ({
       <SourceSignalChipLink
         signal={doc.tint}
         href={target.url}
-        className={cn('max-w-full rounded-control', className)}
+        className={cn('touch-target max-w-full rounded-control pointer-coarse:h-8 pointer-coarse:overflow-visible pointer-coarse:px-2.5', className)}
       >
         <CitationIndex index={index} />
         <AuthorityTag authority={doc.authority} label={label} />
@@ -191,7 +191,7 @@ export const SourcePreviewChip: FC<SourcePreviewChipProps> = ({
   }
 
   return (
-    <SourceSignalChip signal={doc.tint} className={cn('max-w-full', className)}>
+    <SourceSignalChip signal={doc.tint} className={cn('max-w-full rounded-control pointer-coarse:h-8', className)}>
       <CitationIndex index={index} />
       <AuthorityTag authority={doc.authority} label={label} />
       {label}

@@ -3492,6 +3492,10 @@
     "de": "Wer auf der Piloti-Website die Anmeldung startet, landet wieder auf der Anmeldeseite."
   },
   {
+    "en": "Citations and the reasoning are easier to read on a phone. Sources stand in plain rows, and you can pull a source window down to close it.",
+    "de": "Zitate und Begründungen sind auf dem Handy leichter lesbar. Quellen werden in einfachen Zeilen angezeigt, und Sie können ein Quellenfenster nach unten ziehen, um es zu schließen."
+  },
+  {
     "en": "Citations of the published OIB-Richtlinien name the Punkt the quoted text stands in again, such as \"Pkt. 5.1.1, S. 13\" for the escape route length in OIB-Richtlinie 2, instead of only the heading above it (\"Pkt. 5.1\"). The cover page's document number is no longer cited as a Punkt, and the forms in the annex of OIB-Richtlinie 6 no longer as its last Punkt.",
     "de": "Bei Verweisen auf die veröffentlichten OIB-Richtlinien wird nun der Punkt angegeben, in dem der zitierte Text steht, etwa „Pkt. 5.1.1, S. 13“ für die Fluchtweglänge in OIB-Richtlinie 2 statt nur der darüberstehenden Überschrift („Pkt. 5.1“). Die Dokumentnummer auf dem Deckblatt wird nicht mehr als Punkt angeführt, die Formulare im Anhang der OIB-Richtlinie 6 nicht mehr als deren letzter Punkt."
   },
@@ -5618,6 +5622,10 @@
   {
     "en": "On a phone, the line that folds a background check in a chat open and shut is as tall as a fingertip, so it no longer takes a second try.",
     "de": "Auf dem Smartphone ist die Zeile zum Auf- und Zuklappen einer Hintergrundprüfung im Chat nun so hoch wie eine Fingerspitze, sodass Sie nicht zweimal tippen müssen."
+  },
+  {
+    "en": "On a phone, the line under an answer now takes one row instead of up to four. \"2 sources\" opens them all in a window of their own, and handing over, sharing and the Word download are in the menu beside it.",
+    "de": "Auf dem Smartphone ist die Zeile unter einer Antwort jetzt einzeilig statt bis zu vier Zeilen lang. „2 Quellen“ öffnet alle Quellen in einem eigenen Fenster; Übergabe, Teilen und Word-Download finden Sie im Menü daneben."
   },
   {
     "en": "On a phone, the menu now stays open when you switch between Personal and Project, so you can go straight on to a chat or the documents. Pages now fade in when you move around the workspace instead of jumping into place.",

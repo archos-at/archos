@@ -232,6 +232,7 @@ export const chat = {
     label: 'Sources',
     ariaLabel: 'Sources this answer is backed by',
     gapLabel: 'Without source citation',
+    gapLabelShort: 'No source',
     gapAria: 'This answer cites no sources',
     sourceNumber: 'Source {number}',
     page: 'p. {page}',
@@ -240,6 +241,8 @@ export const chat = {
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
     more: '+{count} more',
     showAll: 'Show all {count} sources',
+    sheetDescription: 'Every source this answer cites.',
+    count: '{count, plural, one {# source} other {# sources}}',
     less: 'Show fewer',
     clause: 'Sec.\u00A0{clause}',
     clausePage: 'Sec.\u00A0{clause} · p.\u00A0{page}',
@@ -313,6 +316,8 @@ export const chat = {
     close: 'Close',
   },
   answerActions: {
+    more: 'More actions',
+    moreAttention: 'More actions, including notes on this answer',
     copy: 'Copy answer',
     copyWithSources: 'Copy answer with full source references',
     copyMenu: 'Copy',
@@ -1127,6 +1132,7 @@ export const chat = {
   },
   answerStoppedMarker: 'Stopped',
   answerDetails: {
+    sheetDescription: 'How this answer came about.',
     trigger: 'Answer details',
     triggerAria: 'Show details for this answer',
     triggerAriaAttention: 'Show details for this answer, including notes on it',
