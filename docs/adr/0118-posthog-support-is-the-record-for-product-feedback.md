@@ -27,8 +27,7 @@ page. Reports whose reporter declined contact never reached PostHog at all, so
 PostHog could not be the place to work through feedback even in principle.
 In practice no ticket opened at all: the `/ingest` relay dropped the
 `X-Conversations-Token` header, PostHog answered 403, and the browser swallowed
-the error by design. That relay bug is fixed separately
-([gotchas](../contributing/gotchas.md)); it showed that a browser-opened
+the error by design. That relay bug is fixed separately; it showed that a browser-opened
 ticket fails silently, and that nobody notices while a second status system
 looks complete.
 

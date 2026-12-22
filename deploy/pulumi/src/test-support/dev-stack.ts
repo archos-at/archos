@@ -60,8 +60,8 @@ export function mockDevStack(): PlannedResource[] {
   return resources;
 }
 
-export async function planDevStack(): Promise<void> {
-  pulumi.runtime.setAllConfig(devStackConfig());
+export async function planDevStack(overrides: Record<string, string> = {}): Promise<void> {
+  pulumi.runtime.setAllConfig({ ...devStackConfig(), ...overrides });
   await import("../../index");
   await new Promise((r) => setTimeout(r, 200));
 }

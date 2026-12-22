@@ -9,7 +9,7 @@ Unified API plugin for the agent host: **Knowledge API** (collections, documents
 
 ```bash
 # Loads API keys from deploy/.env; the agent runtime auto-creates:
-# - SQLite database at .tmp/job_store.db
+# - SQLite databases in the working directory, unless NAT_JOB_STORE_DB_URL, CHECKPOINT_DB and SUMMARY_DB say otherwise
 PROCESS_ROLE=api dotenv -f deploy/.env run nat serve --config configs/config_oib_openrouter.yml
 ```
 

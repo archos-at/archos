@@ -270,10 +270,8 @@ jobs:
           # failure, re-run in text mode (cheap: the plan is cached server-side)
           # so the violating rule and resource are visible in the log.
           if ! pulumi preview --policy-pack ./policy --json > .plan.json; then
-            echo "::error::pulumi preview failed — re-running in text mode to surface the reason"
-            pulumi preview --policy-pack ./policy || true
-            echo "::error::captured JSON plan follows"
-            cat .plan.json
+            echo "::error::pulumi preview failed; the text run below names the reason"
+            ./scripts/run-explained.sh pulumi preview --policy-pack ./policy || true
             exit 1
           fi
           node scripts/validate-crs.mjs .plan.json
@@ -325,7 +323,7 @@ jobs:
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # The plan step above previewed this exact config a minute ago, under
           # the same concurrency group; `up` would preview it again (~10 s).
-          pulumi up --yes --skip-preview
+          ./scripts/run-explained.sh pulumi up --yes --skip-preview
           # The program this stack now runs, for the skip above.
           pulumi stack tag set deployed-commit "$DEPLOY_SHA"
         env:
@@ -513,10 +511,8 @@ jobs:
           # part of it — re-run in text mode on failure so the violating rule is
           # visible in the log (the failed plan itself is cached server-side).
           if ! pulumi preview --policy-pack ./policy --json > .plan.json; then
-            echo "::error::pulumi preview failed — re-running in text mode to surface the reason"
-            pulumi preview --policy-pack ./policy || true
-            echo "::error::captured JSON plan follows"
-            cat .plan.json
+            echo "::error::pulumi preview failed; the text run below names the reason"
+            ./scripts/run-explained.sh pulumi preview --policy-pack ./policy || true
             exit 1
           fi
           node scripts/validate-crs.mjs .plan.json
@@ -564,7 +560,7 @@ jobs:
           export PATH="$HOME/.pulumi/bin:$PATH"
           pulumi stack select matthiasbigl/grid-oib/prod
           [ -z "$ROLLBACK_TAG" ] || pulumi config set imageTag "$ROLLBACK_TAG"
-          pulumi up --yes --skip-preview
+          ./scripts/run-explained.sh pulumi up --yes --skip-preview
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
 

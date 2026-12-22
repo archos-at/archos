@@ -2402,6 +2402,9 @@ incident.
 | `workload-graceful-termination` | mandatory | an unstated (or <5s) `terminationGracePeriodSeconds` |
 | `container-resources-bounded` | mandatory | a container missing CPU/memory requests or limits (autoscaler prerequisite, §1) |
 | `moving-tag-must-repull` | mandatory | a `latest`/untagged image without `imagePullPolicy: Always` |
+| `network-policy-except-in-cidr` | mandatory | an `ipBlock.except` the API server would refuse as outside its `cidr`, an IPv4-mapped range under `::/0` included |
+| `port-name-length` | mandatory | a container port name over 15 characters |
+| `no-edge-request-buffer` | mandatory | a `BackendTrafficPolicy` that buffers request bodies in Envoy |
 | `prefer-immutable-image-tags` | advisory | any moving tag (currently: the app images on the stack default, SeaweedFS, Dragonfly) |
 | `workload-health-probes` | advisory | a container with no probe at all (a port-less worker proves its loop with a liveness file, as the purger and folder-cards-worker do) |
 
@@ -2430,13 +2433,12 @@ re-running `pulumi up`:
 Removing a protected resource from the program fails the `up` the same way.
 The release that replaced Chroma with Qdrant deleted the `chroma`
 StatefulSet, so a stack with this on had to unprotect it first; its claim
-`data-chroma-0` was never a Pulumi resource. The same release also replaces the **SeaweedFS**
-StatefulSet: the `grid-qdrant` identity changes the rendered `s3.json`, so the
-plan re-creates the Secret and the StatefulSet that mounts it. Unprotect that
-one too
-(`pulumi state unprotect 'urn:pulumi:prod::grid-oib::kubernetes:apps/v1:StatefulSet::seaweedfs'`)
-or the plan stops there. Its claim is `Retain` as well, so only the pod is
-re-created: object storage is down for the minute or two it takes to come back.
+`data-chroma-0` was never a Pulumi resource.
+
+A changed Secret is re-created, and Pulumi re-creates with it every workload that
+reads one of its outputs. The StatefulSets therefore name their Secrets by a
+constant and roll on the checksum annotation instead
+(`deploy/pulumi/index-secret-replace.spec.ts`).
 
 Pulumi refuses to delete or replace a protected resource, so a stray rename, an
 accidental immutable-field change, or a `pulumi destroy` fails loudly with the
