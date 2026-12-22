@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { AlertTriangle, Link2, SquareDashed, Undo2 } from 'lucide-react'
+import { AlertTriangle, Link2, PencilLine, SquareDashed, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -18,7 +18,7 @@ import {
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { summarize } from '../lib/change-table'
+import { summarize, writtenFields } from '../lib/change-table'
 
 const NAMED_CONFLICTS = 4
 
@@ -76,9 +76,16 @@ export function BeforeApplying({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { rehearsed, zones } = decisionOf(change)
+  const words = useElementWords()
   const formulas = rows.filter(replacesFormula).length
+  const fields = writtenFields(rows)
   return (
     <div className="flex flex-col gap-1.5 empty:hidden">
+      {fields.length > 0 && (
+        <FactLine icon={PencilLine} testId="cad-written-fields">
+          {t('change.writes', { fields: fields.map(words.field).join(', ') })}
+        </FactLine>
+      )}
       {formulas > 0 && (
         <FactLine icon={AlertTriangle} tone="warning" testId="cad-replaces-formula">
           {t('change.replacesFormula', { count: formulas })}

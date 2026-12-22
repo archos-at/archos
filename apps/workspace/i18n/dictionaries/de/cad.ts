@@ -44,6 +44,15 @@ export const cad: typeof en.cad = {
     file: 'IFC im Projekt ablegen',
   },
   fields: {
+    General_ElementID: 'Element-ID',
+    Construction_CompositeName: 'Mehrschichtiger Aufbau',
+    General_Thickness: 'Dicke',
+    ModelView_LayerName: 'Ebene',
+    Category_Position: 'Position',
+    Category_RenovationStatus: 'Umbaustatus',
+    Zone_ZoneName: 'Raumname',
+    Zone_ZoneNumber: 'Raumnummer',
+    Zone_ZoneCategoryName: 'Raumkategorie',
     labelText: 'Beschriftung',
     labelFavorite: 'Favorit der Beschriftung',
     labelPosition: 'Lage der Beschriftung',
@@ -139,6 +148,7 @@ export const cad: typeof en.cad = {
     elements: '{part} von {count, plural, one {# Element} other {{shown} Elementen}}',
   },
   change: {
+    writes: 'Ändert: {fields}',
     replacesFormula:
       '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
     zonesPlanned:

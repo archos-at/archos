@@ -32,7 +32,6 @@ export interface WorkspaceFacts {
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
   openModels?: readonly OpenModelFact[] | null
-  openModelHelp?: readonly string[] | null
   modelChanges?: readonly string[] | null
 }
 
@@ -81,6 +80,11 @@ function openModelLine({ name, linked, selected }: OpenModelFact): string {
   return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read · ${chosen}`
 }
 
+const ONE_CALL_CHANGES_IT =
+  '- a change to it is one call and the first one: cad-change, act preview. It finds the elements by itself, leaves out the odd ones, writes ' +
+  'nothing and shows the asker the card. Read, search or plan before it only when the request needs a value you cannot fill in. The inputs of ' +
+  'cad-change and cad-read stand in the description of call_operation, whole'
+
 export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const lines = [
     `${WORKSPACE_BLOCK_HEADER} (the workspace as of this turn; the proposal list is the newest ${MAX_WORKSPACE_PROPOSALS})`,
@@ -104,8 +108,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
     }
   }
   const openModels = facts.openModels ?? []
-  for (const model of openModels) lines.push(openModelLine(model), ...(model.overview ? overviewLines(model.overview) : []))
-  lines.push(...(facts.openModelHelp ?? []))
+  for (const model of openModels) lines.push(openModelLine(model), ...(model.linked ? [ONE_CALL_CHANGES_IT] : []), ...(model.overview ? overviewLines(model.overview) : []))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
       MODEL_CHANGES_HEADER,

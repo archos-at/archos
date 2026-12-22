@@ -16,6 +16,7 @@ export interface Layout {
   readonly more?: boolean
   readonly head?: readonly string[]
   readonly facts?: readonly string[]
+  readonly before?: readonly Section[]
   readonly sections?: readonly Section[]
   readonly notes?: readonly string[]
   readonly aside?: readonly string[]

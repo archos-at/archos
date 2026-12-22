@@ -68,7 +68,7 @@ const CHANGE_COLUMNS = [
 ]
 
 const UNLIKE_WORDS: Readonly<Record<string, string>> = {
-  no_composite: 'built unlike the others: it has no composite',
+  no_composite: 'built unlike the others: it has no layered build-up (no composite)',
   other_name_and_thickness: 'built unlike the others: another name and thickness',
 }
 
@@ -102,6 +102,8 @@ function zoneFacts(body: Row, outcome: Row): string[] {
   return beside > 0 ? [`zones that applying it updates along with it: ${beside}. The person has nothing to do for them`] : []
 }
 
+const READY = ' It is ready for the person to accept or decline; until then nothing in the model has changed.'
+
 export function cadChange(body: Row): Layout | null {
   if (!isChange(body)) return null
   const outcome = isRecord(body.outcome) ? body.outcome : {}
@@ -111,7 +113,7 @@ export function cadChange(body: Row): Layout | null {
     noun: 'changed values',
     rows: recordsIn(body.changes),
     columns: CHANGE_COLUMNS,
-    head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.`],
+    head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
       ...(body.status === 'previewed' ? formulaFacts(recordsIn(body.changes)) : []),
@@ -120,7 +122,7 @@ export function cadChange(body: Row): Layout | null {
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
     ],
-    sections: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out')] : [],
+    before: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out, so they stay as they are')] : [],
   }
 }
 
