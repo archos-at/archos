@@ -88,4 +88,45 @@ describe('the page behind an open menu', () => {
     await pressBehind()
     expect(await page.getByTestId('behind').textContent()).toBe('1')
   })
+
+  describe('under a finger', () => {
+    let phone: Page
+    beforeEach(async () => {
+      phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+      await phone.setContent(html)
+      await phone.getByText(`Row ${ROWS - 1}`).waitFor()
+    })
+
+    const tapMiddleOf = async (name: string | RegExp): Promise<void> => {
+      const box = await phone.locator('button', { hasText: name }).or(phone.locator(`button[aria-label="${String(name)}"]`)).first().boundingBox()
+      if (!box) throw new Error(`${String(name)} has no box`)
+      await phone.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    }
+    const presses = (): Promise<string | null> => phone.getByTestId('behind').textContent()
+
+    for (const [trigger, layer] of [
+      ['Menu', '[role="menu"]'],
+      ['Select', '[role="listbox"]'],
+      ['Popover', '[data-slot="popover-content"]'],
+    ] as const) {
+      it(`${trigger}: a tap outside closes it and presses nothing, the next tap presses`, async () => {
+        await tapMiddleOf(trigger)
+        await phone.locator(layer).waitFor()
+        await tapMiddleOf(/^0$/)
+        await phone.locator(layer).waitFor({ state: 'detached' })
+        expect(await presses()).toBe('0')
+        await tapMiddleOf(/^0$/)
+        expect(await presses()).toBe('1')
+      })
+
+      it(`${trigger}: a tap on its own button closes it and leaves it closed`, async () => {
+        await tapMiddleOf(trigger)
+        await phone.locator(layer).waitFor()
+        await tapMiddleOf(trigger)
+        await phone.locator(layer).waitFor({ state: 'detached' })
+        await phone.waitForTimeout(300)
+        expect(await phone.locator(layer).count()).toBe(0)
+      })
+    }
+  })
 })

@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-22
+fixes:
+  - >
+    On a phone, a tap beside an open menu closes it and no longer opens what
+    lies under the finger.
