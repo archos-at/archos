@@ -1216,6 +1216,10 @@
     "de": "Ein Mitgliederbudget lässt sich nicht mehr für jemanden festlegen, der der Organisation nicht angehört; so ein Limit wurde bisher gespeichert und griff nie."
   },
   {
+    "en": "A menu or window you had just closed could flash up again for a moment while the next page was opening. It now stays closed.",
+    "de": "Ein gerade geschlossenes Menü oder Fenster blitzt beim Öffnen der nächsten Seite nicht mehr kurz auf."
+  },
+  {
     "en": "A message in a chat now shows the files that were attached with it. A click opens the file beside the chat.",
     "de": "Eine Nachricht im Chat zeigt jetzt die angehängten Dateien an. Ein Klick auf eine Datei öffnet sie neben dem Chat."
   },
@@ -2874,6 +2878,10 @@
   {
     "en": "An open plan now shows Messen and Anmerkung in a column at its right edge, and while one is in hand a short hint beside the pointer names the next step. A right-click on the page, an Anmerkung's pin, the space around the pages or selected text offers what fits there, followed by the file's own actions.",
     "de": "Ein geöffneter Plan zeigt Messen und Anmerkung jetzt in einer Spalte am rechten Rand, und solange eines davon aktiv ist, nennt ein kurzer Hinweis neben dem Mauszeiger den nächsten Schritt. Ein Rechtsklick auf die Seite, den Pin einer Anmerkung, den Bereich um die Seiten oder markierten Text bietet an, was dort passt, gefolgt von den Aktionen der Datei."
+  },
+  {
+    "en": "An opened folder now shows its name in the top bar, so its files start higher on the screen. Tap the name to jump to any folder above it.",
+    "de": "Ein geöffneter Ordner zeigt seinen Namen jetzt in der oberen Leiste an, sodass seine Dateien weiter oben auf dem Bildschirm beginnen. Tippen Sie auf den Namen, um zu einem beliebigen übergeordneten Ordner zu springen."
   },
   {
     "en": "An opened mail no longer stays on \"Being checked for malware\" or \"still reading\" until reloaded, and a mail reloaded after someone else's change keeps the folders you had chosen.",
@@ -5560,6 +5568,10 @@
     "de": "Auf dem Smartphone werden Dateien kompakt als Liste angezeigt, sodass mehr davon auf den Bildschirm passen. Ein Ordner mit Fotos behält seine Kachelansicht."
   },
   {
+    "en": "On a phone, menus, filters and pickers now open as a sheet at the bottom of the screen, with rows large enough for a thumb. Swipe a sheet down or the menu to the left to close it.",
+    "de": "Auf dem Smartphone öffnen sich Menüs, Filter und Auswahlfelder jetzt als Leiste am unteren Bildschirmrand – mit Zeilen, die groß genug für den Daumen sind. Wischen Sie die Leiste nach unten oder das Menü nach links, um es zu schließen."
+  },
+  {
     "en": "On a phone, pressing and holding a file opened two menus on top of each other. Only the file's menu opens now.",
     "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
   },
@@ -5608,6 +5620,10 @@
     "de": "Auf dem Smartphone ist die Zeile zum Auf- und Zuklappen einer Hintergrundprüfung im Chat nun so hoch wie eine Fingerspitze, sodass Sie nicht zweimal tippen müssen."
   },
   {
+    "en": "On a phone, the menu now stays open when you switch between Personal and Project, so you can go straight on to a chat or the documents. Pages now fade in when you move around the workspace instead of jumping into place.",
+    "de": "Auf dem Smartphone bleibt das Menü jetzt geöffnet, wenn Sie zwischen „Persönlich“ und „Projekt“ wechseln. So können Sie direkt zu einem Chat oder den Dokumenten wechseln. Beim Navigieren im Arbeitsbereich werden Seiten jetzt eingeblendet, statt abrupt zu erscheinen."
+  },
+  {
     "en": "On a phone, the navigation now opens from a menu button at the top left, as in chat apps, so the chat gets most of the screen: the tab bar at the bottom and „Mehr“ are gone, and the menu holds the same places, chats and account as the desktop sidebar.",
     "de": "Auf dem Smartphone öffnet sich die Navigation jetzt über eine Menüschaltfläche oben links, wie bei Chat-Apps, damit der Chat den größten Teil des Bildschirms einnimmt: Die Tab-Leiste am unteren Rand und „Mehr“ entfallen, und das Menü enthält dieselben Orte, Chats und dasselbe Konto wie die Desktop-Seitenleiste."
   },
@@ -5650,6 +5666,10 @@
   {
     "en": "On a phone, the switch between Persönlich and Projekt now sits at the top of the chat, next to the project's name, which opens the list of projects. Changing sides takes one tap and changing projects two.",
     "de": "Auf dem Smartphone befindet sich der Umschalter zwischen Persönlich und Projekt jetzt oben im Chat neben dem Projektnamen, über den Sie die Projektliste öffnen. Zwischen Persönlich und Projekt wechseln Sie mit einem Tipp, zwischen Projekten mit zwei."
+  },
+  {
+    "en": "On a phone, the top bar now shows the name of the page with its project below it. The way back and a page's own menu stand in the same bar, so your documents and settings start higher on the screen.",
+    "de": "Auf dem Smartphone zeigt die obere Leiste jetzt den Seitennamen und darunter das Projekt. Zurück-Navigation und Seitenmenü befinden sich in derselben Leiste, sodass Ihre Dokumente und Einstellungen weiter oben am Bildschirm beginnen."
   },
   {
     "en": "On a phone, the „Chats“ list in the chat now starts with „Letzte Chats“, the last five chats of the side you are on, as the sidebar shows them on a computer.",
@@ -8506,6 +8526,10 @@
   {
     "en": "The toolbar at the bottom of the model viewer casts its full shadow again; it used to stop in a hard line just below the buttons.",
     "de": "Die Toolbar am unteren Rand des Modell-Viewers wirft wieder ihren vollständigen Schatten; zuvor endete dieser direkt unter den Schaltflächen abrupt."
+  },
+  {
+    "en": "The top bar is plainer: its icons stand without circles, and inside a folder or an office page the way back takes the place of the menu button.",
+    "de": "Die obere Leiste ist schlichter: Die Icons kommen ohne Kreise aus, und innerhalb eines Ordners oder auf einer Büro-Seite ersetzt der Zurück-Button den Menü-Button."
   },
   {
     "en": "The upload area now states the largest file you can upload as a size per file, and the number it shows is the one your organization is held to. It no longer shows 95 MB for a 100 MB limit.",
