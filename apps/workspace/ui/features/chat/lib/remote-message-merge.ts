@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../types'
+import { isUnsavedMessage } from './unsaved-chats'
 
 const messageTime = (message: ChatMessage): number => {
   const value = message.timestamp
@@ -93,7 +94,7 @@ export const mergeRemoteMessages = (
   const keptLocalOnly =
     replace && remote.length > 0
       ? localOnly.filter(
-          (message) => message.isStreaming || messageTime(message) >= newestRemoteTime
+          (message) => message.isStreaming || isUnsavedMessage(message.id) || messageTime(message) >= newestRemoteTime
         )
       : localOnly
   if (keptLocalOnly.length !== localOnly.length) changed = true
