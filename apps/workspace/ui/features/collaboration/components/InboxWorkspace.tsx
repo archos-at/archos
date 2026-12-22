@@ -86,7 +86,6 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
       archiveLater.pendingIds.has(item.id) || resolveLater.pendingIds.has(item.id) || (tab === 'waiting' && answered.has(item.id))
     return earliestDueFirst(list.items.filter((item) => !hidden(item)))
   }, [list.items, archiveLater.pendingIds, resolveLater.pendingIds, answered, tab])
-  const leaving = list.items.length - entries.length
 
   const onePane = useMediaQuery(ONE_PANE_QUERY)
   const named = entries.find((item) => item.id === pickedId) ?? null
@@ -204,12 +203,16 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
     return () => window.removeEventListener('keydown', onKey)
   }, [entries, pickedId, picked, pick, archive, list, router])
 
-  const count = (key: InboxTab): number => {
-    if (key === 'archived') return 0
-    const listed = key === 'waiting' ? list.counts.requests : list.counts.news
-    return Math.max(0, key === tab ? listed - leaving : listed)
+  const left = (counted: number, inTab: InboxTab, goes: (item: InboxItemView) => boolean): number =>
+    tab === inTab ? Math.max(0, counted - list.items.filter((item) => goes(item) && !entries.includes(item)).length) : counted
+  const waiting = left(list.counts.requests, 'waiting', () => true)
+  const unread = left(list.counts.unread, 'news', (item) => !item.read)
+  const tabSays: Record<InboxTab, string | null> = {
+    waiting: waiting > 0 ? String(waiting) : null,
+    news: unread > 0 ? t('inbox.queue.unread', { count: unread }) : null,
+    archived: null,
   }
-  const onlyNews = tab === 'waiting' && list.counts.requests === 0 && list.counts.unread > 0
+  const onlyNews = tab === 'waiting' && unread > 0
   const empty = EMPTY[onlyNews ? 'waitingWithNews' : tab]
   const hasAnything = entries.length > 0 || list.counts.requests + list.counts.news > 0
   const archiveAll = (): void => {
@@ -235,7 +238,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
             {INBOX_TABS.map((key) => (
               <ToggleGroupItem key={key} value={key} data-testid={`inbox-tab-${key}`}>
                 {t(TAB_LABEL[key])}
-                {count(key) > 0 && <span className="text-muted-foreground tabular-nums" data-testid={`inbox-tab-count-${key}`}>{count(key)}</span>}
+                {tabSays[key] && <span className="text-muted-foreground tabular-nums" data-testid={`inbox-tab-count-${key}`}>{tabSays[key]}</span>}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -261,7 +264,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, title, back = nu
         <div className="flex min-h-0 flex-1 items-center justify-center pb-16" data-testid="inbox-entries">
           <EmptyState
             title={t(empty[0])}
-            description={t(empty[1], { count: list.counts.unread })}
+            description={t(empty[1], { count: unread })}
             action={
               onlyNews && (
                 <Button size="sm" variant="secondary" onClick={() => go({ tab: 'news' })} data-testid="inbox-show-news">

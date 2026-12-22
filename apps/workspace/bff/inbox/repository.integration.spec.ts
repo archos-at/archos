@@ -466,8 +466,8 @@ describe.skipIf(!url)('emptying the inbox against Postgres', () => {
     const at = new Date()
     expect(await as(ME, () => repo.archiveAllInboxItems(EMPTY_ORG, ME, repo.EVERY_INBOX_TYPE, at))).toBe(3)
     expect(await list('all')).toEqual([])
-    expect(await as(ME, () => repo.countPendingInboxItems(EMPTY_ORG, ME, repo.EVERY_INBOX_TYPE))).toBe(0)
-    expect(await as(OTHER, () => repo.countPendingInboxItems(EMPTY_ORG, OTHER, repo.EVERY_INBOX_TYPE))).toBe(1)
+    expect(await as(ME, () => repo.countInboxBadge(EMPTY_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: 0, unread: 0 })
+    expect(await as(OTHER, () => repo.countInboxBadge(EMPTY_ORG, OTHER, repo.EVERY_INBOX_TYPE))).toEqual({ pending: 1, unread: 0 })
 
     const archived = new Map((await list('archived')).map((row) => [row.groupKey.split('-').at(-1), row]))
     expect(archived.get('seen')?.readAt?.toISOString()).toBe(BEFORE.toISOString())
@@ -533,6 +533,8 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
   const keysOf = (rows: readonly { groupKey: string }[]) => rows.map((row) => row.groupKey.split('/').at(-1))
   const list = (filter: import('./repository').InboxListFilter) =>
     as(ME, () => repo.listInboxItems(COUNT_ORG, ME, { filter, limit: 100, types: repo.EVERY_INBOX_TYPE }))
+  /** A request somebody settled before it was opened is news. */
+  const UNREAD_NEWS = ['news', 'settled']
   const WAITING = ['due-first', 'due-next-newer', 'due-next', 'due-later', 'undated-new', 'undated-old', 'due-nonsense']
 
   it('lists what waits by its due day, then the undated newest first', async () => {
@@ -540,11 +542,11 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     expect(keysOf(await list('pending'))).toEqual(WAITING)
   })
 
-  it('counts each list as long as it is, and the badge as what waits', async () => {
+  it('counts each list as long as it is, and the bell as what waits and the unread news, nothing in both', async () => {
     const counts = await as(ME, () => repo.countInboxFilters(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))
-    expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: (await list('unread')).length })
+    expect(counts).toEqual({ requests: (await list('requests')).length, news: (await list('news')).length, unread: UNREAD_NEWS.length })
     expect(counts.requests + counts.news).toBe((await list('all')).length)
-    expect(await as(ME, () => repo.countPendingInboxItems(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toBe(counts.requests)
+    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: counts.requests, unread: counts.unread })
   })
 
   it('pages through what waits without losing or repeating a row', async () => {

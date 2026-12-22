@@ -220,7 +220,7 @@ export const collaboration = {
   inbox: {
     bell: {
       late: '{count} overdue',
-      news: '{count, plural, one {# news item} other {# news items}}',
+      news: '{count, plural, one {# unread news item} other {# unread news items}}',
       open: 'Open inbox',
       back: 'Leave the inbox',
     },
@@ -286,6 +286,7 @@ export const collaboration = {
     queue: {
       waiting: 'Waiting on you',
       news: 'News',
+      unread: '{count} unread',
       late: '{count} overdue',
       nothingWaiting: 'No open requests.',
       newsRead: 'Mark as read',

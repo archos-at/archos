@@ -19,6 +19,8 @@ export interface DateInputProps {
   value: string
   onChange: (value: string) => void
   year?: YearRule
+  required?: boolean
+  disabled?: boolean
   placeholderPrefix?: string
   id?: string
   className?: string
@@ -127,7 +129,7 @@ export function maskDateDraft(previous: string, next: string, { order, separator
 }
 
 /** A date typed as the reader's language writes it. While the text is no date, the field is invalid and its form cannot be sent. */
-export function DateInput({ value, onChange, year = 'required', placeholderPrefix, id, className, min, max, ...rest }: DateInputProps): JSX.Element {
+export function DateInput({ value, onChange, year = 'required', required = false, placeholderPrefix, id, className, min, max, ...rest }: DateInputProps): JSX.Element {
   const t = useTranslations(commonCopy)
   const { locale } = useLocale()
   const errorId = useId()
@@ -161,9 +163,10 @@ export function DateInput({ value, onChange, year = 'required', placeholderPrefi
       setComplains(true)
       return
     }
+    const day = reading.day === '' && required ? value : reading.day
     setComplains(false)
-    setDraft(formatDateValue(reading.day, locale))
-    if (reading.day !== value) onChange(reading.day)
+    setDraft(formatDateValue(day, locale))
+    if (day !== value) onChange(day)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') {

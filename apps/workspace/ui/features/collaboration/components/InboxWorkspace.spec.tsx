@@ -167,16 +167,16 @@ describe('InboxWorkspace', () => {
     expect(list.markRead).not.toHaveBeenCalled()
   })
 
-  test('each tab’s number is the length of its list, and what is on its way out no longer counts', async () => {
+  test('says how much waits and how much news is unread, and what is on its way out no longer counts', async () => {
     page.search = 'tab=news'
-    serve('news', [news, seen], { counts: { requests: 6, news: 2, unread: 7 } })
+    serve('news', [{ ...news, updatedAt: '2026-10-30T08:00:00Z' }, seen], { counts: { requests: 6, news: 2, unread: 1 } })
     render(<InboxWorkspace />)
-    expect(ids()).toEqual(['seen', 'news'])
-    expect(screen.getByTestId('inbox-tab-count-news')).toHaveTextContent('2')
+    expect(ids()).toEqual(['news', 'seen'])
+    expect(screen.getByTestId('inbox-tab-count-news')).toHaveTextContent('1 unread')
     expect(screen.getByTestId('inbox-tab-count-waiting')).toHaveTextContent('6')
     await userEvent.click(screen.getByTestId('inbox-opened-archive'))
     expect(ids()).toHaveLength(1)
-    expect(screen.getByTestId('inbox-tab-count-news')).toHaveTextContent('1')
+    expect(screen.queryByTestId('inbox-tab-count-news')).toBeNull()
   })
 
   describe('where one pane fits', () => {

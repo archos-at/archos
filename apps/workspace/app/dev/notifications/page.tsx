@@ -77,7 +77,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (url.startsWith('/api/notifications/push/config')) return Response.json(config)
       if (url.startsWith('/api/notifications/push/devices')) return Response.json({ devices: [] })
       if (url.startsWith('/api/notifications/push/preferences')) return Response.json({ preferences: DEFAULT_PUSH_PREFERENCES })
-      if (url.startsWith('/api/inbox/summary')) return Response.json({ pending: 1 })
+      if (url.startsWith('/api/inbox/summary')) return Response.json({ pending: 1, unread: 0 })
       if (url.startsWith('/api/inbox')) return Response.json({ items: ITEMS, pending: 1, counts: { requests: 1, news: 0, unread: 1 }, hasMore: false, nextCursor: null })
       if (url.startsWith('/api/stream')) return new Response(null, { status: 404 })
       return real(input, init)
