@@ -92,7 +92,8 @@ describe('backend read operations', () => {
 
 describe('search mode', () => {
   it('stays four meta-tools however large the catalog grows, beside what the views draw and their buttons', async () => {
-    expect((await listTools()).map((tool) => tool.name)).toEqual([
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    expect((await listTools(everyFlag)).map((tool) => tool.name)).toEqual([
       'search-operations',
       'describe-operation',
       'call-operation',

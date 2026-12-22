@@ -15,7 +15,8 @@ import { RESOURCE_ICONS } from './icons'
 import { offersAppViews } from './app-host'
 import { isAppToolFor, isOnDoor } from './exposure'
 import { type AgentOperation, annotationsOf } from './operation'
-import { findVisibleRouteOperation } from './policy'
+import type { BackendOperation } from './backend-operations'
+import { findVisibleBackendOperation, findVisibleRouteOperation } from './policy'
 import type { McpCallContext } from './telemetry'
 
 export { UI_EXTENSION, appHostOf, declaresMcpApps, offersAppViews } from './app-host'
@@ -132,13 +133,13 @@ function registerAppTools(server: McpServer, ctx: McpCallContext): void {
 export function registerAppViews(
   server: McpServer,
   ctx: McpCallContext,
-  registerOperationTool: (op: AgentOperation) => void,
+  registerOperationTool: (op: AgentOperation | BackendOperation) => void,
 ): void {
   if (!offersAppViews(ctx)) return
   registerViewResources(server)
   for (const view of APP_VIEWS) {
     for (const name of view.drawsResultOf) {
-      const op = findVisibleRouteOperation(ctx.principal, name)
+      const op = findVisibleRouteOperation(ctx.principal, name) ?? findVisibleBackendOperation(ctx.principal, name)
       if (op) registerOperationTool(op)
     }
   }

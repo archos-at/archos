@@ -219,6 +219,29 @@ describe('every view', () => {
   })
 })
 
+describe('the tool a view draws', () => {
+  const ID = '5f0c8a3e-2b7d-4e1a-9c6f-1d2e3f4a5b6c'
+  const params = { id: ID }
+  const asks = {
+    'proposal-get': { params },
+    'proposal-list': { query: { projectId: ID } },
+    'document-revision-compare': { params, body: { older: ID, page: 1 } },
+    'agent-ask-get': { params },
+    'passage-check': { body: { quotes: [{ documentId: ID, page: 1, quote: 'mindestens 1,20 m' }] } },
+    'project-annotation-list': { params },
+    'project-folder-list': { params },
+    'bim-model-query': { params: { modelId: ID }, body: { op: 'schedule' } },
+    'document-measure': { params, body: { page: 1, operation: 'rooms_detected' } },
+  } satisfies Record<Exclude<(typeof APP_VIEWS)[number]['drawsResultOf'][number], 'dxf-measure'>, object>
+
+  it.each(Object.entries(asks))('%s runs its own route under the name the host calls', async (name, input) => {
+    vi.mocked(callOperation).mockClear()
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
+    const answer = await callTool(outside, name, input as Record<string, unknown>)
+    expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name), JSON.stringify(answer.content)).toEqual([name])
+  })
+})
+
 describe('a view of something the office has not switched on', () => {
   it('offers neither the tool nor the buttons that need it', async () => {
     const names = (await tools({ ...outside, session: { ...session, featureFlags: [] } })).map((tool) => tool.name)

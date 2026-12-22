@@ -16,6 +16,10 @@ features:
     asked about in colour, storey by storey. Press a door or a room to read its
     values.
   - >
+    Ask your assistant about a parcel in a DXF and it draws the site plan, with
+    the distance of each building to the boundary. Change the setback in the
+    plan and the area that is left is measured again.
+  - >
     Ask your assistant to measure a PDF drawing and it shows the drawing, with
     the width or the rooms outlined on it. A room whose printed area differs
     stands out in red, and one press keeps every room on the drawing.

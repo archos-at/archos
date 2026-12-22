@@ -162,7 +162,7 @@ function Rooms({ rooms, ...shown }: Shown & { rooms: Extract<MeasureResponse, { 
               kept={(answer) => {
                 const { kept, skipped } = keptSchema.parse(answer.structuredContent)
                 return {
-                  shown: t('planMeasure.keptRooms', { count: kept, skipped: skipped.length }),
+                  shown: [t('planMeasure.keptRooms', { count: kept }), ...(skipped.length > 0 ? [t('planMeasure.skippedRooms', { count: skipped.length })] : [])].join(', '),
                   told: `The person kept ${kept} rooms as measurements on page ${shown.place.page} of the document ${shown.place.documentId}; ${skipped.length} were skipped.`,
                 }
               }}

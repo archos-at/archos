@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { OperationName } from './index'
+import type { BackendOperationName } from '../backend-operations'
 import type { OperationInput } from '../dispatch'
 import { MEASURE_SHAPES, measurePointsSchema } from '@/lib/annotations/measure-shapes'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -11,6 +12,7 @@ export const ANSWER_EVIDENCE_URI = 'ui://workspace/answer-evidence'
 export const OPEN_POINTS_URI = 'ui://workspace/open-points'
 export const FILE_DROP_URI = 'ui://workspace/file-drop'
 export const PLAN_MEASURE_URI = 'ui://workspace/plan-measure'
+export const SITE_PLAN_URI = 'ui://workspace/site-plan'
 export const MODEL_VIEW_URI = 'ui://workspace/model-view'
 
 export interface AppView {
@@ -19,7 +21,7 @@ export interface AppView {
   readonly title: string
   readonly description: string
   readonly file: string
-  readonly drawsResultOf: readonly OperationName[]
+  readonly drawsResultOf: readonly (OperationName | BackendOperationName)[]
   readonly toolNote: string
   readonly sendsFilesToTheApp?: true
 }
@@ -96,6 +98,17 @@ export const APP_VIEWS = [
     toolNote:
       'shows the drawing with the measured length, the rooms or the counted symbols outlined on it, where the person checks them and keeps them on the sheet. ' +
       'Find the points with call-operation; call this tool once, for the measurement your answer rests on.',
+  },
+  {
+    uri: SITE_PLAN_URI,
+    name: 'site-plan',
+    title: 'Site plan',
+    description: 'A site from a DXF drawing, drawn from the dxf-measure result: the parcel with its neighbours, its buildings, their setbacks and what remains buildable.',
+    file: 'site-plan.html',
+    drawsResultOf: ['dxf-measure'],
+    toolNote:
+      'draws the site with the parcel, its buildings, their setbacks and the buildable area, where the person opens a neighbour and tries another setback. ' +
+      'Look the figures up and read with call-operation; call this tool once, for the parcel your answer is about.',
   },
 ] as const satisfies readonly AppView[]
 

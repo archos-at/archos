@@ -6,10 +6,11 @@ import type { AppViewName } from '@/lib/agent-api/catalog/app-views'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { MeasureResponse } from '@/lib/drawing-tape/wire'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import { answered, evidenceDoor, fileDoor, measureDoor, modelDoor, planDoor, pointsDoor, proposalDoor } from './fake-doors'
+import { answered, evidenceDoor, fileDoor, measureDoor, modelDoor, planDoor, pointsDoor, proposalDoor, siteDoor } from './fake-doors'
 import { checkedHouse, HOUSE_MODEL, roomsOfHouse, type DrawnHouse } from './house-model'
 import { ANSWERED_ASK, CHECKED_ANSWER, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
 import { HostFrame, type Scene } from './host-frame'
+import { measuredSite } from './site'
 import { MEASURED_ROOMS, MEASURED_WIDTH } from './measured-plan'
 
 const styles = { variables: HOST_STYLES }
@@ -47,6 +48,17 @@ const measured = (label: string, hostContext: McpUiHostContext, result: MeasureR
   result: answered(result),
   door: () => measureDoor,
 })
+
+const site = (label: string, hostContext: McpUiHostContext, input: Record<string, unknown>): Scene => ({
+  label,
+  says: 'This is what remains to build on with three metres to every side.',
+  hostContext,
+  input,
+  result: measuredSite(input),
+  door: () => siteDoor,
+})
+
+const BUILDABLE = { operation: 'buildable', document: 'Katasterauszug.dxf', parcel: '123/4', setback_m: 3, coverage_limit: 0.4, density_limit: 1.2 }
 
 const evidence = (label: string, hostContext: McpUiHostContext): Scene => ({
   label,
@@ -111,6 +123,9 @@ const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['plan-measure', measured('measured rooms', GERMAN, MEASURED_ROOMS)],
   ['plan-measure', measured('measured rooms, dark', DARK, MEASURED_ROOMS)],
   ['plan-measure', measured('measured width', GERMAN, MEASURED_WIDTH)],
+  ['site-plan', site('site buildable', GERMAN, BUILDABLE)],
+  ['site-plan', site('site buildable, dark', DARK, BUILDABLE)],
+  ['site-plan', site('site parcels', GERMAN, { operation: 'parcels' })],
   ['answer-evidence', evidence('answer evidence', GERMAN)],
   ['answer-evidence', evidence('answer evidence, dark', DARK)],
   ['answer-evidence', checked('checked answer', GERMAN)],

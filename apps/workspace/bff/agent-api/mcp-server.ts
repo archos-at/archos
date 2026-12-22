@@ -1,5 +1,6 @@
 import 'server-only'
 
+import type { BackendOperation } from './backend-operations'
 import {
   type AuthInfo,
   CLIENT_CAPABILITIES_META_KEY,
@@ -30,10 +31,11 @@ import {
   metaToolsFor,
   reportMissingOperation,
   runOperation,
+  runRoute,
   searchOperations,
 } from './discovery'
 import { type AgentOperation, annotationsOf } from './operation'
-import { type AgentDoor, doorOfPrincipal, findVisibleOperation } from './policy'
+import { type AgentDoor, doorOfPrincipal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersProjectResource, readableProjectUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
@@ -87,10 +89,12 @@ type JsonSchemaInput = Parameters<typeof fromJsonSchema>[0]
 
 const operationSchemas = new Map<string, StandardSchemaWithJSON>()
 
-function operationSchema(op: AgentOperation): StandardSchemaWithJSON {
+const isBackend = (op: AgentOperation | BackendOperation): op is BackendOperation => 'tool' in op
+
+function operationSchema(op: AgentOperation | BackendOperation): StandardSchemaWithJSON {
   let schema = operationSchemas.get(op.name)
   if (!schema) {
-    schema = fromJsonSchema(inputSchemaOf(op) as JsonSchemaInput)
+    schema = fromJsonSchema((isBackend(op) ? op.inputSchema : inputSchemaOf(op)) as JsonSchemaInput)
     operationSchemas.set(op.name, schema)
   }
   return schema
@@ -161,18 +165,18 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext): void {
   )
 }
 
-function registerOperationTool(server: McpServer, ctx: McpCallContext, op: AgentOperation): void {
+function registerOperationTool(server: McpServer, ctx: McpCallContext, op: AgentOperation | BackendOperation): void {
   const view = viewMetaOf(ctx, op.name)
   const config = {
     title: op.summary,
     description: view ? op.description + viewToolNoteOf(op.name) : op.description,
     inputSchema: operationSchema(op),
-    annotations: listedAnnotations(annotationsOf(op)),
+    annotations: listedAnnotations(isBackend(op) ? op.annotations : annotationsOf(op)),
     ...(view ? { _meta: view } : {}),
   }
   const handler = async (args: unknown, req: ServerContext) => {
     const input = (args ?? {}) as OperationInput
-    const answer = await confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => runOperation(runCtx, op.name, input))
+    const answer = await confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input)))
     return view ? answer : forReader(ctx, answer)
   }
   if (view) registerAppTool(server, op.name, { ...config, _meta: view }, handler)
@@ -231,9 +235,7 @@ export function buildMcpServer(
   registerDoorGuide(server, ctx)
   registerSkills(server, ctx)
   registerOnboardingGuide(server, ctx)
-  registerAppViews(server, ctx, (op) => {
-    if (findVisibleOperation(principal, op.name)) registerOperationTool(server, ctx, op)
-  })
+  registerAppViews(server, ctx, (op) => registerOperationTool(server, ctx, op))
   if (era === 'modern' && offersAskTasks(principal)) registerAskTasks(server, ctx)
   return server
 }

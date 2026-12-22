@@ -3,6 +3,7 @@ import type { ProposedChangeView } from '@/lib/proposals/types'
 import { NAME_CONFLICT_REASON } from '@/lib/documents/name-conflict-wire'
 import { HOUSE_MODEL, type DrawnHouse } from './house-model'
 import { LETTER, LETTER_PLACE, OPEN_POINTS } from './fixtures'
+import { measuredSite } from './site'
 import { letterSheet, newerSheet, olderSheet } from './sheets'
 
 export type Door = (name: string, args: Record<string, unknown>) => CallToolResult
@@ -51,6 +52,8 @@ export const planDoor =
     if (name === 'plan-compare-page') return picture(args.id === olderId ? olderSheet() : newerSheet())
     return refused(404, 'NOT_FOUND')
   }
+
+export const siteDoor: Door = (name, args) => (name === 'dxf-measure' ? measuredSite(args) : unknownTool)
 
 export const measureDoor: Door = (name, args) => {
   if (name === 'plan-measure-page') return picture(newerSheet())
