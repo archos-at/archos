@@ -1,8 +1,6 @@
 # What the north star sounds like: worked answers
 
-`agent-capabilities.md` describes the north star in
-seven scenes: talking to the agent feels like talking to the most experienced
-architect in the office. This document shows what that means for single turns.
+Talking to the agent feels like talking to the most experienced architect in the office. This document shows what that means for single turns.
 Each exemplar is one question an architect asks in the Hubergasse project,
 what the agent does to answer it, and the answer it gives, written out in full.
 

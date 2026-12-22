@@ -24,7 +24,7 @@ while old pods still write the old spelling. Deploy 1 is registered as the expan
 `deploy/rollout/switches/`, so CI and the promotion enforce the order
 ([`expand-and-switch.md`](expand-and-switch.md)).
 
-The deploy ran the backfills (`backfills.md`): the step-1
+The deploy ran the backfills: the step-1
 scripts were registered in `apps/workspace/backfills/` (`actor-kind`,
 `inbox-types`, `mention-ids`, `lanes`, phase `after-switch`), and the Qdrant
 copy as `qdrant-document-id` (phase `before-readers`). Each ran dry run →

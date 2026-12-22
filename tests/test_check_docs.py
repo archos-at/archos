@@ -23,7 +23,7 @@ def docs():
         ("docs/decisions.md", True),
         ("docs/deployment/rollback.md", True),
         ("docs/compliance/vendor-audit-2026-11.md", True),
-        ("docs/architecture/overview.md", False),
+        ("docs/howto/overview.md", False),
         ("docs/deployment/measurement-2026-11.md", False),
     ],
 )
@@ -82,9 +82,9 @@ def test_a_guide_without_its_bridge_is_refused(docs, tmp_path, monkeypatch):
 def test_code_that_names_a_deleted_page_is_refused(docs, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     subprocess.run(["git", "init", "-q"], check=True)
-    Path("a.py").write_text("# docs/decisions.md\n# see docs/architecture/gone.md\n")
+    Path("a.py").write_text("# docs/decisions.md\n# see docs/howto/gone.md\n")
     subprocess.run(["git", "add", "a.py"], check=True)
-    assert [e.split(" ")[1] for e in docs.check_named_pages({"docs/decisions.md"})] == ["docs/architecture/gone.md"]
+    assert [e.split(" ")[1] for e in docs.check_named_pages({"docs/decisions.md"})] == ["docs/howto/gone.md"]
 
 
 def test_the_real_tree_passes(docs, monkeypatch):

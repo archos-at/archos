@@ -4,8 +4,8 @@ Headless Chromium for the code runner. A run of the agent's `execute` tool write
 (`import puppeteer from "@cloudflare/puppeteer"; puppeteer.launch(env.BROWSER)`) to turn HTML and CSS
 into a PDF, render a Mermaid diagram, or take a screenshot. This service is the browser behind that
 call: one fresh `chrome-headless-shell` process per run, reached over the DevTools protocol (CDP),
-with no network at all. Why it exists and how it fits: `agent-code-execution.md`;
-turning it on: [`code-runner-runbook.md`](../../docs/deployment/code-runner-runbook.md).
+with no network at all.
+Turning it on: [`code-runner-runbook.md`](../../docs/deployment/code-runner-runbook.md).
 
 ## Fonts and Mermaid
 

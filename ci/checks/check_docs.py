@@ -55,6 +55,7 @@ NAMES_PAGES_FREELY = (
 LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)")
 SPAN = re.compile(r"`([^`\n]+)`")
 PATH_SHAPE = re.compile(r"^[A-Za-z0-9._\-/\[\]]+$")
+PAGE_NAME = re.compile(r"(?<![\w./-])[a-z][\w-]*\.md\b")
 SUFFIXES = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".sql", ".yml", ".yaml", ".sh", "/")
 TASK = re.compile(r"\btask ([a-z0-9][\w.-]*(?::[\w.-]+)+)")
 ADR = re.compile(r"\bADR-(\d{4})\b")
@@ -128,6 +129,9 @@ def check_paths(path: str, text: str, known: set[str]) -> list[str]:
             continue
         if span.rstrip("/") not in known:
             errors.append(f"{path}: `{span}` names nothing in the tree. Fix it or drop it.")
+    for page in dict.fromkeys(PAGE_NAME.findall(LINK.sub("", text))):
+        if page not in known:
+            errors.append(f"{path}: {page} is no page here. Say what it said, or drop the pointer.")
     return errors
 
 

@@ -40,9 +40,7 @@ apart, even with a `traceId`.
 - An ask: filter `sessionId` `=` the `conversationId` it returned; the turn is
   `chat-turn`.
 - A door call: `name` `mcp.<operation>`, in trace `agent-tool-call`.
-- Anything else: `traceName`, from the trace-name table in
-  `langfuse.md`, which also says what
-  each trace records.
+- Anything else: `traceName`. `getObservationFilterValues` lists the names in use.
 
 Then read it whole with `traceId` and `fields: ["*"]`. A trace lands shortly
 after its request, so an empty result right away means try again.

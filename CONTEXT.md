@@ -10,13 +10,11 @@ mean, in the product and in conversation about it.
 ## How this file names things
 
 - **A concept's name is English and holds in any country.** It leads its entry,
-  and it is the word in code, in docs and in what an agent reads
-  (`naming.md`).
+  and it is the word in code, in docs and in what an agent reads.
 - **A German word is copy**: what a German-speaking office reads, through i18n.
   It follows the name in parentheses, or stands in „…“ where the copy itself is
   the subject. It never names the concept and never appears in code.
-- **A country's institutions and laws are records** of its pack
-  (`country-extensibility.md`).
+- **A country's institutions and laws are records** of its pack.
   An entry names the concept (guideline, legal database) and gives one
   country's instance as the example.
 - **A new entry says where its concept comes from**: `_From_:` names the
@@ -269,8 +267,7 @@ mark and note as names of the concept.
 _Code_: today `annotation` (`apps/workspace/bff/annotations/`,
 `document_annotations`) with
 the statuses `proposed`, `open`, `resolved`, `dismissed`. The target is `issue`
-with the status `triage`, and `annotation` for the anchor alone
-(`naming.md`).
+with the status `triage`, and `annotation` for the anchor alone.
 
 **Triage**:
 The status of an issue nobody in the office has accepted yet: one the agent

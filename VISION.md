@@ -36,8 +36,7 @@ nobody chose for that. ARCHOS is the place for everything else, connected to
 the drawing and the model.
 
 That is the destination, years out. The scenes below are the star, written
-before the landing
-(working style).
+before the landing.
 
 | Who | When the office lives in ARCHOS | How they meet it until then |
 |---|---|---|
@@ -47,7 +46,7 @@ before the landing
 | A partner | Sees across projects where attention is needed, derived from issues and due dates, never reported by staff. Reads no one's private questions | A demonstration, a contract, the first upload, the cost |
 | Office management and IT | Have nothing to file and nothing to tidy. Their work is rights, retention and the connection to the office's own storage | The same, plus what still has to be uploaded |
 | A guest: a consultant, the client, an authority | Answers an issue without a seat | Mail |
-| An agent, the office's own or ours | Works on the same issues through the same door, with the rights of the person who sent it | The MCP server (`agent-surface.md`) |
+| An agent, the office's own or ours | Works on the same issues through the same door, with the rights of the person who sent it | The MCP server |
 
 Read the last column as the path and the middle one as the destination. A fact
 about today is where we start, never a boundary of the product.
@@ -94,8 +93,7 @@ a **proposal** is a change to the record waiting for a yes, a **task** is a
 procedure the agent runs, and the **inbox** is where a person's notifications
 wait. An issue the agent or a guest raised waits in **triage** until someone in
 the office accepts it. Today an issue exists only on a page of a document, under
-the code name `annotation`; the names to move are in
-`naming.md`.
+the code name `annotation`.
 
 ## The stands
 
@@ -152,8 +150,7 @@ places, not the frame around them.
 - **Not the design author or the authority.** ARCHOS prepares, checks and
   suggests. People decide and sign.
 - **Not one country's product.** A country's law, institutions and vocabulary
-  are records
-  (`country-extensibility.md`).
+  are records.
   No concept, name or rule of the product belongs to one country.
 - **Not the office's practice-management system.** Hours, fees and clients
   stay in the tools built for them, connected where it helps.
@@ -179,9 +176,6 @@ places, not the frame around them.
    - *do, then show*: an action done and shown, undoable where the ladder says so;
    - *a person, always*: a one-way door for the office, such as approving a
      revision, sending anything outside the office, or deleting.
-
-   Where each kind of action stands:
-   `agent-capabilities.md`.
 5. **The office's own knowledge first.** The project's documents, the office's
    library, past projects and the office's conventions come before general
    knowledge. The base corpus serves the office, never the reverse.
@@ -193,7 +187,7 @@ places, not the frame around them.
 8. **Use what exists.** Before a concept, a workflow or a word is designed,
    find the product or the standard that already settled it, and take its shape
    and its name. Ours is only what nobody has built: the office's record read
-   and cited. How: `naming.md`.
+   and cited.
 
 ## Staying necessary
 

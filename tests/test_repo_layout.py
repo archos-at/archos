@@ -50,8 +50,13 @@ MOVED = {
     "apps/backend/": "apps/agent-host (the API package is agent_host)",
     "frontends/ui/": "apps/workspace (row 9)",
     "deploy/entrypoint.py": "apps/agent-host/entrypoint.py (row 7)",
+    "docs/adr/": "docs/decisions.md, one row per decision",
+    "docs/architecture/": "deleted; the code and its tests say how it works",
+    "docs/contributing/": "deleted; AGENTS.md and the checks in ci/checks hold it",
     "docs/audit/": "deleted; a measurement goes in the pull request that acts on it",
     "docs/technical-reference/": "deleted; the code and its tests say how it works",
+    "scripts/turn_census/": "evals/turn_census",
+    "scripts/check_": "ci/checks",
     "docs/operations/": "docs/deployment",
     "docs/ux/": "deleted; docs/design/design-language.md holds what is judged by eye",
     "deploy/start_web.py": "apps/agent-host/start_web.py (row 7)",
@@ -59,6 +64,7 @@ MOVED = {
 
 HISTORY = (
     ":!docs/decisions.md",
+    ":!docs/compliance/compliance-audit-2026-07.md",
     ":!releasenotes/",
     ":!apps/workspace/migrations/",
     ":!.gitleaks.toml",

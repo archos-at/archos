@@ -4,8 +4,7 @@
 
 ### 1. WorkOS, once per environment
 
-1. **MCP auth, CIMD and DCR** are on already if the agent doors work
-   (`agent-surface.md`, steps 1–3).
+1. **MCP auth, CIMD and DCR** are on already if the agent doors work.
 2. **Register the resource indicator**: `https://platform-mcp.<baseDomain>/*`.
    A path wildcard covers every route the gateway serves now or later. A
    wildcard cannot be the default indicator, so leave the default as it is.

@@ -8,7 +8,7 @@ migration names. This page holds only what that code cannot say.
 Every table of `app` sits inside a row-level-security boundary (ADR-0041): the
 application connects as `app_rw`, and a query that loses its `organization_id`
 filter returns nothing. A new table needs one `secure_table()` line in its
-migration (row-level-security.md).
+migration.
 
 ## Which database holds a table
 
@@ -25,4 +25,4 @@ backfill manifests.
 | `checkpoints` | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` | `init-db.sql`, then LangGraph |
 
 A registered backfill names its database in `backfill.json` (`"database": "jobs"`;
-the default is `app`, backfills.md).
+the default is `app`).
