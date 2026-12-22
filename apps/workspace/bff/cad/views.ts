@@ -4,7 +4,7 @@ import { standsAsRevert } from './change-repository'
 import { inverseOf } from './change-undo'
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
-import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
+import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView, CadWaiting } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   deviceId: instance.deviceId,
@@ -44,7 +44,7 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
   return change.withdrawnAt ? 'withdrawn' : 'previewed'
 }
 
-export const changeView = (change: CadChange, latestRevert?: CadChange): CadChangeView => ({
+export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadWaiting | null = null): CadChangeView => ({
   id: change.id,
   projectId: change.projectId,
   cadProjectName: change.cadProjectName,
@@ -55,6 +55,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange): CadChan
   rehearsed: change.rehearsed,
   outdatedZones: change.outdatedZones,
   outcome: change.outcome,
+  waiting,
   createdAt: change.createdAt.toISOString(),
   finishedAt: change.finishedAt?.toISOString() ?? null,
   reason: change.reason,

@@ -1,6 +1,6 @@
 import time
 
-from cad_simulator import drawing, layout_book, reading, viewing
+from cad_simulator import drawing, layout_book, reading, viewing, zones
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
@@ -9,10 +9,12 @@ TAPIR: dict[str, Handler] = {
     **BATCHABLE,
     "CaptureElementState": viewing.capture_state,
     "ChangeSelectionOfElements": viewing.change_selection,
+    "ChangeWindow": viewing.change_window,
     "CreateAssociativeDimensions": drawing.create_dimensions,
     "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
     "ExecuteCommands": execute_commands,
+    "FilterElements": viewing.filter_elements,
     "Get2DBoundingBoxes": reading.bounding_boxes,
     "GetAddOnVersion": lambda archicad, given: {"version": archicad.tapir_version},
     "GetAllProperties": reading.all_properties,
@@ -48,6 +50,7 @@ TAPIR: dict[str, Handler] = {
     "ReleaseElementState": viewing.release_state,
     "RenameNavigatorItem": layout_book.rename_item,
     "SaveCurrentWindowAsImage": viewing.save_window,
+    "UpdateZones": zones.update_zones,
     "ZoomToElements": viewing.zoom,
 }
 OFFICIAL: dict[str, Handler] = {
@@ -61,6 +64,8 @@ OFFICIAL: dict[str, Handler] = {
     "API.GetPropertyIds": reading.property_ids,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},
 }
+WRONG_MOMENT = 4001
+ANSWERED_WHILE_DRAWING = ("API.IsAlive", "API.GetProductInfo")
 UNKNOWN_COMMAND, UNKNOWN_ADD_ON_COMMAND, BAD_ADD_ON_PARAMETERS = 2002, 4010, 4002
 
 
@@ -76,6 +81,8 @@ def answer(archicad: Archicad, request: dict) -> dict:
 
 def _answer(archicad: Archicad, request: dict) -> dict:
     name, parameters = request["command"], request.get("parameters") or {}
+    if archicad.drawing and name not in ANSWERED_WHILE_DRAWING:
+        return _refused(WRONG_MOMENT, "Invalid program status (ongoing user input)")
     if name != "API.ExecuteAddOnCommand":
         if name not in OFFICIAL:
             return _refused(UNKNOWN_COMMAND, f"Unknown command: {name}")
@@ -110,15 +117,23 @@ def _run(archicad: Archicad, name: str, handler: Handler, given: dict) -> dict:
     archicad.commands_run.append(name)
     plan = archicad.interruption
     if plan is None or plan.command != name or given.get("dryRun"):
-        return handler(archicad, given)
+        return _handled(archicad, handler, given)
     archicad.interruption = None
-    response = handler(archicad, given) if plan.after_running else None
+    response = _handled(archicad, handler, given) if plan.after_running else None
     if plan.kind == "quit":
         archicad.quit()
         raise ArchicadQuit(name)
     archicad.open_dialog()
     archicad.no_dialog.wait()
-    return response or handler(archicad, given)
+    return response or _handled(archicad, handler, given)
+
+
+def _handled(archicad: Archicad, handler: Handler, given: dict) -> dict:
+    before = archicad.elements
+    response = handler(archicad, given)
+    if handler is not execute_commands:
+        archicad.ask_about_hidden_stories(before)
+    return response
 
 
 def _refused(code: int, message: str) -> dict:

@@ -74,6 +74,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
       <ChangeHeadline change={change} selection={selection} />
+      <WaitingForPerson change={change} />
       {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
       {pictured && (
         <ChangePicture
@@ -87,6 +88,16 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
       )}
       <Outcome change={change} onChanged={onChanged} />
       <NextStep change={change} onAsk={onAsk} />
+    </div>
+  )
+}
+
+function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  if (change.status !== 'applying' && !change.waiting) return null
+  return (
+    <div role="status" className="empty:hidden" data-testid="cad-waiting">
+      {change.waiting && <p className="text-sm text-pretty">{t(`change.waiting.${change.waiting}`)}</p>}
     </div>
   )
 }

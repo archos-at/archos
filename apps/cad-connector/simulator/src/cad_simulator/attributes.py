@@ -41,6 +41,9 @@ COMPOSITE_SKINS = {
     9: ((BRICK, 0.25),),
 }
 COMPOSITE_THICKNESS = {index: round(sum(one for _, one in skins), 6) for index, skins in COMPOSITE_SKINS.items()}
+PLINTH = 1
+PROFILES = {PLINTH: "Sockelprofil"}
+PROFILE_SIZE = {PLINTH: (0.54, 1.2266)}
 ZONE_CATEGORIES = {
     1: "Wohnen",
     2: "Nasszelle",
@@ -53,6 +56,7 @@ ZONE_CATEGORIES = {
 ATTRIBUTES = {
     "Layer": LAYERS,
     "Composite": COMPOSITES,
+    "Profile": PROFILES,
     "ZoneCategory": ZONE_CATEGORIES,
     "BuildingMaterial": BUILDING_MATERIALS,
 }

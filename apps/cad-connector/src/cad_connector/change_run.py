@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from cad_connector.archicad_port import ConnectionLost, NoAnswer
+from cad_connector.archicad_port import ConnectionLost, NoAnswer, waiting_for_the_person
 from cad_connector.change_check import elements_in, forget, measure, take_baseline
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, answered_items, element_label, item_label, make_plan
@@ -11,11 +11,13 @@ from cad_connector.instances import Instance
 from cad_connector.product import PRODUCT_NAME
 from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones, still_as_before, unless_it_fails
+from cad_connector.visible_story import StoryView, show_changing_story, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, ChangeInput
+from cad_connector.zone_updates import bring_up_to_date
 
 EXECUTE = "app_execute_commands"
 SPARE_SECONDS = 2.0
-ANSWERED = ("archicad", "invalid", "refused")
+ANSWERED = ("archicad", "invalid", "refused", "drawing")
 NAMED_IN_A_CONFLICT = 10
 AGAIN = "Nothing was written. Preview the change again."
 DRIFTED = f"The model changed in Archicad since the preview. {AGAIN}"
@@ -46,7 +48,11 @@ def undo_name(title: str) -> str:
 
 
 async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining) -> Rehearsal:
-    rehearsal = await _rehearsed(instance, await make_plan(instance, wanted), wanted.title, remaining)
+    plan = await make_plan(instance, wanted)
+    async with story_view(instance) as view:
+        await show_changing_story(view, plan)
+        view.may_stay = False
+        rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
     instance.previews.keep(rehearsal.seen)
     return replace(rehearsal, pictures=await pictures_of(instance, rehearsal.plan, rehearsal.rows))
 
@@ -112,10 +118,21 @@ def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
 
 
 async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
-    budget = remaining()
+    async with story_view(instance) as view:
+        try:
+            return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining))
+        except CallFailed:
+            view.may_stay = False
+            raise
+
+
+async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) -> dict:
+    instance = view.instance
+    budget, held_up = remaining(), instance.archicad.seconds_held_up
     previewed = instance.previews.get(wanted.basis)
     plan = await make_plan(instance, wanted)
     _refuse_drift(previewed, _seen(instance, plan, {}))
+    await show_changing_story(view, plan)
     rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
     if rehearsal.seen.basis != wanted.basis:
         _refuse_drift(previewed, rehearsal.seen)
@@ -126,11 +143,14 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
         return Applied(changes=[], verified=0, unverified=0, undo_name=name).model_dump(by_alias=True)
     zones = await zones_left_behind(instance, plan, rehearsal.rows)
     baseline = await take_baseline(instance, plan)
-    if remaining() < budget - remaining() + SPARE_SECONDS:
+    await show_changing_story(view, plan)
+    rehearsing = budget - remaining() - (instance.archicad.seconds_held_up - held_up)
+    if remaining() < rehearsing + SPARE_SECONDS:
         await forget(instance, baseline)
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
     try:
-        results = await _run_once(instance, plan, name, remaining)
+        with waiting_for_the_person(None):
+            results = await _run_once(instance, plan, name, remaining)
     except CallFailed as error:
         if error.code in ANSWERED:
             await forget(instance, baseline)
@@ -138,6 +158,8 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
     instance.changed()
     measured = await measure(instance, plan, rehearsal.rows, results, baseline)
     outdated = await unless_it_fails("the zones left behind", still_as_before(instance, zones)) if zones else zones
+    left = await bring_up_to_date(view, outdated, remaining) if outdated else outdated
+    updated = None if outdated is None else {guid: one for guid, one in outdated.items() if guid not in left}
     return Applied(
         changes=measured.rows,
         verified=measured.verified,
@@ -147,7 +169,8 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
         elements=len(elements_in(rehearsal.rows)),
         confirmed_elements=measured.confirmed_elements,
         not_confirmed=measured.not_confirmed,
-        outdated_zones=None if outdated is None else named_zones(outdated),
+        outdated_zones=None if left is None else named_zones(left),
+        updated_zones=None if updated is None else named_zones(updated),
     ).model_dump(by_alias=True)
 
 

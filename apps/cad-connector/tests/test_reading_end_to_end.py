@@ -204,7 +204,7 @@ def test_showing_highlights_selects_and_clears(shared_office):
     shown = ask("show", {"groups": groups})
     plan = shown.pop("plan")
     marked = {one["guid"] for one in plan["shapes"] if one["role"] == "changed"}
-    assert shown == {"shown": 2, "notFound": [NOWHERE]}
+    assert shown == {"shown": 2, "notFound": [NOWHERE], "window": "3d", "zoomed": True}
     assert marked == {one for one in (FIRST_DOOR, second.guid) if archicad.elements[one].story == plan["story"]}
     assert archicad.highlight.colors[FIRST_DOOR][:3] == (217, 45, 32)
     assert set(archicad.zoomed_to) == {FIRST_DOOR, second.guid}

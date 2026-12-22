@@ -79,8 +79,8 @@ bool isControl (const std::string& character)
 
 Language languageOfArchicad (const std::string& languageCode)
 {
-    const std::string code = languageCode.substr (0, 3);
-    return code == "GER" || code == "AUT" || code == "CHE" ? Language::German : Language::English;
+    const std::string code = " " + languageCode.substr (0, 3) + " ";
+    return code.size () == 5 && std::string (GERMAN_EDITIONS).find (code) != std::string::npos ? Language::German : Language::English;
 }
 
 std::string languageTag (Language language)

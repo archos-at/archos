@@ -125,6 +125,7 @@ export const change = (
   picture: null,
   rehearsed: true,
   outdatedZones: [],
+  waiting: null,
   reason: null,
   leftOut: [],
   leftOutByPerson: [],

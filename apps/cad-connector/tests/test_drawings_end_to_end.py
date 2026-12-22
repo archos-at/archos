@@ -215,11 +215,6 @@ def test_a_dimension_that_cannot_measure_what_it_says_is_refused(drawn, points, 
     assert said in drawn.refused(measuring(*points, floor=floor))
 
 
-def test_dimensions_need_the_floor_plan_in_front(drawn):
-    drawn.archicad.window = "3DModel"
-    assert "Open the floor plan first" in drawn.refused(measuring((0.0, None), (6.0, None)))
-
-
 def test_layout_names_leave_no_undo_step_and_can_be_taken_back(drawn):
     layout, before = drawn.layout("Ansichten neu"), drawn.archicad.layouts
     steps = len(drawn.archicad.undo_steps)

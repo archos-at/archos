@@ -1,4 +1,4 @@
--- 0361: the open-model platform skill (ADR-0206): what an office expects of a
+-- 0362: the open-model platform skill (ADR-0206): what an office expects of a
 -- colleague in the model a person has open. Delivery 'always'; its text is tuned
 -- in Platform -> Skills. Generated through bff/skills/folder.ts; an existing
 -- skill of that name is left as it is.

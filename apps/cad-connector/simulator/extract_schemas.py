@@ -6,6 +6,7 @@ from pathlib import Path
 COMMANDS = (
     "CaptureElementState",
     "ChangeSelectionOfElements",
+    "ChangeWindow",
     "CreateAssociativeDimensions",
     "CreateDoors",
     "CreateHatches",
@@ -15,6 +16,7 @@ COMMANDS = (
     "DeleteElements",
     "DeselectAll",
     "ExecuteCommands",
+    "FilterElements",
     "Get2DBoundingBoxes",
     "GetAddOnVersion",
     "GetAllProperties",
@@ -55,6 +57,7 @@ COMMANDS = (
     "SaveCurrentWindowAsImage",
     "SetDetailsOfElements",
     "SetPropertyValuesOfElements",
+    "UpdateZones",
     "ZoomToElements",
 )
 SINCE = re.compile(r"Available from Archicad (\d\d)")

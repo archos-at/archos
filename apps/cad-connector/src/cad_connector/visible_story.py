@@ -1,0 +1,155 @@
+import logging
+from collections import Counter
+from collections.abc import AsyncIterator, Collection, Iterable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Any
+
+from cad_connector.archicad_port import waiting_for_the_person
+from cad_connector.change_plan import Plan
+from cad_connector.created_elements import Creation
+from cad_connector.element_details import POINT_FIELDS, is_number
+from cad_connector.element_drafts import MIRRORED, POSITION, ROTATION, SHIFT, ElementDraft
+from cad_connector.instances import Instance, Story
+from cad_connector.wire import CallFailed
+
+log = logging.getLogger(__name__)
+FLOOR_PLAN_WINDOW, MODEL_WINDOW = "FloorPlan", "3DModel"
+PLACED_BY_HEIGHT = frozenset({"Wall", "Column", "Slab", "Beam", "Mesh", "Shell", "Object", "Lamp", "Morph", "Text"})
+HEIGHTS = ("zCoordinate", "level")
+HEIGHT_POINTS = ("coordinates", "basePoint")
+PLACE_FIELDS = frozenset({*POINT_FIELDS, *HEIGHTS, POSITION, SHIFT, ROTATION, MIRRORED, "floorIndex"})
+
+
+@dataclass(frozen=True)
+class View:
+    window: str
+    database: dict | None
+    story: int
+
+    @classmethod
+    def of_story(cls, story: int) -> "View":
+        return cls(FLOOR_PLAN_WINDOW, None, story)
+
+    @property
+    def is_floor_plan(self) -> bool:
+        return self.window == FLOOR_PLAN_WINDOW
+
+    def shows(self, story: int) -> bool:
+        return self.is_floor_plan and self.story == story
+
+    def as_params(self) -> dict[str, Any]:
+        if self.is_floor_plan:
+            return {"windowType": FLOOR_PLAN_WINDOW, "storyIndex": self.story}
+        return {"windowType": self.window} | ({"databaseId": self.database} if self.database else {})
+
+
+@dataclass
+class StoryView:
+    """What the person sees, brought to the story something is put on: on a hidden one Archicad stops and asks."""
+
+    instance: Instance
+    before: View | None = None
+    now: View | None = None
+    may_stay: bool = False
+
+    async def look(self) -> View | None:
+        try:
+            window = await self.instance.archicad.call("app_get_current_window_type")
+            stories = await self.instance.archicad.call("project_get_stories")
+        except CallFailed as error:
+            log.warning("The view of Archicad could not be read: %s", error.code)
+            return None
+        kind = window["currentWindowType"]
+        return View(kind, None if kind == FLOOR_PLAN_WINDOW else window.get("databaseId"), stories["actStory"])
+
+    @property
+    def is_elsewhere(self) -> bool:
+        return self.now is not None and not self.now.is_floor_plan
+
+    async def show(self, story: int) -> None:
+        seen = await self.look()
+        if seen is not None and seen != self.now:
+            self.before = self.now = seen
+        wanted = View.of_story(story)
+        if (seen is None or not seen.shows(story)) and await self.open(wanted):
+            self.now = wanted
+
+    def stay(self) -> None:
+        self.before = self.now
+
+    async def give_back(self) -> None:
+        """Unless the person went elsewhere meanwhile, or sees what changed on the floor plan they were looking at."""
+        if self.before is None or self.now is None or self.now == self.before:
+            return
+        if self.may_stay and self.before.is_floor_plan:
+            return
+        seen = await self.look()
+        if seen is not None and seen.shows(self.now.story):
+            await self.open(self.before)
+
+    async def open(self, view: View) -> bool:
+        try:
+            result = await self.instance.archicad.call("app_change_window", view.as_params())
+        except CallFailed as error:
+            log.warning("Archicad did not change the view: %s", error.code)
+            return False
+        if not result["success"]:
+            log.warning("Archicad did not change the view: %s", result["error"]["message"])
+        return result["success"]
+
+
+@asynccontextmanager
+async def story_view(instance: Instance) -> AsyncIterator[StoryView]:
+    view = StoryView(instance)
+    try:
+        yield view
+    finally:
+        with waiting_for_the_person(None):
+            await view.give_back()
+
+
+async def show_changing_story(view: StoryView, plan: Plan) -> None:
+    """A batch is one undo step, so it cannot be split: of several stories, the one with the most elements is shown."""
+    stories = await changing_stories(view.instance, plan)
+    if stories:
+        await view.show(most_common_story(stories))
+    view.may_stay = len(set(stories)) == 1
+
+
+def most_common_story(stories: Iterable[int]) -> int:
+    return Counter(stories).most_common(1)[0][0]
+
+
+async def changing_stories(instance: Instance, plan: Plan) -> list[int]:
+    moved = [_number(one.after.get("floorIndex")) for one in plan.drafts.values() if _changes_place(one)]
+    if not plan.creations and not moved:
+        return []
+    stories = await instance.stories()
+    found = [*moved, *(_story_of(one, stories) for one in plan.creations)]
+    there = {one.index for one in stories}
+    return [one for one in found if one in there]
+
+
+def _changes_place(draft: ElementDraft) -> bool:
+    return any(one.path.split(".")[0] in PLACE_FIELDS for one in draft.changes())
+
+
+def _story_of(creation: Creation, stories: Collection[Story]) -> int | None:
+    if creation.story is not None or creation.type not in PLACED_BY_HEIGHT:
+        return creation.story
+    height = _height(creation.given)
+    below = [one for one in stories if one.elevation <= height]
+    if below:
+        return max(below, key=lambda one: one.elevation).index
+    return min(stories, key=lambda one: one.elevation).index if stories else None
+
+
+def _height(given: Any) -> float:
+    points = [point for name in HEIGHT_POINTS if isinstance(point := given.get(name), dict)]
+    found = [*(given.get(name) for name in HEIGHTS), *(point.get("z") for point in points)]
+    return next((one for one in found if is_number(one)), 0.0)
+
+
+def _number(value: Any) -> int | None:
+    return int(value) if is_number(value) else None

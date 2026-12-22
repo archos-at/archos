@@ -10,7 +10,7 @@ async def read_overview(instance: Instance) -> dict:
     stories = await instance.stories()
     count, guids = await instance.read_selection()
     rows = await read_rows(instance, guids)
-    elements_on = {one["name"]: one["count"] for one in summary["byLayer"]}
+    elements_on = {one["name"]: one["count"] for one in summary["byLayer"] if "name" in one}
     return {
         "projectName": instance.project.name,
         "stories": [{"index": one.index, "name": one.name, "elevation": one.elevation} for one in stories],

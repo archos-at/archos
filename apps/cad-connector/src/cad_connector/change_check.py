@@ -1,11 +1,11 @@
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from cad_connector.change_plan import Plan, answered_items
 from cad_connector.change_rows import AnnouncedRow, element_row
-from cad_connector.element_details import exists, leaves_of, read_details, row_of
+from cad_connector.element_details import attributes_in, exists, leaves_of, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.element_reads import as_elements
 from cad_connector.instances import Instance
@@ -135,7 +135,7 @@ async def _measured(
     measured = Measured([])
     measured.rows = [_measured_row(one, guids.get(at), now, states) for at, one in enumerate(rows)]
     failed = {at for at, one in enumerate(rows) if not _came_true(one, plan, now, states, guids.get(at))}
-    found = await _found_instead(instance, plan, {at: rows[at] for at in failed}, now, states)
+    found = await _found_instead(instance, plan, {at: rows[at] for at in failed}, now, states, guids)
     measured.not_confirmed = [_not_confirmed(measured.rows[at], found.get(at)) for at in sorted(failed)]
     measured.confirmed_elements = sum(not failed & set(places) for places in elements_in(rows).values())
     gone = [guid for guid in baseline.watched if not exists(now.get(guid))]
@@ -212,6 +212,7 @@ async def _found_instead(
     failed: dict[int, AnnouncedRow],
     now: dict[str, dict],
     states: dict[tuple[str, str], PropertyState],
+    created: Mapping[int, str],
 ) -> dict[int, Any]:
     fields = {
         at: replace(
@@ -220,10 +221,21 @@ async def _found_instead(
         for at, one in failed.items()
         if one.change
     }
-    shown = await ShownFields.reading(instance, kinds_of(fields.values()))
+    different = {
+        at: one.creation.differing(leaves_of(now[created[at]]))
+        for at, one in failed.items()
+        if one.creation and exists(now.get(created.get(at)))
+    }
+    kinds = {kind for one in different.values() for kind, _, _ in attributes_in(one)}
+    shown = await ShownFields.reading(instance, kinds_of(fields.values()) | kinds)
     settings = {at: states.get((one.setting.guid, one.setting.prop.key)) for at, one in failed.items() if one.setting}
     values = {at: state.value for at, state in settings.items() if state}
-    return {at: shown.value(one.path, one.after) for at, one in fields.items()} | values
+    made = {
+        at: {shown.name(name): shown.value(name, value) for name, value in one.items()}
+        for at, one in different.items()
+        if one
+    }
+    return {at: shown.value(one.path, one.after) for at, one in fields.items()} | values | made
 
 
 def _not_confirmed(row: ChangeRow, found: Any) -> NotConfirmed:

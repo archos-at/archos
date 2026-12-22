@@ -44,6 +44,7 @@ const change = (over: Partial<ChangeOnCard> = {}): ChangeOnCard => ({
   picture: null,
   rehearsed: true,
   outdatedZones: [],
+  waiting: null,
   reason: null,
   leftOut: [],
   leftOutByPerson: [],
@@ -286,8 +287,35 @@ describe('the decision about a change', () => {
     const calculated = rows(2).map((row) => ({ ...row, beforeCalculated: true }))
     draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{ guid: 'z' }] })} />)
     expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
-    expect(screen.getByTestId('cad-outdated-zones').textContent).toMatch(/1 Raum/)
+    expect(screen.getByTestId('cad-zones-planned').textContent).toBe('1 Raum wird mit aktualisiert')
     expect(screen.getByText('Archicad konnte diese Änderung nicht vorab proben.')).toBeTruthy()
+  })
+
+  it('counts the rooms that were updated, and warns only of those that were not', () => {
+    const outcome = { verified: 3, unverified: 0, undoName: 'X', updatedZones: [{ guid: 'a' }, { guid: 'b' }], outdatedZones: [] }
+    const { unmount } = draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
+    expect(screen.getByTestId('cad-zones-updated').textContent).toBe('2 Räume aktualisiert')
+    expect(screen.queryByTestId('cad-zones-left')).toBeNull()
+    expect(screen.getByText(/zweimal .*: zuerst die Räume, dann die Änderung/)).toBeTruthy()
+    unmount()
+    draw(<ChangeBody change={change({ status: 'applied', outcome: { ...outcome, updatedZones: [], outdatedZones: [{ guid: 'a' }] } })} />)
+    expect(screen.getByTestId('cad-zones-left').textContent).toMatch(/^1 Raum ließ sich nicht aktualisieren/)
+    expect(screen.queryByTestId('cad-zones-updated')).toBeNull()
+  })
+
+  it.each([
+    ['question', /Archicad fragt vermutlich etwas/],
+    ['drawing', /Sie zeichnen gerade in Archicad/],
+  ] as const)('says while it is applied that Archicad waits for the person: %s', (waiting, words) => {
+    draw(<ChangeBody change={change({ status: 'applying', waiting })} />)
+    expect(screen.getByTestId('cad-waiting').textContent).toMatch(words)
+  })
+
+  it('says in words what a new element takes from the setting of its tool', () => {
+    const created = { ...rows(1)[0], action: 'create' as const, field: null, before: null, after: { height: 3, fromToolSettings: ['layerIndex'] } }
+    draw(<Opened change={change({ changes: [created] })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Element ansehen' }))
+    expect(document.body.textContent).toContain('Höhe: 3, aus der letzten Einstellung des Werkzeugs: Ebene')
   })
 
   it('does not offer to show a layout, which has no place in the model', () => {

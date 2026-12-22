@@ -5,6 +5,7 @@ from typing import Any
 
 from cad_connector import created_elements
 from cad_connector.attribute_names import COMPOSITE, KIND_WORDS, LAYER, AttributeProperty
+from cad_connector.build_up import Fields, from_tool_settings, item_fields, refuse_unnamed_build_up
 from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
 from cad_connector.created_elements import OPENINGS, Creation, created_type
@@ -76,6 +77,7 @@ class PlannedStep:
     title: str
     params: dict
     key: str | None = None
+    fields: Fields = field(default_factory=dict)
 
     @property
     def items(self) -> list:
@@ -182,7 +184,12 @@ async def _planned(instance: Instance, number: int, step: Step) -> PlannedStep:
             raise CallFailed("invalid", f"{said}: leave out {name}.")
     if problem := params_problem(schema, step.params):
         raise CallFailed("invalid", f"{said}: {problem}.")
-    planned = PlannedStep(step.command, command.title, step.params)
+    lists = item_fields(schema)
+    fields = next((lists[name] for name in step.params if name in lists), {})
+    planned = PlannedStep(step.command, command.title, step.params, fields=fields)
+    if planned.action == "create":
+        items = {at: one for at, one in enumerate(planned.items) if isinstance(one, dict)}
+        refuse_unnamed_build_up(said, items, planned.fields)
     if command.title == SET_PROPERTIES and any("valueStatus" not in one for one in planned.items):
         raise CallFailed("invalid", f"{said}: name the values in `properties`, where each is shown and checked.")
     await refuse_unknown_attributes(instance, step.params, said)
@@ -205,7 +212,8 @@ def _followed(
                 if step.title in OPENINGS:
                     said = f"Step {at + 1}, {step.command}"
                     created_elements.refuse_opening_outside(said, step.title, given, host, drafts)
-                creations.append(Creation(at, created_type(step.title), given, host))
+                left = from_tool_settings(given, step.fields)
+                creations.append(Creation(at, created_type(step.title), given, host, from_tool=left))
             elif step.action == "delete":
                 continue
             elif guid not in drafts or not step.is_drafted or (step.title in EDITS and holds_reference(item)):

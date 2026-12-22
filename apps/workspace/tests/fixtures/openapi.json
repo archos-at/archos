@@ -37606,7 +37606,7 @@
       "post": {
         "operationId": "cad-change-preview",
         "summary": "Preview a change to the open Archicad model",
-        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one. So this one call is all a change takes: then say what it would do, not that it is done. `sets` gives one value to all that match, `numbering` numbers them, `properties` sets values one by one, `steps` runs other commands. No values in the answer means there was nothing to change.",
+        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one. So this one call is all a change takes: never say that it is done. `sets` gives one value to all that match, `numbering` numbers them, `properties` sets values one by one, `steps` runs other commands. A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. Rooms beside a wall that changes are updated with it. No values in the answer means there was nothing to change.",
         "tags": [
           "bim"
         ],

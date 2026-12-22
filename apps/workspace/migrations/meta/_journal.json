@@ -2533,7 +2533,14 @@
       "idx": 361,
       "version": "7",
       "when": 1797576360000,
-      "tag": "0361_open_model_skill",
+      "tag": "0361_cad_instance_waiting",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1797576420000,
+      "tag": "0362_open_model_skill",
       "breakpoints": true
     }
   ]

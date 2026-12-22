@@ -44,4 +44,4 @@ def test_a_deadline_is_measured_with_the_workspace_s_clock():
 def test_the_backoff_grows_with_jitter_and_stays_under_a_minute():
     assert backoff_seconds(1, 0.0) == 1
     assert backoff_seconds(1, 1.0) == 2
-    assert backoff_seconds(50, 1.0) == 60
+    assert (backoff_seconds(50, 0.0), backoff_seconds(50, 1.0)) == (5, 10)

@@ -1,7 +1,14 @@
+from cad_simulator.attributes import BRICK, attribute_guid
 from cad_simulator.building import FIRST_DOOR, PROPERTY
 
 FIRE, ANGLE = "Brandschutz/Feuerwiderstand", "Türen/Öffnungswinkel"
 RATED = "EI2 30-C"
+BRICK_WALL = {
+    "structureType": "Basic",
+    "buildingMaterialId": {"guid": attribute_guid("BuildingMaterial", BRICK)},
+    "thickness": 0.12,
+    "height": 2.75,
+}
 NOWHERE = "FFFFFFFF-0000-4000-8000-000000000001"
 MOVE = "elements_move_elements"
 

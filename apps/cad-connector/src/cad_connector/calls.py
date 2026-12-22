@@ -2,8 +2,10 @@ import asyncio
 import json
 import logging
 import time
+import traceback
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
@@ -20,6 +22,7 @@ from cad_connector import (
     model_show,
     wire,
 )
+from cad_connector.archicad_port import waiting_for_the_person
 from cad_connector.instances import Instance, OpenInstances
 from cad_connector.wire import RESULT_BYTES, CallFailed
 
@@ -44,12 +47,14 @@ Handler = Callable[[CallContext, Any], Awaitable[dict]]
 async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
     if drawing_run.is_drawing_change(wanted):
         return (await drawing_run.preview(context.instance, wanted)).as_result()
-    return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
+    with context.instance.archicad.changing(context.remaining):
+        return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
 
 
 async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
     run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
-    return await run.apply(context.instance, wanted, context.remaining)
+    with context.instance.archicad.changing(context.remaining):
+        return await run.apply(context.instance, wanted, context.remaining)
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
@@ -74,6 +79,13 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
 }
 
 
+def _place(error: Exception) -> str:
+    """Where it failed, without its text: a message can quote the model."""
+    return " < ".join(
+        f"{Path(at.filename).name}:{at.lineno}" for at in reversed(traceback.extract_tb(error.__traceback__)[-4:])
+    )
+
+
 async def run_call(
     call: wire.Call, seconds: float, open_instances: OpenInstances, send_file: model_publish.SendFile
 ) -> wire.Completed | wire.Failed:
@@ -85,7 +97,7 @@ async def run_call(
     except CallFailed as error:
         outcome, ended = _failed(error), error.code
     except Exception as error:
-        log.error("A %s call failed in the connector: %s", call.kind, type(error).__name__)
+        log.error("A %s call failed in the connector: %s at %s", call.kind, type(error).__name__, _place(error))
         changed = "unknown" if call.kind == "apply" else "none"
         fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
         outcome, ended = _failed(fault), "internal"
@@ -105,12 +117,14 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
         raise CallFailed("invalid", _explained(error)) from error
     context = CallContext(open_instances.find(call.instance_id), ends_at, send_file)
     if call.kind == "apply":
-        await context.instance.confirm_project()
-        return await handler(context, wanted)
+        with waiting_for_the_person(context.remaining):
+            await context.instance.confirm_project()
+            return await handler(context, wanted)
     try:
         async with asyncio.timeout_at(asyncio.get_running_loop().time() + context.remaining()):
-            await context.instance.confirm_project()
-            return _small_enough(await handler(context, wanted))
+            with waiting_for_the_person(context.remaining):
+                await context.instance.confirm_project()
+                return _small_enough(await handler(context, wanted))
     except TimeoutError as error:
         raise CallFailed("timeout", "The deadline passed before Archicad was done.") from error
 

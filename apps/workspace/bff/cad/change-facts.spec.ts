@@ -16,6 +16,13 @@ describe('changeFact', () => {
     expect(fact).toBe('c1 · "Wände höher" · applied by the person to 2 element(s) · 3 of 3 value(s) read back as asked · left out by the person and NOT changed: W-3 · changed along with it, unannounced: W-9')
   })
 
+  it('says which rooms were updated along with it, and names those that were not', () => {
+    const zone = (guid: string, elementId: string | null = null) => ({ guid, elementId, story: 0, name: 'Bad', number: '02' })
+    const fact = changeFact(change({ ...applied, outcome: { verified: 3, unverified: 0, updatedZones: [zone('a')], outdatedZones: [zone('b', 'R-01'), zone('c')] } }))
+    expect(fact).toContain('1 zone(s) beside it updated along with it: nothing left to do there · 2 zone(s) could NOT be updated')
+    expect(fact).toContain('old outline: R-01, 02 Bad')
+  })
+
   it('names what the machine could not write', () => {
     const missed = [{ guid: 'g1', field: 'Höhe', message: 'The label shows: EI 60' }]
     expect(changeFact(change({ ...applied, outcome: { verified: 2, unverified: 1, missed } }))).toContain('NOT written: W-1 (The label shows: EI 60)')

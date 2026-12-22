@@ -14,7 +14,10 @@ SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
 
-ErrorCode = Literal["drift", "refused", "invalid", "archicad", "unavailable", "timeout", "unlicensed", "internal"]
+ErrorCode = Literal[
+    "drift", "refused", "invalid", "archicad", "unavailable", "drawing", "timeout", "unlicensed", "internal"
+]
+Waiting = Literal["question", "drawing"]
 Changed = Literal["none", "unknown", "all"]
 Kind = Literal[
     "overview",
@@ -84,6 +87,7 @@ class InstanceReport(Wire):
     warning: str | None
     model_revision: str | None
     selection: Selection | None
+    waiting: Waiting | None
 
 
 class Problem(Wire):
@@ -237,6 +241,7 @@ class ShowInput(Wire):
     mode: Literal["highlight", "select", "clear"] = "highlight"
     groups: list[ShowGroup] = []
     zoom: bool = True
+    window: Literal["current", "plan", "3d"] = "current"
 
 
 class PublishInput(Wire):
@@ -285,7 +290,7 @@ class NotConfirmed(ChangeRow):
 
 
 class Applied(SaysWhatItKnows):
-    silent = frozenset({"outdated_zones"})
+    silent = frozenset({"outdated_zones", "updated_zones"})
 
     changes: list[ChangeRow]
     verified: int
@@ -296,3 +301,4 @@ class Applied(SaysWhatItKnows):
     confirmed_elements: int = 0
     not_confirmed: list[NotConfirmed] = []
     outdated_zones: list[dict[str, Any]] | None = None
+    updated_zones: list[dict[str, Any]] | None = None

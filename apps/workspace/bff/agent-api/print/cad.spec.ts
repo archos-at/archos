@@ -117,6 +117,7 @@ describe('the change print', () => {
     expect(text).toContain('reason: Position Außen im 2. OG.')
     expect(text).toContain('"Liftwand W-09" | hat keinen mehrschichtigen Aufbau')
   })
+
   it('gives the reason for walls unlike the others, and says when typed values replace a formula', () => {
     const numbered = { guid: GUID, type: 'Door', elementId: 'T-01', story: 2, action: 'set', field: 'Doors/Number', before: '7', after: 'T2.01' }
     const change = { id: GUID, title: 'Türnummern', cadProjectName: 'Haus', leftOut: [{ guid: GUID, what: 'W-09', unlike: 'no_composite' }], outcome: null }
@@ -126,5 +127,16 @@ describe('the change print', () => {
     expect(printed('previewed', 'own')).not.toContain('formula')
     expect(printed('applied', 'calculated')).not.toContain('formula')
     expect(printed('previewed', 'own')).toContain('built unlike the others: it has no composite')
+  })
+
+  it('says which rooms go along with it, so that nobody asks the person to update them', () => {
+    const zones = (count: number) => Array.from({ length: count }, (_, at) => ({ guid: `${GUID}${at}` }))
+    const change = { id: GUID, title: 'AW dicker', cadProjectName: 'Haus', changes: [], outdatedZones: zones(3), outcome: null }
+    expect(said(cadChange({ ...change, status: 'previewed' }))).toContain('zones that applying it updates along with it: 3. The person has nothing to do for them')
+    const outcome = { verified: 1, unverified: 0, updatedZones: zones(2), outdatedZones: zones(1) }
+    const text = said(cadChange({ ...change, status: 'applied', outcome }))
+    expect(text).toContain('zones updated along with it: 2')
+    expect(text).toContain('zones that could NOT be updated, tell the person: 1')
+    expect(said(cadChange({ ...change, status: 'applying', waiting: 'drawing' }))).toContain('the person is drawing in Archicad')
   })
 })

@@ -3,18 +3,21 @@ from dataclasses import replace
 from uuid import uuid4
 
 from cad_simulator import properties
-from cad_simulator.archicad import BAD_PARAMETERS, Archicad, CommandError
+from cad_simulator.archicad import BAD_PARAMETERS, Archicad, CommandError, WallTool
 from cad_simulator.attributes import (
     ATTRIBUTES,
+    BRICK,
     COMPOSITE_THICKNESS,
     LAYERS,
     OPENING_LAYER,
+    PROFILE_SIZE,
     WALL_LAYER,
     attribute_guid,
 )
 from cad_simulator.building import (
     STORIES,
     Element,
+    Story,
     offset_from_outside,
     opening_details,
     wall_details,
@@ -25,6 +28,12 @@ from cad_simulator.reading import element_ids, given_guids, property_for
 SUCCESS = {"success": True}
 READ_ONLY = -2130312312
 WALL_FIELDS = ("begCoordinate", "endCoordinate", "height", "bottomOffset", "offset", "compositeId")
+WALL_STRUCTURES = (
+    ("Composite", "compositeId", "Composite"),
+    ("Profile", "profileId", "Profile"),
+    ("Basic", "buildingMaterialId", "BuildingMaterial"),
+)
+WALL_FAVORITES = {"Innenwand 12": WallTool("Basic", BRICK, 0.12, 2.75)}
 ZONE_FIELDS = ("name", "numberStr", "categoryAttributeId", "height")
 IN_THE_DETAILS = {"Zone_ZoneName": "name", "Zone_ZoneNumber": "numberStr"}
 
@@ -34,6 +43,13 @@ def _attempt(change, archicad: Archicad, given: dict) -> dict:
         return change(archicad, given)
     except CommandError as error:
         return {"success": False, **error.as_item()}
+
+
+def _item(create, archicad: Archicad, given: dict) -> dict:
+    try:
+        return create(archicad, given)
+    except CommandError as error:
+        return error.as_item()
 
 
 def set_property_values(archicad: Archicad, given: dict) -> dict:
@@ -152,9 +168,50 @@ def _check_deletable(archicad: Archicad, given: dict) -> dict:
 
 def create_walls(archicad: Archicad, given: dict) -> dict:
     before = archicad.elements
-    created = [_create_wall(archicad, one) for one in given["wallsData"]]
+    created = [_item(_create_wall, archicad, one) for one in given["wallsData"]]
     archicad.undoable("Create Walls", before)
     return {"elements": created}
+
+
+def _home_story(given: dict) -> Story:
+    below = [one for one in STORIES if one.level <= given.get("zCoordinate", 0.0)]
+    by_height = below[-1] if below else STORIES[0]
+    return next((one for one in STORIES if one.index == given.get("floorIndex")), by_height)
+
+
+def _wall_structure(tool: WallTool, given: dict) -> tuple[str, int]:
+    """The attribute a new wall is built from: the one named, or the tool's."""
+    for structure, field, kind in WALL_STRUCTURES:
+        if field in given:
+            return structure, _attribute_index(kind, given[field])
+    return given.get("structureType", tool.structure), tool.attribute
+
+
+def _wall_size(archicad: Archicad, given: dict) -> tuple[float, float]:
+    tool = _wall_settings(archicad, given)
+    structure, index = _wall_structure(tool, given)
+    if structure == "Profile":
+        thickness, height = PROFILE_SIZE[index]
+        return height, thickness
+    thickness = given.get("thickness", tool.thickness)
+    return given.get("height", tool.height), COMPOSITE_THICKNESS[index] if structure == "Composite" else thickness
+
+
+def _wall_settings(archicad: Archicad, given: dict) -> WallTool:
+    name = given.get("favoriteName")
+    if name is None:
+        return archicad.wall_tool
+    if name not in WALL_FAVORITES:
+        raise CommandError(f"There is no favorite {name}.")
+    return WALL_FAVORITES[name]
+
+
+def _built(details: dict, archicad: Archicad, given: dict) -> dict:
+    structure, index = _wall_structure(_wall_settings(archicad, given), given)
+    field, kind = next((field, kind) for one, field, kind in WALL_STRUCTURES if one == structure)
+    del details["buildingMaterialId"]
+    profile = {"profileType": "Poly"} if structure == "Profile" else {}
+    return details | profile | {"structureType": structure, field: {"guid": attribute_guid(kind, index)}}
 
 
 def _create_wall(archicad: Archicad, given: dict) -> dict:
@@ -163,10 +220,10 @@ def _create_wall(archicad: Archicad, given: dict) -> dict:
     begin, end = given["begCoordinate"], given["endCoordinate"]
     if begin == end:
         return CommandError("The wall has no length.").as_item()
-    story = next((one for one in STORIES if one.index == given.get("floorIndex", 0)), STORIES[1])
+    story = _home_story(given)
     line = (begin["x"], begin["y"], end["x"], end["y"])
     level = given.get("zCoordinate", story.level)
-    details = wall_details(line, level, given.get("height", 2.75), given.get("thickness", 0.3))
+    details = _built(wall_details(line, level, *_wall_size(archicad, given)), archicad, given)
     number = sum(one.kind == "Wall" for one in archicad.elements.values()) + 1
     wall = Element(
         str(uuid4()).upper(),
