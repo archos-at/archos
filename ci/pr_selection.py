@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import datetime
 import fnmatch
 import json
 import os
@@ -17,13 +16,15 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from passed_tiers import available
+from passed_tiers import jobs_of
+
 ROOT = Path(__file__).resolve().parents[1]
 UI = "apps/workspace/"
 
 Get = Callable[[str], Any]
 
 CACHE_PREFIX = "testmon-"
-BASE_SLACK = datetime.timedelta(hours=1)
 
 PY_FULL = (
     "**/conftest.py",
@@ -35,8 +36,6 @@ PY_FULL = (
     "**/pyproject.toml",
     "Taskfile.yml",
     "taskfiles/backend.yml",
-    ".github/workflows/ci.yml",
-    ".github/filters.yml",
     ".github/actions/setup-python-env/**",
     ".github/actions/setup-workspace/**",
     ".github/actions/setup-bun/**",
@@ -78,8 +77,6 @@ UI_FULL = (
     UI + "bff/upload-screening/policy.ts",
     "Taskfile.yml",
     "taskfiles/workspace.yml",
-    ".github/workflows/ci.yml",
-    ".github/filters.yml",
     ".github/actions/setup-bun/**",
     ".github/actions/setup-workspace/**",
     "ci/pr_selection.py",
@@ -294,6 +291,26 @@ def decide_rls(changed: list[str], disk_readers: DiskReaders) -> tuple[str, str]
     return mode, reason
 
 
+SUITE_ROOTS = {
+    "core": ("tests/", "evals/", "packages/agent/tests/"),
+    "api": ("apps/agent-host/tests/",),
+    "sources": tuple(
+        f"packages/{n}/" for n in ("knowledge-layer", "public-sources", "ris-adapter", "tavily-web-search")
+    ),
+}
+CLAIM_QUEUES = ("deploy/postgres/**", UI + "migrations/**")
+
+
+def python_jobs(changed: list[str], extra: list[str]) -> list[dict[str, Any]]:
+    """The affected-test jobs: testmon only selects by Python, so without any the named files are all."""
+    if any(path.endswith(".py") for path in changed):
+        return [*({"suite": "core", "shard": shard} for shard in (1, 2, 3, 4)), {"suite": "api"}, {"suite": "sources"}]
+    named = {suite for suite, roots in SUITE_ROOTS.items() if any(path.startswith(roots) for path in extra)}
+    if any(_matches(path, CLAIM_QUEUES) for path in changed):
+        named.add("api")
+    return [{"suite": suite} for suite in SUITE_ROOTS if suite in named] or [{"suite": "core"}]
+
+
 def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
@@ -331,40 +348,34 @@ def _disk_readers() -> DiskReaders:
     return dict(sorted(readers.items()))
 
 
-def was_full(get: Get, repo: str, run_id: object) -> bool:
-    artifacts = get(f"/repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100").get("artifacts", [])
-    return any(a.get("name", "").startswith("ci-green-") and not a.get("expired") for a in artifacts)
+Reference = tuple[list[str], str, str, str]
+WORKFLOW = ".github/workflows/ci.yml"
+SUITE_JOBS = {
+    "py": ("backend", "backend-coverage", "backend-suites", "backend-affected"),
+    "ui": ("workspace-test",),
+    "rls": ("workspace-rls",),
+}
 
 
-def previous_green(get: Get, repo: str, branch: str, head: str, is_ancestor: Callable[[str], bool]) -> dict | None:
-    query = urllib.parse.urlencode({"branch": branch, "event": "pull_request", "status": "success", "per_page": 30})
-    for run in get(f"/repos/{repo}/actions/workflows/ci.yml/runs?{query}").get("workflow_runs", []):
-        sha = run.get("head_sha", "")
-        if not (re.fullmatch(r"[0-9a-f]{40}", sha) and (sha == head or is_ancestor(sha))):
-            continue
-        if was_full(get, repo, run.get("id")):
-            return run
-    return None
+def rewired(before: str, now: str) -> set[str]:
+    """The suites whose own job is defined differently: a selection would prove little about the new one."""
+    old, new = jobs_of(before), jobs_of(now)
+    return {suite for suite, jobs in SUITE_JOBS.items() if any(old.get(job) != new.get(job) for job in jobs)}
 
 
-Reference = tuple[list[str], str, str]
+def changed_paths(base: str, tested: str) -> list[Reference]:
+    def since(commit: str) -> list[str]:
+        return _names("diff", "--name-only", "--no-renames", commit, "HEAD")
 
-
-def changed_paths(base: str, previous: dict | None) -> list[Reference]:
     merge_base = _git("merge-base", base, "HEAD").strip()
-    whole = (_names("diff", "--name-only", "--no-renames", merge_base, "HEAD"), f"the base {merge_base[:12]}", "base")
-    if previous is None:
-        return [whole]
-    own = _names("diff", "--name-only", "--no-renames", previous["head_sha"], "HEAD")
-    started = datetime.datetime.fromisoformat(previous["created_at"].replace("Z", "+00:00"))
-    since = (started - BASE_SLACK).isoformat()
-    from_base = _names("log", "--format=", "--name-only", f"--since={since}", base)
-    since_green = sorted(set(own) | set(from_base))
-    return [whole, (since_green, f"the last green run at {previous['head_sha'][:12]}", "green")]
+    references = [(since(merge_base), f"the base {merge_base[:12]}", "base", merge_base)]
+    if tested and available(tested):
+        references.append((since(tested), f"{tested[:12]}, whose tests passed", "green", tested))
+    return references
 
 
-def cheaper(candidates: list[Reference], cost: Callable[[list[str]], int]) -> Reference:
-    return min(candidates, key=lambda candidate: (cost(candidate[0]), len(candidate[0])))
+def cheaper(candidates: list[Reference], cost: Callable[[Reference], int]) -> Reference:
+    return min(candidates, key=lambda candidate: (cost(candidate), len(candidate[0])))
 
 
 def recorded_database(get: Get) -> bool:
@@ -378,8 +389,7 @@ def recorded_database(get: Get) -> bool:
 
 
 USAGE = (
-    "usage: pr_selection.py BASE\n"
-    "environment (all optional): GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_HEAD_REF"
+    "usage: pr_selection.py BASE\nenvironment (all optional): GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, TESTED"
 )
 
 
@@ -388,35 +398,33 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     token = os.environ.get("GITHUB_TOKEN", "")
-    previous, recorded = None, False
+    recorded = False
     if token:
-        from reuse_green_run import github_get
+        from github_api import github_get
 
-        get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), token)
-        recorded = recorded_database(get)
-        head = _git("rev-parse", "HEAD").strip()
-
-        def is_ancestor(sha: str) -> bool:
-            return (
-                subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=ROOT, check=False).returncode
-                == 0
-            )
-
-        try:
-            previous = previous_green(
-                get, os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_HEAD_REF", ""), head, is_ancestor
-            )
-        except Exception as error:  # noqa: BLE001 - no previous run only widens the set
-            print(f"previous-run lookup failed ({error}); diffing against the base", file=sys.stderr)
+        recorded = recorded_database(github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), token))
     test_files, disk_readers = _python_test_files(), _disk_readers()
 
-    def full_suites(paths: list[str]) -> int:
-        return (decide_python(paths, test_files, recorded)[0] == "full") + (decide_ui(paths, disk_readers)[0] == "full")
+    workflow = (ROOT / WORKFLOW).read_text(encoding="utf-8")
 
-    changed, since, reference = cheaper(changed_paths(argv[1], previous), full_suites)
+    def full_suites(candidate: Reference) -> int:
+        paths, *_, commit = candidate
+        redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), workflow)
+        python = "py" in redefined or decide_python(paths, test_files, recorded)[0] == "full"
+        ui = "ui" in redefined or decide_ui(paths, disk_readers)[0] == "full"
+        return python + ui
+
+    changed, since, reference, commit = cheaper(changed_paths(argv[1], os.environ.get("TESTED", "")), full_suites)
     py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded)
     ui_mode, ui_files, ui_reason = decide_ui(changed, disk_readers)
     rls_mode, rls_reason = decide_rls(changed, disk_readers)
+    redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), workflow)
+    if "py" in redefined:
+        py_mode, py_extra, py_reason = "full", [], "the job that runs it changed"
+    if "ui" in redefined:
+        ui_mode, ui_files, ui_reason = "full", [], "the job that runs it changed"
+    if "rls" in redefined:
+        rls_mode, rls_reason = "full", "the job that runs it changed"
     print(f"changes since {since}: {len(changed)} files")
     print(f"python: {py_mode} ({py_reason})")
     print(f"ui: {ui_mode} ({ui_reason})")
@@ -426,6 +434,7 @@ def main(argv: list[str]) -> int:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"since={since}\nreference={reference}\n")
             handle.write(f"py_mode={py_mode}\npy_extra={json.dumps(py_extra)}\n")
+            handle.write(f"py_matrix={json.dumps(python_jobs(changed, py_extra))}\n")
             handle.write(f"ui_mode={ui_mode}\nui_files={json.dumps(ui_files)}\n")
             handle.write(f"rls_mode={rls_mode}\n")
     return 0

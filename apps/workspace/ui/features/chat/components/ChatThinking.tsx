@@ -16,6 +16,8 @@ import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { motion, AnimatePresence, motionInstant, motionMove, motionQuick, motionQuickExit } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
+import { useMediaQuery } from '@/hooks/use-media-query'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { SlideBelowScope, useSlideBelow } from '@/components/motion/slide-below'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useMorph } from '@/components/motion/morph'
@@ -148,6 +150,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 }) => {
   const t = useTranslations(chatCopy)
   const reducedMotion = useReducedMotion()
+  const phone = useMediaQuery(PHONE_QUERY, false)
   const panelRef = useRef<HTMLDivElement>(null)
   const blocksRef = useRef<HTMLDivElement>(null)
   const settleBlocks = useSlideBelow(blocksRef, panelRef)
@@ -233,7 +236,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const summaryLabel =
     [
       citedCount > 0 || overview.steps > 0 || filesMade > 0 ? t('thinking.derivationSummary') : null,
-      overview.steps > 0 ? t('thinking.derivationSteps', { count: overview.steps }) : null,
+      overview.steps > 0 && !(phone && citedCount > 0) ? t('thinking.derivationSteps', { count: overview.steps }) : null,
       citedCount > 0 ? t('thinking.derivationCited', { count: citedCount }) : null,
       filesMade > 0 ? t('thinking.files.summary', { count: filesMade }) : null,
     ]

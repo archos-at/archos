@@ -8,6 +8,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
+import { dragAway } from '@/components/ui/drag-away'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { citationSnippet, type CitationRef } from '../lib/citations'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
@@ -24,8 +25,8 @@ import { useAnswerLive } from './CardSlotArrival'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 import { MARKER_PILL, markerTint } from './marker-pill'
 
-/** Out of running text a marker takes a whole touch target; in a sentence it keeps to its line. */
-const OUT_OF_TEXT = 'pointer-coarse:h-11 pointer-coarse:min-w-11'
+/** Out of running text a marker catches a whole touch target around its pill; in a sentence it keeps to its line. */
+const OUT_OF_TEXT = 'touch-target pointer-coarse:h-6 pointer-coarse:min-w-6'
 
 export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: boolean }> = ({
   href,
@@ -136,7 +137,7 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
   const scope = useCitationScope()
   if (numbers.length === 0) return null
   return (
-    <span data-citation-markers="" className={cn('inline-flex flex-wrap items-baseline gap-1', className)}>
+    <span data-citation-markers="" className={cn('inline-flex flex-wrap items-baseline gap-1 pointer-coarse:gap-2.5', className)}>
       {numbers.map((number) =>
         scope ? (
           <CitationMarker
@@ -158,9 +159,10 @@ export const CitationSheet: FC<{
   onOpenChange: (open: boolean) => void
   onInteractOutside?: (event: Event) => void
   title: string
+  description?: string
   onReturnFocus: () => void
   children: ReactNode
-}> = ({ open, onOpenChange, onInteractOutside, title, onReturnFocus, children }) => {
+}> = ({ open, onOpenChange, onInteractOutside, title, description, onReturnFocus, children }) => {
   const t = useTranslations(chatCopy)
   const tCommon = useTranslations(commonCopy)
   useBackCloses(open, () => onOpenChange(false))
@@ -170,16 +172,18 @@ export const CitationSheet: FC<{
         side="bottom"
         closeLabel={tCommon('actions.close')}
         onInteractOutside={onInteractOutside}
+        onTouchStart={(event) => dragAway(event, 'down', () => onOpenChange(false))}
         data-citation-sheet=""
-        className="max-h-[82dvh] gap-3 overflow-hidden rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5"
+        className="mx-auto max-h-[82dvh] max-w-xl gap-3 overflow-hidden rounded-t-[1.25rem] border-t-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           onReturnFocus()
         }}
       >
+        <span aria-hidden className="bg-muted-foreground/35 mx-auto h-1 w-9 shrink-0 rounded-full" />
         <SheetHeader className="pr-11">
-          <SheetTitle className="break-words text-sm">{title}</SheetTitle>
-          <SheetDescription className="sr-only">{t('citationPeek.sheetDescription')}</SheetDescription>
+          <SheetTitle className="break-words text-base leading-snug">{title}</SheetTitle>
+          <SheetDescription className="sr-only">{description ?? t('citationPeek.sheetDescription')}</SheetDescription>
         </SheetHeader>
         {children}
       </SheetContent>

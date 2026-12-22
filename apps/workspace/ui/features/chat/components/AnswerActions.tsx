@@ -1,9 +1,12 @@
 'use client'
 
 import { useCallback, useMemo, useState, useSyncExternalStore, type FC } from 'react'
-import { Check, Copy, FileDown, Share } from 'lucide-react'
+import { Check, Copy, FileDown, Info, MapPin, MoreHorizontal, Share, SquareCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { useAnswerFooter } from './agent-response/footer-context'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -84,9 +87,9 @@ function useNativeShare(): boolean {
   return hasShare && touch
 }
 
-const PointLabel: FC<{ newest: IssueOfAnswer; count: number }> = ({ newest, count }) => {
-  const t = useTranslations(chatCopy)
-  const tFiles = useTranslations(filesCopy)
+type Translate = ReturnType<typeof useTranslations>
+
+function pointLabel(t: Translate, tFiles: Translate, newest: IssueOfAnswer, count: number): string {
   const { number, status, assigneeName } = newest
   if (count > 1) return t('answerActions.isPoints', { count })
   if (status !== 'open') return t('answerActions.isClosedPoint', { number, status: tFiles(`openPoints.issue.status.${status}`) })
@@ -105,6 +108,9 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   pending = false,
 }) => {
   const t = useTranslations(chatCopy)
+  const tFiles = useTranslations(filesCopy)
+  const phone = useMediaQuery(PHONE_QUERY)
+  const footer = useAnswerFooter()
   const swap = useIconSwapTransition()
   const [copiedOn, raiseCopied] = useTransientFlag()
   const [copiedWhich, setCopiedWhich] = useState<Copied>(null)
@@ -209,10 +215,38 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   const menuCopied = copied !== null || citations.copied
   const copyMenuLabel = menuCopied ? t('answerActions.copied') : t('answerActions.copyMenu')
 
+  const handOverLabel = newestPoint
+    ? pointLabel(t, tFiles, newestPoint, points.length)
+    : t('answerActions.asOpenPoint')
+  const canHandOver = Boolean((newestPoint || !asAnnotation.offered) && projectId && conversationId && messageId)
+  const handOver = (): void => {
+    if (!projectId || !conversationId || !messageId) return
+    setHanding({ projectId, conversationId, messageId, text: answerPoint(content, cards, NO_MARKERS) })
+  }
+
+  const moreEntries: ActionMenuEntry[] = []
+  if (phone) {
+    if (nativeShare) {
+      moreEntries.push({ type: 'item', id: 'share', label: t('answerActions.share'), icon: Share, onSelect: () => void handleShare(), testId: 'answer-share', attr: 'answer-share' })
+    }
+    if (asAnnotation.offered) {
+      moreEntries.push({ type: 'item', id: 'annotation', label: asAnnotationLabel, icon: MapPin, disabled: asAnnotation.busy, movesFocus: true, onSelect: () => void asAnnotation.open(), testId: 'answer-as-annotation', attr: 'answer-as-annotation' })
+    }
+    if (canHandOver) {
+      moreEntries.push({ type: 'item', id: 'hand-over', label: handOverLabel, icon: SquareCheck, movesFocus: true, onSelect: handOver, testId: 'answer-hand-over', attr: 'answer-hand-over' })
+    }
+    if (canExport) {
+      moreEntries.push({ type: 'item', id: 'download', label: downloadLabel, icon: FileDown, disabled: exporting, onSelect: () => void handleDownloadDocx(), attr: 'chat-download-docx' })
+    }
+    if (footer?.details) {
+      moreEntries.push({ type: 'item', id: 'details', label: t('answerDetails.trigger'), icon: Info, movesFocus: true, onSelect: () => footer.send({ type: 'open', panel: 'details' }), testId: 'answer-details-open', attr: 'answer-details-trigger' })
+    }
+  }
+
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
+        'phone:gap-0 flex flex-wrap items-center justify-end gap-0.5 transition-opacity duration-base ease-out motion-reduce:transition-none',
         pending && 'opacity-0',
         className
       )}
@@ -295,7 +329,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <CopiedAnnouncement copied={menuCopied} />
         </DropdownMenu>
       )}
-      {nativeShare && (
+      {!phone && nativeShare && (
         <button data-attr="answer-share"
           type="button"
           onClick={() => void handleShare()}
@@ -306,7 +340,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <Share className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
         </button>
       )}
-      {asAnnotation.offered && (
+      {!phone && asAnnotation.offered && (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
@@ -325,25 +359,25 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>
         </Tooltip>
       )}
-      {(newestPoint || !asAnnotation.offered) && projectId && conversationId && messageId && (
+      {!phone && canHandOver && (
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               data-attr="answer-hand-over"
               data-testid="answer-hand-over"
               type="button"
-              onClick={() => setHanding({ projectId, conversationId, messageId, text: answerPoint(content, cards, NO_MARKERS) })}
+              onClick={handOver}
               className={wordButton}
             >
               {newestPoint && <Check className="size-3.5" aria-hidden="true" />}
-              {newestPoint ? <PointLabel newest={newestPoint} count={points.length} /> : t('answerActions.asOpenPoint')}
+              {handOverLabel}
             </button>
           </TooltipTrigger>
           <TooltipContent className="max-w-56">{t(newestPoint ? 'answerActions.isOpenPointHint' : 'answerActions.asOpenPointHint')}</TooltipContent>
         </Tooltip>
       )}
       {handing && <HandOverDialog from={handing} onClose={() => setHanding(null)} />}
-      {canExport && (
+      {!phone && canExport && (
         <Tooltip>
           <TooltipTrigger asChild>
             <button data-attr="chat-download-docx"
@@ -359,6 +393,30 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           </TooltipTrigger>
           <TooltipContent>{downloadLabel}</TooltipContent>
         </Tooltip>
+      )}
+      {moreEntries.length > 0 && (
+        <ActionMenu
+          mode="dropdown"
+          entries={moreEntries}
+          trigger={
+            <button
+              data-attr="answer-more"
+              data-testid="answer-more"
+              type="button"
+              aria-label={t(footer?.details?.needsAttention ? 'answerActions.moreAttention' : 'answerActions.more')}
+              className={cn(actionButton, 'relative')}
+            >
+              <MoreHorizontal className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              {footer?.details?.needsAttention && (
+                <span
+                  aria-hidden="true"
+                  data-testid="answer-more-attention"
+                  className="text-feedback-warning absolute top-2.5 right-2.5 size-1.5 rounded-full bg-current"
+                />
+              )}
+            </button>
+          }
+        />
       )}
     </div>
   )
