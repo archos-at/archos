@@ -11,9 +11,10 @@ from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
 
-from repo_files import repo_files
-
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "ci" / "checks"))
+from repo_files import repo_files  # noqa: E402
+
 WORKSPACE = ROOT / "apps" / "workspace"
 PYTHON = os.environ.get("GENERATE_PYTHON", str(ROOT / ".venv" / "bin" / "python"))
 

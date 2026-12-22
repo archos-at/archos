@@ -52,7 +52,7 @@ def test_every_alert_returns_one_row() -> None:
     many = [path.name for path in sorted(ALERTS.glob("*.sql")) if not _folds_into_one_row(path.read_text())]
     assert not many, (
         f"{many} can return several rows, and an alert over them answers only 'Errored'. "
-        "Fold them with the wrapper in deploy/posthog/README.md#alerts."
+        "Fold them as infrastructure-incidents.sql does."
     )
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How much of CI a run owes, 'light' or 'full': the rule and its reasons are in docs/contributing/ci.md, rule 4."""
+"""How much of CI a run owes, 'light' or 'full'."""
 
 from __future__ import annotations
 

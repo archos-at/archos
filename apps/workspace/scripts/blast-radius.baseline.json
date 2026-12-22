@@ -1,5 +1,5 @@
 {
- "description": "Specs that reach each module reached by at least `recordFloor` specs, out of `specs`, read by apps/workspace/scripts/blast-radius.mjs. A module outside it fails at `threshold`. Rewrite with `task workspace:blast-radius -- --update` and say in the pull request why a hub grew. docs/audit/blast-radius-2026-10.md",
+ "description": "Specs that reach each module reached by at least `recordFloor` specs, out of `specs`, read by apps/workspace/scripts/blast-radius.mjs. A module outside it fails at `threshold`. Rewrite with `task workspace:blast-radius -- --update` and say in the pull request why a hub grew.",
  "threshold": 300,
  "recordFloor": 240,
  "specs": 2584,

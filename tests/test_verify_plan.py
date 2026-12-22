@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -93,7 +94,22 @@ def test_a_filter_line_is_read_as_ci_reads_it(verify_plan) -> None:
 
 
 def test_a_docs_change_still_runs_the_harness_tests(verify_plan, filters) -> None:
-    assert verify_plan.plan(["docs/glossary.md"], filters, READERS).tasks == ("be:test:harness",)
+    assert verify_plan.plan(["docs/user-guides/connect-your-agent.md"], filters, READERS).tasks == ("be:test:harness",)
+
+
+@pytest.mark.parametrize("path", ["packages/knowledge-layer/src/knowledge_layer/env.py", "apps/workspace/bff/brand.ts"])
+def test_a_product_change_without_a_release_note_says_so_before_the_push(verify_plan, filters, path) -> None:
+    note = "releasenotes/notes/x-1.yaml"
+    assert any("no release note" in line for line in verify_plan.plan([path], filters, READERS).notes)
+    assert not any("no release note" in line for line in verify_plan.plan([path, note], filters, READERS).notes)
+
+
+def test_every_product_path_the_release_note_check_names_exists(verify_plan) -> None:
+    listed = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+    for pattern in verify_plan.require_release_note.PRODUCT_PATTERNS:
+        assert any(pattern.search(path) for path in listed), pattern.pattern
 
 
 def test_the_root_taskfile_runs_every_tier_whole(verify_plan, filters) -> None:

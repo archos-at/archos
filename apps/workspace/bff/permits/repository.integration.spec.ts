@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Permitting memory's rows (docs/design/permitting-memory.md), against a REAL
+ * Permitting memory's rows, against a REAL
  * Postgres through the restricted runtime role:
  *
  *   bash scripts/rls-test-db.sh --only bff/permits/repository.integration.spec.ts

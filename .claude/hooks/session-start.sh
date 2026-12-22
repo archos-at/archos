@@ -22,8 +22,7 @@
 # SPLIT OF LABOUR with scripts/cloud-setup.sh. The environment's Setup script
 # installs the slow, global, lockfile-free tools once and is snapshotted. Cloud
 # snapshots do not notice lockfile changes, so everything that follows a
-# lockfile stays here, in the hook. See docs/contributing/agent-skills.md,
-# "Cloud sessions: what is installed and how".
+# lockfile stays here, in the hook.
 set -euo pipefail
 
 # Local runs already have whatever the developer set up, and this would fight

@@ -150,7 +150,7 @@ function render(): string {
   const fixture = {
     comment:
       'Written by app/api/mcp/workspace-eval.fixture.spec.ts from the real catalog; served by ' +
-      'scripts/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
+      'evals/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     limit: LIMIT,
     operations: [...operations, ...backend],
     search,

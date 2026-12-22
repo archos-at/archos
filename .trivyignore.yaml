@@ -1,5 +1,5 @@
 # Trivy ignore file for the `image-scan` job in `.github/workflows/security.yml`
-# (ADR-0029), which scans the digest-pinned observability images and blocks on
+#, which scans the digest-pinned observability images and blocks on
 # fixable HIGH/CRITICAL findings.
 #
 # An entry here is a DELIBERATE, TIME-BOXED exception, not noise tuning. Each one
@@ -54,7 +54,7 @@ vulnerabilities:
       rustls, Cargo.lock has no openssl-sys), and speaks no DTLS; the library
       only sits in the distroless base.
 
-  # ── OpenTelemetry Collector contrib (ADR-0029) ────────────────────────────
+  # ── OpenTelemetry Collector contrib ────────────────────────────
   #
   # Thirteen entries used to sit here: the Go 1.26.5 standard library (eight),
   # the golang.org/x/mod sumdb pair, golang.org/x/crypto/ssh, and grpc. Every

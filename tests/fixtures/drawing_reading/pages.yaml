@@ -1,5 +1,4 @@
 # Ground truth of the drawing-reading eval: what each dev page shows, keyed by document id and page, no bytes.
-# The fields and how they are scored: docs/contributing/testing-and-verification.md#the-drawing-reading-eval
 
 pages:
   - doc: fde360e2-f34f-41ab-b0c2-bb50280f7b46

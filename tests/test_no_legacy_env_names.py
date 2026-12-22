@@ -16,9 +16,6 @@ ALLOWED = (
     "apps/workspace/scripts/legacy-env-names.cjs",
     "apps/workspace/scripts/legacy-env-names.spec.mjs",
     "deploy/compose/docker-compose.yaml",
-    "docs/deployment/environment-variables.md",
-    "docs/adr/0145-the-repository-is-laid-out-by-job.md",
-    "docs/adr/0079-background-work-runs-on-one-claim-substrate.md",
     "releasenotes/notes/",
 )
 
@@ -28,7 +25,7 @@ GRID_NAME = re.compile(r"\bGRID_(?!(HEADER_NAMES|TITLE_KEY|METADATA_KEYS|HIDDEN_
 GRID_FALLBACK = re.compile(r":-\$\{GRID_")
 PROSE = (".md", ".mdx")
 GRID_ALLOWED = (
-    "scripts/check_brand_names.py",
+    "ci/checks/check_brand_names.py",
     "tests/test_check_brand_names.py",
     "tests/test_check_brand_prose.py",
     "tests/.test_durations",

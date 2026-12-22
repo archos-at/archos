@@ -19,9 +19,7 @@
 #
 # Postgres 16 (server binaries), Redis, the UI (`next dev` behind server.js) and
 # the backend in its two roles (`api`, `chat`), plus fake-workos.mjs, a test
-# double of the WorkOS API. Settings and ports: defaults.sh. What it is for,
-# what it leaves out and what to do when it breaks:
-# docs/contributing/local-stack.md.
+# double of the WorkOS API. Settings and ports: defaults.sh.
 set -euo pipefail
 
 # shellcheck source-path=SCRIPTDIR source=defaults.sh

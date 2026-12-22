@@ -107,73 +107,73 @@ tasks:
   be:eval:licensed:
     desc: 'Licensed-seam eval — answers from norm-like licensed tables, public / seam / off / unattested, with leak checks (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
-      - '{{.PY}} scripts/licensed_eval.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/licensed_eval.py {{.CLI_ARGS}}'
 
   be:eval:decisions:offpath:
     desc: 'Decision-model eval for the annotations — upload tags, Dokumentart, feedback causes — on the hand-labelled tuning sets (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
-      - '{{.PY}} scripts/decision_eval_offpath.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/decisions/offpath.py {{.CLI_ARGS}}'
 
   be:eval:decisions:office:
     desc: 'Decision-model eval for the office experience — cross-project hits and fingerprint quotes — on the precedent fixture office (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
-      - '{{.PY}} scripts/decision_eval_office.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/decisions/office.py {{.CLI_ARGS}}'
 
   be:eval:root-sort:
     desc: 'Root-sort eval — placement precision, coverage and the sure-threshold sweep on a labelled synthetic shelf, plus the new-folder grouping (NEEDS OPENROUTER_API_KEY; no backend)'
     dir: '{{.ROOT_DIR}}/apps/agent-host'
     cmds:
-      - '../../.venv/bin/python -I ../../scripts/root_sort_eval.py {{.CLI_ARGS}}'
+      - '../../.venv/bin/python -I ../../evals/root_sort_eval.py {{.CLI_ARGS}}'
 
   be:eval:decisions:vision:
     desc: 'Decision-model eval for page images — Jev 1.14 reads a drawing page: kind, view, title block and drawing boxes on the fixture drawings (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
-      - '{{.PY}} scripts/decision_eval_vision.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/decisions/vision.py {{.CLI_ARGS}}'
 
   be:eval:decisions:holdout:
     desc: 'Held-out check for the decision-model uses, on sets written blind to the wording — never tune on them (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
-      - '{{.PY}} scripts/decision_eval_holdout.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/decisions/holdout.py {{.CLI_ARGS}}'
 
   be:eval:intake:
     desc: 'Erfassungs-Agent eval — the real intake agent reads a fixture Wohnbau with planted traps; precision, recall, traps, cost (NEEDS OPENROUTER_API_KEY and bun; skips without the key; no backend)'
     cmds:
-      - '{{.PY}} -m scripts.intake_eval.run {{.CLI_ARGS}}'
+      - '{{.PY}} -m evals.intake.run {{.CLI_ARGS}}'
 
   be:eval:memory-shelves:
     desc: 'Memory-shelves eval — which shelf (personal, project, organization) the reflection pass and the remember tool file a note on, with the leak rate of personal matters onto shared shelves (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
-      - '{{.PY}} -m scripts.memory_shelves_eval.run {{.CLI_ARGS}}'
+      - '{{.PY}} -m evals.memory_shelves.run {{.CLI_ARGS}}'
 
   be:eval:drawing-reading:
     desc: 'Drawing-reading eval — picture facts the file service''s page reads keep, per page kind, for the stored reads and fresh reads of each model, on hand-labelled dev pages (NEEDS OPENROUTER_API_KEY, the dev files database or a stored.jsonl, and the documents; no backend)'
     cmds:
-      - '{{.PY}} -m scripts.drawing_reading_eval.run {{.CLI_ARGS}}'
+      - '{{.PY}} -m evals.drawing_reading.run {{.CLI_ARGS}}'
 
   be:eval:rooms:
     desc: 'Rooms eval — every room a reader finds on a page, against hand-labelled dev plans: outline, area in its interval, number and name, non-rooms in the sum, seconds (the documents downloaded with document-download; OPENROUTER_API_KEY for names, outlines without it; no backend)'
     cmds:
-      - '{{.PY}} -m scripts.room_reading_eval.run {{.CLI_ARGS}}'
+      - '{{.PY}} -m evals.room_reading.run {{.CLI_ARGS}}'
 
   be:eval:turn-census:
     desc: 'Turn census — run a chat question through the real agent and count every model call, token and second it cost; writes to /tmp/turn_census unless --out, takes --override KEY VALUE (NEEDS OPENROUTER_API_KEY and the corpus ingested locally)'
     cmds:
-      - '{{.PY}} scripts/turn_census/census.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/turn_census/census.py {{.CLI_ARGS}}'
 
   be:eval:answer-suite:
     desc: 'Answer suite — the reference questions through the real agent, timed and checked, with a report (NEEDS OPENROUTER_API_KEY and the corpus ingested; -- --ingest ingests it first, in the suite process)'
     cmds:
-      - '{{.PY}} scripts/turn_census/suite.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/turn_census/suite.py {{.CLI_ARGS}}'
 
   be:eval:door:
     desc: 'Door benchmark — office tasks a small model solves through /api/mcp on a seeded local office: up, law, seed, bench run <label>, bench compare <a> <b>, down (NEEDS OPENROUTER_API_KEY, Docker and the built file service)'
     cmds:
-      - scripts/turn_census/door_benchmark/office.sh {{.CLI_ARGS}}
+      - evals/turn_census/door_benchmark/office.sh {{.CLI_ARGS}}
 
   be:eval:loop:
     desc: 'Agentic-loop shape eval — rounds, locator use, checkpoint source, truncation (NEEDS a running backend with the corpus; set LOOP_EVAL_URL to its chat role)'
     cmds:
-      - '{{.PY}} scripts/loop_eval.py {{.CLI_ARGS}}'
+      - '{{.PY}} evals/answer_loop/loop_eval.py {{.CLI_ARGS}}'
 
   be:eval:turn-shapes:
     desc: ADR-0052 turn-shape eval against Piloti's live model (needs OPENROUTER_API_KEY; skips without it)

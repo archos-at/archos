@@ -195,10 +195,6 @@ class TestOneListOfNames:
         assert len(constants) >= 5
         assert constants | literals <= defined
 
-    @pytest.mark.parametrize("definition", SCORE_DEFINITIONS, ids=lambda definition: definition.name)
-    def test_every_score_is_documented(self, definition):
-        assert f"`{definition.name}`" in (REPO / "docs/observability/langfuse.md").read_text()
-
 
 class TestSteerCount:
     def test_a_steered_turn_scores_its_notes_and_says_how_many_were_read(self):

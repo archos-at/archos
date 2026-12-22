@@ -29,7 +29,6 @@ hosts:
   www.dsb.gv.at: a link to the Austrian data protection authority, shown to people
   app.example.at: an example address in a comment
   piloti.at: our own domain
-  cdn.plot.ly: the tokenomics report (a developer tool) loads plotly when a developer opens it
   ec.europa.eu: a link on the legal page (the EU complaint platform)
   errors.pydantic.dev: a link inside pydantic error text
   json-schema.org: a JSON Schema dialect identifier, never fetched
@@ -127,10 +126,7 @@ env:
   POSTHOG_PROJECT_TOKEN: PostHog's public project token; the host it is sent to is in posthog.yaml
   POSTHOG_APP_HOST: our own app's host, sent as the app_host label on the Python tiers' events (posthog.yaml)
   PUBLIC_POSTHOG_PROJECT_TOKEN: PostHog's public project token; the host it is sent to is in posthog.yaml
-  OPENROUTER_KEY: read by development scripts as OPENROUTER_API_KEY (openrouter.yaml)
-  PAYLOAD_SECRET: our own website CMS's secret
   PLATFORM_MCP_ADMISSION_TOKEN: a token our own internal route checks
-  QDRANT_READ_ONLY_KEY: our own Qdrant's read-only key
   QDRANT__STORAGE__SNAPSHOTS_CONFIG__S3_CONFIG__ACCESS_KEY: Qdrant's key for our own SeaweedFS
   QDRANT__STORAGE__SNAPSHOTS_CONFIG__S3_CONFIG__SECRET_KEY: Qdrant's key for our own SeaweedFS
   REDACTED_TOKEN: a constant's name, not a variable

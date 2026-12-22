@@ -61,8 +61,7 @@ def test_no_file_gains_a_german_identifier():
     baseline: dict[str, int] = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
     grown = {path: (baseline.get(path, 0), count) for path, count in current.items() if count > baseline.get(path, 0)}
     assert not grown, (
-        "German identifiers added (file: baseline -> now). Name them in English (docs/glossary.md, "
-        f"'German domain term, English code name'): {grown}"
+        f"German identifiers added (file: baseline -> now). Name them in English; the German word is copy: {grown}"
     )
 
 

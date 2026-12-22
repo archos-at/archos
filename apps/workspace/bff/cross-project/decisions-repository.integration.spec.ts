@@ -1,8 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The decisions other projects recorded (docs/roadmap/office-experience.md,
- * „Entscheidungen"), against a REAL Postgres through the restricted runtime role:
+ * The decisions other projects recorded, against a REAL Postgres through the restricted runtime role:
  *
  *   bash scripts/rls-test-db.sh --only bff/cross-project/decisions-repository.integration.spec.ts
  *

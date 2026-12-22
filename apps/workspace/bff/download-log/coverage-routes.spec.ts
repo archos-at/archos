@@ -90,7 +90,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   'platform/knowledge/documents/[fileName]/route.ts': { exempt: 'the platform operator’s read of the same shared knowledge base, released or not; not an organization’s document.' },
   'internal/document-file/route.ts': {
     exempt:
-      'agent service only: tells it where an object is; it fetches the object itself for a turn. An execute run copies those bytes into its working directory unlogged; the open decision is in docs/design/agent-code-execution.md.',
+      'agent service only: tells it where an object is; it fetches the object itself for a turn. An execute run copies those bytes into its working directory unlogged',
   },
   'internal/bim/source/route.ts': { exempt: 'agent service only: a presigned IFC for the model tool.' },
   'internal/document-versions/[versionId]/content/route.ts': { exempt: 'agent service only: opens a turn’s subject into its working directory.' },

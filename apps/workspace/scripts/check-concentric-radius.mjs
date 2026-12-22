@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A rounded box inside a rounded box takes the outer radius less the gap between them (design-language.md, "Concentric radius").
+// A rounded box inside a rounded box takes the outer radius less the gap between them.
 // node scripts/check-concentric-radius.mjs [--fix] | --live [/dev/route …] [--base=http://localhost:3311] [--chrome=<binary>]
 import fs from 'node:fs'
 import path from 'node:path'
