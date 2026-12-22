@@ -67,7 +67,12 @@ const CHANGE_COLUMNS = [
   column('after', (row) => valueOf(row.after)),
 ]
 
-const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('guid')]
+const UNLIKE_WORDS: Readonly<Record<string, string>> = {
+  no_composite: 'built unlike the others: it has no composite',
+  other_name_and_thickness: 'built unlike the others: another name and thickness',
+}
+
+const LEFT_OUT_COLUMNS = [plainColumn('what'), { label: 'why', keys: ['why', 'unlike'], of: (row: Row) => row.why ?? UNLIKE_WORDS[String(row.unlike)] }, plainColumn('guid')]
 
 const isChange = (body: Row): boolean => Array.isArray(body.changes) && typeof body.id === 'string' && 'cadProjectName' in body
 

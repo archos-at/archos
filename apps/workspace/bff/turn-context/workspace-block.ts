@@ -1,6 +1,5 @@
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { WorkspaceRead } from '@/lib/conversation-context/types'
-import { OPEN_MODEL_GUIDE } from './open-model-guide'
 import { overviewLines } from './open-model-overview'
 import type { CadModelNames } from '@/lib/cad/wire'
 
@@ -33,6 +32,7 @@ export interface WorkspaceFacts {
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
   openModels?: readonly OpenModelFact[] | null
+  openModelHelp?: readonly string[] | null
   modelChanges?: readonly string[] | null
 }
 
@@ -105,7 +105,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   }
   const openModels = facts.openModels ?? []
   for (const model of openModels) lines.push(openModelLine(model), ...(model.overview ? overviewLines(model.overview) : []))
-  if (openModels.some(({ linked }) => linked)) lines.push(OPEN_MODEL_GUIDE)
+  lines.push(...(facts.openModelHelp ?? []))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
       MODEL_CHANGES_HEADER,
