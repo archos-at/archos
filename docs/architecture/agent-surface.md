@@ -52,7 +52,8 @@ flowchart LR
    JSON-RPC message: a batch (a body that is an array, dropped from MCP in its
    2025-06-18 revision) is refused with 400 before the caller is resolved, so
    one charge cannot cover a hundred calls. When WorkOS cannot answer who is
-   calling, the door answers a JSON 503 the client can retry.
+   calling, or the sign-in keys that check a token cannot be fetched, the door answers a
+   JSON 503 the client can retry; a 401 is only for a token that is itself bad.
 3. **Policy.** `policy.ts` decides whether this call may run. An operation
    that the exposure config ([below](#the-exposure-config)) offers nobody on
    this door is an unknown name (`isOnDoor`), and one it does not offer this
@@ -168,7 +169,11 @@ SDK's `createRequestStateCodec` under a key derived from
 organization, the person and the OAuth client, and valid for five minutes. The
 SDK refuses a state that fails verification before any handler runs; the
 second round must repeat the same call, or nothing runs. An answer without
-that state is not an answer: the person is asked again.
+that state is not an answer: the person is asked again. The signed state also
+carries one idempotency key of its own, used when the call names none, so a
+client that sends the confirmed round again runs nothing twice. What is judged
+is what runs: the door's own words in `input` (`answerPage`) are taken out first
+(`catalogCallOf`).
 
 What it does not change: a 2025-era request (the agent's own client among them),
 the agent on any era (its writes stay proposals), a client that does not declare
@@ -467,7 +472,10 @@ Every call answers one JSON body to a client that accepts JSON
 (`createAgentDoorHandler`, `mcp-server.ts`), with one exception on the
 2026-07-28 era: the handler answers `responseMode: 'auto'`, which upgrades a
 call to SSE only when it sends a message before its result, and the only such
-call is `agent-ask-create` with a `progressToken` ([Consulting the agent](#consulting-the-agent-and-the-a2a-door)).
+calls carry a `progressToken`: `agent-ask-create` ([Consulting the agent](#consulting-the-agent-and-the-a2a-door)),
+and any `call-operation` or `script-run` still running after five seconds, which reports every
+five seconds (`bff/agent-api/progress.ts`; `progress` is the elapsed seconds, and a script's `message` says how many of its calls
+finished), so a client does not take a long call for a dead one.
 The server declares no `logging`, and asking for input is a result, not a
 message; `ask-calls.spec.ts` holds every other call to `application/json`. The
 2025-era path (the agent's own client) is its own transport with
@@ -740,7 +748,7 @@ makes it so, and where it lives:
 |---|---|
 | A guide the agent reads first, a resource on the platform door only, for a caller who sees its operations | `door/platform/onboarding-guide.md`, `door/platform-guide.ts` |
 | Each record type's JSON Schema, the batch limit, the kit's checks | `platform-knowledge-schema-get` |
-| `idempotencyKey` on **every** door write, both doors: the first answer again (a 2xx, 400, 404 or 422; a refusal of the moment is not kept), 422 for the key with other input, 503 (nothing run) when the cache cannot be read; per replica without `REDIS_URL` | `door-idempotency.ts`, around the route call in `dispatch.ts` |
+| `idempotencyKey` on **every** door write, both doors: the first answer again (a 2xx, 400, 404 or 422; a refusal of the moment is not kept), 422 for the key with other input, 409 (`IDEMPOTENCY_IN_PROGRESS`, nothing run twice) while the first call with the key still runs, 503 (nothing run) when the cache cannot be read; per replica without `REDIS_URL` | `door-idempotency.ts`, around the route call in `dispatch.ts` |
 | Every refusal as text with its reason, HTTP status and code; a program reads the RFC 9457 problem in `structuredContent.problem` | `door-problem.ts` |
 | Per-record results and `dryRun`; problems with an RFC 6901 `pointer`, a `code` and a `hint`; the same proposal again is `unchanged` | `platform-knowledge-records-propose`, `bff/base-knowledge/platform/validate.ts` |
 | The kit on a whole request, and submit only when green | `platform-knowledge-validate` |
@@ -916,8 +924,8 @@ looks as one made in-product; one that does not fit or cannot be read is named a
 The answer returns only what the script made or changed: never the mounted skills or
 design system. The runner also writes no directory entries into an Office file it returns
 (`apps/code-runner/src/zip.js`), which cloud services fail to open. A run
-that breaks off after a call is never retried, and its answer names the calls that ran,
-because a write among them may have happened; a script gives each write an
+that breaks off after a call is never retried, and its answer names the calls that ran and
+those still `unfinished`, because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
 per pod, and cancelling the MCP request ends the run.
 
@@ -1195,6 +1203,10 @@ ends the stream without its result, so the client listens again rather than
 taking the asks for ended.
 
 ### Listening
+
+A resource the door cannot read is a JSON-RPC error, never content or an empty list a client
+would cache: `-32602` for one the person cannot reach, `-32603` for a failure on our side
+(`door/read-failure.ts`).
 
 A client of the 2026-07-28 revision that attached `workspace://project/{projectId}`
 can open `subscriptions/listen` (an SSE stream) and hear

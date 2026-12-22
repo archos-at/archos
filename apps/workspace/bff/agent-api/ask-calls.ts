@@ -21,6 +21,7 @@ import type { AgentPrincipal } from './principal'
 import { forReader } from './reader'
 import type { CallVia, McpCallContext } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { PROGRESS_STEP_SECONDS, sendProgress } from './progress'
 
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks'
 
@@ -38,8 +39,6 @@ export function askCreateInputOf(name: unknown, input: unknown): OperationInput 
 }
 const ASK_GET = 'agent-ask-get'
 const ASK_CANCEL = 'agent-ask-cancel'
-
-export const PROGRESS_STEP_SECONDS = 5
 
 const DEFAULT_POLL_MS = 10_000
 
@@ -134,10 +133,7 @@ async function waitWithProgress(
     if (remaining < 1) break
     if (elapsed > reported) {
       reported = elapsed
-      await wait.call.mcpReq.notify({
-        method: 'notifications/progress',
-        params: { progressToken: wait.token, progress: elapsed, total: wait.budget, message: STATUS_TEXT[current.view.state] },
-      })
+      await sendProgress(wait.call, wait.token, { progress: elapsed, total: wait.budget, message: STATUS_TEXT[current.view.state] })
     }
     const next = await callAsk(ctx, ops.get, {
       params: { id: current.view.id },

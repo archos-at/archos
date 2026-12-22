@@ -105,7 +105,7 @@ describe('completions and the project resource, through the real SDK', () => {
       const wanted = (input.params as { name: string }).name
       return wanted === 'stair-check'
         ? { body: { skill: { name: 'stair-check', description: 'Checks stairs.', origin: 'org', body: 'Measure every riser.' } } }
-        : { refusal: 'Unknown skill.' }
+        : { refusal: 'Unknown skill.', status: 404 }
     })
     const complete = await rpc(outside, 'completion/complete', { ref: { type: 'ref/prompt', name: 'office-skill' }, argument: { name: 'skill', value: 'stair' } })
     expect((complete.result?.completion as { values: string[] }).values).toEqual(['stair-check'])
@@ -129,6 +129,18 @@ describe('completions and the project resource, through the real SDK', () => {
     const { result } = await rpc(outside, 'resources/read', { uri: 'workspace://project/p-1' })
     expect(JSON.parse((result?.contents as { text: string }[])[0].text)).toEqual({ project: { id: 'p-1' }, counts: { documents: 1 } })
     expect(read).toHaveBeenCalledWith(expect.anything(), 'project-get', { view: 'overview', params: { id: 'p-1' } })
+    read.mockRestore()
+  })
+
+  it.each([
+    [404, -32602],
+    [403, -32602],
+    [500, -32603],
+  ])('answers a project it could not read (%i) as an error, not as its content', async (status, code) => {
+    const read = vi.spyOn(discovery, 'readOperationBody').mockResolvedValue({ refusal: 'No such project.', status })
+    const { result, error } = await rpc(outside, 'resources/read', { uri: 'workspace://project/p-1' })
+    expect(result).toBeUndefined()
+    expect(error).toMatchObject({ code, message: expect.stringContaining('No such project.') })
     read.mockRestore()
   })
 })

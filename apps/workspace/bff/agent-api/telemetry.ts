@@ -17,6 +17,7 @@ export interface McpCallContext {
   door?: CallDoor
   confirmation?: Confirmation | null
   decisionSource?: DecisionSource
+  confirmedKey?: string
   appHost?: 'declared' | 'unknown'
   protocol?: McpProtocol
   via?: CallVia

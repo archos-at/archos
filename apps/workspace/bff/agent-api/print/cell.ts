@@ -38,7 +38,7 @@ function word(text: string): string {
 }
 
 export function quotedWord(text: string): string {
-  return `"${oneLine(text).replaceAll('"', '\\"')}"`
+  return `"${oneLine(text).replace(/(\\*)("|$)/g, (_, slashes: string, quote: string) => `${slashes}${slashes}${quote && '\\"'}`)}"`
 }
 
 export const isJsonSchema = (value: Row): boolean => '$schema' in value || (isRecord(value.properties) && typeof value.type === 'string')
@@ -73,7 +73,7 @@ export function label(key: string): string {
 
 export function cell(value: unknown): string {
   const text = clip(plain(value))
-  return text === '' ? EMPTY_CELL : text.replaceAll('|', '\\|')
+  return text === '' ? EMPTY_CELL : text.replace(/(\\*)\|/g, '$1$1\\|')
 }
 
 export function firstCell(value: unknown): string {

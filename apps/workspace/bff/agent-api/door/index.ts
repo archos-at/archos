@@ -20,6 +20,7 @@ import type { McpCallContext } from '../telemetry'
 import { DOOR_DOCS, type DoorDoc } from './docs.generated'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { DEPLOY_TEXT, PERSON_SURFACE } from './cache-hints'
+import { resourceError } from './read-failure'
 
 export const GUIDE_URI = 'workspace://guide'
 export const GLOSSARY_URI = 'workspace://glossary'
@@ -268,8 +269,8 @@ function registerProjectResource(server: McpServer, ctx: McpCallContext): void {
     async (uri, variables) => {
       const id = String(variables.projectId ?? '')
       const read = await readOperationBody(ctx, 'project-get', { view: 'overview', params: { id } })
-      const text = 'refusal' in read ? JSON.stringify({ error: read.refusal }) : JSON.stringify(read.body)
-      return { contents: [{ uri: uri.href, mimeType: 'application/json', text }] }
+      if ('refusal' in read) throw resourceError(uri.href, read)
+      return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(read.body) }] }
     },
   )
 }

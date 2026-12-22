@@ -4,7 +4,7 @@
 
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { decisionOf, signDecision } from '@/lib/conversation-context/wire'
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
+import { SignJWT, createLocalJWKSet, errors as joseErrors, exportJWK, generateKeyPair } from 'jose'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn(), resolvePinnedRequesterSession: vi.fn() }))
@@ -248,6 +248,15 @@ describe('external agent (bearer token)', () => {
       .sign(other.privateKey)
     const { response } = challengeOf(await resolvePrincipal(bearer(forged), { jwks }))
     expect(response.status).toBe(401)
+  })
+
+  it.each([
+    ['no answer in time', new joseErrors.JWKSTimeout()],
+    ['a bad answer', new joseErrors.JOSEError('Expected 200 OK from the JSON Web Key Set HTTP response')],
+    ['no connection', new TypeError('fetch failed')],
+  ])('says try again, not that the token is bad, when the signing keys cannot be fetched: %s', async (_label, failure) => {
+    const keysDown = async () => Promise.reject(failure)
+    await expect(resolvePrincipal(bearer(await token()), { jwks: keysDown })).rejects.toMatchObject({ status: 503 })
   })
 
   it('answers 403 with a clear message when the token has no organization', async () => {

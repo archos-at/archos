@@ -20,6 +20,11 @@ const session = { userId: 'user_1', organizationId: 'org_platform' } as Authoriz
 function memory(): CacheStore {
   const entries = new Map<string, string>()
   return {
+    increment: async (key, by) => {
+      const total = Number(entries.get(key) ?? 0) + by
+      entries.set(key, String(total))
+      return total
+    },
     get: async (key) => entries.get(key) ?? null,
     set: async (key, value) => void entries.set(key, value),
     delete: async (key) => void entries.delete(key),
@@ -72,6 +77,44 @@ describe('oncePerKey', () => {
     await oncePerKey(op, { body: {}, idempotencyKey: 'k' }, session, false, run)
     await oncePerKey(op, { body: {}, idempotencyKey: 'k' }, { ...session, userId: 'user_2' }, false, run)
     expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs a keyed write once when the client sends it again before the first has answered', async () => {
+    setCacheStore(memory())
+    let finish: (result: OperationResult) => void = () => undefined
+    const run = vi.fn(() => new Promise<OperationResult>((resolve) => (finish = resolve)))
+    const input = { body: { title: 'Wien' }, idempotencyKey: 'k-1' }
+    const first = oncePerKey(op, input, session, false, run)
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1))
+    const meanwhile = await oncePerKey(op, input, session, false, run)
+    expect(meanwhile).toMatchObject({ status: 409, ok: false, body: { code: 'IDEMPOTENCY_IN_PROGRESS' } })
+    finish(created('cr_1'))
+    await first
+    expect(await oncePerKey(op, input, session, false, run)).toMatchObject({ status: 201, replayed: true })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a keyed write run again after the first broke off with an error', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1')).mockRejectedValueOnce(new Error('route threw'))
+    const input = { idempotencyKey: 'k-1' }
+    await expect(oncePerKey(op, input, session, false, run)).rejects.toThrow('route threw')
+    expect(await oncePerKey(op, input, session, false, run)).toMatchObject({ status: 201 })
+  })
+
+  it('takes the same input with its fields in another order as the same input', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1'))
+    await oncePerKey(op, { body: { title: 'Wien', at: { x: 1, y: 2 } }, idempotencyKey: 'k-1' }, session, false, run)
+    const again = await oncePerKey(op, { body: { at: { y: 2, x: 1 }, title: 'Wien' }, idempotencyKey: 'k-1' }, session, false, run)
+    expect(again).toMatchObject({ status: 201, replayed: true })
+  })
+
+  it('takes another version to save against as other input', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1'))
+    await oncePerKey(op, { body: {}, ifMatch: '"1"', idempotencyKey: 'k-1' }, session, false, run)
+    expect(await oncePerKey(op, { body: {}, ifMatch: '"2"', idempotencyKey: 'k-1' }, session, false, run)).toMatchObject({ status: 422 })
   })
 
   it('keeps no refusal that depends on the moment: a missing yes, a conflict, a rate limit', async () => {

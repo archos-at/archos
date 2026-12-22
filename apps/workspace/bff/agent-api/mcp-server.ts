@@ -44,7 +44,8 @@ import { CAPABILITY_LIST } from './door/capability-list'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
 import { META_TOOL_ICONS, serverIcons } from './icons'
 import { forReader } from './reader'
-import { SCRIPT_RUN, SCRIPT_RUN_TOOL, offersScriptRun, runScript } from './script-run'
+import { reportingProgress } from './progress'
+import { SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { TASKS_EXTENSION, askCreateInputOf, offersAskTasks, registerAskTasks, runAskCreate } from './ask-calls'
@@ -112,7 +113,8 @@ function callOperationFor(ctx: McpCallContext, args: unknown, req: ServerContext
   const call = typeof args === 'object' && args !== null ? (args as { name?: unknown; input?: unknown }) : {}
   const ask = era === 'modern' ? askCreateInputOf(call.name, call.input) : null
   if (ask) return runAskCreate(ctx, ask, req)
-  return confirmThenRun(ctx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
+  const run = () => confirmThenRun(ctx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
+  return era === 'modern' ? reportingProgress(req, () => `${String(call.name)} is still running.`, run) : run()
 }
 
 function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra): void {
@@ -144,10 +146,10 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra):
       },
     )
   }
-  registerScriptRun(server, ctx)
+  registerScriptRun(server, ctx, era)
 }
 
-function registerScriptRun(server: McpServer, ctx: McpCallContext): void {
+function registerScriptRun(server: McpServer, ctx: McpCallContext, era: McpEra): void {
   if (!offersScriptRun(ctx.principal)) return
   server.registerTool(
     SCRIPT_RUN,
@@ -157,7 +159,12 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext): void {
       inputSchema: fromJsonSchema(SCRIPT_RUN_TOOL.inputSchema as JsonSchemaInput),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (args: unknown, req: ServerContext) => forReader(codeRunOf(ctx, req.mcpReq._meta), await runScript(ctx, args, req.mcpReq.signal)),
+    async (args: unknown, req: ServerContext) => {
+      const calls: ScriptCall[] = []
+      const run = () => runScript(ctx, args, req.mcpReq.signal, calls)
+      const result = await (era === 'modern' ? reportingProgress(req, () => progressOf(calls), run) : run())
+      return forReader(codeRunOf(ctx, req.mcpReq._meta), result)
+    },
   )
 }
 

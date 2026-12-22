@@ -291,7 +291,7 @@ const overview: Chosen = (body) => {
   const missing = Array.isArray(display.missingInfo)
     ? display.missingInfo.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
     : []
-  if (missing.length > 0) facts.push(`Missing info: ${missing.join('; ')}.`)
+  if (missing.length > 0) facts.push(`Missing info: ${missing.map(oneLine).join('; ')}.`)
   const recent = recordsIn(body.recentDocuments)
   const sections: Section[] = recent.length > 0 ? [table(recent, recentColumns, `Recent documents (${recent.length}):`).section] : []
   return {
