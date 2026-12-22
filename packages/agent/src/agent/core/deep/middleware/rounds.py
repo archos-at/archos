@@ -59,6 +59,7 @@ class RoundState(AgentState):
     synthesis: NotRequired[Annotated[str | None, PrivateStateAttr]]
     executing_round: NotRequired[Annotated[int | None, PrivateStateAttr]]
     cite_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
+    empty_asked: NotRequired[Annotated[str | None, PrivateStateAttr]]
 
 
 TURN_FRESH: dict[str, Any] = {
@@ -69,6 +70,7 @@ TURN_FRESH: dict[str, Any] = {
     "synthesis": None,
     "executing_round": None,
     "cite_asked": None,
+    "empty_asked": None,
 }
 
 
@@ -172,9 +174,9 @@ class RoundBudgetMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
         if not ran:
             return update
         conclusion = assistant_checkpoint(response)
-        searched = emit_retrieval(ran, round_index=round_index, conclusion=conclusion)
+        announced = emit_retrieval(ran, round_index=round_index, conclusion=conclusion)
         record = record_round_announcement(round_index=round_index, calls=ran, conclusion=conclusion)
-        update["retrieval_round"] = round_index + (1 if searched else 0)
+        update["retrieval_round"] = round_index + (1 if announced else 0)
         update["executing_round"] = round_index if is_retrieval_round(ran) else None
         if record is not None:
             update["retrieval_rounds"] = [*state.get("retrieval_rounds", []), record]

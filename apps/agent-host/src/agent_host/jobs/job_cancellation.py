@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -85,6 +86,13 @@ async def _cancel(task: asyncio.Task) -> None:
         pass
 
 
+async def _stop(task: asyncio.Task) -> None:
+    if task.done():
+        return
+    with contextlib.suppress(Exception):
+        await _cancel(task)
+
+
 async def _beat(db_url: str, job_id: str) -> None:
     start_time = time.monotonic()
     while True:
@@ -113,6 +121,7 @@ async def run_with_cancellation(coro, monitor: CancellationMonitor) -> Any:
         return task.result()
     finally:
         monitor.stop()
+        await _stop(task)
 
 
 async def _watch(task: asyncio.Task, monitor: CancellationMonitor) -> None:

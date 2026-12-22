@@ -8,12 +8,17 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from langchain_core.messages import AIMessage
 from langchain_core.messages import BaseMessage
+from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from langgraph.types import Interrupt
 
 from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import InteractionRequestValue
+from agent.core.ask_options import normalize_options
+
+ASK_USER = "ask_user"
 
 OPEN_UNTIL_ANSWERED = 0
 
@@ -45,17 +50,38 @@ def reset_reply(token: Token[Reply | None]) -> None:
     _REPLY.reset(token)
 
 
+def clicked_label(messages: Sequence[BaseMessage], reply: str) -> str | None:
+    answered = {message.tool_call_id for message in messages if isinstance(message, ToolMessage)}
+    asked = next(
+        (
+            call["args"]
+            for message in reversed(messages)
+            if isinstance(message, AIMessage)
+            for call in message.tool_calls
+            if call["name"] == ASK_USER and call["id"] not in answered
+        ),
+        None,
+    )
+    if asked is None:
+        return None
+    return resume_value(Interrupt(value={**asked, "options": normalize_options(asked.get("options"))}), reply)
+
+
 async def open_interrupts(graph: Any, config: Mapping[str, Any]) -> tuple[Interrupt, ...]:
     snapshot = await graph.aget_state(config)
     return tuple(snapshot.interrupts or ())
 
 
 async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[BaseMessage]) -> TurnStart:
-    pending = await open_interrupts(graph, config)
+    snapshot = await graph.aget_state(config)
+    pending = tuple(snapshot.interrupts or ())
     reply = _REPLY.get()
     answered = next((interrupt for interrupt in pending if reply and interrupt.id == reply.interaction_id), None)
     if answered is not None and reply is not None:
         return TurnStart(Command(resume={answered.id: resume_value(answered, reply.text)}))
+    if not pending and reply is not None:
+        label = clicked_label(snapshot.values.get("messages") or (), reply.text) or reply.text
+        messages = [m.model_copy(update={"content": label}) if m.content == reply.text else m for m in messages]
     if not pending:
         return TurnStart({"messages": list(messages)})
     follow_up = [

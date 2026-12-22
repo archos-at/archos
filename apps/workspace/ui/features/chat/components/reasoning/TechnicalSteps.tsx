@@ -22,6 +22,8 @@ export const technicalStepLabel = (step: StoredThinkingStep, t: Translator): str
       return step.skill ?? t('thinking.nodeName.skillSelection')
     case 'clarification':
       return t('thinking.nodeName.clarification')
+    case 'todos':
+      return t('thinking.todos.heading')
     case 'action':
       return step.action
         ? `${step.action.verb}${step.action.target ? `: ${step.action.target}` : ''}`

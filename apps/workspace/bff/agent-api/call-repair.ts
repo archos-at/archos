@@ -5,7 +5,7 @@ import { nearChoice } from './input-coerce'
 import { type Fault, IF_MATCH_FIELD, faultsOf } from './input-faults'
 import { type Field, type Fields, isObject } from './input-fields'
 import { type Repaired, repairOnce } from './input-repair'
-import { foldedName, wordsOf } from './near-name'
+import { foldedName, nearName, wordsOf } from './near-name'
 import { type AgentOperation, type DoorOperation, type MergedOperation, OFFICE_SHELF, isDestructiveVariant, isMerged } from './operation'
 import { SHELF_WORD, isShelfValue } from './shelf-word'
 import { type CallRefusal, type ShownValue, routeCall } from './variants'
@@ -70,8 +70,10 @@ function everyField(given: Flat): Found[] {
   return [...top, ...inner]
 }
 
+const destroys = (op: MergedOperation, value: string): boolean => isDestructiveVariant(op.variants[value] as MergedOperation['variants'][string])
+
 function nearValue(op: MergedOperation, given: string, values: readonly string[]): string | undefined {
-  const near = nearChoice(given, values)
+  const near = nearName(given, values) ?? nearChoice(given, values.filter((value) => !destroys(op, value)))
   if (near !== undefined) return near
   const own = new Set(wordsOf(op.name))
   const said = wordsOf(given).filter((word) => !own.has(word))
@@ -84,7 +86,7 @@ function nearValue(op: MergedOperation, given: string, values: readonly string[]
 
 function valueFromFields(op: MergedOperation, given: Flat, values: readonly string[]): Flat | null {
   const fitting = values.filter((value) => {
-    if (isDestructiveVariant(op.variants[value] as MergedOperation['variants'][string])) return false
+    if (destroys(op, value)) return false
     const result = judged(op, { ...given, [op.discriminator]: value })
     return 'faults' in result && result.faults.length === 0 && Object.keys(given).length > 1
   })
@@ -113,7 +115,7 @@ function repairedShelf(given: Flat): Flat | null {
   const good = named.find(({ value }) => isShelfValue(value))
   const office = named.find(({ value }) => value === 'office')
   const { value } = good ?? office ?? {}
-  if (value === undefined) return null
+  if (value === undefined || named.some((other) => other.value !== value && (isShelfValue(other.value) || other.value === 'office'))) return null
   const rest = named.reduce<Flat>((left, { key }) => everyField(left).find((found) => found.key === key)?.rest ?? left, given)
   return { ...rest, [SHELF_WORD]: good ? value : OFFICE_SHELF }
 }

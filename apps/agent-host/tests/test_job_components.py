@@ -268,6 +268,31 @@ class TestCancellationMonitor:
         assert monitor._monitor_task is None
 
 
+class TestRunWithCancellation:
+    @pytest.mark.asyncio
+    async def test_a_run_cancelled_from_outside_stops_its_work(self):
+        import asyncio
+
+        from agent_host.jobs.job_cancellation import run_with_cancellation
+
+        started, stopped = asyncio.Event(), asyncio.Event()
+
+        async def work():
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+        runner = asyncio.create_task(run_with_cancellation(work(), MagicMock(is_cancelled=False)))
+        await started.wait()
+        runner.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await runner
+
+        assert stopped.is_set()
+
+
 class TestAsyncJobRunnerAgentFactory:
     @pytest.mark.asyncio
     async def test_create_llm_provider_serves_every_role_from_the_configured_llm(self):

@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
@@ -220,6 +221,10 @@ class SourceRegistry:
             held = self.add(_snapshot(entry))
         if held is not None:
             self._keep_passage(Passage(passage_id, entry, held), key)
+
+    def continue_after(self, passage_ids: Iterable[str]) -> None:
+        numbers = (passage_id.strip().upper().removeprefix(PASSAGE_ID_PREFIX) for passage_id in passage_ids)
+        self._last_passage = max([self._last_passage, *(int(number) for number in numbers if number.isdigit())])
 
     def _keep_passage(self, passage: Passage, key: tuple[str | None, ...]) -> None:
         number = passage.id.removeprefix(PASSAGE_ID_PREFIX)

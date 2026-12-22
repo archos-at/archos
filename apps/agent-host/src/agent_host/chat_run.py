@@ -222,8 +222,10 @@ async def _end_turn(turn: RunningTurn, request: UserMessage, **drive: Any) -> No
         async with turn.deadline.running():
             await _drive(turn, request, **drive)
     except asyncio.CancelledError:
-        asyncio.current_task().uncancel()
-        await turn.finish_cancelled()
+        try:
+            await turn.finish_cancelled()
+        finally:
+            asyncio.current_task().uncancel()
     except TurnFenced:
         await turn.finish_cancelled()
     except Exception as exc:  # noqa: BLE001 — every failure ends the turn with a RUN_ERROR the client can act on

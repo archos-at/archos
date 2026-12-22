@@ -21,6 +21,7 @@ const RECYCLE_ABOVE_MIB = 128;
 const MEMORY_POLL_MS = 25;
 const MAX_TOOL_ARGS_BYTES = 1 * MiB;
 const CLOSE_GRACE_MS = 2_000;
+const DELIVERY_LIMIT_MS = 30_000;
 const MAX_TOOL_RESULT_BYTES = 16 * MiB;
 
 function log(entry) {
@@ -231,6 +232,15 @@ function socketCaller(ws, maxResultBytes) {
   };
 }
 
+function jsonOf(text) {
+  try {
+    JSON.parse(text);
+    return text;
+  } catch {
+    return JSON.stringify({ error: text.slice(0, 1000) || "The run ended without an answer." });
+  }
+}
+
 function firstMessage(ws, timeoutMs) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => finish(null), timeoutMs);
@@ -300,15 +310,19 @@ export async function startServer({
 
   function finishSocket(ws, status, body) {
     if (ws.readyState !== ws.OPEN) return;
-    const payload = Buffer.isBuffer(body) ? body.toString("utf8") : JSON.stringify(body);
-    ws.send(`{"type":"result","status":${status},"body":${payload}}`, () => ws.close(1000));
-    setTimeout(() => ws.terminate(), CLOSE_GRACE_MS).unref();
+    const payload = Buffer.isBuffer(body) ? jsonOf(body.toString("utf8")) : JSON.stringify(body);
+    setTimeout(() => ws.terminate(), DELIVERY_LIMIT_MS).unref();
+    ws.send(`{"type":"result","status":${status},"body":${payload}}`, () => {
+      ws.close(1000);
+      setTimeout(() => ws.terminate(), CLOSE_GRACE_MS).unref();
+    });
   }
 
-  async function handleSocketRun(ws) {
+  async function handleSocketRun(ws, received) {
     try {
       const first = await firstMessage(ws, bodyTimeoutMs);
       if (first === null) return finishSocket(ws, 408, { error: `The run did not arrive within ${bodyTimeoutMs} ms.` });
+      received();
       let message;
       try {
         message = JSON.parse(first.toString("utf8"));
@@ -369,9 +383,17 @@ export async function startServer({
     });
     runSockets.handleUpgrade(req, socket, head, (ws) => {
       accepted = true;
-      ws.once("close", () => budget.release(MAX_BODY_BYTES));
+      let held = MAX_BODY_BYTES;
+      const received = () => {
+        budget.release(held - MAX_TOOL_RESULT_BYTES);
+        held = MAX_TOOL_RESULT_BYTES;
+      };
+      ws.once("close", () => {
+        budget.release(held);
+        held = MAX_TOOL_RESULT_BYTES;
+      });
       ws.on("error", () => ws.terminate());
-      handleSocketRun(ws).catch((error) => {
+      handleSocketRun(ws, received).catch((error) => {
         console.error(JSON.stringify({ message: "run failed", error: String(error) }));
         finishSocket(ws, 500, { error: "internal" });
       });

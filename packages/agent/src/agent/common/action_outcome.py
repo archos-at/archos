@@ -7,6 +7,7 @@ from typing import Any
 from typing import Literal
 
 from agent.common.action_rows import ActionRow
+from agent.common.wire_action import ActionFailure
 
 SettledStatus = Literal["ok", "empty", "error"]
 
@@ -18,7 +19,10 @@ class ActionOutcome:
     searched: int | None = None
     files: int | None = None
     folders: int | None = None
+    items: int | None = None
     failed: bool = False
+    failure: ActionFailure | None = None
+    proposed: bool = False
     completed: bool = False
     target: str | None = None
     unnamed: bool = False
@@ -57,10 +61,15 @@ class ActionOutcome:
             "searched": self.searched,
             "files": self.files,
             "folders": self.folders,
+            "items": self.items,
         }
         fields = {**self.placed, **fields}
         if self.incomplete:
             fields = {**fields, "incomplete": True}
+        if self.proposed:
+            fields = {**fields, "proposed": True}
+        if self.failed and self.failure is not None:
+            fields = {**fields, "failure": self.failure}
         row.finish(self.status(default=default), counts=counts, **fields)
 
 

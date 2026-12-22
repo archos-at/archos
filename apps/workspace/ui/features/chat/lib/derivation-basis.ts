@@ -26,12 +26,14 @@ import {
   breadcrumb,
   documentName,
   namePattern,
+  operationName,
   placeIn,
   placeLabel,
   quoteQuery,
   sentenceKind,
   workParts,
 } from './work-sentence'
+import { outcomeUnclear } from './workspace-operations'
 
 const SHELF_KEYS: Record<string, string> = {
   project: 'project',
@@ -288,6 +290,7 @@ const openPoint = (
     return null
   const card = row.action.target ? cardForTarget(row.action.target, cards) : undefined
   const action = card ? { ...row.action, title: cardName(card) } : row.action
+  if (outcomeUnclear(action)) return t('thinking.node.basis.openUnclear', { name: operationName(t, action) })
   if (action.status === 'error') return t('thinking.node.basis.openFailed', { call: callNoun(t, action) })
   if (interrupted) return t('thinking.node.basis.openInterrupted', { call: callNoun(t, action) })
   if (action.incomplete)

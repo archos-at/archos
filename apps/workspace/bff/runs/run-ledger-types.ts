@@ -246,6 +246,8 @@ export const runViewSchema = z
     ledger: runLedgerSchema.nullable(),
     report: runReportSchema.optional(),
     backendJobId: z.string().nullable().optional(),
+    createdAt: instantSchema.optional(),
+    updatedAt: instantSchema.optional(),
   })
   .strict()
 

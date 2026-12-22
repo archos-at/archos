@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 
 from agent.common.source_kinds import Shelf
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.knowledge.scoping import ScopedCollection
 from agent.turn.inventory import Inventory
 from agent.turn.inventory import await_ingest_settling

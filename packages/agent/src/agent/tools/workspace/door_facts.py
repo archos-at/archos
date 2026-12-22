@@ -6,6 +6,7 @@ from typing import Any
 
 from agent.common.tool_facts import MAX_ELEMENTS
 from agent.common.tool_facts import noted_facts
+from agent.common.wire_action import ActionFailure
 
 from ..bim.measurement_evidence import EVIDENCE_PROVENANCES
 from ..door_records import DATA_KEY
@@ -22,6 +23,16 @@ _GLOBAL_ID = re.compile(r"[0-9A-Za-z_$]{22}")
 def rate_limited(result: ToolResult) -> bool:
     problem = result.problem or {}
     return result.is_error and problem.get("status") == RATE_LIMIT_STATUS and problem.get("code") != PROPOSALS_SPENT
+
+
+_UNAVAILABLE_STATUSES = frozenset({403, 404})
+
+
+def refusal_failure(result: ToolResult) -> ActionFailure | None:
+    if rate_limited(result):
+        return "busy"
+    status = (result.problem or {}).get("status")
+    return "unavailable" if result.is_error and status in _UNAVAILABLE_STATUSES else None
 
 
 def _strings(value: Any) -> Iterator[str]:

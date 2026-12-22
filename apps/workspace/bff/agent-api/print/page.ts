@@ -1,3 +1,5 @@
+import { clip } from './cell'
+
 export const PAGE_CHARS = 20_000
 export const LIMITED_PAGE_CHARS = 50_000
 
@@ -50,7 +52,8 @@ function pieces(block: string, room: number): string[] {
 function packed(sections: readonly Section[], room: number): string[] {
   const pages: string[] = []
   let held = ''
-  for (const { lead, blocks } of sections) {
+  for (const { lead: whole, blocks } of sections) {
+    const lead = whole === undefined ? undefined : clip(whole, Math.floor(room / 2))
     let led = false
     for (const block of blocks.flatMap((each) => pieces(each, room - (lead?.length ?? 0) - 2))) {
       const opening = lead === undefined ? block : `${lead}\n${block}`

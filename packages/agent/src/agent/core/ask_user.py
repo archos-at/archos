@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Sequence
 from typing import Any
@@ -21,6 +20,8 @@ from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.core.answer_pipeline import this_turn
+from agent.core.ask_options import normalize_options
+from agent.core.deep.resume import ASK_USER
 from agent.core.deep.resume import NOT_ANSWERED as CLOSED_UNANSWERED
 
 logger = logging.getLogger(__name__)
@@ -86,19 +87,6 @@ the options. `options`: 2 to 6 short labels, one per choice, a label and not a s
 may also type an answer or decline; you get back what they said and continue from there."""
 
 
-def _normalize_options(options: list[str] | str | None) -> list[str]:
-    if options is None:
-        return []
-    if isinstance(options, str):
-        text = options.strip()
-        try:
-            parsed = json.loads(text)
-        except json.JSONDecodeError, TypeError:
-            parsed = [part for part in text.split("\n")] if "\n" in text else text.split(",")
-        options = parsed if isinstance(parsed, list) else [str(parsed)]
-    return [str(option).strip() for option in options if str(option).strip()]
-
-
 def _is_decline(reply: str) -> bool:
     return reply.strip().strip(".!").lower() in DECLINE_REPLIES
 
@@ -147,8 +135,6 @@ def _reply_for(answer: str, option_count: int) -> str:
     return f'The user answered: "{answer}". Continue your answer using this. Do not ask again this turn.'
 
 
-ASK_USER = "ask_user"
-
 NOT_ANSWERED = (
     "The person did not answer the question; they wrote the new message that follows instead. Decide from "
     "that message whether the question still matters, and answer with a stated assumption if it does."
@@ -182,7 +168,7 @@ def _asked_before(turn: Sequence[Any], call_id: str | None) -> bool:
 
 
 def ask_refusal(question: Any, options: Any, messages: Sequence[Any], call_id: str | None) -> str | None:
-    rejection = _reject_arguments(str(question or "").strip(), _normalize_options(options))
+    rejection = _reject_arguments(str(question or "").strip(), normalize_options(options))
     if rejection is not None:
         return rejection
     if _headless():
@@ -202,7 +188,7 @@ async def _deep_ask_user(question: str, options: list[str] | str, runtime: ToolR
     refusal = ask_refusal(question, options, messages, runtime.tool_call_id)
     if refusal is not None:
         return refusal
-    labels = _normalize_options(options)
+    labels = normalize_options(options)
     reply = interrupt(AskRequest(kind=ASK_USER, question=str(question).strip(), options=labels))
     return _answered(reply, len(labels))
 
