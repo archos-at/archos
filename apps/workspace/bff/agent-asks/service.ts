@@ -272,7 +272,7 @@ export async function endLostAsks(now: Date = new Date()): Promise<number> {
 
 async function viewOf(session: AuthorizedSession, row: AgentAskRow): Promise<AskView> {
   const conversation = await findConversationInOrg(row.conversationId, row.organizationId)
-  if (conversation?.projectId) await requireProjectAccess(session, conversation.projectId, 'project:view')
+  if (conversation?.projectId) await requireProjectAccess(session, conversation.projectId, 'project:view', { unavailableWhenUnread: true })
   const question = await findMessageInConversation(row.conversationId, row.id)
   let answer: AskView['answer'] = null
   if (row.state === 'completed') {

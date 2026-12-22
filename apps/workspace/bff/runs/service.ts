@@ -279,7 +279,7 @@ export async function getRunView(
   runId: string,
   query: RunViewQuery = {}
 ): Promise<RunView> {
-  await requireProjectAccess(session, projectId, 'project:view')
+  await requireProjectAccess(session, projectId, 'project:view', { unavailableWhenUnread: true })
   const run = await taskRepository.findRunInProject(runId, projectId, session.organizationId)
   if (!run) throw new NotFoundError('Unknown run')
   await requireMaySeeSubject(session, projectId, run, 'Unknown run')

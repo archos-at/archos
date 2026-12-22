@@ -41,7 +41,7 @@ vi.mock('@/lib/turns/turn-context', async () => {
   return { ...actual, resolveTurnContext: vi.fn() }
 })
 
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import {
@@ -267,6 +267,15 @@ describe('askAgent', () => {
     expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
   })
 
+  it('lets a started turn go on when the permissions could not be read', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new ServiceUnavailableError())
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('agent-ask-get') })
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
+    expect(cancelHeadlessTurn).not.toHaveBeenCalled()
+  })
+
   it('adds the sources and confidence the answer stored, read from its message', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
@@ -474,7 +483,7 @@ describe('getAsk and cancelAsk', () => {
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
     vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
     await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)
-    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view')
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
   })
 
   it('refuses to stop an ask that has ended (A2A TaskNotCancelableError)', async () => {

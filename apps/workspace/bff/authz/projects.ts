@@ -1,5 +1,5 @@
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { NotFoundError } from '@/lib/api/errors'
+import { NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import { findProjectTenancy } from '@/lib/projects/repository'
 import {
   isProjectClosed,
@@ -32,6 +32,21 @@ export interface ProjectAccess {
   readsBecauseClosed: boolean
 }
 
+async function projectPermissions(session: AuthorizedSession, projectId: string, strict: boolean): Promise<ReadonlySet<string>> {
+  const resource = {
+    organizationMembershipId: session.organizationMembershipId,
+    organizationId: session.organizationId,
+    resourceExternalId: projectId,
+    resourceTypeSlug: 'project',
+  } as const
+  try {
+    return await effectiveResourcePermissions(resource, { strict })
+  } catch (error) {
+    console.error(`[authz] the permissions on project ${projectId} could not be read:`, error)
+    throw new ServiceUnavailableError('Your access to this project could not be checked just now. Try again shortly.')
+  }
+}
+
 export async function requireProjectAccess(
   session: AuthorizedSession,
   projectId: string,
@@ -39,6 +54,7 @@ export async function requireProjectAccess(
   options: {
     includeDeleted?: boolean
     evenWhenClosed?: boolean
+    unavailableWhenUnread?: boolean
   } = {}
 ): Promise<ProjectAccess> {
   const requested: readonly ProjectPermission[] = Array.isArray(permission)
@@ -63,12 +79,7 @@ export async function requireProjectAccess(
     return { role: 'project-admin', closed, readsBecauseClosed: false }
   }
 
-  const effective = await effectiveResourcePermissions({
-    organizationMembershipId: session.organizationMembershipId,
-    organizationId: session.organizationId,
-    resourceExternalId: projectId,
-    resourceTypeSlug: 'project',
-  })
+  const effective = await projectPermissions(session, projectId, options.unavailableWhenUnread ?? false)
 
   if (!accepted.some((permission) => effective.has(permission))) {
     if (readOnly && openToOrganizationWhenClosed(accepted)) {

@@ -54,3 +54,9 @@ fixes:
   - >
     Long scripts no longer keep other people's scripts waiting, and a large
     result arrives complete on a slow connection.
+  - >
+    The audit log records the address a request really came from, and no longer
+    one the sender can make up.
+  - >
+    When ARCHOS cannot check your access for a moment, that no longer stops an answer ARCHOS is
+    working on for an outside agent.
