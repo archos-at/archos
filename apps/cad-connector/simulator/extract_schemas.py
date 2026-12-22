@@ -56,6 +56,7 @@ COMMANDS = (
     "SaveCurrentWindowAsImage",
     "SetDetailsOfElements",
     "SetPropertyValuesOfElements",
+    "UpdateZones",
     "ZoomToElements",
 )
 SINCE = re.compile(r"Available from Archicad (\d\d)")

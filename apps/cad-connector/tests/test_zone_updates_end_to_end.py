@@ -1,0 +1,118 @@
+import pytest
+
+from cad_simulator import zones
+from cad_simulator.archicad import CommandError
+from cad_simulator.attributes import COMPOSITES
+from cad_simulator.commands import TAPIR
+from cad_simulator.zones import outline_between_walls
+from change_requests import change, rehearsed, setting
+
+pytestmark = pytest.mark.e2e
+COMPOSITE = "Construction_CompositeName"
+THICK, THIN = COMPOSITES[2], COMPOSITES[6]
+STORY = 1
+
+
+@pytest.fixture
+def office(shared_office):
+    archicad = shared_office.archicad
+    before = archicad.elements
+    archicad.window, archicad.active_story = "FloorPlan", 0
+    archicad.zone_updates, archicad.undo_steps = [], []
+    archicad.elements = {
+        guid: one.with_details(isManual=False, boundaryMethod="InnerEdge") if one.kind == "Zone" else one
+        for guid, one in archicad.elements.items()
+    }
+    for one in of_kind(shared_office, "Zone"):
+        archicad.put(one.with_details(polygonOutline=outline_between_walls(archicad, one)))
+    yield shared_office
+    archicad.elements, archicad.selection, archicad.undo_steps = before, (), []
+    archicad.window = "3DModel"
+
+
+def of_kind(office, kind: str, story: int = STORY) -> list:
+    return [one for one in office.archicad.elements.values() if (one.kind, one.story) == (kind, story)]
+
+
+def rebuilt(office, name: str = THICK) -> dict:
+    south = next(one for one in of_kind(office, "Wall") if one.details["begThickness"] > 0.2)
+    return change(setting(name, COMPOSITE, south.guid))
+
+
+def rooms_beside_it(office) -> set[str]:
+    return {one.guid for one in of_kind(office, "Zone") if min(at["y"] for at in one.details["polygonOutline"]) < 1}
+
+
+def outlines(office) -> dict[str, list[dict]]:
+    return {one.guid: one.details["polygonOutline"] for one in of_kind(office, "Zone")}
+
+
+def applied(office, wanted: dict) -> dict:
+    return office.workspace.result("apply", rehearsed(office, wanted))
+
+
+def guids(listed: list[dict]) -> set[str]:
+    return {one["guid"] for one in listed}
+
+
+def test_the_rooms_beside_a_moved_wall_face_are_brought_up_to_date_with_the_change(office):
+    rooms, before = rooms_beside_it(office), outlines(office)
+    office.archicad.person_selects(next(iter(of_kind(office, "Door"))).guid)
+    selected = office.archicad.selection
+    preview = office.workspace.result("rehearse", rebuilt(office))
+    assert (guids(preview["outdatedZones"]), office.archicad.zone_updates) == (rooms, [])
+    found = office.workspace.result("apply", {**rebuilt(office), "basis": preview["basis"]})
+    assert (guids(found["updatedZones"]), found["outdatedZones"]) == (rooms, [])
+    assert (found["verified"], found["unverified"], found["alsoChanged"]) == (1, 0, [])
+    assert [set(one) for one in office.archicad.zone_updates] == [rooms]
+    now = outlines(office)
+    assert {guid for guid in now if now[guid] != before[guid]} == rooms
+    assert {min(at["y"] for at in now[guid]) for guid in rooms} == {0.52}
+    assert [one.name for one in office.archicad.undo_steps] == [found["undoName"], "UpdateZonesCommand"]
+    assert office.archicad.selection == selected
+
+
+def test_taking_the_change_back_takes_the_rooms_back_too(office):
+    applied(office, rebuilt(office, THIN))
+    before, rooms = outlines(office), rooms_beside_it(office)
+    applied(office, rebuilt(office))
+    assert outlines(office) != before
+    found = applied(office, rebuilt(office, THIN))
+    assert (guids(found["updatedZones"]), found["outdatedZones"]) == (rooms, [])
+    assert outlines(office) == before
+
+
+def test_a_room_that_cannot_be_edited_stays_named_and_the_others_are_updated(office):
+    locked, *others = rooms_beside_it(office)
+    office.archicad.person_hides(locked)
+    found = applied(office, rebuilt(office))
+    assert (guids(found["updatedZones"]), guids(found["outdatedZones"])) == (set(others), {locked})
+    assert [set(one) for one in office.archicad.zone_updates] == [set(others)]
+
+
+@pytest.mark.parametrize("fails", ["refused", "nothing happens"])
+def test_rooms_that_were_not_updated_never_make_the_change_look_failed(office, monkeypatch, fails):
+    def refuse(archicad, given):
+        raise CommandError("Failed to update zones.")
+
+    monkeypatch.setitem(TAPIR, "UpdateZones", refuse if fails == "refused" else lambda *_: zones.SUCCESS)
+    rooms = rooms_beside_it(office)
+    found = applied(office, rebuilt(office))
+    assert (found["verified"], found["unverified"]) == (1, 0)
+    assert (guids(found["outdatedZones"]), found["updatedZones"]) == (rooms, [])
+
+
+def test_zones_are_never_updated_without_naming_them(office):
+    office.archicad.commands_run.clear()
+    applied(office, change(setting("EI2 90-C")))
+    west_of_nothing = change(setting(THICK, COMPOSITE, of_kind(office, "Wall", 2)[0].guid))
+    for one in of_kind(office, "Zone", 2):
+        office.archicad.put(one.with_details(isManual=True))
+    found = applied(office, west_of_nothing)
+    assert (found["outdatedZones"], found["updatedZones"]) == ([], [])
+    assert "UpdateZones" not in office.archicad.commands_run
+
+
+def test_the_agent_cannot_update_zones_itself(office):
+    step = {"command": "elements_update_zones", "params": {"zones": []}}
+    assert office.workspace.error("rehearse", change(steps=(step,)))["code"] == "refused"

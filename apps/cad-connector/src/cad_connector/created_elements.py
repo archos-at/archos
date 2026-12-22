@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cad_connector.attribute_names import COMPOSITE_KEY, LAYER_KEY, ZONE_CATEGORY_KEY
+from cad_connector.build_up import STRUCTURE, STRUCTURE_OF
 from cad_connector.element_details import exists, is_number, line_length, polygon_area, row_of, same
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.shown_fields import ShownFields
@@ -21,6 +22,8 @@ NAMED = {
     "profileId": "profile",
 }
 OUTLINES = ("polygonOutline", "polygonCoordinates", "coordinates")
+OTHER_NAMES = {"thickness": "begThickness"}
+FROM_TOOL = "fromToolSettings"
 CREATED_ITEM = re.compile(r"^elements\[(\d+)\]\.elementId$")
 FIT = 0.001
 
@@ -35,6 +38,7 @@ class Creation:
     host: Mapping[str, Any] = field(default_factory=dict)
     original: Mapping[str, Any] | None = None
     place: Mapping[str, Any] | None = None
+    from_tool: tuple[str, ...] = ()
 
     @property
     def story(self) -> int | None:
@@ -73,6 +77,8 @@ class Creation:
                 size[name] = value
         if isinstance(self.given.get("text"), str):
             size["text"] = self.given["text"]
+        if self.from_tool:
+            size[FROM_TOOL] = [shown.name(one, self.type) for one in self.from_tool]
         return size
 
     def _outline(self) -> list[dict]:
@@ -83,8 +89,21 @@ class Creation:
         return corners if self.type != "PolyLine" and all(map(_is_point, corners)) else []
 
     def took(self, leaves: Mapping[str, Any]) -> bool:
+        return not self.differing(leaves)
+
+    def differing(self, leaves: Mapping[str, Any]) -> dict[str, Any]:
+        """What the element there now has where the step asked for something else."""
         asked = {name: _plain(self.given.get(name)) for name in (*SIZES, *NAMED)}
-        return all(same(value, leaves[name]) for name, value in asked.items() if value is not None and name in leaves)
+        wrong = {}
+        for name, value in asked.items():
+            real = name if name in leaves else OTHER_NAMES.get(name, name)
+            if value is None or same(value, leaves.get(real)):
+                continue
+            if real in leaves:
+                wrong[name] = leaves[real]
+            elif name in STRUCTURE_OF and STRUCTURE in leaves:
+                wrong[STRUCTURE] = leaves[STRUCTURE]
+        return wrong
 
 
 def _plain(value: Any) -> Any:

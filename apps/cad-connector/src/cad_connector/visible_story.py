@@ -1,6 +1,6 @@
 import logging
 from collections import Counter
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Collection, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -70,6 +70,9 @@ class StoryView:
         if (seen is None or not seen.shows(story)) and await self._open(wanted):
             self.now = wanted
 
+    def stay(self) -> None:
+        self.before = self.now
+
     async def give_back(self) -> None:
         """Unless the person went elsewhere meanwhile, or sees what changed on the floor plan they were looking at."""
         if self.before is None or self.now is None or self.now == self.before:
@@ -102,10 +105,14 @@ async def story_view(instance: Instance) -> AsyncIterator[StoryView]:
 
 async def show_changing_story(view: StoryView, plan: Plan) -> None:
     """A batch is one undo step, so it cannot be split: of several stories, the one with the most elements is shown."""
-    stories = Counter(await changing_stories(view.instance, plan))
+    stories = await changing_stories(view.instance, plan)
     if stories:
-        await view.show(stories.most_common(1)[0][0])
-    view.may_stay = len(stories) == 1
+        await view.show(most_common_story(stories))
+    view.may_stay = len(set(stories)) == 1
+
+
+def most_common_story(stories: Iterable[int]) -> int:
+    return Counter(stories).most_common(1)[0][0]
 
 
 async def changing_stories(instance: Instance, plan: Plan) -> list[int]:

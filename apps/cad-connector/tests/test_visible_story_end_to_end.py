@@ -4,7 +4,7 @@ import pytest
 
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.drawing import draw_ground_floor
-from change_requests import MOVE, change, moving, rehearsed, setting
+from change_requests import BRICK_WALL, MOVE, change, moving, rehearsed, setting
 from drawing_requests import measuring, placing, rewriting
 
 pytestmark = pytest.mark.e2e
@@ -27,7 +27,7 @@ def on_story(office, story: int, kind: str = "Wall") -> str:
 def wall(story: int | None = None, z: float | None = None) -> dict:
     ends = {"begCoordinate": {"x": 20, "y": 0}, "endCoordinate": {"x": 24, "y": 0}}
     placed = {"floorIndex": story, "zCoordinate": z}
-    return ends | {name: value for name, value in placed.items() if value is not None}
+    return BRICK_WALL | ends | {name: value for name, value in placed.items() if value is not None}
 
 
 def building(*walls: dict) -> dict:

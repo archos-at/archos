@@ -27,6 +27,7 @@ SYNC_PATH = "/api/cad/connector/sync"
 CALL_PATH = "/api/cad/connector/calls/{}/{}"
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 SETTLED = (404, 409)
+MOST_PAUSE_SECONDS = 10.0
 SHORT_SECONDS, FILE_SECONDS = 30.0, 600.0
 CALL_ID = re.compile(r"^[0-9A-Za-z_-]{1,100}$")
 
@@ -145,4 +146,4 @@ def _seconds_left(call: Call, date: str | None) -> float:
 
 
 def backoff_seconds(failures: int, share: float) -> float:
-    return min(60.0, 2.0 ** min(failures, 6)) * (0.5 + share / 2)
+    return min(MOST_PAUSE_SECONDS, 2.0 ** min(failures, 6)) * (0.5 + share / 2)

@@ -3,6 +3,7 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
+from cad_simulator.attributes import PLINTH, PROFILE_SIZE
 from cad_simulator.building import Element, apartment_building
 from cad_simulator.layouts import Layout, layout_book
 from cad_simulator.schema_check import TAPIR_VERSION
@@ -54,6 +55,16 @@ class Interruption:
     after_running: bool
 
 
+@dataclass(frozen=True)
+class WallTool:
+    """What the person last set for the Wall tool; a new wall takes whatever is not named from it."""
+
+    structure: str = "Profile"
+    attribute: int = PLINTH
+    thickness: float = PROFILE_SIZE[PLINTH][0]
+    height: float = 2.75
+
+
 @dataclass
 class Archicad:
     version: int = LAST_VERSION
@@ -64,11 +75,13 @@ class Archicad:
     selection: tuple[str, ...] = ()
     highlight: Highlight = field(default_factory=Highlight)
     window: str = "3DModel"
+    wall_tool: WallTool = field(default_factory=WallTool)
     active_story: int = 0
     keeps_its_window: bool = False
     question_open: bool = False
     questions_asked: int = 0
     undo_steps: list[UndoStep] = field(default_factory=list)
+    zone_updates: list[tuple[str, ...]] = field(default_factory=list)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     zoomed_to: tuple[str, ...] = ()
     checks_schemas: bool = True

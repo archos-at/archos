@@ -270,7 +270,7 @@ class NotConfirmed(ChangeRow):
 
 
 class Applied(SaysWhatItKnows):
-    silent = frozenset({"outdated_zones"})
+    silent = frozenset({"outdated_zones", "updated_zones"})
 
     changes: list[ChangeRow]
     verified: int
@@ -281,3 +281,4 @@ class Applied(SaysWhatItKnows):
     confirmed_elements: int = 0
     not_confirmed: list[NotConfirmed] = []
     outdated_zones: list[dict[str, Any]] | None = None
+    updated_zones: list[dict[str, Any]] | None = None

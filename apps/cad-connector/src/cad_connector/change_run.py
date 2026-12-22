@@ -13,6 +13,7 @@ from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones, still_as_before, unless_it_fails
 from cad_connector.visible_story import StoryView, show_changing_story, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, ChangeInput
+from cad_connector.zone_updates import bring_up_to_date
 
 EXECUTE = "app_execute_commands"
 SPARE_SECONDS = 2.0
@@ -155,6 +156,8 @@ async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) ->
     instance.changed()
     measured = await measure(instance, plan, rehearsal.rows, results, baseline)
     outdated = await unless_it_fails("the zones left behind", still_as_before(instance, zones)) if zones else zones
+    left = await bring_up_to_date(view, outdated, remaining) if outdated else outdated
+    updated = None if outdated is None else {guid: one for guid, one in outdated.items() if guid not in left}
     return Applied(
         changes=measured.rows,
         verified=measured.verified,
@@ -164,7 +167,8 @@ async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) ->
         elements=len(elements_in(rehearsal.rows)),
         confirmed_elements=measured.confirmed_elements,
         not_confirmed=measured.not_confirmed,
-        outdated_zones=None if outdated is None else named_zones(outdated),
+        outdated_zones=None if left is None else named_zones(left),
+        updated_zones=None if updated is None else named_zones(updated),
     ).model_dump(by_alias=True)
 
 

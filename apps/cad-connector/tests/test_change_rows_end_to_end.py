@@ -9,7 +9,7 @@ from cad_simulator.attributes import (
     attribute_guid,
 )
 from cad_simulator.building import FIRST_DOOR
-from change_requests import FIRE, NOWHERE, change, moving, setting
+from change_requests import BRICK_WALL, FIRE, NOWHERE, change, moving, setting
 
 pytestmark = pytest.mark.e2e
 LAYER, COMPOSITE, CATEGORY = "ModelView_LayerName", "Construction_CompositeName", "Zone_ZoneCategoryName"
@@ -117,6 +117,7 @@ def test_a_new_window_names_its_wall_its_story_and_its_size(open_office):
         open_office, change(steps=(in_wall(wall.guid, 1.5, width=0.9, height=1.2, sillHeight=0.9, id="F-201"),))
     )
     size = {"hostWall": wall.element_id, "width": 0.9, "height": 1.2, "sillHeight": 0.9}
+    size["fromToolSettings"] = ["libraryPartName", "ModelView_LayerName"]
     assert fields(preview) == [("create", None, None, size)]
     assert [(one["type"], one["elementId"], one["story"]) for one in preview["changes"]] == [("Window", "F-201", 2)]
     assert (found["verified"], found["unverified"], found["alsoChanged"]) == (1, 0, [])
@@ -130,14 +131,20 @@ def test_a_door_goes_into_a_wall_an_earlier_step_makes(open_office):
         door = {"ownerWallId": created, "centerOffset": at, "width": 0.9}
         return change(
             steps=(
-                step("elements_create_walls", "wallsData", line),
+                step("elements_create_walls", "wallsData", BRICK_WALL | line),
                 step("elements_create_doors", "doorsData", door),
             )
         )
 
     preview, found = applied(open_office, wanted(1.5))
     assert [(one["type"], one["story"]) for one in preview["changes"]] == [("Wall", 1), ("Door", 1)]
-    assert preview["changes"][0]["after"] == {"length": 3.0}
+    assert preview["changes"][0]["after"] == {
+        "length": 3.0,
+        "height": 2.75,
+        "thickness": 0.12,
+        "buildingMaterial": "Hochlochziegel",
+        "fromToolSettings": ["ModelView_LayerName"],
+    }
     assert (found["verified"], found["unverified"], found["alsoChanged"]) == (2, 0, [])
     assert "3.00 m long" in open_office.workspace.error("rehearse", wanted(2.9))["message"]
 
@@ -146,7 +153,9 @@ def test_a_hatch_is_called_a_hatch_and_has_its_story(open_office):
     corners = [{"x": 0, "y": 0}, {"x": 2, "y": 0}, {"x": 2, "y": 2}, {"x": 0, "y": 2}]
     hatch = step("elements_create_hatches", "hatchesData", {"coordinates": corners, "floorInd": 2})
     preview, found = applied(open_office, change(steps=(hatch,)))
-    assert [(one["type"], one["story"], one["after"]) for one in preview["changes"]] == [("Hatch", 2, {"area": 4.0})]
+    assert [(one["type"], one["story"], one["after"]) for one in preview["changes"]] == [
+        ("Hatch", 2, {"area": 4.0, "fromToolSettings": ["ModelView_LayerName"]})
+    ]
     assert found["verified"] == 1
 
 

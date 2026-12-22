@@ -3228,6 +3228,31 @@
     ]
    }
   },
+  "UpdateZones": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "keepStampPosition": {
+      "type": "boolean"
+     },
+     "undoTopTrim": {
+      "type": "boolean"
+     },
+     "undoBottomTrim": {
+      "type": "boolean"
+     },
+     "zones": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "ZoomToElements": {
    "since": 25,
    "input": {

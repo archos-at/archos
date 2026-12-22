@@ -138,15 +138,6 @@ def test_a_new_composite_tells_how_far_each_face_moves_and_measures_it(open_offi
     assert (found["changes"][0]["section"], found["alsoChanged"]) == (sections, [])
 
 
-def test_a_zone_is_out_of_date_once_the_face_it_borders_has_moved(open_office):
-    room, wall = room_at(open_office, 0.38, story=1), outer_walls(open_office, 1)[0]
-    preview = open_office.workspace.result("rehearse", rebuilt(wall))
-    assert [one["guid"] for one in preview["outdatedZones"]] == [room.guid]
-    found = open_office.workspace.result("apply", {**rebuilt(wall), "basis": preview["basis"]})
-    names = {"elementId": room.element_id, "story": 1, "name": "Wohnküche", "number": room.details["numberStr"]}
-    assert found["outdatedZones"] == [{"guid": room.guid, **names}]
-
-
 def test_a_zone_away_from_the_moving_face_is_not_out_of_date(open_office):
     room_at(open_office, 0.6, story=2)
     wall = outer_walls(open_office, 2)[0]

@@ -1,6 +1,6 @@
 import time
 
-from cad_simulator import drawing, layout_book, reading, viewing
+from cad_simulator import drawing, layout_book, reading, viewing, zones
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
@@ -49,6 +49,7 @@ TAPIR: dict[str, Handler] = {
     "ReleaseElementState": viewing.release_state,
     "RenameNavigatorItem": layout_book.rename_item,
     "SaveCurrentWindowAsImage": viewing.save_window,
+    "UpdateZones": zones.update_zones,
     "ZoomToElements": viewing.zoom,
 }
 OFFICIAL: dict[str, Handler] = {
