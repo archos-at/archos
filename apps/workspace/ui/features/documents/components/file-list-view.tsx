@@ -11,7 +11,7 @@ import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revis
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
 import { AssignmentFaces } from './assignment-faces'
-import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
 export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
@@ -292,6 +292,7 @@ const FileListRowItem = memo(function FileListRowItem({
   const older = isOlderRevisionEntry(file)
   const indexCode = indexCodeOf(file)
   const narrowFacts = [
+    place?.of(file.folderId),
     indexCode && t('list.indexNamed', { index: indexCode }),
     older ? t('revisionBadge.older') : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
@@ -345,7 +346,7 @@ const FileListRowItem = memo(function FileListRowItem({
             {/* Wraps rather than cut the name: a chip that does not fit beside it takes the next line (a phone's
                 „E…_Index-C.pdf“ beside „4 offen · 2 für Sie“ was the name cut to its last letters). */}
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[13px] leading-5" /* 13px, a 20px line a chip fits */>
-              <FileName text={listedFileName(file)} className={cn('flex-1 @4xl/filelist:flex-[2]', older ? 'text-muted-foreground font-normal' : 'text-foreground font-medium')} /* the line's width, then the chips: as wide as its own text it measured itself to nothing */ />
+              <FileName text={listedFileName(file)} className={cn(FILE_LIST_NAME, older ? 'text-muted-foreground font-normal' : 'text-foreground font-medium')} /* room to tell two plans apart first, or the chips take the next line */ />
               {/* A Verlauf's mails beside its name at desk width; a narrow list says them on its second line. */}
               {file.mailThread ? <MailThreadFileFacts file={file} className="hidden shrink-0 font-normal @xl/filelist:inline" /> : <RevisionCount file={file} />}
               <BaseKnowledgeChip file={file} className="self-center" />
@@ -356,7 +357,7 @@ const FileListRowItem = memo(function FileListRowItem({
               <OpenMarksChip file={file} name={listedFileName(file)} className="self-center" />
               {/* Where the agent would file it: the same chip as on the card,
                   right after the name, so the row keeps its one height. */}
-              <FilingSuggestionSlot documentId={file.id} className="max-w-[45%] shrink-0 self-center" />
+              <FilingSuggestionSlot documentId={file.id} className="my-0 max-w-[45%] shrink-0 self-center @4xl/filelist:-my-1" />
               {/* The summary on the name's line, in what is left of it (Gmail's snippet): one 40px row, not two lines.
                   A narrow list (a phone) has nothing left of it, so there it is the second line. */}
               {!semantic && file.summary && <span className="text-meta text-muted-foreground hidden min-w-0 truncate font-normal @4xl/filelist:block @4xl/filelist:flex-1 @4xl/filelist:basis-0" title={file.summary}>{file.summary}</span>}

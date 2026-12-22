@@ -118,7 +118,7 @@ export function FolderRow({
             {/* Below the size column, what it holds and when it changed are its second line, as a file row's (finding 15). */}
             <span className="min-w-0 shrink">
               <FolderName text={folder.name} className="text-foreground font-medium" />
-              <span className={FILE_LIST_META_LINE}>{[count, changedAt ? formatRelativeTime(changedAt, locale) : null].filter(Boolean).join(CLAUSE_JOIN)}</span>
+              <span className={FILE_LIST_META_LINE}>{[where, count, changedAt ? formatRelativeTime(changedAt, locale) : null].filter(Boolean).join(CLAUSE_JOIN)}</span>
             </span>
             {folder.description && (
               <span className="text-muted-foreground hidden min-w-0 truncate text-xs sm:inline" title={folder.description} data-testid={`folder-description-${folder.id}`}>

@@ -20,7 +20,7 @@ import {
   type DocumentCopyRunView,
 } from '@/lib/projects/document-copy-runs/types'
 import type { FileItem, FolderItem } from '../file-types'
-import { undoAction } from '../lib/last-undo'
+import { undoToast } from '../lib/last-undo'
 import { copyPlaceHref, type CopyPlace } from '../lib/copy-shelf'
 import { documentPathIn } from '../lib/folder-path-label'
 import { moveConflictRow } from '../lib/name-conflict'
@@ -172,7 +172,7 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
         const run = await answerConflicts(await followCopyRun(started), place ? folderName : undefined)
         const count = run.copied.length
         const withFolders = run.copied.some((item) => item.kind === 'folder')
-        const undoing = removableCopies(run) > 0 ? { action: undoAction(t('copyRun.undo'), () => undo(run)) } : {}
+        const undoing = removableCopies(run) > 0 ? { ...undoToast(t('copyRun.undo'), () => undo(run)) } : {}
         if (count === 0) toast.dismiss(toastId)
         else if (place) {
           const href = copyPlaceHref(place.target, folderId)

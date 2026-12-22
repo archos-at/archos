@@ -61,6 +61,7 @@ export function useFileWorkspaceListing({
     url: shelfSummaryUrl(shelf.endpoints, {
       agentAuthoredOnly: filters.agentAuthoredOnly,
       includeArchived: filters.includeArchived,
+      includeOlder: filters.showOlderRevisions,
     }),
   })
 

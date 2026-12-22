@@ -1,7 +1,7 @@
 'use client'
 
 import { shelfRefusalOf } from '../../lib/move-refusal'
-import { undoAction } from '../../lib/last-undo'
+import { undoToast } from '../../lib/last-undo'
 import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
@@ -151,7 +151,7 @@ export function useDocumentActions({
         }
         const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: stored })
         if (before === stored) toast.success(said)
-        else toast.success(said, { action: undoAction(tFiles('folders.moveUndo'), undo) })
+        else toast.success(said, { ...undoToast(tFiles('folders.moveUndo'), undo) })
         return 'renamed'
       } catch {
         toast.error(t('rename.error'))
@@ -184,7 +184,7 @@ export function useDocumentActions({
       }
       if (restorableUntil) {
         toast.success(tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) }), {
-          action: undoAction(tFiles('folders.moveUndo'), restore),
+          ...undoToast(tFiles('folders.moveUndo'), restore),
         })
       } else toast.success(t('delete.success', { name }))
       onDeleted?.(document.id)
@@ -328,7 +328,7 @@ export function useDocumentActions({
           toast.success(tFiles('folders.movedBackHere', { name: movedAs }))
         }
         toast.success(t('actions.moved', { name: movedAs, folder: folderName }), {
-          action: undoAction(tFiles('folders.moveUndo'), moveBack),
+          ...undoToast(tFiles('folders.moveUndo'), moveBack),
         })
         return true
       } catch {

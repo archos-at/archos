@@ -1,8 +1,7 @@
 'use client'
 
+import { afterUnheld, UNDO_MS } from '@/components/ui/undo-toast'
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-export const ARCHIVE_UNDO_MS = 5000
 
 export interface UndoableArchive {
   pendingIds: ReadonlySet<string>
@@ -12,10 +11,10 @@ export interface UndoableArchive {
 
 export function useUndoableArchive(
   archive: (itemId: string) => Promise<void>,
-  delayMs: number = ARCHIVE_UNDO_MS,
+  delayMs: number = UNDO_MS,
 ): UndoableArchive {
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set())
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const timers = useRef(new Map<string, () => void>())
   const archiveRef = useRef(archive)
   useEffect(() => {
     archiveRef.current = archive
@@ -32,9 +31,9 @@ export function useUndoableArchive(
 
   const commit = useCallback(
     (itemId: string): void => {
-      const timer = timers.current.get(itemId)
-      if (timer === undefined) return
-      clearTimeout(timer)
+      const cancel = timers.current.get(itemId)
+      if (cancel === undefined) return
+      cancel()
       timers.current.delete(itemId)
       void archiveRef.current(itemId).finally(() => forget(itemId))
     },
@@ -47,7 +46,7 @@ export function useUndoableArchive(
       setPendingIds((current) => new Set(current).add(itemId))
       timers.current.set(
         itemId,
-        setTimeout(() => commit(itemId), delayMs),
+        afterUnheld(() => commit(itemId), delayMs),
       )
     },
     [commit, delayMs],
@@ -55,9 +54,9 @@ export function useUndoableArchive(
 
   const undo = useCallback(
     (itemId: string): void => {
-      const timer = timers.current.get(itemId)
-      if (timer === undefined) return
-      clearTimeout(timer)
+      const cancel = timers.current.get(itemId)
+      if (cancel === undefined) return
+      cancel()
       timers.current.delete(itemId)
       forget(itemId)
     },

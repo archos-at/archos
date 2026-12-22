@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { isUuid } from '@/lib/ids'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -31,6 +31,34 @@ export async function findShelfDocumentListRow(
   return row ?? null
 }
 
+export async function listShelfCollections(shelf: DocumentShelf, organizationId: string, filters: ShelfReadFilters): Promise<string[]> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().selectDistinct({ collectionName: documents.collectionName }).from(documents).where(listingWhere(shelf, organizationId, filters)),
+  )
+  return rows.map((row) => row.collectionName)
+}
+
+export type DocumentPlacement = Pick<DocumentListRow, 'id' | 'filename' | 'collectionName' | 'folderId'>
+
+export async function listDocumentPlacements(
+  shelf: DocumentShelf,
+  organizationId: string,
+  references: readonly string[],
+  filters: ShelfReadFilters,
+): Promise<DocumentPlacement[]> {
+  const ids = references.filter(isUuid)
+  const names = references.filter((reference) => !isUuid(reference)).flatMap(documentNameVariants)
+  if (ids.length + names.length === 0) return []
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: documents.id, filename: documents.filename, collectionName: documents.collectionName, folderId: documents.folderId })
+      .from(documents)
+      .where(and(listingWhere(shelf, organizationId, filters), or(inArray(documents.id, ids), inArray(documents.filename, names)))),
+  )
+}
+
+const leavingOut = (ids: readonly string[]): SQL | undefined => (ids.length > 0 ? notInArray(documents.id, [...ids]) : undefined)
+
 function familyCount(family: Exclude<DocumentReadFamily, 'reading'>): SQL<number> {
   return sql<number>`count(*) FILTER (WHERE ${inArray(sql`lower(${documents.status})`, declaredStatusesIn(family))})`
 }
@@ -41,6 +69,7 @@ export async function summarizeShelfFolders(
   shelf: DocumentShelf,
   organizationId: string,
   filters: ShelfReadFilters,
+  leftOut: readonly string[] = [],
 ): Promise<ShelfFolderTally[]> {
   const db = getDb()
   const rows = await withTenant({ organizationId }, () =>
@@ -55,7 +84,7 @@ export async function summarizeShelfFolders(
         latest: sql<string | null>`to_char(max(${documents.createdAt}) AT TIME ZONE 'UTC', ${ISO_MILLISECOND_FORMAT})`,
       })
       .from(documents)
-      .where(listingWhere(shelf, organizationId, filters))
+      .where(and(listingWhere(shelf, organizationId, filters), leavingOut(leftOut)))
       .groupBy(documents.folderId)
       .limit(SHELF_SUMMARY_FOLDER_LIMIT),
   )
@@ -82,6 +111,7 @@ export async function listShelfFailedDocuments(
   shelf: DocumentShelf,
   organizationId: string,
   filters: ShelfReadFilters,
+  leftOut: readonly string[] = [],
 ): Promise<Pick<ShelfSummary, 'failed' | 'failedTruncated'>> {
   const db = getDb()
   const rows = await withTenant({ organizationId }, () =>
@@ -91,6 +121,7 @@ export async function listShelfFailedDocuments(
       .where(
         and(
           listingWhere(shelf, organizationId, filters),
+          leavingOut(leftOut),
           inArray(sql`lower(${documents.status})`, declaredStatusesIn('failed')),
           retryAllowedSql(),
         ),

@@ -1,5 +1,6 @@
 'use client'
 
+import { UNDO_MS } from '@/components/ui/undo-toast'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
@@ -14,7 +15,6 @@ import {
 } from '@/lib/search/saved-search-client'
 import { captureSavedSearchCreated } from '../lib/search-telemetry'
 
-export const SAVED_SEARCH_UNDO_MS = 6000
 
 export interface SavedSearches {
   items: SavedSearchView[] | null
@@ -33,7 +33,7 @@ export interface SavedSearchesOptions {
   undoMs?: number
 }
 
-export function useSavedSearches({ onRemoveFailed, undoMs = SAVED_SEARCH_UNDO_MS }: SavedSearchesOptions = {}): SavedSearches {
+export function useSavedSearches({ onRemoveFailed, undoMs = UNDO_MS }: SavedSearchesOptions = {}): SavedSearches {
   const [items, setItems] = useState<SavedSearchView[] | null>(null)
   const [failed, setFailed] = useState(false)
   const failedRef = useRef(onRemoveFailed)

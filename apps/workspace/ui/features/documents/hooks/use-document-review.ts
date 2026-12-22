@@ -26,7 +26,7 @@ import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
 import { inboxClient, type InboxClient } from '@/lib/inbox/client'
-import { ARCHIVE_UNDO_MS, useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
+import { useUndoableArchive } from '@/features/collaboration/hooks/use-undoable-archive'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
 import { askFrameOn, regionOf } from '@/features/chat/ask-frame'
 import { reviewCounts } from '../lib/review-counts'
@@ -53,7 +53,6 @@ export { HINT_READ_ONE_BY_ONE } from './use-annotation-list'
 export { MARK_NEWS_SETTLE_MS, UNREAD_READ_DELAY_MS } from './use-unread-review-marks'
 export { readMarkNews } from '../lib/mark-news'
 
-export const DECISION_UNDO_MS = ARCHIVE_UNDO_MS
 
 export const CARRY_AT_ONCE = 4
 const NO_MARKS: readonly AnnotationView[] = []
@@ -250,7 +249,7 @@ export function useDocumentReview(
     },
     [holdOn, guard, replace, write, letGo]
   )
-  const { request: holdBack, undo: releaseHold } = useUndoableArchive(sendHeld, DECISION_UNDO_MS)
+  const { request: holdBack, undo: releaseHold } = useUndoableArchive(sendHeld)
 
   const decide = useCallback(
     (annotation: Pick<AnnotationView, 'id' | 'status'>, status: HeldDecision['status'], onFailed?: () => void) => {

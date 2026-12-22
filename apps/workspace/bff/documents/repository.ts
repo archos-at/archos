@@ -5,7 +5,7 @@ export type { DocumentListRow, ListProjectDocumentsOptions, DocumentListPage } f
 export type { CompleteLevelPage } from './repository/levels'
 export { afterDocumentLevelCursor, nameContains, nameWordsOf, readFamilyWhere, readDocumentLevelPage, listDocumentLevelPage, listLevelNameWords } from './repository/levels'
 export type { ShelfReadFilters, DocumentLevelPage } from './repository/levels'
-export { findShelfDocumentListRow, summarizeShelfFolders, listShelfFailedDocuments, filenameLookupWhere, findDocumentsByFilenames, findProjectDocumentsByFilenames, findDocumentsByIds, findProjectDocumentsByIds } from './repository/shelf-reads'
+export { findShelfDocumentListRow, listDocumentPlacements, listShelfCollections, type DocumentPlacement, summarizeShelfFolders, listShelfFailedDocuments, filenameLookupWhere, findDocumentsByFilenames, findProjectDocumentsByFilenames, findDocumentsByIds, findProjectDocumentsByIds } from './repository/shelf-reads'
 export { findRevisionCounterparts, documentNameMatchColumns, probeDocumentNames, findDocumentsByNames, findProjectDocumentsByNames } from './repository/name-lookup'
 export type { RevisionCounterpartRow, DocumentNameMatchRow } from './repository/name-lookup'
 export { findDocumentTenancy, updateDocumentVisibilityInOrg, listDocumentIdsForProject, listUnreadableProjectDocuments, documentIdsExisting, findDocumentInOrg } from './repository/lookup'
