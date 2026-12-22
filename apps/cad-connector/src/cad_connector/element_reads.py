@@ -190,6 +190,16 @@ async def read_rows(instance: Instance, guids: Sequence[str]) -> tuple[ElementRo
     return page.rows
 
 
+async def elements_of(instance: Instance, types: Sequence[str]) -> tuple[ElementRow, ...]:
+    asked = {"databases": FLOOR_PLAN, "filter": {"types": list(types)}, "limit": TABLE_ROWS}
+    rows: list[ElementRow] = []
+    while True:
+        page = await _table(instance, {**asked, "offset": len(rows)})
+        rows.extend(page.rows)
+        if not page.rows or len(rows) >= page.total:
+            return tuple(rows)
+
+
 async def with_values(
     instance: Instance, rows: Sequence[ElementRow], columns: Sequence[Property]
 ) -> tuple[ElementRow, ...]:

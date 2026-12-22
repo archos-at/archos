@@ -36,8 +36,9 @@ Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 
 
 class CallFailed(Exception):
-    def __init__(self, code: ErrorCode, message: str, changed: Changed = "none") -> None:
+    def __init__(self, code: ErrorCode, message: str, changed: Changed = "none", refusal: int | None = None) -> None:
         super().__init__(message)
+        self.refusal = refusal
         self.code = code
         self.message = message
         self.changed = changed

@@ -229,3 +229,24 @@ describe('a nested source list print', () => {
     expect(text).toContain('WBTV 2023, LGBl. 14/2024 (WBTV)')
   })
 })
+
+describe('a filed or checked model', () => {
+  const coverage = [
+    { type: 'Slab', inModel: 93, inFile: 93 },
+    { type: 'Wall', inModel: 255, inFile: 5 },
+  ]
+  const checked = (counted: unknown) =>
+    printed('cad-check', { status: 'checked', check: { cadProjectName: 'Haus', checkedAt: '2026-12-22', report: { elementCount: 98, rules: [], coverage: counted } } })
+
+  it('says that a filed model is not all of it', () => {
+    const text = printed('cad-publish', { status: 'filed', document: { documentId: 'doc_1', filename: 'Haus.ifc', complete: false, coverage } })
+    expect(text).toContain('document.complete: false')
+    expect(text).toContain('Wall | 255 | 5')
+  })
+
+  it('names what a check did not see, and never passes an uncounted model off as complete', () => {
+    expect(checked(coverage)).toContain('INCOMPLETE, tell the person: Wall 5 of 255')
+    expect(checked(null)).toContain('not counted')
+    expect(checked([coverage[0]])).not.toContain('INCOMPLETE')
+  })
+})

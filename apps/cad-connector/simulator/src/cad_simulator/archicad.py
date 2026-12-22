@@ -65,6 +65,7 @@ class Archicad:
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     zoomed_to: tuple[str, ...] = ()
     checks_schemas: bool = True
+    demo_mode: bool = False
     running: bool = True
     interruption: Interruption | None = None
     commands_run: deque[str] = field(default_factory=lambda: deque(maxlen=5000))

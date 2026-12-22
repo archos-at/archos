@@ -238,7 +238,12 @@ export interface CadCheckRule {
   unknowns: CadFinding[]
 }
 
+export const cadCoverage = z.array(z.object({ type: text(80), inModel: z.number().int().nonnegative(), inFile: z.number().int().nonnegative() })).max(60)
+/** How many of the model's building elements the exported file holds; null when the connector did not count them. */
+export type CadCoverage = z.infer<typeof cadCoverage>[number]
+
 export interface CadCheckReport {
+  coverage: CadCoverage[] | null
   buildingClass: number | null
   mainUse: string | null
   elementCount: number
@@ -281,6 +286,8 @@ export const cadCheckInputSchema = z.strictObject({
 export interface CadFiledView {
   documentId: string
   filename: string
+  complete: boolean | null
+  coverage: CadCoverage[] | null
 }
 
 export interface CadModelView {

@@ -152,6 +152,7 @@ export const check = (over: Partial<CadCheckView> = {}): CadCheckView => ({
   report: {
     buildingClass: 4,
     mainUse: 'Wohnen',
+    coverage: [{ type: 'Wall', inModel: 255, inFile: 255 }, { type: 'Door', inModel: 83, inFile: 83 }],
     elementCount: 1284,
     truncated: false,
     rulesNotApplicable: 7,

@@ -301,8 +301,9 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const { call } = await machine.sync({ waitSeconds: 10 })
     expect(call).toMatchObject({ kind: 'publish', input: { fileName: 'Haus.ifc' } })
     expect(await calls.attachFile(await connector.requireDevice(machine.request), call?.id ?? '', { fileId: randomUUID(), fileBytes: 10 })).toBe(true)
-    await machine.answer(call?.id ?? '', completed({ bytes: 10, sha256: BASIS }))
-    expect(await filing).toEqual({ status: 'filed', document: { documentId: 'doc_1', filename: 'Haus.ifc' } })
+    await machine.answer(call?.id ?? '', completed({ bytes: 10, sha256: BASIS, coverage: [{ type: 'Wall', inModel: 255, inFile: 5 }] }))
+    const document = { documentId: 'doc_1', filename: 'Haus.ifc', complete: false, coverage: [{ type: 'Wall', inModel: 255, inFile: 5 }] }
+    expect(await filing).toEqual({ status: 'filed', document })
     expect(await exports.getWork(ANNA, projectId, call?.id ?? '')).toMatchObject({ status: 'filed' })
     await expect(exports.getWork(BEN, projectId, call?.id ?? '')).rejects.toMatchObject({ status: 404 })
   })

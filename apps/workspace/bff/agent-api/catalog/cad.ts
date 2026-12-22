@@ -88,7 +88,8 @@ export const cadOperations = [
     summary: 'File the open Archicad model as IFC in the project',
     description:
       'Exports the open model as IFC and files it in the project, as the next revision of the file with its name. Needs ' +
-      'project:documents:write. A large model answers `running` with a `callId` for cad-read `view: work`.',
+      'project:documents:write. `complete: false` means building elements are missing from the file: say which and how many, from ' +
+      '`coverage`; null means nobody counted. A large model answers `running` with a `callId` for cad-read `view: work`.',
     method: 'POST',
     path: '/api/projects/[id]/cad/publish',
     params,

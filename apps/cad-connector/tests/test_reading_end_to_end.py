@@ -5,7 +5,8 @@ import io
 import pytest
 from PIL import Image
 
-from cad_connector.wire import RESULT_BYTES
+from cad_connector.model_publish import covered, general_translator
+from cad_connector.wire import RESULT_BYTES, ElementRow
 from cad_simulator.building import FIRST_DOOR, PROPERTY
 
 pytestmark = pytest.mark.e2e
@@ -157,8 +158,48 @@ def test_publishing_sends_the_ifc_and_keeps_no_file(shared_office):
     assert call.done.wait(60)
     assert call.file.startswith(b"ISO-10303-21;")
     assert call.file_type == "application/x-step"
-    assert call.outcome["result"] == {"bytes": len(call.file), "sha256": hashlib.sha256(call.file).hexdigest()}
+    result = call.outcome["result"]
+    assert (result["bytes"], result["sha256"]) == (len(call.file), hashlib.sha256(call.file).hexdigest())
     assert list(shared_office.connector.folder.rglob("*.ifc")) == []
+
+
+def test_publishing_files_the_entire_model_whatever_the_person_has_selected(shared_office):
+    asked = {"fileName": "Wohnhaus Lindengasse.ifc", "translator": None}
+    whole = shared_office.workspace.place("publish", asked)
+    assert whole.done.wait(60)
+    shared_office.archicad.person_selects(FIRST_DOOR)
+    try:
+        call = shared_office.workspace.place("publish", asked)
+        assert call.done.wait(60)
+        assert call.file.count(b"=IFCDOOR(") == whole.file.count(b"=IFCDOOR(") > 1
+        there = len(doors(shared_office))
+        assert {"type": "Door", "inModel": there, "inFile": there} in call.outcome["result"]["coverage"]
+    finally:
+        shared_office.archicad.person_selects()
+
+
+def test_in_demo_mode_nothing_is_filed_instead_of_a_part(shared_office):
+    shared_office.archicad.demo_mode = True
+    try:
+        error = shared_office.workspace.error("publish", {"fileName": "x.ifc", "translator": None})
+    finally:
+        shared_office.archicad.demo_mode = False
+    assert (error["code"], error["changed"]) == ("archicad", "none")
+    assert "demo mode" in error["message"]
+
+
+def test_what_the_file_leaves_out_is_counted():
+    guids = ["68D179FF-F31D-4390-B282-42B43895CA41", "17B59B33-632C-4253-ACAB-2F3D64E797EB", NOWHERE]
+    building = [ElementRow(guid=one, type="Wall", element_id=None, story=0) for one in guids]
+    ifc = b"#1=IFCWALL('1eqNd$ynr3aBA2GhGubSf1',#2,'W1');#2=IFCWALL('0',#2,'17b59b33-632c-4253-acab-2f3d64e797eb');"
+    assert covered(ifc, building) == [{"type": "Wall", "inModel": 3, "inFile": 2}]
+
+
+def test_the_general_translator_is_taken_whatever_the_office_added():
+    names = ["STRAKON", "Allgemeiner Übersetzer IFC4-reduziert", "IFC4 Reference View", "Allgemeiner Übersetzer IFC2x3"]
+    assert general_translator([*names, "Allgemeiner Übersetzer IFC4"]) == "Allgemeiner Übersetzer IFC4"
+    assert general_translator(["Solibri", "General Translator IFC2x3"]) == "General Translator IFC2x3"
+    assert general_translator(["Büro"]) == "Büro"
 
 
 @pytest.mark.parametrize(

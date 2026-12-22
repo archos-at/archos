@@ -1,8 +1,10 @@
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from uuid import uuid4
 
-from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError, Highlight
+from cad_simulator.archicad import BAD_PARAMETERS, FLOOR_PLAN, MODEL_3D, Archicad, CommandError, Highlight
+from cad_simulator.building import Element
 from cad_simulator.ifc_export import building_ifc
 from cad_simulator.picture import facade_base64, facade_png
 from cad_simulator.reading import element_ids, given_guids
@@ -11,9 +13,11 @@ WINDOW_SIZE = (1600, 1000)
 TRANSLATORS = ("Allgemeiner Austausch", "Reference View IFC4")
 SUCCESS = {"success": True}
 
+REFUSED_COMMAND = -2130312312
 
-def _failure(message: str) -> dict:
-    return {"success": False, **CommandError(message).as_item()}
+
+def _failure(message: str, code: int = BAD_PARAMETERS) -> dict:
+    return {"success": False, **CommandError(message, code).as_item()}
 
 
 def selected_elements(archicad: Archicad, given: dict) -> dict:
@@ -89,9 +93,23 @@ def ifc_file(archicad: Archicad, given: dict) -> dict:
         return _failure("The simulator only saves IFC files.")
     if given.get("translatorName", TRANSLATORS[0]) not in TRANSLATORS:
         return _failure("There is no IFC export translator with this name.")
+    if "elementsToExport" in given and "translatorName" not in given:
+        return _failure("elementsToExport is only valid together with translatorName")
+    if archicad.demo_mode and "translatorName" in given:
+        return _failure("Failed to save the project as IFC", REFUSED_COMMAND)
+    whole = given.get("elementsToExport") == "EntireProject" or not archicad.selection
+    chosen = archicad.elements if whole else _with_hosts(archicad, archicad.selection)
     path = Path(given["ifcFilePath"])
-    path.write_text(building_ifc(re.split(r"[\\/]", given["ifcFilePath"])[-1], archicad.elements), encoding="ascii")
+    path.write_text(building_ifc(re.split(r"[\\/]", given["ifcFilePath"])[-1], chosen), encoding="ascii")
     return SUCCESS
+
+
+def _with_hosts(archicad: Archicad, guids: Iterable[str]) -> dict[str, Element]:
+    chosen = [archicad.elements[guid] for guid in guids]
+    hosts = [
+        archicad.elements[one.details["ownerElementId"]["guid"]] for one in chosen if "ownerElementId" in one.details
+    ]
+    return {one.guid: one for one in (*hosts, *chosen)}
 
 
 def capture_state(archicad: Archicad, given: dict) -> dict:
