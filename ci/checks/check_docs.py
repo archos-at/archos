@@ -42,6 +42,7 @@ GENERATED = ("node_modules/", ".claude/", ".agents/", "apm_modules/", ".venv/")
 NOT_OURS = ("releasenotes/", "apps/website/src/content/")
 RUNTIME_TEXT = re.compile(r"(^|/)(prompts|door|fixtures|test-support)/|/document-design/|/tools/documents/")
 
+RETIRED = re.compile(r"\b(\d{4})\b(?: → (\d{4}))?")
 NAMES_PAGES_FREELY = (
     ":!releasenotes",
     ":!apps/workspace/migrations",
@@ -151,14 +152,14 @@ def check_tasks(path: str, text: str, tasks: set[str]) -> list[str]:
     ]
 
 
-def decision_numbers(text: str) -> tuple[set[str], list[str]]:
+def decision_numbers(text: str) -> tuple[set[str], dict[str, str], list[str]]:
     table, _, retired = text.partition("## No longer in force")
     rows = ROW.findall(table)
     errors = [f"{DECISIONS}: {n} is out of order or doubled." for before, n in zip(rows, rows[1:]) if n <= before]
-    return {*rows, *re.findall(r"\b(\d{4})\b", retired)}, errors
+    return set(rows), dict(RETIRED.findall(retired)), errors
 
 
-def check_cited_decisions(known: set[str]) -> list[str]:
+def check_cited_decisions(known: set[str], retired: dict[str, str]) -> list[str]:
     cited = subprocess.run(
         [
             "git",
@@ -175,12 +176,17 @@ def check_cited_decisions(known: set[str]) -> list[str]:
         text=True,
         check=False,
     ).stdout
-    missing: dict[str, str] = {}
+    first: dict[str, str] = {}
     for line in cited.splitlines():
         file, _, number = line.rpartition(":ADR-")
-        if number not in known:
-            missing.setdefault(number, file)
-    return [f"{file}: ADR-{number} has no row in {DECISIONS}." for number, file in sorted(missing.items())]
+        if number not in known and file != DECISIONS:
+            first.setdefault(number, file)
+    return [
+        f"{file}: ADR-{number} is no longer in force; cite ADR-{retired[number]}."
+        if retired.get(number)
+        else f"{file}: ADR-{number} has no row in force in {DECISIONS}."
+        for number, file in sorted(first.items())
+    ]
 
 
 def check_named_pages(files: set[str]) -> list[str]:
@@ -209,8 +215,8 @@ def main() -> int:
     paths = with_directories(files)
     known = tails(paths)
     tasks = task_names()
-    numbers, errors = decision_numbers(Path(DECISIONS).read_text(encoding="utf-8"))
-    errors += check_page_belongs(files) + check_cited_decisions(numbers) + check_named_pages(files)
+    numbers, retired, errors = decision_numbers(Path(DECISIONS).read_text(encoding="utf-8"))
+    errors += check_page_belongs(files) + check_cited_decisions(numbers, retired) + check_named_pages(files)
     for path in pages(files):
         text = Path(path).read_text(encoding="utf-8")
         errors += check_budget(path, len(text.encode())) + check_links(path, text, paths)

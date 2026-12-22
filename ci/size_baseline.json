@@ -1,7 +1,6 @@
 {
   "files": {
     "packages/agent/src/agent/common/wire_v2.py": 950,
-    "packages/agent/src/agent/tokenomics/report/_report_template_single.py": 760,
     "packages/ris-adapter/src/ris_adapter/register.py": 610
   },
   "functions": {
@@ -41,10 +40,6 @@
     "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 110,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,
     "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 93,
-    "packages/agent/src/agent/tokenomics/nat_adapter.py::_parse_request": 121,
-    "packages/agent/src/agent/tokenomics/report/__init__.py::generate_report": 64,
-    "packages/agent/src/agent/tokenomics/report/_report_builders.py::_build_comparison_data": 77,
-    "packages/agent/src/agent/tokenomics/report/_report_builders.py::_build_report_data": 256,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_approach.py::clear_approach": 66,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_balustrade.py::balustrade_check": 142,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_fall.py::_fall_through": 70,

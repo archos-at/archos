@@ -116,7 +116,7 @@ forbidden_modules = ["agent_host"]
 
 [[tool.importlinter.contracts]]
 id = "agent-knowledge-port"
-name = "agent reaches knowledge_layer only through the retriever and ingestor port (ADR-0072)"
+name = "agent reaches knowledge_layer only through the retriever and ingestor port (ADR-0115)"
 type = "forbidden"
 source_modules = ["agent"]
 forbidden_modules = ["knowledge_layer"]

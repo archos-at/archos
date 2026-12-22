@@ -48,4 +48,4 @@ way a promotion does. Until it merges, do not push anything else to `prod`.
   built before 2026-10-18 ([qdrant-runbook.md, "Chroma, retired"](qdrant-runbook.md#chroma-retired)).
 - **Not across the move to Hatchet.** An image rollback from a release on
   Hatchet to one before it leaves no scheduler and workers scaled on a backlog
-  the old code never writes (hatchet.md, "Cutover").
+  the old code never writes.

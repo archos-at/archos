@@ -53,9 +53,23 @@ def test_a_task_must_exist(docs):
 
 
 def test_decisions_are_numbered_once_and_in_order(docs):
-    known, errors = docs.decision_numbers("| 0002 | a |\n| 0003 | b |\n\n## No longer in force\n\n0001 → 0002.\n")
-    assert (known, errors) == ({"0001", "0002", "0003"}, [])
-    assert docs.decision_numbers("| 0003 | a |\n| 0003 | b |\n")[1]
+    known, retired, errors = docs.decision_numbers(
+        "| 0002 | a |\n| 0003 | b |\n\n## No longer in force\n\n0001 → 0002.\n"
+    )
+    assert (known, retired, errors) == ({"0002", "0003"}, {"0001": "0002"}, [])
+    assert docs.decision_numbers("| 0003 | a |\n| 0003 | b |\n")[2]
+
+
+def test_code_that_cites_an_overturned_decision_is_sent_to_its_successor(docs, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q"], check=True)
+    Path("a.py").write_text("# ADR-0002, ADR-0001, ADR-0009\n")
+    subprocess.run(["git", "add", "a.py"], check=True)
+    errors = docs.check_cited_decisions({"0002"}, {"0001": "0002"})
+    assert [error.split(": ", 1)[1] for error in errors] == [
+        "ADR-0001 is no longer in force; cite ADR-0002.",
+        "ADR-0009 has no row in force in docs/decisions.md.",
+    ]
 
 
 def test_a_guide_without_its_bridge_is_refused(docs, tmp_path, monkeypatch):

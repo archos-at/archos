@@ -26,7 +26,6 @@ the CloudNativePG service, or a shell in the cluster). The cell's own
 database and `sslmode` and point host and port at the forward:
 
 ```bash
-
 # 1. Dry run: parse the archive, count, write nothing.
 bun run register:import -- --zip ./Adresse_Relationale_Tabellen_Stichtagsdaten_20251001.zip
 

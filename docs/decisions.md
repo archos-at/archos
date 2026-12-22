@@ -9,7 +9,6 @@ section and name the row that replaces it. The pull request holds the argument.
 
 | ADR | What holds | Because | Not |
 |---|---|---|---|
-| 0001 | Architecturally significant decisions are recorded as numbered ADRs in docs/adr/, using the template. Accepted ADRs are immutable and are superseded, not rewritten. | Without a durable record, rationale lives in chat threads and heads, which slows onboarding, invites re-arguing settled questions and loses the why when authors leave. | A single growing DECISIONS.md: harder to cross-link, review and supersede than separate numbered files. |
 | 0002 | WorkOS is the identity provider: AuthKit, organizations, memberships and RBAC, via hosted login with OAuth2 + PKCE and a JWT access token. SSO, SCIM and Admin Portal can be enabled per customer. | A multi-tenant B2B product needs real auth, orgs, roles and an enterprise SSO/SCIM path without building and operating that stack itself. | Self-managed NextAuth/Auth.js: the team would own the B2B SSO and SCIM burden. |
 | 0003 | Next.js is the only BFF host and owns sessions, app data and tenancy. Python is a stateless inference and embedding service that never writes Postgres or object storage or decides tenancy. | The team writes TypeScript, job slices need the same services as routes, and mixing inference with tenancy and persistence conflates concerns. | Extracting a dedicated app server: rejected again, as the bundled job entry and a separate BFF folder address the pain that would justify it. |
 | 0004 | Owned resources carry organization_id and created_by. Access requires a matching org plus project_members membership or an org-level cross-project grant. The BFF derives collection_scope from this. | Users in one organization belong to different projects and must not see each other's conversations and documents. A single unchecked query path is a leak. | Org-only scoping: too coarse, leaks across projects within an organization. |
@@ -223,4 +222,4 @@ section and name the row that replaces it. The pull request holds the argument.
 
 ## No longer in force
 
-0013 → 0077, 0018 → 0202, 0021 → 0202, 0023 → 0202, 0027 → 0046, 0029 → 0100, 0031 → 0100, 0048, 0072 → 0115, 0076 → 0150, 0079 → 0150, 0120 → 0151, 0130 → 0218, 0215 → 0218.
+0001, 0013 → 0077, 0018 → 0202, 0021 → 0202, 0023 → 0202, 0027 → 0046, 0029 → 0100, 0031 → 0100, 0048, 0072 → 0115, 0076 → 0150, 0079 → 0150, 0120 → 0151, 0130 → 0218, 0215 → 0218.

@@ -29,7 +29,6 @@ hosts:
   www.dsb.gv.at: a link to the Austrian data protection authority, shown to people
   app.example.at: an example address in a comment
   piloti.at: our own domain
-  cdn.plot.ly: the tokenomics report (a developer tool) loads plotly when a developer opens it
   ec.europa.eu: a link on the legal page (the EU complaint platform)
   errors.pydantic.dev: a link inside pydantic error text
   json-schema.org: a JSON Schema dialect identifier, never fetched

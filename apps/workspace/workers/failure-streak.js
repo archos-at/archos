@@ -7,7 +7,7 @@
  * route yet, every tick fails the same way and the next tick after the cause
  * clears succeeds with nothing lost. That is the design working. Logged at
  * ERROR, each tick became a GitHub issue: err2issue files every ERROR record
- * (ADR-0031), and a 12-minute Postgres restart on 2026-09-28 filed #799-#805.
+ * and a 12-minute Postgres restart on 2026-09-28 filed #799-#805.
  * A rollout's HTML 404 filed #785 and #793, and would have filed one more per
  * deploy, because the page carries per-build CSS hashes and so a new
  * fingerprint every time.

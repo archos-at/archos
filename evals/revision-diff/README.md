@@ -1,8 +1,7 @@
 # Änderungen eval: what changed between two Fassungen
 
 Measures how well each of today's three engines finds what changed between two Fassungen of a drawing. It
-also measures how each answers the Anmerkungen asked on the older one. The bars and the reason are in
-`aenderungen.md`, "Proof"; this
+also measures how each answers the Anmerkungen asked on the older one. This
 is the baseline the one Änderungen engine has to beat. No engine is changed here.
 
 ## The pairs
@@ -41,7 +40,5 @@ To record a dev run:
 6. Read the cost of the pair's observations in dev Langfuse. Mark each observation the notice caused
    `caused_by: notice`.
 7. Write one raw file per pair, then run `runner record-dev`.
-
-## Tests
 
 An engine that gets better is re-recorded with `score --record fixtures/recorded`.

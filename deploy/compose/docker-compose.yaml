@@ -111,9 +111,9 @@ services:
       # the base corpus is in the file service and a table (ADR-0082).
       QDRANT_URL: &qdrant-url ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
       QDRANT_API_KEY: &qdrant-api-key ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
-      # Research jobs (ADR-0021) are claimed from Postgres by the `agent-worker`
-      # service below: the chat role submits one, the api role streams and cancels it.
-      # Encrypts DB-claimed job payloads at rest (AES-256-GCM). Empty = plaintext
+      # Background agent jobs run in the `agent-worker` service below (ADR-0150):
+      # the chat role submits one, the api role streams and cancels it.
+      # Encrypts job payloads at rest (AES-256-GCM). Empty = plaintext
       # (a one-time warning is logged); acceptable on a single trusted node. Set a
       # base64 32-byte key to encrypt: `openssl rand -base64 32`.
       JOB_PAYLOAD_KEK: ${JOB_PAYLOAD_KEK:-${GRID_JOB_PAYLOAD_KEK:-}}
@@ -208,10 +208,9 @@ services:
     restart: unless-stopped
 
   agent-worker:
-    # Research jobs (ADR-0021), the docker-compose mirror of the Kubernetes
+    # Background agent jobs (ADR-0150), the docker-compose mirror of the Kubernetes
     # Deployment in deploy/pulumi/src/app/agent-worker.ts: the backend image as
-    # PROCESS_ROLE=worker claims jobs from Postgres (FOR UPDATE SKIP LOCKED) and
-    # reads and writes the shared Qdrant. No web port.
+    # PROCESS_ROLE=worker, which reads and writes the shared Qdrant. No web port.
     image: ${BACKEND_IMAGE:-backend:local}
     build:
       context: ../..
@@ -813,7 +812,7 @@ services:
       - app
 
   bff-jobs:
-    # The BFF's background pool (ADR-0079): the frontend image, internal only.
+    # The BFF's background pool (ADR-0150): the frontend image, internal only.
     # `workers/jobs/index.js` supervises the BFF (`node server.js`) and a claim
     # loop that takes jobs from bff_job_queue fairly across organizations and
     # has that BFF run them a bounded slice at a time, so a job survives a
@@ -1307,8 +1306,8 @@ services:
   #
   # WHAT DOES **NOT** WORK LOCALLY, and it is the interesting half: nothing
   # sends it any traces. The backend's OTLP exporter is gated on
-  # OTEL_EXPORTER_OTLP_ENDPOINT, which compose deliberately leaves unset
-  # (ADR-0029), and there is no OTel Collector here to fan out from. This
+  # OTEL_EXPORTER_OTLP_ENDPOINT, which compose deliberately leaves unset,
+  # and there is no OTel Collector here to fan out from. This
   # profile exists to develop against the Langfuse UI and API — dashboards,
   # prompt management, the schema — not to reproduce the ingestion path. Point
   # a local `nat run` at it directly if you need spans.

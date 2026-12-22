@@ -1,11 +1,8 @@
 # OIB Retrieval Evaluation Harness
 
-The gating instrument for the retrieval programme: nothing in retrieval can be tuned before
-there is something that says whether a change helped. This is that something.
+Says whether a change to retrieval helped, before it ships.
 
 ## What is measured, and how far each number goes
-
-### The dense arm's two embedders, and why both exist
 
 `--embedder hashed` is a deterministic projection of the German analyzer's lexemes into a
 512-dim unit vector. It has **no semantics at all** — it cannot connect "escape route" to
@@ -48,7 +45,6 @@ other on the synthetic mirror.
 Offline, no key, from the repo root:
 
 ```bash
-
 # The chunking A/B alone (~30 s warm, ~4 min cold while the PDF cache builds)
 ./.venv/bin/python -m oib_retrieval.runner --structure-only
 

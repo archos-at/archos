@@ -93,7 +93,7 @@ WORKOS_API_KEY=sk_… npm run provision:workos-env -- --apply # reconcile
 
 Also to delete: `revision-suggestions` itself (`flag_01M8NXR657VXCRMMVJT1DVAD0Q`,
 ON for every organization in Staging and in Production on 2026-11-30). It gated
-the vision notice of a new Fassung and the check of a new upload (ADR-0130),
+the vision notice of a new Fassung and the check of a new upload (ADR-0218),
 whose code ADR-0218 deleted, so no build after that release reads it. Deleting
 it earlier is safe too: an older build reads a deleted flag as off, which is
 the state ADR-0218 wants.
