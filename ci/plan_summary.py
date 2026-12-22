@@ -30,7 +30,7 @@ def render(env: dict[str, str]) -> str:
         ]
     if event == "pull_request":
         base = _short(env.get("BASE", ""))
-        lines.append(f"Diffed against the pull request's base, {base}: the whole PR, every push.")
+        lines.append(f"Diffed against the pull request's base, {base}. What passed on the same files is not run again.")
     else:
         reason = env.get("BASE_REASON") or "no reason recorded"
         lines.append(f"Diffed against {_short(env.get('BASE', ''))}: {reason}.")
