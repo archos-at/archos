@@ -48,7 +48,7 @@ std::string page (Theme theme, Language language, const std::string& title, cons
     css = fillIn (css, "{ink}", colors.ink);
     css = fillIn (css, "{quiet}", colors.quiet);
     css = fillIn (css, "{line}", colors.line);
-    return "<!doctype html><html lang=\"" + std::string (language == Language::German ? "de" : "en") +
+    return "<!doctype html><html lang=\"" + languageTag (language) +
         "\"><head><meta charset=\"utf-8\"><title>" + escaped (title) + "</title><style>" + css +
         "</style></head><body><main>" + body + "</main></body></html>";
 }
@@ -70,7 +70,7 @@ std::string unreachablePage (const Texts& texts, Theme theme, Language language,
 {
     return page (theme, language, texts.unreachableTitle,
         messageBody (texts.unreachableTitle, texts.unreachableText) +
-        "<a href=\"" + escaped (startAddress (origin)) + "\">" + escaped (texts.retry) + "</a>");
+        "<a href=\"" + escaped (startAddress (origin, language)) + "\">" + escaped (texts.retry) + "</a>");
 }
 
 std::string badAddressPage (const Texts& texts, Theme theme, Language language)

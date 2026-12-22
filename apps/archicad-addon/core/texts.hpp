@@ -7,6 +7,7 @@ namespace workspace_panel {
 enum class Language { English, German };
 
 Language languageOfArchicad (const std::string& languageCode);
+std::string languageTag (Language language);
 
 struct Texts {
     std::string loading;

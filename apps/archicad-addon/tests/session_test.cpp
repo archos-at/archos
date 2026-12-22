@@ -220,7 +220,7 @@ void leavesNoPlaceholderInATextOrPage ()
             for (const char* const placeholder : { "{productName}", "{surface}", "{ink}", "{quiet}", "{line}", "{scheme}" }) {
                 CHECK (pages.find (placeholder) == std::string::npos);
             }
-            CHECK (pages.find ("href=\"https://app.example.com/app/cad\"") != std::string::npos);
+            CHECK (pages.find ("href=\"https://app.example.com/app/cad?lang=" + languageTag (language) + "\"") != std::string::npos);
             CHECK (pages.find (theme == Theme::Dark ? "color-scheme:dark" : "color-scheme:light") != std::string::npos);
         }
         CHECK ((texts.disconnectQuestion + texts.disconnectExplanation + texts.connectExplanation).find ('{') == std::string::npos);
