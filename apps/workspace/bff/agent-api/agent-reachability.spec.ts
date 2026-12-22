@@ -154,10 +154,6 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the MCP endpoint itself: it is the door every operation here goes through',
   },
-  'GET /api/mcp/server-card': {
-    category: 'other',
-    reason: 'the public card a client finds the MCP endpoint by, read before anyone signs in',
-  },
   '* /api/platform/mcp': {
     category: 'other',
     reason: 'the platform door (ADR-0126): the MCP endpoint for the operator console, through which the platform operations are called',

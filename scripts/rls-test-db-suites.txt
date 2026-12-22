@@ -115,6 +115,7 @@ run          bff/base-knowledge/platform/approve-alone.integration.spec.ts
 run          bff/base-knowledge/platform/single-operator.integration.spec.ts
 run          bff/base-knowledge/platform/texts.integration.spec.ts
 run          bff/base-knowledge/platform/organization-countries.integration.spec.ts
+run          bff/skills/code-mode-skill.integration.spec.ts
 run          bff/skills/platform-folder.integration.spec.ts
 run          bff/skills/served-tool-names.integration.spec.ts
 run          bff/document-design/repository.integration.spec.ts

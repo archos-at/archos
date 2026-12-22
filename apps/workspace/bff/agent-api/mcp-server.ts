@@ -73,7 +73,7 @@ export const MCP_INSTRUCTIONS = [
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
 
-export const CODE_MODE_FIRST = `Work of more than one call: load the skill code-mode and write one ${SCRIPT_RUN} script.`
+export const CODE_MODE_FIRST = `More than one call? Load skill code-mode, write one ${SCRIPT_RUN} script.`
 
 export const PLATFORM_MCP_INSTRUCTIONS = [
   `This is the ${PRODUCT_NAME} platform console: the platform operator runs ${PRODUCT_NAME} for every planning office here, and you act for a platform operator with exactly the platform permissions they hold.`,
