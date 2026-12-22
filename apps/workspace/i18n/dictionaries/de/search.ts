@@ -53,7 +53,7 @@ export const search: typeof en.search = {
     allKinds: 'Alles zeigen',
     readingTitle: 'Noch nichts gefunden',
     reading:
-      '{count, plural, one {{productName} liest noch eine Ablage, dort können noch Treffer dazukommen.} other {{productName} liest noch # Ablagen, dort können noch Treffer dazukommen.}}',
+      '{count, plural, one {Eine Ablage wird noch für die Suche vorbereitet, dort können noch Treffer dazukommen.} other {# Ablagen werden noch für die Suche vorbereitet, dort können noch Treffer dazukommen.}}',
     includeArchived: 'Archivierte einschließen',
     wholeOffice: 'Im ganzen Büro suchen',
     withFilters: 'Die Filter schließen alles aus, was gepasst hat. Einen entfernen oder alle.',
@@ -65,10 +65,15 @@ export const search: typeof en.search = {
     short: '{kinds}: mit Filtern nicht durchsucht',
   },
   notes: {
-    buildingShort: '{count, plural, one {eine Ablage wird noch gelesen} other {# Ablagen werden noch gelesen}}',
+    buildingShort: '{count, plural, one {eine Ablage wird noch für die Suche vorbereitet} other {# Ablagen werden noch für die Suche vorbereitet}}',
     buildingFiltered:
-      '{count, plural, one {eine Ablage wird noch gelesen, die Filter finden dort noch nicht alles} other {# Ablagen werden noch gelesen, die Filter finden dort noch nicht alles}}',
+      '{count, plural, one {eine Ablage wird noch vorbereitet, die Filter finden dort noch nicht alles} other {# Ablagen werden noch vorbereitet, die Filter finden dort noch nicht alles}}',
     contentPartial: 'Die Suche im Inhalt der Dokumente hat nur einen Teil dieses Bereichs abgedeckt.',
+  },
+  older: {
+    hidden: 'Ältere Fassungen passen auch und sind ausgeblendet.',
+    onlyOlder: 'Nur eine ältere, bereits ersetzte Fassung passt.',
+    show: 'Ältere zeigen',
   },
   passage: {
     page: 'S. {page}',
@@ -147,7 +152,8 @@ export const search: typeof en.search = {
     fileType: 'Dateityp',
     uploader: 'Hochgeladen von',
     changedFact: 'Geänderte Angaben',
-    unread: '{count, plural, one {1 Dokument noch nicht gelesen, in den Zahlen oben nicht enthalten.} other {# Dokumente noch nicht gelesen, in den Zahlen oben nicht enthalten.}}',
+    withoutDetails:
+      '{count, plural, one {Bei 1 Dokument sind Dokumentart, Beteiligte und Verweise noch nicht erfasst.} other {Bei # Dokumenten sind Dokumentart, Beteiligte und Verweise noch nicht erfasst.}}',
     showAll: 'Alle zeigen ({count})',
     findPlaceholder: 'Filtern…',
     findLabel: '{dimension} filtern',
@@ -184,6 +190,7 @@ export const search: typeof en.search = {
     max: 'Max.',
     scale: 'Maßstab',
     currentOnly: 'Nur aktuelle Fassung',
+    olderRevisions: 'Auch ältere Fassungen',
     parties: 'Beteiligte',
     partyNameLabel: 'Name',
     partyNamePlaceholder: 'Name, z. B. Haas',
@@ -346,6 +353,8 @@ export const search: typeof en.search = {
     },
     scope: {
       office: 'im ganzen Büro',
+      project: 'im ganzen Büro, dieses Projekt bevorzugt',
+      projectShort: 'Projekt bevorzugt',
     },
   },
 }

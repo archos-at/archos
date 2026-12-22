@@ -45,17 +45,17 @@ describe('KeyboardShortcuts', () => {
     )
   })
 
-  test('⌘K opens the search with the general entries, and lists no project and no section', async () => {
+  test('⌘K opens the search with where to go next, and keeps what is rarely wanted for who types it', async () => {
     pathname = '/app/projects/p1/chat'
     render(<KeyboardShortcuts authRequired canViewOrganization />)
 
     pressCmdK()
 
     expect(await screen.findByPlaceholderText('Find files, chats and projects …')).toBeInTheDocument()
-    for (const entry of ['General', 'New project', 'Organization', 'Profile', 'Toggle theme', 'Sign out']) {
+    for (const entry of ['Go to', 'Documents', 'General', 'New project', 'All projects']) {
       expect(screen.getByText(entry)).toBeInTheDocument()
     }
-    for (const gone of ['Current project', 'Alpine Tower', 'Setup']) {
+    for (const gone of ['Current project', 'Alpine Tower', 'Setup', 'Profile', 'Toggle theme', 'Sign out']) {
       expect(screen.queryByText(gone)).toBeNull()
     }
   })

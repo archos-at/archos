@@ -34,6 +34,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   const response = await middleware(request, event)
   if (!response) return response
   warnIfSessionIsDiscarded(request, response)
+  if (isScriptFetchOfAPage(request) && isAuthorizeRedirect(response.headers.get('location'))) return signedOutAnswer()
   const signedInCookie = signedInCookieFor(request, response)
   const answer = rerouteIncompleteSignIn(request, response)
   if (signedInCookie) answer.headers.append('set-cookie', signedInCookie)
@@ -78,6 +79,16 @@ function isAuthorizeRedirect(location: string | null): boolean {
   } catch {
     return false
   }
+}
+
+function isScriptFetchOfAPage(request: NextRequest): boolean {
+  return request.headers.get('sec-fetch-dest') === 'empty' && !request.nextUrl.pathname.startsWith('/api/')
+}
+
+const AUTHKIT_RELOADS_ON = 'Failed to fetch'
+
+function signedOutAnswer(): Response {
+  return new NextResponse(AUTHKIT_RELOADS_ON, { status: 401, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } })
 }
 
 function carriesVerifierCookie(response: Response): boolean {

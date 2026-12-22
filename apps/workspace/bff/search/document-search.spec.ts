@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const repository = vi.hoisted(() => ({
   searchDocumentPage: vi.fn(),
   documentFacetCounts: vi.fn(),
-  countUnreadDocuments: vi.fn(),
+  countDocumentsWithoutDetails: vi.fn(),
+  findsSupersededDocument: vi.fn(),
   readReferenceSubject: vi.fn(),
   listCandidateDocuments: vi.fn(),
 }))
@@ -119,7 +120,7 @@ beforeEach(() => {
     status: [{ value: 'completed', count: 1 }, { value: 'failed', count: 2 }, { value: 'COMPLETED', count: 1 }],
     cites: [{ value: 'norm:önorm b 1600', count: 1 }],
   })
-  repository.countUnreadDocuments.mockResolvedValue(4)
+  repository.countDocumentsWithoutDetails.mockResolvedValue(4)
   for (const provider of Object.values(providers)) provider.mockResolvedValue({ hits: [], total: 0 })
   providers.searchProjects.mockReturnValue({ hits: [], total: 0 })
 })
@@ -381,15 +382,42 @@ describe('runSearch', () => {
     ])
   })
 
-  it('says how many documents in scope are not read yet with the facets, and counts none without them', async () => {
-    const counted = await runSearch(session, {}, { kinds: ['document'], filters: { includeArchived: true } })
-    expect(counted.unread).toBe(4)
-    expect(repository.countUnreadDocuments).toHaveBeenCalledWith(reach, true)
+  it('says a superseded document was left out, asking what it contains again when nothing current matched', async () => {
+    const currentOnly = { kinds: ['document' as const], facets: false, filters: { currentOnly: true } }
+    repository.findsSupersededDocument.mockResolvedValueOnce(true)
+    expect((await runSearch(session, {}, { ...currentOnly, text: 'EP-03' })).sections.document?.olderHidden).toBe(true)
 
-    repository.countUnreadDocuments.mockClear()
+    repository.searchDocumentPage.mockResolvedValueOnce({ rows: [], total: 0, similar: 0 })
+    repository.listCandidateDocuments.mockResolvedValueOnce([])
+    repository.findsSupersededDocument.mockReset().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    vi.mocked(fetchGroupedSemanticHits).mockResolvedValueOnce([{ collection: 'proj_a', file_name: 'alt.pdf', document_id: 'old', snippet: 'Fluchtweg 38 m' } as never])
+    const older = await runSearch(session, {}, { ...currentOnly, text: 'Fluchtweg' })
+    expect(older.sections.document).toMatchObject({ total: 0, olderHidden: true })
+    expect(repository.findsSupersededDocument.mock.lastCall?.[1].text.contentIds).toEqual(['old'])
+
+    repository.findsSupersededDocument.mockClear()
+    const everything = await runSearch(session, {}, { kinds: ['document'], text: 'EP-03', facets: false })
+    expect(everything.sections.document).not.toHaveProperty('olderHidden')
+    expect(repository.findsSupersededDocument).not.toHaveBeenCalled()
+  })
+
+  it('hands the project the reader is in to every kind it orders, and leaves the scope alone', async () => {
+    await runSearch(session, {}, { text: 'Brandschutz', nearProjectId: PROJECT })
+    expect(repository.searchDocumentPage).toHaveBeenLastCalledWith(reach, expect.anything(), expect.objectContaining({ nearProjectId: PROJECT }))
+    for (const provider of [providers.searchFolders, providers.searchAnnotations, providers.searchConversations]) {
+      expect(provider.mock.lastCall?.at(-1)).toMatchObject({ nearProjectId: PROJECT })
+    }
+  })
+
+  it('says how many documents in scope the facets cannot count yet, and counts none without them', async () => {
+    const counted = await runSearch(session, {}, { kinds: ['document'], filters: { includeArchived: true } })
+    expect(counted.withoutDetails).toBe(4)
+    expect(repository.countDocumentsWithoutDetails).toHaveBeenCalledWith(reach, true)
+
+    repository.countDocumentsWithoutDetails.mockClear()
     const palette = await runSearch(session, {}, { kinds: ['document'], facets: false })
-    expect(palette.unread).toBeNull()
-    expect(repository.countUnreadDocuments).not.toHaveBeenCalled()
+    expect(palette.withoutDetails).toBeNull()
+    expect(repository.countDocumentsWithoutDetails).not.toHaveBeenCalled()
   })
 
   it('answers no documents when a citedBy document is out of reach, without running the query', async () => {

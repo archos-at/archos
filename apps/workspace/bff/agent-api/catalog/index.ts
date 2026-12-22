@@ -47,6 +47,7 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { reviewMeetingOperations } from './review-meetings'
 import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
+import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
@@ -55,6 +56,7 @@ export type OperationName = (
   | typeof projectIntakeReadingOperations
   | typeof documentsOperations
   | typeof savedSearchOperations
+  | typeof projectIssueOperations
   | typeof foldersOperations
   | typeof binOperations
   | typeof personalShelfOperations
@@ -94,6 +96,7 @@ const unordered: readonly AgentOperation[] = [
   ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
+  ...projectIssueOperations,
   ...foldersOperations,
   ...binOperations,
   ...personalShelfOperations,

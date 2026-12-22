@@ -281,7 +281,7 @@ describe('DocumentAnswerCard', () => {
 
     const link = await screen.findByTestId('document-answer-open-search')
     expect(link).toHaveTextContent('Open in search')
-    expect(link).toHaveAttribute('href', '/app/search?q=Grundriss&project=0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11')
+    expect(link).toHaveAttribute('href', '/app/search?q=Grundriss&project=0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11&current=0')
   })
 
   it('offers no search when the files did not come from one', async () => {
@@ -300,13 +300,13 @@ describe('DocumentAnswerCard', () => {
 
 describe('documentAnswerSearchHref', () => {
   it('opens the scope the search ran in', () => {
-    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'office' }, 'p1')).toBe('/app/search?q=Statik')
+    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'office' }, 'p1')).toBe('/app/search?q=Statik&current=0')
     expect(documentAnswerSearchHref({ text: 'Statik', scope: 'office_shelf' }, null)).toBe(
-      '/app/office-shelf?q=Statik&mode=search',
+      '/app/office-shelf?q=Statik&current=0&mode=search',
     )
   })
 
   it('widens a project search to the office when the card knows no project', () => {
-    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'project' }, null)).toBe('/app/search?q=Statik')
+    expect(documentAnswerSearchHref({ text: 'Statik', scope: 'project' }, null)).toBe('/app/search?q=Statik&current=0')
   })
 })

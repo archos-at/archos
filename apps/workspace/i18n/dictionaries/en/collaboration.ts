@@ -598,6 +598,34 @@ export const collaboration = {
         body: 'You are responsible for it. Answer in the thread or resolve the annotation.',
         bodyDue: 'You are responsible for it, by {due}. Answer in the thread or resolve the annotation.',
         variants: {
+          issue: {
+            title: '{actor} handed you an open point',
+            body: 'It is yours to settle. The answer from the chat comes with it.',
+            bodyDue: 'It is yours to settle by {due}. The answer from the chat comes with it.',
+          },
+          issue_agent: {
+            title: '{productName} handed you an open point for {actor}',
+            body: 'It is yours to settle. The answer from the chat comes with it.',
+            bodyDue: 'It is yours to settle by {due}. The answer from the chat comes with it.',
+          },
+          issue_redated: {
+            title: '{actor} changed the due date of an open point',
+            body: 'It has no due date any more.',
+            bodyDue: 'It is now due on {due}.',
+          },
+          issue_redated_agent: {
+            title: '{productName} changed the due date of an open point for {actor}',
+            body: 'It has no due date any more.',
+            bodyDue: 'It is now due on {due}.',
+          },
+          issue_due_soon: {
+            title: 'An open point is due on {due}',
+            bodyDue: 'It is yours to settle by {due}.',
+          },
+          issue_overdue: {
+            title: 'An open point was due on {due}',
+            bodyDue: 'It is yours, and the date has passed. Settle it or agree on a new date.',
+          },
           piloti: {
             title: '{productName} assigned you an annotation for {actor}',
             titleRelated: '{productName} assigned you annotation {related} in “{subject}” for {actor}',
@@ -672,6 +700,9 @@ export const collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} new replies on annotation {related}',
         titleRelatedNoSubjectNone: 'Replies on annotation {related}',
         variants: {
+          issue_closed: {
+            title: '{actor} closed an open point you handed over',
+          },
           resolved: {
             title: '{actor} resolved an annotation',
             titleRelated: '{actor} resolved annotation {related} in “{subject}”',

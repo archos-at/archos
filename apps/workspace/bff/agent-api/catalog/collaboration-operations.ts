@@ -7,6 +7,7 @@ import { organizationOperations } from './organization'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
+import { projectIssueOperations } from './project-issues'
 import { routeNamed } from './route-named'
 
 const ROUTES = [
@@ -15,6 +16,7 @@ const ROUTES = [
   ...projectsOperations,
   ...organizationOperations,
   ...foldersOperations,
+  ...projectIssueOperations,
   ...reviewOperations,
   ...reviewGuestOperations,
 ] as const
@@ -82,7 +84,8 @@ export const peopleList = mergeOperations({
     `could be (${RESOURCE}); \`mention-candidates\` whom a message in a conversation may mention (\`targetId\`, never ` +
     'a typed name); `organization` every member of the office (admins only); `roles` the office’s roles and their ' +
     'slugs; `reviewers` the colleagues who can be asked to review a document (`id`, a document id); ' +
-    '`review-guests` the guest links of people outside the office on a drawing’s review. Assign with ' +
+    '`review-guests` the guest links of people outside the office on a drawing’s review; `issue-assignees` who can settle an open point ' +
+    'of a project (`id`, a project id). Assign with ' +
     'assignment-change; change who has access with access-change.',
   discriminator: 'of',
   variants: {
@@ -97,6 +100,7 @@ export const peopleList = mergeOperations({
     roles: route(PEOPLE_LIST.roles),
     reviewers: route(PEOPLE_LIST.reviewers),
     'review-guests': route(PEOPLE_LIST['review-guests']),
+    'issue-assignees': route(PEOPLE_LIST['issue-assignees']),
   },
 })
 

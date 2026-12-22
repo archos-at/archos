@@ -1,4 +1,4 @@
--- 0353: a chat records that ARCHOS started it, not the person it belongs to (KAN-91).
+-- 0354: a chat records that ARCHOS started it, not the person it belongs to (KAN-91).
 --
 -- A task run, a mark or reply that wakes the agent on a document, and a question
 -- another agent puts through the API each open a chat in the person's name. The
@@ -26,4 +26,4 @@ UPDATE "conversations" c
     );
 --> statement-breakpoint
 COMMENT ON COLUMN "conversations"."started_by_agent" IS
-  'True when a task run, a wake on a document or another agent''s question opened the chat, not the person in created_by (migration 0353). The chat list shows these apart.';
+  'True when a task run, a wake on a document or another agent''s question opened the chat, not the person in created_by (migration 0354). The chat list shows these apart.';

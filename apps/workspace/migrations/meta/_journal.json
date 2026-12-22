@@ -2477,7 +2477,14 @@
       "idx": 353,
       "version": "7",
       "when": 1797575880000,
-      "tag": "0353_conversation_started_by_agent",
+      "tag": "0353_project_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1797575940000,
+      "tag": "0354_conversation_started_by_agent",
       "breakpoints": true
     }
   ]

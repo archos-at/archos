@@ -51,7 +51,7 @@ export const search = {
     allKinds: 'Show everything',
     readingTitle: 'Nothing found yet',
     reading:
-      '{count, plural, one {{productName} is still reading one shelf, so matches can still appear there.} other {{productName} is still reading # shelves, so matches can still appear there.}}',
+      '{count, plural, one {One shelf is still being prepared for search, so matches can still appear there.} other {# shelves are still being prepared for search, so matches can still appear there.}}',
     includeArchived: 'Include archived',
     wholeOffice: 'Search the whole office',
     withFilters: 'The filters exclude everything that matched. Take one off, or clear them all.',
@@ -63,10 +63,15 @@ export const search = {
     short: '{kinds}: not searched with filters',
   },
   notes: {
-    buildingShort: '{count, plural, one {one shelf still being read} other {# shelves still being read}}',
+    buildingShort: '{count, plural, one {one shelf still being prepared for search} other {# shelves still being prepared for search}}',
     buildingFiltered:
-      '{count, plural, one {one shelf still being read, the filters may miss documents there} other {# shelves still being read, the filters may miss documents there}}',
+      '{count, plural, one {one shelf still being prepared, the filters may miss documents there} other {# shelves still being prepared, the filters may miss documents there}}',
     contentPartial: 'The search through what the documents say covered only part of this scope.',
+  },
+  older: {
+    hidden: 'Older revisions match too and are hidden.',
+    onlyOlder: 'Only an older revision that has been replaced matches.',
+    show: 'Show older ones',
   },
   passage: {
     page: 'p. {page}',
@@ -145,7 +150,8 @@ export const search = {
     fileType: 'File type',
     uploader: 'Uploaded by',
     changedFact: 'Changed facts',
-    unread: '{count, plural, one {1 document not read yet, not in the counts above.} other {# documents not read yet, not in the counts above.}}',
+    withoutDetails:
+      '{count, plural, one {1 document has no type, parties or references recorded yet.} other {# documents have no type, parties or references recorded yet.}}',
     showAll: 'Show all ({count})',
     findPlaceholder: 'Filter…',
     findLabel: 'Filter {dimension}',
@@ -182,6 +188,7 @@ export const search = {
     max: 'Max.',
     scale: 'Scale',
     currentOnly: 'Current version only',
+    olderRevisions: 'Older revisions too',
     parties: 'Party',
     partyNameLabel: 'Name',
     partyNamePlaceholder: 'Name, e.g. Haas',
@@ -344,6 +351,8 @@ export const search = {
     },
     scope: {
       office: 'across the office',
+      project: 'across the office, this project preferred',
+      projectShort: 'project preferred',
     },
   },
 }
