@@ -252,6 +252,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'organization-countries-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },
   'organization-download-log-list': { step: 'office', phrase: 'downloadLogRead', card: null },
   'organization-failed-document-reingest': { step: 'documents', phrase: 'reingestFailed', card: 'operation_proposal' },
+  'organization-invitation-list': { step: 'people', phrase: 'peopleRead', card: null },
   'organization-member-list': { step: 'people', phrase: 'peopleRead', card: null },
   'organization-memory-delete': { step: 'note', phrase: 'noteDelete', card: 'operation_proposal', destructive: true },
   'organization-memory-list': { step: 'note', phrase: 'notesRead', card: null },
