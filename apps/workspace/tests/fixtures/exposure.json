@@ -7682,6 +7682,18 @@
    "app": true,
    "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
   },
+  "answer-evidence-page": {
+   "view": "ui://workspace/answer-evidence",
+   "operation": "document-page-picture-get",
+   "app": true,
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+  },
+  "open-points-page": {
+   "view": "ui://workspace/open-points",
+   "operation": "document-page-picture-get",
+   "app": true,
+   "reason": "called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: [\"app\"]`, so the host keeps it from the model, and it runs the catalog operation it names through that operation’s route"
+  },
   "open-points-update": {
    "view": "ui://workspace/open-points",
    "operation": "annotation-update",

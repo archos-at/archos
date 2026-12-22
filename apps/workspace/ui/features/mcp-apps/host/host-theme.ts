@@ -7,6 +7,8 @@ import {
 
 export const HOST_TOKEN_MAP = {
   '--background': '--color-background-primary',
+  '--sheet': '--color-background-primary',
+  '--desk': '--color-background-secondary',
   '--card': '--color-background-primary',
   '--popover': '--color-background-primary',
   '--foreground': '--color-text-primary',

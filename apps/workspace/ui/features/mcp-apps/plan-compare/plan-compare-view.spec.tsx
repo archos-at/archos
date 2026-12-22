@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { answerOf, refusalWith, specApp } from '../host/spec-app'
-import { comparedPageOf, olderTransform, pairOfInput, WHOLE_SHEET, zoomOnto } from './compare-result'
+import { WHOLE_SHEET, zoomAround, zoomMoved, zoomOnto } from '../host/zoom'
+import { comparedPageOf, olderTransform, pairOfInput } from './compare-result'
 import { PlanCompareView } from './plan-compare-view'
 
 const INPUT = { params: { id: 'newer-1' }, body: { older: 'older-1', page: 2 } }
@@ -39,6 +40,12 @@ describe('where things stand on the sheet', () => {
     expect(corner.x).toBe(0)
     expect(corner.y).toBe(5)
     expect(zoomOnto({ x: 0, y: 0, w: 1, h: 1 })).toEqual(WHOLE_SHEET)
+  })
+
+  it('zooms around the pointer, and stops at the sheet’s edge when moved', () => {
+    expect(zoomAround(WHOLE_SHEET, 2, 0.25, 0.5)).toEqual({ scale: 2, x: 0.25, y: 0.5 })
+    expect(zoomAround({ scale: 2, x: 0.25, y: 0.5 }, 0.5)).toEqual(WHOLE_SHEET)
+    expect(zoomMoved({ scale: 2, x: 0.25, y: 0.5 }, 5, -5)).toEqual({ scale: 2, x: 1, y: 0 })
   })
 })
 

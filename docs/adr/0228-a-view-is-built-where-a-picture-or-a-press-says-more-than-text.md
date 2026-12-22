@@ -28,10 +28,10 @@ An operation gets a view when one of these holds, and not otherwise:
 | View | Draws | Why |
 |---|---|---|
 | `proposal-card` | `proposal-get`, and now `proposal-list` | 2, 3 |
-| `plan-compare` | `document-revision-compare` | 1. The two sheets aligned, as a swipe or an overlay, each change boxed and zoomable |
-| `answer-evidence` | `agent-ask-get`, the door's most called operation | 1. The answer's drawn cards, how sure it is, each source opened at its page. The answer's text stays the assistant's to say |
-| `open-points` | `project-annotation-list` | 2, 3. Accept, settle, dismiss or reopen with a note |
-| `file-drop` | `project-folder-list` | 3. Files from the person's disk into a chosen folder |
+| `plan-compare` | `document-revision-compare` | 1. The two sheets aligned, as a swipe or an overlay, each change numbered on the sheet and shown before and after |
+| `answer-evidence` | `agent-ask-get`, the door's most called operation | 1. The answer's drawn cards, how sure it is, each source as the page it cites. The answer's text stays the assistant's to say |
+| `open-points` | `project-annotation-list` | 1, 2, 3. Each point pinned on its sheet. Accept, settle, dismiss or reopen with a note |
+| `file-drop` | `project-folder-list` | 3. Files from the person's disk, dropped onto the project's folders |
 
 ### What the views added to ADR-0142
 
@@ -43,6 +43,9 @@ An operation gets a view when one of these holds, and not otherwise:
 * **A view reads a page as a picture.** `document-get` `view: page-picture` draws one page
   (400 to 4000 pixels). It is refused for a licensed copy like every file read, and logged as a
   preview.
+* **The sheet leads.** A view that speaks of a drawing draws it: `sheet-stage.tsx` holds the zoom and
+  the pins for every such view, and a file with no page to draw leaves the list alone. An answer's
+  source carries `storedDocumentId` for this, and each page is read with the person's own rights.
 * **An answer's cards leave without the standard's own sentence.** `drawnCardsOf` keeps a
   reference's document and clause and empties its `excerpt`. The model's text says nothing of them.
 * **A read is no decision.** `decisionSource` is recorded for a write alone.

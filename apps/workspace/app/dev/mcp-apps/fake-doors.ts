@@ -1,7 +1,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/client'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { NAME_CONFLICT_REASON } from '@/lib/documents/name-conflict-wire'
-import { newerSheet, olderSheet, OPEN_POINTS } from './fixtures'
+import { LETTER, OPEN_POINTS } from './fixtures'
+import { letterSheet, newerSheet, olderSheet } from './sheets'
 
 export type Door = (name: string, args: Record<string, unknown>) => CallToolResult
 
@@ -49,7 +50,10 @@ export const planDoor =
     return refused(404, 'NOT_FOUND')
   }
 
+export const evidenceDoor: Door = (name, args) => (name === 'answer-evidence-page' ? picture(args.id === LETTER ? letterSheet() : newerSheet()) : unknownTool)
+
 export const pointsDoor: Door = (name, args) => {
+  if (name === 'open-points-page') return picture(newerSheet())
   if (name !== 'open-points-update') return unknownTool
   const point = OPEN_POINTS.find((one) => one.id === args.id)
   return point ? answered({ annotation: { ...point, status: args.status } }) : unknownTool

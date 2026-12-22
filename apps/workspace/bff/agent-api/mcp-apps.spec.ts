@@ -239,6 +239,8 @@ describe('what a button sends', () => {
       'proposal-card-apply': { id: DOC },
       'proposal-card-dismiss': { id: DOC },
       'plan-compare-page': { id: DOC, page: 1 },
+      'answer-evidence-page': { id: DOC, page: 1 },
+      'open-points-page': { id: DOC, page: 1 },
       'open-points-update': { documentId: DOC, id: PROJECT, status: 'resolved', expectedStatus: 'open', note: 'Done.' },
       'file-drop-link': { name: 'EG.pdf', size: 12 },
       'file-drop-file': { projectId: PROJECT, stagedFileId: DOC, name: 'EG.pdf', onConflict: 'keep_both' },

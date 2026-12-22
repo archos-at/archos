@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/client'
 import { z } from 'zod'
+import type { PageBox } from '../host/page-excerpt'
 
 const POINT_STATUSES = ['proposed', 'open', 'resolved', 'dismissed'] as const
 export type PointStatus = (typeof POINT_STATUSES)[number]
@@ -9,6 +10,10 @@ const pointFields = z.object({
   documentId: z.string(),
   number: z.number(),
   page: z.number(),
+  x: z.number().nullish(),
+  y: z.number().nullish(),
+  w: z.number().nullish(),
+  h: z.number().nullish(),
   title: z.string().nullable().optional(),
   body: z.string(),
   status: z.enum(POINT_STATUSES),
@@ -58,3 +63,13 @@ export function nextPageCall(input: Readonly<Record<string, unknown>> | null, cu
   const query = typeof input?.query === 'object' && input.query !== null ? input.query : {}
   return { params: input?.params, query: { ...query, cursor } }
 }
+
+export const isClosed = ({ status }: Pick<Point, 'status'>): boolean => status === 'resolved' || status === 'dismissed'
+
+export const onSameSheet = (one: Point, other: Point): boolean => one.documentId === other.documentId && one.page === other.page
+
+/** Where the point stands, as a box: a pin is a box of no size. */
+export const placeOf = ({ x, y, w, h }: Point): PageBox | null =>
+  typeof x === 'number' && typeof y === 'number' ? { x, y, w: w ?? 0, h: h ?? 0 } : null
+
+export const isLate = (point: Point, today: string): boolean => !isClosed(point) && point.dueOn !== null && point.dueOn < today

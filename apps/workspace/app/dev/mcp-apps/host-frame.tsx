@@ -76,7 +76,7 @@ export function HostFrame({ html, scene }: { html: string; scene: Scene }) {
   }, [html, scene, hostContext])
 
   return (
-    <section className="flex w-[620px] max-w-full flex-col gap-2" data-testid={`host-frame-${label}`}>
+    <section className="flex w-[720px] max-w-full flex-col gap-2" data-testid={`host-frame-${label}`}>
       <p className="text-muted-foreground text-xs font-medium">{label}</p>
       <div
         className="rounded-2xl p-4"

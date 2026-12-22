@@ -47,6 +47,7 @@ function sourcesOf(
       const address = document.url ?? (locus.page === undefined ? document.line?.public_url : undefined)
       sources.push({
         documentId: document.id,
+        ...(document.storedDocumentId && { storedDocumentId: document.storedDocumentId }),
         name: sourceTitle(document, UNTITLED_SOURCE),
         ...(locus.page !== undefined && { page: locus.page }),
         ...(locus.clause !== undefined && { clause: locus.clause }),

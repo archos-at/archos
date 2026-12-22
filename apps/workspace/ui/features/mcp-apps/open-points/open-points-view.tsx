@@ -2,20 +2,26 @@
 
 import { useId, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { CommentPin } from '@/components/ui/comment-pin'
+import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Input } from '@/components/ui/input'
 import { useLocale, useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
 import type { AppToolName } from '@/lib/agent-api/catalog/app-views'
 import type { OperationName } from '@/lib/agent-api/catalog'
-import { formatCalendarDay } from '@/lib/format'
+import { formatCalendarDay, localCalendarDay } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { callTool, tellAssistant, ToolRefusal } from '../host/call-tool'
 import { Notice, Unreadable, Waiting, type ViewProps } from '../host/host-app'
+import { PointSheet } from './point-sheet'
 import {
   changedPointOf,
   DECISION_STATUS,
   decisionsOn,
+  isClosed,
+  isLate,
   nextPageCall,
+  onSameSheet,
   pointsOfResult,
   type Decision,
   type Point,
@@ -23,6 +29,8 @@ import {
 } from './points-of-result'
 
 const TOOLS = { list: 'project-annotation-list', update: 'open-points-update' } as const satisfies { list: OperationName; update: AppToolName }
+
+const FIRST_POINTS = 6
 
 export function OpenPointsView({ app, input, result }: Pick<ViewProps, 'app' | 'input' | 'result'>) {
   const first = useMemo(() => (result ? pointsOfResult(result) : null), [result])
@@ -36,6 +44,8 @@ function Points({ app, input, first }: Pick<ViewProps, 'app' | 'input'> & { firs
   const [{ points, nextCursor }, setList] = useState(first)
   const [reading, setReading] = useState(false)
   const [unread, setUnread] = useState(false)
+  const [all, setAll] = useState(false)
+  const [currentId, setCurrentId] = useState<string | null>(null)
   const decided = useRef(new Map<string, string>())
   const next = nextCursor ? nextPageCall(input, nextCursor) : null
 
@@ -61,41 +71,86 @@ function Points({ app, input, first }: Pick<ViewProps, 'app' | 'input'> & { firs
   }
 
   if (points.length === 0) return <Notice testId="open-points-none">{t('openPoints.none')}</Notice>
+  const current = points.find((point) => point.id === currentId) ?? points[0]
+  const shown = all ? points : points.slice(0, FIRST_POINTS)
+  const oneSheet = points.every((point) => onSameSheet(point, current))
+  const waiting = points.filter((point) => !isClosed(point)).length
   return (
-    <div className="flex flex-col gap-2">
-      <ul className="divide-border flex flex-col divide-y" data-testid="open-points-list">
-        {points.map((point) => (
-          <PointRow key={point.id} app={app} point={point} onChanged={settled} />
+    <div className="flex flex-col gap-4">
+      <h1 className="text-page-title font-medium text-balance" aria-live="polite">
+        {nextCursor ? t('openPoints.title') : waiting === 0 ? t('openPoints.settled') : t('openPoints.waiting', { count: waiting })}
+      </h1>
+      <PointSheet key={`${current.documentId}|${current.page}`} app={app} points={points.filter((point) => onSameSheet(point, current))} current={current} onPick={(point) => setCurrentId(point.id)} />
+      <ul className="flex flex-col gap-1" data-testid="open-points-list">
+        {shown.map((point) => (
+          <PointRow key={point.id} app={app} point={point} current={point.id === current.id} saysPlace={!oneSheet} onPick={() => setCurrentId(point.id)} onChanged={settled} />
         ))}
       </ul>
       {unread && <Notice>{t('openPoints.unread')}</Notice>}
-      {next && (
-        <Button variant="secondary" size="sm" className="self-start" data-testid="open-points-more" loading={reading} onClick={() => void readMore()}>
-          {t('openPoints.more')}
+      {shown.length < points.length ? (
+        <Button variant="secondary" size="sm" className="self-start" data-testid="open-points-all" onClick={() => setAll(true)}>
+          {t('openPoints.all', { count: points.length })}
         </Button>
+      ) : (
+        next && (
+          <Button variant="secondary" size="sm" className="self-start" data-testid="open-points-more" loading={reading} onClick={() => void readMore()}>
+            {t('openPoints.more')}
+          </Button>
+        )
       )}
     </div>
   )
 }
 
-function PointRow({ app, point, onChanged }: { app: ViewProps['app']; point: Point; onChanged: (point: Point) => void }) {
+interface PointRowProps {
+  app: ViewProps['app']
+  point: Point
+  current: boolean
+  /** Off where every point stands on the sheet drawn above. */
+  saysPlace: boolean
+  onPick: () => void
+  onChanged: (point: Point) => void
+}
+
+function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRowProps) {
   const t = useTranslations(mcpAppsCopy)
   const [deciding, setDeciding] = useState<Decision | null>(null)
-  const closed = point.status === 'resolved' || point.status === 'dismissed'
+  const closed = isClosed(point)
   return (
-    <li className="flex flex-col gap-2 py-3" data-testid="open-point" data-status={point.status}>
+    <li
+      className={cn('rounded-surface hover:bg-hover flex flex-col gap-2 p-3 transition-colors duration-quick', current && 'bg-desk hover:bg-desk')}
+      data-testid="open-point"
+      data-status={point.status}
+    >
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div className={cn('flex min-w-0 flex-1 basis-64 flex-col gap-0.5', closed && 'text-muted-foreground')}>
-          <p className="text-sm break-words">
-            <span className="text-muted-foreground tabular-nums">#{point.number}</span> {point.title && <strong className="font-medium">{point.title}: </strong>}
-            {point.body}
-          </p>
-          <Facts point={point} />
-        </div>
+        <button
+          type="button"
+          aria-pressed={current}
+          aria-label={t('openPoints.show', { number: point.number })}
+          data-testid="open-point-show"
+          onClick={onPick}
+          className={cn('rounded-control flex min-w-0 flex-1 basis-64 items-start gap-3 text-left', FOCUS_RING)}
+        >
+          <CommentPin as="span" led onPlan number={point.number} done={point.status === 'resolved'} proposed={point.status === 'proposed'} active={current} className="shrink-0" />
+          <span className={cn('flex min-w-0 flex-col gap-0.5', closed && 'text-muted-foreground')}>
+            {point.title && <strong className="text-sm font-medium">{point.title}</strong>}
+            <span className="text-sm break-words text-pretty">{point.body}</span>
+            <Facts point={point} saysPlace={saysPlace} />
+          </span>
+        </button>
         {!deciding && (
-          <div className="flex shrink-0 gap-1">
+          <div className="flex shrink-0 gap-1 max-sm:pl-9">
             {decisionsOn(point).map((decision) => (
-              <Button key={decision} data-testid={`open-point-${decision}`} size="sm" variant={decision === 'dismiss' ? 'ghost' : 'secondary'} onClick={() => setDeciding(decision)}>
+              <Button
+                key={decision}
+                data-testid={`open-point-${decision}`}
+                size="sm"
+                variant={decision === 'dismiss' || decision === 'reopen' ? 'ghost' : 'secondary'}
+                onClick={() => {
+                  onPick()
+                  setDeciding(decision)
+                }}
+              >
                 {t(`openPoints.decision.${decision}`)}
               </Button>
             ))}
@@ -117,16 +172,22 @@ function PointRow({ app, point, onChanged }: { app: ViewProps['app']; point: Poi
   )
 }
 
-function Facts({ point }: { point: Point }) {
+function Facts({ point, saysPlace }: { point: Point; saysPlace: boolean }) {
   const t = useTranslations(mcpAppsCopy)
   const { locale } = useLocale()
-  const facts = [
-    t(`openPoints.status.${point.status}`),
-    t('openPoints.place', { document: point.documentName, page: point.page }),
-    point.assigneeName,
-    point.dueOn && t('openPoints.due', { date: formatCalendarDay(point.dueOn, locale) }),
-  ]
-  return <p className="text-muted-foreground text-xs break-words">{facts.filter(Boolean).join(' · ')}</p>
+  const late = isLate(point, localCalendarDay())
+  const facts = [t(`openPoints.status.${point.status}`), saysPlace && t('openPoints.place', { document: point.documentName, page: point.page }), point.assigneeName]
+  return (
+    <span className="text-muted-foreground text-xs break-words">
+      {facts.filter(Boolean).join(' · ')}
+      {point.dueOn && (
+        <span className={cn(late && 'text-warning font-medium')}>
+          {' · '}
+          {t(late ? 'openPoints.late' : 'openPoints.due', { date: formatCalendarDay(point.dueOn, locale) })}
+        </span>
+      )}
+    </span>
+  )
 }
 
 interface DecisionNoteProps {
@@ -163,7 +224,7 @@ function DecisionNote({ app, point, decision, onDone }: DecisionNoteProps) {
   }
 
   return (
-    <div className="flex flex-col gap-1.5" data-testid="open-point-note">
+    <div className="flex flex-col gap-1.5 pl-9" data-testid="open-point-note">
       <label htmlFor={id} className="text-muted-foreground text-xs">
         {t('openPoints.noteLabel')}
       </label>

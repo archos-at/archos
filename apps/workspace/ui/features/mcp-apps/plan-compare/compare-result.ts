@@ -55,27 +55,3 @@ export function olderTransform(alignment: CompareAlignment | null, width: number
   const [a, b, c, d, e, f] = alignment
   return `matrix(${[a, (b * height) / width, (c * width) / height, d, e * width, f * height].join(', ')})`
 }
-
-export interface Zoom {
-  scale: number
-  x: number
-  y: number
-}
-
-export const WHOLE_SHEET: Zoom = { scale: 1, x: 0, y: 0 }
-
-const LARGEST_ZOOM = 6
-const SHARE_OF_FRAME = 0.45
-
-const between = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
-
-/** The zoom that puts a change in the middle of the frame, as shares of the sheet moved up and left. */
-export function zoomOnto({ x, y, w, h }: Pick<CompareRegion, 'x' | 'y' | 'w' | 'h'>): Zoom {
-  const scale = between(SHARE_OF_FRAME / Math.max(w, h), 1, LARGEST_ZOOM)
-  const most = scale - 1
-  return {
-    scale,
-    x: between((x + w / 2) * scale - 0.5, 0, most),
-    y: between((y + h / 2) * scale - 0.5, 0, most),
-  }
-}

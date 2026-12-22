@@ -3,11 +3,14 @@
 # date: 2026-12-22
 features:
   - >
-    When your own assistant is connected to ARCHOS and can show views, it now
-    shows more than a proposal: two versions of a plan laid over each other
-    with every change marked, the sources and drawings behind an answer, the
-    open points of a project with buttons to settle them, and a place to drop
-    files straight into a project folder.
+    Your own assistant, connected to ARCHOS, now shows two versions of a plan
+    under a slider, with every change numbered and drawn before and after. The
+    open points of a project stand as pins on their plan, and you settle them
+    there.
+  - >
+    Your assistant now shows the sources behind an answer as the pages they
+    cite. It also takes files from your computer, dropped straight onto a
+    project folder.
   - >
     Ask your assistant for the open proposals and you get them all as cards,
     each with its own buttons.

@@ -524,6 +524,8 @@ export const EXPOSURE = {
   'proposal-card-apply': APP_ONLY,
   'proposal-card-dismiss': APP_ONLY,
   'plan-compare-page': APP_ONLY,
+  'answer-evidence-page': APP_ONLY,
+  'open-points-page': APP_ONLY,
   'open-points-update': APP_ONLY,
   'file-drop-link': APP_ONLY,
   'file-drop-file': APP_ONLY,

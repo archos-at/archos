@@ -164,6 +164,7 @@ export interface AskDocument {
 
 export interface AskSource {
   documentId: string
+  storedDocumentId?: string
   name: string
   page?: number
   clause?: string

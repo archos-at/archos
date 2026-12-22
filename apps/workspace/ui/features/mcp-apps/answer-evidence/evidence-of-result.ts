@@ -1,10 +1,13 @@
 import type { CallToolResult } from '@modelcontextprotocol/client'
 import { z } from 'zod'
 import { ASK_STATES } from '@/lib/agent-asks/ask-states'
+import { SOURCE_KINDS } from '@/shared/vocabularies.generated'
 import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
 import { drawnCardsOf } from '@/shared/cards/drawn-cards'
 
 const sourceSchema = z.object({
+  storedDocumentId: z.string().optional(),
+  kind: z.enum(SOURCE_KINDS).optional(),
   name: z.string(),
   page: z.number().optional(),
   clause: z.string().optional(),

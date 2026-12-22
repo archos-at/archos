@@ -9,9 +9,11 @@ import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { mcpAppsCopy } from '@/i18n/namespaces/mcp-apps'
+import { cn } from '@/lib/utils'
 import { isTerminalAskState } from '@/lib/agent-asks/ask-states'
 import { isDrawnCard } from '@/shared/cards/drawn-cards'
 import { Notice, Unreadable, Waiting, type HostApp, type ViewProps } from '../host/host-app'
+import { SourceSheet } from './source-sheet'
 import { evidenceOfResult, type Evidence, type EvidenceSource } from './evidence-of-result'
 
 const renderDrawnCard: CardRenderer = (card) => (isDrawnCard(card) ? <DrawnCard card={card} /> : null)
@@ -28,13 +30,16 @@ export function AnswerEvidenceView({ app, result }: Pick<ViewProps, 'app' | 'res
 
 function Answer({ app, ask, answer }: { app: HostApp; ask: Evidence; answer: NonNullable<Evidence['answer']> }) {
   const t = useTranslations(mcpAppsCopy)
-  const { url } = ask
+  const { url, question } = ask
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-3">
+        {question && <h1 className="text-page-title line-clamp-3 font-medium text-balance">{question}</h1>}
+        <Confidence answer={answer} />
+      </header>
       {answer.cards.map((card, index) => (
         <A2uiCard key={index} card={card} surfaceKey={`answer-${index}`} render={renderDrawnCard} />
       ))}
-      <Confidence answer={answer} />
       <Sources app={app} sources={answer.sources ?? []} />
       {url && (
         <Button variant="secondary" size="sm" className="self-start" data-testid="answer-evidence-open" onClick={() => void app.openLink({ url })}>
@@ -46,50 +51,41 @@ function Answer({ app, ask, answer }: { app: HostApp; ask: Evidence; answer: Non
   )
 }
 
+const LEVELS = ['low', 'medium', 'high'] as const
+
 function Confidence({ answer }: { answer: NonNullable<Evidence['answer']> }) {
   const t = useTranslations(mcpAppsCopy)
   if (answer.confidencePending) return <Notice testId="answer-evidence-confidence">{t('answerEvidence.confidencePending')}</Notice>
   if (!answer.confidence) return null
   const { level, cappedReason, reason } = answer.confidence
   const why = cappedReason ?? reason
+  const reached = LEVELS.indexOf(level)
   return (
-    <div className="flex flex-col gap-0.5" data-testid="answer-evidence-confidence">
-      <p className="text-sm font-medium">{t(`answerEvidence.confidence.${level}`)}</p>
-      {why && <p className="text-muted-foreground text-sm">{why}</p>}
+    <div className="flex items-start gap-3" data-testid="answer-evidence-confidence">
+      <span aria-hidden className="flex h-5 shrink-0 items-end gap-0.5">
+        {LEVELS.map((step, index) => (
+          <span key={step} className={cn('w-1.5 rounded-full', STEP_HEIGHT[step], index <= reached ? 'bg-foreground' : 'bg-foreground/15')} />
+        ))}
+      </span>
+      <p className="text-sm text-pretty">
+        <span className="font-medium">{t(`answerEvidence.confidence.${level}`)}</span>
+        {why && <span className="text-muted-foreground block">{why}</span>}
+      </p>
     </div>
   )
 }
+
+const STEP_HEIGHT = { low: 'h-2', medium: 'h-3.5', high: 'h-5' } as const
 
 function Sources({ app, sources }: { app: HostApp; sources: EvidenceSource[] }) {
   const t = useTranslations(mcpAppsCopy)
   if (sources.length === 0) return <Notice testId="answer-evidence-unsourced">{t('answerEvidence.noSources')}</Notice>
   return (
-    <section className="flex flex-col gap-1">
+    <section className="flex flex-col gap-3">
       <SectionLabel as="h2">{t('answerEvidence.sources', { count: sources.length })}</SectionLabel>
-      <ol className="flex flex-col" data-testid="answer-evidence-sources">
+      <ol className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-6" data-testid="answer-evidence-sources">
         {sources.map((source, index) => (
-          <li key={index}>
-            <button
-              type="button"
-              data-testid="answer-evidence-source-open"
-              onClick={() => void app.openLink({ url: source.url })}
-              className="rounded-control hover:bg-hover focus-visible:ring-ring flex min-h-9 w-full items-baseline gap-2 px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-2 pointer-coarse:min-h-11"
-            >
-              <span className="text-muted-foreground w-5 shrink-0 text-xs tabular-nums">{index + 1}</span>
-              <span className="flex min-w-0 flex-col">
-                <span>
-                  {source.name}
-                  {(source.clause || source.page !== undefined) && (
-                    <span className="text-muted-foreground">
-                      {source.clause ? `, ${source.clause}` : ''}
-                      {source.page === undefined ? '' : `, ${t('answerEvidence.page', { page: source.page })}`}
-                    </span>
-                  )}
-                </span>
-                {source.binding && <span className="text-muted-foreground text-xs">{source.binding}</span>}
-              </span>
-            </button>
-          </li>
+          <SourceSheet key={index} app={app} source={source} number={index + 1} />
         ))}
       </ol>
     </section>

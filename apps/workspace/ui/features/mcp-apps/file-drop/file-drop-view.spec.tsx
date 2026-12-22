@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@/test-utils'
+import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { answerOf, refusalWith, specApp } from '../host/spec-app'
 import { FileDropView } from './file-drop-view'
-import { folderChoicesOf } from './folders-of-result'
+import { folderTreeOf, pathOf } from './folders-of-result'
 
 const folder = (id: string, name: string, parentId: string | null, access = 'write') => ({ id, name, parentId, access })
 const FOLDERS = { rootAccess: 'write', folders: [folder('f-2', 'Grundrisse', 'f-1'), folder('f-1', 'Einreichung', null, 'read'), folder('f-3', 'Verträge', null, 'read')] }
@@ -25,16 +25,19 @@ const drop = (result: Record<string, unknown>, answer: Parameters<typeof specApp
   return host
 }
 
-describe('folderChoicesOf', () => {
-  it('offers only folders the person may file into, by their full path', () => {
-    expect(folderChoicesOf(answerOf(FOLDERS))).toEqual([{ id: null, path: '' }, { id: 'f-2', path: 'Einreichung / Grundrisse' }])
+describe('folderTreeOf', () => {
+  it('keeps the folders the person may file into and the way there, and no other', () => {
+    const root = folderTreeOf(answerOf(FOLDERS))
+    expect(root?.inside.map(({ name, mayFile }) => [name, mayFile])).toEqual([['Einreichung', false]])
+    expect(root?.inside[0]?.inside.map((node) => [pathOf(node), node.mayFile])).toEqual([['Einreichung / Grundrisse', true]])
   })
 })
 
 describe('FileDropView', () => {
   it('sends the bytes to the app and files them into the chosen folder, never through the assistant', async () => {
     const { calls, told } = drop(FOLDERS, (name) => (name === 'file-drop-link' ? LINK : answerOf({ document: { id: 'd-1' } })))
-    await userEvent.selectOptions(screen.getByLabelText('Folder'), 'f-2')
+    await userEvent.click(screen.getByRole('button', { name: 'Einreichung' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Grundrisse' }))
     await userEvent.upload(screen.getByLabelText('Choose files', { selector: 'input' }), file())
     expect(await screen.findByText('Filed')).toBeInTheDocument()
     expect(send).toHaveBeenCalledWith('https://app.example.test/put/s-1', expect.objectContaining({ method: 'PUT', body: expect.any(File), credentials: 'omit' }))
@@ -62,6 +65,19 @@ describe('FileDropView', () => {
     expect(await screen.findByText('Not filed')).toBeInTheDocument()
     await waitFor(() => expect(told).toEqual([expect.stringContaining('"B.pdf"')]))
     expect(told[0]).not.toContain('A.pdf')
+  })
+
+  it('files a file dropped on a folder into that folder, without opening it', async () => {
+    const { calls } = drop({ rootAccess: 'write', folders: [folder('f-9', 'Fotos', null)] }, (name) => (name === 'file-drop-link' ? LINK : answerOf({ document: { id: 'd-4' } })))
+    fireEvent.drop(screen.getByRole('button', { name: 'Fotos' }), { dataTransfer: { files: [file()] } })
+    expect(await screen.findByText('Filed')).toBeInTheDocument()
+    expect(calls.at(-1)).toEqual(['file-drop-file', expect.objectContaining({ folderId: 'f-9' })])
+  })
+
+  it('takes no file into a folder the person may only read', () => {
+    const { calls } = drop(FOLDERS, () => answerOf({}))
+    fireEvent.drop(screen.getByRole('button', { name: 'Einreichung' }), { dataTransfer: { files: [file()] } })
+    expect(calls).toEqual([])
   })
 
   it('is no drop zone for a person who may only read', () => {

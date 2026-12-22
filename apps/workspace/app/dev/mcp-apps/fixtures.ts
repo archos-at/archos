@@ -66,23 +66,6 @@ export const HOST_STYLES: McpUiStyles = {
   '--border-radius-lg': '10px',
 } as McpUiStyles
 
-const wall = 'fill="none" stroke="#1a1a1a" stroke-width="9"'
-const thin = 'fill="none" stroke="#1a1a1a" stroke-width="2"'
-const word = (x: number, y: number, text: string) => `<text x="${x}" y="${y}" font-family="sans-serif" font-size="24" fill="#1a1a1a">${text}</text>`
-
-const sheetOf = (drawing: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="1414" height="1000" viewBox="0 0 1414 1000"><rect width="1414" height="1000" fill="#fff"/>${drawing}</svg>`
-
-const SHELL = `<path ${wall} d="M150 150H1200V800H150Z M600 150V800 M600 470H1200"/>${word(180, 200, 'Wohnen 38,4 m²')}${word(640, 520, 'Schlafen 19,8 m²')}`
-
-export const olderSheet = (): string =>
-  sheetOf(`${SHELL}<path ${thin} d="M600 300H680V380 M900 470V390H980"/>${word(640, 200, 'Küche 17,9 m²')}<path ${thin} d="M250 800V812H450V800"/>`)
-
-export const newerSheet = (): string =>
-  sheetOf(
-    `<g transform="translate(21 0)">${SHELL}<path ${wall} d="M900 150V470"/><path ${thin} d="M600 300H680V380 M720 470V390H800"/>${word(625, 200, 'Küche 9,6 m²')}${word(925, 200, 'Bad 8,1 m²')}<path ${thin} d="M250 800V812H550V800"/></g>`,
-  )
-
 export const COMPARE = {
   newer: 'b1c2d3e4-5f60-4a7b-8c9d-0e1f2a3b4c5d',
   older: 'a0b1c2d3-4e5f-4a6b-9c8d-1e2f3a4b5c6d',
@@ -93,12 +76,14 @@ export const COMPARE = {
     alignment: [1, 0, 0, 1, 0.0149, 0],
     summary: ['3 changes on page 1.'],
     regions: [
-      { page: 1, x: 0.64, y: 0.145, w: 0.025, h: 0.33, label: 'New wall between kitchen and bathroom' },
-      { page: 1, x: 0.52, y: 0.38, w: 0.2, h: 0.1, label: 'Door to the bedroom moved 1.80 m to the left' },
-      { page: 1, x: 0.185, y: 0.79, w: 0.23, h: 0.035, label: 'Window in the living room widened from 2.00 m to 3.00 m' },
+      { page: 1, x: 0.578, y: 0.152, w: 0.016, h: 0.300, label: 'New wall between kitchen and bathroom' },
+      { page: 1, x: 0.499, y: 0.440, w: 0.065, h: 0.112, label: 'New door to the kitchen, 0.80 m wide' },
+      { page: 1, x: 0.175, y: 0.764, w: 0.149, h: 0.034, label: 'Window in the living room widened from 2.10 m to 3.20 m' },
     ],
   },
 }
+
+export const LETTER = 'c2d3e4f5-6071-4b8c-9d0e-1f2a3b4c5d6e'
 
 export const ANSWERED_ASK = {
   id: '6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a9b',
@@ -109,8 +94,9 @@ export const ANSWERED_ASK = {
     text: 'Nein. Die nutzbare Laufbreite von 110 cm liegt unter den geforderten 120 cm.',
     confidence: { level: 'medium', reason: 'Die Laufbreite ist aus dem Plan abgelesen, nicht vor Ort gemessen.' },
     sources: [
-      { name: 'OIB-Richtlinie 4', clause: 'Pkt. 2.4.3', page: 6, url: 'https://app.example.test/passage/1', binding: 'Verbindlich in Wien' },
-      { name: 'Schnitt A-A Index C.pdf', page: 1, url: 'https://app.example.test/passage/2' },
+      { kind: 'building_law', name: 'OIB-Richtlinie 4', clause: 'Pkt. 2.4.3', page: 6, url: 'https://app.example.test/passage/1', binding: 'Verbindlich in Wien' },
+      { kind: 'project', storedDocumentId: COMPARE.newer, name: 'Grundriss OG1 Index C.pdf', page: 1, url: 'https://app.example.test/passage/2' },
+      { kind: 'project', storedDocumentId: LETTER, name: 'Brandschutzkonzept Haus B.pdf', page: 3, url: 'https://app.example.test/passage/3' },
     ],
     drawnCards: [
       {
@@ -132,6 +118,8 @@ const point = (number: number, fields: object) => ({
   documentName: 'Grundriss OG1 Index C.pdf',
   number,
   page: 1,
+  w: null,
+  h: null,
   title: null,
   assigneeName: null,
   dueOn: null,
@@ -141,9 +129,10 @@ const point = (number: number, fields: object) => ({
 })
 
 export const OPEN_POINTS = [
-  point(1, { body: 'Türbreite Bad auf 90 cm ändern, barrierefrei.', assigneeName: 'Anna Berger', dueOn: '2027-01-15' }),
-  point(2, { body: 'Brandabschnitt zum Stiegenhaus: Tür als EI2 30-C kennzeichnen.', title: 'Brandschutz', status: 'proposed' }),
-  point(3, { body: 'Maßkette im Wohnraum fehlt.', status: 'resolved' }),
+  point(1, { x: 0.633, y: 0.440, w: 0.065, h: 0.112, body: 'Türbreite Bad auf 90 cm ändern, barrierefrei.', assigneeName: 'Anna Berger', dueOn: '2026-12-10' }),
+  point(2, { x: 0.416, y: 0.700, body: 'Brandabschnitt zum Stiegenhaus: Tür als EI2 30-C kennzeichnen.', title: 'Brandschutz', status: 'proposed' }),
+  point(3, { x: 0.319, y: 0.300, body: 'Lichte Raumhöhe im Wohnraum eintragen.', assigneeName: 'Jonas Mayr', dueOn: '2027-01-15' }),
+  point(4, { x: 0.248, y: 0.850, body: 'Maßkette an der Südfassade nachziehen.', status: 'resolved' }),
 ]
 
 const folder = (id: string, name: string, parentId: string | null, access = 'write') => ({ id, name, parentId, access })

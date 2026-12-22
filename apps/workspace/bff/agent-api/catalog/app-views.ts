@@ -88,6 +88,18 @@ export interface AppTool {
   readonly sendsBody?: true
 }
 
+const DRAWS_A_PAGE = {
+  operation: 'document-page-picture-get',
+  input: z
+    .object({
+      id: documentIdArgument,
+      page: z.number().int().min(1),
+      longSide: z.number().int().optional(),
+    })
+    .strict(),
+  places: { id: 'params.id', page: 'params.page', longSide: 'query.longSide' },
+} as const satisfies Pick<AppTool, 'operation' | 'input' | 'places'>
+
 export const APP_TOOLS = [
   {
     name: 'proposal-card-apply',
@@ -118,17 +130,23 @@ export const APP_TOOLS = [
   {
     name: 'plan-compare-page',
     view: PLAN_COMPARE_URI,
-    operation: 'document-page-picture-get',
     title: 'Draw one page of a compared sheet',
     description: 'Read by the plan comparison to draw a page, as document-get `view: page-picture` does.',
-    input: z
-      .object({
-        id: documentIdArgument,
-        page: z.number().int().min(1),
-        longSide: z.number().int().optional(),
-      })
-      .strict(),
-    places: { id: 'params.id', page: 'params.page', longSide: 'query.longSide' },
+    ...DRAWS_A_PAGE,
+  },
+  {
+    name: 'answer-evidence-page',
+    view: ANSWER_EVIDENCE_URI,
+    title: 'Draw the page a source cites',
+    description: 'Read by the view of an answer to draw a cited page, as document-get `view: page-picture` does.',
+    ...DRAWS_A_PAGE,
+  },
+  {
+    name: 'open-points-page',
+    view: OPEN_POINTS_URI,
+    title: 'Draw the page a point stands on',
+    description: 'Read by the list of open points to draw a point’s page, as document-get `view: page-picture` does.',
+    ...DRAWS_A_PAGE,
   },
   {
     name: 'open-points-update',

@@ -10,6 +10,10 @@ const point = (number: number, fields: object = {}) => ({
   documentName: 'EG.pdf',
   number,
   page: 1,
+  x: 0.5,
+  y: 0.5,
+  w: null,
+  h: null,
   title: null,
   body: `Point ${number}`,
   status: 'open',
@@ -20,15 +24,16 @@ const point = (number: number, fields: object = {}) => ({
 })
 const INPUT = { params: { id: 'project-1' }, query: { status: 'open' } }
 
+const PICTURE = { content: [{ type: 'resource' as const, resource: { uri: 'x', mimeType: 'image/jpeg', blob: 'QUJD' } }] }
+
 describe('OpenPointsView', () => {
   it('settles a point with Enter, on the status the person saw, and tells the assistant', async () => {
-    const { app, calls, told } = specApp((_name, args) => answerOf({ annotation: point(1, { status: args.status }) }))
+    const { app, calls, told } = specApp((name, args) => name === 'open-points-page' ? PICTURE : answerOf({ annotation: point(1, { status: args.status }) }))
     render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks: [point(1)], nextCursor: null })} />)
     await userEvent.click(screen.getByRole('button', { name: 'Done' }))
     await userEvent.type(screen.getByLabelText('Note in the thread'), 'Checked on site.{Enter}')
     await waitFor(() => expect(screen.getByTestId('open-point')).toHaveAttribute('data-status', 'resolved'))
-    expect(calls).toHaveLength(1)
-    expect(calls[0]).toEqual(['open-points-update', { documentId: 'd-1', id: 'p-1', status: 'resolved', expectedStatus: 'open', note: expect.stringContaining('Checked on site.') }])
+    expect(calls.filter(([name]) => name !== 'open-points-page')).toEqual([['open-points-update', { documentId: 'd-1', id: 'p-1', status: 'resolved', expectedStatus: 'open', note: expect.stringContaining('Checked on site.') }]])
     expect(told).toEqual([expect.stringContaining('#1 on "EG.pdf" (p-1) is now resolved')])
   })
 
@@ -52,7 +57,7 @@ describe('OpenPointsView', () => {
   it('offers what fits the status, and nothing to a reader', () => {
     const marks = [point(1, { status: 'proposed' }), point(2, { status: 'resolved' }), point(3, { canEdit: false })]
     render(<OpenPointsView app={specApp(() => answerOf({})).app} input={INPUT} result={answerOf({ marks, nextCursor: null })} />)
-    const names = screen.getAllByTestId('open-point').map((row) => within(row).queryAllByRole('button').map((button) => button.textContent))
+    const names = screen.getAllByTestId('open-point').map((row) => within(row).queryAllByRole('button').slice(1).map((button) => button.textContent))
     expect(names).toEqual([['Accept', 'Dismiss'], ['Reopen'], []])
   })
 
@@ -61,7 +66,25 @@ describe('OpenPointsView', () => {
     render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks: [point(1)], nextCursor: 'c-2' })} />)
     await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
     await waitFor(() => expect(screen.getAllByTestId('open-point')).toHaveLength(2))
-    expect(calls).toEqual([['project-annotation-list', { params: { id: 'project-1' }, query: { status: 'open', cursor: 'c-2' } }]])
+    expect(calls.filter(([name]) => name !== 'open-points-page')).toEqual([['project-annotation-list', { params: { id: 'project-1' }, query: { status: 'open', cursor: 'c-2' } }]])
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  it('pins every point of the sheet on it, and turns to another point’s sheet when that one is picked', async () => {
+    const { app, calls } = specApp(() => PICTURE)
+    const marks = [point(1), point(2), point(3, { documentId: 'd-2', documentName: 'OG.pdf', page: 4 })]
+    render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks, nextCursor: null })} />)
+    expect(await screen.findByAltText('EG.pdf, page 1')).toBeInTheDocument()
+    expect(screen.getAllByTestId('point-sheet-pin').map((pin) => pin.textContent)).toEqual(['1', '2'])
+    await userEvent.click(within(screen.getByTestId('open-points-list')).getByRole('button', { name: 'Show point 3' }))
+    expect(await screen.findByAltText('OG.pdf, page 4')).toBeInTheDocument()
+    expect(calls.map(([, args]) => [args.id, args.page])).toEqual([['d-1', 1], ['d-2', 4]])
+  })
+
+  it('leaves the list alone when the file has no page to draw', async () => {
+    const { app } = specApp(() => refusalWith(415))
+    render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks: [point(1)], nextCursor: null })} />)
+    await waitFor(() => expect(screen.queryByTestId('point-sheet')).toBeNull())
+    expect(screen.getByTestId('open-point')).toBeInTheDocument()
   })
 })

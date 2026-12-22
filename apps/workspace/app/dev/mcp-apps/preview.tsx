@@ -4,7 +4,7 @@ import type { McpUiHostContext } from '@modelcontextprotocol/ext-apps/app-bridge
 import type { AppViewName } from '@/lib/agent-api/catalog/app-views'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import { answered, fileDoor, planDoor, pointsDoor, proposalDoor } from './fake-doors'
+import { answered, evidenceDoor, fileDoor, planDoor, pointsDoor, proposalDoor } from './fake-doors'
 import { ANSWERED_ASK, COMPARE, FILE_PROPOSAL, HOST_STYLES, OPEN_POINTS, OPERATION_PROPOSAL, PROJECT_FOLDERS, READ_ONLY_PROPOSAL } from './fixtures'
 import { HostFrame, type Scene } from './host-frame'
 
@@ -41,12 +41,12 @@ const evidence = (label: string, hostContext: McpUiHostContext): Scene => ({
   hostContext,
   input: { params: { id: ANSWERED_ASK.id } },
   result: answered(ANSWERED_ASK),
-  door: () => () => answered({}),
+  door: () => evidenceDoor,
 })
 
 const points = (label: string, hostContext: McpUiHostContext): Scene => ({
   label,
-  says: 'Two points are still open on this project.',
+  says: 'Three points are still open on this project.',
   hostContext,
   input: PROJECT,
   result: answered({ marks: OPEN_POINTS, nextCursor: null }),
