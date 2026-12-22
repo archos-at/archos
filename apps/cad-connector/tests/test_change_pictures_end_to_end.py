@@ -3,6 +3,7 @@ import time
 import pytest
 
 from cad_connector import calls
+from cad_connector.story_plans import zone_name_or_number
 from cad_simulator import batch, writing
 from cad_simulator.archicad import CommandError
 from cad_simulator.building import COMPOSITES, FIRST_DOOR, STORIES
@@ -60,6 +61,18 @@ def test_a_preview_draws_its_elements_among_the_rest_of_their_story(open_office)
     first = shapes(found, "changed")[walls[0].guid]
     assert (first["points"], first["closed"]) == ([[0.0, 0.0], [12.0, 0.0], [12.0, 0.38], [0.0, 0.38]], True)
     assert [one["role"] for one in found["plan"]["shapes"]][-4:] == ["changed"] * 4
+
+
+def test_the_rooms_of_the_plan_are_called_as_in_the_model(open_office):
+    drawn = shapes(open_office.workspace.result("rehearse", rebuilt(outer_walls(open_office)[0])), "context")
+    names = {guid: one.get("name") for guid, one in drawn.items() if one["type"] == "Zone"}
+    assert names == {one.guid: one.details["name"] for one in of_kind(open_office, "Zone")}
+    assert not any("name" in one for one in drawn.values() if one["type"] != "Zone")
+
+
+def test_a_room_without_a_name_goes_by_its_number():
+    assert zone_name_or_number({"type": "Zone", "details": {"name": " ", "numberStr": "2.09"}}) == "2.09"
+    assert zone_name_or_number({"type": "Zone", "details": {}}) is None
 
 
 def test_a_wall_unlike_the_others_is_odd(open_office):

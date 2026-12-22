@@ -6,8 +6,9 @@ import type {
   CadErrorCode,
   CadShowRequest,
   CadShownView,
+  CadWorkView,
 } from '@/lib/cad/wire'
-import type { ChangeOnCard } from './change-decision'
+import type { ChangeOnCard, Closed } from './change-decision'
 
 export interface CadShown {
   shown: number
@@ -25,12 +26,26 @@ export interface CadClient {
   shown(projectId: string, answerId: string, signal?: AbortSignal): Promise<CadShownView>
   change(projectId: string, changeId: string, signal?: AbortSignal): Promise<ChangeOnCard>
   revert(projectId: string, changeId: string): Promise<ChangeOnCard>
+  work(projectId: string, callId: string, signal?: AbortSignal): Promise<CadWorkView>
 }
 
 export type ShowRequest = CadShowRequest
 
 export type CadProblem =
-  CadErrorCode | 'no_model' | 'several_models' | 'offline' | 'denied' | 'gone' | 'network'
+  | CadErrorCode
+  | Closed
+  | 'no_model'
+  | 'several_models'
+  | 'offline'
+  | 'denied'
+  | 'gone'
+  | 'network'
+  | 'already_applied'
+  | 'inseparable'
+  | 'not_in_preview'
+  | 'nothing_left'
+  | 'not_revertible'
+  | 'unnamed'
 
 const PROBLEMS: Readonly<Record<CadProblem, true>> = {
   no_model: true,
@@ -46,6 +61,15 @@ const PROBLEMS: Readonly<Record<CadProblem, true>> = {
   unavailable: true,
   timeout: true,
   internal: true,
+  superseded: true,
+  dismissed: true,
+  withdrawn: true,
+  already_applied: true,
+  inseparable: true,
+  not_in_preview: true,
+  nothing_left: true,
+  not_revertible: true,
+  unnamed: true,
 }
 
 const isProblem = (value: unknown): value is CadProblem =>
@@ -54,12 +78,16 @@ const isProblem = (value: unknown): value is CadProblem =>
 export const problemNamed = (reason: string | null): CadProblem =>
   isProblem(reason) ? reason : 'internal'
 
+/** Why a request was refused. A refusal with a reason nobody worded is never one to simply repeat. */
 export function problemOf(error: unknown): CadProblem {
-  if (!(error instanceof ApiRequestError)) return 'network'
-  if (isProblem(error.reason)) return error.reason
-  if (error.status === 401 || error.status === 403) return 'denied'
-  if (error.status === 404) return 'gone'
-  return 'internal'
+  const refusal = record(error)
+  const status = refusal?.status
+  if (typeof status !== 'number') return 'network'
+  const reason = refusal?.reason ?? record(refusal?.details)?.reason
+  if (isProblem(reason)) return reason
+  if (status === 401 || status === 403) return 'denied'
+  if (status === 404) return 'gone'
+  return typeof reason === 'string' || status < 500 ? 'unnamed' : 'internal'
 }
 
 export const isAbort = (error: unknown): boolean =>
@@ -127,6 +155,8 @@ export const HTTP_CAD_CLIENT: CadClient = {
     json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}`, { signal }),
   revert: (projectId, changeId) =>
     json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}/revert`, { method: 'POST' }),
+  work: (projectId, callId, signal) =>
+    json(`${ofProject(projectId)}/read`, { method: 'POST', body: { view: 'work', callId }, signal }),
 }
 
 export function parseCadEvent(event: unknown): CadEvent | null {

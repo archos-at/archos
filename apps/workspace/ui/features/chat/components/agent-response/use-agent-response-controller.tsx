@@ -50,7 +50,7 @@ import { ViewerActionRow } from '../ViewerActionRow'
 import { turnMemoryItems } from '../../lib/turn-memory'
 import { usePersonalTurnNotes } from '../../stores/turn-notes-store'
 import { anatomyBesideCards, answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
-import { proposesModelChange } from '../../lib/model-change-answer'
+import { proposesModelChange } from '@/features/cards/model-change'
 import { awaitsDecision } from '@/lib/turns/stopped-answer'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 

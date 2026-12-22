@@ -1,7 +1,8 @@
 import type { ChangeOnCard } from '@/features/cad'
 import type { CadChangeRow } from '@/lib/cad/wire'
 
-type Plan = NonNullable<ChangeOnCard['plan']>
+type Picture = NonNullable<ChangeOnCard['picture']>
+type Plan = Picture['plans'][number]
 type Shape = Plan['shapes'][number]
 type Role = Shape['role']
 type Point = Shape['points'][number]
@@ -157,26 +158,36 @@ const rowsOf = (
     }))
   )
 
-type Scene = Pick<ChangeOnCard, 'title' | 'changes' | 'reason' | 'leftOut' | 'plan' | 'composites'>
+const drawnAs = (plans: Plan[], composites: Picture['composites'] = {}): Picture => ({
+  plan: plans[0] ?? null,
+  plans,
+  composites,
+})
+
+type Scene = Pick<ChangeOnCard, 'title' | 'changes' | 'reason' | 'leftOut' | 'picture'>
 
 const OLD = 'AW 25 HLZ + 18 WDVS'
 const NEW = 'AW 38 HLZ + 14 WDVS'
 const outer = STORY.filter(({ part }) => part === 'facade' || part === 'core')
 
 export const WALL_SCENE = {
-  title: `10 Außenwände im 2. OG bekommen ${NEW}`,
+  title: `15 Außenwände im 2. OG bekommen ${NEW}`,
   reason: 'Die übrigen Geschosse haben diesen Aufbau schon.',
   leftOut: [{ what: '3 Wände im Dachgeschoss', why: 'Sie gehören nicht zum 2. OG.' }],
   changes: rowsOf(outer, ({ part }) => [
     { field: 'Aufbau', before: part === 'core' ? '20 cm Stahlbeton' : OLD, after: NEW },
-  ]),
-  plan: planWith(({ part }) =>
-    part === 'facade' ? 'changed' : part === 'core' ? 'odd' : 'context'
-  ),
-  composites: {
+  ]).map((row) => ({
+    ...row,
+    section: {
+      before: { thickness: 0.45, outerFace: 0.185 },
+      after: { thickness: 0.52, outerFace: 0.14 },
+    },
+  })),
+  picture: drawnAs(
+    [planWith(({ part }) => (part === 'facade' ? 'changed' : part === 'core' ? 'odd' : 'context'))],
+    {
     [OLD]: {
       thickness: 0.45,
-      reference: 0.185,
       layers: [
         { name: 'Außenputz', thickness: 0.005, core: false },
         { name: 'Dämmung', thickness: 0.18, core: false },
@@ -186,13 +197,12 @@ export const WALL_SCENE = {
     },
     [NEW]: {
       thickness: 0.52,
-      reference: 0.14,
       layers: [
         { name: 'Dämmung', thickness: 0.14, core: false },
         { name: 'Hochlochziegel', thickness: 0.38, core: true },
       ],
     },
-  },
+  }),
 } satisfies Scene
 
 const doors = STORY.filter(({ part }) => part === 'door')
@@ -203,8 +213,7 @@ export const DOOR_SCENE = {
   changes: rowsOf(doors, (one, index) => [
     { field: 'Türnummer', before: one.id, after: `T2.${String(index + 1).padStart(2, '0')}` },
   ]),
-  plan: planWith(({ part }) => (part === 'door' ? 'changed' : 'context')),
-  composites: {},
+  picture: drawnAs([planWith(({ part }) => (part === 'door' ? 'changed' : 'context'))]),
 } satisfies Scene
 
 const offices = STORY.filter(({ id, part }) => part === 'room' && ['2.09', '2.10'].includes(id))
@@ -213,8 +222,7 @@ export const ROOM_SCENE = {
   reason: null,
   leftOut: [],
   changes: rowsOf(offices, ({ name }) => [{ field: 'Nutzung', before: name, after: 'Büro' }]),
-  plan: planWith((one) => (offices.includes(one) ? 'changed' : 'context')),
-  composites: {},
+  picture: drawnAs([planWith((one) => (offices.includes(one) ? 'changed' : 'context'))]),
 } satisfies Scene
 
 const gone = STORY.filter(({ id }) => ['IW-04', 'IW-05', 'T-05', 'T-07'].includes(id))
@@ -225,8 +233,7 @@ export const DEMOLITION_SCENE = {
   changes: rowsOf(gone, () => [
     { field: 'Umbaustatus', before: 'Bestand', after: 'Abbruch' },
   ]),
-  plan: planWith((one) => (gone.includes(one) ? 'demolished' : 'context')),
-  composites: {},
+  picture: drawnAs([planWith((one) => (gone.includes(one) ? 'demolished' : 'context'))]),
 } satisfies Scene
 
 const slender = STORY.filter(({ part }) => part === 'window')
@@ -242,7 +249,7 @@ export const STORIES_SCENE = {
   reason: null,
   leftOut: [],
   changes: [...windowsOn(2, slender), ...windowsOn(3, slender.slice(0, 4))],
-  plans: [
+  picture: drawnAs([
     planWith(({ part }) => (part === 'window' ? 'changed' : 'context')),
     {
       ...upper,
@@ -253,5 +260,11 @@ export const STORIES_SCENE = {
           : { ...shape, role: 'context' as const }
       }),
     },
-  ],
+  ]),
+} satisfies Partial<ChangeOnCard>
+
+/** A sentence that does not begin with the number, and no drawing. */
+export const WORDED_SCENE = {
+  title: `Außenwände im 2. OG auf ${NEW} setzen`,
+  changes: WALL_SCENE.changes,
 } satisfies Partial<ChangeOnCard>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { decisionOf, replacesFormula, type ChangeOnCard } from './change-decision'
+import { alsoChangedOf, decisionOf, replacesFormula, type ChangeOnCard } from './change-decision'
 import { layerChange } from './composites'
 import { anchorsOf, placeLabels, sameElement, wordsAtElements } from './plan-labels'
 import { boxOf, frameOf, joinCorners, type PlanShape, type Point } from './plan-shapes'
@@ -100,15 +100,15 @@ describe('the words in a plan', () => {
     expect(wordsAtElements([row({ action: 'delete', after: null }), other], print).size).toBe(1)
   })
 
-  it('names a few rooms once each, and never under something that is marked', () => {
+  it('names the rooms, the one there is once first, and never under something that is marked', () => {
     const room = (left: number, name: string) =>
       shape(box(left, 0, left + 5, 5), { type: 'Zone', name })
     const rooms = [room(0, 'Zimmer'), room(5, 'Zimmer'), room(10, 'Lift')]
     const view = frame(rooms)
     const free = anchorsOf(rooms, { labels: [], dots: [] }, view)
-    expect(free.map(({ name }) => name)).toEqual(['Lift', 'Zimmer'])
+    expect(free.map(({ name }) => name)).toEqual(['Lift', 'Zimmer', 'Zimmer'])
     const dots = [{ guid: 'd', at: view.at([12.5, 2.5]) }]
-    expect(anchorsOf(rooms, { labels: [], dots }, view).map(({ name }) => name)).toEqual(['Zimmer'])
+    expect(anchorsOf(rooms, { labels: [], dots }, view).map(({ name }) => name)).toEqual(['Zimmer', 'Zimmer'])
   })
 })
 
@@ -141,13 +141,37 @@ describe('the build-up of a wall', () => {
 
 describe('a change as the server sends it', () => {
   const view = (over: object) =>
-    ({ id: 'c', status: 'applied', changes: [row({})], outcome: null, ...over }) as unknown as ChangeOnCard
+    ({ id: 'c', status: 'applied', changes: [row({})], outcome: null, outdatedZones: [], ...over }) as unknown as ChangeOnCard
 
   it('takes the drawing from the picture it came with', () => {
     const plan = { story: null, storyName: null, shapes: [shape(box(0, 0, 1, 1))] }
-    const decision = decisionOf(view({ picture: { plan, composites: { neu: { thickness: 1, layers: [] } } } }))
+    const decision = decisionOf(view({ picture: { plan, plans: [], composites: { neu: { thickness: 1, layers: [] } } } }))
     expect(decision.plans).toEqual([plan])
     expect(Object.keys(decision.composites)).toEqual(['neu'])
+  })
+
+  it('draws every story the picture holds', () => {
+    const storey = (story: number) => ({ story, storyName: null, shapes: [shape(box(0, 0, 1, 1))] })
+    const empty = { story: 3, storyName: null, shapes: [] }
+    const picture = { plan: storey(1), plans: [storey(1), storey(2), empty], composites: {} }
+    expect(decisionOf(view({ picture })).plans.map(({ story }) => story)).toEqual([1, 2])
+  })
+
+  it('takes openings of a changed wall and notes for followers, and nothing else', () => {
+    const also = (type: string, action: CadChangeRow['action'] = 'modify') => row({ guid: `${type}-${action}`, type, action })
+    const alsoChanged = [also('Window'), also('Door', 'delete'), also('Label'), also('Slab')]
+    const types = (on: string) => {
+      const { followed, unexpected } = alsoChangedOf(
+        view({ changes: [row({ type: on })], outcome: { alsoChanged } })
+      )
+      return [followed, unexpected].map((rows) => rows.map(({ type }) => type))
+    }
+    expect(types('Wall')).toEqual([['Window', 'Label'], ['Door', 'Slab']])
+    expect(types('Zone')).toEqual([['Label'], ['Window', 'Door', 'Slab']])
+  })
+
+  it('counts the elements read back as the server did', () => {
+    expect(decisionOf(view({ outcome: { elements: 16, confirmedElements: 15 } })).missing).toBe(1)
   })
 
   it('knows which elements were missed, once each, and says nothing when one is unnamed', () => {

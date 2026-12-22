@@ -10,12 +10,8 @@ import { useElementWords } from '../hooks/use-element-words'
 import { useShownStore } from '../hooks/shown-element'
 import { useCadEvents } from '../hooks/use-cad-events'
 import { useLiveResource } from '../hooks/use-live-resource'
-import type { CadShownView } from '@/lib/cad/wire'
-import type { StoryPlan as Plan } from '../lib/plan-shapes'
 import { HighlightToggle } from './highlight-toggle'
 import { StoryPlan } from './story-plan'
-
-type ShownWithPlan = CadShownView & { plan?: Plan | null }
 
 /** The elements an answer highlighted in the CAD program: end the highlight, or show it again. */
 export function ShownByAnswer({ projectId, answerId }: { projectId: string; answerId: string }): JSX.Element | null {
@@ -54,7 +50,7 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
       replace(data)
     }
   }
-  const { plan } = data as ShownWithPlan
+  const { plan } = data
   const elements = t('change.elements', { count: data.elements, shown: formatCount(data.elements, locale) })
   const toggleButton = (
     <HighlightToggle

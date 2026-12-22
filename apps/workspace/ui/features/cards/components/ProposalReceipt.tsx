@@ -37,6 +37,10 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   title?: string
   open: ReactNode
   headline: (proposal: ProposalOfKind<K>) => string
+  /** For a decision that went through and still fell short. */
+  decidedTone?: ProposalTone
+  /** Why it cannot be decided, in the words of the card; takes the place of the general sentence. */
+  refusal?: string | null
   decidedBody?: (proposal: ProposalOfKind<K>) => ReactNode
   alternative?: { label: string; working: string; body: ApplyProposalRequest }
   acceptBlocked?: string
@@ -54,6 +58,8 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   title,
   open,
   headline,
+  decidedTone,
+  refusal,
   decidedBody,
   alternative,
   acceptBlocked,
@@ -70,7 +76,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   if (proposal && proposal.status !== 'proposed') {
     const { status } = proposal
     return (
-      <ProposalShell tone={STATUS_TONE[status]}>
+      <ProposalShell tone={decidedTone ?? STATUS_TONE[status]}>
         <p className={HEADLINE_CLASS[status]} data-testid="proposal-status" data-status={status}>
           {headline(proposal)}
         </p>
@@ -120,7 +126,12 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       {/* Why there is nothing to press, stated where the buttons would be:
           the object could not be read, or the server says this reader may not
           decide it (no write access to the project). */}
-      {problem === 'load' && (
+      {problem && refusal && (
+        <p className="text-foreground text-sm" role="status" data-testid="proposal-refused">
+          {refusal}
+        </p>
+      )}
+      {problem === 'load' && !refusal && (
         <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
           {t('cards.proposalReceipt.loadError')}
         </p>
@@ -133,7 +144,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
 
       {/* A refusal the server named is said in its own words, in ink: it is a
           rule holding (a temporary chat keeps nothing), not something that broke. */}
-      {problem === 'apply' && refusalCode === 'TEMPORARY_CONVERSATION' ? (
+      {refusal ? null : problem === 'apply' && refusalCode === 'TEMPORARY_CONVERSATION' ? (
         <p className="text-foreground text-sm" role="status" data-testid="proposal-refused" data-code={refusalCode}>
           {t('cards.proposalReceipt.temporaryConversation')}
         </p>

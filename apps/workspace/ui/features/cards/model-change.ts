@@ -1,4 +1,4 @@
-import { CAD_CHANGE_APPLY, CAD_PUBLISH } from '@/features/cards/lib/cad-proposal'
+import { CAD_CHANGE_APPLY, CAD_PUBLISH } from './lib/cad-proposal'
 import type { AnswerCard } from '@/shared/cards/schemas'
 
 const MODEL_CHANGES: ReadonlySet<string> = new Set([CAD_CHANGE_APPLY, CAD_PUBLISH])

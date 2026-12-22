@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { useShowElement } from '../hooks/shown-element'
-import { canTakeOut, decisionOf, type ChangeOnCard } from '../lib/change-decision'
+import { canTakeOut, decisionOf, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
 import { summarize } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
@@ -100,6 +100,8 @@ function ChangePlan({
   const words = useElementWords()
   const { status, changes, projectId, id, outcome } = change
   const { revertedBy, unconfirmed, conflicts } = decisionOf(change)
+  const unlike = useMemo(() => new Set(unlikeOthers(change)), [change])
+  const unlikeHere = useMemo(() => new Set([...unlike].map(sameElement)), [unlike])
   const { peek, endPeek } = useShowElement(projectId)
   const [resting, setResting] = useState<string | null>(null)
 
@@ -139,6 +141,7 @@ function ChangePlan({
     const kept = guid === null || (elements?.get(guid)?.ticked ?? row !== undefined)
     if (!kept) return status === 'previewed' ? 'stays' : null
     const kind = changeOf(shape, row)
+    if (kind === 'changes' && status === 'previewed' && guid && unlikeHere.has(guid)) return 'unlike'
     if (kind !== 'changes' || status !== 'applied') return kind
     return confirmed && guid && !confirmed.has(guid) ? 'stays' : 'done'
   }
@@ -181,6 +184,25 @@ function ChangePlan({
                 <Key className={told === 'added' ? 'bg-(--data-series-8)' : 'bg-(--data-series-4)'}>
                   {t(`plan.${told}`)}
                 </Key>
+              )}
+              {selection.takenOut === 0 && unlike.size > 0 && (
+                <span className="flex items-center gap-1">
+                  <Key className="border-info border-[1.5px]">
+                    {t('plan.unlike', { count: unlike.size })}
+                  </Key>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="px-2"
+                    onClick={() =>
+                      selection.set(changes.filter(({ guid }) => guid && unlike.has(guid)), false)
+                    }
+                    data-attr="cad-change-leave-out"
+                  >
+                    {t('plan.leaveOut')}
+                  </Button>
+                </span>
               )}
               {selection.takenOut > 0 && (
                 <span className="flex items-center gap-1">
