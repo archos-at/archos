@@ -5,10 +5,12 @@ from collections.abc import Sequence
 from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
+from agent.knowledge.turn_inventory import get_turn_documents
 
 INVENTORY_ORDER: tuple[Shelf, ...] = (Shelf.OFFICE_SHELF, Shelf.PROJECT, Shelf.SESSION, Shelf.BASE)
 
 _IN_FLIGHT_MAX_NAMED = 5
+_ATTACHED_MAX_NAMED = 12
 
 
 def in_flight_paragraph(in_flight: Sequence[str] | None) -> str | None:
@@ -41,6 +43,25 @@ def still_reading_paragraph(still_reading: Sequence[str] | None) -> str | None:
         f"{', '.join(f'`{name}`' for name in shown)}{tail}. If the question depends on what a drawing in one "
         "of them shows and the search returns nothing from it, say that its drawings are still being read; "
         "do not conclude that the drawing does not show it."
+    )
+
+
+def _value(doc: object, field: str) -> object:
+    return doc.get(field) if isinstance(doc, dict) else getattr(doc, field, None)
+
+
+def attached_files_paragraph(open_file: str | None) -> str | None:
+    rows = [doc for doc in get_turn_documents() if parse_shelf(_value(doc, "shelf")) is Shelf.SESSION]
+    names = list(dict.fromkeys(str(name) for doc in rows if (name := _value(doc, "file_name"))))
+    if not names or names == [open_file]:
+        return None
+    shown = names[:_ATTACHED_MAX_NAMED]
+    rest = len(names) - len(shown)
+    tail = f", and {rest} more" if rest > 0 else ""
+    return (
+        f"**Files attached to this chat** ({len(names)}): {', '.join(f'`{name}`' for name in shown)}{tail}. "
+        "A question about „die Dateien“, „beide“ or one of these names means these files, not only the open one. "
+        "The names are an index, no source: read a file before you say what it contains."
     )
 
 
