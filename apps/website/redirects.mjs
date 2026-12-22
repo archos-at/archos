@@ -1,8 +1,7 @@
 /**
  * Route fates: where every public address of the old site lives now.
  *
- * Each old address gets one fate (owner decision D7, plan in
- * docs/product/website-conversion-and-seo.md, "Route fates"):
+ * Each old address gets one fate (owner decision D7):
  *   - 301 to the closest page that exists now, in one hop to its final target;
  *   - 410 Gone when nothing here answers what the old page did;
  *   - served: the same address lives on (no row here).
@@ -19,8 +18,8 @@
  *
  * An old address keeps the spelling it was published under, product names
  * included, because links and search results out in the world still use it.
- * That is why the brand-name checks skip this file (scripts/check_brand_names.py
- * EXCLUDED, scripts/check_brand_prose.py HISTORY_PATHS); new routes never carry
+ * That is why the brand-name checks skip this file (ci/checks/check_brand_names.py
+ * EXCLUDED, ci/checks/check_brand_prose.py HISTORY_PATHS); new routes never carry
  * a brand. `redirects.test.mjs` holds every row to a page that exists, and
  * `scripts/check-route-fates.mjs` asks the built server for each one.
  */

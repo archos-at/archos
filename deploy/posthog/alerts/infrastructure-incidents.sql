@@ -19,7 +19,7 @@ FROM (
     -- Every stack, dev included. A SeaweedFS disk past its free-space floor turns
     -- volumes read-only, and every write into such a bucket answers a bare 500:
     -- dev's 10 GiB disk filled on 2026-11-12 and project mail and uploads failed
-    -- for two days before anyone looked (docs/contributing/gotchas.md).
+    -- for two days before anyone looked.
     SELECT
         coalesce(sr.env, '?') AS env,
         maxIf(m.value, m.metric_name = 'SeaweedFS_volumeServer_resource' AND sr.kind = 'used') AS used,

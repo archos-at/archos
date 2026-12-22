@@ -112,7 +112,15 @@ export interface ViewerTarget {
   key: string
 }
 
+export interface PreviewWalk {
+  files: readonly FileItem[]
+  complete: boolean
+  open: (fileId: string) => void
+}
+
 interface FilePreviewState {
+  walk: PreviewWalk | null
+  steppedTo: string | null
   viewerTarget: ViewerTarget | null
   setViewerTarget: (target: ViewerTarget | null) => void
   file: FileItem | null
@@ -141,6 +149,8 @@ interface FilePreviewState {
 }
 
 export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
+  walk: null,
+  steppedTo: null,
   viewerTarget: null,
   setViewerTarget: (viewerTarget) => set({ viewerTarget }),
   file: null,
@@ -174,6 +184,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       mode: 'modal',
       hidden: false,
       keepsSubject: true,
+      steppedTo: null,
       viewerTarget: same ? viewerTarget : null,
       context,
     })

@@ -41,8 +41,7 @@ sdks:
   - 'js:@posthog/next'
   - 'py:posthog'
 evidence:
-  - docs/adr/0100-posthog-is-the-product-platform-and-langfuse-feeds-it.md
-  - docs/adr/0118-posthog-support-is-the-record-for-product-feedback.md
+  - docs/decisions.md
   - apps/workspace/bff/product-feedback/service.ts
   - deploy/pulumi/src/platform/otel-collector.ts
 agreement:

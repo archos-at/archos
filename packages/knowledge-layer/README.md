@@ -1,49 +1,7 @@
-# Knowledge Layer
+# Knowledge layer: `packages/knowledge-layer`
 
-The agent's knowledge layer: it reads the office's documents and the legal corpus,
-and finds the passages the agent cites.
+Finds the passages the agent cites, in the office's documents and the legal corpus. The file service (`apps/files`)
+reads the files; this layer searches what it wrote. Qdrant is the only vector store, on purpose (ADR-0115).
 
-For comprehensive documentation, see [`KNOWLEDGE-LAYER-SETUP.md`](./KNOWLEDGE-LAYER-SETUP.md).
-
-## Installation
-
-```bash
-uv pip install -e "packages/knowledge-layer[llamaindex]"
-```
-
-## Layout
-
-The import root is `knowledge_layer` (the directory is `src/`), one folder per job:
-
-| Package | What it does |
-|---|---|
-| `catalog/` | The knowledge catalogue: collections, file listings, deletes, the TTL cleanup of session collections |
-| `search/` | `knowledge_search`: the retriever, fusion, rerank, HyDE, the requery judge, the result block |
-| `read_passage/` | `read_passage`: opening a named passage |
-| `browse/` | `list_files` and the exact search |
-| `estate/` | The documents as a read-only filesystem (`ls`, `glob`, `grep`, `read_file`) |
-| `vector_store/` | The vector store, the only code that imports `qdrant_client` |
-
-What fits no one job sits at the top: the plugin registration (`register.py`),
-the embedding client and the environment knobs both sides use, `view_image`,
-`stored_pages`. Code outside a package imports from the package, not its files
-([the rule](../../docs/contributing/code-conventions.md#a-package-is-imported-by-its-surface)).
-
-## The backend
-
-There is one: `llamaindex` (Qdrant as the one vector store, query embeddings
-and the VLM through OpenRouter; the file service `apps/files` reads the files). It is the production backend, and it has been since the
-first commit: every deployment has run on it.
-
-This package once also carried a second backend, a client for NVIDIA's hosted
-retrieval service that came with the upstream template. Its README row called it
-"Production, multi-user", which was never true of this package: no deployment
-ever ran it, and it could not run the product's retrieval. It was deleted in
-[ADR-0072](../../docs/adr/0072-the-knowledge-layer-has-one-backend-llamaindex.md).
-
-The `BaseRetriever`/`BaseIngestor` seam and the adapter registry in
-`agent.knowledge.factory` stay: tests register fakes through them.
-
-## Usage
-
-See [Web UI Mode](./KNOWLEDGE-LAYER-SETUP.md#web-ui-mode) for document upload and chat interfaces.
+If an import fails with `cannot import name 'core' from 'llama_index' (unknown location)`, a namespace package is half
+installed: reinstall the whole extra, `uv pip install -e "packages/knowledge-layer[llamaindex]"`.

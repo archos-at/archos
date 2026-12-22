@@ -2,7 +2,6 @@ import { sign, testKey, type TestKey } from './hostile'
 
 // An Exchange Online inbox rule's redirect: X-MS-Exchange-Inbox-Rules-Loop and no Auto-Submitted
 // (Exchange Team blog, "Loop prevention in Exchange Online demystified", 2021-05-03).
-// The rest of the hop and what it does to the verdict: docs/architecture/inbound-mail.md.
 export const OFFICE_PROJECT_MAILBOX = 'projekt-kienberg@buero-muster.at'
 export const TENANT_DOMAIN = 'buermuster.onmicrosoft.com'
 export const SRS_ENVELOPE = `bounces+SRS=k3b2Z=QZ@${TENANT_DOMAIN}`

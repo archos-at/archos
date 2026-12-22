@@ -43,7 +43,7 @@ export function backgroundWorkAlertRules(): string {
       for: "15m",
       severity: "warning",
       summary: `The 95th percentile wait from queued to assigned has passed ${t.schedulingLagSeconds} s`,
-      check: "docs/deployment/hatchet.md, \"What to watch\"",
+      check: `kubectl -n ${ns} get pods -o wide && kubectl -n ${ns} exec ${statefulSet}-0 -- rabbitmqctl list_queues name messages_ready consumers`,
     },
   ];
   const q = JSON.stringify;

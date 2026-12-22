@@ -10,7 +10,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci" / "checks"))
 
 from check_data_flow_register import OPEN_DELETION  # noqa: E402
 from check_data_flow_register import REPO_ROOT  # noqa: E402

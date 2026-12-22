@@ -9,8 +9,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _load(name: str):
-    path = REPO_ROOT / "scripts" / f"{name}.py"
+def _load(name: str, directory: str = "scripts"):
+    path = REPO_ROOT / directory / f"{name}.py"
     sys.path.insert(0, str(path.parent))
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
@@ -19,7 +19,7 @@ def _load(name: str):
     return module
 
 
-check = _load("check_data_flow_register")
+check = _load("check_data_flow_register", "ci/checks")
 generate = _load("generate_subprocessor_pages")
 
 

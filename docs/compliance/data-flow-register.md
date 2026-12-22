@@ -1,6 +1,6 @@
 # The data-flow register
 
-Decision: [ADR-0161](../adr/0161-every-outbound-flow-is-a-row-in-one-data-flow-register.md).
+Decision: ADR-0161.
 
 Every place data leaves our cluster is one row in `configs/subprocessors/`: which
 processor, which data, for what purpose, where it is processed, on which transfer
@@ -23,7 +23,7 @@ is still open before the annex can be signed.
 
 ## The ratchet
 
-`scripts/check_data_flow_register.py` (the `data-flow-register` pre-commit hook,
+`ci/checks/check_data_flow_register.py` (the `data-flow-register` pre-commit hook,
 and `tests/test_data_flow_register.py` in the backend suite) reads every file that
 ships or deploys: the whole of `apps/`, `packages/`, `deploy/` and `configs/`
 (the website, the CMS, Helm and `ifc-spatial-py` included), plus Compose,
@@ -120,7 +120,7 @@ person's review, with a release note.
 
 ## Adding a flow
 
-1. Add or extend the row; run `.venv/bin/python scripts/check_data_flow_register.py`
+1. Add or extend the row; run `.venv/bin/python ci/checks/check_data_flow_register.py`
    until it is clean.
 2. Run `.venv/bin/python scripts/generate_subprocessor_pages.py` and commit the
    two generated files.

@@ -14,7 +14,7 @@ import { useFolderDragProps, useFolderDropTarget } from '../hooks/use-document-d
 import { Checkbox } from '@/components/ui/checkbox'
 import { folderKey } from '../lib/selection-key'
 import { FolderName } from './file-name'
-import { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 import { FolderPlace } from './folder-place'
 import { CLAUSE_JOIN, formatRelativeTime } from '@/lib/format'
 import { FolderAccessMark, FolderReadOnlyBadge } from './folder-access-mark'
@@ -75,7 +75,7 @@ export function FolderRow({
     open()
   }
 
-  const empty = (className: string) => <TableCell className={cn('hidden', className, FILE_LIST_CELL)} />
+  const empty = (className: string) => <TableCell className={cn(className, FILE_LIST_CELL)} />
 
   return (
     <TableRow
@@ -146,9 +146,11 @@ export function FolderRow({
           <FolderPlace place={where} testId="folder-list-place" />
         </TableCell>
       )}
-      {layout.showRank && empty('@3xl/filelist:table-cell')}
-      {layout.columns.approval && empty('@3xl/filelist:table-cell')}
-      {layout.columns.pages && empty('@5xl/filelist:table-cell')}
+      {layout.showRank && empty('hidden @3xl/filelist:table-cell')}
+      {layout.columns.index && empty(FILE_LIST_INDEX_CELL)}
+      {layout.columns.approval && empty(FILE_LIST_APPROVAL_CELL)}
+      {layout.columns.responsible && empty(FILE_LIST_RESPONSIBLE_CELL)}
+      {layout.columns.pages && empty('hidden @5xl/filelist:table-cell')}
       {layout.columns.size && <TableCell className={cn(FILE_LIST_SIZE_CELL, FILE_LIST_CELL)}>{count}</TableCell>}
       <TableCell className={cn(FILE_LIST_DATE_CELL, FILE_LIST_CELL)}>
         {/* „—“ where nothing in it has a date: an empty cell read as a value missing (finding 21). */}
