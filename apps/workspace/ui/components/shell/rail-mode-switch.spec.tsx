@@ -1,4 +1,4 @@
-import { act, render, screen } from '@/test-utils'
+import { act, fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -34,32 +34,42 @@ describe('the Persönlich | Projekt switch moves at once (the rail’s transitio
     show()
     expect(thumb()).not.toHaveClass('translate-x-full')
 
-    await user.click(screen.getByRole('radio', { name: 'Project' }))
+    await user.click(screen.getByRole('link', { name: 'Project' }))
 
     expect(thumb()).toHaveClass('translate-x-full')
     expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p1' })
     expect(push.mock.calls).toEqual([['/app/projects/p1/chat']])
   })
 
-  test('an arrow key does what the click does, keeping the focus in the switch', async () => {
+  test('arrow keys stay on the page: only Enter on a side goes there', async () => {
     const user = userEvent.setup()
     show()
-    screen.getByRole('radio', { name: 'Personal' }).focus()
+    screen.getByRole('link', { name: 'Personal' }).focus()
 
-    await user.keyboard('{ArrowRight}')
+    await user.keyboard('{ArrowRight}{ArrowDown}{ArrowLeft}{ArrowUp}')
+    expect(push).not.toHaveBeenCalled()
 
-    expect(thumb()).toHaveClass('translate-x-full')
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Project' })).toHaveFocus()
+    expect(push).not.toHaveBeenCalled()
+
+    await user.keyboard('{Enter}')
     expect(push.mock.calls).toEqual([['/app/projects/p1/chat']])
-    expect(screen.getByTestId('rail-mode-switch')).toContainElement(document.activeElement as HTMLElement)
+    expect(screen.getByRole('link', { name: 'Project' })).toHaveFocus()
   })
 
-  test('a modified arrow (Alt+← is the browser’s back) does not switch', async () => {
-    const user = userEvent.setup()
+  test('says which side is shown, and each side has an address of its own', () => {
     show('project')
-    screen.getByRole('radio', { name: 'Project' }).focus()
+    expect(screen.getByRole('navigation', { name: 'Personal or project' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Project' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: 'Personal' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Project' })).toHaveAttribute('href', '/app/projects/p1/chat')
+  })
 
-    await user.keyboard('{Alt>}{ArrowLeft}{/Alt}')
-
+  test('a click with Ctrl is left to the browser, which opens a tab', () => {
+    show()
+    const opened = fireEvent.click(screen.getByRole('link', { name: 'Project' }), { ctrlKey: true })
+    expect(opened).toBe(true)
     expect(push).not.toHaveBeenCalled()
   })
 })
@@ -71,7 +81,7 @@ describe('Projekt opens the last project of this office, never one the person ca
     const user = userEvent.setup()
     show('personal', ['p1', 'p2'])
 
-    await user.click(screen.getByRole('radio', { name: 'Project' }))
+    await user.click(screen.getByRole('link', { name: 'Project' }))
 
     expect(push.mock.calls).toEqual([['/app/projects/p2/chat']])
     expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p2' })
@@ -83,7 +93,7 @@ describe('Projekt opens the last project of this office, never one the person ca
     show('personal', ['p3'])
 
     await user.hover(screen.getByTestId('rail-mode-switch'))
-    await user.click(screen.getByRole('radio', { name: 'Project' }))
+    await user.click(screen.getByRole('link', { name: 'Project' }))
 
     expect(prefetch).toHaveBeenCalledWith('/app/projects')
     expect(push.mock.calls).toEqual([['/app/projects']])

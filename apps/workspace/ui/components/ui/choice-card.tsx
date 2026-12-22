@@ -22,7 +22,7 @@ ChoiceCardGroup.displayName = 'ChoiceCardGroup'
 
 export interface ChoiceCardProps
   extends Omit<React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Item>, 'children'> {
-  icon: LucideIcon
+  icon?: LucideIcon
   label: string
   hint?: string
 }
@@ -43,15 +43,17 @@ const ChoiceCard = React.forwardRef<React.ElementRef<typeof RadioGroupPrimitive.
       )}
       {...props}
     >
-      <span
-        aria-hidden
-        className={cn(
-          'bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-control transition-colors duration-quick',
-          'group-data-[state=checked]/choice:bg-primary group-data-[state=checked]/choice:text-primary-foreground',
-        )}
-      >
-        <Icon className="size-4" />
-      </span>
+      {Icon && (
+        <span
+          aria-hidden
+          className={cn(
+            'bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-control transition-colors duration-quick',
+            'group-data-[state=checked]/choice:bg-primary group-data-[state=checked]/choice:text-primary-foreground',
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+      )}
       <span className="text-sm leading-tight font-medium">{label}</span>
       {hint && <span className="text-muted-foreground text-xs leading-snug">{hint}</span>}
     </RadioGroupPrimitive.Item>

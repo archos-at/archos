@@ -9,14 +9,8 @@ import { currentRevisionOf } from './sheet-revision-facts'
 import { listIssuedRevisions, stampTitleBlock, type RevisionRow } from './sheet-revisions-repository'
 import type { OlderTitleBlock, TitleBlockReading } from './sheet-revisions-wire'
 import { readUploadedTitleBlock } from './title-block-pdf'
+import { printedRevisionCode } from './revision-facts'
 import { hasReading, isOlderTitleBlock } from './title-block-reading'
-
-const PRINTED_INDEX = /^(?:plan[-\s]?)?(?:index|idx|rev(?:ision)?)\.?\s*:?\s*/i
-
-function printedCode(value: string | null | undefined): string | null {
-  const code = value?.trim().replace(PRINTED_INDEX, '').trim() ?? ''
-  return code.length >= 1 && code.length <= 16 ? code : null
-}
 
 export const stampedReading = (row: Pick<RevisionRow, 'titleBlockCode' | 'titleBlockIssuedOn'>): TitleBlockReading => ({
   code: row.titleBlockCode,
@@ -30,7 +24,7 @@ async function liveReading(session: AuthorizedSession, doc: Document): Promise<{
   ])
   if (!reconciled || documentReadFamily(reconciled.status) !== 'readable') return null
   const facts = reconciled.revisionFacts
-  const reading = { code: printedCode(facts?.revision) ?? printedCode(page?.revisionIndex), issuedOn: facts?.revisionDate ?? null }
+  const reading = { code: printedRevisionCode(facts?.revision) ?? printedRevisionCode(page?.revisionIndex), issuedOn: facts?.revisionDate ?? null }
   return hasReading(reading) ? { reading, contentHash: reconciled.contentHash } : null
 }
 

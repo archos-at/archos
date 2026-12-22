@@ -286,6 +286,10 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
       const action = viewerKeyAction(event, {
         inField: target.closest('input, textarea, [contenteditable="true"]') !== null,
         overflowsSideways: frameNode ? frameNode.scrollWidth > frameNode.clientWidth + 1 : false,
+        atFirstPage: currentPageRef.current <= 1,
+        atLastPage:
+          currentPageRef.current >= doc.numPages ||
+          (frameNode !== null && frameNode.scrollHeight > 0 && frameNode.scrollTop + frameNode.clientHeight >= frameNode.scrollHeight - 1),
       })
       if (!action) return
       event.preventDefault()

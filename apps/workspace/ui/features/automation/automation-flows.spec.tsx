@@ -299,7 +299,7 @@ describe('a run page', () => {
     const result = within(page).getByTestId('run-result')
     expect(await within(result).findByTestId('run-result-report')).toHaveTextContent('Die Stellplätze reichen')
     expect(within(result).getByTestId('run-result-actions')).toBeInTheDocument()
-    expect(within(page).getByTestId('run-page-promote')).toHaveTextContent('Save as a standing task')
+    expect(within(page).getByTestId('run-page-promote')).toHaveTextContent('Save as a task')
 
     fireEvent.click(within(page).getByTestId('run-page-back'))
     await screen.findByTestId('task-runs-page')

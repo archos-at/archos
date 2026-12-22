@@ -209,13 +209,16 @@ decorated afterwards. Where each one landed:
    what was in the selection. The explorer's sorted column is marked with an
    arrow *and* `aria-sort`.
 7. **Flexibility and efficiency of use.** Three views (cards / list / folders),
-   remembered per browser. The list and the card grid are each one Tab stop
+   remembered per browser. Until the reader chooses, a folder is tiles, a list
+   above 50 files, and on a phone a list unless most of its first 20 files are
+   pictures, whose names say nothing (`fileViewFor`). The list and the card grid are each one Tab stop
    with a roving tabindex over folders and files alike (`useRovingArea` in
    `hooks/use-roving-focus.ts`): the list walks with ↑/↓, the grid with ←/→
    and with ↑/↓ by the columns its layout draws (measured, not counted),
    Home/End go to either end, Enter opens a folder or a file. A card's chips
    (open marks, filing suggestion, Grundlagenwissen) are left out of the Tab
-   order; its ⋯ stays in it. Backspace, Alt+↑ and ⌘↑ open the parent folder
+   order; the ⋯ of the focused one alone stays in it, right after it
+   (`useRovingStop`), so two presses of Tab leave a folder of any length. Backspace, Alt+↑ and ⌘↑ open the parent folder
    unless focus is in a field (`hooks/use-level-up-keys.ts`); while files are
    picked Backspace does not, because a Mac's delete key sends it. F2 opens the
    focused file's or folder's rename and Delete its delete, never from a
@@ -315,6 +318,14 @@ Beyond Nielsen:
   `pointer-coarse`. So do the sort headers, the upload tray's expand control and
   the preview's tag field — all of which were mouse-sized until they were
   measured rather than read.
+- **A row says what the plan is, not only what the file weighs.** Index (the
+  revision printed in the title block, `revisionFacts`), Freigabe and Zuständig
+  are columns, each there only when a row of the folder has a value
+  (`listColumns`), and „—“ where one has none. Zuständig needs 48rem of list;
+  under 36rem all three stand on the row's second line. The current Index is in
+  ink; an older Fassung, shown only on request, is grey with its name. The
+  Freigabe stays silent for a file with a single uploaded version, because
+  nobody approved it.
 - **The list truncates rather than scrolls.** The detail view is a real `<table>`
   and it is `table-fixed`, which is what makes the `truncate` on every filename
   cell mean anything: under the browser's default auto layout a column is sized
@@ -345,11 +356,21 @@ the old pairs of checks on peek, reader, sideways and presentation. A phone has
 no measuring (`measuresOn`).
 
 - **The page is a page, not a dialog over a scrim.** It covers the main column
-  and leaves the rail visible (measured from `#main-content`), keeps focus
-  inside, and gives Escape to what is inside it first (a tool, a mark, a menu,
+  and leaves the rail visible (measured from `#main-content`). What it covers is
+  `inert` until it closes (`lib/cover-page.ts`) and the rail is not, so Tab walks
+  from the document to the rail and it claims no `aria-modal`. On a phone it
+  fills the screen: there it is modal and keeps focus inside. It gives Escape to what is inside it first (a tool, a mark, a menu,
   a field); with nothing left to step back from, Escape goes the way back. Its head names the way back („← Ablage / Name“, „← Chat“ when it
   was opened over the conversation).
-- **The head is one row everywhere:** way back, name, „{productName} fragen“ on
+- **← and → step to the previous and next file** in the order of the list it was
+  opened from: the folder, a search's hits, or a slice of the brief
+  (`usePreviewWalk`, `previewStepsOf`). The pages of a document turn first: a
+  file of several pages is left at its first or last page, and a drawing zoomed
+  wider than its frame keeps the keys for scrolling (`lib/step-key.ts`). A held
+  key turns pages and never leaves the file. The head has the same two steps
+  with „3 / 12“ between them, from 28rem on. A step replaces the address, so
+  Back leaves the document, and closing puts focus on the file shown last.
+- **The head is one row everywhere:** way back, name, the two steps on the page, „{productName} fragen“ on
   the page, „Details“, `⋯` (`DocumentActionsMenu`: Herunterladen, PDF, In neuem
   Tab öffnen, Link kopieren, Umbenennen, Löschen), ⤢ beside the conversation,
   ×. There is no separate Download press and no enlarged viewer: the plan in
