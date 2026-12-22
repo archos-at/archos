@@ -31,6 +31,7 @@ import { planDecisions } from './decisions'
 import { documentEvidence, reasonFromEvidence } from './evidence'
 import { computeNeeds } from './needs'
 import { readSetupRecords } from './setup-records'
+import { intakeStart } from './start'
 import { planRecord, planWithdraw, staticRefusal, type ScreenedValue } from './record'
 import { setupUnpublished } from './setup-scope'
 import { patchForKeys } from './profile-edits'
@@ -184,6 +185,7 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
   const unread = unreadDocuments(documents, row.documentsRead)
   const shown = intakeDefinitionIn(await getLocale())
   return buildIntakeView({
+    start: await intakeStart(session, row, documents),
     row, profile, definition: shown, applicableLaw,
     needs: withUnreadableSources(needsOf(profile, row, records, shown), documents), records,
     unreadDocuments: unread.length,

@@ -418,7 +418,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Finish the intake review',
     description:
-      'Ends the intake review. For a past project created with a closing intent it also closes the project. Call once project-get `view: intake` shows nothing left to decide. Answers `{ intake }`.',
+      'Ends the setup so work can start; open points may stay open and nothing is confirmed by it: found values stay suggestions. Not while `status` is `reading`, which it would stop. For a past project created with a closing intent it also closes the project. Answers `{ intake }`.',
     method: 'POST',
     path: '/api/projects/[id]/intake/complete',
     params: projectParams,

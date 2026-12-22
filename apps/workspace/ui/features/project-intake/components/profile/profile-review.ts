@@ -5,8 +5,11 @@ import type { DerivationReview, IntakeDecision, IntakeView, Suggestion, Suggesti
 
 export const TOP_FINDINGS = 5
 
-export function findings(groups: readonly SuggestionGroup[]): Suggestion[] {
-  return groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested')
+const NONE: ReadonlySet<string> = new Set()
+
+/** `marked` names the contradictions that stay in the list as a mark on their row. */
+export function findings(groups: readonly SuggestionGroup[], marked = NONE): Suggestion[] {
+  return groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested' || marked.has(item.key))
 }
 
 function classInputKeys(derivations: readonly DerivationReview[]): Set<string> {
@@ -14,7 +17,7 @@ function classInputKeys(derivations: readonly DerivationReview[]): Set<string> {
 }
 
 function rank(item: Suggestion, inputs: Set<string>): number {
-  if (item.decisive && item.state === 'suggested') return 0
+  if (item.state === 'contested' || (item.decisive && item.state === 'suggested')) return 0
   if (inputs.has(item.key)) return 1
   if (item.evidence.some((entry) => entry.kind === 'document')) return 2
   return 3
@@ -23,27 +26,31 @@ function rank(item: Suggestion, inputs: Set<string>): number {
 export function topFindings(
   groups: readonly SuggestionGroup[],
   derivations: readonly DerivationReview[],
-  limit: number = TOP_FINDINGS
+  limit: number = TOP_FINDINGS,
+  marked = NONE
 ): Suggestion[] {
   const inputs = classInputKeys(derivations)
-  return findings(groups)
+  return findings(groups, marked)
     .map((item, index) => ({ item, index, rank: rank(item, inputs) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .slice(0, limit)
     .map(({ item }) => item)
 }
 
-export function restByTopic(groups: readonly SuggestionGroup[], shown: readonly Suggestion[]): SuggestionGroup[] {
+export function restByTopic(groups: readonly SuggestionGroup[], shown: readonly Suggestion[], marked = NONE): SuggestionGroup[] {
   const apart = new Set(shown.map((item) => item.key))
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.state !== 'contested' && !apart.has(item.key)),
+      items: group.items.filter((item) => (item.state !== 'contested' || marked.has(item.key)) && !apart.has(item.key)),
     }))
     .filter((group) => group.items.length > 0)
 }
 
-export function finishDecisions(view: Pick<IntakeView, 'groups' | 'derivations'>): IntakeDecision[] {
+export function finishDecisions(view: {
+  groups: readonly SuggestionGroup[]
+  derivations: readonly DerivationReview[]
+}): IntakeDecision[] {
   const classes = view.derivations.flatMap(({ suggestion }): IntakeDecision[] =>
     suggestion?.state === 'suggested' ? [{ key: suggestion.key, action: 'confirm' }] : []
   )

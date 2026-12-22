@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { INTAKE_COMPLETED, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
+import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
 import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
@@ -55,6 +55,7 @@ function mount(setupOpen = true) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  client.complete.mockResolvedValue({ ...INTAKE_READY, status: 'completed' })
   address.search = ''
   useSetupProgressStore.setState({ published: {} })
   client.get.mockResolvedValue(INTAKE_READY)
@@ -64,12 +65,12 @@ beforeEach(() => {
 describe('ProjectSetupSheet', () => {
   it('stays closed without `?setup`, and publishes where an open setup stands for the sidebar and the chat', async () => {
     mount()
-    await waitFor(() => expect(useSetupProgressStore.getState().published.p1?.step).toBe('questions'))
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1).toMatchObject({ step: 'reading', start: 'read' }))
     expect(screen.queryByTestId('setup-session')).toBeNull()
   })
 
   it('resumes on the step the project was left on', async () => {
-    client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'filing' } satisfies IntakeView)
+    client.get.mockResolvedValue({ ...INTAKE_READY, mode: 'closing', setupStep: 'filing' } satisfies IntakeView)
     mount()
     await waitFor(() => expect(useSetupProgressStore.getState().published.p1?.step).toBe('filing'))
   })
@@ -85,6 +86,28 @@ describe('ProjectSetupSheet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'leave' }))
     expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files?folder=f1', { scroll: false })
+  })
+
+  it('is over once the person leaves it with the files read, and confirms nothing by that', async () => {
+    address.search = 'setup=reading'
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: 'leave' }))
+    expect(client.complete).toHaveBeenCalledTimes(1)
+    expect(client.decide).not.toHaveBeenCalled()
+    await waitFor(() => expect(useSetupProgressStore.getState().published.p1).toBeNull())
+  })
+
+  it.each<[string, IntakeView]>([
+    ['files are still being read, which finishing would stop', INTAKE_READING],
+    ['a past project waits to be closed', { ...INTAKE_READY, mode: 'closing' }],
+    ['the reader may not finish it', { ...INTAKE_READY, canComplete: false }],
+  ])('stays open when it is left while %s', async (_, view) => {
+    client.get.mockResolvedValue(view)
+    address.search = 'setup=reading'
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: 'leave' }))
+    expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files', { scroll: false })
+    expect(client.complete).not.toHaveBeenCalled()
   })
 
   it('writes the kept step into an address that only asks to resume', async () => {

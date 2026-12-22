@@ -18,9 +18,12 @@ import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { IntakeDecision, IntakeView } from '@/lib/project-intake/types'
 import type { ChangeBuilding } from './profile/buildings-card'
+import { useAskProject } from '../hooks/use-ask-project'
 import { usePressed } from '../hooks/use-pressed'
 import { CompletedNote } from './completed-note'
 import { EvidenceProjectContext } from './evidence-chips'
+import { StartBar } from './start/start-bar'
+import { StartStep } from './start/start-step'
 import { SetupBar, SetupFooter, StepFooterProvider, useStepFooterChannel } from './setup-frame'
 import { FilingStep } from './steps/filing-step'
 import { ProfileStep } from './steps/profile-step'
@@ -28,6 +31,7 @@ import { ProjectStep } from './steps/project-step'
 import type { ParticipantsClient } from '@/lib/projects/participants-client'
 import { QuestionsStep } from './steps/questions-step'
 import { questionRound } from '../lib/question-round'
+import { startsWithAQuestion } from '../lib/start'
 import { ReadingStep } from './steps/reading-step'
 import {
   SETUP_STEP_IDS,
@@ -73,12 +77,14 @@ function hasFoundNothing(view: IntakeView): boolean {
 }
 
 export function resumeSetupStep(view: IntakeView): SetupStepId {
+  if (startsWithAQuestion(view)) return 'reading'
   return view.setupStep ?? defaultSetupStep(view)
 }
 
 export function defaultSetupStep(view: IntakeView): SetupStepId {
   if (view.status === 'completed') return 'profile'
   if (hasNoDocuments(view)) return 'filing'
+  if (startsWithAQuestion(view)) return 'reading'
   if (view.status !== 'ready' && hasFoundNothing(view)) return 'reading'
   if (questionRound(view).openIds.length > 0) return 'questions'
   return 'profile'
@@ -168,7 +174,12 @@ export function IntakeSetupView({
   const t = useTranslations(projectIntakeCopy)
   const finished = view.status === 'completed'
   const dropping = canUpload && !finished
-  const [step, go] = useSetupStep(view, heldStep)
+  const [asked, go] = useSetupStep(view, heldStep)
+  const starting = startsWithAQuestion(view)
+  const profileOnly = finished && view.mode !== 'closing'
+  const step = profileOnly || (starting && asked === 'questions') ? 'profile' : asked
+  const atStart = starting && step === 'reading'
+  const headless = profileOnly || (starting && (step === 'reading' || step === 'profile' || view.status === 'ready'))
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
     onDrop: onFiles,
     disabled: !dropping || step === 'filing',
@@ -187,6 +198,12 @@ export function IntakeSetupView({
     onStepShown?.(step)
   }, [onStepShown, step])
 
+  const askProject = useAskProject(projectId)
+  const ask = (question: string): void => {
+    onLeave?.()
+    askProject(question)
+  }
+
   const failedElsewhere = view.status === 'failed' && step !== 'reading'
   const index = SETUP_STEP_IDS.indexOf(step)
   const next = SETUP_STEP_IDS[index + 1]
@@ -195,7 +212,7 @@ export function IntakeSetupView({
     view,
     projectId,
     busy,
-    canDecide: view.canDecide && (!finished || step === 'questions'),
+    canDecide: view.canDecide && (!finished || profileOnly || step === 'questions'),
     canUpload: dropping,
     uploading,
     onDecide,
@@ -224,22 +241,31 @@ export function IntakeSetupView({
             testId="intake-drop-overlay"
           />
 
-          <SetupBar
-            projectId={projectId}
-            projectName={projectName}
-            step={step}
-            summaries={summaries}
-            progress={footer.progress ?? undefined}
-            onGoTo={go}
-            onLeave={onLeave}
-          />
+          {headless ? (
+            <StartBar
+              projectId={projectId}
+              projectName={projectName}
+              onBack={atStart || profileOnly ? undefined : () => go('reading')}
+              onLeave={onLeave}
+            />
+          ) : (
+            <SetupBar
+              projectId={projectId}
+              projectName={projectName}
+              step={step}
+              summaries={summaries}
+              progress={footer.progress ?? undefined}
+              onGoTo={go}
+              onLeave={onLeave}
+            />
+          )}
 
           <main
             ref={top}
             className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-8 md:pt-9"
-            aria-label={tShell(`steps.${step}`)}
+            aria-label={atStart ? tShell('sheet.title', { project: projectName ?? '' }) : tShell(`steps.${step}`)}
           >
-            {(stale || (!view.canDecide && !finished) || finished || failedElsewhere) && (
+            {(stale || (!view.canDecide && !finished) || (finished && !profileOnly) || failedElsewhere) && (
               <div className="mx-auto mb-6 w-full max-w-[1040px] space-y-3">
                 {stale && (
                   <Alert variant="destructive">
@@ -258,7 +284,7 @@ export function IntakeSetupView({
                     <AlertDescription>{t('header.readOnly')}</AlertDescription>
                   </Alert>
                 )}
-                {finished && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
+                {finished && !profileOnly && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
                 {failedElsewhere && (
                   <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />
                 )}
@@ -271,18 +297,21 @@ export function IntakeSetupView({
             {step === 'filing' && (
               <FilingStep {...stepProps} processing={processing} uploadsFailed={uploadsFailed} filing={filing} />
             )}
-            {step === 'reading' && <ReadingStep {...stepProps} />}
+            {atStart && <StartStep {...stepProps} onAsk={ask} />}
+            {step === 'reading' && !atStart && <ReadingStep {...stepProps} />}
             {step === 'questions' && <QuestionsStep {...stepProps} />}
             {step === 'profile' && <ProfileStep {...stepProps} onComplete={onComplete} onChangeBuilding={onChangeBuilding} />}
           </main>
 
-          <SetupFooter
-            step={step}
-            progress={footer.progress}
-            ownsPrimary={footer.ownsPrimary}
-            slotRef={footer.slotRef}
-            onNext={stepProps.onNext}
-          />
+          {!headless && (
+            <SetupFooter
+              step={step}
+              progress={footer.progress}
+              ownsPrimary={footer.ownsPrimary}
+              slotRef={footer.slotRef}
+              onNext={stepProps.onNext}
+            />
+          )}
         </div>
       </StepFooterProvider>
     </EvidenceProjectContext.Provider>

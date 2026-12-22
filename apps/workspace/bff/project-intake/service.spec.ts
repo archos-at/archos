@@ -13,6 +13,7 @@ vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
   withTenant: (_scope: unknown, run: () => unknown) => run(),
 }))
+vi.mock('@/lib/projects/project-starters', () => ({ getProjectStarters: vi.fn(async () => null) }))
 vi.mock('./repository', () => ({
   addIntakeDismissed: vi.fn(),
   claimIntakeReading: vi.fn(),
@@ -77,6 +78,7 @@ import { patchProjectProfile, type PatchedProjectProfile } from '@/lib/project-p
 import type { ProjectProfile, ProjectProfilePatchOperation } from '@/lib/project-profile/types'
 import { projectClosedError } from '@/lib/projects/project-status'
 import { findProjectInOrg, findProjectProfileInOrg, type ProjectProfileState } from '@/lib/projects/repository'
+import { getProjectStarters } from '@/lib/projects/project-starters'
 import { setProjectStatus } from '@/lib/projects/service'
 import { onIntakeCompleted, onIntakeReady } from './attention'
 import { deriveBuildingClass } from './derivations'
@@ -1156,6 +1158,12 @@ describe('completeIntake', () => {
     expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, PROJECT, ['project:memory:write', 'project:edit'])
   })
 
+  it('confirms nothing by finishing: what was found stays as it was found', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready' }))
+    await completeIntake(SESSION, PROJECT)
+    expect(patchProjectProfile).not.toHaveBeenCalled()
+  })
+
   it('answers a finished review as it is', async () => {
     vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'completed', completedAt: new Date(NOW), completedBy: 'u' }))
     await completeIntake(SESSION, PROJECT)
@@ -1230,6 +1238,22 @@ describe('getIntakeView', () => {
 
     expect(view).toMatchObject({ canDecide: false, canComplete: false, counts: { unreadDocuments: 2 } })
     expect(view.questions.map((question) => question.key)).toEqual(['storeys_above_ground@bldg1'])
+  })
+
+  it('hands on the first questions and counts the files nobody could read, until the setup is over', async () => {
+    const starters = [{ kind: 'conditions' as const, documentName: 'Baubescheid.pdf' }]
+    vi.mocked(getProjectStarters).mockResolvedValue(starters)
+    const [first, ...rest] = await vi.mocked(extractableDocuments)('org', 'project', 'collection')
+    vi.mocked(extractableDocuments).mockResolvedValue([{ ...first, status: 'failed' }, ...rest])
+
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready' }))
+    expect((await getIntakeView(SESSION, PROJECT)).start).toEqual({ starters, unreadableDocuments: 1 })
+
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready', mode: 'closing', closing: { outcome: 'completed', endedOn: '2024-06' } }))
+    expect((await getIntakeView(SESSION, PROJECT)).start).toBeUndefined()
+
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'completed' }))
+    expect((await getIntakeView(SESSION, PROJECT)).start).toBeUndefined()
   })
 
   it('is a 404 for a project set up without an intake', async () => {

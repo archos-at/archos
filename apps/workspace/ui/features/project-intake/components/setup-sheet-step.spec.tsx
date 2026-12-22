@@ -126,7 +126,7 @@ beforeEach(() => {
     address.notify()
   })
   useSetupProgressStore.setState({ published: {} })
-  client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'questions' })
+  client.get.mockResolvedValue({ ...INTAKE_READY, mode: 'closing', setupStep: 'questions' })
   client.saveStep.mockImplementation(async (_project, step) => step)
 })
 

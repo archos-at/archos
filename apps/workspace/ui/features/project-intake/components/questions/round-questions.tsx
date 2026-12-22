@@ -4,18 +4,17 @@ import type { JSX, ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 import { FileWarning } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { QuestionControl } from '@/features/projects/components/intake-question-field'
-import { useLocale, useTranslations, type Locale } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
 import { isIntakeAnswerProvided } from '@/lib/project-profile/intake-conditions'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
-import type { DocumentRequest, IntakeDecision, Need, ProfileEvidence, Suggestion } from '@/lib/project-intake/types'
+import type { DocumentRequest, IntakeDecision, Need, Suggestion } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
 import { usePressed } from '../../hooks/use-pressed'
 import { displayValue, questionOfNeed } from '../../lib/display'
-import { EvidenceChips } from '../evidence-chips'
+import { choiceDecision, ContradictionChoice, optionsOf } from './contradiction-choice'
 import { HandInRow } from './hand-in-row'
 import { QuestionShell, type QuestionPosition, type RoundFooter } from './question-shell'
 
@@ -236,25 +235,6 @@ export function RequestQuestion({
   )
 }
 
-interface ContradictionOption {
-  id: string
-  display: string
-  evidence: readonly ProfileEvidence[]
-  alternativeIndex?: number
-}
-
-function optionsOf(item: Suggestion, locale: Locale): ContradictionOption[] {
-  return [
-    { id: 'current', display: item.display, evidence: item.evidence },
-    ...item.alternatives.map((alternative, alternativeIndex) => ({
-      id: String(alternativeIndex),
-      display: displayValue(item.key, alternative.value, locale),
-      evidence: alternative.evidence,
-      alternativeIndex,
-    })),
-  ]
-}
-
 export function useContradictionTitle(): (item: Suggestion) => string {
   const t = useTranslations(intakeQuestionsStepCopy)
   const { locale } = useLocale()
@@ -294,12 +274,7 @@ export function ContradictionQuestion({
         onSubmit: () =>
           submit(async () => {
             if (!chosen) return
-            const decision: IntakeDecision = {
-              key: item.key,
-              action: 'confirm',
-              ...(chosen.alternativeIndex === undefined ? {} : { alternativeIndex: chosen.alternativeIndex }),
-            }
-            if (await onDecide([decision])) onDone(chosen.display)
+            if (await onDecide([choiceDecision(item, chosen)])) onDone(chosen.display)
           }),
         skipLabel: t('card.later'),
         skipBusyLabel: t('card.later'),
@@ -308,38 +283,13 @@ export function ContradictionQuestion({
         onSkip: onPutOff,
       }}
     >
-      <RadioGroup
-        value={picked}
-        onValueChange={setPicked}
-        aria-label={t('contradiction.choose')}
-        className="gap-2.5"
+      <ContradictionChoice
+        item={item}
+        picked={picked}
+        onPick={setPicked}
         disabled={!props.canDecide}
-      >
-        {options.map((option) => {
-          const id = `${item.key}-${option.id}`
-          return (
-            <div
-              key={option.id}
-              className={cn(
-                'border-border bg-card flex min-h-12 items-start gap-3 rounded-[8px] border px-4 py-3',
-                'transition-colors duration-quick ease-out motion-reduce:transition-none',
-                picked === option.id && 'border-primary ring-primary ring-1'
-              )}
-            >
-              <RadioGroupItem value={option.id} id={id} className="mt-1" />
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <label htmlFor={id} className="block cursor-pointer text-[15px] font-medium">
-                  {option.display}
-                  <span className="text-muted-foreground ml-2 text-xs font-normal">
-                    {option.alternativeIndex === undefined ? t('contradiction.current') : t('contradiction.found')}
-                  </span>
-                </label>
-                <EvidenceChips evidence={option.evidence} />
-              </div>
-            </div>
-          )
-        })}
-      </RadioGroup>
+        label={t('contradiction.choose')}
+      />
     </QuestionShell>
   )
 }
