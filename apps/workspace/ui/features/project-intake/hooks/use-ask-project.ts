@@ -1,22 +1,25 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
 import { projectChatHref } from '../components/reading/reading-chat-band'
 
-/** Sends the question where the project's chat is already open, and carries it to the chat where it is not. */
-export function useAskProject(projectId: string): (question: string) => void {
+/** Waits until the setup is closed: the chat writes its session into the address, and an open setup back with it. */
+export function useAskProject(projectId: string, setupOpen: boolean): (question: string) => void {
   const pathname = usePathname()
   const router = useRouter()
-  return useCallback(
-    (question) => {
-      const { chatSendFn, setComposerPrefill } = useChatStore.getState()
-      const chat = projectChatHref(projectId)
-      if (chatSendFn && pathname === chat) return chatSendFn(question)
-      setComposerPrefill(question)
-      if (pathname !== chat) router.push(chat)
-    },
-    [pathname, projectId, router]
-  )
+  const send = useChatStore((state) => state.chatSendFn)
+  const [waiting, setWaiting] = useState<string | null>(null)
+  const chat = projectChatHref(projectId)
+
+  useEffect(() => {
+    if (waiting === null || setupOpen) return
+    if (pathname !== chat) return router.push(chat)
+    if (!send) return
+    setWaiting(null)
+    send(waiting)
+  }, [chat, pathname, router, send, setupOpen, waiting])
+
+  return useCallback((question) => setWaiting(question), [])
 }

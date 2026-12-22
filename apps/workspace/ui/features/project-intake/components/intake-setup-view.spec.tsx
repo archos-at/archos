@@ -14,7 +14,6 @@ import { defaultSetupStep, IntakeSetupView, type IntakeSetupViewProps } from './
 import { QUESTIONS_READY } from '@/app/dev/_fixtures/project-setup-questions'
 import { questionRound } from '../lib/question-round'
 import { startsWithAQuestion } from '../lib/start'
-import { useChatStore } from '@/features/chat/store'
 import type { SetupStepId, SetupStepProps } from './steps/types'
 import { StepFooter } from './setup-frame'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -425,15 +424,11 @@ describe('IntakeSetupView', () => {
       expect(screen.getByTestId('setup-start')).toBeInTheDocument()
     })
 
-    it('leaves, then asks, so the question lands in the open chat', async () => {
-      const order: string[] = []
-      const send = vi.fn(() => void order.push('ask'))
-      useChatStore.setState({ chatSendFn: send })
-      window.history.replaceState(null, '', `/app/projects/${INTAKE_READY.projectId}/chat`)
-      setup(INTAKE_READY, { onLeave: () => void order.push('leave') })
+    it('hands on the question', async () => {
+      const onAsk = vi.fn()
+      setup(INTAKE_READY, { onAsk })
       await userEvent.type(screen.getByRole('textbox', { name: 'Your question about the project' }), 'Was fehlt?{Enter}')
-      expect(send).toHaveBeenCalledWith('Was fehlt?')
-      expect(order).toEqual(['leave', 'ask'])
+      expect(onAsk).toHaveBeenCalledWith('Was fehlt?')
       expect(onDecide).not.toHaveBeenCalled()
     })
 

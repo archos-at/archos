@@ -18,7 +18,6 @@ import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { IntakeDecision, IntakeView } from '@/lib/project-intake/types'
 import type { ChangeBuilding } from './profile/buildings-card'
-import { useAskProject } from '../hooks/use-ask-project'
 import { usePressed } from '../hooks/use-pressed'
 import { CompletedNote } from './completed-note'
 import { EvidenceProjectContext } from './evidence-chips'
@@ -64,6 +63,7 @@ export interface IntakeSetupViewProps {
   onStepShown?: (step: SetupStepId) => void
   heldStep?: SetupStepId
   onLeave?: () => void
+  onAsk?: (question: string) => void
 }
 
 export const SETUP_STEP_PARAM = 'setup'
@@ -169,6 +169,7 @@ export function IntakeSetupView({
   onStepShown,
   heldStep,
   onLeave,
+  onAsk,
 }: IntakeSetupViewProps): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const t = useTranslations(projectIntakeCopy)
@@ -197,12 +198,6 @@ export function IntakeSetupView({
   useEffect(() => {
     onStepShown?.(step)
   }, [onStepShown, step])
-
-  const askProject = useAskProject(projectId)
-  const ask = (question: string): void => {
-    onLeave?.()
-    askProject(question)
-  }
 
   const failedElsewhere = view.status === 'failed' && step !== 'reading'
   const index = SETUP_STEP_IDS.indexOf(step)
@@ -297,7 +292,7 @@ export function IntakeSetupView({
             {step === 'filing' && (
               <FilingStep {...stepProps} processing={processing} uploadsFailed={uploadsFailed} filing={filing} />
             )}
-            {atStart && <StartStep {...stepProps} onAsk={ask} />}
+            {atStart && <StartStep {...stepProps} onAsk={(question) => onAsk?.(question)} />}
             {step === 'reading' && !atStart && <ReadingStep {...stepProps} />}
             {step === 'questions' && <QuestionsStep {...stepProps} />}
             {step === 'profile' && <ProfileStep {...stepProps} onComplete={onComplete} onChangeBuilding={onChangeBuilding} />}

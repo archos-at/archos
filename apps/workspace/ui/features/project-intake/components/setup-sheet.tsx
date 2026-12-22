@@ -13,6 +13,7 @@ import {
   type ProjectIntakeClient,
 } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
+import { useAskProject } from '../hooks/use-ask-project'
 import { useIntake } from '../hooks/use-intake'
 import { SETUP_DROP_PARAM, SETUP_PARAM, withoutSetup } from '@/components/shell/setup-address'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
@@ -222,6 +223,12 @@ function SetupSession({
     if (view.status === 'ready' && view.canComplete && startsWithAQuestion(view)) void complete()
   }, [complete, onClose, view])
 
+  const askProject = useAskProject(projectId, open)
+  const ask = (question: string): void => {
+    leave()
+    askProject(question)
+  }
+
   const progress = useMemo(() => setupProgressOf(view, step), [view, step])
   const publish = useSetupProgressStore((state) => state.publish)
   useEffect(() => {
@@ -240,6 +247,7 @@ function SetupSession({
         onStepShown={onStepShown}
         heldStep={step}
         onLeave={leave}
+        onAsk={ask}
       />
     </SetupSheetFrame>
   )
