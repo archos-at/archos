@@ -563,4 +563,20 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
       expect(seen, `page size ${size}`).toEqual(WAITING)
     }
   })
+
+  it('reads all the news at once, however many pages it has, and leaves what waits, what is archived and what came later', async () => {
+    const [newest] = (await list('news')).filter((row) => row.groupKey.endsWith('/news'))
+    const early = new Date(newest!.updatedAt.getTime() - 1)
+    const readUpTo = (at: Date) => as(ME, () => repo.markInboxNewsRead(COUNT_ORG, ME, at, repo.EVERY_INBOX_TYPE))
+    await readUpTo(early)
+    expect((await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).unread).toBe(1)
+    const unopened = async (filter: 'news' | 'requests') => (await list(filter)).filter((row) => row.readAt === null && row.inertAt === null).length
+    const waiting = await unopened('requests')
+    expect(await readUpTo(newest!.updatedAt)).toBe(1)
+    expect(keysOf((await list('archived')).filter((row) => row.readAt === null))).toEqual(['put-away'])
+    expect(await unopened('news')).toBe(0)
+    expect(await unopened('requests')).toBe(waiting)
+    expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: WAITING.length, unread: 0 })
+    expect(await as(OTHER, () => repo.countInboxBadge(COUNT_ORG, OTHER, repo.EVERY_INBOX_TYPE))).toEqual({ pending: 1, unread: 0 })
+  })
 })

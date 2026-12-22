@@ -39,6 +39,12 @@ export const markReadSchema = z.union([
   z.object({ all: z.literal(true) }).strict(),
   z
     .object({
+      news: z.literal(true).describe('All the news; what waits and what is archived stay as they are.'),
+      upTo: z.iso.datetime().describe('The `updatedAt` of the newest news read. What came later stays unread.'),
+    })
+    .strict(),
+  z
+    .object({
       resourceType: z.literal('document'),
       resourceId: z.string().min(1).max(200),
       anchorId: z.string().min(1).max(200),
