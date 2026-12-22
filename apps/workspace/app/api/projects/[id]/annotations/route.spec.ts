@@ -22,6 +22,7 @@ vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
+vi.mock('@/lib/project-issues/service', () => ({ openIssuesOf: vi.fn() }))
 vi.mock('@/lib/annotations/project-repository', () => ({
   listProjectAnnotationPage: vi.fn(),
   selectionReachesRestrictedDocuments: vi.fn(),
@@ -36,6 +37,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { memberReader } from '@/lib/documents/document-reader'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { openIssuesOf } from '@/lib/project-issues/service'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { AnnotationRequestError, listProjectAnnotations } from '@/lib/annotations/client'
 import { encodeProjectMarkCursor } from '@/lib/annotations/project-marks'
@@ -156,6 +158,7 @@ beforeEach(() => {
     ReturnType<typeof findProjectInOrg>
   >)
   vi.mocked(listProjectAnnotationPage).mockResolvedValue(page([]))
+  vi.mocked(openIssuesOf).mockResolvedValue([])
 })
 
 afterEach(() => vi.useRealTimers())
@@ -213,6 +216,22 @@ describe('GET /api/projects/[id]/annotations', () => {
 
     await listProjectAnnotations('proj_1', {}, { run, limit: 100 })
     expect(query()).toMatchObject({ limit: 100 })
+  })
+
+  it('brings the points from chats with the first page only, under the same filters', async () => {
+    const issue = {
+      id: 'i1', projectId: 'proj_1', number: 1, body: 'Fluchtweg', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
+      createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
+    }
+    vi.mocked(openIssuesOf).mockResolvedValue([issue])
+    const next = { due: '9999-12-31', name: 'grundriss eg.pdf', documentId: DOC_A, number: 7 }
+    vi.mocked(listProjectAnnotationPage).mockResolvedValue(page([record(DOC_A, 7)], next))
+
+    const first = await listProjectAnnotations('proj_1', { assignee: 'someone' }, { run })
+    expect(first.issues).toEqual([issue])
+    expect(openIssuesOf).toHaveBeenCalledWith(expect.anything(), 'proj_1', expect.objectContaining({ assigneeUserId: 'someone' }))
+    expect((await listProjectAnnotations('proj_1', {}, { run, cursor: first.nextCursor })).issues).toEqual([])
+    expect(openIssuesOf).toHaveBeenCalledTimes(1)
   })
 
   it('hands out an opaque cursor and takes back only its own', async () => {

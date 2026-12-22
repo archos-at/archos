@@ -3276,6 +3276,20 @@
     "inbox-unread-anchor-list"
    ]
   },
+  "issue-get#project-one": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-issue-get"
+   ]
+  },
   "issue-file-get#photo": {
    "kind": "variant",
    "domain": "review",
@@ -3472,6 +3486,20 @@
     "site-photo-proposal-decide"
    ]
   },
+  "issue-change#project-update": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-issue-update"
+   ]
+  },
   "issue-import#list": {
    "kind": "variant",
    "domain": "review",
@@ -3512,6 +3540,20 @@
    "reason": null,
    "routes": [
     "answer-annotation-create"
+   ]
+  },
+  "issue-import#answer-to-project": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-issue-create"
    ]
   },
   "issue-comment-change#add": {
@@ -4662,6 +4704,20 @@
    "reason": null,
    "routes": [
     "review-guest-link-list"
+   ]
+  },
+  "people-list#issue-assignees": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-issue-assignee-list"
    ]
   },
   "assignment-change#add": {

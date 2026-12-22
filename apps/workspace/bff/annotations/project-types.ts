@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ANNOTATION_EXPORT_FORMATS, type AnnotationExportFormat } from './export-request'
+import { projectIssueViewSchema } from '@/lib/project-issues/wire'
 import { annotationViewSchema } from './types'
 
 export const PROJECT_MARK_STATUSES = ['open', 'proposed', 'all-live'] as const
@@ -45,6 +46,8 @@ export type ProjectMarkView = z.infer<typeof projectMarkViewSchema>
 
 export const projectMarksResponseSchema = z.object({
   marks: z.array(projectMarkViewSchema),
+  /** The open issues that stand on no document, all of them on the first page (ADR-0228). */
+  issues: z.array(projectIssueViewSchema).default([]),
   nextCursor: z.string().nullable(),
   restricted: z.boolean().optional(),
 })

@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 const listed = vi.hoisted(() => vi.fn())
 const activity = vi.hoisted(() => vi.fn())
 const counted = vi.hoisted(() => vi.fn())
+const handedOver = vi.hoisted(() => vi.fn())
 const access = vi.hoisted(() => vi.fn(async () => ({})))
 const links = vi.hoisted(() => vi.fn())
 const SEES = vi.hoisted(() => ({ hiddenFolderIds: ['f-closed'], reader: { kind: 'member', userId: 'me' } }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: access }))
 vi.mock('@/lib/conversations/repository', () => ({ lastProjectActivityByUser: activity }))
 vi.mock('@/lib/annotations/project-repository', () => ({ countProjectAnnotations: counted }))
+vi.mock('@/lib/project-issues/repository', () => ({ countOpenProjectIssues: handedOver }))
 vi.mock('@/lib/documents/repository', () => ({ listProjectDocumentsAddedSince: listed }))
 vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: links }))
 vi.mock('./service', () => ({ projectOverviewReader: async () => SEES }))
@@ -24,6 +26,7 @@ beforeEach(() => {
   listed.mockReset().mockResolvedValue([])
   links.mockReset().mockResolvedValue(new Map())
   counted.mockReset().mockResolvedValue(0)
+  handedOver.mockReset().mockResolvedValue(0)
 })
 
 describe('what is new and open for the person who opens a project', () => {
@@ -75,9 +78,17 @@ describe('what is new and open for the person who opens a project', () => {
     expect(counted).toHaveBeenCalledWith('org-1', 'p1', { ...SEES, statuses: ['open'], assigneeUserId: 'me' })
   })
 
+  test('answers handed over to this person count beside the points on documents', async () => {
+    counted.mockResolvedValue(2)
+    handedOver.mockResolvedValue(3)
+    expect((await getProjectStanding(session, 'p1')).yourPoints).toBe(5)
+    expect(handedOver).toHaveBeenCalledWith('org-1', 'p1', { assigneeUserId: 'me' })
+  })
+
   test('nobody without access to the project reads it', async () => {
     access.mockRejectedValue(new Error('denied'))
     await expect(getProjectStanding(session, 'p1')).rejects.toThrow('denied')
     expect(counted).not.toHaveBeenCalled()
+    expect(handedOver).not.toHaveBeenCalled()
   })
 })

@@ -64,6 +64,7 @@ const PAGE: ProjectMarksResponse = {
     mark({ number: 3, body: 'Brandabschnitt prüfen' }),
     mark({ documentId: 'doc_b', documentName: 'Schnitt A-A.pdf', number: 2, body: 'Höhenkote fehlt' }),
   ],
+  issues: [],
   nextCursor: null,
 }
 
@@ -152,6 +153,7 @@ describe('OpenPointsPanel', () => {
   it('names each row by its number and state for a screen reader, as the review list does', () => {
     show({
       marks: [mark({ number: 1 }), mark({ number: 4, kind: 'question', authorKind: 'piloti', status: 'proposed' })],
+      issues: [],
       nextCursor: null,
     })
 
@@ -186,9 +188,33 @@ describe('OpenPointsPanel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('lists the points handed over from chats, and opens one with its answer and no way into a closed chat', async () => {
+    const issue = {
+      id: 'i1', projectId: 'proj_1', number: 1, body: 'Fluchtweg zu lang', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
+      createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
+    }
+    const list = { marks: [], issues: [issue], nextCursor: null }
+    const detail = { issue, canChange: true, answer: { content: 'Es sind 43 m.', answeredAt: issue.createdAt, metadata: {} }, answerWithheld: false, chat: null }
+    fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') return answer({ issue: { ...issue, status: 'resolved', closedAt: issue.createdAt, closedByName: 'Bert' } })
+      if (path.endsWith('/issues/i1')) return answer(detail)
+      return answer(path.includes('/assignees') ? { people: [], nextCursor: null } : list)
+    })
+    const user = userEvent.setup()
+    show(list)
+    expect(screen.queryByText('Nothing open')).not.toBeInTheDocument()
+    await user.click(screen.getByTestId('issue-row'))
+    expect(await screen.findByTestId('issue-answer')).toHaveTextContent('Es sind 43 m.')
+    expect(screen.queryByTestId('issue-open-chat')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('issue-resolve'))
+    expect(await screen.findByTestId('issue-reopen')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1', expect.objectContaining({ body: JSON.stringify({ status: 'resolved', expectedStatus: 'open' }) }))
+  })
+
   it('says nothing is open when the project has nothing open', async () => {
     fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
-    show({ marks: [], nextCursor: null })
+    show({ marks: [], issues: [], nextCursor: null })
     expect(screen.getByText('Nothing open')).toBeInTheDocument()
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
   })
