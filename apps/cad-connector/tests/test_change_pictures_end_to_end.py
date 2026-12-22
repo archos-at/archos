@@ -1,0 +1,211 @@
+import time
+
+import pytest
+
+from cad_connector import calls
+from cad_simulator import batch, writing
+from cad_simulator.archicad import CommandError
+from cad_simulator.building import COMPOSITES, FIRST_DOOR, STORIES
+from cad_simulator.commands import OFFICIAL, TAPIR
+from change_requests import FIRE, change, moving, setting
+
+pytestmark = pytest.mark.e2e
+COMPOSITE, NUMBER = "Construction_CompositeName", "Türen/Türnummer"
+AW25, AW38 = COMPOSITES[1], COMPOSITES[2]
+
+
+@pytest.fixture
+def open_office(shared_office):
+    archicad = shared_office.archicad
+    elements, steps = archicad.elements, list(archicad.undo_steps)
+    yield shared_office
+    archicad.elements, archicad.undo_steps = elements, steps
+
+
+def of_kind(office, kind: str, story: int = 0) -> list:
+    return [one for one in office.archicad.elements.values() if (one.kind, one.story) == (kind, story)]
+
+
+def outer_walls(office, story: int = 0) -> list:
+    return [one for one in of_kind(office, "Wall", story) if one.details["begThickness"] > 0.2]
+
+
+def shapes(answer: dict, *roles: str) -> dict:
+    return {one["guid"]: one for one in answer["plan"]["shapes"] if one["role"] in roles}
+
+
+def rebuilt(*walls, name: str = AW38) -> dict:
+    return change(*(setting(name, COMPOSITE, one.guid) for one in walls))
+
+
+def applied(office, wanted: dict) -> dict:
+    return office.workspace.result("apply", {**wanted, "basis": office.workspace.result("rehearse", wanted)["basis"]})
+
+
+def room_at(office, y: float, story: int):
+    zone = of_kind(office, "Zone", story)[0]
+    corners = [{"x": x, "y": at} for x, at in ((0.5, y), (5.0, y), (5.0, 4.0), (0.5, 4.0))]
+    office.archicad.put(zone.with_details(isManual=False, boundaryMethod="InnerEdge", polygonOutline=corners))
+    return zone
+
+
+def test_a_preview_draws_its_elements_among_the_rest_of_their_story(open_office):
+    walls = outer_walls(open_office)
+    found = open_office.workspace.result("rehearse", rebuilt(*walls))
+    story = next(one for one in STORIES if one.index == 0)
+    assert (found["plan"]["story"], found["plan"]["storyName"], found["elements"]) == (0, story.name, 4)
+    assert shapes(found, "changed", "odd").keys() == {one.guid for one in walls}
+    around = {one["type"] for one in shapes(found, "context").values()}
+    assert around == {"Wall", "Door", "Window", "Zone", "Slab"}
+    first = shapes(found, "changed")[walls[0].guid]
+    assert (first["points"], first["closed"]) == ([[0.0, 0.0], [12.0, 0.0], [12.0, 0.38], [0.0, 0.38]], True)
+    assert [one["role"] for one in found["plan"]["shapes"]][-4:] == ["changed"] * 4
+
+
+def test_a_wall_unlike_the_others_is_odd(open_office):
+    walls = outer_walls(open_office)
+    thin = next(one for one in of_kind(open_office, "Wall") if one.details["begThickness"] < 0.2)
+    found = open_office.workspace.result("rehearse", rebuilt(*walls, thin))
+    assert shapes(found, "odd").keys() == {thin.guid}
+
+
+def test_what_is_new_is_drawn_without_a_guid_and_a_copy_where_it_goes(open_office):
+    wall = outer_walls(open_office)[0]
+    window = {"ownerWallId": {"guid": wall.guid}, "centerOffset": 5.0, "width": 1.0}
+    copying = moving(wall.guid, 20)
+    copying["params"]["elementsWithMoveVectors"][0]["copy"] = True
+    steps = ({"command": "elements_create_windows", "params": {"windowsData": [window]}}, copying)
+    found = open_office.workspace.result("rehearse", change(steps=steps))
+    drawn = {one["type"]: one["points"][0] for one in found["plan"]["shapes"] if one["guid"] is None}
+    assert drawn == {"Window": [4.5, 0.0], "Wall": [20.0, 0.0]}
+
+
+def test_the_composites_the_rows_name_come_with_their_layers(open_office):
+    found = open_office.workspace.result("rehearse", rebuilt(outer_walls(open_office)[0]))
+    layers = [
+        {"name": "Mineralwolle", "thickness": 0.14, "core": False},
+        {"name": "Hochlochziegel", "thickness": 0.38, "core": True},
+    ]
+    assert found["composites"] == {AW38: {"thickness": 0.52, "layers": layers}}
+
+
+def test_the_second_preview_reads_the_story_no_more(open_office):
+    lists = []
+    for wall in outer_walls(open_office):
+        open_office.archicad.commands_run.clear()
+        found = open_office.workspace.result("rehearse", rebuilt(wall))
+        assert len(shapes(found, "context")) > 10
+        lists.append("GetElementTable" in open_office.archicad.commands_run)
+    assert not all(lists[1:])
+
+
+def test_pictures_that_cannot_be_read_cost_only_the_pictures(open_office, monkeypatch):
+    def broken(archicad, given):
+        raise CommandError("Not now.")
+
+    monkeypatch.setitem(TAPIR, "GetElementTable", broken)
+    monkeypatch.setitem(OFFICIAL, "API.GetCompositeAttributes", lambda archicad, given: {"attributes": []})
+    found = open_office.workspace.result("rehearse", rebuilt(outer_walls(open_office, -1)[0], name=COMPOSITES[3]))
+    assert [one["after"] for one in found["changes"]] == [COMPOSITES[3]]
+    assert not {"plan", "composites", "outdatedZones"} & found.keys()
+
+
+def test_an_answer_too_large_goes_without_its_pictures(monkeypatch):
+    monkeypatch.setattr(calls, "RESULT_BYTES", 60)
+    assert calls._small_enough({"basis": "b", "plan": "p" * 100}) == {"basis": "b"}
+
+
+def test_a_new_composite_tells_how_far_each_face_moves_and_measures_it(open_office):
+    wall = outer_walls(open_office)[0]
+    sections = {
+        "before": {"thickness": 0.38, "outerFace": 0.0, "innerFace": 0.38},
+        "after": {"thickness": 0.52, "outerFace": 0.0, "innerFace": 0.52},
+    }
+    assert open_office.workspace.result("rehearse", rebuilt(wall))["changes"][0]["section"] == sections
+    found = applied(open_office, rebuilt(wall))
+    assert (found["changes"][0]["section"], found["alsoChanged"]) == (sections, [])
+
+
+def test_a_zone_is_out_of_date_once_the_face_it_borders_has_moved(open_office):
+    room, wall = room_at(open_office, 0.38, story=1), outer_walls(open_office, 1)[0]
+    preview = open_office.workspace.result("rehearse", rebuilt(wall))
+    assert [one["guid"] for one in preview["outdatedZones"]] == [room.guid]
+    found = open_office.workspace.result("apply", {**rebuilt(wall), "basis": preview["basis"]})
+    names = {"elementId": room.element_id, "story": 1, "name": "Wohnküche", "number": room.details["numberStr"]}
+    assert found["outdatedZones"] == [{"guid": room.guid, **names}]
+
+
+def test_a_zone_away_from_the_moving_face_is_not_out_of_date(open_office):
+    room_at(open_office, 0.6, story=2)
+    wall = outer_walls(open_office, 2)[0]
+    assert open_office.workspace.result("rehearse", rebuilt(wall))["outdatedZones"] == []
+    height = {"command": "elements_modify_walls", "params": {}}
+    height["params"]["wallsWithDetails"] = [{"elementId": {"guid": wall.guid}, "height": 3.0}]
+    assert "outdatedZones" not in open_office.workspace.result("rehearse", change(steps=(height,)))
+
+
+def test_writing_over_a_formula_is_said_and_can_be_taken_back(open_office):
+    calculated = f"0.{open_office.archicad.elements[FIRST_DOOR].element_id}"
+    written = applied(open_office, change(setting("T2.01", NUMBER)))["changes"][0]
+    assert (written["before"], written["beforeStatus"]) == (calculated, "calculated")
+    assert (written["after"], written["afterStatus"]) == ("T2.01", "own")
+    back = change({"guid": FIRST_DOOR, "property": NUMBER, "useDefault": True})
+    preview = open_office.workspace.result("rehearse", back)["changes"][0]
+    assert [preview[one] for one in ("before", "beforeStatus", "after", "afterStatus")] == [
+        "T2.01",
+        "own",
+        None,
+        "calculated",
+    ]
+    found = applied(open_office, back)
+    assert (found["changes"][0]["after"], found["confirmedElements"]) == (calculated, 1)
+    assert open_office.workspace.result("rehearse", back)["unchanged"] == 1
+
+
+def test_an_undo_that_names_the_calculated_text_gives_the_formula_back_instead_of_fixing_the_text(open_office):
+    written = applied(open_office, change(setting("T2.01", NUMBER)))["changes"][0]
+    assert written["beforeCalculated"] is True
+    undo = change({"guid": FIRST_DOOR, "property": NUMBER, "value": written["before"], "calculated": True})
+    assert open_office.workspace.result("rehearse", undo)["changes"][0]["beforeCalculated"] is False
+    found = applied(open_office, undo)["changes"][0]
+    assert (found["after"], found["afterStatus"]) == (written["before"], "calculated")
+
+
+def test_a_value_is_either_given_or_left_to_the_default(open_office):
+    both = {**setting(), "useDefault": True}
+    neither = {"guid": FIRST_DOOR, "property": FIRE}
+    layer = {"guid": FIRST_DOOR, "property": "ModelView_LayerName", "useDefault": True}
+    for one in (both, neither, layer):
+        assert open_office.workspace.error("rehearse", change(one))["code"] == "invalid"
+
+
+def test_the_elements_that_did_not_take_a_value_are_counted_and_named(open_office, monkeypatch):
+    doors = of_kind(open_office, "Door")
+
+    def all_but_the_last(archicad, given):
+        writing.set_property_values(archicad, {"elementPropertyValues": given["elementPropertyValues"][:-1]})
+        return {"executionResults": [writing.SUCCESS] * len(given["elementPropertyValues"])}
+
+    monkeypatch.setitem(batch.BATCHABLE, "SetPropertyValuesOfElements", all_but_the_last)
+    found = applied(open_office, change(*(setting("EI 90", FIRE, one.guid) for one in doors)))
+    assert (found["elements"], found["confirmedElements"]) == (len(doors), len(doors) - 1)
+    missed = found["notConfirmed"][0]
+    assert (missed["elementId"], missed["after"]) == (doors[-1].element_id, "EI 90")
+    assert missed["found"] == missed["before"] != "EI 90"
+
+
+def test_a_step_that_changed_nothing_is_not_confirmed_by_the_element_still_being_there(open_office, monkeypatch):
+    wall = outer_walls(open_office)[0]
+    untouched = lambda archicad, given: {"executionResults": [writing.SUCCESS]}  # noqa: E731
+    monkeypatch.setitem(batch.BATCHABLE, "ModifyWalls", untouched)
+    found = applied(open_office, rebuilt(wall, name=AW25))
+    assert (found["elements"], found["confirmedElements"], found["verified"]) == (1, 0, 0)
+    assert [(one["guid"], one["after"], one["found"]) for one in found["notConfirmed"]] == [(wall.guid, AW25, None)]
+
+
+def test_a_preview_with_its_pictures_stays_quick(open_office):
+    walls = outer_walls(open_office)
+    open_office.workspace.result("rehearse", rebuilt(walls[0]))
+    began = time.perf_counter()
+    open_office.workspace.result("rehearse", rebuilt(*walls))
+    assert time.perf_counter() - began < 1.0

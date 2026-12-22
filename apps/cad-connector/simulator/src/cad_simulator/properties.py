@@ -29,6 +29,7 @@ class Property:
     options: tuple[str, ...] = ()
     default: Any = UNDEFINED
     derive: Callable[["Element"], Any] | None = field(default=None, compare=False)
+    formula: Callable[["Element"], Any] | None = field(default=None, compare=False)
 
     @property
     def guid(self) -> str:
@@ -43,7 +44,8 @@ class Property:
             return NOT_AVAILABLE
         if self.derive is not None:
             return self.derive(element)
-        return element.values.get(self.guid, self.default)
+        without_own = self.formula(element) if self.formula else self.default
+        return element.values.get(self.guid, without_own)
 
     def is_default(self, element: "Element") -> bool:
         return self.derive is None and self.guid not in element.values
@@ -124,6 +126,7 @@ PROPERTIES = (
     Property("Brandschutz", "Brandabschnitt berechnet", "string", editable=False, default="BA 1"),
     Property("Schallschutz", "Schalldämmmaß", "number", applies_to=("Door", "Window", "Wall")),
     Property("Türen", "Öffnungswinkel", "angle", applies_to=("Door",), default=math.pi / 2),
+    Property("Türen", "Türnummer", "string", applies_to=("Door",), formula=lambda one: f"{one.story}.{one.element_id}"),
     Property("Türen", "Ausstattung", "multiEnum", applies_to=("Door",), options=FEATURES, default=()),
     Property("Kosten", "Stückzahl", "integer", default=1),
     Property("Material", "Schichten", "stringList", applies_to=("Wall", "Slab"), default=()),
@@ -194,7 +197,7 @@ def describe(prop: Property) -> dict:
         "propertyValueType": _value_type(prop),
         "propertyMeasureType": MEASURES.get(prop.kind.removesuffix("List"), "Default"),
         "propertyIsEditable": prop.editable,
-        "isExpressionBased": prop.name.endswith("berechnet"),
+        "isExpressionBased": prop.formula is not None or prop.name.endswith("berechnet"),
     }
     if prop.options:
         details["possibleEnumValues"] = [

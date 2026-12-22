@@ -1,21 +1,25 @@
-import logging
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
-from hashlib import sha256
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from cad_connector.archicad_port import ConnectionLost, NoAnswer, canonical
-from cad_connector.change_plan import Plan, PlannedStep, answered_items, item_label, make_plan, read_values
-from cad_connector.element_reads import as_elements, read_rows
+from cad_connector.archicad_port import ConnectionLost, NoAnswer
+from cad_connector.change_check import elements_in, forget, measure, take_baseline
+from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
+from cad_connector.change_plan import Plan, answered_items, element_label, item_label, make_plan
+from cad_connector.change_rows import AnnouncedRow, announced_rows
 from cad_connector.instances import Instance
 from cad_connector.product import PRODUCT_NAME
-from cad_connector.wire import CHANGE_ROWS, ApplyInput, CallFailed, ChangeInput, ChangeRow, ElementRow
+from cad_connector.seen_previews import SeenPreview, digest
+from cad_connector.story_plans import named_zones, still_as_before, unless_it_fails
+from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, ChangeInput
 
-log = logging.getLogger(__name__)
 EXECUTE = "app_execute_commands"
-FINGERPRINT_FIELDS = ["elementId", "type", "id", "floorIndex", "layerIndex", "details"]
 SPARE_SECONDS = 2.0
-DRIFTED = "The model changed in Archicad since the preview. Nothing was written. Preview the change again."
+ANSWERED = ("archicad", "invalid", "refused")
+NAMED_IN_A_CONFLICT = 10
+AGAIN = "Nothing was written. Preview the change again."
+DRIFTED = f"The model changed in Archicad since the preview. {AGAIN}"
+OTHER_CHANGE = f"This is not the change that was previewed. {AGAIN}"
 OUTCOME_UNKNOWN = "The change was sent to Archicad, but no answer came back. Look at the model or its undo list."
 Remaining = Callable[[], float]
 
@@ -23,18 +27,17 @@ Remaining = Callable[[], float]
 @dataclass(frozen=True)
 class Rehearsal:
     plan: Plan
-    rows: tuple[ChangeRow, ...]
-    basis: str
-
-    @property
-    def unchanged(self) -> int:
-        return len(self.plan.settings) - len(self.plan.changing)
+    rows: tuple[AnnouncedRow, ...]
+    seen: SeenPreview
+    pictures: dict[str, Any] = field(default_factory=dict)
 
     def as_result(self) -> dict:
         return {
-            "basis": self.basis,
-            "changes": [one.model_dump(by_alias=True) for one in self.rows],
-            "unchanged": self.unchanged,
+            "basis": self.seen.basis,
+            "changes": [one.row.model_dump(by_alias=True) for one in self.rows],
+            "unchanged": self.plan.unchanged,
+            "elements": len(elements_in(self.rows)),
+            **self.pictures,
         }
 
 
@@ -43,18 +46,30 @@ def undo_name(title: str) -> str:
 
 
 async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining) -> Rehearsal:
-    plan = await make_plan(instance, wanted)
-    commands = plan.commands()
-    results = await _dry_run(instance, plan, wanted.title, remaining) if commands else []
-    rows = await _step_rows(instance, plan, results)
-    rows.extend(_property_rows(plan))
+    rehearsal = await _rehearsed(instance, await make_plan(instance, wanted), wanted.title, remaining)
+    instance.previews.keep(rehearsal.seen)
+    return replace(rehearsal, pictures=await pictures_of(instance, rehearsal.plan, rehearsal.rows))
+
+
+async def _rehearsed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
+    results = await _dry_run(instance, plan, title, remaining) if plan.commands() else []
+    rows, gone = await announced_rows(instance, plan, results)
     if len(rows) > CHANGE_ROWS:
         raise CallFailed("invalid", f"The change touches {len(rows)} items, more than {CHANGE_ROWS}. Split it.")
-    seen = await _fingerprint(instance, plan, rows)
-    read = [(one.guid, one.prop.key, one.before) for one in plan.settings]
-    shown = [one.model_dump(by_alias=True) for one in rows]
-    basis = canonical([instance.project_key, commands, shown, read, seen])
-    return Rehearsal(plan, tuple(rows), sha256(basis.encode()).hexdigest())
+    rows = await with_sections(instance, plan, rows)
+    return Rehearsal(plan, tuple(rows), _seen(instance, plan, gone))
+
+
+def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
+    """What the change rests on: per element its details where a step reaches it, and the values it replaces."""
+    read: dict[str, list] = {}
+    for guid, detail in (plan.details | gone).items():
+        read.setdefault(guid, []).append({name: one for name, one in detail.items() if name != "drawIndex"})
+    for one in plan.settings:
+        read.setdefault(one.guid, []).append([one.prop.key, one.before, one.state is not None and one.state.is_default])
+    states = {guid: digest(found) for guid, found in read.items()}
+    labels = {guid: element_label(plan, guid) for guid in read}
+    return SeenPreview(instance.project_key, plan.commands(), states, labels)
 
 
 async def _dry_run(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> list[dict]:
@@ -88,79 +103,52 @@ def _refused_item(response: dict) -> tuple[int, str] | None:
     return None
 
 
-def _property_rows(plan: Plan) -> list[ChangeRow]:
-    return [
-        _row(plan.elements.get(one.guid), one.guid, "set", field=one.prop.key, before=one.before, after=one.after)
-        for one in plan.changing
-    ]
-
-
-def _row(known: ElementRow | None, guid: str | None, action: str, **fields: Any) -> ChangeRow:
-    if known is None:
-        return ChangeRow(guid=guid, type=None, element_id=None, story=None, action=action, **fields)
-    return ChangeRow(
-        guid=guid, type=known.type, element_id=known.element_id, story=known.story, action=action, **fields
-    )
-
-
-async def _step_rows(instance: Instance, plan: Plan, results: Sequence[dict]) -> list[ChangeRow]:
-    rows: list[ChangeRow] = []
-    for step, response in zip(plan.steps, results, strict=False):
-        if step.action == "create":
-            rows.extend(_created_row(step, item) for item in step.items)
-            continue
-        rows.extend(_row(plan.elements.get(guid), guid, step.action) for guid in dict.fromkeys(step.touched()))
-        unnamed = len(step.items) - len(step.touched())
-        rows.extend(_row(None, None, step.action, field=step.title) for _ in range(unnamed))
-        dependent = [one["elementId"]["guid"].upper() for one in response.get("deletedDependentElements", [])]
-        rows.extend(_row(one, one.guid, "delete") for one in await read_rows(instance, dependent))
-    return rows
-
-
-def _created_row(step: PlannedStep, item: Any) -> ChangeRow:
-    given = item if isinstance(item, dict) else {}
-    name, story = given.get("id") or given.get("name"), given.get("floorIndex")
-    return ChangeRow(
-        guid=None,
-        type=step.title.removeprefix("Create").removesuffix("s"),
-        element_id=name if isinstance(name, str) else None,
-        story=story if isinstance(story, int) else None,
-        action="create",
-    )
-
-
-async def _fingerprint(instance: Instance, plan: Plan, rows: Sequence[ChangeRow]) -> list[dict]:
-    in_steps = {guid for step in plan.steps for guid in step.touched()}
-    removed = {one.guid for one in rows if one.action == "delete" and one.guid}
-    guids = sorted(in_steps | removed)
-    if not guids:
-        return []
-    asked = {"elements": as_elements(guids), "fields": FINGERPRINT_FIELDS}
-    answer = await instance.archicad.everything("elements_get_details_of_elements", asked, "detailsOfElements")
-    return answer["detailsOfElements"]
+def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
+    moved = previewed.moved(now.states) if previewed else []
+    if moved:
+        more = f" and {len(moved) - NAMED_IN_A_CONFLICT} more" if len(moved) > NAMED_IN_A_CONFLICT else ""
+        named = ", ".join(moved[:NAMED_IN_A_CONFLICT])
+        raise CallFailed("drift", f"Changed in Archicad since the preview: {named}{more}. {AGAIN}")
 
 
 async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
     budget = remaining()
-    rehearsal = await rehearse(instance, wanted, remaining)
-    if rehearsal.basis != wanted.basis:
-        raise CallFailed("drift", DRIFTED)
+    previewed = instance.previews.get(wanted.basis)
+    plan = await make_plan(instance, wanted)
+    _refuse_drift(previewed, _seen(instance, plan, {}))
+    rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
+    if rehearsal.seen.basis != wanted.basis:
+        _refuse_drift(previewed, rehearsal.seen)
+        if previewed is None or not previewed.covers(rehearsal.seen):
+            raise CallFailed("drift", OTHER_CHANGE if previewed else DRIFTED)
     name = undo_name(wanted.title)
-    plan = rehearsal.plan
-    if not plan.commands():
-        return {"changes": [], "verified": 0, "unverified": 0, "undoName": name}
+    if not rehearsal.rows:
+        return Applied(changes=[], verified=0, unverified=0, undo_name=name).model_dump(by_alias=True)
+    zones = await zones_left_behind(instance, plan, rehearsal.rows)
+    baseline = await take_baseline(instance, plan)
     if remaining() < budget - remaining() + SPARE_SECONDS:
+        await forget(instance, baseline)
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
-    results = await _run_once(instance, plan, name, remaining)
+    try:
+        results = await _run_once(instance, plan, name, remaining)
+    except CallFailed as error:
+        if error.code in ANSWERED:
+            await forget(instance, baseline)
+        raise
     instance.changed()
-    rows = _with_created_guids(plan, rehearsal.rows, results)
-    verified, shown = await _read_back(instance, plan, rows)
-    return {
-        "changes": [one.model_dump(by_alias=True) for one in shown],
-        "verified": verified,
-        "unverified": len(shown) - verified,
-        "undoName": name,
-    }
+    measured = await measure(instance, plan, rehearsal.rows, results, baseline)
+    outdated = await unless_it_fails("the zones left behind", still_as_before(instance, zones)) if zones else zones
+    return Applied(
+        changes=measured.rows,
+        verified=measured.verified,
+        unverified=len(measured.not_confirmed),
+        undo_name=name,
+        also_changed=measured.also_changed,
+        elements=len(elements_in(rehearsal.rows)),
+        confirmed_elements=measured.confirmed_elements,
+        not_confirmed=measured.not_confirmed,
+        outdated_zones=None if outdated is None else named_zones(outdated),
+    ).model_dump(by_alias=True)
 
 
 async def _run_once(instance: Instance, plan: Plan, name: str, remaining: Remaining) -> list[dict]:
@@ -176,47 +164,3 @@ async def _run_once(instance: Instance, plan: Plan, name: str, remaining: Remain
             raise CallFailed("archicad", error.message, "unknown") from error
         raise
     return _batch_results(plan, dict(answer.content))
-
-
-def _with_created_guids(plan: Plan, rows: Sequence[ChangeRow], results: Sequence[dict]) -> list[ChangeRow]:
-    created = [
-        item.get("elementId", {}).get("guid")
-        for step, response in zip(plan.steps, results, strict=False)
-        if step.action == "create"
-        for item in _created_items(step, response)
-    ]
-    guids = iter(created)
-    return [
-        one.model_copy(update={"guid": _upper(next(guids, None))}) if one.action == "create" else one for one in rows
-    ]
-
-
-def _created_items(step: PlannedStep, response: dict) -> list[dict]:
-    items = [item for _, item in answered_items({"elements": response.get("elements", [])})]
-    return items or [{} for _ in step.items]
-
-
-def _upper(guid: str | None) -> str | None:
-    return guid.upper() if guid else None
-
-
-async def _read_back(instance: Instance, plan: Plan, rows: list[ChangeRow]) -> tuple[int, list[ChangeRow]]:
-    try:
-        settings = {(one.guid, one.prop.key): one for one in plan.changing}
-        values = await read_values(instance, [(one.guid, one.prop) for one in plan.changing])
-        there = {one.guid: one for one in await read_rows(instance, [one.guid for one in rows if one.guid])}
-    except CallFailed:
-        log.warning("The change ran, but it could not be read back.")
-        return 0, rows
-    verified = 0
-    shown = []
-    for row in rows:
-        found = there.get(row.guid)
-        if row.action == "set":
-            setting = settings[row.guid, row.field]
-            verified += setting.prop.same(values.get((row.guid, row.field)), setting.after)
-        else:
-            verified += row.guid is not None and (found is None) == (row.action == "delete")
-        known = found is not None and row.action == "create"
-        shown.append(_row(found, row.guid, "create") if known else row)
-    return verified, shown

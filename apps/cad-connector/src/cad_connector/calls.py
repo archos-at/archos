@@ -14,6 +14,7 @@ from cad_connector.wire import RESULT_BYTES, CallFailed
 
 log = logging.getLogger(__name__)
 ANSWER_SPARE_SECONDS = 2.0
+PICTURES = frozenset({"plan", "composites"})
 
 
 @dataclass(frozen=True)
@@ -93,10 +94,17 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
 
 
 def _small_enough(result: dict) -> dict:
-    size = len(json.dumps(result, ensure_ascii=False).encode())
+    size = _bytes(result)
+    if size > RESULT_BYTES and result.keys() & PICTURES:
+        result = {name: value for name, value in result.items() if name not in PICTURES}
+        size = _bytes(result)
     if size > RESULT_BYTES:
         raise command_reads.too_large(size)
     return result
+
+
+def _bytes(result: dict) -> int:
+    return len(json.dumps(result, ensure_ascii=False).encode())
 
 
 def _explained(error: ValidationError) -> str:

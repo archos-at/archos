@@ -52,7 +52,9 @@
       "protocol": 1,
       "connectorVersion": "0.1.0",
       "busy": false,
-      "workingOn": ["0b5a7f52-1c55-4c0e-9d0a-2f7a1e6b9c34"],
+      "workingOn": [
+        "0b5a7f52-1c55-4c0e-9d0a-2f7a1e6b9c34"
+      ],
       "waitSeconds": 25,
       "instances": [
         {
@@ -335,7 +337,7 @@
         ]
       },
       "result": {
-        "basis": "sha256 hex over the canonical JSON of everything the preview read and would do",
+        "basis": "sha256 hex over the canonical JSON of what the preview would do and what it read of each element",
         "changes": [
           {
             "guid": "A1B2C3D4-0000-4000-8000-000000000001",
@@ -345,12 +347,88 @@
             "action": "set",
             "field": "Brandschutz/Feuerwiderstand",
             "before": null,
-            "after": "EI2 30-C"
+            "after": "EI2 30-C",
+            "beforeStatus": "default",
+            "beforeCalculated": true,
+            "afterStatus": "own"
           }
         ],
-        "unchanged": 0
+        "unchanged": 0,
+        "elements": 1,
+        "plan": {
+          "story": 0,
+          "storyName": "Erdgeschoss",
+          "shapes": [
+            {
+              "guid": "A1B2C3D4-0000-4000-8000-000000000002",
+              "type": "Wall",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  4,
+                  0.45
+                ],
+                [
+                  0,
+                  0.45
+                ]
+              ],
+              "closed": true,
+              "role": "context"
+            },
+            {
+              "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+              "type": "Door",
+              "points": [
+                [
+                  1.5,
+                  0
+                ],
+                [
+                  2.5,
+                  0
+                ],
+                [
+                  2.5,
+                  0.45
+                ],
+                [
+                  1.5,
+                  0.45
+                ]
+              ],
+              "closed": true,
+              "role": "changed"
+            }
+          ]
+        },
+        "composites": {
+          "AW 38 HLZ + 14 WDVS": {
+            "thickness": 0.52,
+            "layers": [
+              {
+                "name": "Mineralwolle",
+                "thickness": 0.14,
+                "core": false
+              },
+              {
+                "name": "Hochlochziegel",
+                "thickness": 0.38,
+                "core": true
+              }
+            ]
+          }
+        },
+        "outdatedZones": []
       },
-      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; field, before and after are null for create, modify and delete unless known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item."
+      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall or what it is a copyOf. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `beforeCalculated` says the same in short, true for `default` and `calculated`; `calculated: true` beside a `value` is taken as `useDefault`, and the value is not written. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context; `odd` ones differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated. Each of these keys is left out where it could not be read."
     },
     "apply": {
       "writes": true,
@@ -361,12 +439,78 @@
         "basis": "the basis of the preview the person accepted"
       },
       "result": {
-        "changes": [],
-        "verified": 8,
-        "unverified": 0,
-        "undoName": "Türen EG auf EI2 30-C setzen"
+        "changes": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000001",
+            "type": "Door",
+            "elementId": "T-01",
+            "story": 0,
+            "action": "set",
+            "field": "Brandschutz/Feuerwiderstand",
+            "before": null,
+            "after": "EI2 30-C",
+            "beforeStatus": "default",
+            "beforeCalculated": true,
+            "afterStatus": "own"
+          },
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000003",
+            "type": "Door",
+            "elementId": "T-02",
+            "story": 0,
+            "action": "set",
+            "field": "Brandschutz/Feuerwiderstand",
+            "before": "EI 30",
+            "after": "EI2 30-C",
+            "beforeStatus": "calculated",
+            "beforeCalculated": true,
+            "afterStatus": "own"
+          }
+        ],
+        "verified": 1,
+        "unverified": 1,
+        "undoName": "Türen EG auf EI2 30-C setzen",
+        "alsoChanged": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000002",
+            "type": "Wall",
+            "elementId": "AW-07",
+            "story": 0,
+            "action": "modify",
+            "field": "thickness",
+            "before": 0.38,
+            "after": 0.52
+          }
+        ],
+        "elements": 2,
+        "confirmedElements": 1,
+        "notConfirmed": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000003",
+            "type": "Door",
+            "elementId": "T-02",
+            "story": 0,
+            "action": "set",
+            "field": "Brandschutz/Feuerwiderstand",
+            "before": "EI 30",
+            "after": "EI2 30-C",
+            "beforeStatus": "calculated",
+            "beforeCalculated": true,
+            "afterStatus": "own",
+            "found": "EI 30"
+          }
+        ],
+        "outdatedZones": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000004",
+            "elementId": "R-01",
+            "story": 0,
+            "name": "Zimmer",
+            "number": "01"
+          }
+        ]
       },
-      "note": "Rehearses again, refuses as `drift` when the basis differs, runs everything as one undo step, reads back. `verified` counts changes whose read-back equals `after`. Never retried."
+      "note": "Rehearses again, refuses as `drift`, naming them, when elements the change reaches differ from what the preview saw. With the basis of a preview, fewer of its elements may be applied, never anything it did not show. Runs everything as one undo step and reads back. `verified` counts changes whose read-back equals `after`. `alsoChanged` holds, in the same row shape, what else changed on these elements and the openings in them, and what was created or deleted without being in `changes`; a connector before it leaves the key out. Never retried. `confirmedElements` of `elements` took every value announced for them. `notConfirmed` holds each row that was not read back as announced, with what was `found` instead, null where nothing could be read; a step whose outcome cannot be read back is in it too. `section.after` is measured, and `outdatedZones` are the zones that border a face that moved and still have their old outline."
     },
     "show": {
       "writes": false,
@@ -390,9 +534,39 @@
       ],
       "result": {
         "shown": 1,
-        "notFound": []
+        "notFound": [],
+        "plan": {
+          "story": 0,
+          "storyName": "Erdgeschoss",
+          "shapes": [
+            {
+              "guid": "A1B2C3D4-0000-4000-8000-000000000002",
+              "type": "Wall",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  4,
+                  0
+                ],
+                [
+                  4,
+                  0.45
+                ],
+                [
+                  0,
+                  0.45
+                ]
+              ],
+              "closed": true,
+              "role": "changed"
+            }
+          ]
+        }
       },
-      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed."
+      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `plan` is as in a rehearsal, with the shown elements as `changed`; it is left out where it could not be read."
     },
     "publish": {
       "writes": false,
