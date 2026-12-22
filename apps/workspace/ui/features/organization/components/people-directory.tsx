@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { InviteColleagues } from './invite-colleagues'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { findRoleSpec } from '@/lib/authz/catalog'
 import type { OrganizationMemberWithRole } from '@/lib/organizations/service'
@@ -29,6 +30,7 @@ export interface PeopleDirectoryProps {
   members: readonly OrganizationMemberWithRole[]
   error?: boolean
   showManagement?: boolean
+  canInvite?: boolean
 }
 
 function RoleLabel({ slug }: { slug: string | null }): JSX.Element {
@@ -54,6 +56,7 @@ export function PeopleDirectory({
   members,
   error = false,
   showManagement = true,
+  canInvite = false,
 }: PeopleDirectoryProps): JSX.Element {
   const t = useTranslations(organizationCopy)
   const appearance = useResolvedAppearance()
@@ -61,6 +64,7 @@ export function PeopleDirectory({
 
   return (
     <div className="flex flex-col gap-6">
+      {canInvite && <InviteColleagues />}
       <SectionCard
         title={t('access.people.title')}
         description={t('access.people.description')}

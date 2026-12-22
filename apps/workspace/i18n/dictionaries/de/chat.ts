@@ -168,6 +168,19 @@ export const chat: typeof en.chat = {
       office: 'Bürobibliothek',
     },
   },
+  firstFindings: {
+    documents: 'Das steht in Ihren neuesten Dokumenten',
+    reading: 'wird gerade gelesen',
+    starters: {
+      label: 'Erste Fragen an Ihre Dokumente',
+      decisions: 'Was wurde laut „{document}“ entschieden, und was ist noch offen?',
+      conditions: 'Welche Auflagen und Fristen enthält „{document}“?',
+      requirements: 'Welche Vorgaben macht „{document}“ für die Planung?',
+      agreed: 'Was ist laut „{document}“ vereinbart, und was ist ausgenommen?',
+      shown: 'Welche Räume, Flächen und Maße stehen in „{document}“?',
+      summary: 'Worum geht es in „{document}“, und was folgt daraus für das Projekt?',
+    },
+  },
   standing: {
     documents: 'Zuletzt dazugekommen',
     allDocuments: 'Zur Ablage',

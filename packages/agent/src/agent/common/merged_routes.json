@@ -12,6 +12,7 @@
         "revoke": "sharing-grant-revoke",
         "visibility": "sharing-visibility-set",
         "folder-access": "project-folder-access-set",
+        "invite": "organization-invitation-send",
         "role-create": "organization-role-create",
         "role-update": "organization-role-update",
         "role-delete": "organization-role-delete",
@@ -704,6 +705,7 @@
         "assignee-candidates": "assignment-candidate-list",
         "mention-candidates": "conversation-mention-candidate-list",
         "organization": "organization-member-list",
+        "invitations": "organization-invitation-list",
         "roles": "organization-role-list",
         "reviewers": "document-version-reviewer-list",
         "review-guests": "review-guest-link-list"
@@ -3404,6 +3406,10 @@
     "organization-failed-document-reingest": {},
     "organization-instructions-get": {},
     "organization-instructions-set": {
+      "body": true
+    },
+    "organization-invitation-list": {},
+    "organization-invitation-send": {
       "body": true
     },
     "organization-llm-credential-create": {

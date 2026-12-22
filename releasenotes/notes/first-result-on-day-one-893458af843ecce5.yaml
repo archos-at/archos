@@ -1,0 +1,24 @@
+---
+# area: projects
+# date: 2026-12-22
+features:
+  - >
+    After an upload, the start of a project says in one line what is in each
+    new file and offers three questions about your own documents. One click
+    puts a question into the message field.
+  - >
+    Invite colleagues to the office in your own language, under People &
+    access or directly from the members of a project. Open invitations are
+    listed there.
+improvements:
+  - >
+    An office without a project now sees the three steps to a first result
+    instead of a tour, and the setup of a project moves on to the reading by
+    itself.
+fixes:
+  - >
+    A finished setup says how many questions are still open and takes the
+    answers. Before, it hid them.
+  - >
+    The members of a project showed people who manage the office as having no
+    access, although every project is open to them.

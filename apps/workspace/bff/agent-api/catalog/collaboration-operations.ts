@@ -4,6 +4,7 @@ import { conversationsOperations } from './conversations'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
@@ -14,6 +15,7 @@ const ROUTES = [
   ...conversationsOperations,
   ...projectsOperations,
   ...organizationOperations,
+  ...organizationInvitationOperations,
   ...foldersOperations,
   ...reviewOperations,
   ...reviewGuestOperations,
@@ -80,7 +82,7 @@ export const peopleList = mergeOperations({
     'folder (`folderId` from folder-list); `shares` who has access to a resource and with which role, ' +
     '`share-candidates` whom its owner could invite; `assignees` who it is assigned to, `assignee-candidates` whom it ' +
     `could be (${RESOURCE}); \`mention-candidates\` whom a message in a conversation may mention (\`targetId\`, never ` +
-    'a typed name); `organization` every member of the office (admins only); `roles` the office’s roles and their ' +
+    'a typed name); `organization` every member of the office (admins only); `invitations` who is invited to it and has not joined; `roles` the office’s roles and their ' +
     'slugs; `reviewers` the colleagues who can be asked to review a document (`id`, a document id); ' +
     '`review-guests` the guest links of people outside the office on a drawing’s review. Assign with ' +
     'assignment-change; change who has access with access-change.',
@@ -94,6 +96,7 @@ export const peopleList = mergeOperations({
     'assignee-candidates': route(PEOPLE_LIST['assignee-candidates']),
     'mention-candidates': route(PEOPLE_LIST['mention-candidates']),
     organization: route(PEOPLE_LIST.organization),
+    invitations: route(PEOPLE_LIST.invitations),
     roles: route(PEOPLE_LIST.roles),
     reviewers: route(PEOPLE_LIST.reviewers),
     'review-guests': route(PEOPLE_LIST['review-guests']),

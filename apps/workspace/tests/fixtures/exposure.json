@@ -4622,6 +4622,20 @@
     "organization-member-list"
    ]
   },
+  "people-list#invitations": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-invitation-list"
+   ]
+  },
   "people-list#roles": {
    "kind": "variant",
    "domain": "organization",
@@ -7207,6 +7221,20 @@
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
    "routes": [
     "project-folder-access-set"
+   ]
+  },
+  "access-change#invite": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an agent sees it only under the earned grant (the organization’s opt-in and the step-up scope on a person’s token), which a turn never holds, and it runs only on the person’s own yes, never on a card an agent worded",
+   "routes": [
+    "organization-invitation-send"
    ]
   },
   "access-change#role-create": {

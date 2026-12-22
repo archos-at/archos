@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FolderUp, Upload } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ import { useFilingSetup, type FilingChoice } from '../filing/use-filing-setup'
 import type { SetupStepProps, SetupStepSlots } from './types'
 
 export interface FilingStepProps extends SetupStepProps, SetupStepSlots {
+  uploadsFailed?: boolean
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
   client?: FilingSetupClient
   initialChoice?: readonly File[]
@@ -58,6 +59,7 @@ export function FilingStep({
   children,
   client = filingSetupClient,
   initialChoice,
+  uploadsFailed = false,
 }: FilingStepProps): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
   const { locale } = useLocale()
@@ -69,6 +71,12 @@ export function FilingStep({
   const documents = view.counts.documentsRead + view.counts.unreadDocuments
   const taking = canUpload && !finished
   const { choice } = setup
+  const statusBefore = useRef(view.status)
+  useEffect(() => {
+    const started = statusBefore.current !== 'reading' && view.status === 'reading'
+    statusBefore.current = view.status
+    if (started && !choice && !uploadsFailed) onGoTo('reading')
+  }, [choice, onGoTo, uploadsFailed, view.status])
   const mode: Mode = choice ? 'chosen' : uploading ? 'uploading' : documents === 0 && taking ? 'empty' : 'project'
 
   const choose = (files: File[]): void => {

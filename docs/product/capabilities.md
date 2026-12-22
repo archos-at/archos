@@ -156,6 +156,7 @@ person knows who sees a thing.
 |---|---|---|
 | Office settings: name, language, default effort, web search | Organisation › Übersicht | Admins |
 | People, roles, custom roles | Organisation › Personen & Zugriff | `org:members:manage` |
+| Invite a colleague to the office | Organisation › Personen & Zugriff; Projekteinstellungen › Mitglieder for an address not in the office; the first screen of an office without projects | `org:members:manage` |
 | Models per agent group, zero data retention, own API key | Organisation › Modelle | `org:models:manage`, flags |
 | Usage and budgets | Organisation › Nutzung & Budgets | Everyone sees their own; admins set limits |
 | Storage | Organisation › Speicher | Everyone |
@@ -172,7 +173,7 @@ person knows who sees a thing.
 | Command palette | ⌘K or Ctrl+K |
 | Keyboard shortcuts | `?`; `g` then a letter jumps to a section |
 | What changed | Neuerungen; „Neu diese Woche“ once a week |
-| Product tour, feedback | Person's menu |
+| Product tour, feedback | Person's menu. The tour starts by itself only for a person who sees projects and set up none, so it never covers the first steps |
 
 ## The office's own agents
 

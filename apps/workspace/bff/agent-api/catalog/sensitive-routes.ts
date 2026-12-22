@@ -7,6 +7,7 @@ export const SENSITIVE_ROUTES = {
     revoke: 'sharing-grant-revoke',
     visibility: 'sharing-visibility-set',
     'folder-access': 'project-folder-access-set',
+    invite: 'organization-invitation-send',
     'role-create': 'organization-role-create',
     'role-update': 'organization-role-update',
     'role-delete': 'organization-role-delete',

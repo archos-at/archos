@@ -18,6 +18,8 @@ export interface FollowUpAction {
 
 interface FollowUpChipsProps {
   title?: string | null
+  /** What the questions are, in place of „Weiterfragen“. */
+  label?: string
   items: StoredFollowUp[]
   actions?: FollowUpAction[]
   className?: string
@@ -37,6 +39,7 @@ export const usableFollowUps = (items: StoredFollowUp[]): StoredFollowUp[] =>
 
 export const FollowUpChips: FC<FollowUpChipsProps> = ({
   title,
+  label,
   items,
   actions = [],
   className,
@@ -49,13 +52,13 @@ export const FollowUpChips: FC<FollowUpChipsProps> = ({
 
   return (
     <div className={cn('flex flex-col gap-2.5', className)}>
-      <SectionLabel>{t('cards.followUps.eyebrow')}</SectionLabel>
+      <SectionLabel>{label ?? t('cards.followUps.eyebrow')}</SectionLabel>
       {title && <p className="card-title text-foreground">{title}</p>}
 
       <div
         className="flex flex-wrap items-center gap-2"
         role="group"
-        aria-label={t('cards.followUps.groupAria')}
+        aria-label={label ?? t('cards.followUps.groupAria')}
       >
         {questions.map((item, index) => (
           <button

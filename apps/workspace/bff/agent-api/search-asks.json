@@ -2241,6 +2241,14 @@
         "wen kann ich um Freigabe bitten"
       ]
     },
+    "people-list#invitations": {
+      "en": [
+        "who is invited to the office but has not joined"
+      ],
+      "de": [
+        "offene Einladungen ins Büro"
+      ]
+    },
     "people-list#roles": {
       "en": [
         "roles of the organization"
@@ -3110,6 +3118,14 @@
       ],
       "de": [
         "Zugriff auf den Ordner festlegen"
+      ]
+    },
+    "access-change#invite": {
+      "en": [
+        "invite a colleague to the office by mail"
+      ],
+      "de": [
+        "Kollegin ins Büro einladen"
       ]
     },
     "access-change#role-create": {

@@ -127,6 +127,7 @@ export function IntakeSetupSession({
       stale={intake.stale}
       canUpload={!projectClosed}
       uploading={upload.isUploading}
+      uploadsFailed={files.some((file) => file.status === 'failed')}
       onFiles={send}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}

@@ -128,7 +128,7 @@ describe('ProjectOverview', () => {
         activity={ACTIVITY}
         usage={null}
         access={ADMIN}
-        setupProgress={{ status: 'completed', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 2 }, openQuestions: 3 }}
+        setupProgress={{ status: 'ready', counts: { documentsRead: 23, suggested: 41, contradictions: 1, decisiveOpen: 2 }, openQuestions: 3 }}
       />
     )
 
@@ -152,6 +152,15 @@ describe('ProjectOverview', () => {
     rerender(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} />)
     expect(within(hero).queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
     expect(within(hero).getByRole('link', { name: /briefing/i })).toHaveAttribute('href', '/app/projects/p1/intake')
+  })
+
+  test('a finished setup is not open again, but its open questions stay one click away', () => {
+    render(
+      <ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} setupProgress={{ status: 'completed', counts: null, openQuestions: 3 }} />
+    )
+    const hero = screen.getByTestId('overview-hero')
+    expect(within(hero).queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()
+    expect(within(hero).getByRole('link', { name: '3 questions open' })).toHaveAttribute('href', '/app/projects/p1/setup?step=questions')
   })
 
   test('an open setup without counts says nothing it does not know', () => {

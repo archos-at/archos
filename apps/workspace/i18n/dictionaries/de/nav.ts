@@ -45,7 +45,7 @@ export const nav: typeof en.nav = {
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
     settings: 'Projekteinstellungen',
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
   },
   sectionGroups: {
@@ -87,7 +87,7 @@ export const nav: typeof en.nav = {
     profile: 'zum Profil',
   },
   tabTitle: {
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',

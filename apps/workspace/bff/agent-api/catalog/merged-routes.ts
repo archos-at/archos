@@ -333,6 +333,7 @@ export const MERGED_ROUTES = {
     'assignee-candidates': 'assignment-candidate-list',
     'mention-candidates': 'conversation-mention-candidate-list',
     organization: 'organization-member-list',
+    invitations: 'organization-invitation-list',
     roles: 'organization-role-list',
     reviewers: 'document-version-reviewer-list',
     'review-guests': 'review-guest-link-list',

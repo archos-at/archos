@@ -167,7 +167,7 @@ describe('ReadingStep', () => {
       expect(screen.getByTestId('reading-band')).toHaveTextContent('You do not have to wait.')
     })
 
-    it('shows what the reading found once it is done, with the summary folded', async () => {
+    it('shows what the reading found once it is done, its own summary included', () => {
       setup(READING_READY)
 
       expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} has read your documents` })).toBeInTheDocument()
@@ -178,8 +178,6 @@ describe('ReadingStep', () => {
       expect(screen.getByRole('heading', { name: 'Found, among others' })).toBeInTheDocument()
       expect(screen.getByTestId('reading-band')).not.toHaveTextContent('You do not have to wait')
 
-      expect(screen.queryByText(/Die Geschoßanzahl ist widersprüchlich/)).toBeNull()
-      await userEvent.click(screen.getByRole('button', { name: `What ${PRODUCT_NAME} says about it` }))
       expect(screen.getByTestId('reading-summary')).toHaveTextContent('Die Geschoßanzahl ist widersprüchlich')
     })
 

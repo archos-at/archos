@@ -59,7 +59,7 @@ export const intakeReadingStep = {
     all: '{count, plural, one {Show it in the profile} other {All # in the profile}}',
   },
   summary: {
-    toggle: 'What {productName} says about it',
+    heading: 'What {productName} says about it',
   },
   band: {
     waiting: 'You can already ask {productName} in the chat, with or without documents.',

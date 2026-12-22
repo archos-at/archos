@@ -43,7 +43,7 @@ export const nav = {
     baseKnowledge: 'Standards & guidelines',
     search: 'Search',
     settings: 'Project settings',
-    intake: 'Setup',
+    intake: 'Project brief',
     setup: 'Setup',
   },
   sectionGroups: {
@@ -85,7 +85,7 @@ export const nav = {
     profile: 'your profile',
   },
   tabTitle: {
-    intake: 'Setup',
+    intake: 'Project brief',
     setup: 'Setup',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',

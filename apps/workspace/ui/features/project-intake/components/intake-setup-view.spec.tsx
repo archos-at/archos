@@ -12,6 +12,7 @@ import {
 import type { IntakeView } from '@/lib/project-intake/types'
 import { defaultSetupStep, IntakeSetupView, type IntakeSetupViewProps } from './intake-setup-view'
 import { QUESTIONS_READY } from '@/app/dev/_fixtures/project-setup-questions'
+import { questionRound } from '../lib/question-round'
 import type { SetupStepId, SetupStepProps } from './steps/types'
 import { StepFooter } from './setup-frame'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -388,10 +389,23 @@ describe('IntakeSetupView', () => {
       setup(INTAKE_COMPLETED)
       const note = screen.getByTestId('intake-completed')
       expect(note).toHaveTextContent('The setup is finished.')
-      expect(within(note).getByRole('link', { name: 'To the overview' })).toHaveAttribute(
+      expect(within(note).getByRole('link', { name: 'To the project' })).toHaveAttribute(
         'href',
-        `/app/projects/${INTAKE_COMPLETED.projectId}/settings`
+        `/app/projects/${INTAKE_COMPLETED.projectId}/chat`
       )
+    })
+
+    it('a finished setup still says what is open, and takes the answers', async () => {
+      const finished: IntakeView = { ...INTAKE_READY, status: 'completed' }
+      const open = questionRound(finished).openIds.length
+      expect(open).toBeGreaterThan(0)
+      at('?setup=profile')
+      setup(finished)
+      expect(stepButton(/^4\. Questions/)).toHaveAccessibleName(`4. Questions — ${open} open`)
+      expect(screen.getByTestId('intake-completed')).toHaveTextContent(`${open} questions are still open`)
+      expect(screen.getByTestId('setup-step-profile')).toHaveAttribute('data-can-decide', 'false')
+      await userEvent.click(screen.getByRole('button', { name: 'Answer the questions' }))
+      expect(screen.getByTestId('setup-step-questions')).toHaveAttribute('data-can-decide', 'true')
     })
   })
 

@@ -61,7 +61,7 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
     all: '{count, plural, one {Im Steckbrief ansehen} other {Alle # im Steckbrief}}',
   },
   summary: {
-    toggle: 'Was {productName} dazu sagt',
+    heading: 'Was {productName} dazu sagt',
   },
   band: {
     waiting: 'Im Chat können Sie {productName} schon jetzt fragen, mit oder ohne Unterlagen.',

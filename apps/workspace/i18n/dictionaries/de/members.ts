@@ -45,6 +45,15 @@ export const members: typeof en.members = {
     suggestionsAria: 'Passende Organisationsmitglieder',
     noSuggestions:
       'Keine Organisationsmitglieder gefunden. Neue Teammitglieder müssen zuerst der Organisation beitreten.',
+    noSuggestionsInvite: 'Noch nicht im Büro? Geben Sie die ganze E-Mail-Adresse ein, dann können Sie die Person einladen.',
+    office: {
+      offer: '{email} ist noch nicht in Ihrem Büro.',
+      send: 'Ins Büro einladen',
+      sending: 'Wird gesendet',
+      sent: 'Einladung an {email} gesendet. Sobald die Person beigetreten ist, geben Sie ihr hier eine Rolle im Projekt.',
+      alreadyInvited: '{email} ist schon eingeladen, aber noch nicht beigetreten.',
+      failed: 'Die Einladung wurde nicht gesendet. Bitte versuchen Sie es erneut.',
+    },
     roleLabel: 'Rolle',
     submit: 'Mitglied hinzufügen',
     notFound:
@@ -59,13 +68,15 @@ export const members: typeof en.members = {
   },
   roster: {
     title: 'Mitglieder',
-    counts: '{active} mit einer Rolle in diesem Projekt · {total} in der Organisation. Wer das Büro verwaltet, hat immer Zugriff.',
+    counts: '{active} mit Zugriff auf dieses Projekt · {total} in der Organisation.',
     searchPlaceholder: 'Nach Name oder E-Mail suchen',
     searchAria: 'Projektmitglieder durchsuchen',
     saving: 'wird gespeichert',
     roleForMember: 'Projektrolle für {name}',
     noAccessOption: 'Kein Projektzugriff',
     noAccess: 'Kein Zugriff',
+    officeAccess: 'Immer Zugriff',
+    officeAccessNote: 'Verwaltet das Büro und öffnet deshalb jedes Projekt.',
     youBadge: 'Sie',
     emptyTitle: 'Noch keine Mitglieder',
     emptyDescription:

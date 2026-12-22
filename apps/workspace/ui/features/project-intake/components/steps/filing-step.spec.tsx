@@ -9,6 +9,7 @@ import { suggestionsByFolder } from '@/features/documents/lib/filing-suggestions
 import {
   INTAKE_COMPLETED,
   INTAKE_FILING,
+  INTAKE_READING,
   INTAKE_READY,
   INTAKE_WAITING,
 } from '@/app/dev/_fixtures/project-intake'
@@ -89,6 +90,35 @@ const row = (path: string): HTMLElement => {
 }
 
 const footer = (): HTMLElement => screen.getByTestId('intake-setup-footer')
+
+describe('when the reading of the upload starts', () => {
+  const change = (view: IntakeView, props: Partial<FilingStepProps> = {}) => {
+    onGoTo.mockClear()
+    const { rerender, client } = setup(INTAKE_WAITING, props)
+    rerender(
+      <Framed
+        view={view} projectId={view.projectId} busy={false} canDecide canUpload uploading={false} onDecide={async () => true}
+        onFiles={onFiles} onReread={() => undefined} onNext={onNext} onGoTo={onGoTo} client={client} {...props}
+      />
+    )
+  }
+
+  it('goes on to the reading by itself, where the findings arrive', () => {
+    change(INTAKE_READING)
+    expect(onGoTo).toHaveBeenCalledWith('reading')
+  })
+
+  it('stays when a file failed, so the person sees which', () => {
+    change(INTAKE_READING, { uploadsFailed: true })
+    expect(onGoTo).not.toHaveBeenCalled()
+  })
+
+  it('stays when the person came back to it during a reading', () => {
+    onGoTo.mockClear()
+    setup(INTAKE_READING)
+    expect(onGoTo).not.toHaveBeenCalled()
+  })
+})
 
 describe('going on without documents', () => {
   it('skips the reading step, which has nothing to read, and asks the questions', () => {

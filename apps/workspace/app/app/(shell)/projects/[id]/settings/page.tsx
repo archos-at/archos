@@ -53,7 +53,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
 
     const usage = access.manageBudget ? await getProjectUsage(session, id) : null
     const setupOpen = intake !== null && intake.status !== 'completed'
-    const setupView = setupOpen ? await getIntakeView(session, id).catch(() => null) : null
+    const setupView = intake ? await getIntakeView(session, id).catch(() => null) : null
 
     return (
       <ProjectOverview

@@ -4,7 +4,7 @@ A project groups one building's files, folders, chats, research runs and buildin
 
 ## Where the app opens, and the project overview
 
-Opening the app (`/app`) opens **Neuer Chat** in the area you last worked in: the project's new chat if that was a project, a new personal chat if it was under Persönlich or anything else. It does not reopen the exact page. Your browser keeps the last place (the `last_place` cookie, scoped to `/app`), so it follows you between sessions on one device but not between devices. The first time, it opens a new personal chat.
+Opening the app (`/app`) opens **Neuer Chat** in the area you last worked in: the project's new chat if that was a project, a new personal chat if it was under Persönlich or anything else. It does not reopen the exact page. Your browser keeps the last place (the `last_place` cookie, scoped to `/app`), so it follows you between sessions on one device but not between devices. The first time, it opens a new personal chat. While you see no project, that chat shows the three steps to a first result with a button that creates the project, and one that invites colleagues if you manage members.
 
 The **project overview** („Projektübersicht“) is no longer a home page: it is a window over the page you are on, like search. It opens at once, from the wordmark at the top of the rail (from Persönlich as well as from a project), **Übersicht** at the foot of the project picker, the search palette's **Alle Projekte**, the shortcut G then P, and the phone's project list; from the keyboard it stands at once, from a click it rises (on a phone from the bottom). Nothing underneath changes or reloads, and Escape or its close button brings you back to it. Opened by its address `/app/projects` (a link, a bookmark, a reload), it stands over a page of its own, and closing it opens the app where `/app` would.
 
@@ -49,7 +49,7 @@ Opening a project (`/app/projects/{id}`) lands you in **Chat** — the project r
 
 | Section | Route | Purpose |
 |-----|-------|---------|
-| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations. An empty one, which is what opening the project shows, lists the newest documents (marked where a colleague added them since you last wrote) and the open points, yours first |
+| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations. An empty one, which is what opening the project shows, lists the newest documents (marked where a colleague added them since you last wrote) and the open points, yours first. Until you have written in the project, it instead says what each of the newest files holds and offers three questions about them; a click puts the question into the message field |
 | **Files** | `/app/projects/{id}/files` | List, upload, and manage files |
 | **History** | `/app/projects/{id}/history` | All conversations and deep-research runs; rows reopen in chat |
 | **Jobs** | `/app/projects/{id}/jobs` | This project's scheduled prompts, and their run history (feature-flagged) |
@@ -252,6 +252,8 @@ A closed project
 **Reopen project** makes it editable again, and visible only to its members; it asks once, because it takes the project away from everyone else in the office. How and when it ended are kept and offered again the next time it is closed, for a project reopened for a defect claim, say. You can still delete a closed project.
 
 ## Members and permissions
+
+Someone who is not in the office yet needs an invitation first: type their whole address into **Mitglied hinzufügen** and choose **Ins Büro einladen** (for whoever may manage the office’s people), or invite them under **Organisation › Personen & Zugriff**, where open invitations are listed. The mail comes in your office's language. Once they have joined, give them a role in the project. People who manage the office are listed with **Immer Zugriff**: every project is open to them without a role.
 
 The **Members** section of the project **Settings** page (`/app/projects/{id}/settings`) lists all organization members who have been assigned a project-level role via WorkOS FGA. Available roles:
 

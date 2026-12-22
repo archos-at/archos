@@ -30,6 +30,7 @@ const BASELINE: readonly string[] = [
   'hold-list',
   'inbox-unread-anchor-list',
   'office-conventions-list',
+  'organization-invitation-list',
   'organization-llm-credential-list',
   'organization-member-list',
   'organization-model-config-version-list',
