@@ -14,7 +14,7 @@ from agent.common.passage_print import TRUNCATION_MARKER
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import quote
 from agent.common.source_kinds import Shelf
-from agent.common.wire_v2 import TraceLane
+from agent.common.wire_steps import TraceLane
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.as_of import parse_day

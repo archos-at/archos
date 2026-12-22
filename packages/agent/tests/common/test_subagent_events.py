@@ -15,7 +15,7 @@ from agent.common.turn_status import SUBAGENT_FAILED_MESSAGE
 from agent.common.turn_status import current_subagent
 from agent.common.turn_status import emit_step
 from agent.common.turn_status import subagent_run
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
 from agent.common.wire_v2 import SubagentErrorBody

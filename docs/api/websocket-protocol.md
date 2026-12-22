@@ -225,12 +225,14 @@ carries a tool's input or output.**
 | `tool` | `tool` (basename), `status: running \| ok \| error` |
 | `skill` | `phase: offered \| activated \| loaded`, `skill?`, `title?`, `hidden`, `count?`, `channel` |
 | `clarification` | `max_turns` |
+| `todos` | `todos[]`: `{text, status: pending \| in_progress \| completed}`, the agent's whole to-do list; a later step with the same id replaces it |
 | `look` | `round?`, `document_name`, `document_id?`, `revision_id?`, `shelf: stored \| base`, `page`, `region?` (`[x, y, w, h]`, shares of the page), `image_index?`, `where?`, `question?`, `reading?`: one look that rendered (ADR-0128), an address and never pixels |
 
 The UI stores a folded step in a compact form, `StoredThinkingStep`
 (`apps/workspace/bff/conversations/message-provenance.ts`): `id`,
 `userMessageId`, `timestamp`, `isComplete`, `kind`, `scope?`, and per kind
-`turnEvent?`, `traceLanes?`, `round?`, `tool?`, `skill?`, `slot?`, `detail?`. A
+`turnEvent?`, `traceLanes?`, `round?`, `tool?`, `skill?`, `slot?`, `detail?`,
+`todos?`. A
 `look` step keeps its address in `detail` (`document`, `page`, `x`/`y`/`w`/`h`, …).
 That is what a message row keeps in `metadata.provenance.thinkingSteps`, and the
 only shape `sanitizeProvenance` accepts. Rows written before the cut were

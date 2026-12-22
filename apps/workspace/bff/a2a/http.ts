@@ -1,4 +1,5 @@
 import { A2A_VERSION_HEADER, formatSSEEvent, SSE_HEADERS } from '@a2a-js/sdk'
+import { A2AError, toJsonRpcError } from '@a2a-js/sdk/errors'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 export const AGENT_DOOR_REFUSAL =
@@ -6,7 +7,7 @@ export const AGENT_DOOR_REFUSAL =
 
 export const PARSE_ERROR = -32700
 export const INVALID_REQUEST = -32600
-const INTERNAL_ERROR = -32603
+const STREAM_BROKE_OFF = { code: -32603, message: 'The stream broke off. Read the task with GetTask, or subscribe to it again.' }
 export const VERSION_NOT_SUPPORTED = -32009
 
 export function protocolVersionOf(request: Request): '1.0' | '0.3' | null {
@@ -39,7 +40,7 @@ export function jsonRpcResponse(result: unknown, id: unknown = null): Response {
         controller.enqueue(encoder.encode(formatSSEEvent(next.value)))
       } catch (error) {
         console.error('[a2a] the stream failed:', error)
-        const failure = { code: INTERNAL_ERROR, message: 'The stream broke off. Read the task with GetTask, or subscribe to it again.' }
+        const failure = error instanceof A2AError ? toJsonRpcError(error) : STREAM_BROKE_OFF
         controller.enqueue(encoder.encode(formatSSEEvent({ jsonrpc: '2.0', id, error: failure })))
         controller.close()
       }

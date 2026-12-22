@@ -38,7 +38,13 @@ function word(text: string): string {
 }
 
 export function quotedWord(text: string): string {
-  return `"${oneLine(text).replace(/(\\*)("|$)/g, (_, slashes: string, quote: string) => `${slashes}${slashes}${quote && '\\"'}`)}"`
+  const said = oneLine(text)
+  const escaped = said.replace(/\\+|"/g, (found, at: number) => {
+    if (found === '"') return '\\"'
+    const next = said[at + found.length]
+    return next === undefined || next === '"' ? found + found : found
+  })
+  return `"${escaped}"`
 }
 
 export const isJsonSchema = (value: Row): boolean => '$schema' in value || (isRecord(value.properties) && typeof value.type === 'string')

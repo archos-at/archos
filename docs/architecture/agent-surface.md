@@ -2082,9 +2082,10 @@ card the list does not even carry without `include=metadata`. The browser
 reads the same route as a person and keeps the dialect.
 
 **The wait, on the 2026-07-28 era** (`ask-calls.ts`). The ask is the one door
-call whose wait is ours; `task-run-start`, the uploads and `document-reingest`
-queue work and answer at once, so they have nothing to report. A client chooses
-how to wait, per call, in standard MCP:
+operation whose wait is ours; the uploads and `document-reingest` queue work and
+answer at once, so they have nothing to report. A task run and a script are MCP
+tasks as well (below). A client chooses how to
+wait, per call, in standard MCP:
 
 - *Progress.* A `agent-ask-create` call carrying `_meta.progressToken` starts
   the ask without the route's wait, then reads it with `agent-ask-get` in waits
@@ -2094,8 +2095,8 @@ how to wait, per call, in standard MCP:
   `agent-ask-create` would have answered it. Each read is recorded as a
   `agent-ask-get` call.
 - *Tasks.* The server advertises the `io.modelcontextprotocol/tasks` extension
-  (SEP-2663) in `server/discover` to a caller that runs the ask operations
-  itself. A call whose own `clientCapabilities` declares it gets a
+  (SEP-2663) in `server/discover` to a caller that runs the ask or task run
+  operations itself, or scripts. A call whose own `clientCapabilities` declares it gets a
   `CreateTaskResult` (`resultType: "task"`) the moment the ask is stored, with
   the ask id as `taskId`, `ttlMs: null` (the ask lives with its conversation)
   and `pollIntervalMs` from `pollAfterSeconds`; an ask that ended at once
@@ -2128,6 +2129,34 @@ how to wait, per call, in standard MCP:
 
 A client that asks for neither, and the 2025-era path, get the single call that
 waits up to 40 seconds, then `agent-ask-get`'s 40-second waits.
+
+**Task runs and scripts as MCP tasks.** The same three methods and
+`notifications/tasks` serve two more kinds of work, for a call that declares the
+extension; every other client gets the plain answer it had.
+
+| Work | Task id | What starts it | Where its state lives |
+|---|---|---|---|
+| An ask | the ask id | `agent-ask` | `agent_asks` |
+| A task run (`run-tasks.ts`) | `run-<projectId>.<runId>` | `task-change` `act: run`, and `act: delegate` when it starts a run (a schedule does not) | `task_runs` and the run's ledger |
+| A script (`script-tasks.ts`) | `script-<uuid>` | `script-run`, once it has run for five seconds | the shared cache, one hour |
+
+A task (Aufgabe) and its schedule stay operations of the workspace: the MCP
+standard has neither schedules nor a list of tasks, so `task-get` and
+`task-change` keep them, and one *run* is what the protocol calls a task.
+
+- *A task run* is read through `task-run-get` and stopped through
+  `task-run-cancel`, as the person, on every request, so whoever loses the
+  project loses the task. A queued, running or waiting run is `working`, with the
+  ledger's phase as `statusMessage` (a waiting one says a person has to answer in
+  the conversation; `input_required` is not used, because a client could not
+  answer it). An ended run is `completed` with the `task-run-get` answer inline,
+  `isError` when the work failed; a cancelled one is `cancelled`. `task-delegate`
+  answers `runId` too, for a client without the extension.
+- *A script* that ends within five seconds is a plain answer. After that the
+  replica that runs it writes a beat every two seconds; a script without one for
+  30 seconds reads as broken off, with the warning that its calls may have changed
+  something. Only the same person through the same client reads it. When the cache
+  cannot store the task, the call stays a plain one and waits.
 
 **What a call records about its path.** `agent_operation_called` and the
 `agent-tool-call` trace carry `protocol_era`, `client_tasks` (the call declared

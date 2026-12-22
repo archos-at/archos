@@ -50,6 +50,7 @@ import { reportingProgress } from './progress'
 import { SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { offersRunTasks } from './run-tasks'
 import { runAsTask } from './script-tasks'
 import { TASKS_EXTENSION, askCreateInputOf, declaresTasks, offersTasks, registerTasks, runAskCreate } from './ask-calls'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
@@ -116,7 +117,8 @@ function callOperationFor(ctx: McpCallContext, args: unknown, req: ServerContext
   const call = typeof args === 'object' && args !== null ? (args as { name?: unknown; input?: unknown }) : {}
   const ask = era === 'modern' ? askCreateInputOf(call.name, call.input) : null
   if (ask) return runAskCreate(ctx, ask, req)
-  const run = () => confirmThenRun(ctx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
+  const callCtx = { ...ctx, answersRunsAsTasks: era === 'modern' && declaresTasks(req) && offersRunTasks(ctx.principal) }
+  const run = () => confirmThenRun(callCtx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
   return era === 'modern' ? reportingProgress(req, () => `${String(call.name)} is still running.`, run) : run()
 }
 

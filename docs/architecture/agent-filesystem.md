@@ -592,7 +592,8 @@ rule:
 
 Not taken with it: summarization (off for chat; it moves the cached prefix), Anthropic
 prompt caching (applies only to `ChatAnthropic`; our models run through OpenRouter, and
-our own caching stays), the general-purpose subagent, `write_todos`.
+our own caching stays), the general-purpose subagent. `write_todos` came later, for the person
+to follow the work ([`chat-agent.md`](chat-agent.md)).
 
 ## 8. What retires, what folds, what stays
 

@@ -134,6 +134,8 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     }
     case 'clarification':
       return { detail: { max_turns: step.max_turns } }
+    case 'todos':
+      return { todos: step.todos.map(({ text, status }) => ({ text, status })) }
     case 'look': {
       const [x, y, w, h] = step.region ?? []
       return {

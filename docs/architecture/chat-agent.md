@@ -217,6 +217,13 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   `:place`; the pointer and frame of `presence` are for the others in the document, and an
   answer that wrote no `:place` keeps the spots it highlighted as lettered places
   (`shownSpotLetters`), so „im Plan markiert“ is never empty.
+- **The agent keeps a to-do list for work with several parts.** `write_todos` is LangChain's
+  `TodoListMiddleware` (`packages/agent/src/agent/core/deep/middleware/todos.py`), bound to every chat turn and job. Each
+  call replaces the whole list and emits one `todos` step, so the person watches the items get
+  done; the last list is stored with the answer, and an item left open says so there. The list
+  is state of the conversation: when a summary has cut the call that wrote it, the open items are
+  told to the model again. It is not a task (Aufgabe), which runs by itself and is made with
+  `task-change`.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
   typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open

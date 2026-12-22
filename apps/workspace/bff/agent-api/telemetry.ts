@@ -23,6 +23,7 @@ export interface McpCallContext {
   via?: CallVia
   askPath?: AskPath
   codeRun?: true
+  answersRunsAsTasks?: boolean
   proposals?: ProposalBudget
 }
 

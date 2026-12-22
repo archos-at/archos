@@ -1819,6 +1819,11 @@ export const chat = {
     reasoningGraphLabel: 'Reasoning trace',
     stepsLabel: 'Thinking steps',
     stepsHeading: 'Intermediate steps',
+    todos: {
+      heading: 'To-do list',
+      progress: '{done} of {total} done',
+      status: { pending: 'open', in_progress: 'in progress', completed: 'done' },
+    },
     subagents: {
       heading: 'Subagents',
       steps: '{count, plural, one {# step} other {# steps}}',

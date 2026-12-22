@@ -193,7 +193,7 @@ describe('listening to a project', () => {
     await held[0].body?.cancel()
     const again = await inbox()
     expect(again.status).toBe(200)
-    await Promise.all([...held.slice(1), colleague, again].map((response) => response.body?.cancel()))
+    await Promise.all([...held.slice(1), colleague, again].map(async (response) => response.body?.cancel()))
     expect(openStreamsOf(outside.session)).toBe(0)
   })
 

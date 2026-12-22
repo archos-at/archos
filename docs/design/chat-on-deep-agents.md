@@ -14,7 +14,7 @@ These are facts in the installed source, and the design depends on each one.
    - Consequences:
      - A middleware with the same `.name` replaces the default in place. `DocumentFilesystem` already reports the name `FilesystemMiddleware` (`tools/documents/filesystem.py:179`).
      - Our new middleware is **outer** to Skills and Memory. It cannot see the skills or memory text it would need to mark for caching, so the cache-marking subclasses must take the Skills and Memory slots by name.
-3. **`write_todos` is not in the default stack.** We add `TodoListMiddleware`, as deep research does (`agents/deep_researcher/factory.py`, `planning_middleware`).
+3. **`write_todos` is not in the default stack.** We add `TodosMiddleware` (`core/deep/middleware/todos.py`), LangChain's `TodoListMiddleware` with our tool text, no system-prompt suffix and a `todos` step for the person.
 4. **A general-purpose subagent is added automatically.** Disable it with `GeneralPurposeSubagentProfile(enabled=False)` through `register_harness_profile`.
 5. **Harness profiles are chosen from the boot model's provider and id** (`profiles/harness/harness_profiles.py:1319`). A matching profile can append a prompt suffix or extra middleware. We need a test that the assembled system prompt is ours, byte for byte.
 6. **Summarization defaults without a model profile are 170k tokens and keep 6 messages** (`summarization.py:279`). Our OpenRouter `ChatOpenAI` has no profile, so we set the trigger ourselves. The `summarizer=` argument takes a callable, which lets the turn's model or org policy do the summarizing.

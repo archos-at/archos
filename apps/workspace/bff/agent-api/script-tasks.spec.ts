@@ -15,7 +15,7 @@ vi.mock('./script-run', async (importOriginal) => ({
 }))
 
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import { type CacheStore, RedisStore, setCacheStore } from '@/lib/cache'
+import { type CacheStore, setCacheStore } from '@/lib/cache'
 import { TASKS_EXTENSION } from './ask-calls'
 import { createAgentDoorHandler } from './mcp-server'
 import type { AgentPrincipal } from './principal'
@@ -110,7 +110,7 @@ beforeEach(() => {
   kept.clear()
   cacheDown = false
   runScript.mockReset()
-  runScript.mockImplementation((_ctx, _args, signal: AbortSignal) => {
+  runScript.mockImplementation((_ctx: unknown, _args: unknown, signal: AbortSignal) => {
     handed = signal
     return new Promise<CallToolResult>((resolve) => {
       finish = resolve
@@ -123,7 +123,7 @@ afterEach(() => {
   finish?.(done)
   vi.useRealTimers()
   vi.unstubAllEnvs()
-  setCacheStore(new RedisStore())
+  setCacheStore(memory)
 })
 
 async function startedTask(options: Parameters<typeof modern>[2] = {}): Promise<string> {

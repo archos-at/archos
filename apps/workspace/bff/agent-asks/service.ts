@@ -372,7 +372,20 @@ export async function askAgent(
     if (now?.state === 'canceled') await stopTurn(now)
   }
   const current = (await findAsk(session.organizationId, id)) ?? ask
-  return viewOf(session, await waitForEnd(current, deadline))
+  const settled = await waitForEnd(current, deadline)
+  try {
+    return await viewOf(session, settled)
+  } catch (error) {
+    return receiptOf(settled, projectId, input.question, error)
+  }
+}
+
+async function receiptOf(row: AgentAskRow, projectId: string | null, question: string, error: unknown): Promise<AskView> {
+  console.error('[agent-ask] the ask ran, its answer could not be read:', error)
+  const refused = isAuthzRefusal(error)
+  if (refused && !isTerminalAskState(row.state)) await stopTurn(row)
+  const reason = refused ? 'You may no longer see this project, so its answer stays closed.' : 'The ask could not be read just now. Read it with agent-ask-get.'
+  return { ...baseView(row, projectId, question), reason: row.reason ?? reason }
 }
 
 async function requireOwnAsk(session: AuthorizedSession, id: string): Promise<AgentAskRow> {

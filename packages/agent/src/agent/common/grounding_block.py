@@ -27,8 +27,8 @@ from agent.common.source_records import SourceRevision
 from agent.common.source_records import SourceVersion
 from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import emit_step
-from agent.common.wire_v2 import SourcesStep
-from agent.common.wire_v2 import TraceLane
+from agent.common.wire_steps import SourcesStep
+from agent.common.wire_steps import TraceLane
 
 logger = logging.getLogger(__name__)
 

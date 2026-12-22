@@ -34,9 +34,9 @@ from agent.common.turn_status import STATUS_STEP_PREFIX
 from agent.common.turn_status import clip
 from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import status_step
-from agent.common.wire_v2 import LookStep
-from agent.common.wire_v2 import RetrievalStep
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import LookStep
+from agent.common.wire_steps import RetrievalStep
+from agent.common.wire_steps import StatusStep
 
 logger = logging.getLogger(__name__)
 

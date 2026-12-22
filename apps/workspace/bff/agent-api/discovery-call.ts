@@ -52,6 +52,7 @@ import { type TakenLook, lookBudgetMetadata, notShownOf, settleLook, takeLook } 
 import type { AgentPrincipal } from './principal'
 import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type ObservedCall, observedLawLookup } from './law-lookup-trace'
+import { startedRunTask } from './run-task-start'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { directWriteRefusal } from './write-gate'
 
@@ -250,6 +251,8 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     const conflict = await versionConflict(ctx, op, input, outcome.result, readOperationBody)
     return conflict ?? refusalResult(outcome.result, nextStepAfter(op, input, outcome.result.status))
   }
+  const task = ctx.answersRunsAsTasks ? startedRunTask(op.name, input.params?.id, outcome.result.body) : null
+  if (task) return task
   return withRenamedNotice(
     fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) }),
     name

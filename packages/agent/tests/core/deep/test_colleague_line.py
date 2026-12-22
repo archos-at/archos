@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_harness
 from langchain_core.messages import AIMessage
@@ -54,10 +55,11 @@ async def test_a_line_sent_while_a_tool_runs_never_parts_the_call_from_its_resul
     assert LINE in [message.content for message in sent]
 
 
-async def test_a_line_after_a_question_with_buttons_leaves_the_click_its_meaning() -> None:
+@pytest.mark.parametrize("options", [["Nord", "Süd"], '["Nord", "Süd"]'])
+async def test_a_line_after_a_question_with_buttons_leaves_the_click_its_meaning(options: list[str] | str) -> None:
     model = ScriptedChatModel(
         script=[
-            _call(deep_ask_user_tool.name, "q1", question="Welche Variante?", options=["Nord", "Süd"]),
+            _call(deep_ask_user_tool.name, "q1", question="Welche Variante?", options=options),
             AIMessage(content="Gezeichnet."),
         ]
     )

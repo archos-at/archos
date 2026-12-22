@@ -14,7 +14,7 @@ from agent.common import status_keys
 from agent.common import tool_calls
 from agent.common import turn_notices
 from agent.common import turn_status
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.skills.events import ALL_SKILL_KEYS
 
 _STORED_OIB = "oib-rl-2-2023-text-80c174ce27a0.pdf"

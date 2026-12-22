@@ -5,6 +5,7 @@
  * input, the same key with other input refused, a read untouched, a server
  * error not kept, and a cache that cannot be read failing CLOSED.
  */
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 
@@ -129,6 +130,42 @@ describe('oncePerKey', () => {
     await oncePerKey(op, { idempotencyKey: 'k422' }, session, false, invalid)
     await oncePerKey(op, { idempotencyKey: 'k422' }, session, false, invalid)
     expect(invalid).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not run a write again when its result could not be stored', async () => {
+    const store = memory()
+    setCacheStore({
+      ...store,
+      set: async () => {
+        throw new Error('cache full')
+      },
+    })
+    const run = vi.fn(async () => created('cr_1'))
+    const input = { body: { title: 'Wien' }, idempotencyKey: 'k-1' }
+    expect(await oncePerKey(op, input, session, false, run)).toEqual(created('cr_1'))
+    expect(await oncePerKey(op, input, session, false, run)).toMatchObject({ status: 409, body: { code: 'IDEMPOTENCY_IN_PROGRESS' } })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the results of two keys apart when one is the other with a suffix', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('cr_1'))
+    const call = (idempotencyKey: string) => oncePerKey(op, { body: {}, idempotencyKey }, session, false, run)
+    await call('k:running')
+    await call('k')
+    expect(await call('k:running')).toMatchObject({ replayed: true })
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
+  it('still knows a result kept before the fields were sorted', async () => {
+    const store = memory()
+    setCacheStore(store)
+    const input = { params: { id: 'p' }, body: { title: 'Wien' }, idempotencyKey: 'k-1' }
+    const fingerprint = createHash('sha256').update(JSON.stringify({ params: input.params, query: null, body: input.body })).digest('hex')
+    await store.set(`agent-door:idempotency:org_platform:user_1:${op.name}:k-1`, JSON.stringify({ fingerprint, result: created('cr_1') }), 1)
+    const run = vi.fn(async () => created('cr_2'))
+    expect(await oncePerKey(op, input, session, false, run)).toEqual({ ...created('cr_1'), replayed: true })
+    expect(run).not.toHaveBeenCalled()
   })
 
   it('runs a read and a call without a key every time, and does not keep a server error', async () => {

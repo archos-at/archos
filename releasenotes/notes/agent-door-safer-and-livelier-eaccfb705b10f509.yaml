@@ -1,6 +1,14 @@
 ---
 # area: answers
 # date: 2026-12-22
+features:
+  - >
+    For work with several parts, ARCHOS writes a to-do list and ticks the items
+    off while you watch. The list stays with the answer, and what stayed open is
+    shown as open.
+  - >
+    A connected AI client can start a task in ARCHOS and follow it to the finished
+    report, or stop it, without asking again and again.
 improvements:
   - >
     A connected AI client now sees progress while a long action or script runs

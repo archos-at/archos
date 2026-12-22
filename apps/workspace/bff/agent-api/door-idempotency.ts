@@ -2,7 +2,7 @@ import 'server-only'
 
 import { createHash } from 'node:crypto'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { CacheUnavailableError, getCachedOrRefuse, incrementCounter, invalidateCached } from '@/lib/cache'
+import { CacheUnavailableError, getCachedOrRefuse, incrementCounter, invalidateCached, setCachedOrRefuse } from '@/lib/cache'
 import type { OperationInput, OperationResult } from './dispatch'
 import type { AgentOperation } from './operation'
 import { variantOfRoute } from './catalog/merged-routes'
@@ -29,12 +29,18 @@ interface Kept {
 const sortedFields = (_: string, value: unknown): unknown =>
   isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value
 
-const fingerprintOf = (input: OperationInput): string =>
-  createHash('sha256')
-    .update(JSON.stringify({ params: input.params ?? null, query: input.query ?? null, body: input.body ?? null, ifMatch: input.ifMatch }, sortedFields))
-    .digest('hex')
+const digestOf = (value: unknown, replacer?: typeof sortedFields): string =>
+  createHash('sha256').update(JSON.stringify(value, replacer)).digest('hex')
+
+function fingerprintsOf(input: OperationInput, prefix: string): { current: string; known: ReadonlySet<string> } {
+  const { params = null, query = null, body = null, ifMatch } = input
+  const current = prefix + digestOf({ params, query, body, ifMatch }, sortedFields)
+  const unsorted = ifMatch === undefined ? [prefix + digestOf({ params, query, body })] : []
+  return { current, known: new Set([current, ...unsorted]) }
+}
 
 const CLAIM_TTL_MS = 10 * 60 * 1000
+const KEEP_ATTEMPTS = 3
 
 const DETERMINISTIC_REFUSALS: ReadonlySet<number> = new Set([400, 404, 422])
 export const keptStatus = (status: number): boolean => (status >= 200 && status < 300) || DETERMINISTIC_REFUSALS.has(status)
@@ -43,14 +49,33 @@ function refusal(status: number, code: string, detail: string): OperationResult 
   return { status, ok: false, body: { error: detail, code } }
 }
 
-async function claimed<T>(claimKey: string, whenFirst: () => Promise<T>, whenTaken: () => Promise<T | null>): Promise<T | null> {
+async function keepResult(cacheKey: string, kept: Kept): Promise<boolean> {
+  for (let attempt = 1; attempt <= KEEP_ATTEMPTS; attempt += 1) {
+    try {
+      await setCachedOrRefuse(cacheKey, kept, DOOR_IDEMPOTENCY_TTL_MS)
+      return true
+    } catch (error) {
+      console.error('[mcp] a keyed write ran and its result was not kept', attempt, error)
+    }
+  }
+  return false
+}
+
+const readKept = (cacheKey: string) => getCachedOrRefuse<Kept | null>(cacheKey, DOOR_IDEMPOTENCY_TTL_MS, async () => null, () => false)
+
+async function runClaimed(cacheKey: string, claimKey: string, run: () => Promise<Kept>): Promise<{ kept: Kept | null; ran: boolean }> {
   const place = await incrementCounter(claimKey, 1, CLAIM_TTL_MS)
   if (place === null) throw new CacheUnavailableError(claimKey, 'no claim')
-  if (place > 1) return whenTaken()
+  if (place > 1) return { kept: await readKept(cacheKey), ran: false }
+  let release = true
   try {
-    return await whenFirst()
+    const earlier = await readKept(cacheKey)
+    if (earlier) return { kept: earlier, ran: false }
+    const kept = await run()
+    if (keptStatus(kept.result.status)) release = await keepResult(cacheKey, kept)
+    return { kept, ran: true }
   } finally {
-    await invalidateCached(claimKey)
+    if (release) await invalidateCached(claimKey)
   }
 }
 
@@ -64,23 +89,18 @@ export async function oncePerKey(
   const key = input.idempotencyKey
   if (key === undefined || readOnly) return run()
   const merged = variantOfRoute(op.name)?.operation
-  const fingerprint = merged ? `${op.name}:${fingerprintOf(input)}` : fingerprintOf(input)
-  const cacheKey = `agent-door:idempotency:${session.organizationId}:${session.userId}:${merged ?? op.name}:${key}`
+  const { current: fingerprint, known } = fingerprintsOf(input, merged ? `${op.name}:` : '')
+  const caller = `${session.organizationId}:${session.userId}:${merged ?? op.name}:${key}`
+  const cacheKey = `agent-door:idempotency:${caller}`
   let ran = false
   let kept: Kept | null
-  const keptOr = <T extends Kept | null>(load: () => Promise<T>) =>
-    getCachedOrRefuse<Kept | T>(cacheKey, DOOR_IDEMPOTENCY_TTL_MS, load, (value) => value !== null && keptStatus(value.result.status))
   try {
-    kept = await keptOr(async () => null)
-    kept ??= await claimed(
-      `${cacheKey}:running`,
-      () =>
-        keptOr(async () => {
-          ran = true
-          return { fingerprint, result: await run() }
-        }),
-      () => keptOr(async () => null),
-    )
+    kept = await readKept(cacheKey)
+    if (!kept) {
+      const first = await runClaimed(cacheKey, `agent-door:idempotency-claim:${caller}`, async () => ({ fingerprint, result: await run() }))
+      kept = first.kept
+      ran = first.ran
+    }
   } catch (error) {
     if (!(error instanceof CacheUnavailableError)) throw error
     console.warn(`[mcp] ${op.name}: idempotency store unavailable; the keyed call was not run`)
@@ -97,7 +117,7 @@ export async function oncePerKey(
       `The first call with this ${IDEMPOTENCY_HEADER} is still running, so nothing was run twice. Repeat it with the same key in a moment for its result.`,
     )
   }
-  if (kept.fingerprint !== fingerprint) {
+  if (!known.has(kept.fingerprint)) {
     return refusal(422, 'IDEMPOTENCY_KEY_REUSED', `This ${IDEMPOTENCY_HEADER} was used for a different input; use a new key.`)
   }
   return ran ? kept.result : { ...kept.result, replayed: true }

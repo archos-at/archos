@@ -288,7 +288,9 @@ export async function getRunView(
     ...viewOf(run, message),
     report: await reportOf(session, run, message),
   }
-  return query.include === 'stream' ? { ...view, backendJobId: run.backendJobId } : view
+  if (query.include === 'stream') return { ...view, backendJobId: run.backendJobId }
+  if (query.include === 'times') return { ...view, createdAt: run.createdAt.toISOString(), updatedAt: run.updatedAt.toISOString() }
+  return view
 }
 
 async function runMessageOf(run: TaskRun): Promise<Message | null> {

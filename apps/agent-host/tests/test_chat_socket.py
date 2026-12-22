@@ -33,6 +33,8 @@ from agent.common.human_prompt import extract_user_response
 from agent.common.merged_routes import as_merged_call
 from agent.common.steering import current_steer_inbox
 from agent.common.wire_interaction import InteractionOption
+from agent.common.wire_steps import StatusStep
+from agent.common.wire_steps import ToolStep
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
@@ -44,12 +46,10 @@ from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import StateSnapshotBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import TextMessageStartBody
-from agent.common.wire_v2 import ToolStep
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WireSource
 from agent.common.write_fence import TurnFenced

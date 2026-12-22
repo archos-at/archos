@@ -16,6 +16,7 @@ from langgraph.types import Interrupt
 
 from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import InteractionRequestValue
+from agent.core.ask_options import normalize_options
 
 ASK_USER = "ask_user"
 
@@ -61,7 +62,9 @@ def clicked_label(messages: Sequence[BaseMessage], reply: str) -> str | None:
         ),
         None,
     )
-    return resume_value(Interrupt(value=asked), reply) if asked is not None else None
+    if asked is None:
+        return None
+    return resume_value(Interrupt(value={**asked, "options": normalize_options(asked.get("options"))}), reply)
 
 
 async def open_interrupts(graph: Any, config: Mapping[str, Any]) -> tuple[Interrupt, ...]:

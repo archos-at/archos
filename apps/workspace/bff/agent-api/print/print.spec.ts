@@ -115,6 +115,11 @@ describe('text of other people in an answer', () => {
   ])('keeps its quotes when it brings its own backslash: %s', (text, shown) => {
     expect(quotedWord(text)).toBe(shown)
   })
+
+  it('escapes a long run of backslashes in one pass', { timeout: 1_000 }, () => {
+    const run = '\\'.repeat(200_000)
+    expect(quotedWord(`${run}x`)).toBe(`"${run}x"`)
+  })
 })
 
 describe('an answer whose columns are wider than a page', () => {

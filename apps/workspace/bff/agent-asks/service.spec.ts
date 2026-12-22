@@ -258,6 +258,15 @@ describe('askAgent', () => {
     expect(view.pollAfterSeconds).toBeNull()
   })
 
+  it('answers with the ask’s id, stops the turn and shows no answer when the project closed to the asker meanwhile', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue({ id: row.conversationId, projectId: PROJECT } as Conversation)
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new NotFoundError('Project not found'))
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'stopped' } as never)
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('no longer see') })
+    expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
+  })
+
   it('adds the sources and confidence the answer stored, read from its message', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))

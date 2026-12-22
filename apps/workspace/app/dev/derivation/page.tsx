@@ -297,6 +297,28 @@ const workLiveCommon = {
   answerConfidence: undefined,
   isThinking: true as const,
 }
+const todosStep = (last: 'in_progress' | 'pending'): StoredThinkingStep => ({
+  id: 'todos',
+  userMessageId: 'msg-1',
+  kind: 'todos',
+  isComplete: true,
+  timestamp: '2024-01-15T14:30:04Z',
+  todos: [
+    { text: 'Fluchtwege im Regelgeschoss prüfen', status: 'completed' },
+    { text: 'Brandabschnitte der Garage mit der Baubeschreibung vergleichen', status: 'completed' },
+    { text: 'Aktenvermerk für die Behörde schreiben', status: last },
+  ],
+})
+const todosLiveCommon = {
+  ...workLiveCommon,
+  steps: [...workLiveCommon.steps, todosStep('in_progress')],
+  defaultOpen: false,
+}
+const todosOpenCommon = {
+  ...workCommon,
+  steps: [...workCommon.steps, todosStep('pending')],
+  defaultOpen: false,
+}
 const foldedCommon = { ...workCommon, defaultOpen: false }
 const noResearchCommon = {
   ...defaultCommon,
@@ -365,7 +387,11 @@ export default function DerivationPreviewPage() {
 
   const narrow = variant === 'phone' || variant === 'fs' || variant === 'fs-edges'
   const common =
-    variant === 'work' || variant === 'phone'
+    variant === 'todos-live'
+      ? todosLiveCommon
+      : variant === 'todos-open'
+        ? todosOpenCommon
+        : variant === 'work' || variant === 'phone'
       ? workCommon
       : variant === 'fs'
         ? filesystemCommon
@@ -403,7 +429,11 @@ export default function DerivationPreviewPage() {
                                   ? spineCommon(3)
                                   : defaultCommon
   const label =
-    variant === 'fs'
+    variant === 'todos-live'
+      ? '/dev/derivation?variant=todos-live — the to-do list while the agent works'
+      : variant === 'todos-open'
+        ? '/dev/derivation?variant=todos-open — an answer that left an item open'
+        : variant === 'fs'
       ? "/dev/derivation?variant=fs — ls, glob, grep and read_file over the office's documents"
       : variant === 'fs-edges'
         ? '/dev/derivation?variant=fs-edges — no hit, incomplete, not there, guessed, the places'

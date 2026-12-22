@@ -17,6 +17,7 @@ export const STEP_KINDS = [
   'clarification',
   'look',
   'action',
+  'todos',
 ] as const
 export type StepKind = (typeof STEP_KINDS)[number]
 
@@ -33,6 +34,14 @@ export const ACTION_VERBS = [
   'measure',
 ] as const
 export type ActionVerb = (typeof ACTION_VERBS)[number]
+
+export const TODO_STATUSES = ['pending', 'in_progress', 'completed'] as const
+export type TodoStatus = (typeof TODO_STATUSES)[number]
+
+export interface StoredTodo {
+  text: string
+  status: TodoStatus
+}
 
 export const ACTION_STATUSES = ['running', 'ok', 'empty', 'error'] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
@@ -108,6 +117,7 @@ export interface StoredThinkingStep {
   slot?: string
   detail?: Record<string, StepDetailValue>
   action?: StoredAction
+  todos?: StoredTodo[]
   callId?: string
   subagentRunId?: string
 }
@@ -156,6 +166,7 @@ const DROP_ORDER: Readonly<Record<StepKind, number>> = {
   look: 1,
   action: 2,
   sources: 2,
+  todos: 2,
 }
 const dropTier = (step: StoredThinkingStep): number =>
   step.kind === 'status' && step.id.startsWith('subagent:') ? DROP_ORDER.action : DROP_ORDER[step.kind]
@@ -176,6 +187,8 @@ const MAX_ACTION_TARGET_CHARS = 300
 const MAX_ACTION_PAGES_CHARS = 40
 const MAX_CALL_ID_CHARS = 64
 const MAX_SUBAGENT_RUN_ID_CHARS = 64
+const MAX_TODOS = 30
+const MAX_TODO_CHARS = 200
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
 
@@ -337,6 +350,13 @@ function sanitizeAction(input: unknown): StoredAction | null {
   return placed
 }
 
+const sanitizeTodo = (input: unknown): StoredTodo[] => {
+  if (!isRecord(input)) return []
+  const text = cap(input.text, MAX_TODO_CHARS)
+  const status = oneOf(input.status, TODO_STATUSES)
+  return text && status ? [{ text, status }] : []
+}
+
 const isTraceLane = (value: unknown): value is TraceLaneCard =>
   isRecord(value) &&
   typeof value.key === 'string' &&
@@ -386,6 +406,9 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (detail) step.detail = detail
   const action = input.kind === 'action' ? sanitizeAction(input.action) : null
   if (action) step.action = action
+  if (input.kind === 'todos' && Array.isArray(input.todos)) {
+    step.todos = input.todos.slice(0, MAX_TODOS).flatMap(sanitizeTodo)
+  }
   const callId =
     input.kind === 'action' || input.kind === 'sources' ? cap(input.callId, MAX_CALL_ID_CHARS) : undefined
   if (callId) step.callId = callId
