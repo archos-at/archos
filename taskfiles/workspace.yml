@@ -11,13 +11,13 @@ tasks:
   workspace:bun:bump:
     desc: 'Move the Bun canary `test:specs` runs and bun-types to one day, the newest both have on npm (`-- 20261213` for a given day); with no canary runner, set bun-types to the setup-bun pin. Dependabot never bumps bun-types'
     cmds:
-      - '{{.PY}} scripts/bump_spec_bun.py {{.CLI_ARGS}}'
+      - '{{.PY}} scripts/dependencies/bump_spec_bun.py {{.CLI_ARGS}}'
 
   workspace:e2e:
     desc: 'Browser tests of the UI in real Chromium (apps/workspace/e2e, playwright-core): each bundles the real component into a page it serves itself'
     dir: '{{.UI}}/e2e'
     cmds:
-      - ../node_modules/.bin/playwright-core install chromium || node ../../../scripts/chromium.mjs
+      - ../node_modules/.bin/playwright-core install chromium || node ../../../scripts/browser/chromium.mjs
       - bun test
 
   workspace:build:jobs:

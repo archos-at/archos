@@ -12,6 +12,7 @@ addopts = "--import-mode=importlib -m 'not live and not code_runner'"
 pythonpath = [
     ".",
     "scripts",
+    "scripts/checkout",
     "ci/checks",
     "packages/agent/src",
     "packages/knowledge-layer/src",
@@ -41,7 +42,7 @@ target-version = "py314"
 [tool.ruff.per-file-target-version]
 "ci/**/*.py" = "py312"
 "ci/checks/*.py" = "py312"
-"scripts/release_notes*.py" = "py312"
+"scripts/release_notes/*.py" = "py312"
 
 [tool.ruff.lint]
 

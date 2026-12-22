@@ -427,8 +427,16 @@ describe('the signed_in cookie for the website', () => {
   })
 })
 
-describe('the root address, where an app installed earlier starts', () => {
-  const root = (cookie?: string) => new NextRequest('https://app.dev.piloti.at/', cookie ? { headers: { cookie } } : undefined)
+describe('the root address', () => {
+  beforeEach(() => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.dev.piloti.at/api/auth/callback')
+    vi.stubEnv('LANDING_URL', 'https://dev.piloti.at')
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  const root = (query = '', headers: Record<string, string> = {}) =>
+    new NextRequest(`https://app.dev.piloti.at/${query}`, { headers: { 'sec-fetch-dest': 'document', ...headers } })
   const answering = (...cookies: string[]) => {
     const headers = new Headers()
     for (const cookie of cookies) headers.append('set-cookie', cookie)
@@ -436,19 +444,53 @@ describe('the root address, where an app installed earlier starts', () => {
   }
 
   test('asks a person whose session ran out to sign in, instead of showing the website', async () => {
-    const response = await throughProxy(root('wos-session=stale'), answering('wos-session=; Path=/; Max-Age=0'))
+    const response = await throughProxy(root('', { cookie: 'wos-session=stale' }), answering('wos-session=; Path=/; Max-Age=0'))
 
     expect(response?.status).toBe(307)
     expect(locationOf(response).pathname).toBe('/api/auth/signin')
     expect(response?.headers.getSetCookie()).toContain('wos-session=; Path=/; Max-Age=0')
   })
 
-  test.each([
-    ['a visitor who was never signed in, or signed out', undefined, answering()],
-    ['a person whose session was refreshed', 'wos-session=old', answering('wos-session=new; Path=/')],
-  ])('leaves %s to the page', async (_who, cookie, answer) => {
-    expect((await throughProxy(root(cookie), answer))?.status).toBe(200)
+  test('leads a visitor who asked to sign in there with an HTTP redirect, before any page is streamed', async () => {
+    const response = await throughProxy(root('?sign-in'), answering())
+
+    expect(response?.status).toBe(307)
+    expect(response?.headers.get('location')).toBe('https://app.dev.piloti.at/api/auth/signin')
   })
+
+  test('shows any other signed-out visitor the website, or the sign-in where there is none', async () => {
+    expect((await throughProxy(root(), answering()))?.headers.get('location')).toBe('https://dev.piloti.at')
+
+    vi.stubEnv('LANDING_URL', undefined)
+    expect(locationOf(await throughProxy(root(), answering())).pathname).toBe('/api/auth/signin')
+  })
+
+  test('is left to the page for a person whose session was refreshed, and without required sign-in', async () => {
+    const refreshed = await throughProxy(root('?sign-in', { cookie: 'wos-session=old' }), answering('wos-session=new; Path=/'))
+    expect(refreshed?.status).toBe(200)
+
+    vi.stubEnv('REQUIRE_AUTH', 'false')
+    expect((await throughProxy(root(), answering()))?.status).toBe(200)
+  })
+
+  test('still redirects a monitor, which says neither what it fetches for nor that it wants HTML', async () => {
+    const monitor = new NextRequest('https://app.dev.piloti.at/?sign-in', { headers: { accept: '*/*' } })
+
+    expect((await throughProxy(monitor, answering()))?.status).toBe(307)
+  })
+
+  test.each(['/', '/?sign-in', '/api/auth/signin'])(
+    'answers a script that fetches %s signed out, so the router opens it as a document and no verifier is minted',
+    async (path) => {
+      const fetched = new NextRequest(`https://app.dev.piloti.at${path}`, { headers: { rsc: '1', 'sec-fetch-dest': 'empty' } })
+
+      const response = await throughProxy(fetched, answering())
+
+      expect(response?.status).toBe(401)
+      expect(response?.headers.get('x-signed-out')).toBe('1')
+      expect(response?.headers.getSetCookie()).toEqual([])
+    }
+  )
 })
 
 describe('a /dev preview asked for in a language', () => {

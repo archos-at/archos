@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.generate_files_contract import control_characters
-from scripts.generate_files_contract import without_control_characters
+from scripts.generate.files_contract import control_characters
+from scripts.generate.files_contract import without_control_characters
 
 
 def test_a_generated_file_with_a_raw_control_character_is_named_and_refused(tmp_path: Path) -> None:

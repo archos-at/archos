@@ -1,4 +1,4 @@
-<!-- AUTO-GENERATED from configs/subprocessors/*.yaml by scripts/generate_subprocessor_pages.py. Do not edit; change the register. -->
+<!-- AUTO-GENERATED from configs/subprocessors/*.yaml by scripts/generate/subprocessor_pages.py. Do not edit; change the register. -->
 
 # DPA annex: subprocessors and recipients
 
