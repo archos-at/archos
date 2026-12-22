@@ -6772,6 +6772,10 @@
     "de": "Die Anmeldung über die Piloti-Website funktioniert wieder. Besucherinnen und Besucher, die auf piloti.at „Anmelden“ gewählt haben, sahen statt der Login-Seite einen Fehlerbildschirm und konnten die App nicht erreichen. Jetzt gelangen sie wie vorgesehen zum regulären Login-Ablauf."
   },
   {
+    "en": "Signing in from the website opens the login page straight away again. It could stay on an empty page and make a sign-in in another tab fail with \"Your sign-in expired\".",
+    "de": "Wenn Sie sich über die Website anmelden, wird sofort wieder die Login-Seite geöffnet. Dabei kann eine leere Seite angezeigt werden und die Anmeldung in einem anderen Tab mit „Your sign-in expired“ fehlschlagen."
+  },
+  {
     "en": "Signing in no longer bounces between Piloti and the login page. If a sign-in is interrupted, you now see what happened and a Try Again button instead of an error page with no way forward.",
     "de": "Beim Anmelden wechseln Sie nicht mehr zwischen Piloti und der Login-Seite hin und her. Wird die Anmeldung unterbrochen, sehen Sie jetzt, was passiert ist, und eine Schaltfläche „Erneut versuchen“ statt einer Fehlerseite ohne Möglichkeit fortzufahren."
   },
@@ -8130,6 +8134,10 @@
   {
     "en": "The page stays smooth while an answer is arriving, even in a long conversation; it used to stutter and react late to typing.",
     "de": "Die Seite bleibt flüssig, während eine Antwort erscheint, auch in einem langen Verlauf; bisher stockte sie und reagierte verzögert auf Eingaben."
+  },
+  {
+    "en": "The page that says a sign-in expired now leads on to the workspace once you are signed in, instead of staying on the error.",
+    "de": "Die Seite, die meldet, dass Ihr Login abgelaufen ist, leitet Sie nach dem Login nun in den Workspace weiter, statt bei der Fehlermeldung zu bleiben."
   },
   {
     "en": "The permission reference on the Access tab no longer lists skill-schedule permissions that no role could ever hold. Who may run and change a schedule is decided by the project, as it always was.",
