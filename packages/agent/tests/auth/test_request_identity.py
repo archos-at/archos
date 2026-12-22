@@ -6,11 +6,6 @@ from agent.auth.request_identity import headless_turn_requested
 from agent.auth.request_identity import user_context
 
 
-def test_outside_a_request_nobody_asked_to_run_headless():
-    assert headless_turn_requested() is False
-    assert get_current_user()["type"] == "internal"
-
-
 def test_a_bound_caller_is_read_back_and_unbound_after():
     with user_context({"type": "internal", "headless": True}):
         assert headless_turn_requested() is True

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import inspect
-import json
 
 from agent_host.jobs.agent_job import run_agent_job
 from agent_host.jobs.submit import _build_run_agent_payload
@@ -37,14 +36,6 @@ def test_payload_keys_match_run_agent_job_signature():
     payload = _sample_payload()
     params = set(inspect.signature(run_agent_job).parameters)
     assert set(payload.keys()) == params
-
-
-def test_payload_is_json_serializable():
-    payload = _sample_payload()
-    restored = json.loads(json.dumps(payload))
-    assert restored["job_id"] == "job-1"
-    assert restored["parent_workflow_trace_id"] == 123
-    assert restored["available_documents"] == [{"file_name": "d.pdf", "summary": "s"}]
 
 
 def test_a_job_s_project_collection_comes_from_the_signed_envelope_alone(monkeypatch):

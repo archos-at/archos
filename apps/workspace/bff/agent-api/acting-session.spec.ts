@@ -15,7 +15,7 @@ import {
   currentActingSession,
   runAsActingSession,
 } from './acting-session'
-import { callsTo, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { callsTo, nodesOf, parseSource, productionSources, ts, sourcesNaming } from '@/test-utils/source-ast'
 
 const ALLOWED = new Set(['bff/agent-api/acting-session.ts', 'bff/agent-api/dispatch.ts'])
 const ENTRY = 'runAsActingSession'
@@ -30,7 +30,7 @@ describe('the acting session', () => {
     expect(callsTo(dispatcher, ENTRY)).not.toHaveLength(0)
     expect(productionSources()).toContain('bff/agent-api/dispatch.ts')
 
-    const callers = productionSources().filter((file) => !ALLOWED.has(file) && mentionsEntry(parseSource(file)))
+    const callers = sourcesNaming([ENTRY]).filter((file) => !ALLOWED.has(file) && mentionsEntry(parseSource(file)))
     expect(callers).toEqual([])
   })
 

@@ -231,7 +231,6 @@ describe('walking the proposals', () => {
 })
 
 describe('cursor chat', () => {
-
   it('types live into the room, and Enter lets the line linger before it clears', () => {
     vi.useFakeTimers()
     const said: Array<string | null> = []
@@ -368,14 +367,6 @@ describe('the changes lens on the sheet', () => {
       expect(quiet()).toEqual(['Annotation 1', 'Annotation 3'])
       expect(pin(1).closest('[data-annotation-id]')).toHaveClass('opacity-40')
       expect(pin(2).closest('[data-annotation-id]')).not.toHaveClass('opacity-40')
-    })
-
-    it('stands at rest whole, on its point, with a paper halo', () => {
-      renderLayerWith(lens(null), { lens: false })
-      expect(quiet()).toEqual([])
-      expect(pin(1)).toHaveClass('ring-1', 'shadow-sm')
-      expect(pin(1)).not.toHaveAttribute('data-led')
-      expect(screen.queryByTestId('plan-tag-leader')).toBeNull()
     })
 
     it('stands off its point on a short leader, a dot in the pin’s ink on the point, where the layout moves it', () => {

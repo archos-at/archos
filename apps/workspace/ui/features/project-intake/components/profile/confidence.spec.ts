@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ProfileEvidence } from '@/lib/project-intake/types'
 import { confidenceOf, distinctSources } from './confidence'

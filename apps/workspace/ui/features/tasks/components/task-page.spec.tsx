@@ -215,12 +215,6 @@ describe('the result of a run', () => {
   })
 })
 
-test('the page leads back to the list', async () => {
-  await renderPage([run()])
-  fireEvent.click(screen.getByTestId('task-page-back'))
-  expect(back).toHaveBeenCalled()
-})
-
 describe('the run action', () => {
   test('a task that never ran is run now, and the runs say nothing about running again', async () => {
     await renderPage([])

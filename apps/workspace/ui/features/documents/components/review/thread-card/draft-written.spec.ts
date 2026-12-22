@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ReviewDraft } from '../../../hooks/use-document-review'
 import { draftInTheWay } from './draft-written'

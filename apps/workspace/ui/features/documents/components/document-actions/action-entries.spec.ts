@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import {
   READ_ONLY_DOCUMENT_ACTIONS,

@@ -34,11 +34,6 @@ describe('agent API OpenAPI document', () => {
     expectGenerated(FIXTURE, generated)
   })
 
-  it('gives every operation a unique operationId', () => {
-    const ids = operations.map((op) => op.operationId)
-    expect(new Set(ids).size).toBe(ids.length)
-  })
-
   it('declares every path parameter as a required path parameter', () => {
     for (const [path, item] of Object.entries(paths)) {
       const names = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1])

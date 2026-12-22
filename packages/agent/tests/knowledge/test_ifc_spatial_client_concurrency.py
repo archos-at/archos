@@ -149,13 +149,14 @@ def test_the_second_question_about_one_building_does_not_queue_behind_another_pa
 
     release = threading.Event()
     parsing = threading.Event()
+    held_to_the_end = []
     real_call = tools_module.call
 
     def instrumented(tools: Any, name: str, args: dict[str, Any]) -> Any:
         result = real_call(tools, name, args)
         if name == "open_model" and threading.current_thread().name == "langsam":
             parsing.set()
-            release.wait(20)
+            held_to_the_end.append(not release.wait(20))
         return result
 
     monkeypatch.setattr(tools_module, "call", instrumented)

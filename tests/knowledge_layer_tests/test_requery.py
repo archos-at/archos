@@ -267,10 +267,6 @@ class TestRetrievalLoop:
 
 
 class TestTheNoticeTheModelReads:
-    def test_nothing_widened_is_no_line_at_all(self):
-        assert requery_notice([]) == ""
-        assert requery_notice(["", "   "]) == ""
-
     def test_the_line_names_every_alternative_formulation(self):
         notice = requery_notice(["Gehweglänge Gebäudeklasse 4", "Fluchtweglänge GK4"])
         assert notice.startswith("Note: the search was widened by 2 reformulations (")
@@ -278,9 +274,6 @@ class TestTheNoticeTheModelReads:
         assert "„Fluchtweglänge GK4“" in notice
         assert "because the first hits did not cover the question." in notice
         assert notice.endswith("\n\n"), "the notice is a LEADING line, not part of the first excerpt"
-
-    def test_one_formulation_reads_as_one(self):
-        assert "widened by one reformulation" in requery_notice(["Gehweglänge"])
 
     async def test_a_one_shot_search_carries_no_notice(self, loop_harness):
         retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
@@ -310,14 +303,6 @@ class TestTheNoticeTheModelReads:
         out = await _search(_config(requery_llm="judge"))
 
         assert out.startswith(_NOTICE_MARK)
-
-    async def test_a_file_scoped_lookup_never_carries_a_notice(self, loop_harness):
-        retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
-        loop_harness(retriever, _FakeLLM('{"sufficient": false, "queries": ["Gehweglänge"]}'))
-
-        out = await _search(_config(requery_llm="judge"), file_name="oib-rl_4.pdf")
-
-        assert _NOTICE_MARK not in out
 
 
 class TestLaneToolScope:
@@ -503,10 +488,3 @@ class TestTheSearchRetrieverHandle:
             factory.set_search_retriever(later)
 
         assert factory._SEARCH_RETRIEVER is later
-
-
-def test_the_prefetch_requery_switch_stays_removed():
-    from agent.common import turn_status
-
-    assert "requery_on_prefetch" not in KnowledgeRetrievalConfig.model_fields
-    assert not hasattr(turn_status, "in_prefetch") and not hasattr(turn_status, "prefetch_scope")

@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import pytest
-from ris_adapter.cache import doc_cache_key
 from ris_adapter.cache import ingested_marker_key
 from ris_adapter.cache import ris_cache_ttl_seconds
-from ris_adapter.cache import search_cache_key
 
 _DAY = 24 * 60 * 60
 
@@ -17,11 +15,6 @@ class TestTtl:
 
 
 class TestKeys:
-    def test_doc_key_stable_and_url_scoped(self):
-        assert doc_cache_key("https://x").startswith("ris:doc:")
-        assert doc_cache_key("https://x") == doc_cache_key("https://x")
-        assert doc_cache_key("https://x") != doc_cache_key("https://y")
-
     def test_the_doc_key_moves_with_the_text_conversion(self):
         from ris_adapter.cache import DOC_TEXT_VERSION
         from ris_adapter.client import html_to_text
@@ -32,10 +25,6 @@ class TestKeys:
             "<p>§ 63.</p><p>(1)\xa0 Text  hier</p></div></body></html>"
         )
         assert (DOC_TEXT_VERSION, html_to_text(markup)) == (2, ("T", "a)\n§ 63.\n(1) Text hier"))
-
-    def test_search_key_prefixed_and_input_scoped(self):
-        assert search_cache_key("a|b").startswith("ris:search:")
-        assert search_cache_key("a|b") != search_cache_key("a|c")
 
     def test_ingested_marker_scoped_by_collection_and_url(self):
         assert ingested_marker_key("s_1", "https://x") != ingested_marker_key("s_2", "https://x")

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { findPassagePage, passageScanOrder } from './passage-across-document'
 import type { TextChunk } from './passage-highlight'

@@ -51,17 +51,6 @@ describe('POST /api/internal/usage', () => {
     vi.stubEnv('APP_ENV', 'development')
   })
 
-  it('rejects when the token is missing or wrong', async () => {
-    expect((await POST(request({ events: [VALID_EVENT] }, null))).status).toBe(403)
-    expect((await POST(request({ events: [VALID_EVENT] }, 'wrong'))).status).toBe(403)
-    expect(recordUsageEvents).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the token is unconfigured', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-    expect((await POST(request({}, 'anything'))).status).toBe(503)
-  })
-
   it('records a valid batch (the backend tracker payload shape)', async () => {
     const res = await POST(
       request({

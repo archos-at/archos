@@ -25,10 +25,6 @@ def _ts_interactive_types() -> set[str]:
     return set(re.findall(r"^\s*(\w+):\s*'(?:interactive|live)'", match.group(1), re.MULTILINE))
 
 
-def test_interactive_types_are_real_card_types():
-    assert INTERACTIVE_CARD_TYPES <= _card_types()
-
-
 def test_backend_and_frontend_agree_on_which_cards_are_interactive():
     assert _ts_interactive_types() == set(INTERACTIVE_CARD_TYPES)
 

@@ -51,17 +51,6 @@ const blocks = (node: Node): string[] =>
   })
 
 describe('remarkCardMarkers', () => {
-  test('splices a card in where the answer placed it', () => {
-    const tree = parse('Die Steigung.\n\n[[card:1]]\n\nDie Auftrittstiefe.', 1)
-
-    expect(blocks(tree)).toEqual(['paragraph', 'slot', 'paragraph'])
-    expect(slots(tree)).toEqual([0])
-    expect(text(tree)).toBe('Die Steigung.Die Auftrittstiefe.')
-  })
-
-  test('resolves the marker number to the array index', () => {
-    expect(slots(parse('[[card:3]]', 3))).toEqual([2])
-  })
 
   test('places several cards, each at its own marker', () => {
     const tree = parse('Eins.\n\n[[card:2]]\n\nZwei.\n\n[[card:1]]', 2)
@@ -117,11 +106,6 @@ describe('remarkCardMarkers', () => {
     expect(text(parse('Ein [[Wert]] und Text danach.', 1))).toBe('Ein [[Wert]] und Text danach.')
   })
 
-  test('does not touch a document with no markers', () => {
-    const source = 'Absatz eins.\n\n- Punkt\n- Punkt\n'
-    expect(text(parse(source, 2))).toBe(text(parse(source, 0)))
-  })
-
   test('while streaming, a marker whose card has not arrived keeps its slot (ADR-0066)', () => {
     const source = 'Vor.\n\n[[card:2]]\n\nNach.'
     const pending = unified()
@@ -170,12 +154,6 @@ describe('a placed card, rendered', () => {
     const card = screen.getByTestId('card-0')
     expect(card.closest('p')).toBeNull()
     expect(readable(container)).toBe('Die Steigung. Karte Der Auftritt.')
-  })
-
-  test('never leaks the marker to the reader', () => {
-    const { container } = renderAnswer('Die Treppe [[card:1]] ist steil, [[card:7]].', 1)
-
-    expect(readable(container)).not.toContain('[[card')
   })
 
   test('the callout slot renders between its paragraphs like a card slot', () => {

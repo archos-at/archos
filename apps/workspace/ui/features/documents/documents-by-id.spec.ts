@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetDocumentsByIdCache, resolveDocumentsById, setDocumentsByIdFetch } from './documents-by-id'
 import { isUuidString } from '@/lib/ids'

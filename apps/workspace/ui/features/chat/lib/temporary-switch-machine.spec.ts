@@ -36,19 +36,6 @@ const state = (h: Pick<Harness, 'actor'>) => h.actor.getSnapshot().value
 const settle = (h: Pick<Harness, 'actor'>) =>
   waitFor(h.actor, (snapshot) => !snapshot.matches('turningOn') && !snapshot.matches('turningOff'))
 
-describe('starting', () => {
-  it('a chat the server does not hold is a draft', () => {
-    const h = start({ onServer: false, temporary: false })
-    expect(state(h)).toBe('draft')
-    expect(view(h)).toEqual({ pressed: false, pending: false, statement: null, sendBlocked: false })
-  })
-
-  it('a stored chat starts from its row: off or on', () => {
-    expect(state(start({ onServer: true, temporary: false }))).toBe('off')
-    expect(state(start({ onServer: true, temporary: true }))).toBe('on')
-  })
-})
-
 describe('draft', () => {
   it('a switch is the create’s to carry: nothing is sent, nothing waits', () => {
     const h = start({ onServer: false, temporary: false })

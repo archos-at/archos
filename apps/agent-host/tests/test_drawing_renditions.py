@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import io
-import time
+import threading
 
 import ezdxf
 import pypdfium2
@@ -236,18 +236,20 @@ def test_a_render_past_its_time_answers_504_and_a_queued_one_never_starts(
 ):
     started: list[str] = []
 
-    def slow(_data: bytes, name: str | None) -> bytes:
+    def convert(_data: bytes, name: str | None) -> bytes:
         started.append(name or "")
-        time.sleep(0.4)
         return b"%PDF-"
 
-    monkeypatch.setattr(drawing_renditions, "_convert", slow)
+    monkeypatch.setattr(drawing_renditions, "_convert", convert)
     monkeypatch.setattr(drawing_renditions, "RENDER_TIMEOUT_S", 0.05)
     headers = {"x-internal-token": TOKEN}
-    blocker = drawing_renditions._RENDERS.submit(time.sleep, 0.3)  # the one worker is busy
-    response = client.post(DXF_RENDITION_PATH, content=b"x", headers={**headers, "x-filename": "queued.dxf"})
+    release = threading.Event()
+    drawing_renditions._RENDERS.submit(release.wait, 30)  # the one worker is busy
+    try:
+        response = client.post(DXF_RENDITION_PATH, content=b"x", headers={**headers, "x-filename": "queued.dxf"})
+    finally:
+        release.set()
     assert response.status_code == 504
-    blocker.result()
     drawing_renditions._RENDERS.submit(lambda: None).result()  # drain
     assert started == []
 

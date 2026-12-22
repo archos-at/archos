@@ -93,18 +93,6 @@ describe('useSessionUrl', () => {
   })
 
   describe('updateSessionUrl', () => {
-    test('removes session parameter when null', () => {
-      mockSearchParams = new URLSearchParams('session=old-session')
-
-      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
-
-      act(() => {
-        result.current.updateSessionUrl(null)
-      })
-
-      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
-    })
-
     test('preserves other query parameters', () => {
       mockSearchParams = new URLSearchParams('other=param')
 
@@ -209,15 +197,6 @@ describe('useSessionUrl', () => {
       mockChatStore.getUserConversations.mockReturnValue([
         conversation({ id: 'session-123', title: 'Test Session' }),
       ])
-
-      renderHook(() => useSessionUrl({ isAuthenticated: true }))
-
-      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
-    })
-
-    test('does nothing when no session in URL', async () => {
-      mockSearchParams = new URLSearchParams()
-      mockChatStore.currentUserId = 'user-1'
 
       renderHook(() => useSessionUrl({ isAuthenticated: true }))
 

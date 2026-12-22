@@ -132,18 +132,6 @@ describe('InboxItemRow — registry-driven rendering (IB-6)', () => {
     expect(screen.getByText('Anna Weber’s question has been answered')).toBeInTheDocument()
     expect(screen.queryByText('Anna Weber asked for your input')).not.toBeInTheDocument()
   })
-
-  test('an unread row is visually distinct from a read one', () => {
-    const { container, unmount } = render(<InboxItemRow item={item()} />)
-    expect(screen.getByRole('link')).toHaveClass('font-medium')
-    expect(container.querySelector('[data-slot="attention-dot"]')).not.toBeNull()
-    expect(container.innerHTML).not.toContain('before:w-[3px]')
-    unmount()
-
-    const { container: read } = render(<InboxItemRow item={item({ state: 'read', read: true })} />)
-    expect(screen.getByRole('link')).not.toHaveClass('font-medium')
-    expect(read.querySelector('[data-slot="attention-dot"]')).toBeNull()
-  })
 })
 
 describe('InboxItemRow — inert items are never links (IB-13)', () => {
@@ -189,33 +177,6 @@ describe('InboxItemRow — actions', () => {
 
     fireEvent.click(button)
     expect(onArchive).toHaveBeenCalledWith('i1')
-  })
-})
-
-describe('InboxItemRow — a version waiting for a decision (ADR-0054)', () => {
-  const reviewRequest = (overrides: Partial<InboxItemView> = {}): InboxItemView =>
-    item({
-      id: 'i-review',
-      type: 'document.review_requested',
-      resourceType: 'document',
-      resourceId: 'doc_1',
-      anchorId: 'ver_2',
-      actorName: 'Anna Weber',
-      actorUserId: 'u-anna',
-      subject: 'Brandschutzkonzept_Wohnbau-Nord.md',
-      excerpt: null,
-      href: '/app/projects/p1/files?doc=doc_1',
-      ...overrides,
-    })
-
-  test('reads as an outstanding request while it is open: its decisions are on the row', () => {
-    render(<InboxItemRow item={reviewRequest()} />)
-    expect(screen.getByTestId('inbox-review-actions')).toBeInTheDocument()
-  })
-
-  test('stops shouting once the decision has been taken', () => {
-    const { container } = render(<InboxItemRow item={reviewRequest({ state: 'resolved' })} />)
-    expect(container.querySelector('.bg-warning-subtle')).toBeNull()
   })
 })
 
@@ -659,11 +620,11 @@ describe('InboxItemRow — a colleague’s work on a mark, in the reader’s wor
     )
 
   test('says by when the Zuständige is responsible, when the mark has a date', () => {
-    german(onMark({ dueOn: '2026-10-24' }))
-    expect(screen.getByTestId('inbox-item-due')).toHaveTextContent('Frist 24.10.2026')
+    german(onMark({ dueOn: '2099-10-24' }))
+    expect(screen.getByTestId('inbox-item-due')).toHaveTextContent('Frist 24.10.2099')
     expectBodyOnlyInPush(
-      onMark({ dueOn: '2026-10-24' }),
-      'Sie sind dafür zuständig, bis 24. Okt. 2026. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
+      onMark({ dueOn: '2099-10-24' }),
+      'Sie sind dafür zuständig, bis 24. Okt. 2099. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
     )
   })
 

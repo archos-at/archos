@@ -2,7 +2,7 @@ import 'server-only'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsAnchoredOn, rewriteInboxPayloadsAnchoredOn } from '@/lib/inbox/service'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { remindedFor, type DueReminder } from '@/lib/annotations/attention'
 import type { ProjectIssueRow } from '@/lib/db/schema/project-issues'
@@ -51,23 +51,37 @@ const forget = (issue: Pick<NoticedIssue, 'id' | 'organizationId'>, recipientUse
     ...(recipientUserId && { recipientUserId }),
   })
 
+/** Who moves their own date needs no news of it, but the entry they already have must not go on naming the old one. */
+const keepDueDay = (issue: NoticedIssue, recipientUserId: string) =>
+  rewriteInboxPayloadsAnchoredOn({
+    organizationId: issue.organizationId,
+    types: ['annotation.assigned_to_you'],
+    anchorId: issue.id,
+    recipientUserId,
+    facts: { dueOn: issue.dueOn, reminder: null, variant: 'issue' },
+  })
+
 export async function onIssueHeld(
   issue: NoticedIssue,
   { assigneeUserId, previous, actorUserId, byAgent }: { assigneeUserId: string | null; previous: string | null; actorUserId: string; byAgent: boolean }
 ): Promise<void> {
   await bestEffortInbox(`assignee of issue ${issue.id}`, issue.organizationId, async () => {
     if (previous && previous !== assigneeUserId) await forget(issue, previous)
-    if (!assigneeUserId || assigneeUserId === actorUserId) return
+    if (!assigneeUserId) return
     const redated = previous === assigneeUserId
+    if (assigneeUserId === actorUserId) {
+      if (redated) await keepDueDay(issue, assigneeUserId)
+      return
+    }
     const variant = `issue${redated ? '_redated' : ''}${byAgent ? '_agent' : ''}`
     await tell('annotation.assigned_to_you', issue, assigneeUserId, variant, actorUserId)
   })
 }
 
-export async function onIssueClosed(issue: NoticedIssue & { createdBy: string }, actorUserId: string): Promise<void> {
+export async function onIssueClosed(issue: NoticedIssue & { createdBy: string }, as: 'resolved' | 'dismissed', actorUserId: string): Promise<void> {
   await bestEffortInbox(`closing issue ${issue.id}`, issue.organizationId, async () => {
     await forget(issue)
-    if (issue.createdBy !== actorUserId) await tell('annotation.activity', issue, issue.createdBy, 'issue_closed', actorUserId)
+    if (issue.createdBy !== actorUserId) await tell('annotation.activity', issue, issue.createdBy, `issue_${as}`, actorUserId)
   })
 }
 

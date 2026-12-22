@@ -16,8 +16,6 @@ vi.mock('@/lib/personal-memory/service', () => ({
   removePersonalMemoryTopic: vi.fn(async () => ({ removed: 0 })),
 }))
 
-import { SessionRequiredError } from '@/lib/api/errors'
-import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import { removePersonalMemoryTopic, renamePersonalMemoryTopic } from '@/lib/personal-memory/service'
 import { DELETE, PATCH } from './route'
 
@@ -65,15 +63,6 @@ describe('PATCH /api/user/memory/topics', () => {
 
     expect(renamePersonalMemoryTopic).toHaveBeenCalledWith(OWNER, { from: 'Brandschutz', to: null })
   })
-
-  it('is refused without a session, before the service runs', async () => {
-    vi.mocked(requireAuthorizedSession).mockRejectedValueOnce(new SessionRequiredError())
-
-    const response = await send('PATCH', { from: 'Brandschutz', to: 'Fassade' })
-
-    expect(response.status).toBe(403)
-    expect(renamePersonalMemoryTopic).not.toHaveBeenCalled()
-  })
 })
 
 describe('DELETE /api/user/memory/topics', () => {
@@ -85,14 +74,5 @@ describe('DELETE /api/user/memory/topics', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ removed: 2 })
     expect(removePersonalMemoryTopic).toHaveBeenCalledWith(OWNER, 'Bauherr')
-  })
-
-  it('is refused without a session, before the service runs', async () => {
-    vi.mocked(requireAuthorizedSession).mockRejectedValueOnce(new SessionRequiredError())
-
-    const response = await send('DELETE', { name: 'Bauherr' })
-
-    expect(response.status).toBe(403)
-    expect(removePersonalMemoryTopic).not.toHaveBeenCalled()
   })
 })

@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { resolveProjectSettingsAccess } from '@/lib/projects/settings-access'
 import { MembersSettings } from '@/features/projects/components/settings/members-settings'
@@ -31,6 +32,7 @@ export default async function ProjectMembersSettingsPage({
       <MembersSettings
         projectId={id}
         currentMembershipId={session.organizationMembershipId}
+        canInvite={hasPermission(session, ORG_PERMISSIONS.membersManage)}
       />
     )
   })

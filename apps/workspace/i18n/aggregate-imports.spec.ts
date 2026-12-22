@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { importsOf, parseSource, parseSourceText } from '@/test-utils/source-ast'
@@ -41,6 +41,7 @@ describe('the aggregate dictionary', () => {
   it('is imported for its values only inside i18n', () => {
     const offenders = scriptFiles()
       .filter((file) => !file.startsWith('i18n/') && !isAllowed(file))
+      .filter((file) => readFileSync(join(process.cwd(), file), 'utf8').includes('i18n/dictionaries'))
       .filter((file) => importsAggregate(file, parseSource(file)))
     expect(
       offenders,

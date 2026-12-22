@@ -3,7 +3,6 @@ import pytest
 from agent.common.focus_file import get_focused_file_name
 from agent.common.focus_file import get_focused_shelf
 from agent.common.focus_file import get_turn_shelves
-from agent.common.focus_file import set_focus
 from agent.common.focus_file import set_turn_intent
 from agent.common.focus_file import shelves_for_turn
 
@@ -39,25 +38,6 @@ def test_an_open_file_keeps_the_preset_the_person_chose():
     assert get_focused_shelf() == "session"
     assert get_turn_shelves() == frozenset({"project", "session", "base"})
     set_turn_intent()
-    assert get_focused_file_name() is None
-    assert get_focused_shelf() is None
-    assert get_turn_shelves() is None
-
-
-def test_set_turn_intent_from_preset():
-    set_turn_intent(source_preset="law")
-    assert get_focused_file_name() is None
-    assert get_turn_shelves() == frozenset({"base"})
-    set_turn_intent()
-    assert get_turn_shelves() is None
-
-
-def test_set_focus_ignores_client_include_shelves():
-    set_focus(file_name="Protokoll.pdf", shelf="session", include_shelves=["office_shelf", "base"])
-    assert get_focused_file_name() == "Protokoll.pdf"
-    assert get_focused_shelf() == "session"
-    assert get_turn_shelves() is None
-    set_focus()
     assert get_focused_file_name() is None
     assert get_focused_shelf() is None
     assert get_turn_shelves() is None

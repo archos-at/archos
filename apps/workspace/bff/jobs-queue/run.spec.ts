@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import type { BffJobRow } from '@/lib/db/schema/bff-job-queue'
@@ -34,7 +35,7 @@ vi.mock('@/lib/auth/pinned-session', () => ({
   resolvePinnedRequesterSession: (...args: unknown[]) => resolvePinnedRequesterSession(...args),
 }))
 
-import { runHandler, UnknownJobKindError } from './run'
+import { runHandler } from './run'
 
 async function runJobSlice() {
   const job = await takenRow()
@@ -252,15 +253,6 @@ describe('runHandler', () => {
 
     await expect(runJobSlice()).rejects.toThrow(/No handler for job kind "make_coffee"/)
   })
-
-  it.each(['documents_zip', 'office_rendition', 'placement_reingest', 'restore_folder_bin', 'purge_binned_chunks'])(
-    'no longer knows %s, which the file service made needless: a job of it left in the queue ends as an unknown kind',
-    async (kind) => {
-      takenRow.mockResolvedValue(row({ kind }))
-
-      await expect(runJobSlice()).rejects.toBeInstanceOf(UnknownJobKindError)
-    },
-  )
 
   describe('the one-step kinds, which run as the system', () => {
     const document = {

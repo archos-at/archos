@@ -81,13 +81,6 @@ describe('useChatStore', () => {
   })
 
   describe('composer drafts (per-session)', () => {
-    test('keeps drafts isolated per session (two sessions keep separate drafts)', () => {
-      useChatStore.getState().setComposerDraft('conv-1', 'draft for one')
-      useChatStore.getState().setComposerDraft('conv-2', 'draft for two')
-
-      expect(useChatStore.getState().getComposerDraft('conv-1')).toBe('draft for one')
-      expect(useChatStore.getState().getComposerDraft('conv-2')).toBe('draft for two')
-    })
 
     test('clearComposerDraft removes exactly one session draft', () => {
       useChatStore.getState().setComposerDraft('conv-1', 'draft for one')

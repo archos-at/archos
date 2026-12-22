@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
 import { closedSince, composeMinutes, minutesOf, type MinutesInput, type MinutesSource } from './minutes'

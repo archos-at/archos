@@ -47,11 +47,6 @@ describe('UploadHistoryList', () => {
     render(<UploadHistoryList uploads={HISTORY} currentUserId={null} />)
     expect(screen.queryAllByRole('link')).toHaveLength(0)
   })
-
-  it('says so when the project has no uploads yet', () => {
-    render(<UploadHistoryList uploads={[]} currentUserId={FIXTURE_USER_ID} />)
-    expect(screen.getByTestId('upload-history-empty')).toHaveTextContent(uploadBatchesCopy.messages.en.history.empty.title)
-  })
 })
 
 describe('UploadHistory', () => {

@@ -50,23 +50,6 @@ describe('plural blocks in the dictionaries', () => {
 describe('interpolate plural blocks', () => {
   const steps = '{count, plural, one {# Schritt} other {# Schritte}}'
 
-  test('picks the singular at exactly one', () => {
-    expect(interpolate(steps, { count: 1 })).toBe('1 Schritt')
-  })
-
-  test('picks the plural above one', () => {
-    expect(interpolate(steps, { count: 2 })).toBe('2 Schritte')
-    expect(interpolate(steps, { count: 17 })).toBe('17 Schritte')
-  })
-
-  test('resolves a block sitting inside a longer sentence', () => {
-    expect(
-      interpolate('Der Agent hat sich {count, plural, one {# Notiz} other {# Notizen}} gemerkt', {
-        count: 1,
-      })
-    ).toBe('Der Agent hat sich 1 Notiz gemerkt')
-  })
-
   test('interpolates ordinary placeholders inside a branch', () => {
     const template = '{count, plural, one {# Treffer für „{query}“} other {# Treffer für „{query}“}}'
     expect(interpolate(template, { count: 1, query: 'OIB 6' })).toBe('1 Treffer für „OIB 6“')

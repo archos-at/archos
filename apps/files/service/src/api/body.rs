@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Number, Value, json};
 use std::any::TypeId;
 use std::collections::HashMap;
+use std::fmt::Display;
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 use utoipa::ToSchema;
 
@@ -23,13 +24,9 @@ impl<S: Send + Sync, T: DeserializeOwned + ToSchema + 'static> FromRequest<S> fo
         let contract = contract_of::<T>()
             .map_err(|broken| (StatusCode::INTERNAL_SERVER_ERROR, format!("The body's contract does not compile: {broken}")).into_response())?;
         if let Some(unfit) = contract.iter_errors(&said).next() {
-            return Err(
-                (StatusCode::UNPROCESSABLE_ENTITY, format!("The JSON body breaks the contract at '{}': {unfit}", unfit.instance_path())).into_response()
-            );
+            return Err(does_not_fit(format_args!("at '{}': {unfit}", unfit.instance_path())));
         }
-        serde_path_to_error::deserialize(said)
-            .map(Self)
-            .map_err(|unfit| (StatusCode::UNPROCESSABLE_ENTITY, format!("Failed to deserialize the JSON body into the target type: {unfit}")).into_response())
+        serde_path_to_error::deserialize(said).map(Self).map_err(does_not_fit)
     }
 }
 
@@ -50,6 +47,10 @@ fn contract_of<T: ToSchema + 'static>() -> Result<Arc<Validator>, String> {
     let compiled = Arc::new(jsonschema::draft202012::new(&document).map_err(|broken| broken.to_string())?);
     CONTRACTS.write().unwrap_or_else(PoisonError::into_inner).insert(TypeId::of::<T>(), Arc::clone(&compiled));
     Ok(compiled)
+}
+
+fn does_not_fit(why: impl Display) -> Response {
+    (StatusCode::UNPROCESSABLE_ENTITY, format!("Failed to deserialize the JSON body into the target type: {why}")).into_response()
 }
 
 fn whole_numbers_as_integers(said: &mut Value) {
@@ -107,6 +108,12 @@ mod tests {
     async fn a_number_with_a_fraction_is_refused_where_a_whole_one_belongs() -> Outcome {
         assert_eq!(read(r#"{"seconds": 1.5, "round": 0, "limit": null, "classes": []}"#).await?, Err(StatusCode::UNPROCESSABLE_ENTITY));
         assert_eq!(read(r#"{"seconds": 1e30, "round": 0, "limit": null, "classes": []}"#).await?, Err(StatusCode::UNPROCESSABLE_ENTITY));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_list_of_the_fields_is_refused_where_the_schema_names_an_object() -> Outcome {
+        assert_eq!(read(r#"[1, 0, null, []]"#).await?, Err(StatusCode::UNPROCESSABLE_ENTITY));
         Ok(())
     }
 

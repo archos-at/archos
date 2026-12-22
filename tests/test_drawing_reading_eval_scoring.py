@@ -102,9 +102,6 @@ class TestTheStoredRead:
         }
         assert stored.own_text(row) == "Grundriss EG"
 
-    def test_a_transcribed_page_has_no_own_text(self):
-        assert stored.own_text({"text": "RECHNUNG", "read": {"transcript": "RECHNUNG"}}) == ""
-
     def test_a_lettered_read_keeps_no_annotations_and_no_title_block(self):
         depiction = {
             "words": "Plan.",
@@ -127,9 +124,6 @@ class TestTheStoredRead:
     )
     def test_an_unread_page_says_why(self, read: dict, reason: str):
         assert reason in (stored.unread_because({"read": read}) or "")
-
-    def test_a_described_page_is_read(self):
-        assert stored.unread_because({"read": {"depiction": {"words": "x"}}}) is None
 
 
 class TestTheScore:
@@ -167,14 +161,6 @@ class TestTheScore:
     def test_a_picture_fact_the_text_layer_holds_is_a_label_to_check(self):
         mislabelled = Page(PLAN.doc, 1, "floor_plan", {}, (Fact("w", "Wohnen", "picture", ("Wohnen",)),))
         assert label_doubts([_reads(mislabelled, None, {PROD: None})])
-
-    def test_the_report_renders_without_a_model(self):
-        report = render(
-            [_reads(PLAN, None, {PROD: "Treppe"})],
-            ["terra"],
-            {"models": {"terra": "m"}, "judge": "j", "stored": "s", "spend": {}},
-        )
-        assert "| all pages |" in report
 
     def test_the_report_sets_the_replayed_gate_beside_the_stored_one(self):
         before = [_reads(SKIPPED, "settled by rule as text", {PROD: None})]

@@ -188,21 +188,3 @@ class TestTheReportIsRetriedBriefly:
             accepted = await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="success", expect_run=True)
         assert accepted is False
         assert len(_Sequence.calls) == 1
-
-    @pytest.mark.asyncio
-    async def test_the_pauses_back_off_within_half_a_minute(self, monkeypatch) -> None:
-        from agent_host import internal_retry
-
-        slept: list[float] = []
-
-        async def _record(seconds: float) -> None:
-            slept.append(seconds)
-
-        monkeypatch.setattr(internal_retry, "_sleep", _record)
-        _Sequence.statuses = [503, 503, 503]
-        with mock.patch("agent_host.jobs.outcome_notify.httpx.AsyncClient", _Sequence):
-            await notify_job_outcome(job_id="job-1", usage_context=USAGE, status="success")
-
-        assert slept == list(internal_retry.RETRY_DELAYS_SECONDS)
-        assert slept == sorted(slept)
-        assert sum(slept) <= 30

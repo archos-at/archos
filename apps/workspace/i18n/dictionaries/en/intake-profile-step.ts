@@ -191,7 +191,7 @@ export const intakeProfileStep = {
     editor: 'Edit in the briefing editor',
     editorAria: 'Open the briefing editor for this project',
     empty: '{productName} has not found any values yet. They appear here once the reading has read documents.',
-    reading: '{productName} is still reading. More values will be added.',
+    reading: '{productName} is still evaluating. More values will be added.',
     building: 'Building {number}',
   },
   source: {

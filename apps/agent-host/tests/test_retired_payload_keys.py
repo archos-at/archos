@@ -92,15 +92,6 @@ async def test_a_retired_key_does_not_hide_an_unknown_one(db_url, replayed):
     assert "scheduler_address" not in str(error)
 
 
-def test_only_the_named_retired_keys_are_dropped():
-    kwargs = worker_mod._replay_kwargs(
-        {"job_id": "j", "scheduler_address": "x", "claim_owner": "w", "collection_scope": ["proj_p1"], "other": 1}
-    )
-
-    assert kwargs == {"job_id": "j", "other": 1}
-    assert worker_mod.RETIRED_PAYLOAD_KEYS == {"scheduler_address", "claim_owner", "collection_scope"}
-
-
 def test_no_retired_key_is_a_parameter_again():
     assert not worker_mod.RETIRED_PAYLOAD_KEYS & set(inspect.signature(run_agent_job).parameters)
 

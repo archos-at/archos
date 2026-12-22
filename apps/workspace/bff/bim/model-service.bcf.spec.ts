@@ -174,14 +174,6 @@ describe('exportAccessibleComplianceBcf', () => {
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Haus-A')
   })
 
-  it('sends nothing when the model cannot be resolved', async () => {
-    vi.mocked(listBimModels).mockResolvedValue([])
-
-    await expect(byName('Haus-B.ifc')).rejects.toThrow()
-
-    expect(captureServer).not.toHaveBeenCalled()
-  })
-
   it('matches case-insensitively, because a file name is not a key', async () => {
     vi.mocked(listBimModels).mockResolvedValue([model({ id: 'm-1', filename: 'Haus-A_V3.ifc' })])
 

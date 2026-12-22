@@ -96,13 +96,20 @@ export async function toListedDocuments(
   return listed.map((row) => ({ ...row, assignees: grouped[row.id] ?? [] }))
 }
 
+export interface ListedLevelPage {
+  documents: ListedDocument[]
+  nextCursor: string | null
+  suggestion?: string
+}
+
 export async function toListedLevelPage(
   session: AuthorizedSession,
   page: DocumentLevelPage,
   reader: ShelfReader,
-): Promise<{ documents: ListedDocument[]; nextCursor: string | null }> {
+): Promise<ListedLevelPage> {
   return {
     documents: await toListedDocuments(session, page.rows, reader),
     nextCursor: page.nextCursor ? encodeDocumentLevelCursor(page.nextCursor) : null,
+    ...(page.suggestion ? { suggestion: page.suggestion } : {}),
   }
 }

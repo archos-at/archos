@@ -14,7 +14,7 @@ const view = (id: string): InboxItemView =>
 const page = (ids: string[], nextCursor: string | null): InboxListResponse => ({
   items: ids.map(view),
   pending: 1,
-  counts: { requests: 1, unread: 2 },
+  counts: { requests: 1, news: 0, unread: 2 },
   hasMore: nextCursor !== null,
   nextCursor,
 })

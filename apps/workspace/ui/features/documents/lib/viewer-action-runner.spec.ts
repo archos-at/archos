@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewerActionCall, ViewerActionName } from '@/features/chat/lib/viewer-actions'
 import { useChatStore } from '@/features/chat/store'

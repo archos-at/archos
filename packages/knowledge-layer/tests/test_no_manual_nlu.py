@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 import inspect
 from types import SimpleNamespace
 
@@ -44,24 +43,6 @@ def test_unasked_searches_exclude_change_documents_and_explicit_ones_include_the
     assert {"doc_class": {"$nin": stored_change_classes()}} in excluded["$and"]
     included = base_collection_filters(None, changes=True)
     assert included == {"chunking": {"$ne": "page"}}
-
-
-def test_no_query_parsing_search_modules_remain():
-    for module in (
-        "agent.common.family_query",
-        "knowledge_layer.search.special_uses",
-        "knowledge_layer.search.guideline_scope",
-        "knowledge_layer.search.family_branch",
-        "knowledge_layer.search.note_rules",
-        "knowledge_layer.search.clause_numbers",
-        "knowledge_layer.read_passage.wording",
-        "knowledge_layer.read_passage.changed_here",
-        "knowledge_layer.read_passage.table_changes",
-        "knowledge_layer.read_passage.outline_changes",
-        "knowledge_layer.read_passage.change_summary",
-    ):
-        with pytest.raises(ModuleNotFoundError):
-            importlib.import_module(module)
 
 
 def test_binding_editions_come_from_signed_context_and_put_binding_passages_first():

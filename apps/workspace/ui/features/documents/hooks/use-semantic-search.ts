@@ -21,6 +21,7 @@ export interface SemanticSearchState {
   hits: SemanticHit[]
   isSearching: boolean
   error: boolean
+  contentFailed: boolean
   run: (query: string) => void
   reset: () => void
 }
@@ -54,6 +55,7 @@ export function useSemanticSearch({ endpoint, extraBody }: UseSemanticSearchOpti
   const [hits, setHits] = useState<SemanticHit[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [error, setError] = useState(false)
+  const [contentFailed, setContentFailed] = useState(false)
   const requestId = useRef(0)
 
   const run = useCallback(
@@ -64,6 +66,7 @@ export function useSemanticSearch({ endpoint, extraBody }: UseSemanticSearchOpti
       setQuery(q)
       setIsSearching(true)
       setError(false)
+      setContentFailed(false)
 
       void fetch(endpoint, {
         method: 'POST',
@@ -72,11 +75,12 @@ export function useSemanticSearch({ endpoint, extraBody }: UseSemanticSearchOpti
       })
         .then((r) => {
           if (!r.ok) throw new Error(`Search failed (${r.status})`)
-          return r.json() as Promise<Pick<SearchResponse, 'sections'>>
+          return r.json() as Promise<Pick<SearchResponse, 'sections' | 'contentFailed'>>
         })
         .then((data) => {
           if (requestId.current !== id) return
           setHits((data.sections?.document?.hits ?? []).map(toSemanticHit))
+          setContentFailed(data.contentFailed === true)
         })
         .catch(() => {
           if (requestId.current !== id) return
@@ -96,7 +100,8 @@ export function useSemanticSearch({ endpoint, extraBody }: UseSemanticSearchOpti
     setHits([])
     setIsSearching(false)
     setError(false)
+    setContentFailed(false)
   }, [])
 
-  return { query, active: query !== null, hits, isSearching, error, run, reset }
+  return { query, active: query !== null, hits, isSearching, error, contentFailed, run, reset }
 }

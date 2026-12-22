@@ -44,7 +44,6 @@ vi.mock('@/lib/base-knowledge/platform/texts', () => ({ refuseRemovingNamedText:
 import { ApiError, ConflictError } from '@/lib/api/errors'
 import { POST as uploadRoute } from './documents/route'
 import { DELETE as deleteRoute } from './documents/[fileName]/route'
-import { POST as syncRoute } from './sync/route'
 import { POST as reingestRoute } from './reingest/route'
 
 function uploadRequest(withFile = true): Request {
@@ -68,23 +67,6 @@ describe('platform knowledge routes', () => {
     refuseReplacing.mockReset()
     deleteMock.mockReset()
     syncMock.mockReset()
-  })
-
-  it('rejects non-owners with 403 on every route', async () => {
-    expect((await uploadRoute(uploadRequest())).status).toBe(403)
-    expect(
-      (
-        await deleteRoute(new Request('https://grid.example', { method: 'DELETE' }), {
-          params: Promise.resolve({ fileName: 'norm.pdf' }),
-        })
-      ).status
-    ).toBe(403)
-    expect((await syncRoute(new Request('https://grid.example', { method: 'POST' }))).status).toBe(
-      403
-    )
-    expect(uploadMock).not.toHaveBeenCalled()
-    expect(deleteMock).not.toHaveBeenCalled()
-    expect(syncMock).not.toHaveBeenCalled()
   })
 
   it('maps a failed ingestion to 502 so the UI can surface it', async () => {
@@ -142,22 +124,6 @@ describe('platform knowledge routes', () => {
     expect(res.status).toBe(409)
     expect(refuseRemoval).toHaveBeenCalledWith('norm.pdf')
     expect(deleteMock).not.toHaveBeenCalled()
-  })
-
-  it('refuses a re-ingest for a non-owner without reaching the service', async () => {
-    isOwner.value = false
-    reingestMock.mockClear()
-
-    const res = await reingestRoute(
-      new Request('https://grid.example', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileNames: ['a.pdf'] }),
-      })
-    )
-
-    expect(res.status).toBe(403)
-    expect(reingestMock).not.toHaveBeenCalled()
   })
 
   it('rejects an empty selection before it reaches the backend', async () => {

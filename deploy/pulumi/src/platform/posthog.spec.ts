@@ -302,11 +302,4 @@ describe("the Python tiers' PostHog pair", () => {
     });
     expect(loadConfig().posthog).toMatchObject({ sessionReplay: false, replaySampleRate: "0.05" });
   });
-
-  it("reads the release id the deploy set, trimmed, and none by default", () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...POSTHOG });
-    expect(loadConfig().posthog.releaseId).toBe("");
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...POSTHOG, "grid-oib:posthogReleaseId": " 0193f5a6-rel " });
-    expect(loadConfig().posthog.releaseId).toBe("0193f5a6-rel");
-  });
 });

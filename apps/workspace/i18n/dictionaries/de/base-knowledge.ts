@@ -189,7 +189,6 @@ export const baseKnowledge = {
     issuer: 'Herausgeber',
     inForceFrom: 'Gilt ab',
     inForceFromHint: 'Leer lassen, wenn sie ab ihrem Ausgabedatum gilt. Entscheidet, welche Ausgabe für ein Projekt gilt.',
-    dateTokens: { day: 'TT', month: 'MM', year: 'JJJJ' },
     kind: 'Art',
     designation: 'Bezeichnung',
     designationHint: 'Wie sie zitiert wird, z. B. ÖNORM B 1600:2017. Leer bei Kommentaren und Weisungen ohne Nummer.',

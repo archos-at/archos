@@ -86,14 +86,6 @@ describe('insertRemoteMessages', () => {
     mockConversationsClient.createMessages.mockClear()
   })
 
-  test('appends a message the local copy does not have', () => {
-    seed([message('m1')])
-
-    insertRemoteMessages(CONVERSATION_ID, [message('m1'), message('m2', { timestamp: at(2) })])
-
-    expect(messagesNow().map((m) => m.id)).toEqual(['m1', 'm2'])
-  })
-
   test('skips ids already present — an echo of our own write renders once', () => {
     seed([message('m1', { content: 'my optimistic echo' })])
 

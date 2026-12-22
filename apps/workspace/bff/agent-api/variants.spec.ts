@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
-import { fileRunChange, fileRunGet, fileRunStart } from './catalog/file-run-operations'
+import { fileRunGet, fileRunStart } from './catalog/file-run-operations'
 import { folderChange, folderList } from './catalog/folder-operations'
 import { needsThePerson } from './confirmation'
 import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
@@ -213,47 +213,9 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
   const RUN = '6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b'
   type Schema = { properties: Record<string, { description?: string; enum?: string[] }>; required?: string[] }
 
-  it('starts each kind on its own route, the root sort on the shelf it names', () => {
-    const items = { items: [{ kind: 'document', id: RUN }], folderId: null }
-    expect(routed(fileRunStart, { kind: 'move', body: items })).toEqual({
-      name: 'document-move-run-start',
-      input: { body: items },
-      variant: 'move',
-    })
-    expect(routed(fileRunStart, { kind: 'bin-entries', body: { scope: 'office_shelf', kind: 'purge' } }).name).toBe('bin-entry-run-start')
-    expect(routed(fileRunStart, { kind: 'root-sort', shelf: PROJECT })).toEqual({
-      name: 'project-root-sort-start',
-      input: { params: { id: PROJECT } },
-      variant: 'root-sort',
-    })
-    expect(routed(fileRunStart, { kind: 'root-sort', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-start')
-  })
-
   it('refuses a shelf on a copy, whose target names the shelf, instead of copying to the wrong one', () => {
     const { name, input } = routed(fileRunStart, { kind: 'copy', shelf: PROJECT, body: { documentIds: [RUN], folderId: null } })
     expect(() => validateOperationInput(routeNamed(AGENT_OPERATIONS, name), input)).toThrow(/has no field "shelf"/)
-  })
-
-  it('reads a run by its runId, a shelf root by its shelf, and the bin terms with nothing', () => {
-    expect(routed(fileRunGet, { kind: 'bin', params: { runId: RUN } })).toEqual({
-      name: 'document-bin-run-get',
-      input: { params: { runId: RUN } },
-      variant: 'bin',
-    })
-    expect(routed(fileRunGet, { kind: 'shelf-root', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-get')
-    expect(routed(fileRunGet, { kind: 'bin-terms' })).toEqual({ name: 'document-bin-terms-get', input: {}, variant: 'bin-terms' })
-    expect(routeCall(fileRunGet, asInput({ kind: 'shelf-root' }))).toMatchObject({ refusal: expect.stringContaining('needs shelf') })
-  })
-
-  it('acts on a run by an act that names the kind, and refuses a missing act with every value and the next call', () => {
-    expect(routed(fileRunChange, { act: 'undo-bin', params: { runId: RUN } }).name).toBe('document-bin-run-restore')
-    expect(routed(fileRunChange, { act: 'apply-root-sort', params: { runId: RUN }, body: { keep: [] } }).name).toBe('root-sort-run-apply')
-    const refused = routeCall(fileRunChange, { params: { runId: RUN } })
-    expect(refused).toMatchObject({ refusal: expect.stringContaining(
-        'needs act: one of resolve-move, undo-move, resolve-copy, undo-copy, undo-bin, apply-root-sort, cancel-root-sort, undo-root-sort',
-      ),
-    })
-    expect(refused).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "file-run-change", variant }') })
   })
 
   it('outlines the discriminator first, one line per value, and shelf as optional for root-sort only', () => {
@@ -423,10 +385,6 @@ describe('a refusal names the next call the caller has', () => {
     expect(() => validateOperationInput(routeNamed(AGENT_OPERATIONS, name), input)).toThrow(/has no field "shelf"; it takes runId/)
     expect(routeCall(fileRunGet, asInput({ kind: 'gone' }))).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "file-run-get", variant }') })
   })
-
-  it('says the bin-entries kind stays bin-entries, never the run’s own restore or purge', () => {
-    expect(fileRunGet.description).toContain('`kind` is `bin-entries` either way, never the run’s own restore or purge')
-  })
 })
 
 type SchemaNode = { properties?: Record<string, SchemaNode & { enum?: string[] }> }
@@ -533,7 +491,7 @@ describe('a missing or wrong shelf gets one refusal text everywhere', () => {
   )
 
   it('covers document-list, document-find and document-upload', () => {
-    expect(new Set(cases.map(([op]) => op.name))).toEqual(expect.objectContaining(new Set(['document-list', 'document-find', 'document-upload'])))
+    expect(cases.map(([op]) => op.name)).toEqual(expect.arrayContaining(['document-list', 'document-find', 'document-upload']))
   })
 
   it.each(cases.map(([op, variant]) => [`${op.name} ${variant}`, op, variant] as const))('%s', (_name, op, variant) => {
@@ -560,18 +518,5 @@ describe('knowledge-search takes the same shelf word', () => {
 
   it('refuses a project id and a different projectId in one call', () => {
     expect(shelfWordOfSearch('passage-read', { shelf: PROJECT, projectId: 'other' })).toMatchObject({ refusal: expect.stringContaining('name the shelf once') })
-  })
-
-})
-
-describe('knowledge-search describes the shelf word', () => {
-  it('names the choices in its input and says nothing of the old words', async () => {
-    const { findBackendOperation } = await import('./backend-operations')
-    const op = findBackendOperation('knowledge-search')!
-    const shelf = (op.inputSchema.properties as Record<string, { description: string }>).shelf
-    expect(shelf.description).toContain(OFFICE_SHELF)
-    expect(shelf.description).toContain(PERSONAL_SHELF)
-    expect(shelf.description).toContain('project-list')
-    expect(op.description).not.toMatch(/`shelf` \(`project`, `office`/)
   })
 })

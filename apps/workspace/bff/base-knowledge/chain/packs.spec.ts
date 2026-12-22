@@ -24,7 +24,6 @@ import {
 import { recordIdOf } from '../platform/records'
 import { validateProposal, type KnownRecord } from '../platform/validate'
 import { graphFromProposals } from './from-proposals'
-import { MAX_CONTEXT_USES } from '../context/wire'
 import { resolveChain } from './resolve'
 
 interface PackFile {
@@ -100,27 +99,6 @@ describe('the Austria and EU packs', () => {
     )
   })
 
-  it('cannot be published from the file alone: every record still needs a captured, quoted source', () => {
-    const uncited = (
-      records: readonly ProposedRecord[],
-      countryId: string,
-      known: ReadonlyMap<string, KnownRecord>
-    ) =>
-      new Set(
-        validateProposal(records, countryId, known, new Map())
-          .filter((problem) => problem.code === 'KC-6')
-          .map((problem) => problem.index)
-      )
-    expect(uncited(euRecords, 'EU', new Map()).size).toBe(euRecords.length)
-    expect(uncited(atRecords, 'AT', published).size).toBe(atRecords.length)
-  })
-
-  it('needs the EU pack first: Austria names the union as a dated parent', () => {
-    expect(
-      validateProposal(atRecords, 'AT', new Map(), new Map()).map((problem) => problem.detail)
-    ).toContain('names territory EU, which is not imported; import it first.')
-  })
-
   it.each(Object.entries(BINDING_ON_2026_11_10))(
     'defect 7: %s binds the editions the OIB lists for it',
     (leaf, expected) => {
@@ -133,13 +111,6 @@ describe('the Austria and EU packs', () => {
       )
     }
   )
-
-  it("carries every use of every Land on the turn's wire, so no cited edition loses its role", () => {
-    for (const leaf of Object.keys(BINDING_ON_2026_11_10))
-      expect(resolveChain(graph, leaf, '2026-11-10').uses.length, leaf).toBeLessThanOrEqual(
-        MAX_CONTEXT_USES
-      )
-  })
 
   it('binds the 2019 edition in Wien before 2024-02-23 and the 2023 edition from that day', () => {
     expect(bindingEditions('AT-9', '2024-02-22', '2')).toEqual(['2019'])

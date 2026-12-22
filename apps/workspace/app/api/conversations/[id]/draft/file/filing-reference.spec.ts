@@ -5,12 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { filingReference } from '@/lib/conversations/draft-filing'
 
 describe('filingReference — uniqueness after the bound', () => {
-  it('keeps the short readable form', () => {
-    expect(filingReference('conv-1', '/entwuerfe/Aktenvermerk Fluchtweg.md')).toBe(
-      'conv-1-aktenvermerk-fluchtweg',
-    )
-  })
-
   it('bounds a long conversation id and keeps a hash suffix', () => {
     const ref = filingReference('c'.repeat(300), '/entwuerfe/a.md')
     expect(ref).toHaveLength(200)

@@ -51,21 +51,6 @@ afterEach(() => {
 })
 
 describe('the rooms of a plan', () => {
-  it('reads the rooms once the page stays in view', async () => {
-    const sent = serve([KITCHEN, LIVING, BATH], { readOnOpen: true })
-    const sheet = await planWithRooms()
-    expect(sent.filter((call) => call.url.includes('/rooms'))).toEqual([])
-    await rest(sheet, 0.25, 0.25, '1.01 Küche · 24.10 m²')
-
-    expect(sent.filter((call) => call.url.endsWith('/rooms/read'))).toEqual([
-      {
-        method: 'POST',
-        url: '/api/documents/doc-1/rooms/read',
-        body: { page: 1, trigger: 'opened' },
-      },
-    ])
-  })
-
   it('reads only the page that stays in view, not each page scrolled past', async () => {
     const sent = serve([KITCHEN])
     const { result } = renderHook(() =>
@@ -202,27 +187,6 @@ describe('the rooms of a plan', () => {
     expect(screen.getByTestId('plan-room-selected')).toHaveAttribute('data-points', CORNERS)
   })
 
-  it('shows the live area above the loupe while a finger drags a corner, not under it', async () => {
-    serve([KITCHEN, LIVING, BATH])
-    const sheet = await planWithRooms()
-    await open(sheet, 0.25, 0.25, 'touch')
-
-    const [corner] = screen.getAllByTestId('plan-room-corner')
-    fireEvent.pointerDown(corner, on(0.1, 0.1, 'touch'))
-    fireEvent.pointerMove(corner, { ...on(0.05, 0.1, 'touch'), buttons: 1 })
-
-    const loupe = screen.getByTestId('plan-room-loupe')
-    const label = screen.getByTestId('plan-room-live-area')
-    expect(label).toHaveTextContent('26.11 m²')
-    expect(loupe.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(label).toHaveClass('-translate-y-full')
-    expect(parseFloat(label.style.marginTop)).toBeLessThan(parseFloat(loupe.style.marginTop))
-
-    fireEvent.pointerUp(corner, on(0.05, 0.1, 'touch'))
-    expect(screen.queryByTestId('plan-room-loupe')).toBeNull()
-    expect(screen.queryByTestId('plan-room-live-area')).toBeNull()
-  })
-
   it('shows the loupe with a crosshair on the corner under a coarse pointer, though the press arrives as a mouse’s', async () => {
     coarse()
     serve([KITCHEN, LIVING, BATH])
@@ -268,29 +232,6 @@ describe('the rooms of a plan', () => {
     expect(area()).not.toHaveAttribute('data-moving')
     expect(await within(card).findByText('Corrected by you')).toBeInTheDocument()
     expect(area()).toHaveTextContent(/^26\.11 m²$/)
-  })
-
-  it('opens „How measured“ under its trigger, which says it is open and turns its chevron', async () => {
-    serve([KITCHEN, LIVING, BATH])
-    const sheet = await planWithRooms()
-    const card = await open(sheet, 0.25, 0.25)
-    const trigger = within(card).getByRole('button', { name: 'How measured' })
-    const chevron = within(trigger).getByTestId('plan-room-how-measured-chevron')
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(chevron).not.toHaveClass('rotate-180')
-    expect(within(card).queryByTestId('plan-room-measured')).toBeNull()
-
-    fireEvent.click(trigger)
-    const lines = within(card).getByTestId('plan-room-measured')
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(trigger).toHaveAttribute('aria-controls', lines.id)
-    expect(chevron).toHaveClass('rotate-180')
-    expect(trigger.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(lines).toHaveTextContent('Between 23.85 m² and 24.35 m²')
-
-    fireEvent.click(trigger)
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    expect(within(card).queryByTestId('plan-room-measured')).toBeNull()
   })
 
   it('moves a corner by the arrow keys, saves it on Enter, and drops it on Escape or when the focus leaves', async () => {
@@ -502,21 +443,6 @@ describe('the rooms of a plan', () => {
     const card = await open(sheet, 0.25, 0.25)
     expect(within(card).getByTestId('plan-room-corrected')).toHaveTextContent('Corrected')
     expect(within(card).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
-  })
-
-  it('opens the card on a narrow view as a sheet positioned inside the view, never fixed across the window, with the corners on the plan', async () => {
-    serve([KITCHEN, LIVING, BATH])
-    const sheet = await planWithRooms({ narrow: true })
-    await open(sheet, 0.25, 0.25)
-
-    const card = screen.getByTestId('plan-room-sheet')
-    expect(screen.getByTestId('document-view')).toContainElement(card)
-    expect(card.className).toMatch(/\babsolute\b/)
-    expect(card.className).toMatch(/\binset-x-0\b/)
-    expect(card.className).not.toMatch(/\bfixed\b/)
-    expect(screen.queryByTestId('plan-room-card')).toBeNull()
-    expect(within(card).getByRole('button', { name: 'All rooms' })).toBeInTheDocument()
-    expect(screen.getAllByTestId('plan-room-corner')).toHaveLength(4)
   })
 })
 

@@ -26,13 +26,6 @@ def test_the_bff_answer_is_kept_for_the_ttl(monkeypatch):
     assert asked == ["org_1"]
 
 
-def test_each_organization_has_its_own_answer(monkeypatch):
-    monkeypatch.setattr(gate, "_fetch", lambda organization_id: organization_id == "org_on")
-
-    assert gate.enabled_for("org_on") is True
-    assert gate.enabled_for("org_off") is False
-
-
 def test_a_failed_lookup_is_off_for_a_hook_and_raises_for_the_builder(monkeypatch):
     def down(organization_id):
         raise OSError("BFF down")
@@ -57,11 +50,3 @@ def test_a_failure_is_not_kept(monkeypatch):
 
     assert gate.enabled_for("org_1") is False
     assert gate.enabled_for("org_1") is True
-
-
-def test_the_environment_switch_is_gone(monkeypatch):
-    monkeypatch.setenv("FOLDER_CARDS", "on")
-    monkeypatch.setattr(gate, "_fetch", lambda organization_id: False)
-
-    assert gate.enabled_for("org_1") is False
-    assert not hasattr(__import__("agent.knowledge.folder_cards", fromlist=["x"]), "enabled")

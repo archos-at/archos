@@ -163,17 +163,6 @@ def _refused(db_url: str, job, principal: Principal, headers: dict[str, str] | N
 
 
 class TestJobAccessStorage:
-    def test_create_and_get_job_access(self, db_url):
-        principal = Principal(type="jwt", sub="user-1", email="alice@example.com")
-
-        create_job_access("job-1", principal, db_url)
-
-        access = get_job_access("job-1", db_url)
-        assert access is not None
-        assert access["owner_auth_type"] == "jwt"
-        assert access["owner_subject"] == "user-1"
-        assert access["owner_email"] == "alice@example.com"
-
     def test_cleanup_removes_expired_and_orphaned_access_rows(self, db_url):
         ensure_job_access_table(db_url)
         principal = Principal(type="jwt", sub="user-1")

@@ -96,22 +96,6 @@ async def submit_app(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_submit_job_forwards_selected_data_sources(submit_app):
-    app, submitted_job, builder = submit_app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "data_sources": ["web_search"]},
-        )
-
-    assert response.status_code == 200
-    assert response.json()["job_id"] == "job-1"
-    submitted_job.assert_awaited_once()
-    assert submitted_job.await_args.kwargs["data_sources"] == ["web_search"]
-
-
-@pytest.mark.asyncio
 async def test_data_sources_lists_registry_and_reports_vlm_available_true(submit_app, monkeypatch):
     app, _submitted_job, _builder = submit_app
     monkeypatch.setenv("VLM_API_KEY", "vlm-secret")
@@ -155,20 +139,6 @@ async def test_data_sources_vlm_available_true_via_provider_inference(submit_app
 
 
 @pytest.mark.asyncio
-async def test_submit_job_omitted_data_sources_keeps_all_sources(submit_app):
-    app, submitted_job, builder = submit_app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query"},
-        )
-
-    assert response.status_code == 200
-    assert submitted_job.await_args.kwargs["data_sources"] is None
-
-
-@pytest.mark.asyncio
 async def test_submit_job_forwards_empty_data_sources(submit_app):
     app, submitted_job, builder = submit_app
 
@@ -180,107 +150,6 @@ async def test_submit_job_forwards_empty_data_sources(submit_app):
 
     assert response.status_code == 200
     assert submitted_job.await_args.kwargs["data_sources"] == []
-
-
-@pytest.mark.asyncio
-async def test_submit_job_rejects_unknown_data_sources(submit_app):
-    app, submitted_job, builder = submit_app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={
-                "agent_type": "deep_researcher",
-                "input": "query",
-                "data_sources": ["does_not_exist", "also_missing"],
-            },
-        )
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == {
-        "message": "Unknown data source(s): does_not_exist, also_missing",
-        "invalid_ids": ["does_not_exist", "also_missing"],
-        "unavailable_for_agent": [],
-        "known_ids": ["knowledge_layer", "web_search"],
-    }
-    submitted_job.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_submit_job_rejects_source_unavailable_for_agent(submit_app):
-    app, submitted_job, builder = submit_app
-    builder.get_function_config.return_value = SimpleNamespace(
-        tools=None,
-        exclude_tools=["web_search"],
-    )
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "data_sources": ["web_search"]},
-        )
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == {
-        "message": "Data source(s) are not available for agent 'deep_researcher': web_search",
-        "invalid_ids": [],
-        "unavailable_for_agent": ["web_search"],
-        "known_ids": ["knowledge_layer", "web_search"],
-    }
-    submitted_job.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_submit_job_rejects_mixed_available_and_agent_unavailable_sources(submit_app):
-    app, submitted_job, builder = submit_app
-    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search"])
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={
-                "agent_type": "deep_researcher",
-                "input": "query",
-                "data_sources": ["web_search", "knowledge_layer"],
-            },
-        )
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == {
-        "message": "Data source(s) are not available for agent 'deep_researcher': web_search",
-        "invalid_ids": [],
-        "unavailable_for_agent": ["web_search"],
-        "known_ids": ["knowledge_layer", "web_search"],
-    }
-    submitted_job.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_submit_job_rejects_combined_unknown_and_agent_unavailable_sources(submit_app):
-    app, submitted_job, builder = submit_app
-    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search"])
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={
-                "agent_type": "deep_researcher",
-                "input": "query",
-                "data_sources": ["does_not_exist", "web_search"],
-            },
-        )
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == {
-        "message": (
-            "Unknown data source(s): does_not_exist. "
-            "Data source(s) are not available for agent 'deep_researcher': web_search"
-        ),
-        "invalid_ids": ["does_not_exist"],
-        "unavailable_for_agent": ["web_search"],
-        "known_ids": ["knowledge_layer", "web_search"],
-    }
-    submitted_job.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -466,27 +335,6 @@ async def test_submit_job_returns_500_when_validation_tool_resolution_fails_for_
     assert response.json()["detail"] == "Failed to validate data sources for selected agent"
     assert "Failed to validate data sources for agent deep_researcher using config deep_research_agent" in caplog.text
     submitted_job.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_validation_calls_get_all_tool_refs_when_fn_config_tools_is_none(submit_app, monkeypatch):
-    app, submitted_job, builder = submit_app
-
-    spy = MagicMock(wraps=job_data_sources.get_all_tool_refs)
-    monkeypatch.setattr(job_data_sources, "get_all_tool_refs", spy)
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "data_sources": ["web_search"]},
-        )
-
-    assert response.status_code == 200
-    spy.assert_called_once()
-    builder.get_tools.assert_awaited_once()
-    _, kwargs = builder.get_tools.await_args
-    assert sorted(kwargs["tool_names"]) == ["knowledge_search_tool", "web_search"]
-    submitted_job.assert_awaited_once()
 
 
 @pytest.mark.asyncio

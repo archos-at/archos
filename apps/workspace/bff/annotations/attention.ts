@@ -242,7 +242,19 @@ export async function onDueChanged(
   input: MarkAct & { assigneeUserId: string | null; dueOn: string | null; open: boolean }
 ): Promise<void> {
   const assignee = input.assigneeUserId
-  if (!assignee || assignee === input.actorUserId || !input.open) return
+  if (!assignee || !input.open) return
+  if (assignee === input.actorUserId) {
+    await bestEffortInbox(`own date of mark ${input.annotationId}`, input.organizationId, () =>
+      rewriteInboxPayloadsAnchoredOn({
+        organizationId: input.organizationId,
+        types: ['annotation.assigned_to_you'],
+        anchorId: input.annotationId,
+        recipientUserId: assignee,
+        facts: { dueOn: input.dueOn, reminder: null, variant: 'person' },
+      })
+    )
+    return
+  }
   const variant = `${input.dueOn ? 'due' : 'due_cleared'}${input.byAgent ? '_piloti' : ''}`
   await bestEffortInbox(`annotation.assigned_to_you (date) for mark ${input.annotationId}`, input.organizationId, () =>
     emitAboutMark('annotation.assigned_to_you', input, [assignee], {

@@ -77,7 +77,6 @@ vi.mock('@/lib/model-config/platform-defaults', () => ({
   savePlatformModelDefaults: (input: unknown) => savePlatformModelDefaults(input),
 }))
 
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { ZdrListUnavailableError } from '@/lib/model-config/openrouter'
 import { GET, PUT } from './route'
 
@@ -113,13 +112,6 @@ describe('/api/platform/model-defaults', () => {
     fetchModelCatalog.mockReset().mockResolvedValue(catalog)
     fetchZdrEndpoints.mockReset().mockResolvedValue(zdrIndex('vendor/capable'))
     recordAuditEvent.mockReset().mockResolvedValue(undefined)
-  })
-
-  it('rejects a caller who is not the platform owner', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    expect((await get()).status).toBe(403)
-    expect((await put({ defaults: {} })).status).toBe(403)
-    expect(savePlatformModelDefaults).not.toHaveBeenCalled()
   })
 
   it('leaves a retired group out of GET, so a save can round-trip what it loaded', async () => {

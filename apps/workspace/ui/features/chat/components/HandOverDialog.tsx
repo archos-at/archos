@@ -42,6 +42,7 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
   const router = useRouter()
   const bodyId = useId()
   const { projectId, conversationId, messageId } = from
+  const [opener] = useState(() => document.activeElement)
   const [body, setBody] = useState(() => from.text.slice(0, MAX_ISSUE_BODY))
   const [assignee, setAssignee] = useState<{ userId: string; name: string } | null>(null)
   const [dueOn, setDueOn] = useState<string | null>(null)
@@ -75,7 +76,15 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="sm:max-w-lg" data-testid="hand-over-dialog">
+      <DialogContent
+        className="sm:max-w-lg"
+        data-testid="hand-over-dialog"
+        onCloseAutoFocus={(event) => {
+          if (!(opener instanceof HTMLElement) || !opener.isConnected) return
+          event.preventDefault()
+          opener.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('handOver.title')}</DialogTitle>
           <DialogDescription>{t('handOver.description')}</DialogDescription>

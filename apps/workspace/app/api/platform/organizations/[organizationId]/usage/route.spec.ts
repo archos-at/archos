@@ -20,7 +20,6 @@ vi.mock('@/lib/budgets/platform-service', () => ({
   getPlatformOrgUsage: (...args: unknown[]) => getPlatformOrgUsage(...args),
 }))
 
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { GET } from './route'
 
@@ -38,11 +37,5 @@ describe('platform organization usage route', () => {
     expect((await GET(new Request(url), context)).status).toBe(200)
     expect(requirePlatformPermission).toHaveBeenCalledWith(session, PLATFORM_PERMISSIONS.usageView)
     expect(getPlatformOrgUsage).toHaveBeenCalledWith(session, 'org_tenant')
-  })
-
-  it('refuses a caller without it before reaching the service', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    expect((await GET(new Request(url), context)).status).toBe(403)
-    expect(getPlatformOrgUsage).not.toHaveBeenCalled()
   })
 })

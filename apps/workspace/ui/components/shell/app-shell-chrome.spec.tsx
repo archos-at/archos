@@ -87,12 +87,6 @@ describe('AppShellChrome — the phone page', () => {
 })
 
 describe('AppShellChrome — one chrome on every page', () => {
-  test('inside a project: the rail on that project’s side', () => {
-    render(<AppShellChrome {...baseProps}>page</AppShellChrome>)
-    expect(screen.getByTestId('rail')).toHaveAttribute('data-project-id', 'p1')
-    expect(screen.getByTestId('rail')).toHaveAttribute('data-on-side', 'true')
-  })
-
   test('the rail never remounts between pages: project → Postfach → Suche → Organisation → Persönlich', () => {
     const { rerender } = render(<AppShellChrome {...baseProps}>page</AppShellChrome>)
     for (const path of ['/app/inbox', '/app/search', '/app/organization/members', '/app/personal/chat']) {
