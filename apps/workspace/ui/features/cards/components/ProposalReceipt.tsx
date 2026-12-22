@@ -88,6 +88,19 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
 
   const pressed = busy !== null
   const applyWaits = pressed || acceptBlocked !== undefined
+  const dismissButton = (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      onClick={() => void decide('dismiss')}
+      aria-disabled={pressed || undefined}
+      aria-busy={busy?.action === 'dismiss' || undefined}
+      className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
+    >
+      {t('cards.proposalReceipt.reject')}
+    </Button>
+  )
   return (
     <ProposalShell tone="pending">
       {eyebrow}
@@ -104,7 +117,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       )}
       {proposal && !proposal.canDecide && (
         <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
-          {t('cards.proposalReceipt.readOnly')}
+          {t(proposal.canOnlyDismiss ? 'cards.proposalReceipt.targetGone' : 'cards.proposalReceipt.readOnly')}
         </p>
       )}
 
@@ -183,19 +196,10 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
               />
             </Button>
           )}
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void decide('dismiss')}
-            aria-disabled={pressed || undefined}
-            aria-busy={busy?.action === 'dismiss' || undefined}
-            className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
-          >
-            {t('cards.proposalReceipt.reject')}
-          </Button>
+          {dismissButton}
         </div>
       )}
+      {proposal?.canOnlyDismiss && <div className={DECISION_ROW}>{dismissButton}</div>}
       {proposal?.canDecide && footnote && (
         <p className="card-caption text-muted-foreground sm:text-right" data-testid="proposal-footnote">
           {footnote}

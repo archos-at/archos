@@ -14,12 +14,12 @@ from uuid import uuid4
 from langgraph.config import get_stream_writer
 from langgraph.errors import GraphBubbleUp
 
-from agent.common.wire_v2 import Channel
+from agent.common.wire_steps import Channel
+from agent.common.wire_steps import Scalar
+from agent.common.wire_steps import Scope
+from agent.common.wire_steps import StatusStep
+from agent.common.wire_steps import Step
 from agent.common.wire_v2 import EventBody
-from agent.common.wire_v2 import Scalar
-from agent.common.wire_v2 import Scope
-from agent.common.wire_v2 import StatusStep
-from agent.common.wire_v2 import Step
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
 from agent.common.wire_v2 import SubagentErrorBody

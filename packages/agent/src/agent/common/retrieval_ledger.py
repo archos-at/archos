@@ -126,7 +126,9 @@ def build_retrieval_ledger(
     for announced in rounds:
         hits = hits_by_round.get(announced.get("index"), [])
         docs = _docs_for_round(hits)
+        if not docs and not announced.get("corpora"):
+            continue
         entries.append(_round_entry(announced, docs, seen_loci, opened_docs))
         opened_docs.update(_opened_documents(announced, hits))
         seen_loci.update(_locus_key(doc) for doc in docs)
-    return entries
+    return entries or None

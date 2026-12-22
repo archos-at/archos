@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState, type FC } from 'react'
+import { Fragment, useId, useMemo, useState, type FC } from 'react'
 import {
   BookOpen,
   Boxes,
@@ -294,7 +294,7 @@ export const WorkRowView: FC<{
           <div
             aria-hidden
             data-testid="work-row-look-skeleton"
-            className="bg-muted max-w-full rounded-control"
+            className="border-border max-w-full animate-pulse rounded-control border motion-reduce:animate-none"
             style={{ width: STRIP_WIDTH, height: STRIP_MAX_HEIGHT }}
           />
         </div>
@@ -409,14 +409,17 @@ export const RoundCalls: FC<{
         </span>
         <span className="min-w-0">
           {t('thinking.work.gist', { count: gist.calls })}
-          {gist.misses > 0 && (
-            <>
-              {'\u00A0· '}
-              <span className="text-foreground">
-                {t('thinking.work.gistMisses', { count: gist.misses })}
-              </span>
-            </>
-          )}
+          {[
+            gist.misses > 0 && t('thinking.work.gistMisses', { count: gist.misses }),
+            gist.failed > 0 && t('thinking.work.gistFailed', { count: gist.failed }),
+          ]
+            .filter((clause) => clause !== false)
+            .map((clause) => (
+              <Fragment key={clause}>
+                {'\u00A0· '}
+                <span className="text-foreground">{clause}</span>
+              </Fragment>
+            ))}
         </span>
         <ChevronDown
           aria-hidden

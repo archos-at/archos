@@ -159,7 +159,7 @@ function stripTypes(source) {
 
 function statusOf(result) {
   if (result.status === "completed" && result.exitCode === 0) return "ok";
-  if (/timed out|exceeded (its )?CPU|CPU time limit/i.test(String(result.stderr))) return "timeout";
+  if (/execution timed out|exceeded (its )?CPU|CPU time limit/i.test(String(result.stderr))) return "timeout";
   return "error";
 }
 
@@ -200,7 +200,9 @@ async function runIn(ws, run) {
     sent.set(file.path, await sha256(bytes));
   }
   const outcome = await execute(ws, run);
-  const collected = await collectChanged(ws, sent);
+  const collected = await collectChanged(ws, sent).catch((error) => ({
+    error: `The files under ${WORKSPACE_ROOT}/ could not be read after the run: ${error instanceof Error ? error.message : String(error)}`,
+  }));
   if (collected.error) {
     return { ...outcome, status: "error", stderr: explainedStderr(`${outcome.stderr}${outcome.stderr ? "\n" : ""}${collected.error}`), files: [] };
   }

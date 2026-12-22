@@ -315,7 +315,7 @@ export const inboundMail: typeof en.inboundMail = {
       whyNone: 'Die Datei wird mit der E-Mail verworfen.',
       draftGoesStale: 'Der offene Entwurf (Fassung {draft}) beruht danach auf einer älteren Fassung; ihn abzulegen oder freizugeben braucht dann eine Bestätigung.',
     },
-    preview: '{name} ansehen',
+    preview: 'Vorschau von {name}',
     previewShort: 'Vorschau',
     checkAll: 'Alle auswählen',
     uncheckAll: 'Alle abwählen',
