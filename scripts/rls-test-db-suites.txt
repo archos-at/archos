@@ -46,6 +46,7 @@ run          bff/conversations/private-project-chat-rls.integration.spec.ts
 run          bff/feedback/restricted-feedback.integration.spec.ts
 run          bff/tasks/subject-access.integration.spec.ts
 run          bff/tasks/active-runs.integration.spec.ts
+run          bff/tasks/run-chat.integration.spec.ts
 run          bff/conversations/cross-project-use.integration.spec.ts
 run          bff/conversation-context/record.integration.spec.ts
 run          bff/cross-project/decisions-repository.integration.spec.ts
