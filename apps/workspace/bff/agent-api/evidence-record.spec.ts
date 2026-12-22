@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { LEGACY_AGENT_KIND } from '@/lib/legacy-agent-kind'
-import { fromOperationResult, RECORDS_META_KEY } from './discovery-results'
+import { fromOperationResult } from './discovery-results'
+import { RECORDS_META_KEY } from './records-meta'
 import { MAX_EVIDENCE_CHARS, evidenceOf } from './evidence-record'
 import type { AgentOperation } from './operation'
 

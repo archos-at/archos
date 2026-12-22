@@ -13,7 +13,7 @@ export interface Shape {
 const CURSOR_KEYS: ReadonlySet<string> = new Set(['nextCursor', 'cursor', 'hasMore', 'nextOffset'])
 const TOTAL_KEYS = ['total', 'totalCount'] as const
 const NAME_KEYS = ['name', 'title', 'displayName', 'filename', 'fileName', 'subject'] as const
-const UNSAID: ReadonlySet<string> = new Set(['organizationId', 'storageKey', 'objectKey', 'embedding'])
+const UNSAID: ReadonlySet<string> = new Set(['organizationId', 'storageKey', 'objectKey', 'embedding', 'drawnCards', 'regions'])
 const NAMELESS_LISTS: ReadonlySet<string> = new Set(['result', 'results', 'items', 'data', 'rows', 'hits', 'entries', 'list'])
 const INLINE_RECORD_CHARS = 160
 const SMALL_BESIDE_CHARS = 600
