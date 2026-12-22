@@ -10,6 +10,7 @@ import type { CompareRegion } from '@/lib/documents/revision-compare-types'
 import { AskAbout } from '../host/ask-about'
 import { callTool, tellAssistant } from '../host/call-tool'
 import type { HostApp } from '../host/host-app'
+import { usePresses } from '../host/presses'
 import { PLAN_COMPARE_TOOLS } from './tool-names'
 
 interface ChangeActionsProps {
@@ -24,6 +25,7 @@ interface ChangeActionsProps {
 /** What the person does about a change: ask what it affects, or keep it as an open point on the newer sheet. */
 export function ChangeActions({ app, change, number, documentId, page, name }: ChangeActionsProps) {
   const t = useTranslations(mcpAppsCopy)
+  const presses = usePresses()
   const [body, setBody] = useState<string | null>(null)
   const [step, setStep] = useState<'open' | 'saving' | 'kept' | 'failed'>('open')
 
@@ -65,10 +67,12 @@ export function ChangeActions({ app, change, number, documentId, page, name }: C
   return (
     <div className="flex flex-wrap gap-2 p-2">
       <AskAbout app={app} question={t('planCompare.askAbout', { number, name, page, label: change.label })} />
-      <Button variant="secondary" size="sm" data-testid="plan-compare-point" disabled={step === 'kept'} onClick={() => setBody(change.label)}>
-        {step === 'kept' ? <Check aria-hidden /> : <MapPin aria-hidden />}
-        {t(step === 'kept' ? 'planCompare.kept' : 'planCompare.keep')}
-      </Button>
+      {presses && (
+        <Button variant="secondary" size="sm" data-testid="plan-compare-point" disabled={step === 'kept'} onClick={() => setBody(change.label)}>
+          {step === 'kept' ? <Check aria-hidden /> : <MapPin aria-hidden />}
+          {t(step === 'kept' ? 'planCompare.kept' : 'planCompare.keep')}
+        </Button>
+      )}
     </div>
   )
 }

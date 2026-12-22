@@ -41,10 +41,12 @@ import { getProposal } from '@/lib/proposals/service'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { proposalResponseSchema } from '@/lib/proposals/types'
 import { APP_TOOLS, APP_VIEWS, FILE_DROP_URI, operationInputOf, PROPOSAL_CARD_URI, type AppTool, type AppView } from './catalog/app-views'
+import { findOperation } from './catalog'
 import { callOperation } from './dispatch'
 import { isAppToolFor } from './exposure'
 import { createAgentDoorHandler } from './mcp-server'
 import { VIEW_UI_META, declaresMcpApps, runAppTool, uiMetaOf } from './mcp-apps'
+import { type AgentOperation, annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
 import { readGateFor } from './read-gate'
 import { recordOperationCalled } from './telemetry'
@@ -366,14 +368,37 @@ describe('a client that does not render MCP Apps', () => {
     expect(declaresMcpApps({ extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html'] } } })).toBe(false)
   })
 
-  it('is offered neither the view, its link nor its buttons on the 2026-07-28 era', async () => {
-    const listed = ((await rpc(outside, 'tools/list', {}, {})).result?.tools ?? []) as Listed[]
-    const names = listed.map((tool) => tool.name)
-    for (const tool of APP_TOOLS) expect(names).not.toContain(tool.name)
-    for (const tool of listed) expect(getToolUiResourceUri(tool), tool.name).toBeUndefined()
-    expect(names).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation'])
+  const changes = (tool: AppTool) => !annotationsOf(findOperation(tool.operation) as AgentOperation).readOnlyHint
+  const listedUndeclared = async () => ((await rpc(outside, 'tools/list', {}, {})).result?.tools ?? []) as Listed[]
+
+  it('is still offered the views to look at on the 2026-07-28 era, since a host may draw them and not say so', async () => {
+    const linked = new Map((await listedUndeclared()).map((tool) => [tool.name, getToolUiResourceUri(tool)]))
+    for (const view of APP_VIEWS as readonly AppView[]) {
+      for (const name of view.drawsResultOf) expect(linked.get(name), name).toBe(view.needsPresses ? undefined : view.uri)
+    }
     const resources = ((await rpc(outside, 'resources/list', {}, {})).result?.resources ?? []) as { uri: string }[]
-    expect(resources.map((resource) => resource.uri)).not.toContain(PROPOSAL_CARD_URI)
+    for (const view of APP_VIEWS as readonly AppView[]) expect(resources.some(({ uri }) => uri === view.uri), view.name).toBe(!view.needsPresses)
+  })
+
+  it('is offered no button that changes something, which its model could press itself', async () => {
+    const names = (await listedUndeclared()).map((tool) => tool.name)
+    expect(APP_TOOLS.filter(changes).length).toBeGreaterThan(0)
+    for (const tool of APP_TOOLS) if (changes(tool)) expect(names).not.toContain(tool.name)
+    expect(names).toContain('plan-measure-page')
+  })
+
+  it.each(APP_TOOLS.filter(changes).map((tool) => tool.name))('runs no route for %s, called all the same', async (name) => {
+    vi.mocked(callOperation).mockClear()
+    await callTool(outside, name, { id: PROPOSAL_ID }, {})
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('tells the view that it can only be looked at', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
+    const ask = { params: { id: PROPOSAL_ID } }
+    const metaOf = async (capabilities?: Record<string, unknown>) => ((await callTool(outside, 'agent-ask-get', ask, capabilities)) as { _meta?: object })._meta ?? {}
+    expect(await metaOf({})).toMatchObject({ 'workspace/presses': false })
+    expect(await metaOf()).not.toHaveProperty(['workspace/presses'])
   })
 
   it('cannot run a button there: the tool does not exist for it, and no route runs', async () => {
@@ -526,12 +551,12 @@ describe('who may press', () => {
 })
 
 describe('the extension', () => {
-  it('is declared to an outside agent on the 2026-07-28 era, never to the in-product agent', async () => {
+  it('is declared to every outside agent on the 2026-07-28 era, never to the in-product agent', async () => {
     const extensions = async (who: AgentPrincipal) =>
       ((await rpc(who, 'server/discover')).result as { capabilities: { extensions?: Record<string, unknown> } }).capabilities.extensions ?? {}
     expect(await extensions(outside)).toHaveProperty(['io.modelcontextprotocol/ui'])
     expect(await extensions(inProduct)).not.toHaveProperty(['io.modelcontextprotocol/ui'])
     const undeclared = (await rpc(outside, 'server/discover', {}, {})).result as { capabilities: { extensions?: object } }
-    expect(undeclared.capabilities.extensions ?? {}).not.toHaveProperty(['io.modelcontextprotocol/ui'])
+    expect(undeclared.capabilities.extensions ?? {}).toHaveProperty(['io.modelcontextprotocol/ui'])
   })
 })

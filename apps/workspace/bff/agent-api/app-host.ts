@@ -11,13 +11,19 @@ export function declaresMcpApps(capabilities: unknown): boolean {
   return Array.isArray(mimeTypes) && mimeTypes.includes(RESOURCE_MIME_TYPE)
 }
 
-export function appHostOf(era: 'modern' | 'legacy', clientCapabilities: unknown): McpCallContext['appHost'] {
+type AppHost = NonNullable<McpCallContext['appHost']>
+
+export function appHostOf(era: 'modern' | 'legacy', clientCapabilities: unknown): AppHost {
   if (era === 'legacy') return 'unknown'
-  return declaresMcpApps(clientCapabilities) ? 'declared' : undefined
+  return declaresMcpApps(clientCapabilities) ? 'declared' : 'undeclared'
 }
 
 export function offersAppViews(ctx: Pick<McpCallContext, 'principal' | 'appHost'>): boolean {
   return ctx.appHost !== undefined && doorOfPrincipal(ctx.principal) === 'office' && ctx.principal.credential === 'person'
+}
+
+export function offersPresses(ctx: Pick<McpCallContext, 'principal' | 'appHost'>): boolean {
+  return offersAppViews(ctx) && ctx.appHost !== 'undeclared'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
