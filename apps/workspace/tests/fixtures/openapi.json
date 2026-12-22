@@ -6401,7 +6401,7 @@
       "post": {
         "operationId": "document-copy-run-undo",
         "summary": "Undo a copy run",
-        "description": "Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.",
+        "description": "Deletes every copy the run made for good, not into the bin, also one changed since; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.",
         "tags": [
           "documents"
         ],
@@ -6446,7 +6446,7 @@
         "x-mcp-annotations": {
           "title": "Undo a copy run",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
@@ -12526,7 +12526,7 @@
       "get": {
         "operationId": "project-folder-list",
         "summary": "List a project’s folders",
-        "description": "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed folder-change and `folderId` of document-list.",
+        "description": "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` (project folders only) adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed folder-change and `folderId` of document-list.",
         "tags": [
           "folders"
         ],
@@ -12547,10 +12547,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.",
+              "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.",
               "const": "true"
             },
-            "description": "Adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder."
+            "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder."
           },
           {
             "name": "limit",

@@ -1364,9 +1364,9 @@
    "summary": "Answer the name conflicts of a file run, apply or cancel a root sort, or undo a move, copy, delete or root sort",
    "description": "A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This acts on one that file-run-start began, by `runId`; `act` names the act and the run’s kind together. `resolve-move` and `resolve-copy` answer the run’s name `conflicts`, per document `replace` (it becomes the new version of the document holding the name), `keep_both` (under the free name the conflict suggests) or `skip`. `apply-root-sort` moves the files whose proposed folders the person keeps, only from a `ready` run; `cancel-root-sort` stops a sort before anything moved. `undo-move` moves everything back, `undo-copy` deletes the copies, `undo-bin` brings the deleted documents back, `undo-root-sort` sends the sorted files back to the root; a document that replaced another as its new version stays. Each act answers at once with the run at work again: follow it with file-run-get. A bin-entries run (restore or empty a bin) has no undo.",
    "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"file-run-change\",\"domain\":\"documents\",\"summary\":\"Answer the name conflicts of a file run, apply or cancel a root sort, or undo a move, copy, delete or root sort\",\"description\":\"A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This acts on one that file-run-start began, by `runId`; `act` names the act and the run’s kind together. `resolve-move` and `resolve-copy` answer the run’s name `conflicts`, per document `replace` (it becomes the new version of the document holding the name), `keep_both` (under the free name the conflict suggests) or `skip`. `apply-root-sort` moves the files whose proposed folders the person keeps, only from a `ready` run; `cancel-root-sort` stops a sort before anything moved. `undo-move` moves everything back, `undo-copy` deletes the copies, `undo-bin` brings the deleted documents back, `undo-root-sort` sends the sorted files back to the root; a document that replaced another as its new version stays. Each act answers at once with the run at work again: follow it with file-run-get. A bin-entries run (restore or empty a bin) has no undo.\",\"annotations\":{\"title\":\"Answer the name conflicts of a file run, apply or cancel a root sort, or undo a move, copy, delete or root sort\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"resolve-move\":\"Answer the name conflicts of a multi-item move\",\"undo-move\":\"Undo a multi-item move\",\"resolve-copy\":\"Answer the name conflicts of a copy run\",\"undo-copy\":\"Undo a copy run\",\"undo-bin\":\"Undo a multi-document delete\",\"apply-root-sort\":\"Apply the placements kept from a ready root-sort run\",\"cancel-root-sort\":\"Stop a root-sort run before anything moved\",\"undo-root-sort\":\"Send what a root-sort run moved back to the root\"},\"next\":\"describe-operation with { name: \\\"file-run-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"resolve-move\",\"undo-move\",\"resolve-copy\",\"undo-copy\",\"undo-bin\",\"apply-root-sort\",\"cancel-root-sort\",\"undo-root-sort\"],\"description\":\"resolve-move: Answer the name conflicts of a multi-item move; undo-move: Undo a multi-item move; resolve-copy: Answer the name conflicts of a copy run; undo-copy: Undo a copy run; undo-bin: Undo a multi-document delete; apply-root-sort: Apply the placements kept from a ready root-sort run; cancel-root-sort: Stop a root-sort run before anything moved; undo-root-sort: Send what a root-sort run moved back to the root.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
-   "describeText": "file-run-change: {summary}. It writes. Area: documents.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"file-run-change\", variant: <act> } shows one act's input.",
+   "destructive": true,
+   "describe": "{\"name\":\"file-run-change\",\"domain\":\"documents\",\"summary\":\"Answer the name conflicts of a file run, apply or cancel a root sort, or undo a move, copy, delete or root sort\",\"description\":\"A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This acts on one that file-run-start began, by `runId`; `act` names the act and the run’s kind together. `resolve-move` and `resolve-copy` answer the run’s name `conflicts`, per document `replace` (it becomes the new version of the document holding the name), `keep_both` (under the free name the conflict suggests) or `skip`. `apply-root-sort` moves the files whose proposed folders the person keeps, only from a `ready` run; `cancel-root-sort` stops a sort before anything moved. `undo-move` moves everything back, `undo-copy` deletes the copies, `undo-bin` brings the deleted documents back, `undo-root-sort` sends the sorted files back to the root; a document that replaced another as its new version stays. Each act answers at once with the run at work again: follow it with file-run-get. A bin-entries run (restore or empty a bin) has no undo.\",\"annotations\":{\"title\":\"Answer the name conflicts of a file run, apply or cancel a root sort, or undo a move, copy, delete or root sort\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"destructiveWhen\":\"act: undo-copy\",\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"resolve-move\":\"Answer the name conflicts of a multi-item move\",\"undo-move\":\"Undo a multi-item move\",\"resolve-copy\":\"Answer the name conflicts of a copy run\",\"undo-copy\":\"Undo a copy run (destructive)\",\"undo-bin\":\"Undo a multi-document delete\",\"apply-root-sort\":\"Apply the placements kept from a ready root-sort run\",\"cancel-root-sort\":\"Stop a root-sort run before anything moved\",\"undo-root-sort\":\"Send what a root-sort run moved back to the root\"},\"next\":\"describe-operation with { name: \\\"file-run-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"resolve-move\",\"undo-move\",\"resolve-copy\",\"undo-copy\",\"undo-bin\",\"apply-root-sort\",\"cancel-root-sort\",\"undo-root-sort\"],\"description\":\"resolve-move: Answer the name conflicts of a multi-item move; undo-move: Undo a multi-item move; resolve-copy: Answer the name conflicts of a copy run; undo-copy (destructive): Undo a copy run; undo-bin: Undo a multi-document delete; apply-root-sort: Apply the placements kept from a ready root-sort run; cancel-root-sort: Stop a root-sort run before anything moved; undo-root-sort: Send what a root-sort run moved back to the root.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
+   "describeText": "file-run-change: {summary}. It writes, destroys with act: undo-copy. Area: documents.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"file-run-change\", variant: <act> } shows one act's input.",
    "discriminator": "act",
    "defaultValue": null,
    "variants": {
@@ -1415,12 +1415,12 @@
       "documents"
      ],
      "readOnly": false,
-     "destructive": false,
+     "destructive": true,
      "routes": {
       "any": "document-copy-run-undo"
      },
-     "describe": "{\"name\":\"file-run-change\",\"variant\":\"undo-copy\",\"domain\":\"documents\",\"summary\":\"Undo a copy run\",\"description\":\"Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.\",\"annotations\":{\"title\":\"Undo a copy run\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"undo-copy\",\"description\":\"Undo a copy run\"},\"runId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The run’s `id`, as file-run-start `kind: copy` answered it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"runId\"],\"additionalProperties\":false}}",
-     "describeText": "file-run-change, variant undo-copy: {summary}. It writes. Area: documents.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
+     "describe": "{\"name\":\"file-run-change\",\"variant\":\"undo-copy\",\"domain\":\"documents\",\"summary\":\"Undo a copy run\",\"description\":\"Deletes every copy the run made for good, not into the bin, also one changed since; a copy that replaced another document as its new version stays. Answers at once with the run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.\",\"annotations\":{\"title\":\"Undo a copy run\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"undo-copy\",\"description\":\"Undo a copy run\"},\"runId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The run’s `id`, as file-run-start `kind: copy` answered it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"runId\"],\"additionalProperties\":false}}",
+     "describeText": "file-run-change, variant undo-copy: {summary}. It destroys. Area: documents.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
     },
     "undo-bin": {
      "summary": "Undo a multi-document delete",
@@ -1780,16 +1780,16 @@
    "name": "folder-list",
    "domain": "folders",
    "summary": "List the folders of a project, the office shelf or the caller’s own shelf, or its bin",
-   "description": "The folder tree of one shelf in one call. `shelf` names whose folders: a project id (from project-list), `office_shelf` for the office shelf, or `personal` for the caller’s own shelf, which only its owner reaches. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-update `act: restore`.",
+   "description": "The folder structure of a project or shelf in one call. `shelf` names whose folders: a project id (from project-list), `office_shelf` for the office shelf, or `personal` for the caller’s own shelf, which only its owner reaches. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-update `act: restore`.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"folder-list\",\"domain\":\"folders\",\"summary\":\"List the folders of a project, the office shelf or the caller’s own shelf, or its bin\",\"description\":\"The folder tree of one shelf in one call. `shelf` names whose folders: a project id (from project-list), `office_shelf` for the office shelf, or `personal` for the caller’s own shelf, which only its owner reaches. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-update `act: restore`.\",\"annotations\":{\"title\":\"List the folders of a project, the office shelf or the caller’s own shelf, or its bin\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"folders\":\"The shelf’s folder tree, with ids, paths and access\",\"bin\":\"The shelf’s bin: deleted folders and documents, newest first\"},\"next\":\"describe-operation with { name: \\\"folder-list\\\", variant: <view> } shows one view's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the view and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"folders\",\"bin\"],\"description\":\"folders: The shelf’s folder tree, with ids, paths and access; bin: The shelf’s bin: deleted folders and documents, newest first. Default folders.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: \\\"office_shelf\\\" for the office shelf, \\\"personal\\\" for the caller’s own shelf, or a project id from project-list.\"}},\"required\":[\"shelf\"]}}",
+   "describe": "{\"name\":\"folder-list\",\"domain\":\"folders\",\"summary\":\"List the folders of a project, the office shelf or the caller’s own shelf, or its bin\",\"description\":\"The folder structure of a project or shelf in one call. `shelf` names whose folders: a project id (from project-list), `office_shelf` for the office shelf, or `personal` for the caller’s own shelf, which only its owner reaches. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-update `act: restore`.\",\"annotations\":{\"title\":\"List the folders of a project, the office shelf or the caller’s own shelf, or its bin\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"folders\":\"The folder structure of a project or shelf, with ids, paths and access\",\"bin\":\"The shelf’s bin: deleted folders and documents, newest first\"},\"next\":\"describe-operation with { name: \\\"folder-list\\\", variant: <view> } shows one view's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the view and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"folders\",\"bin\"],\"description\":\"folders: The folder structure of a project or shelf, with ids, paths and access; bin: The shelf’s bin: deleted folders and documents, newest first. Default folders.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: \\\"office_shelf\\\" for the office shelf, \\\"personal\\\" for the caller’s own shelf, or a project id from project-list.\"}},\"required\":[\"shelf\"]}}",
    "describeText": "folder-list: {summary}. It reads. Area: folders.\n\n{description}\n\nValues of view:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"folder-list\", variant: <view> } shows one view's input.",
    "discriminator": "view",
    "defaultValue": "folders",
    "variants": {
     "folders": {
-     "summary": "The shelf’s folder tree, with ids, paths and access",
+     "summary": "The folder structure of a project or shelf, with ids, paths and access",
      "domains": [
       "folders"
      ],
@@ -1800,7 +1800,7 @@
       "office": "office-shelf-folder-list",
       "personal": "personal-shelf-folder-list"
      },
-     "describe": "{\"name\":\"folder-list\",\"variant\":\"folders\",\"domain\":\"folders\",\"summary\":\"The shelf’s folder tree, with ids, paths and access\",\"description\":\"On a project: The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed folder-change and `folderId` of document-list. On the office shelf: Every folder of the office shelf, in the same shape as a project’s. Any member may read. Folder ids feed folder-change and the `folderId` filter of document-list. On the caller’s own shelf: Every folder of the caller’s own shelf, in the same shape as a project’s. Only its owner reaches it: it names no one else’s shelf. Folder ids feed folder-change and the `folderId` filter of document-list with `scope: personal`.\",\"annotations\":{\"title\":\"The shelf’s folder tree, with ids, paths and access\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"folders\",\"description\":\"The shelf’s folder tree, with ids, paths and access\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: \\\"office_shelf\\\" for the office shelf, \\\"personal\\\" for the caller’s own shelf, or a project id from project-list.\"},\"counts\":{\"description\":\"Adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.\",\"const\":\"true\"},\"limit\":{\"description\":\"Folders per page, at most 200. Without it, every folder.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}},\"required\":[\"shelf\"],\"additionalProperties\":false}}",
+     "describe": "{\"name\":\"folder-list\",\"variant\":\"folders\",\"domain\":\"folders\",\"summary\":\"The folder structure of a project or shelf, with ids, paths and access\",\"description\":\"On a project: The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` (project folders only) adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed folder-change and `folderId` of document-list. On the office shelf: Every folder of the office shelf, in the same shape as a project’s. Any member may read. Folder ids feed folder-change and the `folderId` filter of document-list. On the caller’s own shelf: Every folder of the caller’s own shelf, in the same shape as a project’s. Only its owner reaches it: it names no one else’s shelf. Folder ids feed folder-change and the `folderId` filter of document-list with `scope: personal`.\",\"annotations\":{\"title\":\"The folder structure of a project or shelf, with ids, paths and access\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"folders\",\"description\":\"The folder structure of a project or shelf, with ids, paths and access\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: \\\"office_shelf\\\" for the office shelf, \\\"personal\\\" for the caller’s own shelf, or a project id from project-list.\"},\"counts\":{\"description\":\"Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.\",\"const\":\"true\"},\"limit\":{\"description\":\"Folders per page, at most 200. Without it, every folder.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}},\"required\":[\"shelf\"],\"additionalProperties\":false}}",
      "describeText": "folder-list, variant folders: {summary}. It reads. Area: folders.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
     },
     "bin": {
@@ -2912,11 +2912,11 @@
   {
    "name": "issue-get",
    "domain": "review",
-   "summary": "Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks",
-   "description": "Issues are the annotations (marks, findings, open points) on the pages of a document or on a building model, each with a thread of replies. `view`: `list` (the default) every issue on one document (`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s open points across its documents (`id`, a project id; filter by status, assignee, due; paged by `cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from (`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found to show. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with annotation-create, issue-change and issue-import, their threads with issue-comment-change.",
+   "summary": "Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks, or draft one from an answer",
+   "description": "Issues are the annotations (marks, findings, open points) on the pages of a document or on a building model, each with a thread of replies. `view`: `list` (the default) every issue on one document (`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s open points across its documents (`id`, a project id; filter by status, assignee, due; paged by `cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from (`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found to show; `answer-draft` the annotation an answer would set, drafted but not set. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with annotation-create, issue-change and issue-import, their threads with issue-comment-change.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"issue-get\",\"domain\":\"review\",\"summary\":\"Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks\",\"description\":\"Issues are the annotations (marks, findings, open points) on the pages of a document or on a building model, each with a thread of replies. `view`: `list` (the default) every issue on one document (`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s open points across its documents (`id`, a project id; filter by status, assignee, due; paged by `cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from (`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found to show. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with annotation-create, issue-change and issue-import, their threads with issue-comment-change.\",\"annotations\":{\"title\":\"Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"list\":\"List the annotations on a document\",\"project-list\":\"List a project’s open points\",\"one\":\"Read one annotation with its thread\",\"recheck\":\"Recheck an older revision’s open marks here\",\"site-photo-check\":\"Read a site photo’s last check\",\"answer-draft\":\"Draft an annotation from an answer\",\"project-one\":\"Read an open point handed over from an answer\"},\"next\":\"describe-operation with { name: \\\"issue-get\\\", variant: <view> } shows one view's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the view and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"list\",\"project-list\",\"one\",\"recheck\",\"site-photo-check\",\"answer-draft\",\"project-one\"],\"description\":\"list: List the annotations on a document; project-list: List a project’s open points; one: Read one annotation with its thread; recheck: Recheck an older revision’s open marks here; site-photo-check: Read a site photo’s last check; answer-draft: Draft an annotation from an answer; project-one: Read an open point handed over from an answer. Default list.\"}}}}",
+   "describe": "{\"name\":\"issue-get\",\"domain\":\"review\",\"summary\":\"Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks, or draft one from an answer\",\"description\":\"Issues are the annotations (marks, findings, open points) on the pages of a document or on a building model, each with a thread of replies. `view`: `list` (the default) every issue on one document (`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s open points across its documents (`id`, a project id; filter by status, assignee, due; paged by `cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from (`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found to show; `answer-draft` the annotation an answer would set, drafted but not set. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with annotation-create, issue-change and issue-import, their threads with issue-comment-change.\",\"annotations\":{\"title\":\"Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks, or draft one from an answer\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"list\":\"List the annotations on a document\",\"project-list\":\"List a project’s open points\",\"one\":\"Read one annotation with its thread\",\"recheck\":\"Recheck an older revision’s open marks here\",\"site-photo-check\":\"Read a site photo’s last check\",\"answer-draft\":\"Draft an annotation from an answer\",\"project-one\":\"Read an open point handed over from an answer\"},\"next\":\"describe-operation with { name: \\\"issue-get\\\", variant: <view> } shows one view's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the view and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"list\",\"project-list\",\"one\",\"recheck\",\"site-photo-check\",\"answer-draft\",\"project-one\"],\"description\":\"list: List the annotations on a document; project-list: List a project’s open points; one: Read one annotation with its thread; recheck: Recheck an older revision’s open marks here; site-photo-check: Read a site photo’s last check; answer-draft: Draft an annotation from an answer; project-one: Read an open point handed over from an answer. Default list.\"}}}}",
    "describeText": "issue-get: {summary}. It reads. Area: review.\n\n{description}\n\nValues of view:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"issue-get\", variant: <view> } shows one view's input.",
    "discriminator": "view",
    "defaultValue": "list",
@@ -5491,9 +5491,9 @@
    "summary": "Confirm or decline a convention learned from the office’s projects, or place a legal hold",
    "description": "Changes that hold for the whole office. `act`: `conventions-decide` confirms or declines one line of organization-get `view: conventions` by its `lineKey`, or takes an earlier decision back with `undecided`; a confirmed line stays in every answer, a declined one never reaches them; needs org:settings:manage and answers the updated list. `hold-place` places a legal hold: it preserves a project, document, conversation, user, folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance permission and answers the hold. Releasing one is the person’s own decision, with control-change.",
    "readOnly": false,
-   "destructive": true,
-   "describe": "{\"name\":\"organization-change\",\"domain\":\"organization\",\"summary\":\"Confirm or decline a convention learned from the office’s projects, or place a legal hold\",\"description\":\"Changes that hold for the whole office. `act`: `conventions-decide` confirms or declines one line of organization-get `view: conventions` by its `lineKey`, or takes an earlier decision back with `undecided`; a confirmed line stays in every answer, a declined one never reaches them; needs org:settings:manage and answers the updated list. `hold-place` places a legal hold: it preserves a project, document, conversation, user, folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance permission and answers the hold. Releasing one is the person’s own decision, with control-change.\",\"annotations\":{\"title\":\"Confirm or decline a convention learned from the office’s projects, or place a legal hold\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"conventions-decide\":\"Confirm or decline a learned convention\",\"hold-place\":\"Place a legal hold\"},\"next\":\"describe-operation with { name: \\\"organization-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"conventions-decide\",\"hold-place\"],\"description\":\"conventions-decide: Confirm or decline a learned convention; hold-place: Place a legal hold.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
-   "describeText": "organization-change: {summary}. It destroys. Area: organization.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"organization-change\", variant: <act> } shows one act's input.",
+   "destructive": false,
+   "describe": "{\"name\":\"organization-change\",\"domain\":\"organization\",\"summary\":\"Confirm or decline a convention learned from the office’s projects, or place a legal hold\",\"description\":\"Changes that hold for the whole office. `act`: `conventions-decide` confirms or declines one line of organization-get `view: conventions` by its `lineKey`, or takes an earlier decision back with `undecided`; a confirmed line stays in every answer, a declined one never reaches them; needs org:settings:manage and answers the updated list. `hold-place` places a legal hold: it preserves a project, document, conversation, user, folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance permission and answers the hold. Releasing one is the person’s own decision, with control-change.\",\"annotations\":{\"title\":\"Confirm or decline a convention learned from the office’s projects, or place a legal hold\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"conventions-decide\":\"Confirm or decline a learned convention\",\"hold-place\":\"Place a legal hold\"},\"next\":\"describe-operation with { name: \\\"organization-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"conventions-decide\",\"hold-place\"],\"description\":\"conventions-decide: Confirm or decline a learned convention; hold-place: Place a legal hold.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
+   "describeText": "organization-change: {summary}. It writes. Area: organization.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"organization-change\", variant: <act> } shows one act's input.",
    "discriminator": "act",
    "defaultValue": null,
    "variants": {
@@ -5806,14 +5806,14 @@
   "list project members": [
    "people-list",
    "folder-list",
-   "project-get",
    "memory-get",
+   "project-get",
    "base-knowledge-get",
    "project-update",
    "mail-get",
    "organization-get",
    "skill-get",
-   "knowledge-get"
+   "project-list"
   ],
   "Projektmitglieder anzeigen": [
    "people-list",
@@ -5825,13 +5825,13 @@
    "mail-get",
    "organization-get",
    "skill-get",
-   "knowledge-get"
+   "project-list"
   ],
   "list projects": [
    "project-list",
    "document-list",
-   "folder-list",
    "people-list",
+   "folder-list",
    "project-get",
    "issue-get",
    "memory-get",
@@ -5842,8 +5842,8 @@
   "Projekte auflisten": [
    "project-list",
    "document-list",
-   "folder-list",
    "people-list",
+   "folder-list",
    "project-get",
    "issue-get",
    "memory-get",
@@ -5861,7 +5861,7 @@
    "base-knowledge-change",
    "design-system-change",
    "project-list",
-   "inbound-mail-change"
+   "conversation-change"
   ],
   "Aufgabe erstellen": [
    "task-change",
@@ -5870,9 +5870,9 @@
    "task-get",
    "project-create",
    "folder-change",
-   "file-run-change",
    "base-knowledge-change",
    "design-system-change",
+   "file-run-change",
    "project-list"
   ],
   "inbox unread": [
@@ -5902,11 +5902,11 @@
    "document-update",
    "memory-change",
    "conversation-change",
-   "conversation-get",
-   "task-change",
    "project-update",
-   "folder-change",
+   "task-change",
    "preference-change",
+   "conversation-get",
+   "folder-change",
    "personal-memory-change",
    "project-intake-change"
   ],
@@ -5914,11 +5914,11 @@
    "document-update",
    "memory-change",
    "conversation-change",
-   "conversation-get",
-   "task-change",
    "project-update",
-   "folder-change",
+   "task-change",
    "preference-change",
+   "conversation-get",
+   "folder-change",
    "personal-memory-change",
    "project-intake-change"
   ],
@@ -5927,9 +5927,9 @@
    "document-update",
    "file-run-change",
    "file-run-get",
-   "base-knowledge-change",
-   "norm-sort",
    "folder-change",
+   "norm-sort",
+   "base-knowledge-change",
    "base-knowledge-get",
    "people-list",
    "folder-list"
@@ -5938,9 +5938,9 @@
    "file-run-start",
    "document-update",
    "file-run-change",
+   "norm-sort",
    "file-run-get",
    "base-knowledge-change",
-   "norm-sort",
    "folder-change",
    "base-knowledge-get",
    "people-list",
@@ -5971,40 +5971,40 @@
    "norm-sort"
   ],
   "document versions": [
+   "document-version-get",
    "document-version-change",
    "document-version-decide",
-   "document-version-get",
    "document-upload",
    "people-list",
    "document-get",
    "document-list",
-   "document-read",
    "document-update",
-   "document-revision-get"
+   "document-look",
+   "file-run-start"
   ],
   "Fassungen eines Dokuments": [
    "document-revision-change",
    "document-revision-get",
+   "document-version-get",
    "document-version-change",
    "document-version-decide",
-   "document-version-get",
    "document-upload",
    "document-find",
    "people-list",
    "document-get",
-   "issue-get"
+   "files-browse"
   ],
   "request review release": [
    "conversation-change",
    "document-update",
    "document-version-decide",
    "document-version-change",
-   "project-get",
    "review-change",
    "review-get",
    "people-list",
-   "task-change",
-   "preference-get"
+   "project-get",
+   "preference-get",
+   "conversation-get"
   ],
   "Freigabe anfordern": [
    "document-version-decide",
@@ -6015,29 +6015,29 @@
    "review-change",
    "task-change",
    "conversation-change",
-   "document-version-get",
-   "knowledge-get"
+   "document-get",
+   "base-knowledge-decide"
   ],
   "project memory": [
-   "memory-change",
    "memory-get",
+   "memory-change",
    "personal-memory-change",
    "cross-project-search",
    "project-get",
-   "project-intake-change",
    "project-list",
+   "project-intake-change",
    "conversation-get",
    "conversation-message-change",
    "conversation-change"
   ],
   "Projektgedächtnis merken": [
-   "memory-change",
    "memory-get",
+   "memory-change",
    "personal-memory-change",
    "cross-project-search",
    "project-get",
-   "project-intake-change",
    "project-list",
+   "project-intake-change",
    "conversation-get",
    "conversation-message-change",
    "conversation-change"
@@ -6045,26 +6045,26 @@
   "list proposals": [
    "proposal-get",
    "review-get",
-   "issue-change",
    "issue-get",
+   "issue-change",
    "norm-sort",
    "proposal-change",
    "project-list",
    "document-list",
-   "folder-list",
-   "people-list"
+   "people-list",
+   "bim-model-get"
   ],
   "offene Vorschläge": [
    "proposal-get",
    "issue-change",
    "review-get",
-   "issue-get",
    "review-change",
+   "issue-get",
    "document-upload-batch",
    "proposal-change",
-   "project-check",
    "project-intake-change",
-   "document-version-change"
+   "norm-sort",
+   "project-check"
   ],
   "assign document responsible": [
    "assignment-change",
@@ -6097,14 +6097,14 @@
   "Anmerkung beantworten": [
    "issue-comment-change",
    "issue-file-get",
-   "issue-get",
    "issue-import",
+   "issue-get",
    "issue-change",
    "document-revision-change",
    "annotation-create",
    "feedback-change",
-   "document-read",
-   "file-run-start"
+   "file-run-start",
+   "drawing-measure"
   ],
   "conversation share": [
    "conversation-change",
@@ -6112,21 +6112,21 @@
    "people-list",
    "conversation-message-change",
    "workspace-search",
-   "memory-get",
    "files-browse",
    "document-look",
+   "memory-get",
    "preference-change",
    "document-upload"
   ],
   "Unterhaltung teilen": [
    "people-list",
-   "conversation-change",
    "conversation-get",
+   "conversation-change",
    "conversation-message-change",
    "workspace-search",
-   "memory-get",
    "files-browse",
    "document-look",
+   "memory-get",
    "document-upload",
    "feedback-get"
   ],
@@ -6145,8 +6145,8 @@
   "a project list": [
    "project-list",
    "document-list",
-   "folder-list",
    "people-list",
+   "folder-list",
    "project-get",
    "issue-get",
    "memory-get",

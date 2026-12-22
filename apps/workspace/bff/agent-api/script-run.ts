@@ -322,7 +322,7 @@ const WORKSPACE_PREFIX = /^\/?workspace\//
 
 function resourceUriOf(path: string): string {
   const segments = path.replace(WORKSPACE_PREFIX, '').split('/').filter(Boolean)
-  return `workspace://${SCRIPT_RUN}/${segments.map((segment) => segment.replace(/[^\w.-]+/g, '_')).join('/')}`
+  return `workspace://${SCRIPT_RUN}/${segments.map(encodeURIComponent).join('/')}`
 }
 
 export interface HandedFile {
