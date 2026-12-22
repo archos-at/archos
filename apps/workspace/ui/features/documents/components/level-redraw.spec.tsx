@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
+import { Toaster } from '@/components/ui/sonner'
 import { shelfGet } from '@/test-utils/shelf-handlers'
 import type { FileItem } from '../file-types'
 import { FilePreviewHost } from './file-preview-host'
@@ -109,5 +110,56 @@ describe('a level of files and folders', () => {
     await waitFor(() => expect(rowOf('Plan_3.pdf')).toHaveAttribute('aria-selected', 'true'))
     expect(new Set(drawnFiles)).toEqual(new Set(['Plan_3.pdf']))
     expect(drawnFolders).toEqual([])
+  })
+})
+
+describe('sorting a level of which a part is loaded', () => {
+  const names = (): string[] => screen.getAllByTestId('file-list-row').map((row) => /Plan_\d/.exec(row.textContent ?? '')?.[0] ?? '')
+  const nameHead = (): HTMLElement => screen.getByRole('columnheader', { name: 'Name' })
+  let sorted: () => Promise<Response>
+
+  beforeEach(async () => {
+    window.localStorage.setItem('files.view', 'list')
+    server.use(
+      http.get('/api/office-shelf/folders', () => HttpResponse.json({ folders: [] })),
+      shelfGet('office_shelf', '/api/documents', ({ request }) =>
+        new URL(request.url).searchParams.get('sort') === 'name'
+          ? sorted()
+          : HttpResponse.json({ documents: DOCUMENTS, nextCursor: 'more', canManage: true })
+      )
+    )
+    render(
+      <>
+        <OfficeShelfWorkspace canManage />
+        <Toaster />
+      </>
+    )
+    await screen.findByText('Plan_1.pdf')
+  })
+  afterEach(() => window.localStorage.clear())
+
+  it('moves the arrow at once and the rows once, when the server has sorted all of them', async () => {
+    let answer: () => void = () => undefined
+    sorted = () =>
+      new Promise((resolve) => {
+        answer = () => resolve(HttpResponse.json({ documents: [{ ...DOCUMENTS[0], id: 'doc-0', filename: 'Plan_0.pdf' }], nextCursor: 'more', canManage: true }))
+      })
+    const before = names()
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }))
+    await waitFor(() => expect(nameHead()).toHaveAttribute('aria-sort', 'ascending'))
+    expect(names()).toEqual(before)
+    expect(screen.getAllByRole('rowgroup').at(-1)).toHaveAttribute('aria-busy', 'true')
+    answer()
+    await waitFor(() => expect(names()).toEqual(['Plan_0']))
+    expect(screen.getAllByRole('rowgroup').at(-1)).not.toHaveAttribute('aria-busy')
+  })
+
+  it('says so and keeps rows and arrow when the server cannot sort', async () => {
+    sorted = async () => new HttpResponse(null, { status: 500 })
+    const before = names()
+    await userEvent.click(screen.getByRole('button', { name: 'Name' }))
+    expect(await screen.findByText(/couldn't be sorted/)).toBeInTheDocument()
+    expect(names()).toEqual(before)
+    await waitFor(() => expect(nameHead()).toHaveAttribute('aria-sort', 'none'))
   })
 })

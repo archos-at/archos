@@ -26,6 +26,7 @@ import { useSearchSpelling } from '../hooks/use-search-spelling'
 import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
 import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
+import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FileListView } from './file-list-view'
 import { LevelFolder } from './level-folder'
 import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
@@ -54,6 +55,9 @@ export { mayWriteAt, type FileBrowserSelection, type FolderNavigation } from '..
 interface FileBrowserPaneProps {
   files: readonly FileItem[]
   sort?: FileSort
+  /** The order the rows are in, behind `sort` until the server has sorted a partly loaded level. */
+  rowSort?: FileSort
+  isSorting?: boolean
   onSortChange?: (next: FileSort) => void
   selectedFileId: string | null
   onSelectFile: (id: string | null) => void
@@ -115,6 +119,8 @@ export function FileBrowserPane({
   onPickFiles,
   onPickFolder,
   sort = DEFAULT_FILE_SORT,
+  rowSort = sort,
+  isSorting = false,
   onSortChange,
   brief,
   unreadHint,
@@ -140,12 +146,12 @@ export function FileBrowserPane({
   const rootRowGone = toolsGone && ((folderNav?.currentFolderId ?? null) === null || placeSlot)
   const query = useDeferredValue(search.query)
 
-  const shownSort = useDeferredValue(sort)
+  const shownSort = useDeferredValue(rowSort)
   const orderedFiles = useMemo(() => sortFiles(files, shownSort, locale), [files, shownSort, locale])
   const levelDocumentIds = useMemo(() => files.map((file) => file.id), [files])
   const orderedSlice = useMemo(() => (slice ? sortFiles(slice.files, sort, locale) : []), [slice, sort, locale])
 
-  const hits = useSearchHits({ query, files, searchFiles, folders: folderNav?.folders, searchFolderId, sort, showOlderRevisions })
+  const hits = useSearchHits({ query, files, searchFiles, folders: folderNav?.folders, searchFolderId, sort: rowSort, showOlderRevisions })
   const searching = hits.searching
   const suggestion = useSearchSpelling({ hits, query, files: searchFiles ?? files, folders: folderNav?.folders, searchFolderId, fromShelf: search.suggestion })
 
@@ -447,7 +453,7 @@ export function FileBrowserPane({
           onSuggestion={search.setQuery}
           pending={Boolean(paging?.hasMore || paging?.loading)}
           footer={pagingFooter}
-          list={{ selectedFileId, onSelectFile, renderActions, wrapRow: wrapFileRow, sort, onSortChange, selection, place, draggable: liftableHit }}
+          list={{ selectedFileId, onSelectFile, renderActions, wrapRow: wrapFileRow, sort, rowSort, isSorting, onSortChange, selection, place, draggable: liftableHit }}
           fileCard={fileCard}
           folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
           whereOf={(folderId) => place?.of(folderId)}
@@ -496,6 +502,8 @@ export function FileBrowserPane({
                 renderActions={renderActions}
                 wrapRow={wrapFileRow}
                 sort={sort}
+                rowSort={rowSort}
+                isSorting={isSorting}
                 onSortChange={onSortChange}
                 draggable={liftable}
                 selection={selection}
@@ -507,13 +515,15 @@ export function FileBrowserPane({
         <motion.div
           key={`grid-${currentFolderId ?? 'root'}`}
           {...levelTransition(navDirection, 20)}
-          className={`${CONTENT_MAX} px-4 pb-4 pt-6`}
+          aria-busy={isSorting || undefined}
+          className={cn(CONTENT_MAX, 'px-4 pb-4 pt-6')}
         >
             {/* ONE ENTRANCE FOR THE LEVEL, NOT ONE PER TILE. A `motion.div` per cell compounded with the level's own
                 slide, and motion writes `initial` into the server's HTML, so every card shipped at `opacity: 0`
                 until hydration. The level's transition carries the grid: one animation, a Finder-style drill. */}
             {/* One grammar at every level: folders first, then files, each labelled when both are there (32px apart, 12px
                 over their tiles); a subfolder mixed them and stretched „Index C“ to a thumbnail's height (finding 9). */}
+            <div className={cn(isSorting && WAITS_FOR_THE_ORDER)}>
             <RovingGrid>
             {folderNav && childFolders.length > 0 && (
               <section aria-label={t('folders.heading')} data-testid="folder-tiles">
@@ -544,6 +554,7 @@ export function FileBrowserPane({
               </section>
             )}
             </RovingGrid>
+            </div>
             {pagingFooter}
         </motion.div>
       )}

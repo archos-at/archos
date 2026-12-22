@@ -143,12 +143,17 @@ the rows show it:
 
 | Press | before | now |
 |---|---|---|
-| Sort by name | 624, 1745 ms | 216, 1293 ms |
-| Sort by size | 520, 1585 ms | 168, 1161 ms |
+| Sort by name | 624, 1745 ms | 224, 1802 ms |
+| Sort by size | 520, 1585 ms | 256, 1265 ms |
+| Sort by date | 744, 1773 ms | 232, 1119 ms |
 | Start selecting | 944, 924 ms | 208, 875 ms |
 | Tick a file | 552 to 600, 532 to 585 ms | 160 to 280, 151 to 253 ms |
 | End selecting | 816, 826 ms | 296, 813 ms |
 | Open a file | 1088, 1154 ms | 760, 784 ms |
+
+A level that is only partly loaded keeps its rows and their order until the
+server has sorted all of it, so the rows of a sort come no sooner than the
+server's answer.
 
 Every row was drawn again on every press, because a few values handed to all of
 them were built anew each time. `level-redraw.spec.tsx` fails when that comes

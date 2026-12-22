@@ -34,6 +34,7 @@ import { BaseKnowledgeChip } from './base-knowledge-chip'
 import { RovingFocusContext, rovingKey, useRovingArea, useRovingItem } from '../hooks/use-roving-focus'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { FilePlace } from '../hooks/use-file-place'
+import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FolderPlace } from './folder-place'
 
 import { documentKey, type SelectionKey } from '../lib/selection-key'
@@ -50,6 +51,8 @@ interface FileListViewProps {
   semantic?: boolean
   query?: string | null
   sort?: FileSort
+  rowSort?: FileSort
+  isSorting?: boolean
   onSortChange?: (next: FileSort) => void
   draggable?: boolean | ((file: FileItem) => boolean)
   selection?: Pick<FileBrowserSelection, 'active' | 'selectedKeys' | 'onToggle'>
@@ -66,6 +69,8 @@ export function FileListView({
   semantic = false,
   query = null,
   sort: controlledSort,
+  rowSort,
+  isSorting = false,
   onSortChange,
   draggable = false,
   selection,
@@ -81,7 +86,7 @@ export function FileListView({
   const showRank = semantic && sort.key !== 'relevance'
   const setSort = semantic || !onSortChange ? setUncontrolledSort : onSortChange
 
-  const shownSort = useDeferredValue(sort) /* the arrow in the head moves first, then the rows */
+  const shownSort = useDeferredValue(semantic ? sort : (rowSort ?? sort)) /* the arrow in the head moves first, then the rows */
   const rows = useMemo(() => sortFiles(files, shownSort, locale), [files, shownSort, locale])
   const columns = useListColumns(files, Boolean(folderRows))
 
@@ -220,7 +225,7 @@ export function FileListView({
             {renderActions && <TableHead scope="col" className="h-auto w-10 p-0" />}
           </TableRow>
         </TableHeader>
-        <TableBody ref={area.ref} onKeyDown={area.onKeyDown}>
+        <TableBody aria-busy={isSorting || undefined} className={cn(isSorting && WAITS_FOR_THE_ORDER)} ref={area.ref} onKeyDown={area.onKeyDown}>
           {folderRows}
           {rows.map((file) => (
             <FileListRowItem

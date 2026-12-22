@@ -1,6 +1,7 @@
 'use client'
 
-import { startTransition, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useStableCallback } from '@/hooks/use-stable-callback'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   fetchLevelPage,
   levelPageUrl,
@@ -9,6 +10,7 @@ import {
 } from '@/lib/documents/level-client'
 import { toFileItem, type DocumentWireRow } from '../lib/file-item'
 import type { FileItem } from '../file-types'
+import type { LevelOrder } from '../lib/level-view'
 import { useSettlingRefresh } from './use-settling-refresh'
 import { useSettlingStatusReads } from './use-settling-status-reads'
 
@@ -22,6 +24,7 @@ export interface LevelListingOptions {
   pageSize?: number
   initialPage?: { rows: readonly DocumentWireRow[]; nextCursor: string | null }
   fetcher?: typeof fetch
+  onSortFailed?: (rowsAreIn: LevelOrder) => void
 }
 
 export interface LevelListing {
@@ -29,6 +32,8 @@ export interface LevelListing {
   setFiles: Dispatch<SetStateAction<FileItem[]>>
   isLoading: boolean
   isLoadingMore: boolean
+  /** The order the rows are in while the server puts a partly loaded level into another one. */
+  orderWhileSorting: LevelOrder | null
   hasMore: boolean
   error: boolean
   moreError: boolean
@@ -45,17 +50,20 @@ function appendPage(previous: FileItem[], page: FileItem[]): FileItem[] {
   return fresh.length === 0 ? previous : [...previous, ...fresh]
 }
 
-function sameButForTheSort(before: string | null, after: string): boolean {
-  if (before === null) return false
-  const withoutSort = (url: string): string => {
-    const [path, query] = url.split('?')
-    const params = new URLSearchParams(query)
-    params.delete('sort')
-    params.delete('dir')
-    return `${path}?${params.toString()}`
-  }
-  return withoutSort(before) === withoutSort(after)
+function orderOf(url: string): { order: LevelOrder; rest: string } {
+  const [path, query] = url.split('?')
+  const params = new URLSearchParams(query)
+  const order: LevelOrder = { sort: params.get('sort') ?? '', dir: params.get('dir') === 'asc' ? 'asc' : 'desc' }
+  params.delete('sort')
+  params.delete('dir')
+  return { order, rest: `${path}?${params.toString()}` }
 }
+
+function differsInOrderOnly(rows: string | null, wanted: string | null): rows is string {
+  return rows !== null && wanted !== null && rows !== wanted && orderOf(rows).rest === orderOf(wanted).rest
+}
+
+const limitFor = (loaded: number, pageSize: number): number => Math.min(RELOAD_LIMIT_MAX, Math.max(pageSize, loaded))
 
 export function useLevelListing({
   request,
@@ -63,6 +71,7 @@ export function useLevelListing({
   pageSize = LEVEL_PAGE_SIZE,
   initialPage,
   fetcher,
+  onSortFailed,
 }: LevelListingOptions): LevelListing {
   const url = request ? levelPageUrl({ ...request, limit: pageSize }) : null
 
@@ -73,6 +82,14 @@ export function useLevelListing({
   const [error, setError] = useState(false)
   const [moreError, setMoreError] = useState(false)
   const [collectionName, setCollectionName] = useState<string | undefined>(undefined)
+
+  const [rowsUrl, setRowsUrlState] = useState<string | null>(initialPage === undefined ? null : url)
+  const rowsUrlNow = useRef(rowsUrl)
+  const setRowsUrl = useCallback((next: string | null) => {
+    rowsUrlNow.current = next
+    setRowsUrlState(next)
+  }, [])
+  const sortFailed = useStableCallback((rowsAreIn: LevelOrder) => onSortFailed?.(rowsAreIn))
 
   const [suggestion, setSuggestion] = useState<string | null>(null)
 
@@ -96,7 +113,7 @@ export function useLevelListing({
   useSettlingRefresh(files, settlingReads.tick)
 
   const loadFirst = useCallback(
-    async (target: string, { clear, quiet, resort = false, limit }: { clear: boolean; quiet: boolean; resort?: boolean; limit?: number }) => {
+    async (target: string, { clear, quiet, limit }: { clear: boolean; quiet: boolean; limit?: number }) => {
       controller.current?.abort()
       const own = new AbortController()
       controller.current = own
@@ -109,10 +126,12 @@ export function useLevelListing({
       const withNewerReads = beginLoad()
       if (clear) {
         setFiles([])
+        setNextCursor(null)
+        setRowsUrl(null)
       }
-      if (clear || resort) setNextCursor(null)
+      const sortedFrom = differsInOrderOnly(rowsUrlNow.current, target) ? rowsUrlNow.current : null
       if (!quiet) {
-        setIsLoading(!resort)
+        setIsLoading(true)
         setError(false)
       }
       try {
@@ -121,25 +140,34 @@ export function useLevelListing({
           fetcher,
         })
         if (stamp !== generation.current) return
-        const rows = withNewerReads(page.documents.map(toFileItem))
-        if (resort) startTransition(() => setFiles(rows))
-        else setFiles(rows)
-        setNextCursor(page.nextCursor)
+        const showPage = (): void => {
+          setFiles(withNewerReads(page.documents.map(toFileItem)))
+          setNextCursor(page.nextCursor)
+          setRowsUrl(target)
+        }
+        if (sortedFrom) startTransition(showPage)
+        else showPage()
         setSuggestion(page.suggestion ?? null)
         if (page.collectionName) setCollectionName(page.collectionName)
         setError(false)
         setIsLoading(false)
       } catch {
         if (own.signal.aborted || stamp !== generation.current) return
+        if (sortedFrom) {
+          currentUrl.current = sortedFrom
+          sortFailed(orderOf(sortedFrom).order)
+          return
+        }
         if (quiet) return
         setFiles([])
+        setRowsUrl(null)
         setNextCursor(null)
         setError(true)
       } finally {
         if (!quiet && stamp === generation.current) setIsLoading(false)
       }
     },
-    [beginLoad, fetcher, setNextCursor]
+    [beginLoad, fetcher, setNextCursor, setRowsUrl, sortFailed]
   )
 
   const seededUrl = useRef<string | null>(initialPage !== undefined ? url : null)
@@ -147,7 +175,6 @@ export function useLevelListing({
   useEffect(() => {
     const seeded = seededUrl.current
     seededUrl.current = null
-    const before = currentUrl.current
     const reset = lastResetKey.current !== resetKey
     lastResetKey.current = resetKey
     if (url === null) {
@@ -155,21 +182,40 @@ export function useLevelListing({
       currentUrl.current = null
       generation.current += 1
       setIsLoading(false)
+      setRowsUrl(null)
       return
     }
     if (seeded !== null && seeded === url) {
       currentUrl.current = url
       return
     }
-    void loadFirst(url, { clear: reset, quiet: false, resort: !reset && filesRef.current.length > 0 && sameButForTheSort(before, url) })
-  }, [url, resetKey, loadFirst])
+    const rows = rowsUrlNow.current
+    if (!reset && rows === url) {
+      controller.current?.abort()
+      generation.current += 1
+      currentUrl.current = url
+      loadingMore.current = false
+      setIsLoadingMore(false)
+      setIsLoading(false)
+      return
+    }
+    const sorts = !reset && differsInOrderOnly(rows, url)
+    if (!sorts) {
+      void loadFirst(url, { clear: reset, quiet: false })
+      return
+    }
+    setIsLoading(false)
+    const wholeLevelLoaded = cursor.current === null
+    if (wholeLevelLoaded) setRowsUrl(url)
+    void loadFirst(url, { clear: false, quiet: true, limit: wholeLevelLoaded ? limitFor(filesRef.current.length, pageSize) : undefined })
+  }, [url, resetKey, loadFirst, setRowsUrl, pageSize])
 
   useEffect(() => () => controller.current?.abort(), [])
 
   const loadMore = useCallback(() => {
     const after = cursor.current
     const target = currentUrl.current
-    if (!after || !target || loadingMore.current) return
+    if (!after || !target || loadingMore.current || rowsUrlNow.current !== target) return
     loadingMore.current = true
     setIsLoadingMore(true)
     setMoreError(false)
@@ -197,10 +243,14 @@ export function useLevelListing({
     (quiet = true): Promise<void> => {
       const target = currentUrl.current
       if (!target) return Promise.resolve()
-      const limit = Math.min(RELOAD_LIMIT_MAX, Math.max(pageSize, filesRef.current.length))
-      return loadFirst(target, { clear: false, quiet, limit })
+      return loadFirst(target, { clear: false, quiet, limit: limitFor(filesRef.current.length, pageSize) })
     },
     [loadFirst, pageSize]
+  )
+
+  const orderWhileSorting = useMemo(
+    () => (nextCursor !== null && differsInOrderOnly(rowsUrl, url) ? orderOf(rowsUrl).order : null),
+    [nextCursor, rowsUrl, url]
   )
 
   return {
@@ -208,6 +258,7 @@ export function useLevelListing({
     setFiles,
     isLoading,
     isLoadingMore,
+    orderWhileSorting,
     hasMore: nextCursor !== null,
     error,
     moreError,

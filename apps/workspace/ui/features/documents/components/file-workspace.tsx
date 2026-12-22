@@ -141,6 +141,8 @@ function ShelfListing({
     filters,
     setFilters,
     sort,
+    rowSort,
+    isSorting,
     setSort,
     search,
     pagedView,
@@ -340,8 +342,8 @@ function ShelfListing({
   const filesOnScreen = useMemo(() => {
     if (searchingContent) return contentHits
     if (searchingNames) return hitFiles
-    return sortFiles(slice ? slice.files : levelFiles, sort, locale)
-  }, [searchingContent, contentHits, searchingNames, hitFiles, slice, levelFiles, sort, locale])
+    return slice ? sortFiles(slice.files, sort, locale) : sortFiles(levelFiles, rowSort, locale)
+  }, [searchingContent, contentHits, searchingNames, hitFiles, slice, levelFiles, sort, rowSort, locale])
   usePreviewWalk(filesOnScreen, channel.openId, selectFile, pagedView && !searchingContent && !slice ? level : undefined)
   const zip = useZipDownload(shelf)
   const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true })
@@ -464,7 +466,7 @@ function ShelfListing({
                 ? {
                     paging: {
                       hasMore: level.hasMore,
-                      loading: level.isLoadingMore,
+                      loading: level.isLoadingMore || isSorting,
                       failed: level.moreError,
                       onLoadMore: level.loadMore,
                     },
@@ -477,6 +479,8 @@ function ShelfListing({
               view={view}
               onViewChange={selectView}
               sort={sort}
+              rowSort={rowSort}
+              isSorting={isSorting}
               onSortChange={setSort}
               showAssignment={canCollaborate}
               filterEmptyNotice={filterEmptyNotice}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
@@ -271,30 +271,62 @@ describe('useLevelListing', () => {
     expect(result.current.isLoading).toBe(false)
   })
 
-  it('keeps the rows on screen while the server sorts them, and drops them for another folder', async () => {
-    const answer = gate()
-    server.use(
-      http.get('/api/documents', async ({ request: incoming }) => {
-        const params = new URL(incoming.url).searchParams
-        if (params.get('sort') === 'name') await answer.opened
-        return HttpResponse.json({ documents: [row(params.get('sort') === 'name' ? 'b' : 'a')], nextCursor: 'more' })
+  describe('put into another order', () => {
+    const sorted = (nextCursor: string | null, answer: () => Promise<Response>) => {
+      server.use(
+        http.get('/api/documents', ({ request: incoming }) =>
+          new URL(incoming.url).searchParams.get('sort') === 'name'
+            ? answer()
+            : HttpResponse.json({ documents: [row('a'), row('b')], nextCursor })
+        )
+      )
+      const onSortFailed = vi.fn()
+      const hook = renderHook((order: Partial<LevelPageRequest>) => useLevelListing({ request: request(order), resetKey: 'folder:root', onSortFailed }), {
+        initialProps: {},
       })
-    )
-    const { result, rerender } = renderHook((props: Parameters<typeof useLevelListing>[0]) => useLevelListing(props), {
-      initialProps: { request: request(), resetKey: 'folder:root' },
+      return { ...hook, onSortFailed }
+    }
+
+    it('keeps a partly loaded level in its order, with more to load, until the server answers', async () => {
+      const answer = gate()
+      const { result, rerender } = sorted('more', async () => {
+        await answer.opened
+        return HttpResponse.json({ documents: [row('z')], nextCursor: 'more-by-name' })
+      })
+      await waitFor(() => expect(ids(result.current.files)).toEqual(['a', 'b']))
+      expect(result.current.orderWhileSorting).toBeNull()
+
+      rerender({ sort: 'name', dir: 'asc' })
+      expect(result.current.orderWhileSorting).toEqual({ sort: 'added', dir: 'desc' })
+      expect(ids(result.current.files)).toEqual(['a', 'b'])
+      expect(result.current.hasMore).toBe(true)
+      expect(result.current.isLoading).toBe(false)
+
+      act(() => answer.open())
+      await waitFor(() => expect(ids(result.current.files)).toEqual(['z']))
+      expect(result.current.orderWhileSorting).toBeNull()
+      expect(result.current.hasMore).toBe(true)
     })
-    await waitFor(() => expect(ids(result.current.files)).toEqual(['a']))
 
-    rerender({ request: request({ sort: 'name' }), resetKey: 'folder:root' })
-    expect(result.current.isLoading).toBe(false)
-    expect(ids(result.current.files)).toEqual(['a'])
-    expect(result.current.hasMore).toBe(false)
-    act(() => answer.open())
-    await waitFor(() => expect(ids(result.current.files)).toEqual(['b']))
-    expect(result.current.hasMore).toBe(true)
+    it('waits for nobody when the whole level is loaded', async () => {
+      const { result, rerender } = sorted(null, () => new Promise(() => undefined))
+      await waitFor(() => expect(ids(result.current.files)).toEqual(['a', 'b']))
+      rerender({ sort: 'name', dir: 'asc' })
+      expect(result.current.orderWhileSorting).toBeNull()
+      expect(result.current.isLoading).toBe(false)
+      expect(ids(result.current.files)).toEqual(['a', 'b'])
+    })
 
-    rerender({ request: request({ sort: 'name', folderId: 'f-1' }), resetKey: 'folder:f-1' })
-    expect(result.current.isLoading).toBe(true)
-    expect(ids(result.current.files)).toEqual([])
+    it('keeps the rows and names their order when the server cannot sort', async () => {
+      const { result, rerender, onSortFailed } = sorted('more', async () => new HttpResponse(null, { status: 500 }))
+      await waitFor(() => expect(ids(result.current.files)).toEqual(['a', 'b']))
+      rerender({ sort: 'name', dir: 'asc' })
+      await waitFor(() => expect(onSortFailed).toHaveBeenCalledWith({ sort: 'added', dir: 'desc' }))
+      rerender({})
+      expect(ids(result.current.files)).toEqual(['a', 'b'])
+      expect(result.current.orderWhileSorting).toBeNull()
+      expect(result.current.hasMore).toBe(true)
+      expect(result.current.error).toBe(false)
+    })
   })
 })

@@ -742,6 +742,7 @@ export const files = {
     dismissError: 'Dismiss error',
     createFolderError: 'Could not create folder. Please try again.',
     foldersLoadError: "Folders couldn't be loaded.",
+    sortError: "The files couldn't be sorted. The order is as it was before.",
     documentsLoadError: "Documents couldn't be loaded.",
     listTruncated: 'Showing the newest {count} documents. Older ones are missing from this list, from search and filters, and from the folder-upload comparison.',
     tryAgain: 'Try again',
