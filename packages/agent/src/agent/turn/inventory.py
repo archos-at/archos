@@ -13,7 +13,7 @@ from agent.common.profiler import profiled_span
 from agent.common.retrieval_status import documents_waiting_step
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import Shelf
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import learned_revisions
 from agent.knowledge.inventory import allocate_inventory_detailed

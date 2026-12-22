@@ -29,6 +29,7 @@ export const POST = apiRoute<Params>(
       taskId: definition.id,
       kind: body.kind,
       title: definition.title,
+      runId: run?.id ?? null,
       status: run ? run.status : 'scheduled',
       conversationId: run?.conversationId ?? null,
       dueAt: definition.dueAt ? definition.dueAt.toISOString() : null,

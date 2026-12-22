@@ -26,9 +26,9 @@ from agent.common.turn_decision import TurnDecision
 from agent.common.turn_decision import TurnFocus
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import fetch_turn_decision
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import EventBody
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.conversation_context import register_context_appender
 from agent.core.deep.build import build_deep_chat

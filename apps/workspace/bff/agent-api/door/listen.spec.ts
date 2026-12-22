@@ -10,11 +10,13 @@ import {
 } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EventTransport } from '@/lib/events/bus'
-import { __setHubTransportForTests } from '@/lib/realtime/hub'
+import { __setHubTransportForTests, hubStats } from '@/lib/realtime/hub'
+import { publishToUser } from '@/lib/events/bus'
 import { publishProjectChanged, publishProjectListChanged } from '@/lib/realtime/door-events'
 import * as discovery from '../discovery'
 import { buildMcpServer, createAgentDoorHandler } from '../mcp-server'
 import type { AgentPrincipal } from '../principal'
+import { STREAMS_PER_MEMBER, openStreamsOf } from './open-streams'
 
 const session = {
   userId: 'user_1',
@@ -41,7 +43,7 @@ beforeEach(async () => {
   await __setHubTransportForTests(null)
   vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, _name, input) => {
     const id = String((input.params as { id?: string } | undefined)?.id)
-    return READABLE.has(id) ? { body: { project: { id } } } : { refusal: 'project-get was refused (HTTP 403).' }
+    return READABLE.has(id) ? { body: { project: { id } } } : { refusal: 'project-get was refused (HTTP 403).', status: 404 }
   })
 })
 
@@ -154,9 +156,50 @@ describe('listening to a project', () => {
     expect(updates(await pending)).toEqual([])
   })
 
+  it('tells a person when their own inbox changes, and nobody else', async () => {
+    const handler = createAgentDoorHandler()
+    const mine = await listen(handler, outside, { resourceSubscriptions: ['workspace://inbox'] })
+    const theirs = await listen(handler, { ...outside, session: { ...session, userId: 'user_9' } }, { resourceSubscriptions: ['workspace://inbox'] })
+    const heard = [frames(mine, (all) => updates(all).length > 0), frames(theirs, () => false)]
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await publishToUser('user_1', { kind: 'inbox.changed', pending: 1 })
+    const [me, colleague] = await Promise.all(heard)
+    expect(acknowledged(me)).toEqual({ resourceSubscriptions: ['workspace://inbox'] })
+    expect(updates(me)).toEqual(['workspace://inbox'])
+    expect(updates(colleague)).toEqual([])
+  })
+
+  it('leaves no subscription behind when the client goes away', async () => {
+    const before = hubStats()
+    const response = await listen(createAgentDoorHandler(), outside, { resourceSubscriptions: ['workspace://inbox', 'workspace://project/p-1'] })
+    await frames(response, (all) => all.length > 0)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(hubStats()).toEqual(before)
+  })
+
+  it('answers an error, not an empty acknowledgement, when the project could not be read', async () => {
+    vi.mocked(discovery.readOperationBody).mockResolvedValue({ refusal: 'Failed on our side.', status: 503 })
+    const response = await listen(createAgentDoorHandler(), outside, { resourceSubscriptions: ['workspace://project/p-1'] })
+    expect(await response.json()).toMatchObject({ id: 7, error: { code: -32603 } })
+  })
+
+  it('holds one person to a number of open streams, and frees a place when one closes', async () => {
+    const handler = createAgentDoorHandler()
+    const inbox = () => listen(handler, outside, { resourceSubscriptions: ['workspace://inbox'] })
+    const held = await Promise.all(Array.from({ length: STREAMS_PER_MEMBER }, inbox))
+    expect((await inbox()).status).toBe(429)
+    const colleague = await listen(handler, otherOffice, { resourceSubscriptions: ['workspace://inbox'] })
+    expect(colleague.status).toBe(200)
+    await held[0].body?.cancel()
+    const again = await inbox()
+    expect(again.status).toBe(200)
+    await Promise.all([...held.slice(1), colleague, again].map(async (response) => response.body?.cancel()))
+    expect(openStreamsOf(outside.session)).toBe(0)
+  })
+
   it('honors nothing for the in-product agent’s own principal', async () => {
     const handler = createAgentDoorHandler()
-    const response = await listen(handler, inProduct, { resourceSubscriptions: ['workspace://project/p-1'], resourcesListChanged: true })
+    const response = await listen(handler, inProduct, { resourceSubscriptions: ['workspace://project/p-1', 'workspace://inbox'], resourcesListChanged: true })
     expect(acknowledged(await frames(response, (all) => all.length > 0))).toEqual({})
   })
 })
