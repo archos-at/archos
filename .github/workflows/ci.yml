@@ -597,9 +597,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-      - if: ${{ !vars.CI_RUNNER }}
+      - name: Chromium's system libraries, which the image's own Chrome already brought
+        if: ${{ !vars.CI_RUNNER }}
         run: >-
-          npx --yes playwright@1.63.0 install-deps chromium
+          command -v google-chrome
+          || npx --yes playwright@1.63.0 install-deps chromium
           || echo "::warning::playwright install-deps failed; workspace:e2e fails if Chromium cannot start"
       - run: task workspace:e2e
 
@@ -653,9 +655,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - if: ${{ !vars.CI_RUNNER }}
+      - name: Chromium's system libraries, which the image's own Chrome already brought
+        if: ${{ !vars.CI_RUNNER }}
         run: >-
-          npx --yes playwright@1.63.0 install-deps chromium
+          command -v google-chrome
+          || npx --yes playwright@1.63.0 install-deps chromium
           || echo "::warning::playwright install-deps failed; website:verify fails if Chromium cannot start"
       - run: task website:verify
 
