@@ -5,7 +5,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { useLayoutStore } from '@/features/layout/store'
-import { RoundCalls } from '../WorkList'
+import { LEADS_LINE, RoundCalls } from '../WorkList'
 import { FileWorkList } from '../FileWorkList'
 import { type LinkSelection } from '../../../lib/work-list'
 import { BareSourceCard, RECEDED, SourceCard } from '../SourceCard'
@@ -26,7 +26,7 @@ const Eyebrow: FC<{ children: React.ReactNode }> = ({ children }) => (
   <SectionLabel as="div">{children}</SectionLabel>
 )
 
-const SPINE_NODE = 'relative w-[var(--banner-w)] max-w-full text-left'
+const SPINE_NODE = 'relative flow-root w-[var(--banner-w)] max-w-full text-left'
 
 const MARK = 20
 
@@ -59,9 +59,9 @@ const FramingFlowNode: FC<{ data: FramingData }> = ({ data }) => (
     style={{ paddingLeft: GUTTER }}
   >
     <SpineMark>?</SpineMark>
-    <p className="text-foreground text-sm leading-5">{data.question}</p>
+    {data.question && <p className="text-foreground text-sm leading-5">{data.question}</p>}
     {data.escalation && (
-      <p className="text-warning mt-1.5 text-xs leading-relaxed">{data.escalation}</p>
+      <p className={cn('text-warning text-xs leading-5', data.question && 'mt-1.5')}>{data.escalation}</p>
     )}
   </div>
 )
@@ -69,11 +69,10 @@ const FramingFlowNode: FC<{ data: FramingData }> = ({ data }) => (
 const FilesFlowNode: FC<{ data: FilesData }> = ({ data }) => (
   <div className={SPINE_NODE} style={{ paddingLeft: GUTTER }}>
     <SpineMark>{data.step}</SpineMark>
-    <Eyebrow>
-      <span className="sr-only">{data.label} · </span>
-      {data.heading}
-    </Eyebrow>
-    <FileWorkList works={data.works} className="mt-1" />
+    <span className="sr-only">
+      {data.label} · {data.heading}
+    </span>
+    <FileWorkList works={data.works} className={LEADS_LINE} />
   </div>
 )
 
@@ -95,6 +94,11 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         )}
       />
     )}
+    {data.calls ? (
+      <span className="sr-only">
+        {data.label} · {data.sub}
+      </span>
+    ) : (
     <div className="flex items-start justify-between gap-2">
       <Eyebrow>
         <span className="sr-only">{data.label} · </span>
@@ -110,9 +114,10 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         />
       )}
     </div>
+    )}
     {/* The model's sentence, when it wrote one: it names the intent. A step
         without one loses nothing — its rows say what it did. */}
-    {data.text ? <p className="text-foreground mt-0.5 text-sm leading-5">{data.text}</p> : null}
+    {data.text ? <p className={cn('text-foreground text-sm leading-5', !data.calls && 'mt-0.5')}>{data.text}</p> : null}
     {/* A step stored before the action rows (ADR-0132) still names its tools. */}
     {!data.calls && data.actions.length > 0 ? (
       <ul className="text-muted-foreground mt-1 flex flex-wrap text-xs leading-4">
@@ -130,6 +135,7 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         compact={data.compact}
         linking={data.linking}
         ruled={false}
+        leads={!data.text}
         foldable={!data.live && !everyDetail && !data.everyStep}
         opened={data.stepOpen}
         onOpenedChange={data.onStepOpenChange}

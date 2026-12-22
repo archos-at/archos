@@ -42,6 +42,7 @@ export const createConversationActions = (
   | 'setProjectId'
   | 'enterSide'
   | 'retryLastUserMessage'
+  | 'sendOrPrefill'
   | 'insertRemoteMessages'
 > => {
   return {
@@ -370,6 +371,12 @@ export const createConversationActions = (
       const reopen = linkedId ?? rememberedOnSide(get(), projectId)
       const last = conversations.find((c) => c.id === reopen && onSide(c) && c.userId === currentUserId)
       if (last) get().selectConversation(last.id)
+    },
+
+    sendOrPrefill: (text) => {
+      const { chatSendFn, setComposerPrefill } = get()
+      if (chatSendFn) chatSendFn(text)
+      else setComposerPrefill(text)
     },
 
     retryLastUserMessage: () => {

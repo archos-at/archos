@@ -7,7 +7,6 @@ import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import {
   ChevronDown,
   CheckCircle2,
-  AlertTriangle,
   CircleHelp,
   CircleMinus,
   Circle,
@@ -21,7 +20,7 @@ import { SlideBelowScope, useSlideBelow } from '@/components/motion/slide-below'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useMorph } from '@/components/motion/morph'
 import { SectionLabel } from '@/components/ui/section-label'
-import { Spinner } from '@/components/ui/spinner'
+import { InterruptionNotice } from './chat-thinking/interruption-notice'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useLayoutStore } from '@/features/layout/store'
@@ -33,6 +32,8 @@ import { buildCitationModel } from '../lib/citations'
 import { liveLine } from '../lib/turn-events'
 import { deriveExecutedSteps } from '../lib/executed-steps'
 import { fileWork } from '../lib/file-work'
+import { useConnectionRestoring } from '../connection-restoring'
+import { useChatStore } from '../store'
 import { hasOpenTodo, latestTodos } from '../lib/todos'
 import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/use-elapsed-seconds'
 import { useThrottledText } from '../hooks/use-throttled-text'
@@ -72,6 +73,8 @@ export interface ChatThinkingProps {
   isRecoveryPending?: boolean
   isWaiting?: boolean
   isStopped?: boolean
+  restarted?: boolean
+  onContinue?: () => void
   endedAs?: ThinkingEnding
   enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
@@ -123,6 +126,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   isRecoveryPending = false,
   isWaiting = false,
   isStopped = false,
+  restarted = false,
+  onContinue,
   endedAs,
   messageFiles = [],
   userQuestion = '',
@@ -172,7 +177,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const citedCount = overview.cited
 
   const liveActivity = liveLine(steps, t, userQuestion || null)
-  const activityLabel = useThrottledText(liveActivity ?? t('thinking.working'), ACTIVITY_MIN_HOLD_MS)
+  const restoring = useConnectionRestoring(useChatStore((s) => s.currentConversation?.id)) && isThinking
+  const activityLabel = useThrottledText((restoring ? t('connection.restoring') : liveActivity) ?? t('thinking.working'), ACTIVITY_MIN_HOLD_MS)
   const elapsedSeconds = useElapsedSeconds(isThinking || isWaiting, since)
   const [sawLive, setSawLive] = useState(isThinking)
   if (isThinking && !sawLive) setSawLive(true)
@@ -624,26 +630,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       <AnimatePresence initial={false}>
         {isInterrupted && (
           <HeightArrival key="interrupted" testId="thinking-interrupted">
-            <div className="relative border-t border-border px-4 pb-3 pt-2.5">
-              <AnimatePresence initial={false} mode="popLayout">
-                <motion.div
-                  key={isRecoveryPending ? 'recovering' : 'interrupted'}
-                  className="flex items-start gap-2"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1, transition: enter }}
-                  exit={{ opacity: 0, transition: leave }}
-                >
-                  {isRecoveryPending ? (
-                    <Spinner size="xs" className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
-                  )}
-                  <span className="text-xs leading-relaxed text-muted-foreground" role="status">
-                    {t(isRecoveryPending ? 'thinking.recoveringNotice' : 'thinking.interruptedNotice')}
-                  </span>
-                </motion.div>
-              </AnimatePresence>
-            </div>
+            <InterruptionNotice
+              recovering={isRecoveryPending}
+              restarted={restarted}
+              onContinue={onContinue}
+              enter={enter}
+              leave={leave}
+            />
           </HeightArrival>
         )}
       </AnimatePresence>

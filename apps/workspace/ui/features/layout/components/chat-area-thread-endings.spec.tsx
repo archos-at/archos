@@ -254,6 +254,15 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
     expect(derivation()).toMatchObject({ endedAs: 'failed', isInterrupted: false })
   })
 
+  test('a turn a restart cut off is interrupted, not stopped, and the newest one offers to go on', () => {
+    const cut = { stopped: true, interrupted: true } as const
+    use(thread([question(), answer('Halber Satz', cut)]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation()).toMatchObject({ isInterrupted: true, isStopped: false, restarted: true })
+    expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
+  })
+
   test('a turn the queue refused is not handled, not failed and not done', () => {
     use(
       thread([

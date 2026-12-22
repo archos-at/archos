@@ -192,8 +192,9 @@ class ChatRegistry(ConversationFencing):
         if running:
             logger.info("Draining %d chat turn(s), up to %.0fs", len(running), timeout)
             _, pending = await asyncio.wait(running, timeout=timeout)
-        for task in pending:
-            task.cancel()
+        for turn in list(self._turns.values()):
+            if turn.task in pending:
+                turn.interrupt()
         if pending:
             logger.warning("Cancelling %d chat turn(s) still running after the drain", len(pending))
             await asyncio.wait(pending, timeout=drain_cancel_grace())

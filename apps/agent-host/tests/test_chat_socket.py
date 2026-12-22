@@ -1622,8 +1622,47 @@ async def test_a_drain_that_runs_out_cancels_the_turn_with_a_terminal(harness):
 
     assert asker.events()[-1]["type"] == "RUN_FINISHED"
     assert asker.events()[-1]["outcome"] == "cancelled"
+    assert asker.events()[-1]["result"]["interrupted"] is True
     assert gate.torn_down
     await until(lambda: not _marker_held(relay_bus))
+
+
+async def test_a_turn_a_person_stops_is_not_called_interrupted(harness):
+    gate = Gate()
+    sock = harness(gate.turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: gate.calls)
+    sock.client(type="cancel_turn", turn_id="t1")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert not sock.events()[-1]["result"].get("interrupted")
+
+
+async def test_the_steps_of_an_interrupted_turn_without_a_word_are_kept_on_the_question(harness, monkeypatch):
+    handed: list[tuple[Any, ...]] = []
+
+    async def steps(*args: Any) -> bool:
+        handed.append(args)
+        return True
+
+    monkeypatch.setattr(chat_turn, "post_internal_turn_steps", steps)
+    started = asyncio.Event()
+
+    async def searching(request, ask):
+        yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
+        started.set()
+        await asyncio.Event().wait()
+
+    owner, _, _ = _replicas()
+    sock = harness(searching, owner).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await started.wait()
+
+    await owner.drain(timeout=0.05)
+    await _settle_background()
+
+    [(_, _, turn_id, frames)] = handed
+    assert (turn_id, frames[0]["step"]["id"]) == ("t1", "tool:1")
 
 
 async def test_with_the_bus_down_and_affinity_on_the_fence_fails_open(harness, monkeypatch):

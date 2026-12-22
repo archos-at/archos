@@ -167,9 +167,29 @@ describe('ChatThinking', () => {
 
       expect(header().getByText('Interrupted')).toBeInTheDocument()
       expect(
-        screen.getByText('This answer was not finished, and the server has none. Please send the question again.')
+        screen.getByText('This answer was not finished.')
       ).toBeInTheDocument()
       expect(screen.queryByText('Fetching the answer')).not.toBeInTheDocument()
+    })
+
+    test('work a restart cut off says so and offers to go on', async () => {
+      const onContinue = vi.fn()
+      render(
+        <ChatThinking steps={[createStep()]} isThinking={false} isInterrupted restarted onContinue={onContinue} />
+      )
+
+      expect(header().getByText('Interrupted')).toBeInTheDocument()
+      expect(screen.getByText('A restart interrupted the work. What is already done is kept.')).toBeInTheDocument()
+      act(() => screen.getByRole('button', { name: 'Continue' }).click())
+      expect(onContinue).toHaveBeenCalledOnce()
+    })
+
+    test('nothing offers to go on while a finished answer is still looked for', () => {
+      render(
+        <ChatThinking steps={[createStep()]} isThinking={false} isInterrupted isRecoveryPending onContinue={vi.fn()} />
+      )
+
+      expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
     })
 
     test('isWaiting takes priority over isInterrupted', () => {

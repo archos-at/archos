@@ -71,6 +71,8 @@ async def persist_turn_result(
 ) -> bool:
     metadata = turn_row_metadata(finished)
     if metadata is None:
+        if finished.result.interrupted and turn_id and step_frames:
+            in_background(post_internal_turn_steps(conversation_id, organization_id, turn_id, step_frames))
         return False
     if turn_tagged(LICENSED_TRACE_TAG):  # read licensed text: the distiller takes no vote on it (E44, ADR-0164)
         metadata["licensed_text"] = True
@@ -205,6 +207,7 @@ class RunningTurn:
     envelope: SignedEnvelope | None = None
     envelope_user_id: str | None = None
     persisting: asyncio.Task[Any] | None = None
+    interrupted: bool = False
     origin: answer_finished.TurnOrigin = answer_finished.TYPED_IN_CHAT
     reply: Reply | None = None
     started_at: float = field(default_factory=time.monotonic)
@@ -310,6 +313,10 @@ class RunningTurn:
         self.stop()
         return None
 
+    def interrupt(self) -> None:
+        self.interrupted = True
+        self.stop()
+
     def stop(self) -> None:
         if self.task is not None and not self.task.done() and not self.task.cancelling():
             self.task.cancel()
@@ -323,5 +330,6 @@ class RunningTurn:
             cards=kept.cards,
             answer_meta=kept.answer_meta,
             reasoning_effort=self.reasoning_effort,
+            interrupted=self.interrupted,
         )
         await self.finish(RunFinishedBody(outcome="cancelled", result=result))

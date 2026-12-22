@@ -155,6 +155,24 @@ describe('fileWork', () => {
     ])
   })
 
+  test('a helper run between the files is no row of its own', () => {
+    const made = run('b', { ...making, status: 'ok', made: ['Raumbuch.xlsx'] })
+    const files = (steps: StoredThinkingStep[], live = false) => fileWork(steps, live).map((work) => work.file)
+    expect(files([run('a', { status: 'ok' }), made])).toEqual(['Raumbuch.xlsx'])
+    expect(files([run('a', { status: 'ok', result: 'gelesen' }), made])).toEqual(['Raumbuch.xlsx'])
+    expect(files([run('a', { status: 'error' }), made])).toEqual(['Raumbuch.xlsx'])
+    expect(files([made, run('c', {}, { complete: false })], true)).toEqual(['Raumbuch.xlsx'])
+  })
+
+  test('a failed step nothing made good stays in sight', () => {
+    const steps = [run('b', { ...making, status: 'ok', made: ['Raumbuch.xlsx'] }), run('c', { status: 'error' })]
+    expect(fileWork(steps, false).map((work) => work.outcome)).toEqual(['made', 'failed'])
+  })
+
+  test('a cut-off text is no result', () => {
+    expect(fileWork([run('a', { status: 'ok', result: '12 Zeilen und …' })], false)[0].result).toBeUndefined()
+  })
+
   test('the stored turn reads the same as the live one', () => {
     const steps = storedSteps([
       {

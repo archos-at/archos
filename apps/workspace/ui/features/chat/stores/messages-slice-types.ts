@@ -74,6 +74,7 @@ export type MessagesSlice = {
   consumeComposerPrefill: () => ComposerPrefill | null
   setChatSendFn: (fn: ChatSendFn | null) => void
   retryLastUserMessage: () => void
+  sendOrPrefill: (text: string) => void
 
   insertRemoteMessages: (
     conversationId: string,

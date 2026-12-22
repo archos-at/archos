@@ -407,7 +407,7 @@ class TestTheCall:
         assert {"answer_check_elapsed_ms", "answer_check_evidence_chars", "answer_check_answer_chars"} <= set(metadata)
 
     async def test_a_long_exception_class_name_fits_the_wire(self):
-        from agent.common.wire_v2 import ConfidenceCheck
+        from agent.common.wire_confidence import ConfidenceCheck
 
         long_error = type("E" * 150, (RuntimeError,), {})
         outcome = await llm_judge(_Model(error=long_error("x")))(_evidence())
