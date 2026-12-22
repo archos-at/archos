@@ -21,7 +21,7 @@ export async function countDocumentsStillReading(reach: SearchReach, includeArch
   return Number(row?.reading ?? 0)
 }
 
-const NAME_WORDS_MAX = 20_000
+const NAME_WORDS_MAX = 5_000
 
 export async function listDocumentNameWords(reach: SearchReach, filters: DocumentFilters, initials: readonly string[]): Promise<string[]> {
   if (initials.length === 0) return []

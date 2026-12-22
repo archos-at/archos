@@ -425,6 +425,23 @@ describe('runSearch', () => {
     expect(firstSteps.listDocumentNameWords).not.toHaveBeenCalled()
   })
 
+  it('asks for no name words for a long text that finds nothing, and suggests nothing', async () => {
+    repository.searchDocumentPage.mockReset().mockResolvedValue({ rows: [], total: 0, similar: 0 })
+    const text = 'Brandschutzkonzpet für das Wohnhaus mit acht Wohnungen in der Hubergasse'
+    expect(await runSearch(session, {}, { kinds: ['document'], facets: false, text })).not.toHaveProperty('suggestion')
+    expect(firstSteps.listDocumentNameWords).not.toHaveBeenCalled()
+  })
+
+  it('answers without the count of files still being read when counting them fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    firstSteps.countDocumentsStillReading.mockRejectedValue(new Error('timeout'))
+    const answer = await runSearch(session, {}, { kinds: ['document'], facets: false, text: 'Brandschutz' })
+    expect(answer.sections.document?.total).toBe(1)
+    expect(answer.stillReading).toBeNull()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('still being read'), expect.any(Error))
+    warn.mockRestore()
+  })
+
   it('hands the project the reader is in to every kind it orders, and leaves the scope alone', async () => {
     await runSearch(session, {}, { text: 'Brandschutz', nearProjectId: PROJECT })
     expect(repository.searchDocumentPage).toHaveBeenLastCalledWith(reach, expect.anything(), expect.objectContaining({ nearProjectId: PROJECT }))
