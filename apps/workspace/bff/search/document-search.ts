@@ -40,7 +40,6 @@ import { searchAnnotations, searchConversations, searchFolders, searchProjects }
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
 import { newestRevisions, newestStateFirst } from './newest-revisions'
-import { countDocumentsStillReading, listDocumentNameWords } from './first-steps-repository'
 import { countDocumentsStillReading, listDocumentNameWords, reachesPlanNumbers } from './first-steps-repository'
 import { correctedText, initialsOf } from './spelling'
 
