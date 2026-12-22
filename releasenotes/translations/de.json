@@ -5580,6 +5580,10 @@
     "de": "Beim Gedrückthalten einer Datei auf dem Smartphone öffnen sich nicht mehr zwei Menüs übereinander, sondern nur noch das Dateimenü."
   },
   {
+    "en": "On a phone, project settings and organization settings list all their sections in one menu. Before, most of them stood past the edge of the screen.",
+    "de": "Auf dem Smartphone zeigen die Projekt- und Organisationseinstellungen alle Bereiche in einem Menü an. Zuvor ragten die meisten über den Bildschirmrand hinaus."
+  },
+  {
     "en": "On a phone, switching between Persönlich and a project no longer makes the tabs at the bottom jump: they slide to their new places and the new tabs fade in.",
     "de": "Am Smartphone springen die Tabs unten beim Wechsel zwischen Persönlich und einem Projekt nicht mehr: Sie gleiten an ihre neuen Positionen und neue Tabs werden eingeblendet."
   },
@@ -5608,8 +5612,16 @@
     "de": "Auf dem Smartphone passt die Schaltfläche zum Besprechen eines Plans mit Anmerkungen wieder in die Leiste, statt über deren Rand hinauszuragen."
   },
   {
+    "en": "On a phone, the card of a Word, Excel or PDF file shows far more of the file's name.",
+    "de": "Auf dem Smartphone zeigt die Karte einer Word-, Excel- oder PDF-Datei deutlich mehr vom Dateinamen an."
+  },
+  {
     "en": "On a phone, the document type in the file preview header is shortened instead of running under the buttons.",
     "de": "Am Telefon wird die Dokumentart im Kopf der Dateivorschau gekürzt, statt unter die Schaltflächen zu laufen."
+  },
+  {
+    "en": "On a phone, the empty message box shrinks to one row while you read, so more of the answer fits on the screen. Tap it and it opens again.",
+    "de": "Auf dem Smartphone schrumpft das leere Nachrichtenfeld während des Lesens auf eine Zeile, sodass mehr von der Antwort auf den Bildschirm passt. Tippen Sie darauf, um es wieder zu öffnen."
   },
   {
     "en": "On a phone, the folders in the Ablage are shorter and closer together, so the files below them come into view sooner; each folder is still easy to tap.",
@@ -6958,6 +6970,10 @@
   {
     "en": "Tapping the middle of a symbol to count it, such as a washbasin against a wall, now picks that symbol instead of finding nothing.",
     "de": "Wenn Sie zum Zählen auf die Mitte eines Symbols tippen, etwa eines Waschbeckens an einer Wand, wird dieses Symbol nun erkannt, statt dass nichts gefunden wird."
+  },
+  {
+    "en": "Tapping the search in the project list no longer zooms the page on an iPhone.",
+    "de": "Das Antippen des Suchfelds in der Projektliste vergrößert die Seite auf einem iPhone nicht mehr."
   },
   {
     "en": "Task statuses stay live while the panel is open and use plain planning language, so finished work no longer looks like it is still running.",

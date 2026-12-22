@@ -4,6 +4,7 @@ export {
   DictationStrip,
   LiveDictationStrip,
   createDictationChannel,
+  useDictationUnderWay,
   type DictationButtonProps,
   type DictationChannel,
   type DictationSnapshot,
