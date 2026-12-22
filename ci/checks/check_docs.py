@@ -35,6 +35,9 @@ OVER_BUDGET = frozenset(
         DECISIONS,
         "VISION.md",
         "docs/compliance/dpa-subprocessor-annex.md",
+        # Recovery procedures: cut to a budget once, they lost the paragraphs between the commands.
+        "docs/deployment/kubernetes.md",
+        "docs/deployment/qdrant-runbook.md",
         "evals/turn_census/north-star-answers.md",
     }
 )
@@ -53,6 +56,8 @@ NAMES_PAGES_FREELY = (
     ":!ci/*baseline*",
 )
 
+FENCE = re.compile(r"\s*(```|~~~)")
+HEADING = re.compile(r"(#{1,6}) ")
 LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)")
 SPAN = re.compile(r"`([^`\n]+)`")
 PATH_SHAPE = re.compile(r"^[A-Za-z0-9._\-/\[\]]+$")
@@ -97,6 +102,25 @@ def check_budget(path: str, size: int) -> list[str]:
         f"{path}: {size} bytes, over {limit}. Delete what the code, a test or a check already says, then what no "
         "reader would get wrong without it."
     ]
+
+
+def check_whole(path: str, text: str) -> list[str]:
+    errors, before, fenced = [], None, False
+    for number, line in enumerate([*text.splitlines(), "# end"], 1):
+        if FENCE.match(line):
+            fenced = not fenced
+            before = (number, 0, "")
+            continue
+        if fenced or not line.strip():
+            continue
+        level = len(HEADING.match(line)[1]) if HEADING.match(line) else 0
+        if before and level:
+            if before[1] >= level:
+                errors.append(f"{path}:{before[0]}: a heading with nothing under it. Write the section or delete it.")
+            elif before[2].rstrip().endswith(":"):
+                errors.append(f"{path}:{before[0]}: announces something that does not follow. Restore or reword it.")
+        before = (number, level, line)
+    return errors
 
 
 def check_one_guide(files: set[str]) -> list[str]:
@@ -235,6 +259,7 @@ def main() -> int:
     for path in pages(files):
         text = Path(path).read_text(encoding="utf-8")
         errors += check_budget(path, len(text.encode())) + check_links(path, text, paths)
+        errors += check_whole(path, text)
         if path != DECISIONS and not DATED.search(path):
             errors += check_paths(path, text, known) + check_tasks(path, text, tasks)
     if errors:

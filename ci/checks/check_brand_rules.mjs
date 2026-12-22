@@ -1,8 +1,7 @@
 #!/usr/bin/env bun
 /**
  * The brand rules a machine can hold, checked over the public website.
- * The rules themselves are written in packages/brand/README.md ("Rules the checks hold");
- * this file is their enforcement, so a rule changes in both places at once.
+ * Each rule is the function that holds it.
  *
  *   bun ci/checks/check_brand_rules.mjs                   from the repo root
  *   bun ci/checks/check_brand_rules.mjs --require-build   also fail when no built pages exist
@@ -252,7 +251,7 @@ async function main() {
   }
 
   if (problems.length > 0) {
-    console.error(`brand rules: ${problems.length} problem(s) (rules: packages/brand/README.md, "Rules the checks hold")`)
+    console.error(`brand rules: ${problems.length} problem(s)`)
     for (const p of problems) console.error(`  ${p}`)
     process.exit(1)
   }

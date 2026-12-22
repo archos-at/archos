@@ -56,7 +56,7 @@ re-ingested, which is why the rewrite is a script.
 ## Procedure
 
 Run it from a pod that has `QDRANT_URL` and `QDRANT_API_KEY` and the
-repository's `scripts/` (every `aiq-api` pod).
+repository's `scripts/` (every `api` pod).
 
 1. **Deploy the release and let the rollout finish.** The first backend start
    creates the new payload indexes on both collections (`ensure_payload_indexes`
@@ -92,7 +92,7 @@ repository's `scripts/` (every `aiq-api` pod).
    tells you how many would change and which fields:
 
    ```bash
-   kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rename_payload_keys.py all
+   kubectl -n grid exec deploy/api -- python scripts/qdrant_rename_payload_keys.py all
    ```
 
    Expect `project_facts`, `clause_id`, `guideline` and `chunking` counts on the
@@ -106,7 +106,7 @@ repository's `scripts/` (every `aiq-api` pod).
    the next change to that project; rerun the step to catch it):
 
    ```bash
-   kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rename_payload_keys.py all --apply
+   kubectl -n grid exec deploy/api -- python scripts/qdrant_rename_payload_keys.py all --apply
    ```
 
    Per point it first SETS the English fields, then DELETES the German keys, in
@@ -118,7 +118,7 @@ repository's `scripts/` (every `aiq-api` pod).
    German `chunking` value:
 
    ```bash
-   kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rename_payload_keys.py all --verify
+   kubectl -n grid exec deploy/api -- python scripts/qdrant_rename_payload_keys.py all --verify
    ```
 
    Then compare the point counts with step 3 (equal), open one point
@@ -137,7 +137,7 @@ repository's `scripts/` (every `aiq-api` pod).
    the second branch of `_any` in `vector_store/boost.py`; `legacy_profile_token` in
    `profile_names.py`; `vector_store/legacy_rewrite.py`,
    `scripts/qdrant_rename_payload_keys.py`, their tests
-   (`test_qdrant_legacy_payload.py`) and this runbook. The old payload indexes
+   (`test_vector_store_legacy_payload.py`) and this runbook. The old payload indexes
    can then be dropped:
    `q -X DELETE "$P0/collections/piloti_office_v1/index/punkt_id"`, one per old key.
 

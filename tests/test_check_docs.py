@@ -72,6 +72,20 @@ def test_code_that_cites_an_overturned_decision_is_sent_to_its_successor(docs, t
     ]
 
 
+@pytest.mark.parametrize(
+    ("text", "whole"),
+    [
+        ("# A\n\n## B\n\nwords\n", True),
+        ("# A\n\nRun:\n\n```bash\n# not a heading\n```\n", True),
+        ("# A\n\n## Restore after losing every peer\n\n## B\n\nwords\n", False),
+        ("# A\n\nwords\n\n## Restore\n", False),
+        ("# A\n\nPaste the secrets:\n\n## B\n\nwords\n", False),
+    ],
+)
+def test_a_cut_leaves_no_hole(docs, text, whole):
+    assert (docs.check_whole("docs/x.md", text) == []) is whole
+
+
 def test_only_the_root_guide_is_kept(docs):
     assert docs.check_one_guide({"AGENTS.md", "apps/files/README.md"}) == []
     assert docs.check_one_guide({"AGENTS.md", "apps/files/AGENTS.md"})

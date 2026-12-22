@@ -17,15 +17,14 @@ cp deploy/.env.example deploy/.env      # 4. then set OPENROUTER_API_KEY and TAV
 docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env up -d --build   # 5. start the stack
 ```
 
-The building-law corpus starts empty. Put the OIB PDFs in `data/oib` (run
-`git lfs pull` first), then upload them to the running backend:
+The building-law corpus starts empty. Put the OIB PDFs in `data/oib`, then upload them to the running backend:
 
 ```bash
 ADMIN_TOKEN=... uv run python scripts/upload_oib_corpus.py data/oib
 ```
 
 Auth needs the `WORKOS_*` values in `deploy/.env` (`deploy/.env.example`
-lists every variable).
+lists the common variables).
 Without them, set `REQUIRE_AUTH=false` for a local run.
 
 ## Development

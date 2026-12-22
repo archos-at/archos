@@ -91,7 +91,7 @@ Three things are not issues, and each keeps its own word:
 a **proposal** is a change to the record waiting for a yes, a **task** is a
 procedure the agent runs, and the **inbox** is where a person's notifications
 wait. An issue the agent or a guest raised waits in **triage** until someone in
-the office accepts it. Today an issue exists only on a page of a document, under
+the office accepts it. Today an issue exists only on a document (a page, a passage or a model view), under
 the code name `annotation`.
 
 ## The stands
@@ -224,8 +224,7 @@ evidence. These are the axioms we take from it.
    Around 40% "very disappointed" is the usual bar. The team will tell you the
    truth before churn does, but only if you ask.
 6. **Usage overrules vibes, including the owner's.** Vibes decide what to try,
-   not what to keep building. Session replay and its summaries
-   (posthog-migration) and the
+   not what to keep building. Session replay and its summaries and the
    Langfuse traces are the record. Existing offices judge against their old
    workflow, and new ones show what the product invites. Read both and do not
    average them. The number that says whether an office lives here: its people
