@@ -67,8 +67,8 @@ import {
   invalidateProjectProfileCaches,
   invalidateProjectPromptViewCache,
   loadProjectFederalState,
-  loadProjectPromptView,
 } from './prompt-view'
+import { loadProjectPromptView } from './prompt-view-load'
 
 class TestStore implements CacheStore {
   readonly map = new Map<string, { value: string; expiresAt: number }>()
@@ -376,5 +376,50 @@ describe('the derived classes the agent reads follow the gate the page shows the
     const view = await loadProjectPromptView('p1', 'org-law')
     expect(view).not.toContain('building_class')
     expect(view).toContain('PROJECT_CONTEXT v1')
+  })
+})
+
+describe('two spellings of one address, recorded before they counted as one', () => {
+  const NOW = '2026-11-01T00:00:00.000Z'
+  const stored = 'PROJECT_CONTEXT v1\n\ncontested:\n- site_address: Lacknergasse 12, 1180 Wien | alternativ: 1180 Wien, Lacknergasse 12'
+  const holding = (alternative: string) => ({
+    profile: {
+      facts: {},
+      goals: {},
+      unknowns: [],
+      assumptions: {
+        site_address: {
+          value: 'Lacknergasse 12, 1180 Wien',
+          status: 'unconfirmed',
+          reason: 'r',
+          source: 'agent_suggested',
+          updatedAt: NOW,
+          alternatives: [{ value: alternative, evidence: [], recordedAt: NOW }],
+        },
+      },
+    },
+    profilePromptView: stored,
+  })
+
+  beforeEach(() => {
+    setCacheStore(new TestStore())
+    rowsByOrg.clear()
+    rolesSection = ''
+    unreadableSection = ''
+  })
+
+  it.each([
+    ['an office', 'org-a', 'org-a'],
+    ['a deployment without offices', 'anon', null],
+  ])('are no contradiction to the agent of %s, though the stored view still names one', async (_, row, organizationId) => {
+    rowsByOrg.set(row, holding('1180 Wien, Lacknergasse 12'))
+    const view = await loadProjectPromptView('p1', organizationId)
+    expect(view).toContain('site_address=Lacknergasse 12, 1180 Wien')
+    expect(view).not.toContain('contested:')
+  })
+
+  it('leave a real contradiction in the view', async () => {
+    rowsByOrg.set('org-a', holding('Lacknergasse 14, 1180 Wien'))
+    expect(await loadProjectPromptView('p1', 'org-a')).toContain('contested:')
   })
 })

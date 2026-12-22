@@ -1,6 +1,6 @@
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProfileAlternative } from '@/lib/project-profile/evidence-schema'
-import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
+import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import { houseKey, placeKey, streetKey } from '@/lib/site-resolution/normalize'
 import { parseAddress, type ParsedAddress } from '@/lib/site-resolution/parse'
 import { questionForKey } from './needs'
@@ -55,4 +55,23 @@ export function contradictingAlternatives(
 ): ProfileAlternative[] {
   const alternatives = [...(entry.alternatives ?? [])]
   return alternatives.every((alternative) => sameStatement(key, entry.value, alternative.value)) ? [] : alternatives
+}
+
+function settled<E extends { value: ProjectPrimitiveValue; alternatives?: readonly ProfileAlternative[] }>(
+  entries: Record<string, E>
+): Record<string, E> {
+  let current = entries
+  for (const [key, entry] of Object.entries(entries ?? {})) {
+    if (!entry.alternatives?.length || contradictingAlternatives(key, entry).length > 0) continue
+    current = { ...current, [key]: { ...entry, alternatives: [] } }
+  }
+  return current
+}
+
+/** The profile as a prompt may tell it: without the spellings that contradict nothing. The same object where there are none. */
+export function withoutSettledSpellings(profile: ProjectProfile): ProjectProfile {
+  const facts = settled(profile.facts)
+  const assumptions = settled(profile.assumptions)
+  if (facts === profile.facts && assumptions === profile.assumptions) return profile
+  return { ...profile, facts, assumptions }
 }

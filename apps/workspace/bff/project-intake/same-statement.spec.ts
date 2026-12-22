@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
-import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import type { ProjectProfile } from '@/lib/project-profile/types'
 import { planDecisions } from './decisions'
-import { contradictingAlternatives, fullerStatement, sameStatement } from './same-statement'
+import { contradictingAlternatives, fullerStatement, sameStatement, withoutSettledSpellings } from './same-statement'
 
 const NOW = '2026-12-22T09:00:00.000Z'
 const address = (a: string, b: string): boolean => sameStatement('site_address', a, b) && sameStatement('site_address', b, a)
@@ -56,9 +55,9 @@ describe('a profile written before the rule', () => {
     },
   }
 
-  it('shows neither the person nor the agent a contradiction', () => {
+  it('is no contradiction to the person, nor in the profile a prompt is built from', () => {
     expect(contradictingAlternatives('site_address', profile.assumptions.site_address)).toEqual([])
-    expect(buildProjectPromptView(profile)).not.toContain('contested:')
+    expect(withoutSettledSpellings(profile).assumptions.site_address).toEqual({ ...profile.assumptions.site_address, alternatives: [] })
   })
 
   it('keeps every value in its place once one of them does contradict', () => {
@@ -67,6 +66,12 @@ describe('a profile written before the rule', () => {
       { value: 'Lacknergasse 14, 1180 Wien', evidence: [], recordedAt: NOW },
     ]
     expect(contradictingAlternatives('site_address', { value: 'Lacknergasse 12, 1180 Wien', alternatives })).toEqual(alternatives)
+  })
+
+  it('is handed on as it is where nothing is settled', () => {
+    const alternatives = [{ value: 'Lacknergasse 14, 1180 Wien', evidence: [], recordedAt: NOW }]
+    const open = { ...profile, assumptions: { site_address: { ...profile.assumptions.site_address, alternatives } } }
+    expect(withoutSettledSpellings(open)).toBe(open)
   })
 
   it('says who confirmed a value and keeps the file it was read from', () => {
