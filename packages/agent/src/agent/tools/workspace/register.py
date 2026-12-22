@@ -76,7 +76,7 @@ CALL_TOOL = SERVER_TOOLS["call"].replace("-", "_")
 
 DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
 
-_DOOR_STEP_FIELDS = {"describe": ("name", "field"), "report_missing": ("description", "category")}
+_DOOR_STEP_FIELDS = {"describe": ("name", "field", "variant"), "report_missing": ("description", "category")}
 
 
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."

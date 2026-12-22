@@ -260,7 +260,7 @@ export const createSessionServerSyncSlice: StateCreator<
       }
 
       const running = runningTurnIn(turns, conversationId)
-      const arrived = running ? askedBeforeTurn(messages, target.messages, running.turnId) : messages
+      const arrived = running ? askedBeforeTurn(messages, target.messages, running) : messages
       const merged = target.contentLocked ? messages : mergeRemoteMessages(target.messages, arrived, false).messages
       clearAwaitingServerMessages(conversationId)
       if (merged === target.messages && withheldFrom === target.withheldFrom) return

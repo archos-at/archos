@@ -89,7 +89,8 @@ async def test_a_proposed_write_puts_the_card_in_the_chat_with_the_servers_propo
 
     text = await workspace.run_call("folder-rename", CALL_INPUT)
 
-    assert text == f"{PROPOSED_TEXT} Proposal {PROPOSAL_ID}: Rename (folder-rename)."
+    assert text.startswith(f"{PROPOSED_TEXT} Proposal {PROPOSAL_ID}: Rename (folder-rename).")
+    assert "already sees this proposal as a card" in text and "finish now with one sentence" in text
     (card,) = registry.snapshot()
     assert card == {
         "type": "operation_proposal",
@@ -188,7 +189,9 @@ async def test_a_text_that_names_the_proposal_is_not_told_twice(server, registry
     said = f"Waits for the person: Rename (folder-rename) (proposal {PROPOSAL_ID}). Nothing has changed yet."
     server.append(structured_answer(proposed(), said))
 
-    assert await workspace.run_call("folder-rename", CALL_INPUT) == said
+    text = await workspace.run_call("folder-rename", CALL_INPUT)
+
+    assert text.startswith(said) and text.count(PROPOSAL_ID) == 1
     assert len(registry.snapshot()) == 1
 
 
