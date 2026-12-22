@@ -95,54 +95,29 @@ What moved, and what holds it now:
 
 **Not at the target.** LCP with the slowed processor did not improve: the
 median page went from 3.7 to 3.8 s on the desktop and from 3.6 to 3.4 s on the
-phone, and the slowest is project files with 5.7 s. The axe rule `label-content-name-mismatch` (WCAG 2.5.3) fails on 19 of
-the 34 cold pages, so `task local:measure` still ends in failure: the project switch, the account
+phone, and the slowest is project files with 5.7 s. The axe rule
+`label-content-name-mismatch` (WCAG 2.5.3) fails on 19 of the 34 cold pages, so
+`task local:measure` still ends in failure: the project switch, the account
 menu, „Temporär“ and the folder cards carry a label that leaves out some of
 their visible text.
 
 ### Real offices
 
-PostHog, `customer_events` (our own offices left out), read on 22 December 2026.
-There are few people behind each number: read them as cases, not as rates.
+Customer numbers stay in PostHog. All three measures read `customer_events`,
+which leaves our own offices out:
 
-| Measure | Last 30 days | Last 90 days |
-|---|---|---|
-| First visit to first finished answer, median of those who got one | 31 min (3 people: 7 min, 31 min, 6 days) | 14.5 min (11 people) |
-| … who got one within 10 minutes | 1 of 5 | 4 of 15 |
-| … who never got one | 2 of 5 | 4 of 15 |
-| Back on day 7 to 13 | 1 of 2 | 12 of 27 |
-| … without asking a question | 1 of 2 | 5 of 27 |
+| Measure | Query |
+|---|---|
+| First visit to first finished answer | per person, the first `user_signed_in` to the first `answer_completed` or `answer_finished` with `outcome` `ok`; count only people whose first `$pageview` falls together with that sign-in |
+| Week 1 return | per person, any `$pageview` on day 7 to 13 after the first one; without a `chat_message_sent` in those days it is a return without a question |
+| CLS, LCP, INP per page | p75 of `$web_vitals_CLS_value`, `_LCP_value` and `_INP_value` on `$web_vitals`, by `$pathname` with the ids taken out, always beside the number of samples |
 
-First visits are the people whose first page and first sign-in fall together
-(sign-ins are recorded since 20 October). The return counts everyone first seen
-since 11 October at least 14 days ago, so some of them are older users.
+**The page on a `$web_vitals` row is where the number was sent, not where the
+shift happened.** Read `$web_vitals_CLS_event`: `attribution.largestShiftTarget`
+names the element and `navigationURL` the page it began on. That is how the PDF
+page stack was found; a cold load cannot show it, because no document is open.
 
-p75 over 90 days, for pages with five or more CLS samples, and base knowledge
-(three samples). The number of samples is in brackets.
-
-| Page | CLS | LCP | INP |
-|---|---|---|---|
-| Project chat | 0.432 (111) | 2.1 s (126) | 160 ms (235) |
-| Project files | 0.188 (80) | 2.1 s (85) | 176 ms (91) |
-| Projects | 0.007 (31) | 2.2 s (60) | 132 ms (42) |
-| Archive | 0.053 (25) | 2.1 s (24) | 504 ms (35) |
-| Personal chat | 0.044 (25) | 2.8 s (39) | 72 ms (43) |
-| Office shelf | 0.142 (11) | 2.7 s (11) | 144 ms (17) |
-| Profile | 0.000 (8) | 1.4 s (7) | 64 ms (5) |
-| Project setup | 0.183 (5) | 0.8 s (12) | 170 ms (10) |
-| Base knowledge | 0.515 (3) | 2.4 s (1) | 176 ms (5) |
-
-In the last 30 days only two pages have twenty samples: project chat (CLS 0.156,
-LCP 2.6 s, INP 292 ms) and personal chat (0.044, 2.8 s, 72 ms).
-
-**The page on a row is where the number was sent, not where the shift
-happened.** The event names the element that moved most. Two of the three base
-knowledge samples began in a project's files and chat, and the largest shift in
-the worst one is the PDF page stack. Among samples over 0.1, that stack and its
-sheet hold more shift than any other element (2.4 of 7.0). A cold load cannot
-show it, because no document is open.
-
-Still open from the same list: chat messages that move while a conversation is
+Still open from that list: chat messages that move while a conversation is
 open, a table row in an answer, and one jump of the whole page (`#main-content`)
 about nine seconds after opening.
 

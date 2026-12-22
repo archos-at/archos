@@ -47,7 +47,7 @@ LOCAL_STACK_UI_MODE="${LOCAL_STACK_UI_MODE:-dev}"
 LOCAL_STACK_BACKEND_CONFIG="${LOCAL_STACK_BACKEND_CONFIG:-configs/config_oib_openrouter.yml}"
 
 # The entitlements the pages of `measure` stand behind: without them those pages
-# answer „not found“, which never shifts and measured as perfect until 2026-12-22.
+# answer „not found“, which never shifts and reads as perfect.
 LOCAL_STACK_MEASURE_FLAGS="collaboration,inbound-mail,office-standards,skills,task-automation"
 
 # PostgreSQL server binaries: the newest under /usr/lib/postgresql, as
