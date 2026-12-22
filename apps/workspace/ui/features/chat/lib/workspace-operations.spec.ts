@@ -11,6 +11,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { liveLine } from './turn-events'
+import { derivationOverview } from './derivation-basis'
 import { foldRows, operationStep, recoveredFailures, roundGist, type WorkRound, type WorkRow } from './work-list'
 import { settledHead, workParts, workPartsText } from './work-sentence'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
@@ -93,6 +94,33 @@ describe('what a workspace call came to', () => {
     expect(recovered('unclear', false)).toBe(false)
     expect(recovered('busy', true)).toBe(false)
     expect(recovered('busy', false)).toBe(true)
+  })
+
+  test.each([
+    ['another search', { verb: 'search', shelf: 'project', query: 'Fluchtweg' }, { verb: 'search', shelf: 'project', query: 'Schallschutz' }],
+    ['another page', { verb: 'read', target: 'Plan.pdf', pages: '5' }, { verb: 'read', target: 'Plan.pdf', pages: '2' }],
+  ] as const)('%s that came back does not hide a failed call', (_name, failed, other) => {
+    const ids = (second: object) =>
+      [...recoveredFailures([
+        { id: 'bad', isComplete: true, action: { ...failed, status: 'error', failure: 'busy' } },
+        { id: 'next', isComplete: true, action: { ...second, status: 'ok' } },
+      ] as StoredThinkingStep[])]
+    expect(ids(other)).toEqual([])
+    expect(ids(failed)).toEqual(['bad'])
+  })
+
+  test('a call that failed after an earlier one worked stays failed', () => {
+    const steps = [
+      { id: 'good', isComplete: true, action: remove({}) },
+      { id: 'bad', isComplete: true, action: remove({ status: 'error', failure: 'busy' }) },
+    ] as StoredThinkingStep[]
+    expect(recoveredFailures(steps).size).toBe(0)
+  })
+
+  test('asking the person back is not research', () => {
+    const asked = (tool: string) => derivationOverview([{ id: 't', kind: 'tool', tool, isComplete: true }] as StoredThinkingStep[], []).researched
+    expect(asked('ask_user')).toBe(false)
+    expect(asked('knowledge_search')).toBe(true)
   })
 
   test('a folded step tells failed calls from those without a result', () => {

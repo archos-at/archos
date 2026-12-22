@@ -172,6 +172,33 @@ describe('the classification print', () => {
   })
 })
 
+describe('what every row of a table shares', () => {
+  it('is said once for the document variants, not dropped', () => {
+    const variant = (documentId: string, value: number) => ({ input: 'storeys_above_ground', value, documentId, name: `${documentId}.pdf`, pages: [2], planned: { value: 4 }, existing: null, shift: null })
+    const text = printed('classification-evaluate', { ...classificationBody, contested: [], variants: [variant('A', 6), variant('B', 7)] })
+    expect(text).toMatch(/Document variants \(2\): All rows: .*storeys_above_ground/)
+  })
+
+  it('says why nothing was classified', () => {
+    const gate = { state: 'none', reason: 'The project has no confirmed site.' }
+    expect(printed('classification-evaluate', { ...classificationBody, status: 'undetermined', gate, planned: null, contested: [] })).toContain('Why: The project has no confirmed site.')
+  })
+
+  it('tells failed documents, unconfirmed values and how the project ended', () => {
+    const failed = (id: string, fileSize: number) => ({ id, filename: `${id}.pdf`, fileSize, contentType: 'application/pdf', status: 'failed', createdAt: '2026-12-01T10:00:00.000Z' })
+    const text = printed('project-overview-get', {
+      ...overviewBody,
+      status: 'closed',
+      lifecycle: { status: 'closed', outcome: 'built', startedOn: '2020-01', endedOn: '2024-02' },
+      profile: { ...overviewBody.profile, assumptions: { storeys: { value: 6, status: 'unconfirmed' } } },
+      recentDocuments: [failed('a', 1000), failed('b', 2000)],
+    })
+    expect(text).toMatch(/Recent documents \(2\): All rows: .*failed/)
+    expect(text).toContain('Status: closed, outcome built, started 2020-01, ended 2024-02.')
+    expect(text).toContain('Waiting for confirmation: storeys 6.')
+  })
+})
+
 describe('a nested source list print', () => {
   it('keeps the URL column and the binding act', () => {
     const text = printed('agent-ask-get', {

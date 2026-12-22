@@ -96,6 +96,7 @@ STOPWORDS = frozenset(
     "zur".split()
 )
 WORD_PREFIX_MIN_LENGTH = 4
+BEST_VARIANT_WEIGHT = 0.25
 _ES_PLURAL = re.compile(r"(?:ss|x|z|ch|sh)es$")
 
 
@@ -142,6 +143,17 @@ def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
     return _words(name), _words(summary), _words(description)
 
 
+def _variant_indexes(op: dict[str, Any]) -> list[tuple[list[str], list[str], list[str]]]:
+    return [
+        (
+            _words(" ".join([op["name"], value, *variant["routes"].values()])),
+            _words(variant["summary"]),
+            _words(json.loads(variant["describe"])["description"]),
+        )
+        for value, variant in op.get("variants", {}).items()
+    ]
+
+
 def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -> Any:
     lists_all = query.strip() == ""
     meaningful = [group for group in groups if group[0] not in STOPWORDS]
@@ -157,10 +169,10 @@ def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -
             rarity[word] = math.log(1 + len(indexed) / (1 + df))
         return rarity[word]
 
-    def score(op: dict[str, Any]) -> float:
+    def fit(fields: tuple[list[str], list[str], list[str]]) -> float:
         if not groups:
             return 1 if lists_all else 0
-        name, summary, description = _index(op)
+        name, summary, description = fields
         lead = summary[0] if summary else None
 
         def place(word: str) -> int:
@@ -178,6 +190,12 @@ def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -
             matched += 1 if best > 0 else 0
             total += best
         return math.floor(total * (matched / len(groups)) * 1e6 + 0.5) / 1e6
+
+    def score(op: dict[str, Any]) -> float:
+        whole = fit(_index(op))
+        if whole == 0:
+            return 0
+        return whole + BEST_VARIANT_WEIGHT * max(map(fit, _variant_indexes(op)), default=whole)
 
     return score
 
