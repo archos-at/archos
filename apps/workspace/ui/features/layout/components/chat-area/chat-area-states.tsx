@@ -147,7 +147,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const projectId = useChatStore((s) => s.projectId)
   const temporary = useTemporarySwitch(conversationId).pressed
-  const { greetingName, standing } = useChatArrival()
+  const { greetingName } = useChatArrival()
   const hour = useGreetingHour()
 
   if (!isAuthenticated && !isLoading) {
@@ -201,7 +201,6 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
       </div>
 
       <SetupResumeCard projectId={projectId} />
-      {standing && <div className="mt-8 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
     </div>
   )
 }

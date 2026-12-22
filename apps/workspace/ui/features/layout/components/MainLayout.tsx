@@ -22,11 +22,11 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { ViewerActionHost } from '@/features/documents/components/viewer-action-host'
-import { BELOW_COMPOSER, COMPOSER_ON_PHONE_FLOOR, useComposerMetrics } from '../hooks/use-composer-metrics'
+import { COMPOSER_ON_PHONE_FLOOR, useComposerMetrics } from '../hooks/use-composer-metrics'
 import { useKeyboardUp } from '@/components/shell/use-keyboard-up'
 import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { cn } from '@/lib/utils'
-import { CHAT_COLUMN_FULL_HEIGHT, THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
+import { CHAT_COLUMN_FULL_HEIGHT } from '@/components/ui/thread-column'
 import { useChatStarted, useLinkedChatPending } from '../hooks/use-chat-started'
 import { useSessionRows } from '../hooks/use-session-rows'
 import { useChatDeleteFeedback } from '../hooks/use-chat-delete-feedback'
@@ -223,16 +223,6 @@ export const MainLayout: FC<MainLayoutProps> = ({
               {/* The scrims under and above the floating composer (`ComposerScrim`). */}
               <ComposerScrim />
 
-              {isThreadEmpty && standing && (
-                <div
-                  className="absolute inset-x-0 bottom-0 z-10 overflow-y-auto max-md:hidden"
-                  style={{ height: BELOW_COMPOSER }}
-                  data-testid="below-composer"
-                >
-                  <div className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-4')}>{standing}</div>
-                </div>
-              )}
-
               {/* What the agent's viewer actions move, for this page only (ADR-0144). */}
               <ViewerActionHost />
 
@@ -269,7 +259,13 @@ export const MainLayout: FC<MainLayoutProps> = ({
                   canCollaborate={canCollaborate}
                   statesTemporary={chatStarted}
                 />
-                {!chatStarted && <NewChatMailLine projectId={projectId ?? null} />}
+                {!chatStarted && (
+                  // An empty chat keeps the room of its unseen notices under the field; the launchers stand in it.
+                  <div className="-mt-10 flex flex-wrap justify-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:hidden max-md:-mt-[4.5rem] [[data-keyboard=up]_&]:hidden" data-testid="new-chat-launchers">
+                    {isThreadEmpty && standing}
+                    <NewChatMailLine projectId={projectId ?? null} />
+                  </div>
+                )}
               </motion.div>
             </>
           )}

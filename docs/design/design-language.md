@@ -1171,6 +1171,10 @@ way to do it; the Herleitung uses it first.
   in one grid cell and cross-fade. In a started chat the line under the
   composer keeps its row, and every statement it can make stands in one
   cell. The toolbar's mark keeps its slot after the title and only fades.
+- **What waits in a project stands as at most three small launchers under the
+  empty chat's field** (the owner, 2026-12-22: two lists there were „super
+  busy“): new documents, the reader's open points, mails to file. Each shows
+  only while its count is above 0, so a quiet project shows only the field.
   All of it lands at once under reduced motion. While the server confirms,
   the switch keeps the wanted state at full ink and takes no second press;
   it never dims. On a new chat the switch is a draft (`composerTemporary`)

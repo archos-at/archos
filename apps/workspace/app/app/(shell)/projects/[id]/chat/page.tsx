@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { redirect } from 'next/navigation'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
@@ -9,9 +9,10 @@ import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { ProjectStandingSkeleton } from '@/features/projects/components/project-standing'
+import { getProjectStanding } from '@/lib/projects/project-standing'
+import { ProjectStanding } from '@/features/projects/components/project-standing'
+import { bestEffort } from '@/lib/best-effort'
 import { ProjectChatClient } from './project-chat-client'
-import { ProjectStandingSlot } from './project-standing-slot'
 
 interface ProjectChatPageProps {
   params: Promise<{ id: string }>
@@ -35,6 +36,7 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
     let organizationId: string | null = null
     let greetingName: string | null = null
     let canChatInProject = true
+    let standing: Awaited<ReturnType<typeof getProjectStanding>> | null = null
     try {
       const session = await getUserSession()
       if (session) {
@@ -46,6 +48,9 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
             await requireProjectAccess(session as AuthorizedSession, id, CHAT_PERMISSIONS)
           } catch {
             canChatInProject = false
+          }
+          if (!conversationId) {
+            standing = await bestEffort('project standing', () => getProjectStanding(session as AuthorizedSession, id))
           }
         }
       }
@@ -70,11 +75,7 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
         arrival={{
           resumes: await chatArrivalResumes(id, search),
           greetingName,
-          standing: (
-            <Suspense fallback={<ProjectStandingSkeleton />}>
-              <ProjectStandingSlot projectId={id} />
-            </Suspense>
-          ),
+          standing: standing && <ProjectStanding standing={standing} />,
         }}
       />
     )

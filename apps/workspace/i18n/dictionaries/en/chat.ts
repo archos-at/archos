@@ -165,16 +165,9 @@ export const chat = {
     },
   },
   standing: {
-    documents: 'Added last',
+    newDocuments: '{count, plural, one {# new document} other {# new documents}}',
     allDocuments: 'All documents',
-    noDocuments: 'No documents yet. {productName} reads what you upload and cites it.',
-    new: 'New to you',
-    points: 'Open points',
-    allPoints: 'All open points',
-    noPoints: 'Nothing open. Annotations on documents appear here, yours first.',
-    forYou: 'For you',
-    dueOn: 'due {date}',
-    overdueSince: 'overdue since {date}',
+    openPoints: '{count, plural, one {# open point for you} other {# open points for you}}',
   },
   greeting: {
     morning: 'Good morning',

@@ -7,7 +7,7 @@ import { selectThreadPhase, type ThreadPhase } from '../lib/thread-phase'
 export interface ChatArrival {
   resumes?: boolean
   greetingName?: string | null
-  /** Where the project stands, shown while the chat is empty. */
+  /** Launchers to what waits in the project, shown while the chat is empty. */
   standing?: ReactNode
 }
 

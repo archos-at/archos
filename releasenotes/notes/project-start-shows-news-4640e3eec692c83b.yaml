@@ -3,8 +3,8 @@
 # date: 2026-12-22
 features:
   - >
-    A project now opens with its newest documents and the open points that wait
-    for you, below the question field.
+    A project now opens with small buttons at the question field: documents
+    colleagues added since you last wrote, and open points that wait for you.
 improvements:
   - >
     Search in the files finds „Bodengutachten 3“ when the file is called

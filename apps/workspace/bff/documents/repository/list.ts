@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { projectShelf, shelfDocumentWhere, type DocumentShelf } from '../shelf'
@@ -126,6 +126,39 @@ export async function listProjectDocuments(
       .limit(boundedLimit)
       .offset(boundedOffset),
   )
+}
+
+export async function listProjectDocumentsAddedSince(
+  projectId: string,
+  organizationId: string,
+  {
+    since,
+    notBy,
+    hiddenFolderIds,
+    reader,
+    limit,
+  }: Pick<ListProjectDocumentsOptions, 'hiddenFolderIds' | 'reader'> & { since: Date; notBy: string; limit: number },
+): Promise<{ total: number; newest: Pick<DocumentListRow, 'id' | 'filename' | 'displayName'>[] }> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({
+        id: documents.id,
+        filename: documents.filename,
+        displayName: documents.displayName,
+        total: sql<number | string>`count(*) over ()`,
+      })
+      .from(documents)
+      .where(
+        and(
+          listingWhere(projectShelf(projectId), organizationId, { hiddenFolderIds, reader }),
+          gt(documents.createdAt, since),
+          ne(documents.createdBy, notBy),
+        ),
+      )
+      .orderBy(desc(documents.createdAt), asc(documents.id))
+      .limit(boundListLimit(limit)),
+  )
+  return { total: Number(rows[0]?.total ?? 0), newest: rows.map(({ total: _total, ...row }) => row) }
 }
 
 export interface DocumentListPage {

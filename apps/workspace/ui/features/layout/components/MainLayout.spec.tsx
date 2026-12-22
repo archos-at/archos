@@ -114,6 +114,7 @@ vi.mock('./InputArea', () => ({
 }))
 
 import { useChatStore } from '@/features/chat/store'
+import { ChatArrivalProvider } from '../hooks/use-thread-phase'
 import { useLayoutStore } from '../store'
 
 describe('MainLayout', () => {
@@ -148,6 +149,21 @@ describe('MainLayout', () => {
     expect(screen.getByTestId('withheld-from-here')).toHaveTextContent('From here on, the chat draws on a source you may not open.')
     expect(screen.queryByTestId('input-area')).toBeNull()
     expect(screen.queryByTestId('rights-lost')).toBeNull()
+  })
+
+  test.each([
+    ['an empty chat shows the project’s launchers after the question field', [], true],
+    ['a chat with messages shows none', [{ id: 'm1' }], false],
+  ])('%s', (_name, messages, shown) => {
+    chatStoreOverrides = { currentConversation: messages.length > 0 ? { id: 'session-1', title: '', messages } : null, hasHydrated: true }
+    render(
+      <ChatArrivalProvider value={{ resumes: false, standing: <a href="#x">2 open points</a> }}>
+        <MainLayout isAuthenticated={true} />
+      </ChatArrivalProvider>
+    )
+    const launcher = screen.queryByRole('link', { name: '2 open points' })
+    if (!shown) return expect(launcher).toBeNull()
+    expect(screen.getByTestId('input-area').compareDocumentPosition(launcher!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   test('an ordinary chat shows its thread and no rights notice', () => {

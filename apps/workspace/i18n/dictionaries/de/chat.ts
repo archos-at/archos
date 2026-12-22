@@ -169,16 +169,9 @@ export const chat: typeof en.chat = {
     },
   },
   standing: {
-    documents: 'Zuletzt dazugekommen',
+    newDocuments: '{count, plural, one {# neues Dokument} other {# neue Dokumente}}',
     allDocuments: 'Zur Ablage',
-    noDocuments: 'Noch keine Dokumente. Was Sie in die Ablage laden, liest {productName} und zitiert daraus.',
-    new: 'Neu für Sie',
-    points: 'Offene Punkte',
-    allPoints: 'Alle offenen Punkte',
-    noPoints: 'Nichts offen. Anmerkungen auf Dokumenten erscheinen hier, die Ihren zuerst.',
-    forYou: 'Für Sie',
-    dueOn: 'bis {date}',
-    overdueSince: 'überfällig seit {date}',
+    openPoints: '{count, plural, one {# offener Punkt für Sie} other {# offene Punkte für Sie}}',
   },
   greeting: {
     morning: 'Guten Morgen',

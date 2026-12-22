@@ -1,55 +1,29 @@
-import { describe, expect, test } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { ProjectStanding } from './project-standing'
-import type { ProjectStanding as Standing } from '@/lib/projects/project-standing-types'
 
-const EMPTY: Standing = { projectId: 'p1', documents: [], points: [] }
+const standing = (total: number, openPoints: number) => ({
+  projectId: 'p1',
+  newDocuments: { total, newest: total > 0 ? [{ id: 'd1', name: 'Grundriss EG.pdf' }] : [] },
+  openPoints,
+})
 
-describe('where a project stands, under its empty chat', () => {
-  test('a document opens itself, and one a colleague added since is marked', () => {
-    render(
-      <ProjectStanding
-        standing={{
-          ...EMPTY,
-          documents: [
-            { id: 'd1', name: 'Grundriss EG.pdf', createdAt: '2026-12-01T10:00:00.000Z', isNew: true },
-            { id: 'd2', name: 'Bescheid.pdf', createdAt: '2026-11-01T10:00:00.000Z', isNew: false },
-          ],
-        }}
-      />
-    )
-    const [first, second] = screen.getAllByTestId('standing-document')
-    expect(first).toHaveAttribute('href', '/app/projects/p1/files?doc=d1')
-    expect(first).toHaveTextContent(/New to you|Neu für Sie/)
-    expect(second).not.toHaveTextContent(/New to you|Neu für Sie/)
-  })
+test('a project where nothing waits shows no launcher', () => {
+  render(<ProjectStanding standing={standing(0, 0)} />)
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('link')).toBeNull()
+})
 
-  test('a point opens at its mark and says whose it is and that it is late', () => {
-    render(
-      <ProjectStanding
-        standing={{
-          ...EMPTY,
-          points: [
-            { id: 'a1', documentId: 'd1', documentName: 'Grundriss EG.pdf', text: 'Fluchtweg prüfen', dueOn: '2026-12-01', overdue: true, assignee: 'you' },
-          ],
-        }}
-      />
-    )
-    const point = screen.getByTestId('standing-point')
-    const url = new URL(point.getAttribute('href')!, 'http://x')
-    expect(url.searchParams.get('doc')).toBe('d1')
-    expect(url.search).toContain('a1')
-    expect(point).toHaveTextContent(/overdue since|überfällig seit/)
-    expect(point).toHaveTextContent(/For you|Für Sie/)
-  })
+test('the new documents open as a list, each leading to its file', async () => {
+  render(<ProjectStanding standing={standing(3, 0)} />)
+  expect(screen.queryByText('Grundriss EG.pdf')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: '3 new documents' }))
+  expect(screen.getByRole('link', { name: 'Grundriss EG.pdf' })).toHaveAttribute('href', '/app/projects/p1/files?doc=d1')
+  expect(screen.getByRole('link', { name: 'All documents' })).toHaveAttribute('href', '/app/projects/p1/files')
+})
 
-  test('an empty project says what will appear, and still leads to both places', () => {
-    render(<ProjectStanding standing={EMPTY} />)
-    expect(screen.getByText(/No documents yet|Noch keine Dokumente/)).toBeInTheDocument()
-    expect(screen.getByText(/Nothing open|Nichts offen/)).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/app/projects/p1/files',
-      '/app/projects/p1/files/open-points',
-    ])
-  })
+test('the open points lead to the reader’s own', () => {
+  render(<ProjectStanding standing={standing(0, 1)} />)
+  expect(screen.getByRole('link', { name: '1 open point for you' })).toHaveAttribute('href', '/app/projects/p1/files/open-points?assignee=me')
 })
