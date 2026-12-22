@@ -48,6 +48,7 @@ import { useComposerPrefill } from '../../hooks/use-composer-prefill'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
 import { isBeingRead, useHeldMessage, usePerChat } from '../../hooks/use-held-message'
+import { useComposerQuestions } from '../../hooks/use-composer-questions'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
 import { useComposerKeyboard } from '../../hooks/use-composer-keyboard'
 import { useComposerAttachments } from '../../hooks/use-composer-attachments'
@@ -341,20 +342,9 @@ export function useInputAreaController({
     composerText
   )
 
-  const showQuestionText = (own: string | null): void => {
-    handleValueChange(own ?? '')
-    if (own === null) textareaRef.current?.focus()
-  }
-  const questionPanel = questions && {
-    questions,
-    onPick: (option: string) => showQuestionText(questions.pick(option, message)),
-    onGoTo: (index: number) => showQuestionText(questions.goTo(index, message)),
-    onSkip: () => showQuestionText(questions.skip()),
-    onSkipRest: () => {
-      questions.skipRest(message)
-      showQuestionText(null)
-    },
-  }
+  const questionSteps = useComposerQuestions({
+    questions, message, isUploading, write: handleValueChange, textareaRef,
+  })
 
   const handleMentionSomeone = useCallback(() => {
     if (cannotContribute || !canMention) return
@@ -619,10 +609,7 @@ export function useInputAreaController({
     knowledgeLayerAvailable,
     projectId,
     isResponseMode,
-    questionPanel,
-    canSend: questions
-      ? questions.isAnswered(message) && !isUploading
-      : message.trim() !== '',
+    ...questionSteps,
     showStop,
     sendGlyph,
     glyphEnter,
