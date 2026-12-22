@@ -362,6 +362,7 @@ export const chat = {
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
     renameAria: 'Rename session — click to edit the title',
+    renameTitled: 'Rename “{title}”',
     renameInputAria: 'Session title',
   },
   cards: {

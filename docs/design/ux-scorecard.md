@@ -113,9 +113,17 @@ shift happened.** Read `$web_vitals_CLS_event`: `attribution.largestShiftTarget`
 names the element and `navigationURL` the page it began on. That is how the PDF
 page stack was found; a cold load cannot show it, because no document is open.
 
-Still open from that list: chat messages that move while a conversation is
-open, a table row in an answer, and one jump of the whole page (`#main-content`)
-about nine seconds after opening.
+Found from that list and fixed, reproduced in the running app at 1536 × 825:
+
+| What moved | Counted before | now |
+|---|---|---|
+| Opening an existing chat: the box of the full-screen loading overlay collapsed as it faded out | 0.823 | 0 |
+| Opening any page with a collapsed rail: the server drew it open, and `#main-content` jumped 208 px. The rail now stands in the cookie `rail` | 0.135 | 0 |
+
+Not reproduced, so not touched: a chat message that moves by about half the
+window's width late in a session, `#main-content` moving by half the window,
+and a row of the norm table in base knowledge (not, as first written
+here, a table in an answer).
 
 ## What other vendors do better
 

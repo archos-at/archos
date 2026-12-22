@@ -9,6 +9,7 @@ import { ProductTour } from '@/features/onboarding/components/product-tour'
 import { FeedbackProvider } from '@/features/product-feedback/components'
 import { useVisualViewport } from '@/hooks/use-visual-viewport'
 import { cn } from '@/lib/utils'
+import type { RailMemory } from '@/components/ui/sidebar-memory'
 import { AppSidebar } from './app-sidebar'
 import { PhonePlaceProvider } from './phone-floating-bar'
 import { useTranslations } from '@/i18n'
@@ -49,6 +50,7 @@ export interface AppShellChromeProps {
   inboundMail?: boolean
   tours: TourEligibility
   lastSide?: RailSide
+  rail?: RailMemory
   children: React.ReactNode
   overlay: React.ReactNode
   /** The phone menu button's mark: the app layer computes it from the Postfach and the product team's news. */
@@ -120,6 +122,7 @@ export function AppShellChrome({
         showModels={chrome.showModels}
         inboundMailEnabled={chrome.inboundMail}
         phoneMenuMark={chrome.phoneMenuMark}
+        rail={chrome.rail}
       />
       {children}
       </PhonePlaceProvider>
