@@ -4,12 +4,12 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { lastProjectActivityByUser } from '@/lib/conversations/repository'
 import { documentDisplayName } from '@/lib/documents/display-name'
-import { listProjectDocuments } from '@/lib/documents/repository'
+import { listProjectDocumentsAddedSince } from '@/lib/documents/repository'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import type { ProjectStanding } from './project-standing-types'
 import { projectOverviewReader } from './service'
 
-const NEWEST = 20
+export const NEW_DOCUMENTS_NAMED = 20
 
 export async function getProjectStanding(session: AuthorizedSession, projectId: string): Promise<ProjectStanding> {
   await requireProjectAccess(session, projectId, 'project:view')
@@ -19,19 +19,25 @@ export async function getProjectStanding(session: AuthorizedSession, projectId: 
     lastProjectActivityByUser(organizationId, userId, [projectId]),
   ])
   const lastHere = activity[projectId]
-  const [newest, yourPoints] = await Promise.all([
-    lastHere === undefined ? [] : listProjectDocuments(projectId, organizationId, { ...sees, limit: NEWEST }),
+  const [added, yourPoints] = await Promise.all([
+    lastHere === undefined
+      ? []
+      : listProjectDocumentsAddedSince(projectId, organizationId, {
+          ...sees,
+          since: new Date(lastHere),
+          notBy: userId,
+          limit: NEW_DOCUMENTS_NAMED + 1,
+        }),
     countProjectAnnotations(organizationId, projectId, { ...sees, statuses: ['open'], assigneeUserId: userId }),
   ])
-  const since = newest.filter((row) => lastHere !== undefined && row.createdAt.toISOString() > lastHere)
-  const theirs = since.filter((row) => row.createdBy !== userId)
-  const revisions = theirs.length === 0 ? null : await loadRevisionLinks(session, theirs, sees.reader)
+  const named = added.slice(0, NEW_DOCUMENTS_NAMED)
+  const revisions = named.length === 0 ? null : await loadRevisionLinks(session, named, sees.reader)
   return {
     projectId,
-    newDocuments: theirs
+    newDocuments: named
       .filter((row) => !revisions?.get(row.id)?.supersededBy)
       .map((row) => ({ id: row.id, name: documentDisplayName(row) })),
-    moreNew: since.length === NEWEST,
+    moreNew: added.length > named.length,
     yourPoints,
   }
 }
