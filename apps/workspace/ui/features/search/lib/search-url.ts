@@ -25,6 +25,7 @@ export interface SearchUrlState {
   dir: SortDirection | null
   filters: DocumentFilters
   projectId: string | null
+  nearProjectId?: string | null
   columns: RegisterColumn[] | null
 }
 
@@ -69,6 +70,7 @@ export const SEARCH_PARAMS = {
   pagesMax: 'pagesMax',
   archived: 'archived',
   project: 'project',
+  nearProject: 'near',
   columns: 'cols',
 } as const
 
@@ -191,6 +193,7 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
   const sort = oneOf(SEARCH_SORTS, params.get(P.sort))
   const dir = oneOf(['asc', 'desc'] as const, params.get(P.dir))
   const project = params.get(P.project)
+  const near = params.get(P.nearProject)
   const pagesMin = count(params.get(P.pagesMin))
   const pagesMax = count(params.get(P.pagesMax))
   const current = params.get(P.current)
@@ -241,6 +244,7 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
     dir,
     filters,
     projectId: project !== null && UUID.test(project) ? project : null,
+    ...(near !== null && UUID.test(near) ? { nearProjectId: near } : {}),
     columns: parseColumnsParam(params.get(P.columns)),
   }
 }
@@ -276,6 +280,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.sort, state.sort)
   set(P.dir, state.dir)
   set(P.project, state.projectId)
+  set(P.nearProject, state.nearProjectId)
   add(P.documentType, f.documentTypes)
   add(P.tag, f.tags)
   set(P.planNumber, f.planNumber)
@@ -321,6 +326,10 @@ export interface SearchBodyOptions {
   facets?: boolean
 }
 
+export function preferredProject(state: SearchUrlState): string | null {
+  return effectiveSort(state).sort === 'relevance' && state.projectId === null ? (state.nearProjectId ?? null) : null
+}
+
 export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions = {}): SearchBody {
   const text = state.text.trim()
   const filters = compactFilters(state.filters)
@@ -328,8 +337,10 @@ export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions =
   const order = state.view === 'register' ? effectiveSort(state) : null
   const sort = order && order.sort !== 'relevance' ? order.sort : state.sort === 'relevance' && text === '' ? null : state.sort
   const dir = order && order.sort !== 'relevance' ? order.dir : state.dir
+  const near = preferredProject(state)
   return {
     ...(text !== '' ? { text } : {}),
+    ...(near ? { nearProjectId: near } : {}),
     ...(kinds ? { kinds } : {}),
     ...(Object.keys(filters).length > 0 ? { filters } : {}),
     ...(sort ? { sort } : {}),
@@ -351,6 +362,7 @@ export function fromSearchBody(body: SearchBody, projectId: string | null = null
     dir: body.dir ?? null,
     filters: compactFilters(body.filters ?? {}),
     projectId,
+    ...(body.nearProjectId ? { nearProjectId: body.nearProjectId } : {}),
     columns: null,
   }
 }

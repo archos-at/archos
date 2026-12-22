@@ -258,6 +258,14 @@ describe('CommandPalette: the workspace search', () => {
     expect(screen.getByTestId('palette-group-annotation')).not.toHaveTextContent('von')
   })
 
+  it('opens all matches with the project the reader is in still preferred', async () => {
+    render(inProject())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    await userEvent.click(screen.getByTestId('palette-workspace-search'))
+    expect(push).toHaveBeenCalledWith(`/app/search?q=Fluchtweg&near=${PROJECT}`)
+  })
+
   it('offers to ask again when the search failed, and asks again on Enter', async () => {
     let calls = 0
     server.use(

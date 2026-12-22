@@ -173,4 +173,16 @@ describe('the body a search state asks', () => {
     expect(fromSearchBody(toSearchBody(list))).toEqual(list)
     expect(fromSearchBody({ text: 'x' }, PROJECT).projectId).toBe(PROJECT)
   })
+
+  it('carries the preferred project through the address into the question, only while relevance orders the whole office', () => {
+    const near = 'a1b2c3d4-0000-4000-8000-000000000001'
+    const state = { ...EMPTY_SEARCH_STATE, text: 'Schnitt', nearProjectId: near }
+    expect(parseSearchParams(writeSearchParams(state))).toEqual(state)
+    expect(parseSearchParams(new URLSearchParams('q=Schnitt&near=elsewhere'))).not.toHaveProperty('nearProjectId')
+    expect(toSearchBody(state)).toMatchObject({ nearProjectId: near })
+    expect(fromSearchBody(toSearchBody(state))).toMatchObject({ nearProjectId: near })
+    expect(toSearchBody({ ...state, sort: 'name' })).not.toHaveProperty('nearProjectId')
+    expect(toSearchBody({ ...state, text: '' })).not.toHaveProperty('nearProjectId')
+    expect(toSearchBody({ ...state, projectId: near })).not.toHaveProperty('nearProjectId')
+  })
 })
