@@ -31,7 +31,8 @@ one. A new chat appears at the top the moment you send its first message,
 titled by that message's first line in a lighter grey until ARCHOS names it;
 the name then takes its place in the same row. While the list loads, grey
 placeholder rows stand in. When the side has more, **„Alle Chats“** ends the list and opens that
-side's history. Switching between Persönlich and Projekt moves the rail at once;
+side's history. On the keyboard, Tab reaches each side
+and Enter opens it; moving over the switch changes nothing. Switching between Persönlich and Projekt moves the rail at once;
 the page follows when it has loaded. The chat you had open stays on its side:
 the other side reopens the chat you last had open there (a new one if there
 is none), never the one you left. Coming back to a side from another page, or

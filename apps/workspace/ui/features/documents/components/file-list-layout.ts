@@ -12,11 +12,14 @@ export interface FileListLayout {
 export const FileListLayoutContext = createContext<FileListLayout>({
   picking: false,
   showRank: false,
-  columns: { approval: false, pages: false, size: true },
+  columns: { index: false, approval: false, responsible: false, pages: false, size: true },
   actions: true,
 })
 
 export const FILE_LIST_META_LINE = 'text-meta text-muted-foreground block truncate font-normal tabular-nums @xl/filelist:hidden'
+export const FILE_LIST_INDEX_CELL = 'hidden @xl/filelist:table-cell'
+export const FILE_LIST_APPROVAL_CELL = 'hidden @xl/filelist:table-cell'
+export const FILE_LIST_RESPONSIBLE_CELL = 'hidden @3xl/filelist:table-cell'
 
 export const FILE_LIST_DATE_CELL = 'hidden whitespace-nowrap text-left text-xs text-muted-foreground tabular-nums @2xl/filelist:table-cell'
 export const FILE_LIST_SIZE_CELL = 'hidden whitespace-nowrap text-right text-xs text-muted-foreground tabular-nums @xl/filelist:table-cell'

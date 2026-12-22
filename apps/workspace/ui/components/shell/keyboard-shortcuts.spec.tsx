@@ -60,6 +60,14 @@ describe('KeyboardShortcuts', () => {
     }
   })
 
+  test('the cheatsheet’s list takes the focus, so the arrow keys scroll it', async () => {
+    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    fireEvent.keyDown(window, { key: '?', shiftKey: true })
+    const list = await screen.findByRole('region', { name: 'Keyboard shortcuts' })
+    expect(list).toHaveAttribute('tabindex', '0')
+    expect(within(list).getByText('All projects')).toBeInTheDocument()
+  })
+
   test('the cheatsheet documents every jump the handler actually binds', async () => {
     render(<KeyboardShortcuts authRequired canViewOrganization canAccessOfficeShelf />)
 

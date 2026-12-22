@@ -128,7 +128,7 @@ The last tile of the grid is a dashed **upload card** listing the actually accep
 
 Right-click a file, a folder, or the empty listing — the same operations as the ⋯ menu, laid out the way Finder and Explorer are: Open, Ask about this, Download, Rename, Move, Copy origin path, Delete on a file; Open, New folder inside, Rename, Move, Delete on a folder; New folder, Upload, View and Sort on empty canvas. The ⋯ stays, top-right on both file and folder tiles, so the menu is still there if you never right-click.
 
-The **detail view** (the list toggle) is a dense sortable table for a corpus past what a card grid can hold. It is fully keyboard-navigable: one tab stop into the list, then arrows to walk it and Home/End to jump to either end — and the tab stop stays on the row you walked to, so tabbing away and back does not return you to the top. Enter opens the row.
+The **detail view** (the list toggle) is a dense sortable table for a corpus past what a card grid can hold. Beside the name it shows the plan's **Index**, its **Freigabe** and who is **Zuständig**, each as soon as one file of the folder has it; on a narrow list they stand under the name. On a phone the list is what a folder opens as, unless most of its files are photos; „Kacheln“ in the `⋯` switches back and is remembered. It is fully keyboard-navigable: one tab stop into the list, then arrows to walk it and Home/End to jump to either end — and the tab stop stays on the row you walked to, so tabbing away and back does not return you to the top. The next Tab goes to that row's `⋯`, and the one after it leaves the list. Enter opens the row.
 
 A folder opens on its first hundred documents, and more load as you scroll to the end of the grid or list (a **Weitere laden** button does the same from the keyboard). A folder with thousands of documents, such as a large Bürobibliothek root, therefore opens right away instead of waiting for the whole shelf. The folder tiles, the count in the header and the folder brief are counted by the server for the whole shelf, so they stay right however little of a folder has loaded.
 
@@ -773,13 +773,17 @@ How it works underneath, from upload to answer:
 
 Every document opens in one view, whether it fills the page or stands beside a
 conversation; only its width differs. The head holds the way back („← Ablage“,
-or „← Chat“ when you came from one), the name, **ARCHOS fragen**, **Details**,
+or „← Chat“ when you came from one), the name, ‹ and › to the previous and next
+file of the list you opened it from, **ARCHOS fragen**, **Details**,
 the `⋯` menu (Herunterladen, In neuem Tab öffnen, Link kopieren, Umbenennen,
 Löschen, and „Anmerkungen exportieren“ once it has Anmerkungen) and ×. Beside a
 conversation ⋯ carries the same, „In neuem Tab öffnen“ above all. When the view
 is narrow the name gives way first and ends in „…“; the controls stay inside,
 Details becomes its icon, the people in the document fold to one face and +n,
 and a closed project keeps its icon.
+The keys ← and → do the same as ‹ and ›. In a document of several pages they turn
+the pages first and go on to the next file from the last one. A drawing zoomed
+wider than the view keeps them for scrolling.
 A file of a project, of the Bürobibliothek, of the Grundlagen and of Meine Ablage
 opens in this same view, and **ARCHOS fragen** is in its head on each of them.
 Outside a project it starts a new chat under „Persönlich“ about that file, the

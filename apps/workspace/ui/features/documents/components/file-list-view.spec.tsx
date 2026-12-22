@@ -251,6 +251,53 @@ describe('FileListView', () => {
   })
 })
 
+describe('FileListView — the plan’s Index and who has it', () => {
+  const ANNA = { userId: 'u1', name: 'Anna Erste', email: null, profilePictureUrl: null }
+
+  it('shows the printed Index and the person responsible on the row, and a dash where there is none', () => {
+    renderList([
+      doc('Grundriss.pdf', { revisionFacts: { revision: 'Index C' }, assignees: [ANNA] }),
+      doc('Notiz.pdf', { createdAt: '2026-05-01T09:00:00Z' }),
+    ])
+    expect(screen.getByRole('columnheader', { name: 'Index' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Responsible' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('file-list-index').map((cell) => cell.textContent)).toEqual(['C', '—'])
+    const [drawing, note] = screen.getAllByTestId('file-list-responsible')
+    expect(within(drawing).getByText('Anna Erste')).toBeInTheDocument()
+    expect(note).toHaveTextContent('—')
+  })
+
+  it('has neither column where no document says it', () => {
+    renderList()
+    expect(screen.queryByRole('columnheader', { name: 'Index' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Responsible' })).not.toBeInTheDocument()
+  })
+
+  it('says both, and the approval, on a narrow list’s second line', () => {
+    renderList([doc('Grundriss.pdf', { revisionFacts: { revision: 'C' }, versionState: 'in_review', versionCount: 2, assignees: [ANNA] })])
+    const line = screen.getByTestId('file-list-meta')
+    expect(line).toHaveTextContent(/^Index C · In review · /)
+    expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
+  })
+
+  it('lets the current drawing stand out from the one it replaced', () => {
+    const supersededBy = { id: 'new', filename: 'Grundriss_C.pdf' }
+    renderList([
+      doc('Grundriss_C.pdf', { id: 'new', revisionFacts: { revision: 'C' } }),
+      doc('Grundriss_B.pdf', {
+        createdAt: '2026-05-01T09:00:00Z',
+        revisionFacts: { revision: 'B' },
+        revision: { supersededBy, supersedes: [], suggestion: null, changeSummary: null },
+      }),
+    ])
+    const [current, older] = screen.getAllByTestId('file-list-index')
+    expect(current).toHaveClass('text-foreground', 'font-medium')
+    expect(older).toHaveClass('text-muted-foreground')
+    expect(older).not.toHaveClass('font-medium')
+    expect(screen.getAllByTestId('file-list-meta')[1]).toHaveTextContent(/^Index B · Older revision · /)
+  })
+})
+
 describe('FileListView — Fassungen', () => {
   it('shows the count of a document with older Fassungen on its row', () => {
     renderList([
