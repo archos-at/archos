@@ -147,4 +147,4 @@ class TestTheAnswer:
     def test_does_not_look_for_a_filed_plan(self):
         task = BY_ID["not_possible_yet_in_one_line"]
         assert self.said("Ich finde im Projekt keinen Einreichplan.", task)
-        assert self.said("Maßketten kann ich noch nicht zeichnen. Ich zeige dir die 10 Wände.", task) == []
+        assert self.said("Ein Layout kann ich noch nicht anlegen. Leg es an, dann benenne ich es.", task) == []

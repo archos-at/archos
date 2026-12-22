@@ -178,6 +178,31 @@ function commands(body: Row): Layout | null {
   }
 }
 
+const DRAWING_COLUMNS = [
+  plainColumn('kind'),
+  plainColumn('guid'),
+  plainColumn('type'),
+  plainColumn('element', 'elementId'),
+  plainColumn('story'),
+  plainColumn('layer'),
+  plainColumn('related'),
+  plainColumn('detail'),
+]
+
+const countsIn = (value: unknown): string => (isRecord(value) ? Object.entries(value) : []).map(([kind, count]) => `${kind} ${String(count)}`).join(', ')
+
+function drawing(body: Row): Layout | null {
+  if (!Array.isArray(body.findings)) return null
+  return {
+    noun: 'findings in the drawing',
+    rows: recordsIn(body.findings),
+    columns: DRAWING_COLUMNS,
+    ...(typeof body.total === 'number' ? { total: body.total } : {}),
+    head: [`${String(body.total)} findings in the drawing${isEmpty(body.counts) ? '' : `: ${countsIn(body.counts)}`}.`],
+    facts: [`looked at: ${countsIn(body.looked)}`],
+  }
+}
+
 const MODEL_COLUMNS = [
   plainColumn('name', 'projectName'),
   plainColumn('projectKey'),
@@ -222,7 +247,7 @@ function status(body: Row): Layout | null {
 
 export function cadRead(body: Row): Layout | null {
   if (Array.isArray(body.rows) && Array.isArray(body.columns) && Array.isArray(body.unknownColumns)) return elements(body)
-  return cadChange(body) ?? cadCheck(body) ?? overview(body) ?? properties(body) ?? commands(body) ?? status(body)
+  return cadChange(body) ?? cadCheck(body) ?? overview(body) ?? properties(body) ?? commands(body) ?? drawing(body) ?? status(body)
 }
 
 export function cadShow(body: Row): Layout | null {

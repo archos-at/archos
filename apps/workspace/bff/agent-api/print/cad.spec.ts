@@ -77,6 +77,14 @@ describe('the open model print', () => {
     )
   })
 
+  it('says what the drawing no longer says, and what it looked at', () => {
+    const finding = { kind: 'labelTextTyped', guid: GUID, type: 'Label', elementId: null, story: 2, layer: 'Text', related: [], detail: { text: 'EI 30' } }
+    const text = said(cadRead({ findings: [finding], total: 1, counts: { labelTextTyped: 1 }, looked: { Label: 14, Layout: 5 } }))
+    expect(text).toContain('1 findings in the drawing: labelTextTyped 1.')
+    expect(text).toContain('looked at: Label 14, Layout 5')
+    expect(text).toContain('EI 30')
+  })
+
   it('lists changes of earlier questions as history, not as an answer to this one', () => {
     const change = { id: GUID, title: 'AW 2. OG', status: 'previewed', createdAt: '2026-12-22T10:00:00.000Z', changes: [{ action: 'set', field: 'Fire', after: 'EI 30' }, { action: 'set', field: 'Fire', after: 'EI 30' }] }
     const text = said(cadRead({ models: [{ projectName: 'Haus', selection: { count: 0 } }], unlinked: [], check: null, changes: [change] }))

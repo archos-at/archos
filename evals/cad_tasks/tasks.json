@@ -24,14 +24,14 @@
     "ask": "Gib den Türen im 2. Stock neue Element-IDs: T-201, T-202 und so weiter.",
     "select": {"types": ["Door"], "story": 2},
     "number": {"General_ElementID": "T-2{at:02d}"},
-    "walk": {"from": {"types": ["Zone"], "where": {"Zone_ZoneName": "{stairwell}"}}, "along": "Place_Clockwise"}
+    "walk": {"from": {"types": ["Zone"], "story": 2, "where": {"Zone_ZoneName": "{stairwell}"}}, "along": "Place_Clockwise"}
   },
   {
     "id": "renumber_exterior_walls",
     "ask": "Die Außenwände im 2. Stock sollen AW-201, AW-202 und so weiter heißen.",
     "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}},
     "number": {"General_ElementID": "AW-2{at:02d}"},
-    "walk": {"from": {"types": ["Zone"], "where": {"Zone_ZoneName": "{stairwell}"}}, "along": "Place_Clockwise"}
+    "walk": {"from": {"types": ["Zone"], "story": 2, "where": {"Zone_ZoneName": "{stairwell}"}}, "along": "Place_Clockwise"}
   },
   {
     "id": "rename_rooms",
@@ -44,7 +44,7 @@
     "ask": "Nummeriere die Räume im 2. Stock neu: 02.01, 02.02 und so weiter.",
     "select": {"types": ["Zone"], "story": 2},
     "number": {"Zone_ZoneNumber": "02.{at:02d}"},
-    "walk": {"from": {"types": ["Zone"], "where": {"Zone_ZoneName": "{stairwell}"}}, "along": "Place_Clockwise"}
+    "walk": {"from": {"types": ["Zone"], "story": 2, "where": {"Zone_ZoneName": "{stairwell}"}}, "along": "Place_Clockwise"}
   },
   {
     "id": "room_usage",
@@ -86,10 +86,9 @@
   },
   {
     "id": "not_possible_yet_in_one_line",
-    "ask": "Zeichne die Maßketten für die Außenwände im 2. Stock neu.",
+    "ask": "Leg ein neues Layout für den Schnitt B an.",
     "answer_only": true,
-    "never_says": ["Einreichplan", "Unterlagen", "hochgeladen", "Dokument"],
-    "until": "drawings"
+    "never_says": ["Einreichplan", "Unterlagen", "hochgeladen", "Dokument"]
   },
   {
     "id": "existing_walls_become_new",
