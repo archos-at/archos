@@ -1,22 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { act, renderHook } from '@testing-library/react'
-import { resetConversationsOnServer } from '../conversation-on-server'
-import type { ChatMessage, ChatStore, Conversation } from '../types'
-import { mergeRemoteMessages } from '../lib/remote-message-merge'
-import { addUnsaved, resetUnsaved, restoreUnsaved, unsavedChat, unsavedChatIds, useUnsavedNote } from '../lib/unsaved-chats'
+import { resetConversationsOnServer } from './conversation-on-server'
+import type { ChatMessage, ChatStore, Conversation } from './types'
+import { mergeRemoteMessages } from './lib/remote-message-merge'
+import { addUnsaved, resetUnsaved, restoreUnsaved, unsavedChat, unsavedChatIds, useUnsavedNote } from './lib/unsaved-chats'
 
 const anna = { userId: 'anna', organizationId: 'office' }
 const session = vi.hoisted(() => ({ now: { userId: 'anna', organizationId: 'office' } as unknown }))
 const server = vi.hoisted(() => ({ down: null as (() => Error) | null, chats: new Set<string>(), created: [] as unknown[], messages: [] as string[], log: [] as string[] }))
 
-vi.mock('@/shared/session/who-is-signed-in', async (original) => ({
-  ...(await original<object>()),
-  pageOpenedBy: () => ({ userId: 'anna', organizationId: 'office' }),
-  whoIsSignedIn: async () => session.now,
-}))
+vi.mock('@/shared/session/who-is-signed-in', () => ({ whoIsSignedIn: async () => session.now }))
 
-vi.mock('../lib/conversations-client-access', () => {
+vi.mock('./lib/conversations-client-access', () => {
   const taking = (what: string, act: () => void) => async () => {
     server.log.push(what)
     if (server.down) throw server.down()
@@ -41,7 +37,9 @@ vi.mock('../lib/conversations-client-access', () => {
   }
 })
 
-import { createConversationPersistenceSlice, forgetServerConversation } from './conversation-persistence'
+import { startChatSaver } from './chat-saver'
+import { setPageOwner } from '@/shared/session/page-owner'
+import { createConversationPersistenceSlice, forgetServerConversation } from './stores/conversation-persistence'
 
 const message = (id: string, role: 'user' | 'assistant', at: number): ChatMessage =>
   ({ id, role, content: id, timestamp: new Date(at), messageType: role === 'user' ? 'user' : 'agent_response' }) as ChatMessage
@@ -53,11 +51,19 @@ let chatNumber = 0
 const lock = vi.fn()
 const gone = vi.fn()
 let stopWatching: () => void = () => {}
+let stopSaving: () => void = () => {}
+let create: ChatStore['_createUnsavedChat']
+
+function startSaving(): void {
+  stopSaving()
+  stopSaving = startChatSaver({ ensure: (chatId, chat) => create(chatId, chat), lock, gone })
+}
 
 function openChat(temporary?: boolean) {
   const conversation = { id, userId: 'anna', projectId: 'p1', title: 'Raumhöhe', temporary, messages: [question, answer] } as unknown as Conversation
   const state = { currentConversation: conversation, conversations: [conversation], currentUserId: 'anna', _lockConversation: lock, _forgetGoneConversation: gone } as unknown as ChatStore
   Object.assign(state, createConversationPersistenceSlice(vi.fn(), () => state, undefined as never))
+  create = state._createUnsavedChat
   return state
 }
 
@@ -72,6 +78,9 @@ beforeEach(() => {
   id = `s_${++chatNumber}`
   Object.assign(server, { down: null, chats: new Set(), created: [], messages: [], log: [] })
   session.now = anna
+  setPageOwner(anna)
+  openChat()
+  startSaving()
   lock.mockClear()
   gone.mockClear()
 })
@@ -86,10 +95,16 @@ function reopenTheApp(owner = anna): void {
   stopWatching = restoreUnsaved(owner)
 }
 
+async function savedAfterReopening(): Promise<void> {
+  startSaving()
+  await vi.advanceTimersByTimeAsync(10)
+}
+
 const noteNow = () => renderHook(() => useUnsavedNote(id)).result.current
 
 afterEach(() => {
   stopWatching()
+  stopSaving()
   resetUnsaved()
   forgetServerConversation(id)
   vi.useRealTimers()
@@ -119,7 +134,7 @@ it('keeps what a closed tab had not saved, and saves it when the same person ope
   await openChat()._appendMessage(question)
   server.down = null
   reopenTheApp()
-  await openChat()._saveChat(id)
+  await savedAfterReopening()
   expect(server.messages).toEqual(['question'])
   expect(localStorage.getItem(`chat-unsaved:${id}`)).toBeNull()
 })
@@ -165,7 +180,7 @@ it('never creates a chat again that the server had: deleted elsewhere, it goes f
   server.down = null
   server.chats.clear()
   server.log = []
-  await openChat()._saveChat(id)
+  await savedAfterReopening()
   expect(server.log).toEqual(['answer'])
   expect(gone).toHaveBeenCalledWith(id)
 })
@@ -186,18 +201,41 @@ it('saves an error card at once or not at all, so an old failure never turns up 
   expect(server.messages).toEqual(['card', 'question'])
 })
 
+it.each([
+  ['the office was changed in another tab', { userId: 'anna', organizationId: 'elsewhere' }],
+  ['another person signed in', { userId: 'bert', organizationId: 'office' }],
+  ['nobody is signed in', 'nobody'],
+  ['the server could not be asked', 'unknown'],
+  ['the person has no office now', 'without-organization'],
+])('takes nothing off the screen for a refusal that only means %s', async (_why, now) => {
+  const chat = openChat()
+  await chat._appendMessage(question)
+  session.now = now
+  for (const refusal of [new ApiRequestError('not here', 404), Object.assign(new Error('lost'), { name: 'ConversationRightsLostError' })]) {
+    server.down = () => refusal
+    await chat._appendMessage(answer)
+    expect(gone).not.toHaveBeenCalled()
+    expect(lock).not.toHaveBeenCalled()
+    expect(noteNow()).toBe('waiting')
+  }
+  server.down = null
+  session.now = anna
+  await vi.advanceTimersByTimeAsync(120_000)
+  expect(server.messages).toEqual(['question', 'answer'])
+})
+
 it('creates a temporary chat that never reached the server as a temporary one', async () => {
   server.down = () => new TypeError('Failed to fetch')
   await openChat(true)._appendMessage(question)
   reopenTheApp()
   server.down = null
-  await openChat(true)._saveChat(id)
+  await savedAfterReopening()
   expect(server.created).toEqual([true])
   expect(server.messages).toEqual(['question'])
 })
 
 it('says nothing in a second tab about a write the first is just sending, and says it once that is refused', () => {
-  addUnsaved(id, { projectId: null, subjectDocumentId: null }, { kind: 'message', message: question }, { owner: anna, confirmed: false })
+  void addUnsaved(id, { projectId: null, subjectDocumentId: null }, { kind: 'message', message: question }, { owner: anna, confirmed: false })
   const sending = localStorage.getItem(`chat-unsaved:${id}`)!
   reopenTheApp()
   const { result } = renderHook(() => useUnsavedNote(id))

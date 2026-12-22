@@ -7,8 +7,7 @@ import { ANSWER_PROVENANCE_FIELDS } from '@/lib/conversations/message-provenance
 import { encodeCitations } from '../lib/citations'
 import { isConfirmedOnServer, markConversationOnServer } from '../conversation-on-server'
 import { addUnsaved, forgetUnsaved, type ChatWrite, type NewChat } from '../lib/unsaved-chats'
-import { pageOpenedBy } from '@/shared/session/who-is-signed-in'
-import { saveChat } from './chat-saver'
+import { pageOwner } from '@/shared/session/page-owner'
 import { recordCreateFailed, recordCreateStarted, recordCreatedTemporary } from '../lib/temporary-created'
 import { getConversationsClient } from '../lib/conversations-client-access'
 
@@ -68,7 +67,7 @@ export const createConversationPersistenceSlice: StateCreator<
   Pick<
     SessionsSlice,
     | '_ensureConversationExists'
-    | '_saveChat'
+    | '_createUnsavedChat'
     | '_appendMessage'
     | '_persistPromptState'
     | '_persistStageOutput'
@@ -77,21 +76,14 @@ export const createConversationPersistenceSlice: StateCreator<
     | '_persistCardInteractions'
   >
 > = (_set, get) => {
-  const save = (conversation: Conversation, write: ChatWrite): Promise<void> => {
+  const save = (conversation: Conversation, write: ChatWrite): Promise<void> =>
     addUnsaved(conversation.id, newChatOf(conversation), write, {
-      owner: pageOpenedBy(),
+      owner: pageOwner(),
       confirmed: isConfirmedOnServer(conversation.id),
     })
-    return get()._saveChat(conversation.id)
-  }
 
   return {
-  _saveChat: (conversationId: string) =>
-    saveChat(conversationId, {
-      ensure: ensureServerConversation,
-      lock: (id) => get()._lockConversation(id),
-      gone: (id) => get()._forgetGoneConversation(id),
-    }),
+  _createUnsavedChat: ensureServerConversation,
 
   _ensureConversationExists: async () => {
     const { currentConversation } = get()

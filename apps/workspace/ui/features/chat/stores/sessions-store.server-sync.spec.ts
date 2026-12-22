@@ -33,6 +33,8 @@ vi.mock('@/adapters/api/conversations-client', () => ({
 }))
 
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { forgetSideLoads } from './session-server-sync'
 import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
 import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../conversation-on-server'
@@ -74,6 +76,15 @@ const resetStore = () => {
     composerDrafts: {},
   })
 }
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   forgetSideLoads()
@@ -555,6 +566,23 @@ const message = (id: string): ChatMessage => ({
   content: `msg ${id}`,
   timestamp: new Date(),
   messageType: 'user',
+})
+
+describe('a chat opened by its address, which no list page held', () => {
+  it('is never created again once its messages were read: deleted elsewhere, it leaves the screen', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    markAwaitingServerMessages(conv.id)
+    mockConversationsClient.create.mockClear()
+    mockConversationsClient.listMessages.mockResolvedValueOnce([serverRow(conv.id, 'm1', 'user', 'Frage')])
+    await useChatStore.getState().hydrateConversationMessages(conv.id)
+
+    mockConversationsClient.createMessage.mockRejectedValueOnce(Object.assign(new Error('gone'), { status: 404 }))
+    await useChatStore.getState()._appendMessage({ id: 'm2', role: 'user', content: 'Noch eine', timestamp: new Date(), messageType: 'user' })
+
+    expect(mockConversationsClient.create).not.toHaveBeenCalled()
+    expect(useChatStore.getState().conversations).toEqual([])
+  })
 })
 
 describe('_appendMessage conversation ensure', () => {

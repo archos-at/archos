@@ -248,6 +248,7 @@ export const createSessionServerSyncSlice: StateCreator<
     try {
       const conversationsClient = await getConversationsClient()
       const { messages: serverMessages, withheldFrom } = await conversationsClient.listReadableMessages(conversationId)
+      markConversationOnServer(conversationId)
       const messages = mapServerMessagesToChatMessages(serverMessages)
 
       const { conversations, currentConversation, isStreaming, isLoading, turns } = get()

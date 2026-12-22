@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { isSamePerson, type Identity } from '@/shared/session/who-is-signed-in'
+import type { SignedInPerson } from '@/shared/session/who-is-signed-in'
 
 export interface UnsavedMessage {
   id: string
@@ -26,7 +26,7 @@ export interface NewChat {
 export type QueuedWrite = ChatWrite & { key: string }
 
 export interface UnsavedChat {
-  owner: Identity | null
+  owner: SignedInPerson | null
   chat: NewChat
   confirmed: boolean
   writes: QueuedWrite[]
@@ -42,6 +42,7 @@ const chats = new Map<string, UnsavedChat>()
 const onlyInThisTab = new Set<string>()
 const restored = new Set<string>()
 const listeners = new Set<() => void>()
+let sender: ((conversationId: string) => Promise<void>) | null = null
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
@@ -110,8 +111,8 @@ export function addUnsaved(
   conversationId: string,
   chat: NewChat,
   write: ChatWrite,
-  { owner, confirmed }: { owner: Identity | null; confirmed: boolean }
-): void {
+  { owner, confirmed }: { owner: SignedInPerson | null; confirmed: boolean }
+): Promise<void> {
   const known = latest(conversationId)
   keep(conversationId, {
     owner: known?.owner ?? owner,
@@ -121,6 +122,11 @@ export function addUnsaved(
     refused: known?.refused ?? false,
     lostMessage: known?.lostMessage ?? false,
   })
+  return sender?.(conversationId) ?? Promise.resolve()
+}
+
+export function sendUnsavedWith(send: ((conversationId: string) => Promise<void>) | null): void {
+  sender = send
 }
 
 function change(conversationId: string, to: (known: UnsavedChat) => UnsavedChat): void {
@@ -165,15 +171,15 @@ function isUnsavedChat(value: unknown): value is UnsavedChat {
   return Boolean(candidate?.owner && candidate.chat && Array.isArray(candidate.writes))
 }
 
-function read(conversationId: string, owner: Identity): void {
+function read(conversationId: string, owner: SignedInPerson): void {
   const found = stored(conversationId)
-  if (found && isSamePerson(owner, found.owner!)) {
+  if (found?.owner?.userId === owner.userId && found.owner.organizationId === owner.organizationId) {
     if (!chats.has(conversationId)) restored.add(conversationId)
     chats.set(conversationId, found)
   } else if (!onlyInThisTab.has(conversationId)) chats.delete(conversationId)
 }
 
-export function restoreUnsaved(owner: Identity): () => void {
+export function restoreUnsaved(owner: SignedInPerson): () => void {
   const idOf = (key: string | null): string | null =>
     key?.startsWith(STORAGE_PREFIX) ? key.slice(STORAGE_PREFIX.length) : null
   try {

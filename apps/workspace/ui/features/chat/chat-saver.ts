@@ -1,22 +1,25 @@
-import { signInWait } from '@/shared/session/sign-in-wait'
-import { isSamePerson, whoIsSignedIn } from '@/shared/session/who-is-signed-in'
-import { getConversationsClient, isRightsLost } from '../lib/conversations-client-access'
+import { signInWait, subscribeToSignInWait } from '@/shared/session/sign-in-wait'
+import { isSamePerson } from '@/shared/session/page-owner'
+import { whoIsSignedIn } from '@/shared/session/who-is-signed-in'
+import { getConversationsClient, isRightsLost } from './lib/conversations-client-access'
 import {
   forgetUnsaved,
   markConfirmed,
   markRefused,
+  sendUnsavedWith,
   settleUnsaved,
   unsavedChat,
+  unsavedChatIds,
   wasRestored,
   type ChatWrite,
   type NewChat,
-} from '../lib/unsaved-chats'
+} from './lib/unsaved-chats'
 
 const RETRY_AFTER_MS = [5_000, 15_000, 30_000, 60_000] as const
 const NEVER_ACCEPTED = new Set([400, 413, 422])
 const NO_ACCESS_NOW = new Set([403, 404])
 
-interface SaverActions {
+export interface SaverActions {
   ensure: (conversationId: string, chat: NewChat) => Promise<void>
   lock: (conversationId: string) => void
   gone: (conversationId: string) => void
@@ -55,16 +58,24 @@ function retryLater(conversationId: string, actions: SaverActions): void {
   retries.set(conversationId, { attempt: attempt + 1, timer })
 }
 
-async function mayRetryAsOwner(conversationId: string): Promise<boolean> {
-  const unsaved = unsavedChat(conversationId)
-  if (!unsaved?.owner || (!unsaved.refused && !wasRestored(conversationId))) return true
-  return isSamePerson(await whoIsSignedIn(), unsaved.owner)
+async function ownerIsSignedIn(conversationId: string): Promise<boolean> {
+  const owner = unsavedChat(conversationId)?.owner
+  return !owner || isSamePerson(await whoIsSignedIn(), owner)
 }
+
+async function maySend(conversationId: string): Promise<boolean> {
+  const firstAttempt = !unsavedChat(conversationId)?.refused && !wasRestored(conversationId)
+  return firstAttempt || ownerIsSignedIn(conversationId)
+}
+
+const isGone = (error: unknown): boolean => error instanceof ChatGoneError
+
+class ChatGoneError extends Error {}
 
 async function saveInOrder(conversationId: string, actions: SaverActions): Promise<void> {
   clearTimeout(retries.get(conversationId)?.timer)
   try {
-    if (!(await mayRetryAsOwner(conversationId))) {
+    if (!(await maySend(conversationId))) {
       markRefused(conversationId)
       return retryLater(conversationId, actions)
     }
@@ -81,7 +92,7 @@ async function saveInOrder(conversationId: string, actions: SaverActions): Promi
         settleUnsaved(conversationId, write, 'saved')
       } catch (error) {
         const status = statusOf(error)
-        if (status === 404 && confirmed && write.kind === 'message') return actions.gone(conversationId)
+        if (status === 404 && confirmed && write.kind === 'message') throw new ChatGoneError('The server no longer has this chat')
         const lostItsMessage = status === 404 && confirmed
         if (status === null || (!NEVER_ACCEPTED.has(status) && !lostItsMessage)) throw error
         console.warn(`[save-chat] The server will not take this ${write.kind}:`, error)
@@ -90,9 +101,10 @@ async function saveInOrder(conversationId: string, actions: SaverActions): Promi
     }
     retries.delete(conversationId)
   } catch (error) {
-    if (isRightsLost(error)) {
+    if ((isGone(error) || isRightsLost(error)) && (await ownerIsSignedIn(conversationId))) {
       forgetUnsaved(conversationId)
-      actions.lock(conversationId)
+      if (isGone(error)) actions.gone(conversationId)
+      else actions.lock(conversationId)
       return
     }
     console.warn('[save-chat] Not saved yet, trying again:', error)
@@ -101,7 +113,7 @@ async function saveInOrder(conversationId: string, actions: SaverActions): Promi
   }
 }
 
-export function saveChat(conversationId: string, actions: SaverActions): Promise<void> {
+function saveChat(conversationId: string, actions: SaverActions): Promise<void> {
   const known = running.get(conversationId)
   if (known) return known
   const saving = saveInOrder(conversationId, actions).then(() => {
@@ -111,4 +123,22 @@ export function saveChat(conversationId: string, actions: SaverActions): Promise
   })
   running.set(conversationId, saving)
   return saving
+}
+
+export function startChatSaver(actions: SaverActions): () => void {
+  const save = (conversationId: string): Promise<void> => saveChat(conversationId, actions)
+  const saveWaiting = (): void => {
+    if (signInWait() === 'none') for (const id of unsavedChatIds()) void save(id)
+  }
+  sendUnsavedWith(save)
+  window.addEventListener('online', saveWaiting)
+  window.addEventListener('focus', saveWaiting)
+  const unsubscribe = subscribeToSignInWait(saveWaiting)
+  saveWaiting()
+  return () => {
+    sendUnsavedWith(null)
+    window.removeEventListener('online', saveWaiting)
+    window.removeEventListener('focus', saveWaiting)
+    unsubscribe()
+  }
 }

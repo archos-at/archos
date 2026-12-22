@@ -1,3 +1,4 @@
+import type { NewChat } from '../lib/unsaved-chats'
 import type { StateCreator } from 'zustand'
 import type { LinkAsk, ServerSideListing } from './server-sides'
 import type {
@@ -65,7 +66,7 @@ export type SessionsSlice = {
   _awaitServerAnswer: (conversationId: string, afterUserMessageId: string) => Promise<RecoveryOutcome>
   hasAnyBusySession: () => boolean
   _ensureConversationExists: () => Promise<void>
-  _saveChat: (conversationId: string) => Promise<void>
+  _createUnsavedChat: (conversationId: string, chat: NewChat) => Promise<void>
   _forgetGoneConversation: (conversationId: string) => void
   _appendMessage: (message: ChatMessage, conversationId?: string) => Promise<void>
   _persistCardInteractions: (

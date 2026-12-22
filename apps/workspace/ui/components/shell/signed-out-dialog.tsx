@@ -15,8 +15,9 @@ import { useTranslations } from '@/i18n'
 import { presenceCopy } from '@/i18n/namespaces/presence'
 import { holdSignedOutRequests } from '@/shared/session/hold-signed-out-requests'
 import { endSignInWait, signInWait } from '@/shared/session/sign-in-wait'
-import { isSamePerson, setPageOpenedBy, whoIsSignedIn } from '@/shared/session/who-is-signed-in'
 import { useSignInWait } from '@/shared/hooks/use-sign-in-wait'
+import { isSamePerson, setPageOwner } from '@/shared/session/page-owner'
+import { whoIsSignedIn } from '@/shared/session/who-is-signed-in'
 import { SIGNED_IN_CHANNEL, SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
 
 function focusTheDialogItself(event: Event): void {
@@ -34,7 +35,7 @@ export function SignedOutDialog(): JSX.Element {
   useLayoutEffect(holdSignedOutRequests, [])
 
   useEffect(() => {
-    if (authRequired && userId) setPageOpenedBy({ userId, organizationId: organizationId ?? null })
+    if (authRequired && userId) setPageOwner({ userId, organizationId: organizationId ?? null })
   }, [authRequired, userId, organizationId])
 
   useEffect(() => {
@@ -42,7 +43,7 @@ export function SignedOutDialog(): JSX.Element {
     const check = async (): Promise<void> => {
       if (document.visibilityState !== 'visible') return
       const now = await whoIsSignedIn()
-      if (now === 'nobody' || signInWait() === 'none') return
+      if (now === 'nobody' || now === 'unknown' || signInWait() === 'none') return
       if (userId && isSamePerson(now, { userId, organizationId: organizationId ?? null })) endSignInWait('signed-in')
       else window.location.reload()
     }
