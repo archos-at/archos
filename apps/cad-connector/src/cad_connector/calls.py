@@ -8,7 +8,16 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from cad_connector import change_run, command_reads, element_reads, model_image, model_publish, model_show, wire
+from cad_connector import (
+    change_run,
+    command_reads,
+    drawing_run,
+    element_reads,
+    model_image,
+    model_publish,
+    model_show,
+    wire,
+)
 from cad_connector.instances import Instance, OpenInstances
 from cad_connector.wire import RESULT_BYTES, CallFailed
 
@@ -30,7 +39,14 @@ Handler = Callable[[CallContext, Any], Awaitable[dict]]
 
 
 async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
+    if drawing_run.is_drawing_change(wanted):
+        return (await drawing_run.preview(context.instance, wanted)).as_result()
     return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
+
+
+async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
+    run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
+    return await run.apply(context.instance, wanted, context.remaining)
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
@@ -42,7 +58,7 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "call": (wire.CallInput, lambda at, wanted: command_reads.call_command(at.instance, wanted)),
     "image": (wire.ImageInput, lambda at, wanted: model_image.read_image(at.instance, wanted)),
     "rehearse": (wire.ChangeInput, _rehearse),
-    "apply": (wire.ApplyInput, lambda at, wanted: change_run.apply(at.instance, wanted, at.remaining)),
+    "apply": (wire.ApplyInput, _apply),
     "show": (wire.ShowInput, lambda at, wanted: model_show.show(at.instance, wanted)),
     "publish": (
         wire.PublishInput,

@@ -63,6 +63,237 @@
     ]
    }
   },
+  "CreateAssociativeDimensions": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "dimensionsData": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "favoriteName": {
+         "type": "string"
+        },
+        "layerIndex": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "textHeight": {
+         "type": "number",
+         "minimum": 0,
+         "not": {
+          "enum": [
+           0
+          ]
+         }
+        },
+        "textPen": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 255
+        },
+        "textFrame": {
+         "type": "boolean"
+        },
+        "textStyle": {
+         "$ref": "#/DimensionTextStyle"
+        },
+        "appearance": {
+         "$ref": "#/DimensionAppearance"
+        },
+        "elevationOrigin": {
+         "$ref": "#/DimensionOrigin"
+        },
+        "elevationMarker": {
+         "$ref": "#/DimensionElevationMarker"
+        },
+        "linePen": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 255
+        },
+        "marker": {
+         "$ref": "#/DimensionMarker"
+        },
+        "textPlacement": {
+         "$ref": "#/DimensionTextPlacement"
+        },
+        "defaultWitnessForm": {
+         "$ref": "#/DimensionWitnessForm"
+        },
+        "defaultWitnessVal": {
+         "type": "number",
+         "minimum": 0
+        },
+        "staticDimension": {
+         "type": "boolean"
+        },
+        "onlyDimensionText": {
+         "type": "boolean"
+        },
+        "openingHeightsInChain": {
+         "type": "boolean"
+        },
+        "openingHeightsNominal": {
+         "type": "boolean"
+        },
+        "layeredElementDimensions": {
+         "$ref": "#/LayeredElementDimensions"
+        },
+        "textBox": {
+         "$ref": "#/DimensionNote"
+        },
+        "textFillOrder": {
+         "$ref": "#/DimensionTextFillOrder"
+        },
+        "clipDimensionLine": {
+         "type": "boolean"
+        },
+        "clipWitnessLine": {
+         "type": "boolean"
+        },
+        "witnessExtensionLine": {
+         "$ref": "#/DimensionWitnessExtensionLine"
+        },
+        "referencePoint": {
+         "$ref": "#/Coordinate2D"
+        },
+        "direction": {
+         "$ref": "#/Coordinate2D"
+        },
+        "floorIndex": {
+         "type": "number"
+        },
+        "witnessPoints": {
+         "type": "array",
+         "items": {
+          "$ref": "#/AssociativeWitnessPoint"
+         },
+         "minItems": 1
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "referencePoint",
+        "direction",
+        "witnessPoints"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "dimensionsData"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/ElementIdsOrErrors"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   }
+  },
+  "CreateLabels": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "labelsData": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "favoriteName": {
+         "type": "string"
+        },
+        "id": {
+         "type": "string"
+        },
+        "drawIndex": {
+         "$ref": "#/NewElementDrawIndex"
+        },
+        "layerIndex": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "parentElementId": {
+         "$ref": "#/ElementId"
+        },
+        "labelClass": {
+         "$ref": "#/LabelClass"
+        },
+        "libraryPartName": {
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        },
+        "runs": {
+         "type": "array",
+         "items": {
+          "$ref": "#/TextRunDetails"
+         },
+         "minItems": 1
+        },
+        "style": {
+         "$ref": "#/TextStyleSettableDetails"
+        },
+        "symbolStyle": {
+         "$ref": "#/LabelSymbolStyleSettableDetails"
+        },
+        "leaderLine": {
+         "$ref": "#/LabelLeaderLineSettableDetails"
+        },
+        "textWay": {
+         "$ref": "#/LabelTextDirection"
+        },
+        "begCoordinate": {
+         "$ref": "#/Coordinate2D"
+        },
+        "midCoordinate": {
+         "$ref": "#/Coordinate2D"
+        },
+        "endCoordinate": {
+         "$ref": "#/Coordinate2D"
+        },
+        "floorInd": {
+         "type": "number"
+        }
+       },
+       "additionalProperties": false,
+       "required": []
+      }
+     },
+     "databaseId": {
+      "$ref": "#/DatabaseId"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "labelsData"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/ElementIdsOrErrors"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   }
+  },
   "CreateWalls": {
    "since": 25,
    "input": {
@@ -464,6 +695,24 @@
     ]
    }
   },
+  "GetAttributesByType": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "attributeType": {
+      "$ref": "#/AttributeType"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "attributeType"
+    ]
+   },
+   "output": {
+    "$ref": "#/AttributeHeadersOrError"
+   }
+  },
   "GetCurrentViewImage": {
    "since": 30,
    "input": {
@@ -500,6 +749,22 @@
     ]
    }
   },
+  "GetCurrentWindowDrawingScale": {
+   "since": 25,
+   "input": null,
+   "output": {
+    "type": "object",
+    "properties": {
+     "scale": {
+      "type": "number"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "scale"
+    ]
+   }
+  },
   "GetCurrentWindowType": {
    "since": 25,
    "input": null,
@@ -516,6 +781,33 @@
     "additionalProperties": false,
     "required": [
      "currentWindowType"
+    ]
+   }
+  },
+  "GetDatabaseIdFromNavigatorItemId": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "navigatorItemIds": {
+      "$ref": "#/NavigatorItemIds"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "navigatorItemIds"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "databases": {
+      "$ref": "#/Databases"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "databases"
     ]
    }
   },
@@ -577,6 +869,48 @@
     "additionalProperties": false,
     "required": [
      "detailsOfElements"
+    ]
+   }
+  },
+  "GetDimensionData": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "elementId": {
+         "$ref": "#/ElementId"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "elementId"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "dimensionsData": {
+      "type": "array",
+      "items": {
+       "$ref": "#/DimensionDataOrError"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "dimensionsData"
     ]
    }
   },
@@ -846,6 +1180,24 @@
     "$ref": "#/ElementsWithExecutionResultsOrError"
    }
   },
+  "GetFavoritesByType": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elementType": {
+      "$ref": "#/ElementType"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elementType"
+    ]
+   },
+   "output": {
+    "$ref": "#/FavoritesOrError"
+   }
+  },
   "GetIFCExportTranslators": {
    "since": 25,
    "input": null,
@@ -862,6 +1214,99 @@
     "additionalProperties": false,
     "required": [
      "translators"
+    ]
+   }
+  },
+  "GetLayoutSettings": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "layoutDatabaseIds": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "databaseId": {
+         "$ref": "#/DatabaseId"
+        },
+        "navigatorItemId": {
+         "$ref": "#/NavigatorItemId"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "layoutDatabaseIds"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "layoutSettings": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "layoutName": {
+         "type": "string"
+        },
+        "horizontalSize": {
+         "type": "number"
+        },
+        "verticalSize": {
+         "type": "number"
+        },
+        "leftMargin": {
+         "type": "number"
+        },
+        "topMargin": {
+         "type": "number"
+        },
+        "rightMargin": {
+         "type": "number"
+        },
+        "bottomMargin": {
+         "type": "number"
+        },
+        "customLayoutNumber": {
+         "type": "string"
+        },
+        "customLayoutNumbering": {
+         "type": "boolean"
+        },
+        "doNotIncludeInNumbering": {
+         "type": "boolean"
+        },
+        "displayMasterLayoutBelow": {
+         "type": "boolean"
+        },
+        "masterLayoutDatabaseId": {
+         "$ref": "#/DatabaseId"
+        },
+        "masterNavigatorItemId": {
+         "$ref": "#/NavigatorItemId"
+        },
+        "masterLayoutName": {
+         "type": "string"
+        },
+        "customData": {
+         "type": "array",
+         "items": {
+          "$ref": "#/LayoutCustomData"
+         }
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "layoutSettings"
     ]
    }
   },
@@ -971,6 +1416,46 @@
      "byStory",
      "byLayer",
      "byRenovationStatus"
+    ]
+   }
+  },
+  "GetNavigatorItemTree": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "navigatorMapId": {
+      "type": "string",
+      "enum": [
+       "PublicViewMap",
+       "ProjectMap",
+       "LayoutBook",
+       "PublisherSets"
+      ]
+     },
+     "publisherSetName": {
+      "type": "string",
+      "minLength": 1
+     },
+     "includeChildCount": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "navigatorMapId"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "navigatorItemTree": {
+      "$ref": "#/NavigatorItem"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "navigatorItemTree"
     ]
    }
   },
@@ -1183,6 +1668,220 @@
    },
    "output": {
     "$ref": "#/ExecutionResult"
+   }
+  },
+  "ModifyAssociativeDimensions": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "dimensionsWithDetails": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "elementId": {
+         "$ref": "#/ElementId"
+        },
+        "witnessPointTexts": {
+         "type": "array",
+         "minItems": 1,
+         "items": {
+          "$ref": "#/DimensionWitnessPointText"
+         }
+        },
+        "witnessPointCoordinates": {
+         "type": "array",
+         "minItems": 1,
+         "items": {
+          "type": "object",
+          "properties": {
+           "index": {
+            "type": "integer",
+            "minimum": 0
+           },
+           "coordinate": {
+            "$ref": "#/Coordinate2D"
+           }
+          },
+          "additionalProperties": false,
+          "required": [
+           "index",
+           "coordinate"
+          ]
+         }
+        },
+        "textHeight": {
+         "type": "number",
+         "minimum": 0,
+         "not": {
+          "enum": [
+           0
+          ]
+         }
+        },
+        "textPen": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 255
+        },
+        "textFrame": {
+         "type": "boolean"
+        },
+        "textStyle": {
+         "$ref": "#/DimensionTextStyle"
+        },
+        "appearance": {
+         "$ref": "#/DimensionAppearance"
+        },
+        "elevationOrigin": {
+         "$ref": "#/DimensionOrigin"
+        },
+        "elevationMarker": {
+         "$ref": "#/DimensionElevationMarker"
+        },
+        "linePen": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 255
+        },
+        "marker": {
+         "$ref": "#/DimensionMarker"
+        },
+        "textPlacement": {
+         "$ref": "#/DimensionTextPlacement"
+        },
+        "defaultWitnessForm": {
+         "$ref": "#/DimensionWitnessForm"
+        },
+        "defaultWitnessVal": {
+         "type": "number",
+         "minimum": 0
+        },
+        "staticDimension": {
+         "type": "boolean"
+        },
+        "onlyDimensionText": {
+         "type": "boolean"
+        },
+        "openingHeightsInChain": {
+         "type": "boolean"
+        },
+        "openingHeightsNominal": {
+         "type": "boolean"
+        },
+        "layeredElementDimensions": {
+         "$ref": "#/LayeredElementDimensions"
+        },
+        "textBox": {
+         "$ref": "#/DimensionNote"
+        },
+        "textFillOrder": {
+         "$ref": "#/DimensionTextFillOrder"
+        },
+        "clipDimensionLine": {
+         "type": "boolean"
+        },
+        "clipWitnessLine": {
+         "type": "boolean"
+        },
+        "witnessExtensionLine": {
+         "$ref": "#/DimensionWitnessExtensionLine"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "elementId"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "dimensionsWithDetails"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "executionResults": {
+      "$ref": "#/ExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
+    ]
+   }
+  },
+  "ModifyLabels": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "labelsWithDetails": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "elementId": {
+         "$ref": "#/ElementId"
+        },
+        "text": {
+         "type": "string"
+        },
+        "runs": {
+         "type": "array",
+         "items": {
+          "$ref": "#/TextRunDetails"
+         },
+         "minItems": 1
+        },
+        "style": {
+         "$ref": "#/TextStyleSettableDetails"
+        },
+        "symbolStyle": {
+         "$ref": "#/LabelSymbolStyleSettableDetails"
+        },
+        "leaderLine": {
+         "$ref": "#/LabelLeaderLineSettableDetails"
+        },
+        "textWay": {
+         "$ref": "#/LabelTextDirection"
+        },
+        "begCoordinate": {
+         "$ref": "#/Coordinate2D"
+        },
+        "midCoordinate": {
+         "$ref": "#/Coordinate2D"
+        },
+        "endCoordinate": {
+         "$ref": "#/Coordinate2D"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "elementId"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "labelsWithDetails"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "executionResults": {
+      "$ref": "#/ExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
+    ]
    }
   },
   "ModifyWalls": {
@@ -1483,6 +2182,33 @@
     "$ref": "#/ExecutionResult"
    }
   },
+  "RenameNavigatorItem": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "navigatorItemId": {
+      "$ref": "#/NavigatorItemId"
+     },
+     "newName": {
+      "type": "string"
+     },
+     "newId": {
+      "type": "string"
+     },
+     "customName": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "navigatorItemId"
+    ]
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "SaveCurrentWindowAsImage": {
    "since": 25,
    "input": {
@@ -1736,6 +2462,158 @@
     "Unknown"
    ]
   },
+  "AssociativeWitnessPoint": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "coordinate": {
+     "$ref": "#/Coordinate2D"
+    },
+    "coordinate3D": {
+     "$ref": "#/Coordinate3D"
+    },
+    "line": {
+     "type": "boolean"
+    },
+    "inIndex": {
+     "type": "integer"
+    },
+    "special": {
+     "type": "integer"
+    },
+    "nodeType": {
+     "type": "integer"
+    },
+    "nodeStatus": {
+     "type": "integer"
+    },
+    "nodeId": {
+     "type": "number",
+     "minimum": 0.0
+    },
+    "vertexIndex": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "contourIndex": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "content": {
+     "$ref": "#/DimensionWitnessTextContent"
+    },
+    "customText": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "AttributeCreationInfo": {
+   "type": "object",
+   "properties": {
+    "method": {
+     "$ref": "#/AttributeCreationMethod"
+    },
+    "methodDescription": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
+    "creatorUserName": {
+     "type": "string"
+    },
+    "creationTime": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "method",
+    "methodDescription",
+    "source",
+    "creatorUserName",
+    "creationTime"
+   ]
+  },
+  "AttributeCreationMethod": {
+   "type": "string",
+   "enum": [
+    "AddOn",
+    "Merge",
+    "Paste",
+    "New",
+    "Import",
+    "Explode",
+    "Duplicate",
+    "Hotlink",
+    "XRef",
+    "Library",
+    "LibraryMaster",
+    "Unspecified"
+   ]
+  },
+  "AttributeHeaders": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "attributeId": {
+      "$ref": "#/AttributeId"
+     },
+     "index": {
+      "type": "number"
+     },
+     "name": {
+      "type": "string"
+     },
+     "folderPath": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "modificationTime": {
+      "type": "integer"
+     },
+     "creationInfo": {
+      "$ref": "#/AttributeCreationInfo"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "attributeId",
+     "index",
+     "name",
+     "modificationTime"
+    ]
+   }
+  },
+  "AttributeHeadersOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/AttributeHeadersWrapper"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
+  "AttributeHeadersWrapper": {
+   "type": "object",
+   "properties": {
+    "attributes": {
+     "$ref": "#/AttributeHeaders"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "attributes"
+   ]
+  },
   "AttributeId": {
    "type": "object",
    "properties": {
@@ -1746,6 +2624,23 @@
    "additionalProperties": false,
    "required": [
     "guid"
+   ]
+  },
+  "AttributeType": {
+   "type": "string",
+   "enum": [
+    "Layer",
+    "Line",
+    "Fill",
+    "Composite",
+    "Surface",
+    "LayerCombination",
+    "ZoneCategory",
+    "Profile",
+    "PenTable",
+    "MEPSystem",
+    "OperationProfile",
+    "BuildingMaterial"
    ]
   },
   "BatchCommand": {
@@ -2857,6 +3752,83 @@
     }
    },
    "additionalProperties": false
+  },
+  "CoordinateWitnessPoint": {
+   "type": "object",
+   "properties": {
+    "coordinate": {
+     "$ref": "#/Coordinate2D"
+    },
+    "coordinate3D": {
+     "$ref": "#/Coordinate3D"
+    },
+    "dimensionPosition": {
+     "$ref": "#/Coordinate2D"
+    },
+    "dimensionValue": {
+     "type": "number"
+    },
+    "witnessForm": {
+     "$ref": "#/DimensionWitnessFormOrUnknown"
+    },
+    "witnessVal": {
+     "type": "number"
+    },
+    "baseElementId": {
+     "$ref": "#/ElementId"
+    },
+    "line": {
+     "type": "boolean"
+    },
+    "inIndex": {
+     "type": "integer"
+    },
+    "special": {
+     "type": "integer"
+    },
+    "nodeType": {
+     "type": "integer"
+    },
+    "nodeStatus": {
+     "type": "integer"
+    },
+    "nodeId": {
+     "type": "number"
+    },
+    "textHeight": {
+     "type": "number"
+    },
+    "textPen": {
+     "type": "integer"
+    },
+    "textFrame": {
+     "type": "boolean"
+    },
+    "textStyle": {
+     "$ref": "#/DimensionTextStyle"
+    },
+    "content": {
+     "$ref": "#/DimensionWitnessTextContent"
+    },
+    "customText": {
+     "type": "string"
+    },
+    "superscript": {
+     "type": "boolean"
+    },
+    "textPositionFixed": {
+     "type": "boolean"
+    },
+    "textPosition": {
+     "$ref": "#/Coordinate2D"
+    },
+    "useLeaderLine": {
+     "type": "boolean"
+    },
+    "leaderLine": {
+     "$ref": "#/DimensionTextLeaderLine"
+    }
+   }
   },
   "CoverFill": {
    "type": "object",
@@ -4110,6 +5082,76 @@
     "Elevation"
    ]
   },
+  "DimensionData": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "direction": {
+     "$ref": "#/Coordinate2D"
+    },
+    "dimensionLinePosition": {
+     "$ref": "#/Coordinate2D"
+    },
+    "appearance": {
+     "$ref": "#/DimensionAppearance"
+    },
+    "elevationOrigin": {
+     "$ref": "#/DimensionOrigin"
+    },
+    "elevationMarker": {
+     "$ref": "#/DimensionElevationMarker"
+    },
+    "witnessPoints": {
+     "type": "array",
+     "items": {
+      "$ref": "#/CoordinateWitnessPoint"
+     }
+    },
+    "linePen": {
+     "type": "integer"
+    },
+    "marker": {
+     "$ref": "#/DimensionMarker"
+    },
+    "textPlacement": {
+     "$ref": "#/DimensionTextPlacement"
+    },
+    "defaultWitnessForm": {
+     "$ref": "#/DimensionWitnessFormOrUnknown"
+    },
+    "defaultWitnessVal": {
+     "type": "number"
+    },
+    "staticDimension": {
+     "type": "boolean"
+    },
+    "onlyDimensionText": {
+     "type": "boolean"
+    },
+    "openingHeightsInChain": {
+     "type": "boolean"
+    },
+    "openingHeightsNominal": {
+     "type": "boolean"
+    },
+    "layeredElementDimensions": {
+     "$ref": "#/LayeredElementDimensions"
+    }
+   }
+  },
+  "DimensionDataOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/DimensionData"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
   "DimensionDetails": {
    "type": "object",
    "properties": {
@@ -4421,6 +5463,13 @@
     "Altitude"
    ]
   },
+  "DimensionTextFillOrder": {
+   "type": "string",
+   "enum": [
+    "UnderDimensionLine",
+    "AboveDimensionLine"
+   ]
+  },
   "DimensionTextFillOrderOrUnknown": {
    "type": "string",
    "enum": [
@@ -4538,6 +5587,15 @@
     }
    },
    "additionalProperties": false
+  },
+  "DimensionWitnessForm": {
+   "type": "string",
+   "enum": [
+    "None",
+    "Small",
+    "Large",
+    "Fix"
+   ]
   },
   "DimensionWitnessFormOrUnknown": {
    "type": "string",
@@ -5372,6 +6430,35 @@
     "error"
    ]
   },
+  "Favorites": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "FavoritesOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/FavoritesWrapper"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
+  "FavoritesWrapper": {
+   "type": "object",
+   "properties": {
+    "favorites": {
+     "$ref": "#/Favorites"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "favorites"
+   ]
+  },
   "FloorFill": {
    "type": "object",
    "properties": {
@@ -5929,6 +7016,56 @@
    },
    "additionalProperties": false
   },
+  "LabelLeaderLineSettableDetails": {
+   "type": "object",
+   "properties": {
+    "penIndex": {
+     "type": "integer"
+    },
+    "lineTypeId": {
+     "$ref": "#/AttributeId"
+    },
+    "contourOffset": {
+     "type": "number"
+    },
+    "framed": {
+     "type": "boolean"
+    },
+    "hasLeaderLine": {
+     "type": "boolean"
+    },
+    "anchorPoint": {
+     "$ref": "#/LabelLeaderLineAnchorPoint"
+    },
+    "leaderShape": {
+     "type": "string",
+     "enum": [
+      "Segmented",
+      "Splinear",
+      "SquareRoot"
+     ]
+    },
+    "squareRootAngle": {
+     "type": "number"
+    },
+    "arrowType": {
+     "$ref": "#/LabelArrowType"
+    },
+    "arrowVisible": {
+     "type": "boolean"
+    },
+    "arrowPenIndex": {
+     "type": "integer"
+    },
+    "arrowSize": {
+     "type": "number"
+    },
+    "hideWithBaseElem": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
   "LabelSymbolStyleSettableDetails": {
    "type": "object",
    "properties": {
@@ -6074,6 +7211,25 @@
      "type": "boolean"
     }
    },
+   "additionalProperties": false
+  },
+  "LayoutCustomData": {
+   "type": "object",
+   "properties": {
+    "customSchemeKey": {
+     "type": "string"
+    },
+    "customSchemeName": {
+     "type": "string"
+    },
+    "customSchemeValue": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "customSchemeKey",
+    "customSchemeValue"
+   ],
    "additionalProperties": false
   },
   "LevelDimensionDetails": {
@@ -7234,6 +8390,73 @@
     "vertexIds"
    ]
   },
+  "NavigatorItem": {
+   "type": "object",
+   "properties": {
+    "navigatorItemId": {
+     "$ref": "#/NavigatorItemId"
+    },
+    "type": {
+     "$ref": "#/NavigatorItemType"
+    },
+    "name": {
+     "type": "string"
+    },
+    "autoTextedName": {
+     "type": "string"
+    },
+    "prefix": {
+     "type": "string"
+    },
+    "uiId": {
+     "type": "string"
+    },
+    "customUiId": {
+     "type": "boolean"
+    },
+    "customName": {
+     "type": "boolean"
+    },
+    "isIndependent": {
+     "type": "boolean"
+    },
+    "sourceNavigatorItemId": {
+     "$ref": "#/NavigatorItemId"
+    },
+    "childCount": {
+     "type": "integer"
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/NavigatorItemArrayItem"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "navigatorItemId",
+    "type",
+    "name",
+    "prefix",
+    "uiId",
+    "customUiId",
+    "customName",
+    "isIndependent"
+   ]
+  },
+  "NavigatorItemArrayItem": {
+   "type": "object",
+   "properties": {
+    "navigatorItem": {
+     "$ref": "#/NavigatorItem"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "navigatorItem"
+   ]
+  },
   "NavigatorItemId": {
    "type": "object",
    "properties": {
@@ -7244,6 +8467,56 @@
    "additionalProperties": false,
    "required": [
     "guid"
+   ]
+  },
+  "NavigatorItemIdArrayItem": {
+   "type": "object",
+   "properties": {
+    "navigatorItemId": {
+     "$ref": "#/NavigatorItemId"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "navigatorItemId"
+   ]
+  },
+  "NavigatorItemIds": {
+   "type": "array",
+   "items": {
+    "$ref": "#/NavigatorItemIdArrayItem"
+   }
+  },
+  "NavigatorItemType": {
+   "type": "string",
+   "enum": [
+    "UndefinedItem",
+    "ProjectItem",
+    "StoryItem",
+    "SectionItem",
+    "DetailDrawingItem",
+    "PerspectiveItem",
+    "AxonometryItem",
+    "ListItem",
+    "ScheduleItem",
+    "TocItem",
+    "CameraItem",
+    "CameraSetItem",
+    "InfoItem",
+    "HelpItem",
+    "LayoutItem",
+    "MasterLayoutItem",
+    "BookItem",
+    "MasterFolderItem",
+    "SubSetItem",
+    "TextListItem",
+    "ElevationItem",
+    "InteriorElevationItem",
+    "WorksheetDrawingItem",
+    "DocumentFrom3DItem",
+    "FolderItem",
+    "DrawingItem",
+    "UnknownItem"
    ]
   },
   "NewElementDrawIndex": {
@@ -12840,6 +14113,99 @@
     },
     "nonBreaking": {
      "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "TextStyleSettableDetails": {
+   "type": "object",
+   "properties": {
+    "penIndex": {
+     "type": "integer"
+    },
+    "fontIndex": {
+     "type": "integer"
+    },
+    "fontName": {
+     "type": "string"
+    },
+    "bold": {
+     "type": "boolean"
+    },
+    "italic": {
+     "type": "boolean"
+    },
+    "underline": {
+     "type": "boolean"
+    },
+    "justification": {
+     "$ref": "#/Justification"
+    },
+    "height": {
+     "type": "number"
+    },
+    "spacing": {
+     "type": "number"
+    },
+    "angle": {
+     "type": "number"
+    },
+    "effectStrikeout": {
+     "type": "boolean"
+    },
+    "effectSuperscript": {
+     "type": "boolean"
+    },
+    "effectSubscript": {
+     "type": "boolean"
+    },
+    "effectProtected": {
+     "type": "boolean"
+    },
+    "widthFactor": {
+     "type": "number"
+    },
+    "charSpaceFactor": {
+     "type": "number"
+    },
+    "fixedSize": {
+     "type": "boolean"
+    },
+    "usedContour": {
+     "type": "boolean"
+    },
+    "usedFill": {
+     "type": "boolean"
+    },
+    "contourPenIndex": {
+     "type": "integer"
+    },
+    "fillPenIndex": {
+     "type": "integer"
+    },
+    "anchor": {
+     "$ref": "#/TextBoxAnchor"
+    },
+    "fixedAngle": {
+     "type": "boolean"
+    },
+    "contourOffset": {
+     "type": "number"
+    },
+    "flipEnabled": {
+     "type": "boolean"
+    },
+    "textFrameShape": {
+     "$ref": "#/TextFrameShape"
+    },
+    "textFrameSizeFixed": {
+     "type": "boolean"
+    },
+    "textFrameFixedWidth": {
+     "type": "number"
+    },
+    "textFrameFixedHeight": {
+     "type": "number"
     }
    },
    "additionalProperties": false
