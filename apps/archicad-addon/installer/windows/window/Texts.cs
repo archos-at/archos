@@ -35,7 +35,7 @@ namespace PanelSetup
         public static Texts For(string? edition)
         {
             bool german = edition != null
-                ? Array.IndexOf(Facts.GermanEditions, edition) >= 0
+                ? Array.IndexOf(Facts.GermanEditions, edition) >= 0 || edition.StartsWith("de", StringComparison.Ordinal)
                 : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
             return german ? German : English;
         }

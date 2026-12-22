@@ -87,7 +87,7 @@ namespace PanelSetup
             supported.Add(new Archicad(version, folder, addOns));
         }
 
-        private static string Clean(string folder) => folder.Trim().Trim('"').TrimEnd('\\');
+        private static string Clean(string folder) => folder.Trim().Trim('"').Replace('/', '\\').TrimEnd('\\');
 
         private static int? VersionIn(string name)
         {
@@ -116,6 +116,7 @@ namespace PanelSetup
                         if (entry?.GetValue("DisplayName") is string title && entry.GetValue("InstallLocation") is string folder &&
                             title.IndexOf("archicad", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
+                            editions.Learn(name, Clean(folder));
                             editions.Learn(title, Clean(folder));
                             Add(title, folder);
                         }
