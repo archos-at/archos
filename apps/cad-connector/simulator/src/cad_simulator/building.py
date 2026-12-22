@@ -10,6 +10,18 @@ FIRST_DOOR = "A1B2C3D4-0000-4000-8000-000000000001"
 STOREY_HEIGHT = 3.0
 WALL_LAYER, OPENING_LAYER, SLAB_LAYER, ZONE_LAYER = 1, 2, 3, 4
 LAYERS = {WALL_LAYER: "Wände", OPENING_LAYER: "Öffnungen", SLAB_LAYER: "Decken", ZONE_LAYER: "Räume"}
+HIDDEN_WORK_LAYER = 7
+LAYERS |= {HIDDEN_WORK_LAYER: "Abbruch"}
+COMPOSITES = {1: "AW 25 HLZ + 18 WDVS", 2: "AW 38 HLZ + 14 WDVS", 3: "IW 12cm HLZ"}
+COMPOSITE_THICKNESS = {1: 0.43, 2: 0.52, 3: 0.12}
+ZONE_CATEGORIES = {1: "Wohnen", 2: "Nasszelle", 3: "Verkehrsfläche"}
+BUILDING_MATERIALS = {1: "Hochlochziegel", 2: "Stahlbeton"}
+ATTRIBUTES = {
+    "Layer": LAYERS,
+    "Composite": COMPOSITES,
+    "ZoneCategory": ZONE_CATEGORIES,
+    "BuildingMaterial": BUILDING_MATERIALS,
+}
 IFC_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
 PROPERTY = {f"{one.group}/{one.name}": one.guid for one in PROPERTIES}
 
@@ -69,6 +81,10 @@ class Element:
         return replace(self, values={key: value for key, value in self.values.items() if key != guid})
 
 
+def attribute_guid(kind: str, index: int) -> str:
+    return named_guid(f"{kind}/{index}")
+
+
 STORIES = (
     Story(-1, "Untergeschoss", -3.0),
     Story(0, "Erdgeschoss", 0.0),
@@ -102,10 +118,12 @@ def wall_details(line: tuple[float, float, float, float], level: float, height: 
         "offset": 0.0,
         "begThickness": thickness,
         "endThickness": thickness,
+        "structureType": "Basic",
+        "buildingMaterialId": {"guid": attribute_guid("BuildingMaterial", 1)},
     }
 
 
-def _opening_details(owner: Element, at: float, width: float, height: float, sill: float, part: str) -> dict:
+def opening_details(owner: Element, at: float, width: float, height: float, sill: float, part: str) -> dict:
     part_id = {"guid": named_guid(f"part/{part}")}
     return {
         "libPart": {"name": part, "parentUnID": part_id, "ownUnID": part_id},
@@ -127,7 +145,7 @@ def _zone_details(name: str, number: str, outline: list[dict], level: float) -> 
     return {
         "name": name,
         "numberStr": number,
-        "categoryAttributeId": {"guid": named_guid("zone-category")},
+        "categoryAttributeId": {"guid": attribute_guid("ZoneCategory", 1)},
         "stampPosition": outline[0],
         "isManual": True,
         "polygonOutline": outline,
@@ -181,6 +199,8 @@ class Apartment:
             "zCoordinate": self.story.level,
             "polygonOutline": outline,
             "holes": [],
+            "structureType": "Basic",
+            "buildingMaterialId": {"guid": attribute_guid("BuildingMaterial", 2)},
         }
         values = {PROPERTY["Brandschutz/Feuerwiderstand"]: "REI 60", PROPERTY["Material/Schichten"]: ("Stahlbeton",)}
         yield Element(self.guid("Slab", 1), "Slab", self.label("D", 1), self.story.index, SLAB_LAYER, details, values)
@@ -198,7 +218,7 @@ class Apartment:
 
     def _doors(self, walls: dict[str, list[Element]]) -> Iterator[Element]:
         for number, (side, at, offset, width) in enumerate(DOORS, start=1):
-            details = _opening_details(walls[side][at], offset, width, 2.1, 0.0, "Tür 29")
+            details = opening_details(walls[side][at], offset, width, 2.1, 0.0, "Tür 29")
             values = {PROPERTY["Schallschutz/Schalldämmmaß"]: 32.5}
             if side == "outer":
                 values[PROPERTY["Brandschutz/Feuerwiderstand"]] = "EI2 30-C"
@@ -214,7 +234,7 @@ class Apartment:
 
     def _windows(self, outer: list[Element]) -> Iterator[Element]:
         for number, (at, offset, width) in enumerate(WINDOWS, start=1):
-            details = _opening_details(outer[at], offset, width, 1.4, 0.9, "Fenster 29")
+            details = opening_details(outer[at], offset, width, 1.4, 0.9, "Fenster 29")
             yield Element(
                 self.guid("Window", number), "Window", self.label("F", number), self.story.index, OPENING_LAYER, details
             )

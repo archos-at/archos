@@ -3,8 +3,8 @@ from collections.abc import Callable, Iterable
 
 from cad_simulator import properties
 from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError
-from cad_simulator.building import LAYERS, STORIES, Element
-from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property, named_guid
+from cad_simulator.building import ATTRIBUTES, LAYERS, STORIES, Element, attribute_guid
+from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property
 
 BY_GUID = {one.guid: one for one in PROPERTIES}
 STORY_NAMES = {one.index: one.name for one in STORIES}
@@ -128,7 +128,7 @@ def model_summary(archicad: Archicad, given: dict) -> dict:
             {"floorIndex": index, "storyName": STORY_NAMES[index], "count": count} for index, count in stories.items()
         ],
         "byLayer": [
-            {"attributeId": {"guid": named_guid(f"layer/{one}")}, "name": LAYERS[one], "count": count}
+            {"attributeId": {"guid": attribute_guid("Layer", one)}, "name": LAYERS[one], "count": count}
             for one, count in layers.items()
         ],
         "byRenovationStatus": [{"renovationStatus": "New", "count": len(found)}] if found else [],
@@ -191,6 +191,32 @@ def elements_by_ifc_ids(archicad: Archicad, given: dict) -> dict:
             for one in given["ifcIds"]
         ]
     }
+
+
+def attributes_by_type(archicad: Archicad, given: dict) -> dict:
+    kind = given["attributeType"]
+    return {
+        "attributes": [
+            {
+                "attributeId": {"guid": attribute_guid(kind, index)},
+                "index": index,
+                "name": name,
+                "folderPath": [],
+                "modificationTime": 1746691197,
+            }
+            for index, name in ATTRIBUTES.get(kind, {}).items()
+        ]
+    }
+
+
+def connected_elements(archicad: Archicad, given: dict) -> dict:
+    kind = given["connectedElementType"]
+    hosted: dict[str, list[str]] = {guid: [] for guid in given_guids(given["elements"])}
+    for one in archicad.elements.values():
+        host = one.details.get("ownerElementId", {}).get("guid")
+        if one.kind == kind and host in hosted:
+            hosted[host].append(one.guid)
+    return {"connectedElements": [{"elements": element_ids(guids)} for guids in hosted.values()]}
 
 
 def stories(archicad: Archicad, given: dict) -> dict:

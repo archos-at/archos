@@ -41,6 +41,11 @@ def test_the_example_input_of_a_kind_parses(kind):
     KINDS[kind][0].model_validate({**CONNECTOR["kinds"][kind]["input"]})
 
 
+def test_the_answer_to_an_apply_is_the_contract_s():
+    result = CONNECTOR["kinds"]["apply"]["result"]
+    assert wire.Applied.model_validate(result).model_dump(by_alias=True) == result
+
+
 def test_limits_codes_and_paths_are_the_contract_s():
     limits, endpoints = CONNECTOR["limits"], CONNECTOR["endpoints"]
     assert CONNECTOR["protocol"] == wire.PROTOCOL

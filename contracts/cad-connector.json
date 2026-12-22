@@ -335,7 +335,7 @@
         ]
       },
       "result": {
-        "basis": "sha256 hex over the canonical JSON of everything the preview read and would do",
+        "basis": "sha256 hex over the canonical JSON of what the preview would do and what it read of each element",
         "changes": [
           {
             "guid": "A1B2C3D4-0000-4000-8000-000000000001",
@@ -350,7 +350,7 @@
         ],
         "unchanged": 0
       },
-      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; field, before and after are null for create, modify and delete unless known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item."
+      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall or what it is a copyOf. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item."
     },
     "apply": {
       "writes": true,
@@ -364,9 +364,21 @@
         "changes": [],
         "verified": 8,
         "unverified": 0,
-        "undoName": "Türen EG auf EI2 30-C setzen"
+        "undoName": "Türen EG auf EI2 30-C setzen",
+        "alsoChanged": [
+          {
+            "guid": "A1B2C3D4-0000-4000-8000-000000000002",
+            "type": "Wall",
+            "elementId": "AW-07",
+            "story": 0,
+            "action": "modify",
+            "field": "thickness",
+            "before": 0.38,
+            "after": 0.52
+          }
+        ]
       },
-      "note": "Rehearses again, refuses as `drift` when the basis differs, runs everything as one undo step, reads back. `verified` counts changes whose read-back equals `after`. Never retried."
+      "note": "Rehearses again, refuses as `drift`, naming them, when elements the change reaches differ from what the preview saw. With the basis of a preview, fewer of its elements may be applied, never anything it did not show. Runs everything as one undo step and reads back. `verified` counts changes whose read-back equals `after`. `alsoChanged` holds, in the same row shape, what else changed on these elements and the openings in them, and what was created or deleted without being in `changes`; a connector before it leaves the key out. Never retried."
     },
     "show": {
       "writes": false,

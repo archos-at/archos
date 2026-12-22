@@ -95,7 +95,7 @@ def test_a_change_by_the_person_in_between_is_drift(open_office, edit):
         (change(setting("x", "Brandschutz/Brandabschnitt berechnet")), "invalid", "not editable"),
         (change(setting(), setting("EI 90")), "invalid", "twice"),
         (change(setting("vielleicht", "Brandschutz/Fluchtweg")), "invalid", "Fluchtweg"),
-        (change(steps=({"command": MOVE, "params": {"elements": []}},)), "invalid", "MoveElements"),
+        (change(steps=({"command": MOVE, "params": {"elements": []}},)), "invalid", "elementsWithMoveVectors"),
         (change(steps=({"command": MOVE, "params": {"databaseId": {}}},)), "invalid", "databaseId"),
         (change(steps=({"command": "project_get_stories", "params": {}},)), "refused", "access read"),
         (change(steps=({"command": "app_quit_archicad", "params": {}},)), "refused", "app_quit_archicad"),

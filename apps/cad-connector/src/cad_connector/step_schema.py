@@ -1,0 +1,135 @@
+import difflib
+import re
+from collections.abc import Iterator, Mapping
+from typing import Any
+
+GUID = re.compile(r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
+REFERENCE = "resultOf"
+WORDS = {
+    "object": "an object",
+    "array": "a list",
+    "string": "a text",
+    "number": "a number",
+    "integer": "a whole number",
+    "boolean": "true or false",
+    "null": "null",
+}
+
+
+def is_reference(value: Any) -> bool:
+    return isinstance(value, dict) and list(value) == [REFERENCE]
+
+
+def holds_reference(value: Any) -> bool:
+    if is_reference(value):
+        return True
+    inner = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return any(map(holds_reference, inner))
+
+
+def params_problem(schema: Mapping, params: dict) -> str | None:
+    """The first way in which a step's params do not fit the whole schema of its command."""
+    wanted = schema.get("properties", {}).get("params")
+    if wanted is None:
+        return f"it takes no parameters, but was given {', '.join(params)}" if params else None
+    return next(_problems(wanted, params, "", schema.get("$defs", {})), None)
+
+
+def _problems(schema: Mapping, value: Any, path: str, definitions: Mapping) -> Iterator[str]:
+    schema = _resolved(schema, definitions)
+    if is_reference(value):
+        return
+    if choices := schema.get("anyOf") or schema.get("oneOf"):
+        yield from _choice_problems(choices, value, path, definitions)
+        return
+    kind = schema.get("type")
+    if kind in WORDS and not _is_a(kind, value):
+        yield f"{_at(path)} must be {WORDS[kind]}"
+        return
+    if "const" in schema and value != schema["const"]:
+        yield f"{_at(path)} must be {schema['const']}"
+    elif "enum" in schema and value not in schema["enum"]:
+        yield f"{_at(path)} must be one of {', '.join(map(str, schema['enum']))}"
+    elif isinstance(value, dict):
+        yield from _object_problems(schema, value, path, definitions)
+    elif isinstance(value, list):
+        yield from _length_problems(schema, value, path)
+        for at, one in enumerate(value):
+            yield from _problems(schema.get("items", {}), one, f"{path}[{at}]", definitions)
+    elif isinstance(value, str):
+        if schema.get("format") == "uuid" and not GUID.match(value):
+            yield f"{_at(path)} must be a GUID"
+    elif isinstance(value, int | float) and not isinstance(value, bool):
+        yield from _bound_problems(schema, value, path)
+
+
+def _choice_problems(choices: list, value: Any, path: str, definitions: Mapping) -> Iterator[str]:
+    found = [list(_problems(one, value, path, definitions)) for one in choices]
+    if not all(found):
+        return
+    given = set(value) if isinstance(value, dict) else set()
+    kinds = [_resolved(one, definitions) for one in choices]
+    told = [at for at, one in enumerate(kinds) if one.get("type") != "null"]
+    best = max(told, key=lambda at: len(given & set(kinds[at].get("properties", {}))))
+    yield from found[best]
+
+
+def _object_problems(schema: Mapping, value: dict, path: str, definitions: Mapping) -> Iterator[str]:
+    fields = schema.get("properties", {})
+    if schema.get("additionalProperties") is False:
+        for name in value:
+            if name not in fields:
+                yield _unknown_field(name, path, list(fields))
+    for name in schema.get("required", ()):
+        if name not in value:
+            yield f"{_at(_join(path, name))} is missing"
+    for name, inner in value.items():
+        if name in fields:
+            yield from _problems(fields[name], inner, _join(path, name), definitions)
+
+
+def _unknown_field(name: str, path: str, allowed: list[str]) -> str:
+    near = difflib.get_close_matches(name, allowed, 1, 0.6)
+    meant = f" Did you mean {near[0]}?" if near else ""
+    return f"{_at(_join(path, name))} is not a field here.{meant} Allowed: {', '.join(allowed) or 'none'}"
+
+
+def _length_problems(schema: Mapping, value: list, path: str) -> Iterator[str]:
+    if len(value) < schema.get("minItems", 0):
+        yield f"{_at(path)} needs at least {schema['minItems']} entries"
+    if "maxItems" in schema and len(value) > schema["maxItems"]:
+        yield f"{_at(path)} takes at most {schema['maxItems']} entries"
+
+
+def _bound_problems(schema: Mapping, value: float, path: str) -> Iterator[str]:
+    if "minimum" in schema and value < schema["minimum"]:
+        yield f"{_at(path)} must be at least {schema['minimum']}"
+    if "maximum" in schema and value > schema["maximum"]:
+        yield f"{_at(path)} must be at most {schema['maximum']}"
+    if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+        yield f"{_at(path)} must be more than {schema['exclusiveMinimum']}"
+
+
+def _is_a(kind: str, value: Any) -> bool:
+    if kind == "null":
+        return value is None
+    if kind == "boolean":
+        return isinstance(value, bool)
+    if kind in ("number", "integer"):
+        whole = isinstance(value, int) or (isinstance(value, float) and value.is_integer())
+        return not isinstance(value, bool) and (whole or (kind == "number" and isinstance(value, float)))
+    return isinstance(value, {"object": dict, "array": list, "string": str}[kind])
+
+
+def _resolved(schema: Mapping, definitions: Mapping) -> Mapping:
+    while "$ref" in schema:
+        schema = definitions[schema["$ref"].removeprefix("#/$defs/")]
+    return schema
+
+
+def _join(path: str, name: str) -> str:
+    return f"{path}.{name}" if path else name
+
+
+def _at(path: str) -> str:
+    return path or "params"

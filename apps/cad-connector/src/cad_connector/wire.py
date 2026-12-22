@@ -232,3 +232,11 @@ class ChangeRow(Wire):
     field: str | None = None
     before: Any = None
     after: Any = None
+
+
+class Applied(Wire):
+    changes: list[ChangeRow]
+    verified: int
+    unverified: int
+    undo_name: str
+    also_changed: list[ChangeRow] = []
