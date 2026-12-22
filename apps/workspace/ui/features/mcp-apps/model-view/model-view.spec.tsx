@@ -10,7 +10,7 @@ import { ModelView } from './model-view'
 
 const MODEL = { id: 'm-1', filename: 'Haus B.ifc' }
 const verdict = (globalId: string, name: string, reading: string) => ({ globalId, name, storeyName: 'EG', status: 'fail', reading })
-const rule = (fields: object) => ({ clause: 'Pkt. 2.6.1', richtlinie: 'OIB-Richtlinie 4', titleDe: 'Türbreite', thresholdDe: 'mindestens 80 cm', applicable: true, failed: 0, undecidable: 0, failures: [], unknowns: [], ...fields })
+const rule = (fields: object) => ({ clause: 'Pkt. 2.6.1', 'richtlinie': 'OIB-Richtlinie 4', titleDe: 'Türbreite', thresholdDe: 'mindestens 80 cm', applicable: true, failed: 0, undecidable: 0, failures: [], unknowns: [], ...fields })
 const CHECK = {
   op: 'compliance',
   model: MODEL,

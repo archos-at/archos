@@ -234,7 +234,7 @@ export function BuildingStage({ app, modelId, file, dark, marked, picked, storey
         aria-label={t('modelView.drawing', { name: file })}
         data-testid="model-stage"
         data-parts={parts.length}
-        className={cn('block w-full cursor-grab active:cursor-grabbing', fullscreen ? 'h-[80vh] touch-none' : 'h-[26rem] touch-pan-y max-sm:h-80')}
+        className={cn('block w-full cursor-grab active:cursor-grabbing', fullscreen ? 'h-[80dvh] touch-none' : 'h-[26rem] touch-pan-y max-sm:h-80')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

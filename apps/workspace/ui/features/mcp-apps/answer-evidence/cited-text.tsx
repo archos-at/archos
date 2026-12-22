@@ -91,7 +91,7 @@ function Marker({ number, block, pressed }: CitedPlace & { pressed: boolean }) {
       className={cn(
         'touch-target mr-0.5 ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 align-[0.1em] text-[11px] font-semibold tabular-nums transition-colors duration-quick pointer-coarse:h-7 pointer-coarse:min-w-7',
         FOCUS_RING,
-        pressed ? 'bg-foreground text-background' : flagged.has(number) ? 'bg-danger-subtle text-error hover:bg-pressed' : 'bg-foreground/10 hover:bg-foreground/20',
+        pressed ? 'bg-foreground text-background' : flagged.has(number) ? 'bg-danger-subtle text-error hover:bg-pressed' : 'bg-foreground/10 hover:bg-pressed',
       )}
     >
       {number}

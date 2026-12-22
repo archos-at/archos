@@ -17,14 +17,14 @@ export function checkedHouse({ elements }: DrawnHouse) {
   const of = (type: RegExp) => elements.filter((element) => type.test(element.ifcType))
   const doors = of(/^IfcDoor/)
   const walls = of(/^IfcWall/).slice(0, 2)
-  const rule = (fields: object) => ({ richtlinie: 'OIB-Richtlinie 4, Ausgabe 2023', applicable: true, passed: 0, failed: 0, undecidable: 0, failures: [], unknowns: [], ...fields })
+  const rule = (fields: object) => ({ 'richtlinie': 'OIB-Richtlinie 4, Ausgabe 2023', applicable: true, passed: 0, failed: 0, undecidable: 0, failures: [], unknowns: [], ...fields })
   return {
     op: 'compliance',
     model: HOUSE_MODEL,
     summary: '',
     compliance: [
       rule({ clause: 'Pkt. 2.6.1', titleDe: 'Lichte Durchgangsbreite von Türen', thresholdDe: 'mindestens 80 cm', failed: doors.length, failures: verdictsOn(doors, '76 cm', 'fail') }),
-      rule({ richtlinie: 'OIB-Richtlinie 6, Ausgabe 2023', clause: 'Pkt. 4.4.1', titleDe: 'Wärmedurchgang der Außenwände', thresholdDe: 'höchstens 0,35 W/m²K', undecidable: walls.length, unknowns: verdictsOn(walls, 'Kein U-Wert im Modell', 'undecidable') }),
+      rule({ 'richtlinie': 'OIB-Richtlinie 6, Ausgabe 2023', clause: 'Pkt. 4.4.1', titleDe: 'Wärmedurchgang der Außenwände', thresholdDe: 'höchstens 0,35 W/m²K', undecidable: walls.length, unknowns: verdictsOn(walls, 'Kein U-Wert im Modell', 'undecidable') }),
     ],
   }
 }

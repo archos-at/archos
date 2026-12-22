@@ -496,7 +496,7 @@ export const conversationsOperations = [
       'Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), ' +
       '`absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is ' +
       'searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer ' +
-      'that rests on their documents: correct what comes back `absent`. It compares words and does not judge whether they support ' +
+      'drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support ' +
       'the answer. Stores nothing.',
     method: 'POST',
     path: '/api/passages/check',

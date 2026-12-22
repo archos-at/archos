@@ -6,7 +6,7 @@ const text = z.string().nullable().optional()
 const verdictSchema = z.object({ globalId: z.string(), name: text, storeyName: text, reading: z.string() })
 const ruleSchema = z.object({
   clause: z.string(),
-  richtlinie: z.string().optional(),
+  'richtlinie': z.string().optional(),
   titleDe: z.string(),
   thresholdDe: z.string(),
   applicable: z.boolean(),
@@ -14,7 +14,7 @@ const ruleSchema = z.object({
   undecidable: z.number(),
   failures: z.array(verdictSchema),
   unknowns: z.array(verdictSchema),
-})
+}).transform(({ ['richtlinie']: guideline, ...rule }) => ({ ...rule, guideline }))
 const elementSchema = z.object({ globalId: z.string(), name: text, storeyName: text, ifcType: z.string(), typeName: text })
 const value = z.union([z.string(), z.number(), z.boolean(), z.null()]).catch(null)
 const elementDetailSchema = elementSchema.extend({
@@ -96,7 +96,7 @@ function checkGroups(rules: NonNullable<Result['compliance']>): ElementGroup[] {
           key: `${standing}-${index}`,
           standing,
           title: rule.titleDe,
-          note: [rule.thresholdDe, [rule.richtlinie, rule.clause].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+          note: [rule.thresholdDe, [rule.guideline, rule.clause].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
           area: null,
           total: standing === 'fail' ? rule.failed : rule.undecidable,
           elements: found.map((one) => ({ globalId: one.globalId, name: one.name ?? null, storey: one.storeyName ?? null, type: null, says: one.reading, area: null, standing })),
