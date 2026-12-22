@@ -18,6 +18,32 @@
 # =============================================================================
 
 # =============================================================================
+# The pyproject.toml files twice: in /deps only the tables the dependency install
+# reads, in /full each package's whole file, for its own install. BuildKit keys a
+# COPY by content, so an edit to ruff, pytest or import-linter in the root file
+# changes neither, and an entry point leaves the ~900 MB venv cached.
+# =============================================================================
+FROM debian:bookworm-slim AS manifests
+
+WORKDIR /full
+
+COPY pyproject.toml ./
+COPY packages/agent/pyproject.toml ./packages/agent/
+COPY packages/knowledge-layer/pyproject.toml ./packages/knowledge-layer/
+COPY packages/ris-adapter/pyproject.toml ./packages/ris-adapter/
+COPY packages/public-sources/pyproject.toml ./packages/public-sources/
+COPY packages/tavily-web-search/pyproject.toml ./packages/tavily-web-search/
+COPY apps/agent-host/pyproject.toml ./apps/agent-host/
+COPY packages/ifc-spatial-py/pyproject.toml ./packages/ifc-spatial-py/
+
+RUN find . -name pyproject.toml | while read -r file; do \
+         mkdir -p "/deps/$(dirname "$file")" \
+         && awk '/^\[/ { keep = !/^\[+tool\./ && !/^\[project\.entry-points/ || /^\[+tool\.uv[].]/ } \
+                 keep && !/^[[:space:]]*(#|$)/' "$file" > "/deps/$file" || exit 1; \
+       done \
+    && rm pyproject.toml
+
+# =============================================================================
 # Stage 1: Python and the third-party dependencies, from the lockfiles alone
 # =============================================================================
 # Only the files the install reads, so its layers keep their digest while the
@@ -46,6 +72,9 @@ RUN python3 -m pip install --break-system-packages --no-cache-dir uv \
     && ln -sf "$UV_PYTHON_BIN" /usr/local/bin/python \
     && ln -sf "$UV_PYTHON_BIN" /usr/local/bin/python3
 
+# The interpreter ships without bytecode, and the runtime stages never write any.
+RUN python -m compileall -q -j 0 "$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')"
+
 RUN uv venv /app/.venv --python /usr/local/bin/python
 
 ENV VIRTUAL_ENV=/app/.venv
@@ -71,19 +100,13 @@ ENV UV_COMPILE_BYTECODE=1
 # synchronously, inside the conversation graph's first node.
 ENV TIKTOKEN_CACHE_DIR=/app/tiktoken-cache
 
-# The workspace's lockfile and every member's pyproject.toml: all `uv sync`
-# reads while it installs no member.
-COPY pyproject.toml uv.lock ./
-COPY packages/agent/pyproject.toml ./packages/agent/
-COPY packages/knowledge-layer/pyproject.toml ./packages/knowledge-layer/
-COPY packages/ris-adapter/pyproject.toml ./packages/ris-adapter/
-COPY packages/public-sources/pyproject.toml ./packages/public-sources/
-COPY packages/tavily-web-search/pyproject.toml ./packages/tavily-web-search/
-COPY apps/agent-host/pyproject.toml ./apps/agent-host/
-# The spatial engine behind `ifc_measure` (ADR-0045 amendment / roadmap §13b).
-# It is not a uv workspace member, so IfcOpenShell stays out of the root
-# `uv.lock`; its dependencies come from this file, below.
-COPY packages/ifc-spatial-py/pyproject.toml ./packages/ifc-spatial-py/
+# The workspace's lockfile and every member's dependency tables: all `uv sync`
+# reads while it installs no member. The spatial engine behind `ifc_measure`
+# (ADR-0045 amendment / roadmap §13b) is among them but is not a uv workspace
+# member, so IfcOpenShell stays out of the root `uv.lock`; its dependencies come
+# from its own file, below.
+COPY uv.lock ./
+COPY --from=manifests /deps/ ./
 
 # Install dependencies using uv sync. `--all-packages` takes each workspace
 # member's own runtime dependencies from the lock too: the members are only in
@@ -108,6 +131,10 @@ RUN uv sync --frozen --no-dev --no-install-workspace --all-packages \
 # capability is wanted.
 RUN uv pip install -r packages/ifc-spatial-py/pyproject.toml --extra ids
 
+# Fetch the BPE table into TIKTOKEN_CACHE_DIR, so no process downloads it.
+RUN /app/.venv/bin/python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')" \
+    && test -n "$(ls -A /app/tiktoken-cache)"
+
 # What the venv and the interpreter hold now, for the builder to find what it
 # adds: its installs, and the bytecode its Python runs write into the stdlib.
 RUN find /app/.venv /opt/uv-python -mindepth 1 -printf '%p\t%s\t%T@\t%m\n' | sort > /deps.manifest
@@ -118,21 +145,20 @@ RUN find /app/.venv /opt/uv-python -mindepth 1 -printf '%p\t%s\t%T@\t%m\n' | sor
 # =============================================================================
 FROM python-deps AS builder
 
-COPY packages/agent/ ./packages/agent/
-COPY packages/knowledge-layer/ ./packages/knowledge-layer/
-COPY packages/ris-adapter/ ./packages/ris-adapter/
-COPY packages/public-sources/ ./packages/public-sources/
-COPY packages/tavily-web-search/ ./packages/tavily-web-search/
-# The backend app, with its entrypoint.py and start_web.py; .dockerignore keeps
-# this Dockerfile out.
-COPY apps/agent-host/ ./apps/agent-host/
-COPY configs/ ./configs/
-COPY scripts/ ./scripts/
-COPY packages/ifc-spatial-py/ ./packages/ifc-spatial-py/
+COPY --from=manifests /full/ ./
 
 # Install workspace packages (without CLI for base), and the spatial engine,
-# whose dependencies the stage above installed.
-RUN uv pip install --no-deps -e ./packages/agent \
+# whose dependencies the stage above installed. An editable install records only
+# the metadata and the path of `src`, so empty packages stand in for the sources
+# copied over them below, and a source change does not install anything again.
+RUN for module in packages/agent/src/agent packages/knowledge-layer/src/knowledge_layer \
+         packages/ris-adapter/src/ris_adapter packages/public-sources/src/public_sources \
+         packages/tavily-web-search/src/tavily_web_search packages/ifc-spatial-py/src/ifc_spatial \
+         apps/agent-host/src/agent_host; do \
+         mkdir -p "$module" && touch "$module/__init__.py" "${module%/src/*}/README.md" || exit 1; \
+       done \
+    && touch packages/ifc-spatial-py/COVERAGE.md \
+    && uv pip install --no-deps -e ./packages/agent \
     && uv pip install --no-deps -e ./packages/tavily-web-search \
     && uv pip install --no-deps -e ./packages/public-sources \
     && uv pip install --no-deps -e ./packages/ris-adapter \
@@ -140,19 +166,25 @@ RUN uv pip install --no-deps -e ./packages/agent \
     && uv pip install --no-deps -e ./apps/agent-host \
     && uv pip install -e './packages/ifc-spatial-py[ids]'
 
+# Only what runs: a test or a README is not an input of this image, here or in
+# the content hash CI names it by (ci/image_inputs.py).
+COPY packages/ifc-spatial-py/src/ ./packages/ifc-spatial-py/src/
+COPY packages/tavily-web-search/src/ ./packages/tavily-web-search/src/
+COPY packages/ris-adapter/src/ ./packages/ris-adapter/src/
+COPY packages/public-sources/src/ ./packages/public-sources/src/
+COPY packages/knowledge-layer/src/ ./packages/knowledge-layer/src/
+COPY packages/agent/src/ ./packages/agent/src/
+COPY apps/agent-host/entrypoint.py apps/agent-host/start_web.py ./apps/agent-host/
+COPY apps/agent-host/src/ ./apps/agent-host/src/
+
+# The workspace packages are installed editable, so UV_COMPILE_BYTECODE above
+# compiled their dependencies but not them: compile their sources here.
+RUN /app/.venv/bin/python -m compileall -q -j 0 /app/packages /app/apps/agent-host
+
 # A requirement no layer installed fails the build, not the pod. Only the "not
 # installed" class: the declared-Python and cryptography mismatches `uv pip
 # check` also lists are accepted in pyproject.toml and are not this.
-RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; import ris_adapter.register; import public_sources.fetcher; import tavily_web_search.register; print('✓ Base packages installed')" \
-    && /app/.venv/bin/python -c "import ifc_spatial.tools; print('✓ Spatial engine installed')" \
-    && ! uv pip check --python /app/.venv/bin/python 2>&1 | grep "not installed"
-
-# The workspace packages are installed editable, so UV_COMPILE_BYTECODE above
-# compiled their dependencies but not them: compile their sources here. Then
-# fetch the BPE table into TIKTOKEN_CACHE_DIR, so no process downloads it.
-RUN /app/.venv/bin/python -m compileall -q -j 0 /app/packages /app/apps/agent-host \
-    && /app/.venv/bin/python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')" \
-    && test -n "$(ls -A /app/tiktoken-cache)"
+RUN ! uv pip check --python /app/.venv/bin/python 2>&1 | grep "not installed"
 
 RUN chmod +x /app/apps/agent-host/start_web.py \
     && mkdir -p /app/data \
@@ -173,19 +205,28 @@ RUN find /app/.venv /opt/uv-python -mindepth 1 -printf '%p\t%s\t%T@\t%m\n' | sor
     && find /app -mindepth 1 -maxdepth 1 ! -name .venv -exec cp -a {} /release/app/ \;
 
 # =============================================================================
-# Stage 3: Development (adds Node.js)
+# `configs/`, once every package imports against it (public_sources reads
+# configs/sources on import). Both runtime stages take configs/ from here, so
+# the check gates them, and a config change leaves the code layer cached.
 # =============================================================================
-FROM builder AS dev-builder
+FROM builder AS configs
 
-# Install Node.js for frontend development inside the dev container
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs \
-    && rm -rf /var/lib/apt/lists/*
+COPY configs/ ./configs/
 
-RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; print('✓ All packages installed')"
+RUN /app/.venv/bin/python -c "import agent_host; import knowledge_layer; import ris_adapter.register; import public_sources.fetcher; import tavily_web_search.register; print('✓ Base packages installed')" \
+    && /app/.venv/bin/python -c "import ifc_spatial.tools; print('✓ Spatial engine installed')"
 
 # =============================================================================
-# Stage 4: Development runtime
+# The dev container (.devcontainer/devcontainer.json): the builder plus Node.js.
+# Copied with `--link`, so a source change does not install Node again.
+# =============================================================================
+FROM configs AS dev-builder
+
+COPY scripts/ ./scripts/
+COPY --link --from=node:22-bookworm-slim /usr/local/ /usr/local/
+
+# =============================================================================
+# Stage 3: Development runtime
 # =============================================================================
 FROM debian:bookworm-slim AS dev
 
@@ -198,8 +239,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     tzdata \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=dev-builder /opt/uv-python /opt/uv-python
-COPY --from=dev-builder /app /app
+COPY --from=builder /opt/uv-python /opt/uv-python
+COPY --from=builder /app /app
+COPY --link --from=configs /app/configs /app/configs
+COPY --link scripts/ /app/scripts/
 
 USER 1000:1000
 
@@ -222,7 +265,7 @@ EXPOSE 8000
 ENTRYPOINT ["python", "/app/apps/agent-host/entrypoint.py"]
 
 # =============================================================================
-# Stage 5: Release (production - no CLI)
+# Stage 4: Release (production - no CLI)
 # =============================================================================
 FROM debian:bookworm-slim AS release
 
@@ -236,10 +279,13 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && rm -rf /var/lib/apt/lists/*
 
 # The interpreter and the dependencies first, each its own layer, unchanged
-# while the lockfiles are; then the code (no CLI).
+# while the lockfiles are; then the code (no CLI). `configs/` and `scripts/`
+# each get a layer of their own: a change to one leaves the others cached.
 COPY --from=python-deps /opt/uv-python /opt/uv-python
 COPY --from=python-deps /app/.venv /app/.venv
 COPY --from=builder /release/ /
+COPY --link --from=configs /app/configs /app/configs
+COPY --link scripts/ /app/scripts/
 
 USER 1000:1000
 
