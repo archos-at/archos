@@ -1,4 +1,5 @@
 import 'server-only'
+import { afterCommit } from '@/lib/db/after-commit'
 import type { DbExecutor } from '@/lib/db/executor'
 import { BFF_JOB_PRIORITY, type BffJobKind, type BffJobPriority } from './types'
 import { insertJob, insertJobIfAbsent } from './repository'
@@ -32,7 +33,7 @@ export async function enqueueJob(
     },
     executor
   )
-  await startRun({ jobId, kind: input.kind, organizationId: input.organizationId, priority, notBefore: input.notBefore })
+  afterCommit(executor, () => startRun({ jobId, kind: input.kind, organizationId: input.organizationId, priority, notBefore: input.notBefore }))
   return { jobId }
 }
 
@@ -49,13 +50,16 @@ export async function enqueueJobIfAbsent(
 ): Promise<boolean> {
   const priority = input.priority ?? BFF_JOB_PRIORITY.bulk
   const added = await insertJobIfAbsent({ ...input, priority }, executor)
-  if (added) await startRun({ jobId: input.jobId, kind: input.kind, organizationId: input.organizationId, priority, notBefore: input.notBefore })
+  if (added) {
+    const { jobId, kind, organizationId, notBefore } = input
+    afterCommit(executor, () => startRun({ jobId, kind, organizationId, priority, notBefore }))
+  }
   return added
 }
 
-async function startRun(job: { jobId: string; kind: BffJobKind; organizationId: string; priority: BffJobPriority; notBefore?: Date }): Promise<void> {
+function startRun(job: { jobId: string; kind: BffJobKind; organizationId: string; priority: BffJobPriority; notBefore?: Date }): void {
   const run = { job_id: job.jobId, kind: job.kind, organization_id: job.organizationId, priority: priorityName(job.priority), generation: 0 }
-  await Promise.resolve()
+  void Promise.resolve()
     .then(() => triggerBffJob(run, job.notBefore ? { notBefore: job.notBefore } : {}))
     .catch((error: unknown) => {
       console.warn(`[jobs] ${job.kind} ${job.jobId} is stored but its run did not start; the dispatch sweep will start it:`, error)

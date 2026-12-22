@@ -540,6 +540,12 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await firstSteps.countDocumentsStillReading(officeReach(), false)).toBe(reading.length)
     })
 
+    it('knows plan numbers only where the reader reaches a document that carries one', async () => {
+      expect(await firstSteps.reachesPlanNumbers(officeReach(), false)).toBe(true)
+      const nowhere: SearchReach = { ...officeReach(), projects: [], officeShelf: null }
+      expect(await firstSteps.reachesPlanNumbers(nowhere, false)).toBe(false)
+    })
+
     it('shows archived rows only when asked', async () => {
       expect(await found(officeReach(), query({ includeArchived: true }))).toEqual(keys(...VISIBLE, 'A10'))
     })

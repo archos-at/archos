@@ -167,7 +167,7 @@ export const chat = {
   },
   projectStarters: {
     label: 'First questions for your documents',
-    reading: 'Your documents are being read. Questions follow here shortly.',
+    reading: 'Your documents are being read. You can already ask.',
     short: {
       decisions: 'Decisions in {document}',
       conditions: 'Conditions in {document}',

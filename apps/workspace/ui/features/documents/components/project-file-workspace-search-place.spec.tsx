@@ -186,6 +186,24 @@ describe('ProjectFileWorkspace — where a name search looks', () => {
     expect(field).toHaveValue('')
   })
 
+  it('offers the spelling the shelf suggests for a name that is not on screen, and searches for it', async () => {
+    const user = userEvent.setup()
+    searchParams = new URLSearchParams('folder=f-plans')
+    server.use(
+      http.get('/api/documents', ({ request }) => {
+        const q = new URL(request.url).searchParams.get('q')
+        if (q === 'Bescheit') return HttpResponse.json({ documents: [], nextCursor: null, suggestion: 'Plan-Bescheid' })
+        return HttpResponse.json({ documents: q ? [beside] : [here], nextCursor: null })
+      }),
+    )
+    workspace()
+    const field = screen.getByRole('textbox', { name: /search/i })
+    await user.type(field, 'Bescheit')
+    await user.click(await screen.findByRole('button', { name: 'Search for “Plan-Bescheid”' }))
+    expect(field).toHaveValue('Plan-Bescheid')
+    expect(await findFileButton(/Plan-Bescheid\.pdf/)).toBeInTheDocument()
+  })
+
   it('offers „Show in folder“ on no file of the folder on screen while nothing is searched', async () => {
     const user = userEvent.setup()
     searchParams = new URLSearchParams('folder=f-plans')

@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
@@ -8,7 +8,7 @@ import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { canonicalItem, canonicalRows } from './canonical-rows'
 import { foldedOnItsAnchor, type InboxTypeScope, typeFilter } from './inbox-item-predicates'
-import { canonicalInboxType, INBOX_LIST_LIMIT, listsWaiting, storedInboxTypesOf, type InboxCounts, type InboxListFilter } from './types'
+import { canonicalInboxType, INBOX_LIST_LIMIT, listsWaiting, storedInboxTypesOf, type InboxBadgeCounts, type InboxCounts, type InboxListFilter } from './types'
 
 export async function findInboxItemForRecipient(
   organizationId: string,
@@ -210,24 +210,29 @@ function unreadPredicate() {
   return and(isNull(inboxItems.inertAt), isNull(inboxItems.readAt))
 }
 
-export async function countPendingInboxItems(
+const unreadNewsPredicate = () => and(unreadPredicate(), isNotTrue(waitingPredicate()))
+
+const countOf = (condition: SQLWrapper | undefined) => sql<number>`count(*) filter (where ${condition})`
+
+export async function countInboxBadge(
   organizationId: string,
   recipientUserId: string,
   types: InboxTypeScope,
-): Promise<number> {
+): Promise<InboxBadgeCounts> {
   const db = getDb()
   const [row] = await db
-    .select({ count: sql<number>`count(*)` })
+    .select({ pending: countOf(waitingPredicate()), unread: countOf(unreadNewsPredicate()) })
     .from(inboxItems)
     .where(
       and(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
-        filterPredicate('requests'),
+        isNull(inboxItems.archivedAt),
+        or(waitingPredicate(), unreadPredicate()),
         typeFilter(types),
       ),
     )
-  return Number(row?.count ?? 0)
+  return { pending: Number(row?.pending ?? 0), unread: Number(row?.unread ?? 0) }
 }
 
 export async function countInboxFilters(
@@ -238,9 +243,9 @@ export async function countInboxFilters(
   const db = getDb()
   const [row] = await db
     .select({
-      requests: sql<number>`count(*) filter (where ${waitingPredicate()})`,
-      news: sql<number>`count(*) filter (where ${isNotTrue(waitingPredicate())})`,
-      unread: sql<number>`count(*) filter (where ${unreadPredicate()})`,
+      requests: countOf(waitingPredicate()),
+      news: countOf(isNotTrue(waitingPredicate())),
+      unread: countOf(unreadNewsPredicate()),
     })
     .from(inboxItems)
     .where(

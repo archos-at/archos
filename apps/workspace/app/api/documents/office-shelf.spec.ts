@@ -30,6 +30,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
 }))
 
 import { listOfficeShelf } from '@/lib/office-shelf/service'
+import { withNearestSpelling } from '@/lib/documents/level-spelling'
 import { toDocumentWireRow } from '@/lib/documents/list-projection'
 import type { ListedDocument } from '@/lib/documents/shelf-listing'
 import { GET } from './route'
@@ -104,6 +105,7 @@ describe('GET /api/documents?scope=office_shelf', () => {
     expect(listOfficeShelf).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ level: { folderId: null, sort: 'size', dir: 'desc', limit: 25 } }),
+      withNearestSpelling,
     )
   })
 })

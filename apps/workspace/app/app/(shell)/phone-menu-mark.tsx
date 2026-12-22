@@ -12,7 +12,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 export function PhoneMenuMark({ canAccessInbox }: { canAccessInbox: boolean }): JSX.Element | null {
   const t = useTranslations(navCopy)
   const isMobile = useIsMobile()
-  const { pending } = useInboxBadge(canAccessInbox && isMobile)
+  const { pending, unread } = useInboxBadge(canAccessInbox && isMobile)
   const feedbackNews = useFeedbackUpdatedCount() > 0
-  return <AttentionDot show={pending > 0 || feedbackNews} label={t('phoneMenu.news')} className="absolute right-2 top-2" />
+  return <AttentionDot show={pending + unread > 0 || feedbackNews} label={t('phoneMenu.news')} className="absolute right-2 top-2" />
 }

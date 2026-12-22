@@ -49,6 +49,10 @@ export const search: typeof en.search = {
   empty: {
     title: 'Nichts gefunden',
     description: 'Andere Begriffe versuchen oder nur den Anfang der Plannummer: „EP“ findet EP-03 und EP-05.',
+    tip: {
+      words: { office: 'Weniger Wörter versuchen.', place: 'Weniger Wörter versuchen oder im ganzen Büro suchen.' },
+      word: { office: 'Ein anderes Wort versuchen.', place: 'Ein anderes Wort versuchen oder im ganzen Büro suchen.' },
+    },
     oneKind: 'Gezeigt werden nur {kind}. In den anderen Arten kann etwas passen.',
     allKinds: 'Alles zeigen',
     readingTitle: 'Noch nichts gefunden',
@@ -69,6 +73,11 @@ export const search: typeof en.search = {
     buildingFiltered:
       '{count, plural, one {eine Ablage wird noch vorbereitet, die Filter finden dort noch nicht alles} other {# Ablagen werden noch vorbereitet, die Filter finden dort noch nicht alles}}',
     contentPartial: 'Die Suche im Inhalt der Dokumente hat nur einen Teil dieses Bereichs abgedeckt.',
+  },
+  contentFailed: {
+    title: 'Die Suche im Inhalt antwortet gerade nicht',
+    empty: 'Durchsucht sind nur Namen und Angaben, dort passt nichts. Im Inhalt der Dateien kann trotzdem etwas stehen.',
+    hits: 'Die Suche im Inhalt antwortet gerade nicht. Gezeigt wird nur, was nach Namen und Angaben passt.',
   },
   stillReading: {
     short: '{count, plural, one {eine Datei wird noch gelesen} other {# Dateien werden noch gelesen}}',
@@ -332,7 +341,7 @@ export const search: typeof en.search = {
   },
   palette: {
     allResults: 'Alle Treffer mit Filtern öffnen',
-    allResultsCount: 'Alle {count} Treffer mit Filtern öffnen',
+    allResultsCount: '{count, plural, one {Den einen Treffer mit Filtern öffnen} other {Alle # Treffer mit Filtern öffnen}}',
     continueInSearch: 'Suche mit Filtern öffnen',
     noHits: 'Nichts gefunden',
     noHitsFor: 'Kein Inhalt gefunden für „{text}“',
