@@ -9,7 +9,7 @@ import { AppConfigProvider } from '@/shared/context'
 import { CadClientProvider } from '../hooks/client-context'
 import { OpenModelProvider } from '../hooks/open-model'
 import { LAST_PATIENCE_MS } from '../hooks/use-cad-station'
-import type { CadClient } from '../lib/client'
+import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { CadDoorway, CadSwitchedOff } from './doorway'
 import { OpenModelNotice } from './open-model-notice'
 
@@ -125,10 +125,10 @@ describe('every state of the window beside the program', () => {
   })
 
   it('makes a project from the name of the model, and links it', async () => {
-    const client = fakeCadClient(SCENES.unlinked)
+    const client = { ...fakeCadClient(SCENES.unlinked), createProject: HTTP_CAD_CLIENT.createProject }
     const link = vi.spyOn(client, 'link')
     doorway('unlinked', client)
-    const make = await screen.findByRole('button', { name: 'Neues Projekt anlegen' })
+    const make = await screen.findByRole('button', { name: 'Projekt „Lindengasse 12 Wohnbau“ anlegen' })
     const real = window.fetch
     const sent = vi.fn((...[input, init]: Parameters<typeof fetch>) =>
       init?.method === 'POST' ? Promise.resolve(Response.json({ id: 'made', name: 'x' })) : real(input, init)

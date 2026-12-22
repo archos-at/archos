@@ -1,12 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState, type JSX } from 'react'
-import { ArrowRight, ExternalLink, FolderOpen, Plus } from 'lucide-react'
-import {
-  createNamedProject,
-  listProjects,
-  type ProjectListItem,
-} from '@/adapters/api/projects-client'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { ArrowRight, ExternalLink, FolderOpen, FolderPlus } from 'lucide-react'
+import { listProjects, type ProjectListItem } from '@/adapters/api/projects-client'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
@@ -22,7 +18,7 @@ import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { problemOf, type CadProblem } from '../lib/client'
-import { rankProjects } from '../lib/project-match'
+import { projectNameFrom, rankProjects } from '../lib/project-match'
 
 export interface LinkStepProps {
   model: CadModelView
@@ -84,12 +80,15 @@ export function LinkStep({
       : rankProjects(model.projectName, all, query)
   }, [model.projectName, model.linkedProjectId, projects, query])
 
-  const linkTo = async (mark: string, find: () => Promise<string>): Promise<void> => {
+  const newName = projectNameFrom(model.projectName ?? '') || t('link.newName')
+  const created = useRef<string | null>(null)
+
+  const linkTo = async (mark: string, findProject: () => Promise<string>): Promise<void> => {
     if (linking) return
     setLinking(mark)
     setProblem(null)
     try {
-      const projectId = await find()
+      const projectId = await findProject()
       await client.link(projectId, model.projectKey)
       await onLinked(projectId)
     } catch (error) {
@@ -98,16 +97,27 @@ export function LinkStep({
       setLinking(null)
     }
   }
-
   const link = (project: ProjectListItem): Promise<void> =>
     linkTo(project.id, () => Promise.resolve(project.id))
-  /** Made once: a second press after a failed link must not leave two projects of one name. */
-  const create = (): Promise<void> =>
-    linkTo(CREATING, async () => {
-      const made = (await loadProjects()).find((project) => project.name === projectTitle(model.projectName))
-      return (made ?? (await createNamedProject(projectTitle(model.projectName)))).id
-    })
-  const creates = canCreate && projectTitle(model.projectName) !== ''
+  /** A second press after a failed link takes the project the first one made. */
+  const createAndLink = (): Promise<void> =>
+    linkTo(CREATING, async () => (created.current ??= await client.createProject(newName)))
+  const newProject = (
+    <BusyButton
+      type="button"
+      variant={projects?.length === 0 ? 'default' : 'secondary'}
+      size="sm"
+      className="h-auto min-h-8 max-w-full self-start whitespace-normal py-1.5 text-left"
+      busy={linking === CREATING}
+      blocked={linking !== null && linking !== CREATING}
+      busyLabel={t('link.creating')}
+      icon={<FolderPlus aria-hidden />}
+      onClick={() => void createAndLink()}
+      data-attr="cad-project-create"
+    >
+      {t('link.createNamed', { name: newName })}
+    </BusyButton>
+  )
 
   return (
     <div
@@ -135,7 +145,9 @@ export function LinkStep({
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm">{t('link.noneAtAll')}</p>
-          {!creates && (
+          {canCreate ? (
+            newProject
+          ) : (
             <Button
               type="button"
               size="sm"
@@ -185,32 +197,17 @@ export function LinkStep({
               </ul>
             )}
           </section>
+          {canCreate && (
+            <section className="flex flex-col gap-2">
+              <SectionLabel as="h3">{t('link.notThere')}</SectionLabel>
+              {newProject}
+            </section>
+          )}
         </>
-      )}
-      {creates && projects !== null && (
-        <BusyButton
-          type="button"
-          variant={projects.length === 0 ? 'default' : 'secondary'}
-          className="self-start"
-          busy={linking === CREATING}
-          blocked={linking !== null && linking !== CREATING}
-          busyLabel={t('link.linking')}
-          icon={<Plus aria-hidden />}
-          onClick={() => void create()}
-          data-attr="cad-project-create"
-        >
-          {t('link.createNew')}
-        </BusyButton>
       )}
     </div>
   )
 }
-
-const projectTitle = (modelName: string): string =>
-  modelName
-    .replace(/\.pl[an]$/i, '')
-    .replace(/_+/g, ' ')
-    .trim()
 
 function ProjectRow({
   project,

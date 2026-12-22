@@ -11,4 +11,5 @@ export const NO_OFFICE: CadOffice = { name: null, organizations: [], canCreatePr
 
 export const DOORWAY_PATH = '/app/cad'
 /** Where a person finds how the program and the workspace are connected. */
-export const INSTALLATION_PATH = '/app/profile#cad-connection'
+export const INSTALLATION_HASH = '#cad-connection'
+export const INSTALLATION_PATH = `/app/profile${INSTALLATION_HASH}`

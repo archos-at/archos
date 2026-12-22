@@ -270,8 +270,11 @@ export const cad = {
     noneAtAll: 'You have no project yet',
     create: 'Open projects in browser',
     linking: 'Linking',
-    createNew: 'Create a new project',
     current: 'Linked now',
+    notThere: 'Not there yet?',
+    createNamed: 'Create project “{name}”',
+    creating: 'Creating the project',
+    newName: 'New project',
   },
   station: {
     failedTitle: 'The connection could not be loaded',
@@ -343,6 +346,7 @@ export const cad = {
     codeValid: 'Valid until {time}, for one computer. Do not pass it on: it opens your access.',
     codeOver: 'This code has expired.',
     createAgain: 'Create new code',
+    codeNeeded: 'Archicad asks for a code',
     pasteLabel: 'Paste code',
     pasteAction: 'Connect with code',
     refused: 'The connection was not made. Try again and confirm it in Archicad.',
@@ -358,6 +362,20 @@ export const cad = {
     disconnectBody:
       '{productName} can then no longer reach Archicad on this computer. Your models stay as they are.',
     cancel: 'Cancel',
+  },
+  install: {
+    action: 'Download {productName} for Archicad',
+    system: { windows: 'Windows', macos: 'Mac' },
+    stepOpen: 'Open the downloaded file and choose “Install”.',
+    stepStart: 'Start Archicad. The {productName} window opens by itself.',
+    stepSignIn: 'Sign in there once.',
+    warning: {
+      windows: 'Windows does not know the file yet and asks: choose “More info”, then “Run anyway”.',
+      macos:
+        'macOS holds the file back at first: in System Settings, under “Privacy & Security”, choose “Open Anyway” at the bottom.',
+    },
+    elsewhere: 'Open this page on the computer where you work with Archicad.',
+    others: 'For another computer:',
   },
   work: {
     filed: 'IFC filed in the project',

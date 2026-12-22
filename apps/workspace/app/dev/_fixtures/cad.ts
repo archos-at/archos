@@ -11,7 +11,7 @@ import type {
 } from '@/lib/cad/wire'
 
 export { device, model, PROJECT_ID }
-export { isSceneName, SCENES, sceneNamed, type CadScene, type SceneName } from './cad-scenes'
+export { INSTALLERS, isSceneName, SCENES, sceneNamed, type CadScene, type SceneName } from './cad-scenes'
 
 const row = (index: number, over: Partial<CadChangeRow>): CadChangeRow => ({
   guid: guid(index),
@@ -225,6 +225,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
         code: 'one-time-code-for-the-preview-only',
         expiresAt: new Date(Date.now() + 600_000).toISOString(),
       }),
+    createProject: () => soon('project-new', 400),
     removeDevice: (id) => {
       if (linked !== 'loading' && linked !== 'failed')
         linked = { ...linked, devices: linked.devices.filter((entry) => entry.id !== id) }

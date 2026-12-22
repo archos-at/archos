@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadInstaller } from '@/lib/cad/wire'
 import { useCadStation } from '../hooks/use-cad-station'
 import { openOutside } from '../lib/host'
 import { NO_OFFICE, type CadOffice } from '../lib/office'
@@ -65,7 +66,7 @@ function Step({
         />
       )
     case 'not-connected':
-      return <Connect inside={host.inside} />
+      return <Connect inside={host.inside} installers={connection.data?.installers ?? []} />
     case 'several':
       return <ModelPicker models={station.models} onPick={pick} />
     case 'unlinked':
@@ -100,18 +101,18 @@ export function CadSwitchedOff(): JSX.Element {
   )
 }
 
-function Connect({ inside }: { inside: boolean }): JSX.Element {
+function Connect({ inside, installers }: { inside: boolean; installers: CadInstaller[] }): JSX.Element {
   const t = useTranslations(cadCopy)
   if (inside)
     return (
       <Frame>
-        <HostPairing />
+        <HostPairing asksByItself />
       </Frame>
     )
   return (
     <Frame>
       <h2 className="text-section">{t('connect.outsideTitle')}</h2>
-      <BrowserPairing />
+      <BrowserPairing installers={installers} />
     </Frame>
   )
 }

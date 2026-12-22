@@ -41,6 +41,15 @@ GSErrCode togglePalette (const API_MenuParams*)
     return NoError;
 }
 
+void greetAfterInstallation ()
+{
+    addOn->mainThread->post ([] {
+        if (addOn != nullptr && isFirstStartAfter (addOn->installation.installedAt)) {
+            WorkspacePalette::open ();
+        }
+    });
+}
+
 GSErrCode followProject (API_NotifyEventID event, Int32)
 {
     if (event == APINotify_Open) {
@@ -49,6 +58,9 @@ GSErrCode followProject (API_NotifyEventID event, Int32)
         WorkspacePalette::projectChanged (ProjectWatch::Event::Saved);
     } else {
         WorkspacePalette::projectChanged (ProjectWatch::Event::New);
+    }
+    if (event != APINotify_Save && addOn != nullptr) {
+        greetAfterInstallation ();
     }
     return NoError;
 }

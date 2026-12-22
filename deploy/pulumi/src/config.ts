@@ -49,6 +49,7 @@ import {
   type InternalConfig,
   type LlmConfig,
   type SkillsConfig,
+  type CadInstallersConfig,
   type WebPushConfig,
   loadAppServices,
 } from "./config/app-services";
@@ -140,6 +141,8 @@ export interface DeployConfig {
   internal: InternalConfig;
 
   webPush: WebPushConfig;
+
+  cadInstallers: CadInstallersConfig;
 
   skills: SkillsConfig;
 

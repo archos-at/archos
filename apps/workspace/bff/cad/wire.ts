@@ -173,7 +173,7 @@ const step = z.strictObject({ command: text(200), params: z.record(z.string(), z
 
 export const cadChangeInputSchema = z
   .strictObject({
-    title: text(100).describe('What the change does, in the person’s language: it names the step in Archicad’s undo list.'),
+    title: text(100).describe('What the change does, in the language the person wrote in, whatever language their screen has: it names the step in Archicad’s undo list.'),
     properties: z
       .array(
         z.strictObject({
@@ -431,7 +431,16 @@ export interface CadDeviceView {
   problems: CadDeviceProblem[]
 }
 
+export const CAD_SYSTEMS = ['windows', 'macos'] as const
+export type CadSystem = (typeof CAD_SYSTEMS)[number]
+
+export interface CadInstaller {
+  system: CadSystem
+  signed: boolean
+}
+
 export interface CadConnectionView {
+  installers: CadInstaller[]
   devices: CadDeviceView[]
   models: CadModelView[]
 }

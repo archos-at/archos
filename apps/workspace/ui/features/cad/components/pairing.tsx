@@ -1,23 +1,37 @@
 'use client'
 
-import { useState, type JSX } from 'react'
-import { KeyRound } from 'lucide-react'
+import { useEffect, useState, type JSX } from 'react'
+import { ChevronRight, KeyRound } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { formatTimeOfDay } from '@/lib/format'
+import type { CadInstaller } from '@/lib/cad/wire'
 import { useHostPairing, useOneTimeCode } from '../hooks/use-pairing'
+import { isFirstAsking } from '../lib/first-asking'
+import { InstallerOffer } from './installer-offer'
 import { StationPicture } from './station-picture'
 
 /** Inside the add-on: one press, then the CAD program itself asks the person. */
-export function HostPairing({ connected = false }: { connected?: boolean }): JSX.Element {
+export function HostPairing({
+  connected = false,
+  asksByItself = false,
+}: {
+  connected?: boolean
+  /** On this machine's very first visit the question comes without a press; a no is never asked again. */
+  asksByItself?: boolean
+}): JSX.Element {
   const t = useTranslations(cadCopy)
   const { waiting, problem, connect } = useHostPairing(connected)
   const [code, setCode] = useState('')
+  useEffect(() => {
+    if (asksByItself && isFirstAsking()) void connect()
+  }, [asksByItself, connect])
   return (
     <div className="flex w-full flex-col items-center gap-4" data-testid="cad-pairing" data-place="inside">
       <StationPicture kind="not-connected" />
@@ -72,9 +86,36 @@ export function HostPairing({ connected = false }: { connected?: boolean }): JSX
   )
 }
 
-/** In a browser: where the connection is made, and the code for a machine elsewhere. */
-export function BrowserPairing(): JSX.Element {
+/** In a browser: the file to install, and the code for a machine that cannot sign in by itself. */
+export function BrowserPairing({ installers }: { installers: CadInstaller[] }): JSX.Element {
   const t = useTranslations(cadCopy)
+  if (installers.length > 0)
+    return (
+      <div className="flex flex-col gap-4" data-testid="cad-pairing" data-place="outside">
+        <InstallerOffer installers={installers} />
+        <Collapsible className="group/code flex flex-col">
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-ml-2 self-start px-2"
+              data-attr="cad-code-toggle"
+            >
+              <ChevronRight
+                className="text-muted-foreground duration-quick transition-transform ease-out group-data-[state=open]/code:rotate-90 motion-reduce:transition-none"
+                aria-hidden
+              />
+              {t('connect.codeNeeded')}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-3 pt-2">
+            <p className="text-muted-foreground text-sm text-pretty">{t('connect.stepCode')}</p>
+            <OneTimeCode />
+          </CollapsibleContent>
+        </Collapsible>
+      </div>
+    )
   return (
     <div className="flex flex-col gap-4" data-testid="cad-pairing" data-place="outside">
       <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">

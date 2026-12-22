@@ -10,6 +10,7 @@ import { findLatestCheck, latestReverts, listConversationChanges, listRecentChan
 import { removeDevice } from './connector-service'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
+import { installerAddress, listInstallers } from './installers'
 import { tellPerson } from './live'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
 import type { CadCode, CadConnectionView, CadProjectView } from './wire'
@@ -30,7 +31,12 @@ export async function getConnection(session: AuthorizedSession, now = new Date()
   const owner = personOf(session)
   const [devices, live] = await Promise.all([listDevices(owner), listLiveModels(owner, now)])
   const models = await withoutLostProjects(session, live)
-  return { devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+  return { installers: listInstallers(), devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+}
+
+export function getInstaller(session: AuthorizedSession, system: string | undefined): Response {
+  requireCadConnector(session)
+  return Response.redirect(installerAddress(system), 302)
 }
 
 /** A model whose project this person may no longer open is one they can link again, not a door that is shut. */

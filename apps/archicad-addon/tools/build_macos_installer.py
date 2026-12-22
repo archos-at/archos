@@ -14,6 +14,10 @@ INSTALLED_AT = "/Library/Application Support/WorkspacePanel"
 DISTRIBUTION = """<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
     <title>{title}</title>
+    <welcome file="welcome.html"/>
+    <conclusion file="conclusion.html"/>
+    <background file="background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+    <background-darkAqua file="background-dark.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
     <options customize="never" require-scripts="false" rootVolumeOnly="true" hostArchitectures="{processors}"/>
     <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
     <volume-check><allowed-os-versions><os-version min="10.15"/></allowed-os-versions></volume-check>
@@ -52,6 +56,19 @@ def stage(target: Path, settings: dict[str, str], panels: Path, tapir: Path, con
         shutil.copytree(connector / processor / "cad-connector", scripts / "connector" / processor, symlinks=True)
 
 
+def write_pages(target: Path, name: str, title: str) -> None:
+    for folder in sorted((SOURCES / "pages").iterdir()):
+        localized = target / f"{folder.name}.lproj"
+        localized.mkdir(parents=True)
+        for page in folder.iterdir():
+            (localized / page.name).write_text(
+                page.read_text(encoding="utf-8").replace("{productName}", name).replace("{title}", title),
+                encoding="utf-8",
+            )
+    for picture in (SOURCES / "art").iterdir():
+        shutil.copy(picture, target)
+
+
 def build(
     stage_folder: Path, target: Path, title: str, settings: dict[str, str], version: str, sign: str | None
 ) -> None:
@@ -68,7 +85,8 @@ def build(
     named = ["--identifier", identifier, "--version", version, "--install-location", INSTALLED_AT]
     run("pkgbuild", *contents, *named, component)
     signing = ["--sign", sign, "--timestamp"] if sign else []
-    run("productbuild", "--distribution", distribution, "--package-path", stage_folder, *signing, target)
+    sources = ["--distribution", distribution, "--resources", stage_folder / "resources"]
+    run("productbuild", *sources, "--package-path", stage_folder, *signing, target)
 
 
 def main() -> None:
@@ -99,7 +117,8 @@ def main() -> None:
     stage(folder, settings, args.panels, args.tapir, args.connector)
     if args.stage_only:
         return
-    title = f"{identity['name']} for Archicad {pins['version']}" + (f" ({', '.join(marks)})" if marks else "")
+    title = f"{identity['name']} for Archicad"
+    write_pages(folder / "resources", identity["name"], title)
     name = "-".join(["workspace-panel-setup", pins["version"], *marks]) + ".pkg"
     build(folder, args.out / name, title, settings, pins["version"], args.signing_identity)
 

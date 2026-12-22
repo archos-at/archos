@@ -17,18 +17,49 @@ const defaults = {
   pythonLocation: '',
 }
 
-function run(given) {
-  const files = $.NSFileManager.defaultManager
-  const path = given[0] || `${$.NSHomeDirectory().js}/Documents/Tapir/config.json`
-  let config = defaults
-  if (files.fileExistsAtPath(path)) {
-    const text = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null)
-    if (text.isNil()) throw new Error(`${path} cannot be read`)
-    config = JSON.parse(text.js.replace(/^\uFEFF/, ''))
-    if (config === null || typeof config !== 'object' || Array.isArray(config)) throw new Error(`${path} does not hold a JSON object`)
+const files = $.NSFileManager.defaultManager
+const home = $.NSHomeDirectory().js
+const path = `${home}/Documents/Tapir/config.json`
+const memory = `${home}/Library/Application Support/WorkspacePanel/tapir-online-checks.json`
+const folderOf = (file) => $(file).stringByDeletingLastPathComponent.js
+
+function read(file) {
+  if (!files.fileExistsAtPath(file)) return null
+  const text = $.NSString.stringWithContentsOfFileEncodingError(file, $.NSUTF8StringEncoding, null)
+  if (text.isNil()) throw new Error(`${file} cannot be read`)
+  const value = JSON.parse(text.js.replace(/^\uFEFF/, ''))
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${file} does not hold a JSON object`)
+  return value
+}
+
+function write(file, value) {
+  files.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(folderOf(file), true, $(), null)
+  const json = $(JSON.stringify(value, null, 4))
+  if (!json.writeToFileAtomicallyEncodingError(file, true, $.NSUTF8StringEncoding, null)) throw new Error(`${file} cannot be written`)
+}
+
+function remove(file) {
+  files.removeItemAtPathError(file, null)
+  const folder = folderOf(file)
+  if (files.contentsOfDirectoryAtPathError(folder, null).count === 0) files.removeItemAtPathError(folder, null)
+}
+
+function restore() {
+  const kept = read(memory)
+  if (kept === null) return
+  const config = read(path)
+  if (config !== null && config.onlineChecks === 'onRequest') {
+    const { onlineChecks, ...others } = config
+    if (kept.noFile && JSON.stringify(others) === JSON.stringify(defaults)) remove(path)
+    else if ('before' in kept) write(path, { ...config, onlineChecks: kept.before })
+    else if (!kept.noFile) write(path, others)
   }
-  const folder = $(path).stringByDeletingLastPathComponent
-  files.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(folder, true, $(), null)
-  const json = $(JSON.stringify({ ...config, onlineChecks: 'onRequest' }, null, 4))
-  if (!json.writeToFileAtomicallyEncodingError(path, true, $.NSUTF8StringEncoding, null)) throw new Error(`${path} cannot be written`)
+  remove(memory)
+}
+
+function run([wish]) {
+  if (wish === 'restore') return restore()
+  const config = read(path)
+  if (read(memory) === null) write(memory, config === null ? { noFile: true } : 'onlineChecks' in config ? { before: config.onlineChecks } : {})
+  write(path, { ...(config ?? defaults), onlineChecks: 'onRequest' })
 }

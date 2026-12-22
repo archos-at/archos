@@ -14,7 +14,7 @@ the installer puts beside it unmodified.
 | `core/` | Protocol, address check, restart policy, dialogs and pages: C++14 without the DevKit, tested on Linux |
 | `platform/` | `platform.hpp` is all the rest needs from the operating system; `windows/` and `macos/` implement it, `posix/` is the part of macOS that is also tested on Linux |
 | `palette/` | The only code that uses the Archicad API |
-| `installer/` | The Inno Setup installer; `macos/` holds the scripts of the macOS package |
+| `installer/` | `windows/` is the Windows installer, one C#/WPF program on the .NET Framework every Windows 10 and 11 has; `macos/` holds the scripts and pages of the macOS package |
 | `addon.json` | Version, default workspace address, and the pinned DevKits and Tapir release |
 
 ## Build and test
@@ -39,6 +39,10 @@ for Intel only, as its DevKit is; the others hold both processors. The core is C
 
 ## Installing silently on Windows
 
+The Windows installer builds on Linux too, with the .NET SDK 8:
+`python tools/build_installer.py --help`. With `--pictures` it also builds a
+program that draws every screen of the window, in both languages and looks.
+
 ```
 workspace-panel-setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /WORKSPACE=https://office.example.com /LOG=setup.log
 ```
@@ -49,15 +53,21 @@ address it finds and a first installation uses the default in `addon.json`.
 | Exit code | Meaning |
 |---|---|
 | 0 | Installed |
-| 7 | Nothing was changed: Archicad is running, no Archicad 25 to 30 was found, or `/WORKSPACE` is not valid. The log says which |
+| 4 | Failed and taken back. The log says why |
+| 5 | No administrator rights |
+| 6 | A file stayed in use, for example by antivirus. Taken back |
+| 7 | Nothing was changed: Archicad is running, another setup is running, no Archicad 25 to 30 was found, or `/WORKSPACE` is not valid. The log says which |
+| 9 | The disk is full. Nothing was changed |
 | 20 | Installed, but a Tapir that is not version 3 was already there. It was left alone and must be updated before the connection works |
-| other | [Inno Setup's own codes](https://jrsoftware.org/ishelp/topic_setupexitcodes.htm) |
 
-The uninstaller takes the same switches, and ends with 1 while Archicad runs.
+`remove.exe` in the installation folder takes the same switches, and ends with 1
+while Archicad runs. An interrupted run is repaired by the next one.
 
-A Tapir that is already installed, for everyone or for one person, is never
-replaced or removed. Where the installer adds Tapir, it also sets Tapir's
-`onlineChecks` to `onRequest`, so that Tapir does not update itself. That
+A Tapir of version 3 that is already installed, for everyone or for one person,
+is never replaced or removed. An older one is renewed by the installer's window,
+and silently only with `/RENEWTAPIR`; the removal puts it back. Where the installer adds Tapir, it also sets Tapir's
+`onlineChecks` to `onRequest`, so that Tapir does not update itself, and the
+removal sets it back. That
 setting belongs to a person (`Documents\Tapir\config.json`): the installer sets
 it for whoever started it. For everyone else, run `set_tapir_online_checks.ps1`
 from the installation folder at sign-in.
@@ -75,6 +85,6 @@ sudo "$support/uninstall.sh"   # removes it again
 The file `workspace-address` takes the place of `/WORKSPACE` and follows the
 same rules. `installer` ends with 0 or 1 only: `/var/log/install.log` gives the
 reason, and also names a Tapir that is not version 3. Tapir is treated as on
-Windows; its settings are in `~/Documents/Tapir/config.json`, and the script for
+Windows, where `sudo touch "$support/renew-tapir"` stands for `/RENEWTAPIR`; its settings are in `~/Documents/Tapir/config.json`, and the script for
 everyone else is run with
 `osascript -l JavaScript "$support/set_tapir_online_checks.js"`.

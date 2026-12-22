@@ -22,6 +22,7 @@ class WorkspacePalette final : public DG::Palette, public DG::PanelObserver {
 public:
     static GSErrCode registerWithArchicad ();
     static void useContext (const PaletteContext& context);
+    static void open ();
     static void toggle ();
     static void projectChanged (ProjectWatch::Event event);
     static void release ();
@@ -47,7 +48,6 @@ private:
 
     static GSErrCode answerArchicad (Int32 paletteId, API_PaletteMessageID message, GS::IntPtr parameter);
     static bool isOpen ();
-    static void open ();
 
     void showPalette ();
     void hidePalette ();

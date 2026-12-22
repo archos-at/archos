@@ -32,7 +32,7 @@ export function useSceneHost(scene: CadScene | null): boolean {
       const address = String(input)
       if (scene?.signedOut && address === '/api/user/session') return Promise.resolve(new Response(null, { status: 401 }))
       if (address === '/api/projects')
-        return Promise.resolve(Response.json(PROJECTS.map((name, index) => ({ id: `project-${index}`, name }))))
+        return Promise.resolve(Response.json((scene?.projects ?? PROJECTS).map((name, index) => ({ id: `project-${index}`, name }))))
       return real(input, init)
     }
     setReady(true)

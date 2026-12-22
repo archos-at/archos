@@ -6,12 +6,15 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
-import type { CadChangeRow, CadModelView } from '@/lib/cad/wire'
+import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
+import { device } from '@/app/dev/_fixtures/cad-model'
 import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
+import { NO_OFFICE } from '../lib/office'
 import { ChangeBody, ChangeDetails, type ChangeBodyProps } from './change-body'
+import { CadConnectionCard } from './connection-card'
 import { CadDoorway } from './doorway'
 import { ShownByAnswer } from './shown-by-answer'
 
@@ -321,7 +324,7 @@ describe('the doorway', () => {
     linkedProjectId: null,
     linkedProjectName: null,
   }
-  const showing = (models: CadModelView[]) => Promise.resolve({ devices: [], models })
+  const showing = (models: CadModelView[]) => Promise.resolve({ installers: [], devices: [], models })
 
   it('goes straight to the project a linked model belongs to', async () => {
     const onProject = vi.fn()
@@ -353,6 +356,100 @@ describe('the doorway', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Wohnbau Lindengasse/ }))
     await waitFor(() => expect(onProject).toHaveBeenCalledWith('p7'))
     expect(link).toHaveBeenCalledWith('p7', 'k')
+  })
+
+  it('makes the project after the name of the model, once, even when linking needs a second press', async () => {
+    const createProject = vi.fn(() => Promise.resolve('p9'))
+    const link = vi
+      .fn<CadClient['link']>()
+      .mockRejectedValueOnce(new ApiRequestError('x', 503, 'timeout', {}))
+      .mockResolvedValue(undefined)
+    draw(
+      <CadDoorway
+        onProject={vi.fn()}
+        office={{ ...NO_OFFICE, canCreateProjects: true }}
+        loadProjects={() => Promise.resolve([])}
+      />,
+      client({ createProject, link, connection: () => showing([model]) })
+    )
+    const make = await screen.findByRole('button', { name: 'Projekt „Lindengasse 12 Wohnbau“ anlegen' })
+    fireEvent.click(make)
+    await screen.findByRole('alert')
+    fireEvent.click(make)
+    await waitFor(() => expect(link).toHaveBeenCalledTimes(2))
+    expect(createProject).toHaveBeenCalledExactlyOnceWith('Lindengasse 12 Wohnbau')
+    expect(link).toHaveBeenLastCalledWith('p9', 'k')
+  })
+})
+
+describe('the way into the CAD program', () => {
+  const on = (platform: string, touchPoints = 0): void => {
+    Object.defineProperty(window.navigator, 'platform', { value: platform, configurable: true })
+    Object.defineProperty(window.navigator, 'maxTouchPoints', { value: touchPoints, configurable: true })
+  }
+  const offer = (signed = false): CadConnectionView => ({
+    installers: [
+      { system: 'windows', signed },
+      { system: 'macos', signed },
+    ],
+    devices: [],
+    models: [],
+  })
+  const page = (view: CadConnectionView) =>
+    draw(<CadConnectionCard />, client({ connection: () => Promise.resolve(view) }))
+  const button = () => screen.findByRole('link', { name: /für Archicad laden/ })
+
+  it.each([
+    ['Win32', '/api/cad/installer/windows', /Trotzdem ausführen/],
+    ['MacIntel', '/api/cad/installer/macos', /Dennoch öffnen/],
+  ])('hands out the file for %s and says what the system will ask', async (platform, address, warning) => {
+    on(platform)
+    page(offer())
+    expect((await button()).getAttribute('href')).toBe(address)
+    expect(screen.getByText(warning)).toBeTruthy()
+  })
+
+  it('shows the file at once to a connected person who came for a newer one', async () => {
+    on('Win32')
+    window.location.hash = '#cad-connection'
+    page({ ...offer(), devices: [device()] })
+    expect(await button()).toBeTruthy()
+    window.location.hash = ''
+  })
+
+  it('keeps quiet about a warning a signed file does not raise', async () => {
+    on('Win32')
+    page(offer(true))
+    await button()
+    expect(screen.queryByText(/Trotzdem ausführen/)).toBeNull()
+  })
+
+  it('sends a person at a tablet to the right computer', async () => {
+    on('MacIntel', 5)
+    page(offer())
+    expect(await screen.findByText(/an dem Sie mit Archicad arbeiten/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /für Archicad laden/ })).toBeNull()
+  })
+
+  it('asks for the connection by itself on the first start only', async () => {
+    window.localStorage.clear()
+    const connect = vi.fn(() => Promise.resolve(null))
+    const status = JSON.stringify({ type: 'status', state: 'not-connected' })
+    window.CadHost = {
+      getStatus: () => Promise.resolve(status),
+      connect,
+      disconnect: () => Promise.resolve(null),
+      openInBrowser: () => Promise.resolve(null),
+    }
+    const createCode = () => Promise.resolve({ code: 'c', expiresAt: '2026-12-22T10:00:00Z' })
+    const own = () => client({ createCode, connection: () => Promise.resolve(offer()) })
+    const first = draw(<CadDoorway onProject={vi.fn()} />, own())
+    await waitFor(() => expect(connect).toHaveBeenCalledExactlyOnceWith('c'))
+    first.unmount()
+    draw(<CadDoorway onProject={vi.fn()} />, own())
+    await screen.findByRole('button', { name: 'Archicad verbinden' })
+    expect(connect).toHaveBeenCalledTimes(1)
+    delete window.CadHost
   })
 })
 

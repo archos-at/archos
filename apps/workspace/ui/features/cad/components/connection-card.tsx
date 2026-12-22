@@ -13,13 +13,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
+import type { CadDeviceView, CadInstaller, CadModelView } from '@/lib/cad/wire'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
+import { INSTALLATION_HASH } from '../lib/office'
 import { BrowserPairing, HostPairing } from './pairing'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
@@ -31,6 +32,7 @@ export function CadConnectionCard(): JSX.Element {
   const [leaving, setLeaving] = useState<CadDeviceView | null>(null)
   const [refusal, setRefusal] = useState<CadProblem | null>(null)
   const devices = data?.devices ?? []
+  const installers = data?.installers ?? []
   const linked = (data?.models ?? []).filter((model) => model.linkedProjectId !== null)
   const offersHost = host.inside && host.status?.state === 'not-connected'
 
@@ -67,6 +69,7 @@ export function CadConnectionCard(): JSX.Element {
         <CardDescription>{t('connect.description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
+        {(devices.length > 0 || installers.length === 0 || refusal !== null) && (
         <section className="flex flex-col gap-2">
           <SectionLabel as="h3">{t('connect.devices')}</SectionLabel>
           {refusal && (
@@ -96,6 +99,7 @@ export function CadConnectionCard(): JSX.Element {
             </ul>
           )}
         </section>
+        )}
         {linked.length > 0 && (
           <section className="flex flex-col gap-2">
             <SectionLabel as="h3">{t('connect.models')}</SectionLabel>
@@ -115,7 +119,7 @@ export function CadConnectionCard(): JSX.Element {
           {offersHost ? (
             <HostPairing />
           ) : (
-            <HowToConnect first={devices.length === 0} />
+            <HowToConnect first={devices.length === 0} installers={installers} />
           )}
         </section>
         )}
@@ -135,17 +139,23 @@ export function CadConnectionCard(): JSX.Element {
 }
 
 /** The way in is open for a person's first machine, and one press away for every further one. */
-function HowToConnect({ first }: { first: boolean }): JSX.Element {
+function HowToConnect({
+  first,
+  installers,
+}: {
+  first: boolean
+  installers: CadInstaller[]
+}): JSX.Element {
   const t = useTranslations(cadCopy)
   if (first)
     return (
       <>
         <SectionLabel as="h3">{t('connect.outsideTitle')}</SectionLabel>
-        <BrowserPairing />
+        <BrowserPairing installers={installers} />
       </>
     )
   return (
-    <Collapsible className="group/connect flex flex-col">
+    <Collapsible defaultOpen={window.location.hash === INSTALLATION_HASH} className="group/connect flex flex-col">
       <CollapsibleTrigger asChild>
         <Button
           type="button"
@@ -162,7 +172,7 @@ function HowToConnect({ first }: { first: boolean }): JSX.Element {
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="pt-3">
-        <BrowserPairing />
+        <BrowserPairing installers={installers} />
       </CollapsibleContent>
     </Collapsible>
   )

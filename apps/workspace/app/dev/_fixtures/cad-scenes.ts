@@ -1,11 +1,12 @@
 import type { CadOffice } from '@/features/cad'
-import type { CadConnectionView, CadModelView } from '@/lib/cad/wire'
+import type { CadConnectionView, CadInstaller, CadModelView } from '@/lib/cad/wire'
 import { device, model, PROJECT_ID } from './cad-model'
 
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 
 export interface CadScene {
   connection: CadConnectionView | 'loading' | 'failed'
+  projects?: string[]
   /** What the add-on's bridge answers; without it the page is in a browser. */
   host?: { state: string; organizationName?: string; openProject?: string; reason?: string }
   office?: CadOffice
@@ -27,12 +28,18 @@ const OFFICE: CadOffice = {
 const NAME = 'Lindengasse 12, Einreichung'
 const SECOND = '22222222-1111-4111-8111-111111111111'
 
+export const INSTALLERS: CadInstaller[] = [
+  { system: 'windows', signed: false },
+  { system: 'macos', signed: false },
+]
+
 export const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView => ({
+  installers: INSTALLERS,
   devices: [device()],
   models: [model()],
   ...over,
 })
-const nothing: CadConnectionView = { devices: [], models: [] }
+const nothing: CadConnectionView = { installers: INSTALLERS, devices: [], models: [] }
 
 export const unlinked = model({
   linkedProjectId: null,
@@ -57,6 +64,7 @@ const inside = (over: Omit<CadScene, 'connection'> & Partial<Pick<CadScene, 'con
 const faulty = (reason: string, models: CadModelView[] = []): CadScene =>
   inside({
     connection: {
+      installers: INSTALLERS,
       devices: [device({ problems: [{ reason, message: 'x', instanceId: models[0]?.instanceId ?? null }] })],
       models,
     },
@@ -68,6 +76,7 @@ const selected = (count: number, types?: Record<string, number>): CadScene =>
 export const SCENES = {
   linked: inside(),
   unlinked: inside({ connection: connection({ models: [unlinked] }), host: { state: 'connected', openProject: 'Lindengasse_12_Wohnbau' } }),
+  'no-projects': inside({ connection: connection({ models: [unlinked] }), projects: [] }),
   relink: inside({ relink: true, connection: connection({ models: [model({ linkedProjectId: 'project-0' })] }) }),
   loading: inside({ connection: 'loading' }),
   connecting: inside({ connection: nothing, host: { state: 'connecting' } }),
@@ -90,9 +99,9 @@ export const SCENES = {
   frozen: faulty('not_answering', [model()]),
   trouble: broken('something_new'),
   several: inside({ connection: connection({ models: [unlinked, other] }), host: { state: 'connected', openProject: 'Umbau' } }),
-  'no-model': inside({ connection: { devices: [device()], models: [] }, host: { state: 'connected', openProject: '' } }),
+  'no-model': inside({ connection: { installers: INSTALLERS, devices: [device()], models: [] }, host: { state: 'connected', openProject: '' } }),
   elsewhere: inside({ connection: connection({ models: [other] }), host: { state: 'connected', openProject: 'Volksschule Hietzing' } }),
-  away: { connection: { devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
+  away: { connection: { installers: INSTALLERS, devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
   'switched-off': inside({ switchedOff: true }),
   'selected-none': inside({ connection: connection({ models: [model({ selection: { count: 0, guids: [], types: {} } })] }) }),
   'selected-walls': selected(17, { Wall: 17 }),

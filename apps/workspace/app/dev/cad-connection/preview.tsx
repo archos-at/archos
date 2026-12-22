@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { CadClientProvider, CadConnectionCard } from '@/features/cad'
-import { device, fakeCadClient, type CadScene } from '../_fixtures/cad'
+import { device, fakeCadClient, INSTALLERS, type CadScene } from '../_fixtures/cad'
 import { CadFrame } from '../_fixtures/cad-frame'
 
 const LAPTOP = device({
@@ -13,9 +13,10 @@ const LAPTOP = device({
 })
 
 const STATES: Record<string, CadScene> = {
-  'two-machines': { connection: { devices: [device(), LAPTOP], models: [] } },
-  trouble: { connection: { devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
-  none: { connection: { devices: [], models: [] } },
+  'two-machines': { connection: { installers: INSTALLERS, devices: [device(), LAPTOP], models: [] } },
+  trouble: { connection: { installers: INSTALLERS, devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
+  none: { connection: { installers: INSTALLERS, devices: [], models: [] } },
+  'none-no-file': { connection: { installers: [], devices: [], models: [] } },
   loading: { connection: 'loading' },
   failed: { connection: 'failed' },
 }
